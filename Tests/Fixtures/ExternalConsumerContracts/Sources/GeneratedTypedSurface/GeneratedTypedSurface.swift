@@ -54,8 +54,8 @@ requireSendable(GeneratedTypedSurface.Action.self)
 requireSendable(GeneratedTypedSurface.Packet.self)
 
 var machine = try GeneratedTypedSurface.Machine.makeMachine()
-// An authored Swift String field is stored in precomposed form (_NativeString(sourceString:)),
-// so the machine returns text that is equal to this decomposed source but not byte-identical.
+// A Swift String is one value for all its canonically equivalent spellings, so this decomposed source
+// names the same state as the machine's composed text.
 let sourceText = "e\u{301}"
 let requested = GeneratedTypedSurface.State(value: machine.state.value,
   packet: .init(count: machine.state.packet.count, ready: machine.state.packet.ready,

@@ -13,12 +13,12 @@ enum EvidenceShapesModel {
     }
 
     struct Tick: Hashable, Sendable, FormalCollectionElement {
-        let kind: FormalString
+        let kind: String
         let at: Int
     }
 
     struct Mark: Hashable, Sendable, FormalCollectionElement {
-        let kind: FormalString
+        let kind: String
         let color: Color
         let seen: Bool
     }
@@ -28,13 +28,13 @@ enum EvidenceShapesModel {
     struct State {
         var step: Int = 0
         var flag: Bool = false
-        var label: FormalString = "start"
+        var label: String = "start"
         var color: Color = Color.red
         var history: [Int] = [Int]()
         var pair: Pair<Int, Bool>
         var groups: Set<Set<Int>>
         var byIndex: [Int: Bool]
-        var byName: [FormalString: Int]
+        var byName: [String: Int]
         var events: FormalSet<Event>
         var last: Event
     }
@@ -46,32 +46,32 @@ enum EvidenceShapesModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "EvidenceShapes") { (scope: SpecificationScope) in
-            let start = Event.first(Tick.expression(kind: Expr<FormalString>("tick"), at: 0))
+            let start = Event.first(Tick.expression(kind: Expr<String>("tick"), at: 0))
             let state = State.initially(in: scope,
                 pair: .value(Pair.literal(0, false)),
                 groups: .value(Set<Set<Int>>([Set<Int>(), Set<Int>([1])])),
                 byIndex: .value(Dictionary<Int, Bool>.mapping(over: Set<Int>([1, 2])) { _ in false }),
-                byName: .value(Dictionary<FormalString, Int>.mapping(over: Set<FormalString>(["a", "b"])) { _ in 0 }),
+                byName: .value(Dictionary<String, Int>.mapping(over: Set<String>(["a", "b"])) { _ in 0 }),
                 events: .value(FormalSet<Event>()),
                 last: .value(start))
             Do(Action.advance) {
                 Guard(state.step < 3)
                 state.step.set(state.step + 1)
                 state.flag.set(!state.flag)
-                state.label.set(If(state.flag, then: Expr<FormalString>("even"), else: Expr<FormalString>("odd")))
+                state.label.set(If(state.flag, then: Expr<String>("even"), else: Expr<String>("odd")))
                 state.history.set(state.history.appending(state.step))
                 state.pair.set(Pair.literal(state.step, state.flag))
                 state.groups.set(state.groups.inserting(IntRange(0, through: 1).mapping { offset in state.step + offset * 7 }))
                 state.byIndex.set(Dictionary<Int, Bool>.mapping(over: SetExpr<Int>.literal(1, state.step + 1)) { index in index == 1 })
-                state.byName[Expr<FormalString>("a")].set(state.step)
-                let tick = Event.first(Tick.expression(kind: Expr<FormalString>("tick"), at: state.step))
+                state.byName[Expr<String>("a")].set(state.step)
+                let tick = Event.first(Tick.expression(kind: Expr<String>("tick"), at: state.step))
                 state.events.set(state.events.inserting(tick))
                 state.last.set(tick)
             }
             Do(Action.paint) {
                 Guard(state.step < 3 && state.color == Color.red)
                 state.color.set(Color.green)
-                let mark = Event.second(Mark.expression(kind: Expr<FormalString>("mark"), color: Color.green, seen: state.flag))
+                let mark = Event.second(Mark.expression(kind: Expr<String>("mark"), color: Color.green, seen: state.flag))
                 state.events.set(state.events.inserting(mark))
                 state.last.set(mark)
             }

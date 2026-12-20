@@ -12,7 +12,7 @@ package enum GlowingCleanModel {
     }
 
     package struct State {
-        package var tee: FormalString = "Hot"
+        package var tee: String = "Hot"
         package var primer: Int
         package var dna: Int
         package var template: Int = 0
@@ -57,7 +57,7 @@ package enum GlowingCleanModel {
             }
 
             Invariant("TypeOK") {
-                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                Set<String>(["Warm", "Hot", "TooHot"]).contains(state.tee)
                 state.primer >= 0 && state.dna >= 0 && state.template >= 0 && state.hybrid >= 0
             }
             Invariant("primerPositive") { state.primer >= 0 }

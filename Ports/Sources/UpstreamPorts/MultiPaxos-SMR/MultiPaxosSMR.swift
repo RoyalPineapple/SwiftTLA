@@ -11,10 +11,10 @@ package enum MultiPaxosSMRModel {
         package static var defaultValue: Self { .s1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package typealias Value = OneOf<FormalString, Atom>
+    package typealias Value = OneOf<String, Atom>
     package struct Vote: Hashable, Sendable, FormalCollectionElement { package let bal: Int; package let cmd: Value }
     package struct Slot: Hashable, Sendable, FormalCollectionElement {
-        package let status: FormalString
+        package let status: String
         package let cmd: Value
         package let voted: Vote
     }
@@ -27,18 +27,18 @@ package enum MultiPaxosSMRModel {
         package let insts: [Slot]
     }
     package struct Prepare: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let src: Atom
         package let bal: Int
     }
     package struct PrepareReply: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let src: Atom
         package let bal: Int
         package let votes: [Vote]
     }
     package struct Accept: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let src: Atom
         package let bal: Int
         package let slot: Int
@@ -46,20 +46,20 @@ package enum MultiPaxosSMRModel {
     }
     package typealias PhaseOne = OneOf<Prepare, PrepareReply>
     package struct AcceptReply: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let src: Atom
         package let bal: Int
         package let slot: Int
     }
     package struct CommitNotice: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let upto: Int
     }
     package typealias Confirmation = OneOf<AcceptReply, CommitNotice>
     package typealias PhaseTwo = OneOf<Accept, Confirmation>
     package typealias Message = OneOf<PhaseOne, PhaseTwo>
-    package struct Request: Hashable, Sendable, FormalCollectionElement { package let type: FormalString; package let cmd: Atom }
-    package struct Ack: Hashable, Sendable, FormalCollectionElement { package let type: FormalString; package let cmd: Atom; package let val: Value }
+    package struct Request: Hashable, Sendable, FormalCollectionElement { package let type: String; package let cmd: Atom }
+    package struct Ack: Hashable, Sendable, FormalCollectionElement { package let type: String; package let cmd: Atom; package let val: Value }
     package typealias Event = OneOf<Request, Ack>
     package struct Configuration {
         @TLAName("Replicas") @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([.s1, .s2, .s3])])) package let replicas: FormalSet<Atom>
@@ -124,15 +124,15 @@ package enum MultiPaxosSMRModel {
                         let slot = current.insts[index]
                         Guard(slot.status == "Accepting")
                         let notice = Message.second(PhaseTwo.second(Confirmation.second(
-                            CommitNotice.expression(type: Expr<FormalString>("CommitNotice"), upto: index))))
+                            CommitNotice.expression(type: Expr<String>("CommitNotice"), upto: index))))
                         Either {
                             When(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown) {
                                 let replies = replicas.filter { source in
                                     state.messages.contains(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
-                                        type: Expr<FormalString>("AcceptReply"), src: source, bal: current.balPrepared, slot: index)))))
+                                        type: Expr<String>("AcceptReply"), src: source, bal: current.balPrepared, slot: index)))))
                                 }
                                 Guard(replies.count >= replicas.count / 2 + 1)
-                                let ack = Event.second(Ack.expression(type: Expr<FormalString>("Ack"), cmd: slot.cmd.assuming(Atom.self),
+                                let ack = Event.second(Ack.expression(type: Expr<String>("Ack"), cmd: slot.cmd.assuming(Atom.self),
                                     val: current.kvalue))
                                 If(!state.observed.contains(ack)) { state.observed.set(state.observed.appending(ack)) }
                                 state.pending.set(state.pending.selecting { command in Value.second(command) != slot.cmd })
@@ -142,7 +142,7 @@ package enum MultiPaxosSMRModel {
                                 Guard(state.messages.contains(notice))
                             }
                         }
-                        let committed = Slot.expression(status: Expr<FormalString>("Committed"), cmd: slot.cmd, voted: slot.voted)
+                        let committed = Slot.expression(status: Expr<String>("Committed"), cmd: slot.cmd, voted: slot.voted)
                         state.node[replica].set(Node.expression(leader: current.leader,
                             kvalue: If(writes.contains { w in Value.second(w) == slot.cmd }, then: slot.cmd, else: current.kvalue),
                             commitUpTo: index, balPrepared: current.balPrepared, balMaxKnown: current.balMaxKnown,
@@ -163,21 +163,21 @@ package enum MultiPaxosSMRModel {
                             With(ballots) { ballot in
                                 Guard(ballot > current.balMaxKnown)
                                 Guard(!replicas.contains { source in
-                                    state.messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("Prepare"), src: source, bal: ballot))))
+                                    state.messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("Prepare"), src: source, bal: ballot))))
                                 })
                                 state.node[replica].set(Node.expression(leader: Value.second(replica), kvalue: current.kvalue,
                                     commitUpTo: current.commitUpTo, balPrepared: 0, balMaxKnown: ballot, insts: resetSlots))
-                                state.messages.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("Prepare"), src: replica, bal: ballot))))
-                                state.messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: Expr<FormalString>("PrepareReply"), src: replica, bal: ballot, votes: votes))))
+                                state.messages.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("Prepare"), src: replica, bal: ballot))))
+                                state.messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: Expr<String>("PrepareReply"), src: replica, bal: ballot, votes: votes))))
                             }
                         }
                         When(true) {
                             With(replicas, ballots) { source, ballot in
-                                Guard(state.messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("Prepare"), src: source, bal: ballot)))))
+                                Guard(state.messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("Prepare"), src: source, bal: ballot)))))
                                 Guard(ballot > current.balMaxKnown)
                                 state.node[replica].set(Node.expression(leader: Value.second(source), kvalue: current.kvalue,
                                     commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: ballot, insts: resetSlots))
-                                state.messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: Expr<FormalString>("PrepareReply"), src: replica, bal: ballot, votes: votes))))
+                                state.messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: Expr<String>("PrepareReply"), src: replica, bal: ballot, votes: votes))))
                             }
                         }
                         When(current.leader == Value.second(replica) && current.balPrepared == 0) {
@@ -205,7 +205,7 @@ package enum MultiPaxosSMRModel {
                                     state.messages.formUnion(IntRange(1, through: slots).filter { i in
                                         preparedSlots[i].status == "Accepting"
                                     }.mapping { i in
-                                        Message.second(PhaseTwo.first(Accept.expression(type: Expr<FormalString>("Accept"), src: replica,
+                                        Message.second(PhaseTwo.first(Accept.expression(type: Expr<String>("Accept"), src: replica,
                                             bal: current.balMaxKnown, slot: i, cmd: preparedSlots[i].cmd)))
                                     })
                                 }
@@ -222,14 +222,14 @@ package enum MultiPaxosSMRModel {
                                     let command = state.pending[first]
                                     let vote = Vote.expression(bal: current.balPrepared, cmd: Value.second(command))
                                     state.node[replica].insts.set(SequenceMapping(length: slots) { i in
-                                        If(i == index, then: Slot.expression(status: Expr<FormalString>("Accepting"), cmd: Value.second(command), voted: vote),
+                                        If(i == index, then: Slot.expression(status: Expr<String>("Accepting"), cmd: Value.second(command), voted: vote),
                                            else: current.insts[i])
                                     })
-                                    state.messages.insert(Message.second(PhaseTwo.first(Accept.expression(type: Expr<FormalString>("Accept"),
+                                    state.messages.insert(Message.second(PhaseTwo.first(Accept.expression(type: Expr<String>("Accept"),
                                         src: replica, bal: current.balPrepared, slot: index, cmd: Value.second(command)))))
-                                    state.messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(type: Expr<FormalString>("AcceptReply"),
+                                    state.messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(type: Expr<String>("AcceptReply"),
                                         src: replica, bal: current.balPrepared, slot: index)))))
-                                    let request = Event.first(Request.expression(type: Expr<FormalString>("Req"), cmd: command))
+                                    let request = Event.first(Request.expression(type: Expr<String>("Req"), cmd: command))
                                     If(!state.observed.contains(request)) { state.observed.set(state.observed.appending(request)) }
                                 }
                             }
@@ -244,11 +244,11 @@ package enum MultiPaxosSMRModel {
                                 state.node[replica].set(Node.expression(leader: Value.second(accept.src), kvalue: current.kvalue,
                                     commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: accept.bal,
                                     insts: SequenceMapping(length: slots) { i in
-                                        If(i == accept.slot, then: Slot.expression(status: Expr<FormalString>("Accepting"), cmd: accept.cmd, voted: vote),
+                                        If(i == accept.slot, then: Slot.expression(status: Expr<String>("Accepting"), cmd: accept.cmd, voted: vote),
                                            else: current.insts[i])
                                     }))
                                 state.messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
-                                    type: Expr<FormalString>("AcceptReply"), src: replica, bal: accept.bal, slot: accept.slot)))))
+                                    type: Expr<String>("AcceptReply"), src: replica, bal: accept.bal, slot: accept.slot)))))
                             }
                         }
                         When(current.commitUpTo < slots) {
@@ -274,7 +274,7 @@ package enum MultiPaxosSMRModel {
                             && IntRange(0, through: slots).contains(n.commitUpTo)
                             && ballotRange.contains(n.balPrepared) && ballotRange.contains(n.balMaxKnown)
                             && n.insts.count == slots && n.insts.allSatisfy { slot in
-                                Set<FormalString>(["Empty", "Preparing", "Accepting", "Committed"]).contains(slot.status)
+                                Set<String>(["Empty", "Preparing", "Accepting", "Committed"]).contains(slot.status)
                                     && validCommands.contains(slot.cmd) && ballotRange.contains(slot.voted.bal)
                                     && validCommands.contains(slot.voted.cmd)
                             }
@@ -336,7 +336,7 @@ package enum MultiPaxosSMRModel {
                                     && state.observed[i].assuming(Ack.self).cmd == order[later]
                                 }
                                 let reqIndex = Select(from: eventPositions) { i in
-                                    state.observed[i] == Event.first(Request.expression(type: Expr<FormalString>("Req"), cmd: order[earlier]))
+                                    state.observed[i] == Event.first(Request.expression(type: Expr<String>("Req"), cmd: order[earlier]))
                                 }
                                 return ackIndex >= reqIndex
                             }

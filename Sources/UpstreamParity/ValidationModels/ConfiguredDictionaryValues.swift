@@ -4,16 +4,16 @@ import SwiftTLAMacros
 @TLAModel
 package enum ConfiguredDictionaryValues: Sendable {
     package struct Configuration {
-        @TLADomain(Set<Set<FormalString>>([Set<FormalString>([]), Set<FormalString>(["small"]), Set<FormalString>(["small", "big"])])) package let jugs: Set<FormalString>
-        @TLADomain(keys: \Configuration.jugs, values: Set<Int>([3, 5])) package let capacity: [FormalString: Int]
+        @TLADomain(Set<Set<String>>([Set<String>([]), Set<String>(["small"]), Set<String>(["small", "big"])])) package let jugs: Set<String>
+        @TLADomain(keys: \Configuration.jugs, values: Set<Int>([3, 5])) package let capacity: [String: Int]
     }
 
     package struct State {
-        package var contents: [FormalString: Int]
+        package var contents: [String: Int]
     }
 
     package enum Action: Hashable, Sendable {
-        case fill(jug: FormalString)
+        case fill(jug: String)
     }
 
     package static var spec: TLASpec {
@@ -34,22 +34,22 @@ package enum ConfiguredDictionaryValues: Sendable {
                 Exists(in: config.jugs, and: Set<Int>([3, 5])) { jug, amount in state.contents[jug] == amount } == !config.jugs.isEmpty
             }
             let Empty = SwiftTLA.Validation {
-                Bind(config.jugs, to: Set<FormalString>([]))
+                Bind(config.jugs, to: Set<String>([]))
                 Bind(config.capacity, to: [:])
             }.expectDeadlock(.violated)
             Empty
             let typedEmpty = SwiftTLA.Validation(label: "Typed empty") {
-                Bind(config.jugs, to: Set<FormalString>([]))
-                Bind(config.capacity, to: Dictionary<FormalString, Int>())
+                Bind(config.jugs, to: Set<String>([]))
+                Bind(config.capacity, to: [String: Int]())
             }.expectDeadlock(.violated)
             typedEmpty
             let oneJug = SwiftTLA.Validation(label: "One jug") {
-                Bind(config.jugs, to: Set<FormalString>(["small"]))
+                Bind(config.jugs, to: Set<String>(["small"]))
                 Bind(config.capacity, to: ["small": 3])
             }
             oneJug
             let twoJugs = SwiftTLA.Validation(label: "Two jugs") {
-                Bind(config.jugs, to: Set<FormalString>(["small", "big"]))
+                Bind(config.jugs, to: Set<String>(["small", "big"]))
                 Bind(config.capacity, to: ["small": 3, "big": 5])
             }
             twoJugs

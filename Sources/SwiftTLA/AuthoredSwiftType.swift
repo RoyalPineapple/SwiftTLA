@@ -3,11 +3,8 @@
 /// The generated machine stores and computes with the author's own types. The emitter compares
 /// this spelling with the Swift type it computes with: equal types need no conversion at all.
 package indirect enum AuthoredSwiftType: Hashable, Sendable {
-    case int, bool
-    /// `Swift.String`, which compares canonically equivalent spellings as equal.
-    case swiftString
-    /// `FormalString`, which keeps each formal spelling distinct.
-    case formalString
+    /// `Swift.String` is the model's string: its formal value is the string's canonical composition (NFC).
+    case int, bool, string
     /// An enum or struct the model declares, by its qualified name.
     case nominal(String)
     /// A type parameter of a generic model.
@@ -29,7 +26,7 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
     /// `Set` or `Dictionary` of it needs no identity of its own.
     package var usesNativeScalarStorage: Bool {
         switch self {
-        case .int, .bool: true
+        case .int, .bool, .string: true
         case .array(let element), .swiftSet(let element): element.usesNativeScalarStorage
         case .swiftDictionary(let key, let value): key.usesNativeScalarStorage && value.usesNativeScalarStorage
         default: false

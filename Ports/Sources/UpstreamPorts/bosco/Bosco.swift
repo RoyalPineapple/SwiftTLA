@@ -23,7 +23,7 @@ package enum BoscoModel {
     }
 
     package struct State {
-        @TLAName("pc") package var phase: [Int: FormalString]
+        @TLAName("pc") package var phase: [Int: String]
         @TLAName("rcvd") package var received: [Int: FormalSet<Vote>]
         package var sent: FormalSet<Vote> = FormalSet<Vote>()
     }
@@ -48,7 +48,7 @@ package enum BoscoModel {
             let byzantineVotes = faulty.flatMapping { sender in echoes.mapping { echo in Vote.expression(sender: sender, echo: echo) } }
 
             let state = State.initially(in: scope,
-                phase: .oneOf(Functions(from: correct, to: Set<FormalString>(["V0", "V1"]))),
+                phase: .oneOf(Functions(from: correct, to: Set<String>(["V0", "V1"]))),
                 received: .value(Dictionary<Int, FormalSet<Vote>>.mapping(over: correct) { _ in FormalSet<Vote>() }))
 
             Do(Action.Label.receiveAndAdvance, over: correct) { process in
@@ -88,7 +88,7 @@ package enum BoscoModel {
             }
             Invariant("TypeOK") {
                 state.sent.isSubset(of: messages)
-                Functions(from: correct, to: Set<FormalString>(["V0", "V1", "S0", "S1", "D0", "D1", "U0", "U1"])).contains(state.phase)
+                Functions(from: correct, to: Set<String>(["V0", "V1", "S0", "S1", "D0", "D1", "U0", "U1"])).contains(state.phase)
                 state.received.keys == correct && correct.allSatisfy { process in state.received[process].isSubset(of: messages) }
             }
             let decidedZero = correct.contains { process in state.phase[process] == "D0" }

@@ -21,7 +21,7 @@ package enum ReachableModel {
     package struct State {
         package var marked: FormalSet<Node>
         @TLAName("vroot") package var frontier: FormalSet<Node>
-        @TLAName("pc") package var location: FormalString = "a"
+        @TLAName("pc") package var location: String = "a"
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -77,7 +77,7 @@ package enum ReachableModel {
             WeakFairness(anyOf: [processFrontierOrFinish, terminating])
 
             let wellTyped = state.marked.isSubset(of: nodes) && state.frontier.isSubset(of: nodes)
-                && Set<FormalString>(["a", "Done"]).contains(state.location) && (state.location != "Done" || state.frontier.isEmpty)
+                && Set<String>(["a", "Done"]).contains(state.location) && (state.location != "Done" || state.frontier.isEmpty)
             let discovered = state.marked.union(state.frontier)
             let reachable = FormalCall(as: FormalSet<Node>.self, "ReachableFrom", root, successors)
             let remaining = FormalCall(as: FormalSet<Node>.self, "ReachableFrom", state.frontier, successors)

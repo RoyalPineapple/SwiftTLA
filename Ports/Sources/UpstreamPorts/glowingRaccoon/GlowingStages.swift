@@ -12,12 +12,12 @@ package enum GlowingStagesModel {
     }
 
     package struct State {
-        package var tee: FormalString = "Hot"
+        package var tee: String = "Hot"
         package var primer: Int
         package var dna: Int
         package var template: Int = 0
         package var hybrid: Int = 0
-        package var stage: FormalString = "init"
+        package var stage: String = "init"
         package var cycle: Int = 0
     }
 
@@ -70,9 +70,9 @@ package enum GlowingStagesModel {
             WeakFairness(extend)
 
             Invariant("TypeOK") {
-                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                Set<String>(["Warm", "Hot", "TooHot"]).contains(state.tee)
                 state.primer >= 0 && state.dna >= 0 && state.template >= 0 && state.hybrid >= 0 && state.cycle >= 0
-                Set<FormalString>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
+                Set<String>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
             }
             let cleanInstance = Instance(of: GlowingCleanModel.Machine.self) {
                 Bind(\.initialDNA, to: config.initialDNA)

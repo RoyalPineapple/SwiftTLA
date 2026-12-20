@@ -34,7 +34,7 @@ package enum YoYoPruningModel {
     }
 
     package struct State {
-        @TLAName("phase") package var phases: [Int: FormalString]
+        @TLAName("phase") package var phases: [Int: String]
         package var incoming: [Int: Set<Int>]
         package var outgoing: [Int: Set<Int>]
         package var mailbox: [Int: FormalSet<Message>]
@@ -65,7 +65,7 @@ package enum YoYoPruningModel {
                 nodes.filter { m in edges.contains(Set<Int>().inserting(n).inserting(m)) }
             }
             let state = State.initially(in: scope,
-                phases: .value(Dictionary<Int, FormalString>.mapping(over: nodes) { _ in "down" }),
+                phases: .value(Dictionary<Int, String>.mapping(over: nodes) { _ in "down" }),
                 incoming: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { n in neighbors[n].filter { m in m < n } }),
                 outgoing: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { n in neighbors[n].filter { m in m > n } }),
                 mailbox: .value(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { _ in FormalSet<Message>() }),
@@ -157,7 +157,7 @@ package enum YoYoPruningModel {
                 state.active.keys == nodes
                 state.phases.keys == nodes && state.incoming.keys == nodes && state.outgoing.keys == nodes && state.mailbox.keys == nodes
                 nodes.allSatisfy { node in
-                    Set<FormalString>(["down", "up"]).contains(state.phases[node]) && state.incoming[node].isSubset(of: neighbors[node])
+                    Set<String>(["down", "up"]).contains(state.phases[node]) && state.incoming[node].isSubset(of: neighbors[node])
                         && state.outgoing[node].isSubset(of: neighbors[node]) && state.mailbox[node].isSubset(of: messages)
                         && state.mailbox[node].allSatisfy { msg in
                             let sender = FormalCall(as: Int.self, "Sender", msg)

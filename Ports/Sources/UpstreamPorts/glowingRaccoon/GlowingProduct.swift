@@ -12,7 +12,7 @@ package enum GlowingProductModel {
     }
 
     package struct State {
-        package var tee: FormalString = "Hot"
+        package var tee: String = "Hot"
         package var primer: Int
         package var longTemplate: Int = 0
         package var shortTemplate: Int = 0
@@ -24,7 +24,7 @@ package enum GlowingProductModel {
         package var shortLongDouble: Int = 0
         package var tinyShortDouble: Int = 0
         package var product: Int = 0
-        package var stage: FormalString = "init"
+        package var stage: String = "init"
         package var cycle: Int = 0
     }
 
@@ -103,12 +103,12 @@ package enum GlowingProductModel {
             WeakFairness(extend)
 
             Invariant("TypeOK") {
-                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                Set<String>(["Warm", "Hot", "TooHot"]).contains(state.tee)
                 state.primer >= 0 && state.cycle >= 0
                 state.longTemplate >= 0 && state.shortTemplate >= 0 && state.tinyTemplate >= 0
                 state.longHybrid >= 0 && state.shortHybrid >= 0 && state.tinyHybrid >= 0
                 state.longLongDouble >= 0 && state.shortLongDouble >= 0 && state.tinyShortDouble >= 0 && state.product >= 0
-                Set<FormalString>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
+                Set<String>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
             }
             Invariant("thirdCycleProduct") { state.cycle >= 3 || state.product == 0 }
             let stagesInstance = Instance(of: GlowingStagesModel.Machine.self) {

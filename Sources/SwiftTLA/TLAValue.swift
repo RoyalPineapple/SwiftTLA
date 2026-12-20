@@ -132,7 +132,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
 
     @_documentation(visibility: internal)
     public static func canonicalSwiftString(_ value: String) -> Self {
-        .string(value.precomposedStringWithCanonicalMapping)
+        .string(value._canonicalComposition)
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {

@@ -11,7 +11,7 @@ let nativeStringTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "StringLiteralTy
 let nativeIntType = nativeIntTypeTokens.joined()
 let nativeBoolType = nativeBoolTypeTokens.joined()
 let nativeStringType = nativeStringTypeTokens.joined()
-let nativeStringValueType = "SwiftTLA._NativeString"
+let nativeStringValueType = "Swift.String"
 /// Generated lazy locals that hold a snapshot's projected state variables begin with this prefix.
 let nativeStateProjectionPrefix = "_projected"
 
@@ -320,7 +320,7 @@ struct NativeSwiftEmitter {
         switch type {
         case .int: return .int
         case .bool: return .bool
-        case .string: return .formalString
+        case .string: return .string
         case .named(let name):
             return name.hasSuffix("?") ? .optional(.nominal(String(name.dropLast()))) : .nominal(name)
         case .oneOf(let first, let second):
@@ -468,9 +468,8 @@ struct NativeSwiftEmitter {
     }
 
     /// A field of an authored record that the author stores as a Swift type other than the one generated code
-    /// computes with: a Swift `String` for a formal string, or a Swift `Set` for a set computed with formal identity.
+    /// computes with: a Swift `Set` for a set computed with formal identity.
     enum AuthoredFieldStorage {
-        case swiftString
         case swiftSet(identity: Int)
     }
 
@@ -479,7 +478,6 @@ struct NativeSwiftEmitter {
               let authored = model.authoredRecordFields[type]?[fields[index].name] else { return nil }
         let computed = computedSwiftType(fields[index].type)
         switch (authored, computed) {
-        case (.swiftString, .formalString?): return .swiftString
         case (.swiftSet(let member), .formalSet(let computedMember)?) where member == computedMember:
             return nativeSetIdentity(for: fields[index].type).map { .swiftSet(identity: $0) }
         default: return nil
@@ -505,7 +503,6 @@ struct NativeSwiftEmitter {
     func fieldRead(_ base: String, type: CompiledValueType, index: Int) -> String {
         let read = base + "." + fieldName(type, index: index)
         switch authoredFieldStorage(type, index: index) {
-        case .swiftString: return "SwiftTLA._NativeString(sourceString: \(read))"
         case .swiftSet(let identity): return "SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(read))"
         case nil: return read
         }
@@ -514,19 +511,9 @@ struct NativeSwiftEmitter {
     func fieldArgument(_ value: String, type: CompiledValueType, index: Int) -> String {
         let field = fieldName(type, index: index, escaped: false)
         switch authoredFieldStorage(type, index: index) {
-        case .swiftString: return field + ": try SwiftTLA._NativeMachineOperations.authoredString(" + value + ")"
         case .swiftSet: return field + ": try SwiftTLA._NativeMachineOperations.authoredSet(" + value + ")"
         case nil: return field + ": " + value
         }
-    }
-
-    /// A record field argument from a literal. A string in canonical composition is the author's `String` literal itself.
-    func fieldLiteralArgument(_ value: CompiledValue, as fieldType: CompiledValueType, type: CompiledValueType, index: Int) throws -> String {
-        guard case .string(let text) = value, case .swiftString? = authoredFieldStorage(type, index: index),
-              text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
-            return fieldArgument(try literal(value, as: fieldType), type: type, index: index)
-        }
-        return fieldName(type, index: index, escaped: false) + ": " + String(reflecting: text)
     }
 
     func finiteCaseName(_ members: [CompiledValue], index: Int) -> String {
@@ -570,7 +557,7 @@ struct NativeSwiftEmitter {
         switch (value, type) {
         case (.integer(let value), .int): return value == Int.min ? "SwiftTLA._nativeIntMinimum()" : String(value)
         case (.boolean(let value), .bool): return String(value)
-        case (.string(let value), .string): return "\(nativeStringValueType)(formalString: \(String(reflecting: value)))"
+        case (.string(let value), .string): return String(reflecting: value)
         case (.constant(let value), .modelValue):
             guard let caseName = typeDeclarations.modelValueCases[value] else {
                 throw unsupported("unresolved model value")
@@ -605,7 +592,7 @@ struct NativeSwiftEmitter {
                 guard let value = value.fields.first(where: { $0.key == .string(field.name) })?.value else {
                     throw unsupported("record field \(field.name)")
                 }
-                return try fieldLiteralArgument(value, as: field.type, type: type, index: index)
+                return fieldArgument(try literal(value, as: field.type), type: type, index: index)
             }
             return "\(name)(\(arguments.joined(separator: ", ")))"
         default: throw unsupported("literal \(value) as \(type)")

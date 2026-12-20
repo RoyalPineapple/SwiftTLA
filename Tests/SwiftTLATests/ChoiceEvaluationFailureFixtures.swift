@@ -340,8 +340,8 @@ enum CoordinateCandidateFailuresModel: Sendable {
 @TLAModel
 enum StateDependentStringCandidateFailuresModel: Sendable {
     struct State {
-        var members: Set<FormalString>
-        var replacement: Set<FormalString>
+        var members: Set<String>
+        var replacement: Set<String>
         var divisor: Int = 0
         var modulus: Int = -1
         var result: Int = 0
@@ -355,8 +355,8 @@ enum StateDependentStringCandidateFailuresModel: Sendable {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "StateDependentStringCandidateFailuresModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
-                members: .value(Set<FormalString>(["alpha", "zed"])),
-                replacement: .value(Set<FormalString>(["zed", "é"])))
+                members: .value(Set<String>(["alpha", "zed"])),
+                replacement: .value(Set<String>(["zed", "é"])))
 
             Do(Action.replace) {
                 Assign(state.members, to: state.replacement)

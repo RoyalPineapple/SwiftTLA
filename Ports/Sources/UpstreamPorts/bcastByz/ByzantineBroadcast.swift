@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ByzantineBroadcastModel {
-    package typealias Message = Pair<Int, FormalString>
+    package typealias Message = Pair<Int, String>
 
     package struct Configuration {
         @TLAName("N") package let processCount: Int
@@ -18,7 +18,7 @@ package enum ByzantineBroadcastModel {
     package struct State {
         @TLAName("Corr") package var correct: Set<Int>
         @TLAName("Faulty") package var faulty: Set<Int>
-        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("pc") package var phases: [Int: String]
         @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
         package var sent: Set<Message> = Set<Message>()
     }
@@ -32,14 +32,14 @@ package enum ByzantineBroadcastModel {
             Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
                 && config.threshold <= (config.processCount - 1) / 3)
             let processes = IntRange(1, through: config.processCount)
-            let echo: FormalString = "ECHO"
-            let initialPhases = If(config.noBroadcast, then: Set<FormalString>(["V0"]), else: Set<FormalString>(["V0", "V1"]))
+            let echo: String = "ECHO"
+            let initialPhases = If(config.noBroadcast, then: Set<String>(["V0"]), else: Set<String>(["V0", "V1"]))
             let state = State.initially(in: scope,
                 correct: .oneOf(Subsets(of: processes).filter { members in members.count == config.processCount - config.faultLimit }),
                 faulty: .value(processes.subtracting(State.initial(\.correct))),
                 phases: .oneOf(Functions(from: processes, to: initialPhases)),
                 inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
-            let byzantineMessages = state.faulty.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
+            let byzantineMessages = state.faulty.mapping { p in Pair<Int, String>.literal(p, echo) }
 
             Do(Action.deliverOrRelay) {
                 Either {
@@ -56,12 +56,12 @@ package enum ByzantineBroadcastModel {
                                     When(current == "V1" || (current == "V0" && received.count >= relay && received.count < accept)) {
                                         state.inboxes[p].set(received)
                                         state.phases[p].set("SE")
-                                        state.sent.insert(Pair<Int, FormalString>.literal(p, echo))
+                                        state.sent.insert(Pair<Int, String>.literal(p, echo))
                                     }
                                     When(current != "AC" && received.count >= accept) {
                                         state.inboxes[p].set(received)
                                         state.phases[p].set("AC")
-                                        state.sent.set(If(current == "SE", then: state.sent, else: state.sent.inserting(Pair<Int, FormalString>.literal(p, echo))))
+                                        state.sent.set(If(current == "SE", then: state.sent, else: state.sent.inserting(Pair<Int, String>.literal(p, echo))))
                                     }
                                 }
                             }
@@ -74,9 +74,9 @@ package enum ByzantineBroadcastModel {
                 state.inboxes[receiver].intersection(byzantineMessages)
             }
             WeakFairnessNext(preserving: receivedFromFaulty)
-            let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
+            let messages = processes.mapping { p in Pair<Int, String>.literal(p, echo) }
             Invariant("TypeOK") {
-                state.phases.keys == processes && processes.allSatisfy { p in Set<FormalString>(["V0", "V1", "SE", "AC"]).contains(state.phases[p]) }
+                state.phases.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "SE", "AC"]).contains(state.phases[p]) }
                 state.correct.isSubset(of: processes) && state.faulty.isSubset(of: processes) && state.sent.isSubset(of: messages)
                 state.inboxes.keys == processes && processes.allSatisfy { p in state.inboxes[p].isSubset(of: state.sent.union(byzantineMessages)) }
             }

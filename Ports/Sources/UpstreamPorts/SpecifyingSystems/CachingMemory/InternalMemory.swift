@@ -39,7 +39,7 @@ package enum InternalMemoryModel {
 
     package struct State {
         @TLAName("mem") package var memory: FormalDictionary<Atom, Atom>
-        @TLAName("ctl") package var requestPhase: FormalDictionary<Atom, FormalString>
+        @TLAName("ctl") package var requestPhase: FormalDictionary<Atom, String>
         @TLAName("buf") package var messageBuffer: FormalDictionary<Atom, Message>
         @TLAName("memInt") package var memoryInterface: Pair<Atom, Message>
     }
@@ -64,7 +64,7 @@ package enum InternalMemoryModel {
             let firstProcess = Select(from: processes) { _ in true }
             let state = State.initially(in: scope,
                 memory: .oneOf(Functions(from: addresses, to: values)),
-                requestPhase: .value(FormalDictionary<Atom, FormalString>.mapping(over: processes) { _ in "rdy" }),
+                requestPhase: .value(FormalDictionary<Atom, String>.mapping(over: processes) { _ in "rdy" }),
                 messageBuffer: .value(FormalDictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) }),
                 memoryInterface: .value(Pair<Atom, Message>.literal(firstProcess, Message.second(noValue))))
 
@@ -96,7 +96,7 @@ package enum InternalMemoryModel {
             Invariant("TypeInvariant") {
                 state.memory.keys == addresses && addresses.allSatisfy { a in values.contains(state.memory[a]) }
                     && state.requestPhase.keys == processes && state.messageBuffer.keys == processes
-                    && processes.allSatisfy { p in Set<FormalString>(["rdy","busy","done"]).contains(state.requestPhase[p])
+                    && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(state.requestPhase[p])
                         && requestMessages.union(replyValues).contains(state.messageBuffer[p])
                     }
             }

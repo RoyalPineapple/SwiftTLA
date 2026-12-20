@@ -258,13 +258,12 @@ package final class SourceTypeResolver {
         switch name {
         case "TLAValue":
             throw CompiledValueType.diagnostic("type", "raw TLAValue is a formal-engine value, not a generated Swift state type")
-        case "Int", "Bool", "String", "FormalString", "_NativeString":
+        case "Int", "Bool", "String":
             _ = try resolveArguments(expecting: 0)
             switch name {
             case "Int": return .init(type: .int, view: .integer, authored: .int)
             case "Bool": return .init(type: .bool, view: .boolean, authored: .bool)
-            case "String": return .init(type: .string, view: .string, authored: .swiftString)
-            default: return .init(type: .string, view: .string, authored: .formalString)
+            default: return .init(type: .string, view: .string, authored: .string)
             }
         case "Optional": return try optional(resolveArguments(expecting: 1)[0])
         case "Set", "SetExpr", "FormalSet":

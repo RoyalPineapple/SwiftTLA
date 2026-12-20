@@ -8,15 +8,15 @@ import SwiftTLAMacros
 @TLAModel
 package enum APSpanTreeModel {
     package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<FormalString>
-        @TLAName("Root") package let root: FormalString
+        @TLAName("Nodes") package let nodes: Set<String>
+        @TLAName("Root") package let root: String
         @TLAName("MaxCardinality") package let maxCardinality: Int
-        @TLAName("Edges") package let edges: Set<Set<FormalString>>
+        @TLAName("Edges") package let edges: Set<Set<String>>
     }
 
     package struct State {
-        @TLAName("mom") package var parent: Dictionary<FormalString, FormalString>
-        @TLAName("dist") package var distanceFromRoot: Dictionary<FormalString, Int>
+        @TLAName("mom") package var parent: Dictionary<String, String>
+        @TLAName("dist") package var distanceFromRoot: Dictionary<String, Int>
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -30,14 +30,14 @@ package enum APSpanTreeModel {
             Assume(nodes.contains(config.root) && config.maxCardinality >= nodes.count)
             Assume(config.edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 })
             let state = State.initially(in: scope,
-                parent: .value(Dictionary<FormalString, FormalString>.mapping(over: nodes) { n in n.expr }),
-                distanceFromRoot: .value(Dictionary<FormalString, Int>.mapping(over: nodes) { n in
+                parent: .value(Dictionary<String, String>.mapping(over: nodes) { n in n.expr }),
+                distanceFromRoot: .value(Dictionary<String, Int>.mapping(over: nodes) { n in
                     If(n == config.root, then: 0, else: config.maxCardinality)
                 }))
 
             Do(Action.relax) {
                 With(nodes, nodes) { n, m in
-                    Guard(config.edges.contains(Set<FormalString>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
+                    Guard(config.edges.contains(Set<String>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
                     With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
                         state.distanceFromRoot[n].set(distance)
                         state.parent[n].set(m)

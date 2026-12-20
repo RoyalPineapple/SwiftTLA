@@ -6,24 +6,24 @@ import SwiftTLAMacros
 @TLAModel
 package enum APParallelReachabilityModel {
     package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<FormalString>
-        @TLAName("Procs") package let workers: Set<FormalString>
-        @TLAName("Root") package let root: FormalString
-        @TLAName("Succ") @TLADomain(keys: \Configuration.nodes, values: Subsets(of: FormalString.all))
-        package let successors: [FormalString: Set<FormalString>]
+        @TLAName("Nodes") package let nodes: Set<String>
+        @TLAName("Procs") package let workers: Set<String>
+        @TLAName("Root") package let root: String
+        @TLAName("Succ") @TLADomain(keys: \Configuration.nodes, values: Subsets(of: String.all))
+        package let successors: [String: Set<String>]
     }
 
     package struct State {
-        package var marked: Set<FormalString> = []
-        @TLAName("vroot") package var frontier: Set<FormalString>
-        @TLAName("u") package var current: [FormalString: FormalString]
-        @TLAName("toVroot") package var pending: [FormalString: Set<FormalString>]
+        package var marked: Set<String> = []
+        @TLAName("vroot") package var frontier: Set<String>
+        @TLAName("u") package var current: [String: String]
+        @TLAName("toVroot") package var pending: [String: Set<String>]
     }
 
     package enum Action: Hashable, Sendable {
-        @TLAName("a") case claimFrontierNode(process: FormalString)
-        @TLAName("b") case markOrRemoveNode(process: FormalString)
-        @TLAName("c") case publishNextSuccessor(process: FormalString)
+        @TLAName("a") case claimFrontierNode(process: String)
+        @TLAName("b") case markOrRemoveNode(process: String)
+        @TLAName("c") case publishNextSuccessor(process: String)
         @TLAName("Terminating") case terminated
     }
 
@@ -36,9 +36,9 @@ package enum APParallelReachabilityModel {
             Assume(nodes.contains(root) && !workers.isEmpty)
             Assume(nodes.allSatisfy { node in config.successors[node].isSubset(of: nodes) })
             let state = State.initially(in: scope,
-                frontier: .value(Set<FormalString>().inserting(root)),
-                current: .value(Dictionary<FormalString, FormalString>.mapping(over: workers) { _ in root }),
-                pending: .value(Dictionary<FormalString, Set<FormalString>>.mapping(over: workers) { _ in Set<FormalString>() }))
+                frontier: .value(Set<String>().inserting(root)),
+                current: .value(Dictionary<String, String>.mapping(over: workers) { _ in root }),
+                pending: .value(Dictionary<String, Set<String>>.mapping(over: workers) { _ in Set<String>() }))
             Algorithm("ParallelReachability") {
                 Each(workers, fairness: .weak) { worker in
                     Do(Action.Label.claimFrontierNode) {
@@ -91,7 +91,7 @@ package enum APParallelReachabilityChecks {
 
     package static var scenarios: [Run] {
         get throws {
-            let nodes: Set<FormalString> = ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"]
+            let nodes: Set<String> = ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"]
             let neighbors = Dictionary(uniqueKeysWithValues: nodes.map { ($0, nodes.subtracting([$0])) })
             return try [
                 check("APParReach", .init(nodes: nodes, workers: ["p1_OF_PROC", "p2_OF_PROC"], root: "n1_OF_NODE", successors: neighbors)),

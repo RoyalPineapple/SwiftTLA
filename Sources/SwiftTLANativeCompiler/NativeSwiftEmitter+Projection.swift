@@ -69,7 +69,7 @@ extension NativeSwiftEmitter {
         case .parameter: throw unsupported("a generic model is not emitted yet")
         case .int: return "SwiftTLA._nativeFormalInt(\(value))"
         case .bool: return "SwiftTLA.TLAValue.bool(\(value))"
-        case .string: return "SwiftTLA._nativeFormalString(\(value).formalString)"
+        case .string: return "SwiftTLA._nativeFormalString(\(value))"
         case .modelValue: return "SwiftTLA.TLAValue.constant(\(value).rawValue)"
         case .controlLocation:
             return switching(program.layout.controlLocations.map {
@@ -129,7 +129,7 @@ extension NativeSwiftEmitter {
         case .bool:
             return decode("guard case .boolean(let result) = \(value) else { \(invalid) }; return result")
         case .string:
-            return decode("guard case .string(let result) = \(value) else { \(invalid) }; return SwiftTLA._NativeString(formalString: result)")
+            return decode("guard case .string(let result) = \(value) else { \(invalid) }; return result")
         case .modelValue:
             return decode("guard case .string(let name) = \(value), let result = _ModelValue(rawValue: name) else { \(invalid) }; return result")
         case .named(let name):
@@ -272,7 +272,7 @@ extension NativeSwiftEmitter {
         switch type {
         case .parameter: throw unsupported("a generic model is not emitted yet")
         case .int: return .integers
-        case .string: return .strings { "\($0).formalString" }
+        case .string: return .strings { "\($0)._canonicalComposition" }
         case .controlLocation:
             let locations = program.layout.controlLocations
             return classify(locations.map { .string($0.formalName) }, cases: locations.map { "location\($0.id.ordinal)" })
@@ -310,7 +310,7 @@ extension NativeSwiftEmitter {
             case .parameter: throw unsupported("a generic model is not emitted yet")
             case .int: return "try out.integer(value)"
             case .bool: return "try out.boolean(value)"
-            case .string: return "try out.string(value.formalString)"
+            case .string: return "try out.string(value._canonicalComposition)"
             case .modelValue:
                 let cases = typeDeclarations.modelValueCases.sorted { $0.key < $1.key }
                 guard !cases.isEmpty else { throw unsupported("model value without cases") }

@@ -64,7 +64,7 @@ extension NativeSwiftEmitter {
             }
         }
         let locations = program.layout.controlLocations.map {
-            "case SwiftTLA._NativeString(formalString: \(String(reflecting: $0.formalName))): return .location\($0.id.ordinal)"
+            "case \(String(reflecting: $0.formalName)): return .location\($0.id.ordinal)"
         }
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
@@ -77,7 +77,7 @@ extension NativeSwiftEmitter {
         }
         public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
             func _location(_ label: Swift.String) throws -> _ControlLocation {
-                switch SwiftTLA._NativeString(formalString: label) {
+                switch label {
                 \(locations.joined(separator: "\n"))
                 default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: pc.formalName)))
                 }

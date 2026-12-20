@@ -12,7 +12,7 @@ package enum DuplicateUnionSuccessorModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Mark: Hashable, Sendable, FormalCollectionElement {
-        package let label: FormalString
+        package let label: String
         package let weight: Int
     }
     package typealias Slot = OneOf<Mark, Tag>

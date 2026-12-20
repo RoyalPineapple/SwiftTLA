@@ -15,7 +15,7 @@ package enum InnerSerialModel {
     package struct RegisterValue: Hashable, Sendable, FormalCollectionElement {
         package let adr: Atom
         package let val: Atom
-        package let op: FormalString
+        package let op: String
     }
     package struct Operation: Hashable, Sendable, FormalCollectionElement {
         package let req: RegisterValue
@@ -67,12 +67,12 @@ package enum InnerSerialModel {
             let values = config.values
             let initialWrite = config.initialWrite
             let maxQueueLength = config.maxQueueLength
-            let freeTag: FormalString = "Free"
+            let freeTag: String = "Free"
             let free: Expr<Set<RegisterValue>> = addresses.flatMapping { a in
                 values.mapping { v in RegisterValue.expression(adr: a, val: v, op: freeTag) }
             }
             let requests: Expr<Set<RegisterValue>> = addresses.flatMapping { a in values.flatMapping { v in
-                Set<FormalString>(["Rd", "Wr"]).mapping { op in RegisterValue.expression(adr: a, val: v, op: op) }
+                Set<String>(["Rd", "Wr"]).mapping { op in RegisterValue.expression(adr: a, val: v, op: op) }
             } }
             let state = State.initially(in: scope,
                 registerFile: .oneOf(Functions(from: processes, to: Functions(from: registers, to: free))),
@@ -202,7 +202,7 @@ package enum InnerSerialModel {
                         else: requestAt[Select(from: writes) { w in
                             w.proc == src.assuming(OperationID.self).proc && w.idx == src.assuming(OperationID.self).idx
                         }].val)
-                    let reply: Expr<RegisterValue> = RegisterValue.expression(adr: req.adr, val: val, op: Expr<FormalString>("Rd"))
+                    let reply: Expr<RegisterValue> = RegisterValue.expression(adr: req.adr, val: val, op: Expr<String>("Rd"))
                     let done: Expr<QueueEntry> = QueueEntry.second(ReadOperation.expression(req: reply, reg: Atom.done, source: src))
                     let queue: Expr<[QueueEntry]> = SequenceMapping(length: state.operationQueues[proc].count) { i in
                         If(i == idx, then: done, else: state.operationQueues[proc][i])
@@ -243,7 +243,7 @@ package enum InnerSerialModel {
                 let register: Expr<Atom> = registerAt[i]
                 let validAddress: Expr<Bool> = addresses.contains(request.adr)
                 let validValue: Expr<Bool> = values.contains(request.val)
-                let validOperation: Expr<Bool> = Set<FormalString>(["Rd", "Wr"]).contains(request.op)
+                let validOperation: Expr<Bool> = Set<String>(["Rd", "Wr"]).contains(request.op)
                 let isDone: Expr<Bool> = register == Atom.done
                 let isCompletedRead: Expr<Bool> = completedReads.contains(i)
                 let isRead: Expr<Bool> = request.op == "Rd"

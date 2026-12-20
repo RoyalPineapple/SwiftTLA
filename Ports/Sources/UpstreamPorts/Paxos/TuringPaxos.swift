@@ -14,23 +14,23 @@ package enum TuringPaxosModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Prepare: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let bal: Int
     }
     package struct Promise: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let acc: Atom
         package let bal: Int
         package let mbal: Int
         package let mval: Atom
     }
     package struct Propose: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let bal: Int
         package let val: Atom
     }
     package struct Accept: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let acc: Atom
         package let bal: Int
         package let val: Atom
@@ -82,14 +82,14 @@ package enum TuringPaxosModel {
             let accepts = state.msgs.filter { m in m.recordFields == Set<String>(["type", "acc", "bal", "val"]) }.mapping { m in m.assuming(Accept.self) }
 
             Do(Action.Label.prepare, over: ballots) { b in
-                state.msgs.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("1a"), bal: b))))
+                state.msgs.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("1a"), bal: b))))
             }
             Do(Action.Label.promise, over: acceptors) { a in
                 With(ballots) { b in
-                    Guard(state.msgs.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("1a"), bal: b)))))
+                    Guard(state.msgs.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("1a"), bal: b)))))
                     Guard(b > state.maxBal[a])
                     state.msgs.insert(Message.first(PhaseOne.second(Promise.expression(
-                        type: Expr<FormalString>("1b"), acc: a, bal: b, mbal: state.maxVBal[a], mval: state.maxVal[a]))))
+                        type: Expr<String>("1b"), acc: a, bal: b, mbal: state.maxVBal[a], mval: state.maxVal[a]))))
                     state.maxBal[a].set(b)
                 }
             }
@@ -100,17 +100,17 @@ package enum TuringPaxosModel {
                     let voted = replies.filter { m in m.mbal >= 0 }
                     Guard(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
                     Guard(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
-                    state.msgs.insert(Message.second(PhaseTwo.first(Propose.expression(type: Expr<FormalString>("2a"), bal: b, val: v))))
+                    state.msgs.insert(Message.second(PhaseTwo.first(Propose.expression(type: Expr<String>("2a"), bal: b, val: v))))
                 }
             }
             Do(Action.Label.accept, over: acceptors) { a in
                 With(ballots, values) { b, v in
-                    Guard(state.msgs.contains(Message.second(PhaseTwo.first(Propose.expression(type: Expr<FormalString>("2a"), bal: b, val: v)))))
+                    Guard(state.msgs.contains(Message.second(PhaseTwo.first(Propose.expression(type: Expr<String>("2a"), bal: b, val: v)))))
                     Guard(b >= state.maxBal[a])
                     state.maxBal[a].set(b)
                     state.maxVBal[a].set(b)
                     state.maxVal[a].set(v)
-                    state.msgs.insert(Message.second(PhaseTwo.second(Accept.expression(type: Expr<FormalString>("2b"), acc: a, bal: b, val: v))))
+                    state.msgs.insert(Message.second(PhaseTwo.second(Accept.expression(type: Expr<String>("2b"), acc: a, bal: b, val: v))))
                 }
             }
 

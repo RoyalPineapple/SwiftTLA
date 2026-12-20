@@ -18,8 +18,8 @@ struct EnumEncodingTests {
 
     @Test("generated enum transitions and exports retain model values and strings")
     func preservesFormalTags() throws {
-        let authored = SetExpr<String>.literal(Expr(EncodedEnumDomain.Datum.text).assuming(String.self), Expr("é"))
-        let exactStrings: Set<TLAValue> = [.string("e\u{301}"), .string("é")]
+        let authored = SetExpr<String>.literal(Expr(EncodedEnumDomain.Datum.text).assuming(String.self), Expr("e\u{301}"))
+        let exactStrings: Set<TLAValue> = [.string("\u{e9}")]
         #expect(try compiledValue(authored.stateExpr) == .set(exactStrings))
         for value in EncodedEnumDomain.Datum.allCases {
             #expect(try compiledValue(Expr(value).rawValue.stateExpr) == .canonicalSwiftString(value.rawValue))
@@ -27,7 +27,7 @@ struct EnumEncodingTests {
         let scenario = try #require(EncodedEnumDomain.Machine.validationScenarios().first)
         let machines = try scenario.initialMachines()
         let token = try #require(TLAStateProjection.Token(validating: "value"))
-        let expected: Set<TLAValue> = [.constant("d1"), .constant("d2"), .string("e\u{301}")]
+        let expected: Set<TLAValue> = [.constant("d1"), .constant("d2"), .string("\u{e9}")]
         typealias Datum = EncodedEnumDomain.Datum
         let members: FormalSet<Datum> = [.first, .second, .text, .first]
         #expect(members.count == 3)
@@ -37,7 +37,7 @@ struct EnumEncodingTests {
         var mapping: FormalDictionary<Datum, Datum> = [.first: .second, .second: .text]
         #expect(mapping.count == 2)
         #expect(mapping[.first]?.tlaValue == .constant("d2"))
-        #expect(mapping[.second]?.tlaValue == .string("e\u{301}"))
+        #expect(mapping[.second]?.tlaValue == .string("\u{e9}"))
         let before = mapping
         mapping[.second] = .first
         #expect(mapping != before)
@@ -54,18 +54,17 @@ struct EnumEncodingTests {
         let rawToken = try #require(TLAStateProjection.Token(validating: "rawText"))
         let textsToken = try #require(TLAStateProjection.Token(validating: "texts"))
         let projection = try initial.formalProjection(of: initial.snapshot)
-        #expect(projection.value(for: rawToken) == .string("e\u{301}"))
+        #expect(projection.value(for: rawToken) == .string("\u{e9}"))
         #expect(projection.value(for: textsToken) == .set(exactStrings))
-        #expect(initial.state.texts.count == 2)
-        #expect(try initial.violatedInvariants(checking: [.RawTextPreserved], atLevel: 1).isEmpty)
+        #expect(initial.state.texts.count == 1)
+        #expect(try initial.violatedInvariants(checking: [.CanonicalSpellingsAreOne], atLevel: 1).isEmpty)
         #expect(try EncodedEnumDomain.Machine.makeMachine(initial.state, configuration: initial.configuration).snapshot == initial.snapshot)
-        let changedText = EncodedEnumDomain.State(chosen: initial.state.chosen, value: initial.state.value,
-            rawText: "é", texts: initial.state.texts)
-        #expect(changedText != initial.state)
-        #expect(Set([initial.state, changedText]).count == 2)
-        #expect(throws: GeneratedMachineError.invalidInitialState) {
-            _ = try EncodedEnumDomain.Machine.makeMachine(changedText, configuration: initial.configuration)
-        }
+        // The initial text is the composed spelling; the decomposed one is the same string and the same state.
+        let decomposedText = EncodedEnumDomain.State(chosen: initial.state.chosen, value: initial.state.value,
+            rawText: "e\u{301}", texts: ["e\u{301}"])
+        #expect(decomposedText == initial.state)
+        #expect(Set([initial.state, decomposedText]).count == 1)
+        #expect(try EncodedEnumDomain.Machine.makeMachine(decomposedText, configuration: initial.configuration).snapshot == initial.snapshot)
         let candidates = try initial.actionCandidates()
         #expect(candidates.count == 3)
         #expect(try Set(candidates.flatMap { try initial.formalCall(for: $0).arguments }) == expected)
@@ -90,40 +89,32 @@ struct EnumEncodingTests {
                 #expect(after.value.rawValue.utf8.elementsEqual(value.rawValue.utf8))
                 #expect(try machine.formalProjection(of: machine.snapshot).value(for: token) == value.tlaValue)
                 let reached = try machine.formalProjection(of: machine.snapshot)
-                #expect(reached.value(for: rawToken) == .string("e\u{301}"))
+                #expect(reached.value(for: rawToken) == .string("\u{e9}"))
                 #expect(reached.value(for: textsToken) == .set(exactStrings))
-                #expect(try machine.violatedInvariants(checking: [.RawTextPreserved, .RawValueSpelling], atLevel: 2).isEmpty)
+                #expect(try machine.violatedInvariants(checking: [.CanonicalSpellingsAreOne, .RawValueSpelling], atLevel: 2).isEmpty)
                 #expect(EncodedEnumDomain.Datum(formalValue: value.tlaValue)?.tlaValue == value.tlaValue)
             }
         }
         #expect(EncodedEnumDomain.Datum(formalValue: .string("d1")) == nil)
         #expect(EncodedEnumDomain.Datum(formalValue: .constant("e\u{301}")) == nil)
-        #expect(EncodedEnumDomain.Datum.text.tlaValue == .string("e\u{301}"))
-        #expect(EncodedEnumDomain.Datum.text.tlaValue != .string("é"))
+        #expect(EncodedEnumDomain.Datum.text.tlaValue == .string("\u{e9}"))
+        #expect(EncodedEnumDomain.Datum.text.tlaValue != .string("e\u{301}"))
         let graph = try scenario.explore(maximumStates: 3)
         #expect(graph.transitions.count == 3)
         #expect(graph.transitions.values.allSatisfy { $0.count == 3 })
         #expect(graph.safetyViolations.isEmpty)
-        let text = try #require(machines.first { $0.state.value.rawValue.utf8.elementsEqual("e\u{301}".utf8) })
-        #expect(try text.formalProjection(of: text.snapshot).value(for: token) == .string("e\u{301}"))
-        let exactJSON = try TLAJSONStateProjection(validatingJSON: ["chosen": 7, "value": "e\u{301}", "rawText": "e\u{301}", "texts": ["e\u{301}", "é"]])
+        let text = try #require(machines.first { $0.state.value.rawValue.utf8.elementsEqual("\u{e9}".utf8) })
+        #expect(try text.formalProjection(of: text.snapshot).value(for: token) == .string("\u{e9}"))
+        let exactJSON = try TLAJSONStateProjection(validatingJSON: ["chosen": 7, "value": "\u{e9}", "rawText": "\u{e9}", "texts": ["\u{e9}"]])
         let exact = try #require(try text.selectedInitialMachine(from: exactJSON))
         #expect(exact.state.value == .text)
         #expect(exact.state.chosen == 7)
-        #expect(try exact.formalProjection(of: exact.snapshot).value(for: token) == .string("e\u{301}"))
-        let wrongJSON = try TLAJSONStateProjection(validatingJSON: ["chosen": 7, "value": "é", "rawText": "e\u{301}", "texts": ["e\u{301}", "é"]])
-        #expect(try text.selectedInitialMachine(from: wrongJSON) == nil)
-        let changedTextJSON = try TLAJSONStateProjection(validatingJSON:
-            ["chosen": 7, "value": "e\u{301}", "rawText": "é", "texts": ["e\u{301}", "é"]])
-        #expect(try text.selectedInitialMachine(from: changedTextJSON) == nil)
+        #expect(try exact.formalProjection(of: exact.snapshot).value(for: token) == .string("\u{e9}"))
         let missingTextJSON = try TLAJSONStateProjection(validatingJSON:
-            ["chosen": 7, "value": "e\u{301}", "rawText": "e\u{301}", "texts": ["é"]])
+            ["chosen": 7, "value": "\u{e9}", "rawText": "\u{e9}", "texts": [String]()])
         #expect(try text.selectedInitialMachine(from: missingTextJSON) == nil)
-        let reorderedJSON = try TLAJSONStateProjection(validatingJSON:
-            ["chosen": 7, "value": "e\u{301}", "rawText": "e\u{301}", "texts": ["é", "e\u{301}"]])
-        #expect(try text.selectedInitialMachine(from: reorderedJSON)?.snapshot == text.snapshot)
         let bundle = try compiledFixture(EncodedEnumDomain.self, in: "EnumEncodingFixtures.swift").render(validation: scenario).tlaBundle
         #expect(bundle.tla.contains("CONSTANTS d1, d2"))
-        #expect(bundle.tla.contains(TLAValue.string("e\u{301}").description))
+        #expect(bundle.tla.contains(TLAValue.string("\u{e9}").description))
     }
 }

@@ -14,33 +14,33 @@ package enum NanoBlockchainModel {
     }
 
     package struct Genesis: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let account: Atom
         package let balance: Int
     }
 
     package struct Send: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let previous: Atom
         package let balance: Int
         package let destination: Atom
     }
 
     package struct Open: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let account: Atom
         package let source: Atom
         package let rep: Atom
     }
 
     package struct Receive: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let previous: Atom
         package let source: Atom
     }
 
     package struct Change: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let previous: Atom
         package let rep: Atom
     }
@@ -155,7 +155,7 @@ package enum NanoBlockchainModel {
 
             let createGenesisBlock = Macro {
                 With(PrivateKey) { key in
-                    let b = Block.first(AccountBlock.first(Genesis.expression(type: Expr<FormalString>("genesis"), account: keyPair[key], balance: GenesisBalance)))
+                    let b = Block.first(AccountBlock.first(Genesis.expression(type: Expr<String>("genesis"), account: keyPair[key], balance: GenesisBalance)))
                     let h = FormalCall(as: Atom.self, "HashOf", b)
                     let signed = SignedBlock.expression(block: b, signature: Signature.expression(data: h, signedWith: key))
                     state.distributedLedger.set(FormalDictionary<Atom, Ledger>.mapping(over: Node) { n in
@@ -179,7 +179,7 @@ package enum NanoBlockchainModel {
                                 Guard(ledger[src] != absent)
                                 let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
                                 Guard(send.recordFields.contains("destination") && send.assuming(Send.self).destination == account)
-                                broadcast(Block.first(AccountBlock.second(Open.expression(type: Expr<FormalString>("open"), account: account, source: src, rep: rep))), signer)
+                                broadcast(Block.first(AccountBlock.second(Open.expression(type: Expr<String>("open"), account: account, source: src, rep: rep))), signer)
                             }
                         }
                         When(true) {
@@ -189,7 +189,7 @@ package enum NanoBlockchainModel {
                                     When(true) {
                                         With(PublicKey, balances) { recipient, amount in
                                             Guard(amount <= FormalCall(as: Int.self, "BalanceAt", ledger, prev))
-                                            broadcast(Block.second(PreviousBlock.first(Send.expression(type: Expr<FormalString>("send"), previous: prev, balance: amount, destination: recipient))), signer)
+                                            broadcast(Block.second(PreviousBlock.first(Send.expression(type: Expr<String>("send"), previous: prev, balance: amount, destination: recipient))), signer)
                                         }
                                     }
                                     When(true) {
@@ -197,12 +197,12 @@ package enum NanoBlockchainModel {
                                             Guard(ledger[src] != absent)
                                             let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
                                             Guard(send.recordFields.contains("destination") && send.assuming(Send.self).destination == account)
-                                            broadcast(Block.second(PreviousBlock.second(Continuation.first(Receive.expression(type: Expr<FormalString>("receive"), previous: prev, source: src)))), signer)
+                                            broadcast(Block.second(PreviousBlock.second(Continuation.first(Receive.expression(type: Expr<String>("receive"), previous: prev, source: src)))), signer)
                                         }
                                     }
                                     When(true) {
                                         With(PublicKey) { rep in
-                                            broadcast(Block.second(PreviousBlock.second(Continuation.second(Change.expression(type: Expr<FormalString>("change"), previous: prev, rep: rep)))), signer)
+                                            broadcast(Block.second(PreviousBlock.second(Continuation.second(Change.expression(type: Expr<String>("change"), previous: prev, rep: rep)))), signer)
                                         }
                                     }
                                 }

@@ -59,6 +59,6 @@ enum Mode: Int, CaseIterable, FiniteTLAValueDomain {
 /// fields in the other order.
 @_TLARecordValue
 struct SignatureInOtherOrder: Hashable, Sendable, FormalCollectionElement {
-    let signedWith: FormalString
-    let data: FormalString
+    let signedWith: String
+    let data: String
 }

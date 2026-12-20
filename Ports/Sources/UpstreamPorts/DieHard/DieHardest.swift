@@ -7,13 +7,13 @@ import SwiftTLAMacros
 @TLAModel
 package enum DieHardestModel {
     package struct Configuration {
-        @TLAName("Capacities") @TLADomain(Set<[[FormalString: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]])) package let capacities: [[FormalString: Int]]
+        @TLAName("Capacities") @TLADomain(Set<[[String: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]])) package let capacities: [[String: Int]]
         @TLAName("Goal") @TLADomain(Set<Int>([4])) package let goal: Int
     }
 
     package struct State {
-        package var c1: [FormalString: Int]
-        package var c2: [FormalString: Int]
+        package var c1: [String: Int]
+        package var c2: [String: Int]
         package var s1: Int = 0
         package var s2: Int = 0
     }
@@ -28,8 +28,8 @@ package enum DieHardestModel {
             let capacities = config.capacities
             let goal = config.goal
             let state = State.initially(in: scope,
-                c1: .value(Dictionary<FormalString, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
-                c2: .value(Dictionary<FormalString, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
+                c1: .value(Dictionary<String, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
+                c2: .value(Dictionary<String, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
 
             Do(Action.nextInterleaved) {
                 With(Set<Int>([1, 2]), Set<Int>([0, 1, 2])) { copy, operation in

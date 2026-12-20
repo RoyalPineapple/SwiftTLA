@@ -17,7 +17,7 @@ package enum GuerraouiAtomicCommitModel {
         @TLAName("nSntNoF") package var faultyNoVotes: Int = 0
         @TLAName("nRcvdYes") package var yesVotesReceived: [Int: Int]
         @TLAName("nRcvdNo") package var noVotesReceived: [Int: Int]
-        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("pc") package var phases: [Int: String]
         @TLAName("someFail") package var suspectsFailure: [Int: Bool]
     }
 
@@ -29,7 +29,7 @@ package enum GuerraouiAtomicCommitModel {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "nbacg_guer01") { (scope: SpecificationScope, config: Configuration.Fields) in
             let processes = IntRange(1, through: config.processCount)
             let zero = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
-            let votes = Set<FormalString>(["YES", "NO"])
+            let votes = Set<String>(["YES", "NO"])
             let state = State.initially(in: scope,
                 yesVotesReceived: .value(zero),
                 noVotesReceived: .value(zero),
@@ -73,7 +73,7 @@ package enum GuerraouiAtomicCommitModel {
             let crashed = processes.filter { process in state.phases[process] == "BYZ" }
             WeakFairnessNext(preserving: crashed)
             let counts = IntRange(0, through: config.processCount)
-            let phases = Set<FormalString>(["YES", "NO", "SENT", "ABORT", "COMMIT", "BYZ"])
+            let phases = Set<String>(["YES", "NO", "SENT", "ABORT", "COMMIT", "BYZ"])
             Invariant("TypeOK") {
                 counts.contains(state.yesVotesSent) && counts.contains(state.noVotesSent) && counts.contains(state.faultyYesVotes) && counts.contains(state.faultyNoVotes)
                 Functions(from: processes, to: IntRange(0, through: state.yesVotesSent + state.faultyYesVotes)).contains(state.yesVotesReceived)

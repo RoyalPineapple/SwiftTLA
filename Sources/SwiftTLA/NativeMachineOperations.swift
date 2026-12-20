@@ -18,17 +18,14 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     return result
 }
 
-/// A concrete formal string mapped into the abstract model: the same formal string, the author's `String`, or the
-/// abstract enum case whose raw value is that string. Swift picks the overload from the field it is passed to.
+/// A concrete string mapped into the abstract model: the same string, or the abstract enum case whose raw value is
+/// that string. Swift picks the overload from the field it is passed to.
 @inlinable
-public func _refinementString(_ value: _NativeString) throws -> _NativeString { value }
+public func _refinementString(_ value: String) throws -> String { value }
 
 @inlinable
-public func _refinementString(_ value: _NativeString) throws -> String { try _NativeMachineOperations.authoredString(value) }
-
-@inlinable
-public func _refinementString<Target: RawRepresentable>(_ value: _NativeString) throws -> Target where Target.RawValue == String {
-    try _NativeMachineOperations.refinementRawValue(value.formalString)
+public func _refinementString<Target: RawRepresentable>(_ value: String) throws -> Target where Target.RawValue == String {
+    try _NativeMachineOperations.refinementRawValue(value)
 }
 
 /// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
@@ -85,7 +82,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     case emptySequence
     case functionArgumentOutsideDomain
     case tupleIndexOutsideDomain(Int)
-    case recordFieldUnavailable(_NativeString)
+    case recordFieldUnavailable(String)
     case invalidRandomSubsetCount(Int)
     case emptyRandomElementDomain
 
@@ -303,7 +300,7 @@ public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
 
 /// Bind raw formal string construction in library scope without normalization.
 @_documentation(visibility: internal)
-public func _nativeFormalString(_ value: String) -> TLAValue { .string(value) }
+public func _nativeFormalString(_ value: String) -> TLAValue { .canonicalSwiftString(value) }
 
 /// Validate generated projections in library scope, away from caller initializers.
 @_documentation(visibility: internal)
@@ -539,18 +536,6 @@ public enum _NativeMachineOperations: Sendable {
         return target
     }
 
-    /// The author's `Swift.String` for a formal string a record field stores as `String`.
-    ///
-    /// A Swift string reads back in canonical composition, so a formal string that is not composed
-    /// that way has no `String` that keeps it, and is rejected.
-    public static func authoredString(_ value: _NativeString) throws -> String {
-        let text = value.formalString
-        guard text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")
-        }
-        return text
-    }
-
     /// The author's Swift `Set` for a set computed with formal identity, which a record field stores as `Set`.
     ///
     /// Two members the formal identity keeps apart and Swift equality merges are rejected.
@@ -571,7 +556,7 @@ public enum _NativeMachineOperations: Sendable {
         return value
     }
 
-    public static func stringSet() throws -> Set<FormalString> {
+    public static func stringSet() throws -> Set<String> {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
     }
 

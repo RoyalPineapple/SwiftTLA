@@ -22,7 +22,7 @@ struct TripleHistoryTests {
 @TLAModel
 private enum TripleHistoryModel {
     struct State {
-        var history: Triple<Int, Int, FormalString>
+        var history: Triple<Int, Int, String>
     }
 
     enum Action: String, CaseIterable, Sendable {

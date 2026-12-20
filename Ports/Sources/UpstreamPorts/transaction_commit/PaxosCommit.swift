@@ -21,36 +21,36 @@ package enum PaxosCommitModel {
     package struct AcceptedState: Hashable, Sendable, FormalCollectionElement {
         package let mbal: Int
         package let bal: Int
-        package let val: FormalString
+        package let val: String
     }
     package struct Prepare: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let ins: Manager
         package let bal: Int
     }
     package struct Promise: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let ins: Manager
         package let mbal: Int
         package let bal: Int
-        package let val: FormalString
+        package let val: String
         package let acc: Acceptor
     }
     package struct Proposal: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let ins: Manager
         package let bal: Int
-        package let val: FormalString
+        package let val: String
     }
     package struct Vote: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
         package let acc: Acceptor
         package let ins: Manager
         package let bal: Int
-        package let val: FormalString
+        package let val: String
     }
     package struct Decision: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+        package let type: String
     }
     package typealias PhaseOne = OneOf<Prepare, Promise>
     package typealias PhaseTwo = OneOf<Proposal, Vote>
@@ -64,7 +64,7 @@ package enum PaxosCommitModel {
     }
 
     package struct State {
-        package var rmState: FormalDictionary<Manager, FormalString>
+        package var rmState: FormalDictionary<Manager, String>
         package var aState: FormalDictionary<Manager, FormalDictionary<Acceptor, AcceptedState>>
         package var msgs: FormalSet<Message> = FormalSet<Message>()
     }
@@ -91,10 +91,10 @@ package enum PaxosCommitModel {
             Assume(quorums.allSatisfy { q in quorums.allSatisfy { other in !q.intersection(other).isEmpty } })
             let ballots = IntRange(0, through: 1)
             let laterBallots = IntRange(1, through: 1)
-            let outcomes = Set<FormalString>(["prepared", "aborted"])
-            let initial = AcceptedState.expression(mbal: 0, bal: -1, val: Expr<FormalString>("none"))
+            let outcomes = Set<String>(["prepared", "aborted"])
+            let initial = AcceptedState.expression(mbal: 0, bal: -1, val: Expr<String>("none"))
             let machineState = State.initially(in: scope,
-                rmState: .value(FormalDictionary<Manager, FormalString>.mapping(over: managers) { _ in "working" }),
+                rmState: .value(FormalDictionary<Manager, String>.mapping(over: managers) { _ in "working" }),
                 aState: .value(FormalDictionary<Manager, FormalDictionary<Acceptor, AcceptedState>>.mapping(over: managers) { _ in
                 FormalDictionary<Acceptor, AcceptedState>.mapping(over: acceptors) { _ in initial }
             }))
@@ -108,30 +108,30 @@ package enum PaxosCommitModel {
             Do(Action.Label.prepare, over: managers) { manager in
                 Guard(machineState.rmState[manager] == "working")
                 machineState.rmState[manager].set("prepared")
-                machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<FormalString>("phase2a"), ins: manager, bal: 0, val: Expr<FormalString>("prepared"))))))
+                machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<String>("phase2a"), ins: manager, bal: 0, val: Expr<String>("prepared"))))))
             }
             Do(Action.Label.abort, over: managers) { manager in
                 Guard(machineState.rmState[manager] == "working")
                 machineState.rmState[manager].set("aborted")
-                machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<FormalString>("phase2a"), ins: manager, bal: 0, val: Expr<FormalString>("aborted"))))))
+                machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<String>("phase2a"), ins: manager, bal: 0, val: Expr<String>("aborted"))))))
             }
             Do(Action.Label.receiveCommit, over: managers) { manager in
-                Guard(machineState.msgs.contains(Message.second(Decision.expression(type: Expr<FormalString>("Commit")))))
+                Guard(machineState.msgs.contains(Message.second(Decision.expression(type: Expr<String>("Commit")))))
                 machineState.rmState[manager].set("committed")
             }
             Do(Action.Label.receiveAbort, over: managers) { manager in
-                Guard(machineState.msgs.contains(Message.second(Decision.expression(type: Expr<FormalString>("Abort")))))
+                Guard(machineState.msgs.contains(Message.second(Decision.expression(type: Expr<String>("Abort")))))
                 machineState.rmState[manager].set("aborted")
             }
             Do(Action.Label.requestPromise, over: laterBallots, managers) { ballot, manager in
-                machineState.msgs.insert(Message.first(PhaseMessage.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("phase1a"), ins: manager, bal: ballot)))))
+                machineState.msgs.insert(Message.first(PhaseMessage.first(PhaseOne.first(Prepare.expression(type: Expr<String>("phase1a"), ins: manager, bal: ballot)))))
             }
             Do(Action.Label.promise, over: acceptors) { acceptor in
                 With(managers, laterBallots) { manager, ballot in
-                    Guard(machineState.msgs.contains(Message.first(PhaseMessage.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("phase1a"), ins: manager, bal: ballot))))))
+                    Guard(machineState.msgs.contains(Message.first(PhaseMessage.first(PhaseOne.first(Prepare.expression(type: Expr<String>("phase1a"), ins: manager, bal: ballot))))))
                     Guard(machineState.aState[manager][acceptor].mbal < ballot)
                     machineState.msgs.insert(Message.first(PhaseMessage.first(PhaseOne.second(Promise.expression(
-                        type: Expr<FormalString>("phase1b"), ins: manager, mbal: ballot, bal: machineState.aState[manager][acceptor].bal,
+                        type: Expr<String>("phase1b"), ins: manager, mbal: ballot, bal: machineState.aState[manager][acceptor].bal,
                         val: machineState.aState[manager][acceptor].val, acc: acceptor)))))
                     machineState.aState[manager][acceptor].mbal.set(ballot)
                 }
@@ -143,36 +143,36 @@ package enum PaxosCommitModel {
                     Guard(quorum.allSatisfy { acceptor in replies.contains { m in m.acc == acceptor } })
                     let value = If(replies.allSatisfy { m in m.bal == -1 }, then: "aborted", else:
                         Select(from: replies) { m in replies.allSatisfy { other in other.bal <= m.bal } }.val)
-                    machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<FormalString>("phase2a"), ins: manager, bal: ballot, val: value)))))
+                    machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<String>("phase2a"), ins: manager, bal: ballot, val: value)))))
                 }
             }
             Do(Action.Label.vote, over: acceptors) { acceptor in
                 With(managers, ballots, outcomes) { manager, ballot, value in
-                    Guard(machineState.msgs.contains(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<FormalString>("phase2a"), ins: manager, bal: ballot, val: value))))))
+                    Guard(machineState.msgs.contains(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<String>("phase2a"), ins: manager, bal: ballot, val: value))))))
                     Guard(machineState.aState[manager][acceptor].mbal <= ballot)
                     machineState.aState[manager][acceptor].set(AcceptedState.expression(mbal: ballot, bal: ballot, val: value))
-                    machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.second(Vote.expression(type: Expr<FormalString>("phase2b"), acc: acceptor, ins: manager, bal: ballot, val: value)))))
+                    machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.second(Vote.expression(type: Expr<String>("phase2b"), acc: acceptor, ins: manager, bal: ballot, val: value)))))
                 }
             }
             let prepared = managers.filter { manager in ballots.contains { ballot in quorums.contains { quorum in
                 quorum.allSatisfy { acceptor in machineState.msgs.contains(Message.first(PhaseMessage.second(PhaseTwo.second(
-                    Vote.expression(type: Expr<FormalString>("phase2b"), acc: acceptor, ins: manager, bal: ballot, val: Expr<FormalString>("prepared")))))) }
+                    Vote.expression(type: Expr<String>("phase2b"), acc: acceptor, ins: manager, bal: ballot, val: Expr<String>("prepared")))))) }
             } } }
             let aborted = managers.filter { manager in ballots.contains { ballot in quorums.contains { quorum in
                 quorum.allSatisfy { acceptor in machineState.msgs.contains(Message.first(PhaseMessage.second(PhaseTwo.second(
-                    Vote.expression(type: Expr<FormalString>("phase2b"), acc: acceptor, ins: manager, bal: ballot, val: Expr<FormalString>("aborted")))))) }
+                    Vote.expression(type: Expr<String>("phase2b"), acc: acceptor, ins: manager, bal: ballot, val: Expr<String>("aborted")))))) }
             } } }
             Do(Action.Label.decide) {
                 Either {
                     When(managers.allSatisfy { manager in prepared.contains(manager) }) {
-                        machineState.msgs.insert(Message.second(Decision.expression(type: Expr<FormalString>("Commit"))))
+                        machineState.msgs.insert(Message.second(Decision.expression(type: Expr<String>("Commit"))))
                     }
-                    When(!aborted.isEmpty) { machineState.msgs.insert(Message.second(Decision.expression(type: Expr<FormalString>("Abort")))) }
+                    When(!aborted.isEmpty) { machineState.msgs.insert(Message.second(Decision.expression(type: Expr<String>("Abort")))) }
                 }
             }
-            let states = Set<FormalString>(["working", "prepared", "committed", "aborted"])
+            let states = Set<String>(["working", "prepared", "committed", "aborted"])
             let previousBallots = IntRange(-1, through: 1)
-            let previousValues = Set<FormalString>(["prepared", "aborted", "none"])
+            let previousValues = Set<String>(["prepared", "aborted", "none"])
             Invariant("PCTypeOK") {
                 Functions(from: managers, to: states).contains(machineState.rmState)
                 machineState.aState.keys == managers && managers.allSatisfy { manager in

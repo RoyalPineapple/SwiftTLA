@@ -8,27 +8,27 @@ import SwiftTLAMacros
 @TLAModel
 package enum DieHarderModel {
     package struct Configuration {
-        @TLAName("Jug") package let jugs: Set<FormalString>
+        @TLAName("Jug") package let jugs: Set<String>
         @TLAName("Capacity") @TLADomain(keys: \Configuration.jugs, values: Int.all)
-        package let capacities: [FormalString: Int]
+        package let capacities: [String: Int]
         @TLAName("Goal") package let goal: Int
     }
 
     package struct State {
-        package var contents: [FormalString: Int]
+        package var contents: [String: Int]
     }
 
     package enum Action: Hashable, Sendable {
-        @TLAName("FillJug") case fillJug(j: FormalString)
-        @TLAName("EmptyJug") case emptyJug(j: FormalString)
-        @TLAName("JugToJug") case jugToJug(j: FormalString, k: FormalString)
+        @TLAName("FillJug") case fillJug(j: String)
+        @TLAName("EmptyJug") case emptyJug(j: String)
+        @TLAName("JugToJug") case jugToJug(j: String, k: String)
     }
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DieHarder") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
             let state = State.initially(in: scope,
-                contents: .value(Dictionary<FormalString, Int>.mapping(over: config.jugs) { _ in 0 }))
+                contents: .value(Dictionary<String, Int>.mapping(over: config.jugs) { _ in 0 }))
             Assume(config.capacities.keys == config.jugs && config.goal >= 0 && config.jugs.allSatisfy { j in config.capacities[j] > 0 })
             Do(Action.Label.fillJug, over: config.jugs) { j in state.contents[j].set(config.capacities[j]) }
             Do(Action.Label.emptyJug, over: config.jugs) { j in state.contents[j].set(0) }

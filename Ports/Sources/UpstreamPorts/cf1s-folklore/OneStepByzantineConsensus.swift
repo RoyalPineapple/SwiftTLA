@@ -13,7 +13,7 @@ package enum OneStepByzantineConsensusModel {
     }
 
     package struct State {
-        package var pc: [Int: FormalString]
+        package var pc: [Int: String]
         package var nSnt0: Int = 0
         package var nSnt1: Int = 0
         package var nSnt0F: Int = 0
@@ -36,7 +36,7 @@ package enum OneStepByzantineConsensusModel {
             let processes = IntRange(1, through: processCount)
             let quorum = processCount - faultTolerance
             let state = State.initially(in: scope,
-                pc: .oneOf(Functions(from: processes, to: Set<FormalString>(["V0", "V1"]))),
+                pc: .oneOf(Functions(from: processes, to: Set<String>(["V0", "V1"]))),
                 nRcvd0: .value(Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }),
                 nRcvd1: .value(Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }))
 
@@ -77,7 +77,7 @@ package enum OneStepByzantineConsensusModel {
             // Faulty is the only branch that increments the fault count.
             WeakFairnessNext(preserving: state.nFaulty)
             let counts = IntRange(0, through: processCount)
-            let phases = Set<FormalString>(["V0", "V1", "S0", "S1", "D0", "D1", "U0", "U1", "BYZ"])
+            let phases = Set<String>(["V0", "V1", "S0", "S1", "D0", "D1", "U0", "U1", "BYZ"])
             Invariant("TypeOK") {
                 counts.contains(state.nSnt0) && counts.contains(state.nSnt1) && counts.contains(state.nSnt0F) && counts.contains(state.nSnt1F)
                 state.nFaulty >= 0 && state.nFaulty <= faultCount

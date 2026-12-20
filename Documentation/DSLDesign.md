@@ -1147,10 +1147,10 @@ the AP spanning-tree algorithm takes a node set, edges, a root and a distance
 bound. Its configuration includes these fields:
 
 ```swift
-@TLAName("Nodes") package let nodes: Set<FormalString>
-@TLAName("Root") package let root: FormalString
+@TLAName("Nodes") package let nodes: Set<String>
+@TLAName("Root") package let root: String
 @TLAName("MaxCardinality") package let maxCardinality: Int
-@TLAName("Edges") package let edges: Set<Set<FormalString>>
+@TLAName("Edges") package let edges: Set<Set<String>>
 ```
 
 Inside the spec, `Assume(nodes.contains(config.root) && config.maxCardinality >= nodes.count)`
@@ -1165,7 +1165,7 @@ package static let newRoot = Run.run("NewRoot",
 ```
 
 The published run and this two-node run use the same transition module.
-Their CFGs bind different constants. `FormalString` preserves the identity
+Their CFGs bind different constants. `String` preserves the identity
 of the published TLA string values. [Model and configured runs](../Ports/Sources/UpstreamPorts/SpanningTree/APSpanTree.swift)
 
 Set expressions support membership, cardinality, subset checks, union,
@@ -1732,6 +1732,41 @@ compile error at the mapping, marked with a comment that names the mapped
 field. Nothing is converted through untyped formal values. When the two models
 share one Swift type (in design), these mappings become `from:` with no
 conversion at all.
+
+### Strings are Swift strings
+
+A model's string is a Swift `String`, in state, configuration, records,
+collections and action payloads. There is no second string type. Generated
+code compares, hashes and orders strings with Swift's own `==`, `hash(into:)`
+and `<`.
+
+Swift compares strings by *canonical equivalence*. Unicode can write some
+text in more than one way: "é" is one character, U+00E9, or the letter "e"
+followed by a combining accent, U+0065 U+0301. The two spellings have
+different bytes but are canonically equivalent, so Swift says they are equal,
+and a model sees them as one value:
+
+```swift
+let composed = "\u{e9}"       // é as one character
+let decomposed = "e\u{301}"   // e, then a combining acute accent
+composed == decomposed        // true
+Set([composed, decomposed]).count == 1
+composed.tlaValue == decomposed.tlaValue
+```
+
+The formal value of a string is its *canonical composition* (Unicode
+normalization form C, "NFC"): every pair that can be written as one
+precomposed character is. Two strings are equal in Swift exactly when their
+NFC forms have the same bytes, so the formal value and Swift agree. The TLA+
+export and the model checker see the NFC bytes. For NFC strings, Swift's `<`
+is the order of the UTF-8 bytes, the order TLC uses.
+
+The machine stores the text it was given; only the formal value is
+normalized. Text read back from a machine is equal in Swift to the text that
+went in, though its bytes can differ from the TLA+ export's.
+
+A TLA+ module that writes two canonically equivalent strings as distinct
+values cannot be ported unchanged: in SwiftTLA they are one value.
 
 ### Type inference must never guess
 

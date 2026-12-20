@@ -5,7 +5,7 @@ import SwiftTLAMacros
 @TLAModel
 package enum StringLiteralModel {
     package struct State {
-        package var text: FormalString = "plain"
+        package var text: String = "plain"
     }
 
     package enum Action: String, CaseIterable, Sendable {

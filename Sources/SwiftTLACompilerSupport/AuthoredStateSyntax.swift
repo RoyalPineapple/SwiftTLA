@@ -54,7 +54,7 @@ package struct AuthoredStateField {
             switch self {
             case .integers: "Int.all"
             case .booleans: "Bool.all"
-            case .strings: "FormalString.all"
+            case .strings: "String.all"
             case .enumeration(let name): name + ".all"
             case .subsets(let member, let storage):
                 "Subsets(of: " + member.swiftExpression + (storage.map { ".assuming(" + $0 + ".self)" } ?? "") + ")"
@@ -66,7 +66,7 @@ package struct AuthoredStateField {
             switch self {
             case .integers: return Int.all.stateExpr
             case .booleans: return Bool.all.stateExpr
-            case .strings: return FormalString.all.stateExpr
+            case .strings: return String.all.stateExpr
             case .enumeration(let name): return enumValues(name).map { .value(.set(Set($0))) }
             case .subsets(let member, let storage):
                 guard let domain = member.expression(using: resolver, enumValues: enumValues) else { return nil }
@@ -91,11 +91,11 @@ package struct AuthoredStateField {
 
     private static func configurationDomain(_ type: TypeSyntax) -> ImplicitConfigurationDomain? {
         if let identifier = type.as(IdentifierTypeSyntax.self) {
-            if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return .strings }
+            if identifier.name.text == "String", identifier.genericArgumentClause == nil { return .strings }
             if ["Set", "FormalSet"].contains(identifier.name.text), let arguments = identifier.genericArgumentClause?.arguments,
                arguments.count == 1, let element = arguments.first?.argument.as(TypeSyntax.self),
                let domain = configurationDomain(element) {
-                let inferred = identifier.name.text == "Set" && ["Int", "Bool", "FormalString"].contains(element.trimmedDescription)
+                let inferred = identifier.name.text == "Set" && ["Int", "Bool", "String"].contains(element.trimmedDescription)
                 return .subsets(domain, storage: inferred ? nil : type.trimmedDescription)
             }
         }

@@ -260,9 +260,9 @@ extension Int {
   public static var all: Expr<Set<Int>> { Expr(.integerSet) }
 }
 
-extension FormalString {
+extension String {
   /// The mathematical string domain, rendered as TLA+ `STRING`.
-  public static var all: Expr<Set<FormalString>> { Expr(.stringSet) }
+  public static var all: Expr<Set<String>> { Expr(.stringSet) }
 }
 
 extension Bool {

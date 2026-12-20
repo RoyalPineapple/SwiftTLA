@@ -9,8 +9,8 @@ package enum RecordUnionSentinelModel {
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package struct Block: Hashable, Sendable, FormalCollectionElement { package let account: FormalString; package let balance: Int }
-    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: FormalString }
+    package struct Block: Hashable, Sendable, FormalCollectionElement { package let account: String; package let balance: Int }
+    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: String }
     package typealias Value = OneOf<SignedBlock, Sentinel>
 
     package struct State {
@@ -134,31 +134,31 @@ package enum SignedBlockAlternativesModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Genesis: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString; package let account: FormalString; package let balance: Int
+        package let type: String; package let account: String; package let balance: Int
     }
     package struct Send: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let balance: Int; package let destination: FormalString; package let type: FormalString
+        package let previous: String; package let balance: Int; package let destination: String; package let type: String
     }
     package struct Open: Hashable, Sendable, FormalCollectionElement {
-        package let account: FormalString; package let source: FormalString; package let rep: FormalString; package let type: FormalString
+        package let account: String; package let source: String; package let rep: String; package let type: String
     }
     package struct Receive: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let source: FormalString; package let type: FormalString
+        package let previous: String; package let source: String; package let type: String
     }
     package struct ChangeRep: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let rep: FormalString; package let type: FormalString
+        package let previous: String; package let rep: String; package let type: String
     }
     package typealias Remaining = OneOf<Receive, ChangeRep>
     package typealias OtherBlocks = OneOf<Open, Remaining>
     package typealias NonGenesis = OneOf<Send, OtherBlocks>
     package typealias Block = OneOf<Genesis, NonGenesis>
-    package struct Signature: Hashable, Sendable, FormalCollectionElement { package let data: FormalString; package let signedWith: FormalString }
+    package struct Signature: Hashable, Sendable, FormalCollectionElement { package let data: String; package let signedWith: String }
     package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: Signature }
     package typealias Value = OneOf<SignedBlock, NoBlock>
 
     package struct State {
         package var value: Value
-        package var ledger: [FormalString: Value]
+        package var ledger: [String: Value]
         package var pending: [Value]
     }
 

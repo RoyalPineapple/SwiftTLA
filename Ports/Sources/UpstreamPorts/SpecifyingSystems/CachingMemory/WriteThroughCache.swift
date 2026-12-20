@@ -40,7 +40,7 @@ package enum WriteThroughCacheModel {
 
     package struct State {
         @TLAName("wmem") package var memory: FormalDictionary<Atom, Atom>
-        @TLAName("ctl") package var phase: FormalDictionary<Atom, FormalString>
+        @TLAName("ctl") package var phase: FormalDictionary<Atom, String>
         @TLAName("buf") package var buffer: FormalDictionary<Atom, Message>
         package var cache: FormalDictionary<Atom, FormalDictionary<Atom, Atom>>
         @TLAName("memQ") package var queue: [Pair<Atom, Request>]
@@ -74,7 +74,7 @@ package enum WriteThroughCacheModel {
             let firstProcess = Select(from: processes) { _ in true }
             let state = State.initially(in: scope,
                 memory: .oneOf(Functions(from: addresses, to: values)),
-                phase: .value(FormalDictionary<Atom, FormalString>.mapping(over: processes) { _ in "rdy" }),
+                phase: .value(FormalDictionary<Atom, String>.mapping(over: processes) { _ in "rdy" }),
                 buffer: .value(FormalDictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) }),
                 cache: .value(FormalDictionary<Atom, FormalDictionary<Atom, Atom>>.mapping(over: processes) { _ in
                 FormalDictionary<Atom, Atom>.mapping(over: addresses) { _ in noValue }
@@ -93,7 +93,7 @@ package enum WriteThroughCacheModel {
                 return If(writesToAddress.isEmpty, then: state.memory[address],
                     else: state.queue[lastWrite].second().assuming(Write.self).val)
             }
-            let octl = FormalDictionary<Atom, FormalString>.mapping(over: processes) { p in If(state.phase[p] == "waiting", then: "busy", else: state.phase[p]) }
+            let octl = FormalDictionary<Atom, String>.mapping(over: processes) { p in If(state.phase[p] == "waiting", then: "busy", else: state.phase[p]) }
 
             Do(Action.Label.request, over: processes) { p in
                 Guard(state.phase[p] == "rdy")
@@ -153,7 +153,7 @@ package enum WriteThroughCacheModel {
             Invariant("TypeInvariant") {
                 state.memory.keys == addresses && addresses.allSatisfy { a in values.contains(state.memory[a]) }
                     && state.phase.keys == processes && state.cache.keys == processes && bufferOK
-                    && processes.allSatisfy { p in Set<FormalString>(["rdy","busy","waiting","done"]).contains(state.phase[p])
+                    && processes.allSatisfy { p in Set<String>(["rdy","busy","waiting","done"]).contains(state.phase[p])
                         && state.cache[p].keys == addresses && addresses.allSatisfy { a in values.inserting(noValue).contains(state.cache[p][a]) } }
                     && IntRange(1, through: state.queue.count).allSatisfy { i in processes.contains(state.queue[i].first()) && reads.union(writes).contains(state.queue[i].second()) }
             }
@@ -165,7 +165,7 @@ package enum WriteThroughCacheModel {
             Invariant("LM_Inner_TypeInvariant") {
                 Functions(from: addresses, to: values).contains(omem)
                     && octl.keys == processes && bufferOK
-                    && processes.allSatisfy { p in Set<FormalString>(["rdy","busy","done"]).contains(octl[p]) }
+                    && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(octl[p]) }
             }
             let inner = Instance(of: InternalMemoryModel.Machine.self) {
                 Bind(\.processes, projecting: processes)

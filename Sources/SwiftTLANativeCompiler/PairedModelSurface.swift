@@ -14,7 +14,6 @@ package struct PairedModelSurface: Sendable {
         let name: String
         /// The combined model's variable.
         let variable: String
-        let isString: Bool
     }
 
     struct Step: Sendable {
@@ -22,8 +21,8 @@ package struct PairedModelSurface: Sendable {
         let caseName: String
         /// The combined model's step.
         let step: String
-        /// The action's arguments in order. A label is `_` for an unlabeled argument.
-        let payload: [(label: String, isString: Bool)]
+        /// The argument labels of the action in order. A label is `_` for an unlabeled argument.
+        let payload: [String]
     }
 
     struct Member: Sendable {
@@ -50,7 +49,7 @@ package struct PairedModelSurface: Sendable {
     /// The argument labels of each combined step, as its model's action case declares them.
     var payloadLabels: [String: [String]] {
         Dictionary(uniqueKeysWithValues: members.flatMap(\.steps).filter { !$0.payload.isEmpty }.map {
-            ($0.step, $0.payload.map(\.label))
+            ($0.step, $0.payload)
         })
     }
 }
@@ -94,13 +93,12 @@ extension PairedModelSource.Reading {
                     source: model.source.closure)
             }
             return .init(caseName: caseName, step: PairedMachines.stepName(role: member.handle, label: label),
-                payload: zip(labels, step.bindings).map { ($0, $1.generatedSwiftType == "String") })
+                payload: labels)
         }
         return .init(role: member.handle, typeName: member.typeName, stateType: state, hasEffects: model.source.effects != nil,
             actionCaseCount: payloadLabels.count,
             fields: member.specification.variables.map {
-                .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name),
-                    isString: $0.resolvedValueType == .string)
+                .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name))
             }, steps: steps)
     }
 }

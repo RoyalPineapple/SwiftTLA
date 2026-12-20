@@ -51,7 +51,7 @@ enum ClosedMissingSelection {
 @TLAModel
 enum MissingStringSelection {
     struct State {
-        var selected: FormalString = "none"
+        var selected: String = "none"
     }
 
     enum Action: String, CaseIterable, Sendable {
@@ -63,7 +63,7 @@ enum MissingStringSelection {
         #spec(State.self, actions: Action.self) { state in
             let missingStringSelection = Algorithm {
                 Do(Action.select) {
-                    Assign(state.selected, to: Select(from: Set<FormalString>(["alpha"])) { _ in false })
+                    Assign(state.selected, to: Select(from: Set<String>(["alpha"])) { _ in false })
                 }
             }
             missingStringSelection
@@ -198,7 +198,7 @@ enum EnumSelection {
 @TLAModel
 enum StringSelection {
     struct State {
-        var selected: FormalString = "zed"
+        var selected: String = "zed"
     }
 
     enum Action: String, CaseIterable, Sendable {
@@ -210,7 +210,7 @@ enum StringSelection {
         #spec(State.self, actions: Action.self) { state in
             let stringSelection = Algorithm {
                 Do(Action.select) {
-                    Assign(state.selected, to: Select(from: Set<FormalString>(["zed", "alpha"])) { _ in true })
+                    Assign(state.selected, to: Select(from: Set<String>(["zed", "alpha"])) { _ in true })
                 }
             }
             stringSelection
@@ -221,7 +221,7 @@ enum StringSelection {
 @TLAModel
 enum CanonicalUnicodeStringSelection {
     struct State {
-        var selected: FormalString = "é"
+        var selected: String = "é"
     }
 
     enum Action: String, CaseIterable, Sendable {
@@ -233,7 +233,7 @@ enum CanonicalUnicodeStringSelection {
         #spec(State.self, actions: Action.self) { state in
             let canonicalUnicodeStringSelection = Algorithm {
                 Do(Action.select) {
-                    Assign(state.selected, to: Select(from: Set<FormalString>(["é", "z"])) { _ in true })
+                    Assign(state.selected, to: Select(from: Set<String>(["é", "z"])) { _ in true })
                 }
             }
             canonicalUnicodeStringSelection
@@ -244,8 +244,8 @@ enum CanonicalUnicodeStringSelection {
 @TLAModel
 enum StateDependentUnicodeStringSelection {
     struct State {
-        var candidates: Set<FormalString>
-        var selected: FormalString = "é"
+        var candidates: Set<String>
+        var selected: String = "é"
     }
 
     enum Action: String, CaseIterable, Sendable {
@@ -255,7 +255,7 @@ enum StateDependentUnicodeStringSelection {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "StateDependentUnicodeStringSelection") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
-                candidates: .value(Set<FormalString>(["é", "z"])))
+                candidates: .value(Set<String>(["é", "z"])))
 
             Do(Action.select) {
                 Assign(state.selected, to: Select(from: state.candidates) { _ in true })

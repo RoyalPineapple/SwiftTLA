@@ -166,8 +166,8 @@ enum GeneratedScalarGuardProofModel {
 @TLAModel
 enum GeneratedStringGuardProofModel {
     struct State {
-        var left: FormalString
-        var right: FormalString = "alpha"
+        var left: String
+        var right: String = "alpha"
         var advanced: Bool = false
     }
 
@@ -178,7 +178,7 @@ enum GeneratedStringGuardProofModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedStringGuardProofModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
-                left: .oneOf(SetExpr<FormalString>.literal("alpha", "beta")))
+                left: .oneOf(SetExpr<String>.literal("alpha", "beta")))
 
             Do(Action.advance) {
                 Guard((state.left == state.right) && (state.left == "alpha") && (state.left != "beta"))

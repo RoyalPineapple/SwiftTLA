@@ -13,7 +13,7 @@ struct SwiftStringFormalEncodingTests {
         try machine.send(try #require(actions.first))
 
         let expected = "quote\" slash\\ newline\n return\r tab\t form\u{c} é"
-        #expect(machine.state.text.formalString.utf8.elementsEqual(expected.utf8))
+        #expect(machine.state.text == expected)
         guard case .string(let projected) = try machine.formalProjection(of: machine.snapshot).value(for: token) else {
             Issue.record("Expected a formal string state")
             return

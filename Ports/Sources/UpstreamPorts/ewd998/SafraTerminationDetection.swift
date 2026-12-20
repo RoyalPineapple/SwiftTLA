@@ -9,7 +9,7 @@ package enum SafraTerminationDetectionModel {
     package struct Token: Hashable, Sendable {
         package let pos: Int
         package let q: Int
-        package let color: FormalString
+        package let color: String
     }
 
     package struct Configuration {
@@ -18,7 +18,7 @@ package enum SafraTerminationDetectionModel {
 
     package struct State {
         package var active: [Int: Bool]
-        package var color: [Int: FormalString]
+        package var color: [Int: String]
         package var counter: [Int: Int]
         package var pending: [Int: Int]
         package var token: Token
@@ -38,9 +38,9 @@ package enum SafraTerminationDetectionModel {
             let nodeCount = config.n
             Assume(nodeCount > 0)
             let nodes = 0..<nodeCount
-            let colors = Set<FormalString>(["white", "black"])
+            let colors = Set<String>(["white", "black"])
             let zeroCounts = Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }
-            let initialTokens = nodes.mapping { position in Token.expression(pos: position, q: 0, color: Expr<FormalString>("black")) }
+            let initialTokens = nodes.mapping { position in Token.expression(pos: position, q: 0, color: Expr<String>("black")) }
             let state = State.initially(in: scope,
                 active: .oneOf(Functions(from: nodes, to: Bool.all)),
                 color: .oneOf(Functions(from: nodes, to: colors)),
@@ -50,7 +50,7 @@ package enum SafraTerminationDetectionModel {
 
             let initiate = Do(Action.Label.initiateProbe, when: state.token.pos == 0
                 && (state.token.color == "black" || state.color[0] == "black" || state.counter[0] + state.token.q > 0)) {
-                state.token.set(Token.expression(pos: nodeCount - 1, q: 0, color: Expr<FormalString>("white")))
+                state.token.set(Token.expression(pos: nodeCount - 1, q: 0, color: Expr<String>("white")))
                 state.color[0].set("white")
             }
             let pass = Do(Action.Label.passToken, over: IntRange(1, through: nodeCount - 1)) { node in

@@ -11,7 +11,7 @@ import SwiftTLAMacros
     @Test("Swift string literals enter compiled specifications with canonical identity")
     func canonicalStringLiteral() throws {
         let parsed = SpecParser.parseSpecClosure(named: "StringIdentity", try parseSpecTestClosure(
-             #"{ let text = Var<FormalString>("text", "e\u{301}") }"#))
+             #"{ let text = Var<String>("text", "e\u{301}") }"#))
         #expect(parsed.diagnostics.isEmpty)
         guard case .value(.string(let value)) = parsed.variables.first?.initialization else {
             Issue.record("Expected a string initializer")

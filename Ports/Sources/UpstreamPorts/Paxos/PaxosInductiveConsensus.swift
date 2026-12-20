@@ -7,11 +7,11 @@ import SwiftTLAMacros
 @TLAModel
 package enum PaxosInductiveConsensusModel {
     package struct Configuration {
-        @TLAName("Value") package let values: Set<FormalString>
+        @TLAName("Value") package let values: Set<String>
     }
 
     package struct State {
-        package var chosen: Set<FormalString>
+        package var chosen: Set<String>
     }
 
     package enum Action: String, CaseIterable, Sendable {

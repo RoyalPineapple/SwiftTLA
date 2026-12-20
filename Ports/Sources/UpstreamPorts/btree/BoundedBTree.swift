@@ -19,7 +19,7 @@ package enum BoundedBTree {
     package typealias Entry = OneOf<Int,Atom>
     package typealias Arguments = [Entry]
     package typealias Argument = OneOf<Arguments,Atom>
-    package typealias Reply = OneOf<FormalString,Atom>
+    package typealias Reply = OneOf<String,Atom>
     package struct Configuration {
         @TLAName("MaxKey") package let maxKey: Int
         @TLAName("MaxNode") package let maxNode: Int

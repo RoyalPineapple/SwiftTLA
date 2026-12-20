@@ -25,7 +25,7 @@ struct QuintupleValueTests {
 @TLAModel
 private enum QuintupleValueModel {
     struct State {
-        var value: Quintuple<Int, Bool, FormalString, Int, Bool>
+        var value: Quintuple<Int, Bool, String, Int, Bool>
     }
 
     enum Action: String, CaseIterable, Sendable {

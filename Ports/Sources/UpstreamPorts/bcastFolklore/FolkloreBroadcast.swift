@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum FolkloreBroadcastModel {
-    package typealias Message = Pair<Int, FormalString>
+    package typealias Message = Pair<Int, String>
 
     package struct Configuration {
         @TLAName("N") package let processCount: Int
@@ -17,7 +17,7 @@ package enum FolkloreBroadcastModel {
     package struct State {
         @TLAName("Corr") package var correct: Set<Int>
         @TLAName("nCrashed") package var crashes: Int = 0
-        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("pc") package var phases: [Int: String]
         @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
         package var sent: Set<Message> = Set<Message>()
     }
@@ -31,10 +31,10 @@ package enum FolkloreBroadcastModel {
             Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
                 && config.threshold <= (config.processCount - 1) / 2)
             let processes = IntRange(1, through: config.processCount)
-            let echo: FormalString = "ECHO"
+            let echo: String = "ECHO"
             let state = State.initially(in: scope,
                 correct: .value(processes),
-                phases: .oneOf(Functions(from: processes, to: Set<FormalString>(["V0", "V1"]))),
+                phases: .oneOf(Functions(from: processes, to: Set<String>(["V0", "V1"]))),
                 inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
 
             Do(Action.deliverOrCrash) {
@@ -46,11 +46,11 @@ package enum FolkloreBroadcastModel {
                         Either {
                             When(state.phases[process] == "V1") {
                                 state.phases[process].set("AC")
-                                state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
+                                state.sent.insert(Pair<Int, String>.literal(process, echo))
                             }
                             When((state.phases[process] == "V0" || state.phases[process] == "V1") && !delivery.isEmpty) {
                                 state.phases[process].set("AC")
-                                state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
+                                state.sent.insert(Pair<Int, String>.literal(process, echo))
                             }
                             When(state.crashes < config.faultLimit) {
                                 state.crashes += 1
@@ -63,10 +63,10 @@ package enum FolkloreBroadcastModel {
                 }
             }
             WeakFairnessNext(preserving: state.crashes)
-            let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
+            let messages = processes.mapping { p in Pair<Int, String>.literal(p, echo) }
             Invariant("TypeOK") {
                 state.sent.isSubset(of: messages)
-                state.phases.keys == processes && processes.allSatisfy { p in Set<FormalString>(["V0", "V1", "AC", "CR"]).contains(state.phases[p]) }
+                state.phases.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "AC", "CR"]).contains(state.phases[p]) }
                 state.inboxes.keys == processes && processes.allSatisfy { p in state.inboxes[p].isSubset(of: messages) }
                 IntRange(0, through: config.processCount).contains(state.crashes)
                 state.correct.isSubset(of: processes)

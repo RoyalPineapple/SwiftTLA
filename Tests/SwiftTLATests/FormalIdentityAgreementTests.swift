@@ -77,13 +77,13 @@ struct FormalIdentityAgreementTests {
     private static let send = Signed.Send(previous: "h1", balance: 1, destination: "pub2", type: "send")
     private static let signature = Signed.Signature(data: "h1", signedWith: "prv1")
 
-    @Test("integers, Booleans and formal strings, including canonically equivalent strings with distinct bytes")
+    @Test("integers, Booleans and strings, where canonically equivalent strings with distinct bytes are one value")
     func scalars() {
         checkElements([Case(1, 1, true), Case(1, 2, false), Case(-1, 1, false)])
         checkElements([Case(true, true, true), Case(true, false, false)])
         checkElements([
-            Case<FormalString>("a", "a", true), Case<FormalString>("a", "b", false), Case<FormalString>("", "", true),
-            Case(FormalString(formalString: "e\u{301}"), FormalString(formalString: "\u{e9}"), false),
+            Case<String>("a", "a", true), Case<String>("a", "b", false), Case<String>("", "", true),
+            Case<String>("e\u{301}", "\u{e9}", true),
         ])
     }
 
@@ -215,16 +215,16 @@ struct FormalIdentityAgreementTests {
     @Test("tuples and sequences compare positions in order, and Swift equality of formal tuples agrees")
     func tuplesAndSequences() {
         checkElements([
-            Case(Pair<Int, FormalString>(first: 1, second: "a"), Pair(first: 1, second: "a"), true),
-            Case(Pair<Int, FormalString>(first: 1, second: "a"), Pair(first: 1, second: "b"), false),
+            Case(Pair<Int, String>(first: 1, second: "a"), Pair(first: 1, second: "a"), true),
+            Case(Pair<Int, String>(first: 1, second: "a"), Pair(first: 1, second: "b"), false),
         ])
-        typealias Three = Triple<Int, OneOf<Int, Int>, FormalString>
+        typealias Three = Triple<Int, OneOf<Int, Int>, String>
         let triples = [
             Case(Three(first: 1, second: .first(2), third: "a"), Three(first: 1, second: .second(2), third: "a"), true),
             Case(Three(first: 1, second: .first(2), third: "a"), Three(first: 1, second: .first(2), third: "b"), false),
         ]
         checkFormal(triples)
-        typealias Five = Quintuple<Int, Bool, FormalString, FormalSet<Int>, OneOf<Int, Int>>
+        typealias Five = Quintuple<Int, Bool, String, FormalSet<Int>, OneOf<Int, Int>>
         let quintuples = [
             Case(Five(first: 1, second: true, third: "a", fourth: [1, 2], fifth: .first(3)),
                  Five(first: 1, second: true, third: "a", fourth: [2, 1], fifth: .second(3)), true),
@@ -285,7 +285,7 @@ struct FormalIdentityAgreementTests {
 
     @Test("a type's kind lists the formal cases and record names its values can have")
     func kinds() {
-        #expect(Int._formalKind == .integer && Bool._formalKind == .boolean && FormalString._formalKind == .string)
+        #expect(Int._formalKind == .integer && Bool._formalKind == .boolean && String._formalKind == .string)
         #expect(FormalSet<Int>._formalKind == .set && FormalDictionary<Int, Int>._formalKind == .function)
         // A model value that encodes its raw value as a constant; an enum whose encoding the macro cannot read.
         #expect(ModelValue._formalKind == .constant)
@@ -294,7 +294,7 @@ struct FormalIdentityAgreementTests {
         #expect(Coarse._formalKind == .any)
         #expect(SignatureInOtherOrder._formalKind == .record(namesWord: 0x7e28_7ef8_d950_0349))
         #expect(Signed.Signature._formalKind == SignatureInOtherOrder._formalKind)
-        #expect(OneOf<Int, FormalString>._formalKind == _FormalKind.integer.union(.string))
+        #expect(OneOf<Int, String>._formalKind == _FormalKind.integer.union(.string))
     }
 
     @Test("kinds are disjoint exactly when no formal value can be in both")
@@ -302,8 +302,8 @@ struct FormalIdentityAgreementTests {
         func mayShare<First: TLAValueType, Second: TLAValueType>(_: First.Type, _: Second.Type) -> Bool {
             First._formalKind.mayShareValue(with: Second._formalKind)
         }
-        #expect(!mayShare(Int.self, FormalString.self))
-        #expect(!mayShare(ModelValue.self, FormalString.self))
+        #expect(!mayShare(Int.self, String.self))
+        #expect(!mayShare(ModelValue.self, String.self))
         #expect(!mayShare(Signed.Genesis.self, Signed.Send.self))
         #expect(!mayShare(Signed.Genesis.self, Signed.NonGenesis.self))
         #expect(!mayShare(Signed.Block.self, Signed.NoBlock.self))
@@ -311,8 +311,8 @@ struct FormalIdentityAgreementTests {
         #expect(mayShare(Int.self, Int.self))
         #expect(mayShare(Signed.Signature.self, SignatureInOtherOrder.self))
         #expect(mayShare(Coarse.self, Int.self))
-        #expect(mayShare(Mode.self, Int.self) && mayShare(Mode.self, FormalString.self))
-        #expect(mayShare(OneOf<Int, FormalString>.self, FormalString.self))
+        #expect(mayShare(Mode.self, Int.self) && mayShare(Mode.self, String.self))
+        #expect(mayShare(OneOf<Int, String>.self, String.self))
     }
 
     @Test("union alternatives that may share a value still compare formal values across alternatives")
@@ -329,8 +329,8 @@ struct FormalIdentityAgreementTests {
             Case<OneOf<Coarse, Int>>(.first(Coarse(value: 10)), .second(2), false),
         ])
         checkElements([
-            Case<OneOf<ModelValue, FormalString>>(.first(.shared), .second("s"), false),
-            Case<OneOf<ModelValue, FormalString>>(.second("s"), .second("s"), true),
+            Case<OneOf<ModelValue, String>>(.first(.shared), .second("s"), false),
+            Case<OneOf<ModelValue, String>>(.second("s"), .second("s"), true),
         ])
     }
 

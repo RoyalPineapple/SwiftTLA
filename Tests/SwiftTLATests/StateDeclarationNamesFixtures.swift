@@ -4,7 +4,7 @@ import SwiftTLAMacros
 @TLAModel
 enum BoundStateNamesModel {
     struct State {
-        @TLAName(label: "Current text") var text: FormalString = "payload"
+        @TLAName(label: "Current text") var text: String = "payload"
         @TLAName(label: "Current text") var Init: Int
     }
 
@@ -35,7 +35,7 @@ enum BoundStateNamesModel {
 @TLAModel
 enum EscapedStateNamesModel {
     struct State {
-        var `repeat`: FormalString = "payload"
+        var `repeat`: String = "payload"
         var `default`: Int
     }
     struct Configuration {

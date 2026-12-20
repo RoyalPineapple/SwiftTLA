@@ -1,3 +1,5 @@
+import Foundation
+
 /// A modeled value is also a constant typed expression of itself.
 public protocol TLAValueType: TLAValueConvertible, TypedExpression, Sendable where ExpressionValue == Self {
   static var defaultValue: Self { get }
@@ -61,7 +63,10 @@ extension Bool: TLAValueType {
     self = value
   }
 }
-extension String: TLAValueType {
+/// A model string is a Swift `String`. Swift compares, hashes and orders strings by canonical equivalence, and a
+/// string's formal value is its canonical composition (NFC), so a composed and a decomposed "é" are one value in
+/// the machine and in TLA+. On NFC strings Swift's order is TLA+'s: UTF-8 keeps the order of Unicode scalars.
+extension String: TLAValueType, FormalCollectionElement {
   @inlinable public static var _formalKind: _FormalKind { .string }
   public static var formalValueShape: FormalValueShape { .string }
   public static var defaultValue: String { "" }
@@ -69,6 +74,13 @@ extension String: TLAValueType {
     guard case .string(let value) = formalValue else { return nil }
     self = value
   }
+  /// Swift's `==` is canonical equivalence, which is equality of the two canonical compositions.
+  @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+  @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    _FormalHash.string(value._canonicalComposition, into: &hasher)
+  }
+  @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+  @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }
 }
 
 extension TLAValueType where Self: RawRepresentable, Self.RawValue == Int {
@@ -220,6 +232,13 @@ extension TLAValue: TLAValueConvertible { public var tlaValue: TLAValue { self }
 extension Int: TLAValueConvertible { public var tlaValue: TLAValue { .int(self) } }
 extension Bool: TLAValueConvertible { public var tlaValue: TLAValue { .bool(self) } }
 extension String: TLAValueConvertible { public var tlaValue: TLAValue { .canonicalSwiftString(self) } }
+
+extension String {
+  /// The string's formal spelling: its canonical composition (Unicode NFC). An ASCII string is already composed.
+  @inlinable public var _canonicalComposition: String {
+    utf8.allSatisfy { $0 < 0x80 } ? self : precomposedStringWithCanonicalMapping
+  }
+}
 
 // MARK: - Arithmetic (Var<Int> only)
 

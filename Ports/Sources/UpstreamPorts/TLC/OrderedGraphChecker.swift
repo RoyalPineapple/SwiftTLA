@@ -21,7 +21,7 @@ package enum OrderedGraphChecker {
     }
 
     package struct State {
-        package var pc: FormalString
+        package var pc: String
         @TLAName("S") package var s: [Int]
         @TLAName("C") package var c: Set<Int> = Set<Int>()
         package var state: Current
@@ -48,7 +48,7 @@ package enum OrderedGraphChecker {
             let witnesses = config.witnesses
             let workers = config.workers
             let machineState = State.initially(in: scope,
-                pc: .value(Expr<FormalString>("init")),
+                pc: .value(Expr<String>("init")),
                 s: .oneOf(Sequences(of:initials,lengths:IntRange(initials.count,through:initials.count)).filter { perm in
                 initials.allSatisfy { node in perm.contains(node) }
             }),
