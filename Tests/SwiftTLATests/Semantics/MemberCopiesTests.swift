@@ -1,0 +1,107 @@
+@testable import SwiftTLA
+import SwiftTLACompiler
+import Testing
+
+struct MemberCopiesTests {
+    private func graph(lights: Int) throws -> (states: Int, transitions: Int)? {
+        let report = try CheckRequest<Hub.Machine>("hub", checking: Set(Hub.Machine.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try Hub.Machine.initialMachines(copies: ["lights": lights]), failures: []) })
+            .checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return nil }
+        return (graph.states.count, graph.transitions.values.reduce(0) { $0 + $1.count })
+    }
+
+    /// Each id is unpaired, off or on, so n ids make 3^n states. Each id has four moves over its three values (pair,
+    /// toggle on, toggle off, unpair), so n ids make 4 * n * 3^(n-1) transitions. TLC finds the same on a hand-written
+    /// spec of the hub.
+    @Test("Each id of the pool is unpaired, off or on: 3, 9 and 27 states")
+    func counts() throws {
+        let counts = try [1, 2, 3].map { try graph(lights: $0) }
+        #expect(counts.map { $0?.states } == [3, 9, 27])
+        #expect(counts.map { $0?.transitions } == [4, 24, 108])
+    }
+
+    @Test("A check of copies needs a bound for each copies property")
+    func refusesMissingBound() {
+        #expect(throws: SystemMachineError.self) { try Hub.Machine.initialMachines() }
+        #expect(throws: SystemMachineError.self) { try Hub.Machine.initialMachines(copies: ["lamps": 2]) }
+    }
+
+    @Test("The app mints ids and the machine runs the copies")
+    func runs() throws {
+        var machine = try Hub.Machine.makeMachine()
+        let kitchen = MemberID<HubLight>()
+        let hall = MemberID<HubLight>()
+        try machine.send(.pair(id: kitchen))
+        try machine.send(.pair(id: hall))
+        try machine.send(.toggle(id: hall))
+        #expect(try machine._systemModel().lit == 1)
+        #expect(try machine._systemModel().lights[hall]?.on == true)
+        #expect(try machine._systemModel().lights[kitchen]?.on == false)
+        try machine.send(.toggle(id: hall))
+        try machine.send(.unpair(id: hall))
+        #expect(try machine._systemModel().lights.count == 1)
+    }
+}
+
+struct MemberCopiesRefusalTests {
+    private static func hub(_ member: String, handler: String = """
+        @Outputs(of: \\Self.lights)
+        private mutating func lightSaid(_ output: Out, from id: MemberID<Light>) {}
+        """) -> String {
+        """
+        import SwiftTLA
+        @TLAModel(outputs: Out.self)
+        struct Light {
+            private(set) var on = false
+            @Action mutating func toggle() { on = !on; outputs.switched() }
+        }
+        @Outputs enum Out { case switched }
+        @TLAModel
+        struct Hub {
+            \(member)
+            private(set) var lit = 0
+            \(handler)
+        }
+        """
+    }
+
+    private func diagnostic(_ source: String) -> String? {
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "Hub")
+            return nil
+        } catch {
+            return String(describing: error)
+        }
+    }
+
+    @Test("Copies are a dictionary keyed by MemberID", arguments: [
+        "@Owned private(set) var lights: [Light] = []",
+        "@Owned private(set) var lights: [Int: Light] = [:]",
+    ])
+    func dictionaryOnly(member: String) {
+        let message = diagnostic(Self.hub(member))
+        #expect(message?.contains("[MemberID<Device>: Device] = [:]") == true, "\(message ?? "compiled")")
+    }
+
+    @Test("Copies of a linked member are not built yet")
+    func linkedCopies() {
+        let message = diagnostic(Self.hub("@Linked var lights: [MemberID<Light>: Light] = [:]"))
+        #expect(message?.contains("Copies of a @Linked member are not built yet") == true, "\(message ?? "compiled")")
+    }
+
+    @Test("Only the model's steps change its copies")
+    func privateSet() {
+        let message = diagnostic(Self.hub("@Owned var lights: [MemberID<Light>: Light] = [:]"))
+        #expect(message?.contains("only the model's checked steps change a member") == true, "\(message ?? "compiled")")
+    }
+
+    @Test("The handler of copies takes the copy's id")
+    func handlerTakesID() {
+        let message = diagnostic(Self.hub("@Owned private(set) var lights: [MemberID<Light>: Light] = [:]", handler: """
+            @Outputs(of: \\Self.lights)
+            private mutating func lightSaid(_ output: Out) {}
+            """))
+        #expect(message?.contains("from id: MemberID<Light>") == true, "\(message ?? "compiled")")
+    }
+}

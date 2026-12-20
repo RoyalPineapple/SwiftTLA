@@ -103,7 +103,9 @@ extension SystemMachine {
             let wire = delivery.map { Spec.wires[$0] }
             let sent = wire?.carried != nil && wire?.linkedMember == index
             let message = sent ? delivery.flatMap { before?.queues[$0].first } : nil
-            events.append(try Self.memberEvents(after.members[index].base, role: member.role,
+            // A dictionary of copies shows its changes in its fields; only a member that is one model has moves.
+            guard let machine = after.members[index].base else { continue }
+            events.append(try Self.memberEvents(machine, role: member.role,
                 before: before?.members[index], action: input, delivered: message))
         }
         if let action, let before {

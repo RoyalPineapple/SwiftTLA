@@ -325,6 +325,8 @@ extension ParserSession {
             return choice
         }
         if type == .bool { return (Bool.all.stateExpr, .bool) }
+        // A `MemberID` ranges over the ids the check's bound allows: TLA+'s `CONSTANT` set of them.
+        if parameter.isMemberID, let type, case .parameter(let name) = type { return (.typeParameterValues(name), type) }
         if let type, case .named(let name) = type, let definition = enumDefinition(named: name), definition.isFiniteDomain {
             return (.value(.set(Set(definition.finiteValues))), type)
         }

@@ -14,6 +14,15 @@ package struct StructModelSyntax {
         /// The domain written on the parameter as `@In(domain)`, when there is one.
         let domain: ExprSyntax?
         let syntax: FunctionParameterSyntax
+
+        /// Whether the parameter is the id of a copy of a member, `MemberID<Device>`.
+        var isMemberID: Bool { StructModelSyntax.isMemberID(type) }
+    }
+
+    /// Whether `type` is `MemberID<Model>`, the key of a dictionary member.
+    package static func isMemberID(_ type: TypeSyntax) -> Bool {
+        let spelling = type.trimmedDescription
+        return spelling.hasPrefix("MemberID<") || spelling.hasPrefix("SwiftTLA.MemberID<")
     }
 
     package struct ActionMethod {
@@ -97,7 +106,8 @@ package struct StructModelSyntax {
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
                 domains: action.isProcessTurn ? [] : action.parameters.indices.map {
-                    action.parameters[$0].domain == nil ? nil : Self.domainFunctionName(method: action.swiftName, parameter: $0)
+                    action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
+                        : Self.domainFunctionName(method: action.swiftName, parameter: $0)
                 }))
         }
         var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: stateFields.compactMap { identifier($0)?.sourceIdentifierName },
@@ -248,6 +258,19 @@ package struct StructModelSyntax {
         })
         // Each method is its own string: one string is parsed as one declaration.
         func function(_ name: String, _ parameter: Parameter) -> [String] {
+            // An id parameter without `@In` ranges over the check's pool of ids. The app may send any id it made.
+            if parameter.domain == nil, parameter.isMemberID {
+                let type = parameter.type.trimmedDescription
+                return ["""
+                private func \(name)() -> [\(type)] {
+                    SwiftTLA._memberIDPool(\(type).self)
+                }
+                """, """
+                private func \(name)(contains _: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    true
+                }
+                """]
+            }
             guard let domain = parameter.domain else { return [] }
             // The author may name a `static let` constant bare, `@In(ballots)`; in an instance method Swift wants `Self.`.
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
