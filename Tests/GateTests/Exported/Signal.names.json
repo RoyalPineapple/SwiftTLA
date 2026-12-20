@@ -1,0 +1,12 @@
+{
+  "module": "Signal",
+  "variables": {
+    "done": "done",
+    "position": "position",
+    "ready": "ready"
+  },
+  "actions": {
+    "wake": "wake",
+    "work": "work"
+  }
+}

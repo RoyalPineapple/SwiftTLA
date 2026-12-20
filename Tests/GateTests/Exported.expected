@@ -9,6 +9,7 @@ Depot ok 25
 Digits ok 9
 DigitsSkipping violates asTally
 DigitsUnfair violates asTally
+Dispatcher ok 4
 Divider ok 17
 DividerUnguarded violates divide_defined
 Handshake ok 12
@@ -21,13 +22,19 @@ ParcelUnguarded violates eachIsSmall_defined
 Printer ok 55
 PrinterUnguarded violates print_defined
 Relay ok 10
+Rounds ok 9
 Seats ok 2
 SeatsAmbiguous violates take_defined
+Selection ok 80
 Shelf ok 624
 ShelfUnguarded violates take_defined
+Signal ok 3
 Stuck deadlocks
 Tally ok 9
 Tank ok 8
+Team ok 9
+Teams ok 162
 Thermostat ok 23
 ThermostatUnguarded violates shareIsOne_defined
 Tickets ok 13
+Workers ok 9

@@ -8,7 +8,7 @@ import Testing
 @Suite struct ProcessGateTests {
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
-    @Test(arguments: ["Countdown", "Mutex", "Relay", "Handshake"])
+    @Test(arguments: ["Countdown", "Mutex", "Relay", "Handshake", "Selection", "Workers", "Rounds", "Dispatcher"])
     func aProcessBecomesTheCommittedModule(file: String) throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/\(file).swift"), encoding: .utf8)
         let result = Gate.check(source: source, file: "\(file).swift")
@@ -41,6 +41,57 @@ import Testing
         #expect(exported.tla.contains("deliver_defined == position = \"deliver\" => message /= None"))
     }
 
+    @Test func aProcedureHandsItsLastStepToTheCaller() throws {
+        let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/Selection.swift"), encoding: .utf8)
+        let model = try #require(Gate.check(source: source, file: "Selection.swift").models.first)
+        #expect(model.actions.map(\.name.swift) == ["begin", "read", "confirm", "record", "skip"])
+        #expect(model.fields.map(\.name.swift) == ["seen", "position", "process.first", "process.second"])
+        let tla = try model.exported().tla
+        #expect(tla.contains("first[id] /= None"))
+        #expect(tla.contains("second[id] /= None"))
+    }
+
+    @Test func heldFamiliesKeepSeparatePositionsAndFairness() throws {
+        let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/Workers.swift"), encoding: .utf8)
+        let model = try #require(Gate.check(source: source, file: "Workers.swift").models.last)
+        #expect(model.processes.map(\.path) == [[0, 1], [0, 1], []])
+        #expect(model.processes.map(\.steps) == [[0, 1], [2, 3], [4]])
+        let tla = try model.exported().tla
+        for member in ["left", "right"] {
+            #expect(tla.contains("\(member).workers.position["))
+            #expect(tla.contains("SF_vars(\(member)_workers_finish(id))"))
+        }
+        #expect(tla.contains("WF_vars(start)"))
+    }
+
+    @Test func aLinkedProcessDoesNotBecomeAQueueTake() throws {
+        let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/Dispatcher.swift"), encoding: .utf8)
+        let model = try #require(Gate.check(source: source, file: "Dispatcher.swift").models.last)
+        #expect(model.takes.count == 1)
+        #expect(model.processes.map(\.steps) == [[1], [2]])
+        #expect(model.actions.map { $0.name.tla ?? $0.name.swift } == ["worker_receive", "worker_work", "start"])
+        #expect(try model.exported().configuration.contains("CHECK_DEADLOCK TRUE"))
+    }
+
+    @Test func anEmptyRangeStartsFinished() throws {
+        let source = """
+            @TLAModel struct Empty {
+                var value = 0
+                @Process static func run() async throws {
+                    for i in 1..<1 { try await put(i) }
+                }
+                @Step private mutating func put(_ i: Int) { value = i }
+            }
+            """
+        let model = try #require(Gate.check(source: source, file: "Empty.swift").models.first)
+        let position = try #require(model.fields.first { $0.name.swift == "position" })
+        guard case .value(let start) = position.start, case .enumCase(let index, _) = start.kind else {
+            Issue.record("Expected an initial process position")
+            return
+        }
+        #expect(index == 1)
+    }
+
     @Test func aModelWithoutAProcessStillDoesNotCheckForDeadlock() throws {
         let source = "@TLAModel struct M {\n    var a = 0\n    @Action mutating func f() throws { try #when(a == 0); a = 1 }\n}\n"
         let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
@@ -49,6 +100,19 @@ import Testing
 
     /// Each refusal names the authored place.
     @Test(arguments: [
+        ("@Process static func run() async throws { if let v = try await a() {} }\n@Step private mutating func a() -> Int { 1 }",
+            "The process binds `a` in a condition, so it returns an optional.", "a()"),
+        ("@Process static func run() async throws { guard let v = try await a() else { return } }\n@Step private mutating func a() {}",
+            "The process binds `a` in a condition, so it returns an optional.", "a()"),
+        ("@Process static func run() async throws { let v = try await p() }\n"
+            + "private func p() async throws -> Bool { return try await a() }\n@Step private mutating func a() -> Int { 1 }",
+            "This procedure must give bool.", "a()"),
+        ("@Process static func run() async throws { let v = try await p() }\nprivate func p() async throws -> Int { return 1 }",
+            "End a procedure that gives a value with `return try await step()`.", "{ return 1 }"),
+        ("@Process static func run() async throws { for i in 2..<1 { try await a() } }\n@Step private mutating func a() {}",
+            "A range starts at or below its upper bound.", "2..<1"),
+        ("@Process static func run() async throws { for i in 1...2 {} }",
+            "Each iteration of a process loop must await a step.", "for"),
         ("@Fair @Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
             "A process is fair already; `@Fair(.strong)` asks for strong fairness.", "@Fair"),
         ("@Process static func run() async throws { try await a(); try await a() }\n@Step private mutating func a() { x = 1 }",
@@ -60,7 +124,7 @@ import Testing
             "The process keeps what `a` returns, so it returns a value that is not optional.", "a()"),
         ("@Process static func run() async throws { while let v = try await a() { try await b(v) } }\n"
             + "@Step private mutating func a() -> Int { 1 }\n@Step private mutating func b(_ v: Int) { x = v }",
-            "`while let` goes round while `a` gives a value, so it returns an optional.", "a()"),
+            "The process binds `a` in a condition, so it returns an optional.", "a()"),
         ("@Process static func run() async throws { let x = try await a(); try await b(x) }\n"
             + "@Step private mutating func a() -> Int { 1 }\n@Step private mutating func b(_ v: Int) { x = v }",
             "`x` is a property already; give the kept value another name.", "x"),
@@ -85,10 +149,10 @@ import Testing
         ("@Process static func run() async throws { let v = try await p(); try await b(v) }\n"
             + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "@Step private mutating func b(_ v: Int) { x = v }",
-            "A procedure is awaited on its own line; it gives no value yet.", "p()"),
+            "The procedure `p` returns nothing. Await it on its own line.", "p()"),
         ("@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "static func p() async throws { try await a() }",
-            "A procedure is a `private func name() async throws` that returns nothing.", "p"),
+            "A procedure is a `private func name() async throws` and may return a value.", "p"),
     ] as [(String, String, String)])
     func aProcessOutsideTheSubsetIsRefused(members: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    var x = 0\n\(members)\n}\n"

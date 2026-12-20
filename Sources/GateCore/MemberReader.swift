@@ -44,7 +44,7 @@ struct Member {
                 positions.append(fields.count)
                 // A linked member's door and queues have no Swift name a holder can write; they
                 // keep the names they have in TLA+.
-                let swift = !field.name.swift.hasPrefix("$")
+                let swift = !field.name.swift.contains(".") && !field.name.swift.hasPrefix("$")
                 fields.append(.init(name: swift ? field.name.swift : field.name.tla ?? field.name.swift, type: field.type))
             }
         }
@@ -76,6 +76,12 @@ struct Held {
 
     /// The member's state as the holder reads it now.
     func state(at span: SourceSpan) -> Expr { .field(field, type, at: span) }
+
+    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], _ scope: inout Scope) -> Expr {
+        let locals = Held.fresh(Stmt.locals(in: [.when(value, value.span)]), of: member.model, &scope)
+        return value.moved(move(parameter: { id, span in .parameter(id, parameters[id.index].type, at: span) },
+            local: { locals[$0]! }))
+    }
 
     /// How the member's code reads in the holder. `parameter` and `local` depend on where the
     /// code is carried: an action's parameters become `let`s of the holder, a helper keeps its own.
@@ -160,12 +166,48 @@ extension StmtReader {
         return held
     }
 
-    /// A member's action as the holder's statements, its parameters read from `arguments`.
-    func carry(_ action: Model.Action, of held: Held, arguments: [LocalID], _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    /// A called action reads its arguments from locals. A carried process step keeps its family parameter.
+    func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let locals = Held.fresh(Stmt.locals(in: action.body), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
-        let move = held.move(parameter: { id, span in .local(arguments[id.index], types[id.index], at: span) }, local: { locals[$0]! })
+        let move = held.move(parameter: { id, span in
+            let type = types[id.index]
+            guard let arguments else { return .parameter(id, type, at: span) }
+            return .local(arguments[id.index], type, at: span)
+        }, local: { locals[$0]! })
         return try carry(action.body, held, move, pending: [], &scope)
+    }
+
+    /// Keep a member's process independent of the holder's inputs and queue takes.
+    func carry(
+        _ process: Model.Process, of held: Held, startingAt first: Int, reset: [Stmt], _ scope: inout Scope
+    ) throws(Refusal) -> (Model.Process, [Model.Action]) {
+        let model = held.member.model
+        let prefix = held.queues == nil ? held.name : String(held.name.dropFirst())
+        func qualified(_ name: Name) -> Name { Name("\(prefix).\(name.swift)", tla: "\(prefix)_\(name.tla ?? name.swift)") }
+        guard let position = held.member.positions[process.position.index] else {
+            throw Refusal(message: "A member's process has no position in its state.", span: process.span)
+        }
+        var family = process.family
+        if let parameter = family, case .members(let members) = parameter.domain {
+            family = .init(name: parameter.name, type: parameter.type, domain: .members(held.carried(members, &scope)), span: parameter.span)
+        }
+        let parameters = family.map { [$0] } ?? []
+        let saved = scope.parameters
+        defer { scope.parameters = saved }
+        scope.parameters = parameters.map { ($0.name.swift, $0.type) }
+        var steps: [Model.Action] = []
+        for index in process.steps {
+            let action = model.actions[index]
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                try carry(action, of: held, arguments: nil, &inner)
+            }
+            steps.append(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
+                body: reset + body, span: action.span))
+        }
+        return (.init(name: qualified(process.name), family: family, position: held.field, path: [position] + process.path,
+            positions: process.positions, steps: Array(first..<(first + steps.count)),
+            finished: held.carried(process.finished, &scope), span: process.span), steps)
     }
 
     /// `try $chime.send(.hear)`: the message joins the end of the linked member's inbox.

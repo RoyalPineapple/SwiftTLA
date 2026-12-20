@@ -36,7 +36,8 @@ extension Model {
         for process in processes {
             let family = process.family.map { "\($0.name.swift): \($0.type)" } ?? ""
             let steps = process.steps.map { actions[$0].name.swift }.joined(separator: ", ")
-            lines.append("process \(process.name.swift)(\(family)) at \(fields[process.position.index].name.swift): \(steps)")
+            let path = process.path.isEmpty ? "" : String(describing: process.path)
+            lines.append("process \(process.name.swift)(\(family)) at \(fields[process.position.index].name.swift)\(path): \(steps)")
         }
         for take in takes {
             lines.append("take \(take.name.swift) from \(fields[take.field.index].name.swift)\(take.path)")

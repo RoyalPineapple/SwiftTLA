@@ -46,10 +46,20 @@ extension Model {
             }
             try check(action.body, parameters: action.parameters.map(\.type))
         }
+        func stored(_ field: FieldID, at path: [Int]) throws(Expr.Malformed) -> ModelType {
+            try require(fields.indices.contains(field.index), "no field \(field.index)")
+            var type = fields[field.index].type
+            for position in path {
+                guard case .record(let declared) = type, declared.fields.indices.contains(position) else {
+                    throw Expr.Malformed(description: "no property at \(path)")
+                }
+                type = declared.fields[position].type
+            }
+            return type
+        }
         for process in processes {
-            try require(fields.indices.contains(process.position.index), "\(process.name.swift) keeps its position in no field")
             let position = ModelType.enumeration(process.positions)
-            let held = fields[process.position.index].type
+            let held = try stored(process.position, at: process.path)
             if let family = process.family {
                 try require(held == .dictionary(family.type, position), "\(process.name.swift): a family keeps a position per member")
             } else {
@@ -61,14 +71,7 @@ extension Model {
             try require(process.finished.type == .bool, "\(process.name.swift): finished is \(process.finished.type)")
         }
         for take in takes {
-            try require(fields.indices.contains(take.field.index), "no field \(take.field.index)")
-            var type = fields[take.field.index].type
-            for position in take.path {
-                guard case .record(let declared) = type, declared.fields.indices.contains(position) else {
-                    throw Expr.Malformed(description: "\(take.name.swift) has no queue at \(take.path)")
-                }
-                type = declared.fields[position].type
-            }
+            let type = try stored(take.field, at: take.path)
             guard case .array = type else {
                 throw Expr.Malformed(description: "\(take.name.swift) takes from a \(type), which is no queue")
             }
