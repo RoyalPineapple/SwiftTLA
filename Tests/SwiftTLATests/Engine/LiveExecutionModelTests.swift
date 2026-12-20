@@ -14,7 +14,7 @@ struct LiveExecutionModelTests {
         #expect(states.contains { $0.committed == 3 && $0.phase == .idle })
         let report = try scenario.checkReport(maximumStates: 100)
         guard case .exhausted(let reached) = report.outcome else {
-            Issue.record(report.description)
+            Issue.record("\(report.description)")
             return
         }
         #expect(reached.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
