@@ -97,7 +97,9 @@ extension SystemMachine {
         var events = RecordedTurn.Events()
         let members = Spec.members
         let selected = action.flatMap { Self.memberAction($0) }
-        let previous = Self.wires(for: before?.members ?? after.members)
+        // The reporter holds the initial machine. Resolve the call where it was enabled, even if it removed its sender.
+        let start = before.map { Self(members: $0.members, queues: $0.queues, configuration: $0.configuration) }
+        let previous = start?.wires ?? []
         let delivery = previous.firstIndex { $0.delivery == action }
         for (index, member) in members.enumerated() {
             let input = selected?.0 == index ? selected?.1 : nil
@@ -109,8 +111,7 @@ extension SystemMachine {
             events.append(try Self.memberEvents(machine, role: member.role,
                 before: before?.members[index], action: input, delivered: message))
         }
-        if let action, let before {
-            let start = Self(members: before.members, queues: before.queues, configuration: before.configuration)
+        if let action, let start {
             events.moves += try start.handlers(action, selected, delivery, after)
         }
         if let delivery, let head = before?.queues[delivery].first {
@@ -131,7 +132,7 @@ extension SystemMachine {
             events.queued += try waiting.dropFirst(retained.count).map(message)
             events.pending += try waiting.map(message)
         }
-        return try RecordedTurn(events: events, call: action.map(formalCall),
+        return try RecordedTurn(events: events, call: action.map { try (start ?? self).formalCall(for: $0) },
                                 state: formalProjection(of: after).entries.map(RecordedTurn.Field.init),
                                 configuration: before == nil ? try? configuration.formalParameters().entries.map(RecordedTurn.Field.init) : nil)
     }
