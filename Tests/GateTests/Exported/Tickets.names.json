@@ -1,0 +1,13 @@
+{
+  "module": "Tickets",
+  "variables": {
+    "issued": "issued",
+    "position": "position",
+    "ticket": "process.ticket",
+    "used": "used"
+  },
+  "actions": {
+    "take": "take",
+    "use": "use"
+  }
+}

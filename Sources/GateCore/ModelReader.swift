@@ -555,6 +555,17 @@ struct ModelReader {
                 process = (shape, FieldID(fields.count))
                 fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at))
                 scope.declare(field: "position", processes.fieldType(shape))
+                // The values the process keeps between steps follow `position`. No Swift name
+                // outside the process reaches them.
+                for (index, local) in shape.locals.enumerated() {
+                    let type = processes.fieldType(shape, local: index)
+                    guard scope.field(local.name) == nil else {
+                        throw Refusal(message: "`\(local.name)` is a property already; give the kept value another name.", span: local.span)
+                    }
+                    let start = try processes.start(shape, local: index, &scope)
+                    fields.append(.init(name: Name("process.\(local.name)", tla: local.name), type: type, start: start, span: local.span))
+                    scope.declare(field: "process.\(local.name)", type)
+                }
             } catch { refusals.append(error) }
         } else if let step = stepFunctions.values.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
             refusals.append(expressions.refuse(step.name, "A `@Step` is awaited by the model's `@Process`; this model has none."))

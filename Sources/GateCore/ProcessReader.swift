@@ -26,22 +26,39 @@ struct ProcessReader {
 
     /// What a step returns, which says how it moves the position.
     enum Result {
-        case void, bool
-        /// `Progress<Void>` or `Progress<Bool>`: `.pending` waits at the same step.
-        case progress(giving: Bool)
+        case void
+        case value(ModelType)
+        /// `Progress<T>`: `.pending` waits at the same step. `nil` for `Progress<Void>`.
+        case progress(ModelType?)
 
-        var givesBool: Bool {
+        var given: ModelType? {
             switch self {
-            case .bool, .progress(giving: true): true
-            case .void, .progress(giving: false): false
+            case .void: nil
+            case .value(let type): type
+            case .progress(let type): type
             }
         }
     }
 
+    /// A value the process keeps from a step for later steps: `let name = try await step()`,
+    /// or `while let name = try await step()`, which goes round while the step gives a value.
+    struct Kept {
+        let name: String, looping: Bool, node: Syntax
+    }
+
     /// One `try await step(...)` in the process.
     struct Site {
-        let step: FunctionDeclSyntax, call: FunctionCallExprSyntax, result: Result
+        let step: FunctionDeclSyntax, call: FunctionCallExprSyntax, result: Result, kept: Kept?
         var exit: Exit = .plain(.finished)
+        /// Which of the process's kept values this site sets.
+        var local: Int?
+    }
+
+    /// A value the process keeps between steps. It is a field of the state, `nil` until the step
+    /// that gives it runs; a later step reads it only where Swift lets the process name it.
+    struct Local {
+        /// The value's type; the field holds it as an optional.
+        let name: String, wrapped: ModelType, span: SourceSpan
     }
 
     /// The process read: its steps in reading order, each with where it goes next, and where
@@ -54,6 +71,8 @@ struct ProcessReader {
         let sites: [Site]
         let entry: Int?
         let positions: ModelType.Enumeration
+        /// Kept in the fields right after `position`, in this order.
+        let locals: [Local]
     }
 
     /// Reads the order of the steps. `family` is the process's parameter, read by the caller.
@@ -93,8 +112,17 @@ struct ProcessReader {
             }
         }
         var sites: [Site] = []
+        var locals: [Local] = []
         for old in order {
             var site = flow.sites[old]
+            if let kept = site.kept, var wrapped = site.result.given {
+                if kept.looping, case .optional(let inner) = wrapped { wrapped = inner }
+                guard !locals.contains(where: { $0.name == kept.name }) else {
+                    throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
+                }
+                site.local = locals.count
+                locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node)))
+            }
             switch site.exit {
             case .plain(let next): site.exit = .plain(moved(next))
             case .decision(let yes, let no): site.exit = .decision(onTrue: moved(yes), onFalse: moved(no))
@@ -114,7 +142,7 @@ struct ProcessReader {
         }
         cases.append(.init(name: "finished", text: "finished"))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, entry: first,
-            positions: .init(name: "Position", cases: cases))
+            positions: .init(name: "Position", cases: cases), locals: locals)
     }
 
     /// The position each copy starts at, and the set of copies for a family.
@@ -127,6 +155,24 @@ struct ProcessReader {
             let entry = try Expr.enumCase(shape.positions, shape.entry ?? shape.sites.count, at: at)
             guard let all, let member else { return .value(entry) }
             return .value(try .dictionaryFrom(member, over: all, value: entry, at: at))
+        }
+    }
+
+    /// The type of the field that keeps a value, one for each copy in a family.
+    func fieldType(_ shape: Shape, local: Int) -> ModelType {
+        let held = ModelType.optional(shape.locals[local].wrapped)
+        return shape.family.map { .dictionary($0.type, held) } ?? held
+    }
+
+    /// A kept value starts as `nil`: no step has given it yet.
+    func start(_ shape: Shape, local: Int, _ scope: inout Scope) throws(Refusal) -> Model.Start {
+        let at = shape.locals[local].span
+        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
+        let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
+        return try built(at) { () throws(Expr.Malformed) -> Model.Start in
+            let empty = try Expr.none(shape.locals[local].wrapped, at: at)
+            guard let all, let member else { return .value(empty) }
+            return .value(try .dictionaryFrom(member, over: all, value: empty, at: at))
         }
     }
 
@@ -160,7 +206,8 @@ struct ProcessReader {
     }
 
     /// One action for each step: possible where the process waits for it, it runs the step's
-    /// body with its parameters bound to the arguments the process passed, then moves on.
+    /// body with its parameters bound to the arguments the process passed, then moves on. The
+    /// kept values are the fields right after `position`.
     func actions(
         _ shape: Shape, position: FieldID, statements: StmtReader, reset: [Stmt], _ scope: inout Scope
     ) throws(Refusal) -> [Model.Action] {
@@ -177,23 +224,45 @@ struct ProcessReader {
                 let value = try Expr.enumCase(shape.positions, `case`, at: at)
                 return shape.family == nil ? value : try .apply(.dictSetting, [held, here, value], at: at)
             }
+            /// The field that keeps value `local`, and the same for this copy of a family.
+            func kept(_ local: Int) -> (field: FieldID, value: Expr) {
+                let field = FieldID(position.index + 1 + local)
+                return (field, Expr.field(field, fieldType(shape, local: local), at: at))
+            }
+            func store(_ value: Expr) throws(Refusal) -> [Stmt] {
+                guard let local = site.local, let looping = site.kept?.looping else { return [] }
+                let (field, whole) = kept(local)
+                return [.assign(field, try built(at) { () throws(Expr.Malformed) -> Expr in
+                    let held = looping ? value : try .apply(.optionalSome, [value], at: at)
+                    return shape.family == nil ? held : try .apply(.dictSetting, [whole, here, held], at: at)
+                }, at)]
+            }
             func move(_ next: Next) throws(Refusal) -> [Stmt] {
                 guard case .site(let target) = next else {
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(shape.sites.count) }, at)]
                 }
                 return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(target) }, at)]
             }
-            /// What one way out of the step does to the position.
+            /// What one way out of the step does to the kept values and the position.
             func leave(_ outcome: Outcome) throws(Refusal) -> [Stmt] {
-                switch (outcome, site.exit) {
-                case (.stay, _): return []
-                case (.advance, .plain(let next)): return try move(next)
-                case (.advance(let value?), .decision(let yes, let no)):
+                guard case .advance(let value) = outcome else { return [] }
+                let stored = try value.map { value throws(Refusal) in try store(value) } ?? []
+                switch (site.exit, value) {
+                case (.plain(let next), _): return stored + (try move(next))
+                case (.decision(let yes, let no), let value?):
+                    if site.kept?.looping == true {
+                        // `while let`: round again while the step gives a value.
+                        if case .none = value.kind { return stored + (try move(no)) }
+                        let given = try built(at) { () throws(Expr.Malformed) -> Expr in
+                            try .apply(.not, [try .apply(.optionalIsNil, [value], at: at)], at: at)
+                        }
+                        return stored + [.branch(given, then: try move(yes), else: try move(no), value.span)]
+                    }
                     // `return true` and `return false` say where to go without a test.
                     if case .bool(let known) = value.kind { return try move(known ? yes : no) }
                     return [.branch(value, then: try move(yes), else: try move(no), value.span)]
-                case (.advance(nil), .decision):
-                    throw expressions.refuse(step.name, "The process tests what this step returns, so it returns a Bool.")
+                case (.decision, nil):
+                    throw expressions.refuse(step.name, "The process tests what this step returns, so it returns a value.")
                 }
             }
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
@@ -202,6 +271,16 @@ struct ProcessReader {
                     return try .apply(.equal, [now, .enumCase(shape.positions, index, at: at)], at: at)
                 }
                 var result: [Stmt] = [.when(waiting, at)]
+                // The kept values this call passes on, by the names the process gave them.
+                let named = Set(site.call.arguments.tokens(viewMode: .sourceAccurate).map(\.text))
+                for (local, value) in shape.locals.enumerated() where named.contains(value.name) {
+                    let whole = kept(local).value
+                    let read = try built(at) { () throws(Expr.Malformed) -> Expr in
+                        let held = shape.family == nil ? whole : try .apply(.dictValue, [whole, here], at: at)
+                        return try .apply(.optionalUnwrap, [held], at: at)
+                    }
+                    result.append(.local(inner.bind(value.name, value.wrapped, at: value.span), read, at))
+                }
                 result += try bind(site, &inner)
                 result += try stepBody(Array(code.statements), result: site.result, statements, &inner, leave)
                 return result
@@ -247,11 +326,16 @@ struct ProcessReader {
         _ items: [CodeBlockItemSyntax], result: Result, _ statements: StmtReader, _ scope: inout Scope,
         _ leave: (Outcome) throws(Refusal) -> [Stmt]
     ) throws(Refusal) -> [Stmt] {
+        // `{ value }`: a step that gives a value with one expression returns it, as in Swift.
+        if result.given != nil, items.count == 1, let only = items.first?.item.as(ExprSyntax.self),
+            !only.is(IfExprSyntax.self), !only.is(SwitchExprSyntax.self) {
+            return try leave(try outcome(only, at: only, result, &scope))
+        }
         var read: [Stmt] = []
         for (index, item) in items.enumerated() {
             let rest = Array(items[(index + 1)...])
             if let returned = item.item.as(ReturnStmtSyntax.self) {
-                return read + (try leave(try outcome(returned, result, &scope)))
+                return read + (try leave(try outcome(returned.expression, at: returned, result, &scope)))
             }
             if let guarded = item.item.as(GuardStmtSyntax.self) {
                 let test = try condition(guarded.conditions, &scope)
@@ -300,43 +384,48 @@ struct ProcessReader {
         return read
     }
 
-    private func outcome(_ returned: ReturnStmtSyntax, _ result: Result, _ scope: inout Scope) throws(Refusal) -> Outcome {
-        func bool(_ value: ExprSyntax) throws(Refusal) -> Expr {
-            let read = try expressions.read(value, &scope, expecting: .bool)
-            guard read.type == .bool else { throw expressions.refuse(value, "This is \(read.type), not a Bool.") }
+    /// What `return value` gives; `node` is the `return`, or the lone expression of a step that
+    /// returns it without the word.
+    private func outcome(_ value: ExprSyntax?, at node: some SyntaxProtocol, _ result: Result, _ scope: inout Scope) throws(Refusal) -> Outcome {
+        func given(_ value: ExprSyntax, _ type: ModelType) throws(Refusal) -> Expr {
+            let read = try expressions.read(value, &scope, expecting: type)
+            guard read.type == type else { throw expressions.refuse(value, "This is \(read.type), not \(type).") }
             return read
         }
         switch result {
         case .void:
-            guard returned.expression == nil else { throw expressions.refuse(returned, "This step returns nothing.") }
+            guard value == nil else { throw expressions.refuse(node, "This step returns nothing.") }
             return .advance(nil)
-        case .bool:
-            guard let value = returned.expression else { throw expressions.refuse(returned, "This step returns a Bool.") }
-            return .advance(try bool(value))
-        case .progress(let givesBool):
-            let form = givesBool ? "Return `.pending` or `.completed(flag)`." : "Return `.pending` or `.completed()`."
-            guard let value = returned.expression else { throw expressions.refuse(returned, form) }
+        case .value(let type):
+            guard let value else { throw expressions.refuse(node, "This step returns \(type).") }
+            return .advance(try given(value, type))
+        case .progress(let type):
+            let form = type == nil ? "Return `.pending` or `.completed()`." : "Return `.pending` or `.completed(value)`."
+            guard let value else { throw expressions.refuse(node, form) }
             if let access = value.as(MemberAccessExprSyntax.self), access.base == nil, access.declName.baseName.text == "pending" {
                 return .stay
             }
             guard let call = value.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
                 let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.base == nil,
-                access.declName.baseName.text == "completed", call.arguments.count == (givesBool ? 1 : 0),
+                access.declName.baseName.text == "completed", call.arguments.count == (type == nil ? 0 : 1),
                 call.arguments.allSatisfy({ $0.label == nil })
             else { throw expressions.refuse(value, form) }
-            return .advance(try call.arguments.first.map { argument throws(Refusal) in try bool(argument.expression) })
+            guard let type, let argument = call.arguments.first else { return .advance(nil) }
+            return .advance(try given(argument.expression, type))
         }
     }
 
     /// What a step returns, from its signature.
     func result(of step: FunctionDeclSyntax) throws(Refusal) -> Result {
         guard let type = step.signature.returnClause?.type else { return .void }
-        switch type.trimmedDescription {
-        case "Bool": return .bool
-        case "Progress<Void>", "Progress<()>": return .progress(giving: false)
-        case "Progress<Bool>": return .progress(giving: true)
-        default: throw expressions.refuse(type, "A step returns nothing, a Bool, `Progress<Void>` or `Progress<Bool>`.")
+        guard let named = type.as(IdentifierTypeSyntax.self), named.name.text == "Progress" else {
+            return .value(try TypeReader(expressions: expressions).read(type))
         }
+        guard let arguments = named.genericArgumentClause?.arguments, arguments.count == 1,
+            case .type(let given) = arguments.first?.argument
+        else { throw expressions.refuse(type, "Write `Progress<Value>`, or `Progress<Void>`.") }
+        if ["Void", "()"].contains(given.trimmedDescription) { return .progress(nil) }
+        return .progress(try TypeReader(expressions: expressions).read(given))
     }
 
     private func built<T>(_ at: SourceSpan, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
@@ -387,9 +476,19 @@ private struct Flow {
             return .finished
         }
         if let loop = item.item.as(WhileStmtSyntax.self) {
-            guard loop.conditions.count == 1, let only = loop.conditions.first, case .expression(let test) = only.condition else {
-                throw expressions.refuse(loop.conditions, "A process loops with `while true` or `while try await step()`.")
+            let form = "A process loops with `while true`, `while try await step()` or `while let value = try await step()`."
+            guard loop.conditions.count == 1, let only = loop.conditions.first else { throw expressions.refuse(loop.conditions, form) }
+            if case .optionalBinding(let binding) = only.condition {
+                guard binding.bindingSpecifier.tokenKind == .keyword(.let), let name = binding.pattern.as(IdentifierPatternSyntax.self),
+                    let source = binding.initializer?.value
+                else { throw expressions.refuse(binding, form) }
+                let kept = ProcessReader.Kept(name: name.identifier.text, looping: true, node: Syntax(binding))
+                let site = try waitingSite(source, use: .keep(kept))
+                let body = try sequence(Array(loop.body.statements), then: .site(site), breakTo: next)
+                sites[site].exit = .decision(onTrue: body, onFalse: next)
+                return .site(site)
             }
+            guard case .expression(let test) = only.condition else { throw expressions.refuse(loop.conditions, form) }
             if test.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind == .keyword(.true) {
                 let index = loops.count
                 loops.append(nil)
@@ -400,7 +499,7 @@ private struct Flow {
                 loops[index] = entry
                 return entry
             }
-            let site = try waitingSite(test, decides: true)
+            let site = try waitingSite(test, use: .decide)
             let body = try sequence(Array(loop.body.statements), then: .site(site), breakTo: next)
             sites[site].exit = .decision(onTrue: body, onFalse: next)
             return .site(site)
@@ -409,19 +508,26 @@ private struct Flow {
             guard guarded.conditions.count == 1, let only = guarded.conditions.first, case .expression(let test) = only.condition else {
                 throw expressions.refuse(guarded.conditions, "A process tests a step with `guard try await step() else { ... }`.")
             }
-            let site = try waitingSite(test, decides: true)
+            let site = try waitingSite(test, use: .decide)
             let otherwise = try sequence(Array(guarded.body.statements), then: next, breakTo: breakTo)
             sites[site].exit = .decision(onTrue: next, onFalse: otherwise)
             return .site(site)
         }
-        if item.item.is(VariableDeclSyntax.self) {
-            throw expressions.refuse(item.item, "A value kept between steps is not in the gate yet.")
+        if let declaration = item.item.as(VariableDeclSyntax.self) {
+            guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1,
+                let binding = declaration.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self),
+                let source = binding.initializer?.value
+            else { throw expressions.refuse(declaration, "A process keeps a value from a step: `let name = try await step()`.") }
+            let kept = ProcessReader.Kept(name: name.identifier.text, looping: false, node: Syntax(name))
+            let site = try waitingSite(source, use: .keep(kept))
+            sites[site].exit = .plain(next)
+            return .site(site)
         }
         var expression = item.item.as(ExprSyntax.self)
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
         guard let expression else { throw expressions.refuse(item, "This kind of statement is not in a process yet.") }
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, then: next, breakTo: breakTo) }
-        let site = try waitingSite(expression, decides: false)
+        let site = try waitingSite(expression, use: .plain)
         sites[site].exit = .plain(next)
         return .site(site)
     }
@@ -432,7 +538,7 @@ private struct Flow {
         guard node.conditions.count == 1, let only = node.conditions.first, case .expression(let test) = only.condition else {
             throw expressions.refuse(node.conditions, "A process tests a step with `if try await step() { ... }`.")
         }
-        let site = try waitingSite(test, decides: true)
+        let site = try waitingSite(test, use: .decide)
         let yes = try sequence(Array(node.body.statements), then: next, breakTo: breakTo)
         var no = next
         switch node.elseBody {
@@ -444,8 +550,16 @@ private struct Flow {
         return .site(site)
     }
 
+    /// What the process does with what a step returns.
+    enum Use {
+        case plain
+        /// A Bool that picks the way on.
+        case decide
+        case keep(ProcessReader.Kept)
+    }
+
     /// `try await step(...)`: a new place where the process waits.
-    private mutating func waitingSite(_ expression: ExprSyntax, decides: Bool) throws(Refusal) -> Int {
+    private mutating func waitingSite(_ expression: ExprSyntax, use: Use) throws(Refusal) -> Int {
         var inner = expression
         var sawAwait = false
         while true {
@@ -467,13 +581,22 @@ private struct Flow {
             throw expressions.refuse(call, "`\(name)` is awaited in one place in the process.")
         }
         let result = try reader.result(of: step)
-        if decides, !result.givesBool {
+        var kept: ProcessReader.Kept?
+        switch (use, result.given) {
+        case (.plain, nil), (.decide, .bool?): break
+        case (.plain, _?):
+            throw expressions.refuse(call, "`\(name)` returns a value: keep it with `let`, or test a Bool with `if`, `while` or `guard`.")
+        case (.decide, _):
             throw expressions.refuse(call, "The process tests what `\(name)` returns, so it returns `Bool` or `Progress<Bool>`.")
+        case (.keep(let value), let given):
+            guard let given, value.looping == given.isOptional else {
+                throw expressions.refuse(call, value.looping
+                    ? "`while let` goes round while `\(name)` gives a value, so it returns an optional."
+                    : "The process keeps what `\(name)` returns, so it returns a value that is not optional.")
+            }
+            kept = value
         }
-        if !decides, result.givesBool {
-            throw expressions.refuse(call, "`\(name)` returns a Bool: test it with `if`, `while` or `guard`.")
-        }
-        sites.append(.init(step: step, call: call, result: result))
+        sites.append(.init(step: step, call: call, result: result, kept: kept))
         return sites.count - 1
     }
 }

@@ -16,6 +16,7 @@ Parcel ok 183
 ParcelUnguarded violates eachIsSmall_defined
 Printer ok 55
 PrinterUnguarded violates print_defined
+Relay ok 10
 Seats ok 2
 SeatsAmbiguous violates take_defined
 Shelf ok 624
@@ -24,3 +25,4 @@ Stuck deadlocks
 Tank ok 8
 Thermostat ok 23
 ThermostatUnguarded violates shareIsOne_defined
+Tickets ok 13
