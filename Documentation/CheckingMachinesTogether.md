@@ -152,7 +152,10 @@ struct LinkedDoorbell {
 
 - **`$chime.send(.hear)`** puts the message at the chime's door. The door holds
   one message; a step that would overfill it is no step. The chime takes the
-  message later, as a step of its own. A message the chime refuses waits.
+  message later, as a step of its own. A message the chime refuses would wait
+  for good and hold back every message behind it, so the built-in claim
+  `NoUnacceptedMessage` fails there. Write the chime to take every message it
+  can be sent, or the sender to send only what the chime takes.
 - **Own code cannot read or call a linked member.** `chime.heard` in an action
   is a compile error at that line. Claims read it with `look($chime.heard)`.
 - **Every delivery is weakly fair**, at every depth: a door's message and a
@@ -231,8 +234,8 @@ A model with linked members reads two names in its own claims.
 @Invariant var idleExactlyWhenNothingWaits: Bool { isIdle == pendingDeliveries.isEmpty }
 ```
 
-A model whose linked member refuses a waiting message can stop without being
-idle. Both names are for claims. An action that reads either is a compile
+A model whose linked member refuses a waiting message stops without being
+idle, and `NoUnacceptedMessage` fails there. Both names are for claims. An action that reads either is a compile
 error.
 
 ## Nesting
@@ -330,7 +333,8 @@ A trace shows each member's fields under its role, such as `lamp.lit`.
 
 When a claim fails, the trace names the member and the Swift method that ran.
 Each turn lists the messages delivered and queued, then the messages still in
-flight. A receiver that refuses a message leaves it at the front of its queue.
+flight. A receiver that refuses the message at the front of its queue fails
+`NoUnacceptedMessage`, and the trace ends there.
 The trace marks where a repeating behavior starts and includes the step back
 to that state.
 
@@ -393,7 +397,10 @@ in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
 takes the next answer in a later step of the model (`chimeSaid`). Both steps
 are weakly fair. A step that adds to a queue that already holds messages may
 not leave more than its room, and `NoQueueOverfill` reports a step that fills
-an empty queue past it, as `#check` does.
+an empty queue past it, as `#check` does. Each queue's take is also written
+without the room check (`chime_inbox_takes`, `chime_outbox_takes`), and
+`NoUnacceptedMessage` says each one is `ENABLED` whenever its queue holds a
+message: a full queue waits, but a refused message is a finding.
 
 ## What a model with members cannot do yet
 
