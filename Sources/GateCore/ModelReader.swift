@@ -110,9 +110,6 @@ struct ModelReader {
                         guard let member = members[type] else {
                             throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
                         }
-                        guard !member.inFlight else {
-                            throw expressions.refuse(made, "A member that holds linked members is not exported to TLA+ yet.")
-                        }
                         guard let linked else {
                             slots.append(Slot(name: Name(name), type: .record(member.record), start: nil, at: at, node: variable))
                             scope.declare(field: name, .record(member.record))
@@ -617,8 +614,20 @@ struct ModelReader {
         }
 
         // Each linked member: a step in which it takes the next message from its inbox, and a
-        // step in which this model's `@Outputs(of:)` method takes the next output it said.
+        // step in which this model's `@Outputs(of:)` method takes the next output it said. A member
+        // that holds linked members of its own brings its steps that move their messages.
+        let authored = actions.count
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            do throws(Refusal) {
+                for action in held.member.model.actions.dropFirst(held.member.authored) {
+                    let name = held.queues == nil ? held.name : String(held.name.dropFirst())
+                    let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                        try statements.carry(action, of: held, arguments: [], &inner)
+                    }
+                    actions.append(.init(name: Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
+                        parameters: [], fairness: action.fairness, body: body, span: action.span))
+                }
+            } catch { refusals.append(error) }
             guard let queues = held.queues else { continue }
             do throws(Refusal) {
                 actions.append(try receive(held, queues))
@@ -631,7 +640,7 @@ struct ModelReader {
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                 let (message, taken) = try next(queues.inbox, called: "message", at: at, &inner)
                 var result: [Stmt] = []
-                for (index, action) in held.member.model.actions.enumerated().reversed() {
+                for (index, action) in held.member.model.actions.prefix(held.member.authored).enumerated().reversed() {
                     var arguments: [LocalID] = []
                     var bound: [Stmt] = []
                     for (position, parameter) in action.parameters.enumerated() {
@@ -687,19 +696,34 @@ struct ModelReader {
         // A step that adds to a queue that already holds messages may not leave more than its
         // room: SystemScheduling's admission rule. A step that fills an empty queue past its room
         // is a step, and `NoQueueOverfill` reports it.
-        let rooms = holding.owned.values.sorted(by: { $0.field.index < $1.field.index }).flatMap { held in
-            [held.queues?.inbox, held.queues?.outbox].compactMap { $0 }.map { ($0, held.queues!.capacity) }
+        // Every queue in this model's state, its own and its members', at any depth: the field it
+        // is in, the path through records to it, and its room.
+        var rooms: [(field: FieldID, path: [Int], room: Int)] = []
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            if let queues = held.queues {
+                rooms += [queues.inbox, queues.outbox].compactMap { $0 }.map { ($0, [], queues.capacity) }
+            }
+            rooms += held.member.queues.map { (held.field, $0.path, $0.room) }
         }
+        var admitted = actions
         if !rooms.isEmpty {
             do throws(Refusal) {
                 let at = expressions.span(declaration.name)
-                actions = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
+                func queue(_ field: FieldID, _ path: [Int]) throws(Refusal) -> Expr {
+                    var value = Expr.field(field, fields[field.index].type, at: at)
+                    for position in path {
+                        let inner = value
+                        value = try built(at) { () throws(Expr.Malformed) -> Expr in try .recordField(inner, position, at: at) }
+                    }
+                    return value
+                }
+                admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
                     let changed = Stmt.assigned(in: action.body)
                     var before: [Stmt] = []
                     var checks: [Stmt] = []
-                    for (queue, room) in rooms where changed.contains(queue) {
-                        let list = Expr.field(queue, fields[queue.index].type, at: at)
-                        let id = scope.bind("\(fields[queue.index].name.tla ?? "queue")_before", list.type, at: at)
+                    for (field, path, room) in rooms where changed.contains(field) {
+                        let list = try queue(field, path)
+                        let id = scope.bind("\(fields[field.index].name.tla ?? fields[field.index].name.swift)_before", list.type, at: at)
                         before.append(.local(id, list, at))
                         checks.append(.when(try built(at) { () throws(Expr.Malformed) -> Expr in
                             let was = try Expr.apply(.arrayCount, [.local(id, list.type, at: at)], at: at)
@@ -712,29 +736,39 @@ struct ModelReader {
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
                         body: before + action.body + checks, span: action.span)
                 }
+                // The members' queues are held by their own carried claims.
                 var within: [Expr] = []
-                for (queue, room) in rooms {
+                for (field, path, room) in rooms where path.isEmpty {
+                    let list = try queue(field, path)
                     within.append(try built(at) { () throws(Expr.Malformed) -> Expr in
-                        try .apply(.intLessOrEqual, [try .apply(.arrayCount, [.field(queue, fields[queue.index].type, at: at)], at: at),
-                            .int(room, at: at)], at: at)
+                        try .apply(.intLessOrEqual, [try .apply(.arrayCount, [list], at: at), .int(room, at: at)], at: at)
                     })
                 }
-                var all = within[0]
-                for next in within.dropFirst() {
-                    let sum = all
-                    all = try built(at) { () throws(Expr.Malformed) -> Expr in try .apply(.and, [sum, next], at: at) }
+                if var all = within.first {
+                    for next in within.dropFirst() {
+                        let sum = all
+                        all = try built(at) { () throws(Expr.Malformed) -> Expr in try .apply(.and, [sum, next], at: at) }
+                    }
+                    claims.append(.init(name: Name("NoQueueOverfill"), role: .invariant, condition: all, span: at))
                 }
-                claims.append(.init(name: Name("NoQueueOverfill"), role: .invariant, condition: all, span: at))
             } catch { refusals.append(error) }
         }
 
         guard refusals.isEmpty else { return nil }
         do {
-            let model = try Model(
-                name: Name(declaration.name.text, tla: try rename(declaration.attributes, expressions)), span: expressions.span(declaration),
-                constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions,
-                claims: claims, temporals: temporals, settings: settings)
-            let member = Member(model, inFlight: owned.contains { $0.queues != nil })
+            let name = Name(declaration.name.text, tla: try rename(declaration.attributes, expressions))
+            // Checked on its own, a model admits each step over every queue in its state. Held by
+            // another model, its steps are the holder's, which admits them over the whole step.
+            func made(_ actions: [Model.Action]) throws -> Model {
+                try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
+                    helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings)
+            }
+            let model = try made(admitted)
+            var member = Member(try made(actions), authored: authored)
+            member.queues = rooms.compactMap { room in
+                guard let position = member.positions[room.field.index] else { return nil }
+                return ([position] + room.path, room.room)
+            }
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else { return Read(model: model, member: member) }
             if let claim = claims.first(where: { $0.condition.readFields.contains(outputs.index) }) {

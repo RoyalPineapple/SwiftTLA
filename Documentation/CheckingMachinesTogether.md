@@ -386,6 +386,8 @@ takes the next answer in a later step of the model (`chimeSaid`). Both steps
 are weakly fair. A step that adds to a queue that already holds messages may
 not leave more than its room, and `NoQueueOverfill` reports a step that fills
 an empty queue past it, as `#check` does.
+A member that holds linked members brings the steps that move their messages
+into the model that holds it, named after the member (`door_chime_receive`).
 
 ## What a model with members cannot do yet
 
@@ -394,5 +396,5 @@ an empty queue past it, as `#check` does.
   field.
 - Members in a collection.
 - The outer model's own part has no `@Process` of its own next to members.
-- The TLA+ export of a member that holds linked members, a member made with
-  values, a member with temporal claims, or a member that starts with `#anyOf`.
+- The TLA+ export of a member made with values, a member with temporal claims,
+  or a member that starts with `#anyOf`.

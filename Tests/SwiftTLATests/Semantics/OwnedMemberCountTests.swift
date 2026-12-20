@@ -19,4 +19,12 @@ struct OwnedMemberCountTests {
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
         #expect(graph.states.count == 3, "\(report)")
     }
+
+    @Test("A member's linked member moves its messages in the holder's steps: the doorbell's eight states, held")
+    func house() throws {
+        let report = try CheckRequest<LinkedDoorbellHouse.Machine>("house",
+            checking: Set(LinkedDoorbellHouse.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
+        #expect(graph.states.count == 8, "\(report)")
+    }
 }

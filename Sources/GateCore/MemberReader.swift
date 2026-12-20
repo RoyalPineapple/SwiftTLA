@@ -17,13 +17,16 @@ struct Member {
     let positions: [Int?]
     /// What can be sent to it when it is linked: one case per action, its parameters the values.
     let inputs: ModelType.Enumeration
-    /// Whether it holds linked members, whose messages are in flight between its own steps.
-    let inFlight: Bool
+    /// How many of its actions the author wrote; the rest move the messages of its own linked
+    /// members, and run as steps of whatever holds it.
+    let authored: Int
+    /// Every queue in its state, at any depth: the path through its record, and the room.
+    var queues: [(path: [Int], room: Int)] = []
 
-    init(_ model: Model, inFlight: Bool) {
+    init(_ model: Model, authored: Int) {
         self.model = model
-        self.inFlight = inFlight
-        inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: model.actions.map { action in
+        self.authored = authored
+        inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: model.actions.prefix(authored).map { action in
             .init(name: action.name.swift, text: action.name.swift,
                 fields: action.parameters.map { .init(name: $0.name.swift, type: $0.type) })
         }, effects: true)
@@ -35,7 +38,10 @@ struct Member {
                 positions.append(nil)
             } else {
                 positions.append(fields.count)
-                fields.append(.init(name: field.name.swift, type: field.type))
+                // A linked member's door and queues have no Swift name a holder can write; they
+                // keep the names they have in TLA+.
+                let swift = !field.name.swift.hasPrefix("$")
+                fields.append(.init(name: swift ? field.name.swift : field.name.tla ?? field.name.swift, type: field.type))
             }
         }
         self.record = ModelType.Record(name: model.name.swift, fields: fields)
@@ -119,7 +125,7 @@ extension StmtReader {
             guard method == "send" else { throw expressions.refuse(access.declName, "A linked member is reached with `\(name).send(...)`.") }
             return try send(call, to: held, &scope)
         }
-        guard let action = held.member.model.actions.first(where: { $0.name.swift == method }) else {
+        guard let action = held.member.model.actions.prefix(held.member.authored).first(where: { $0.name.swift == method }) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
         }
         guard call.arguments.count == action.parameters.count, call.trailingClosure == nil else {
