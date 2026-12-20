@@ -439,10 +439,10 @@ struct ProcessReader {
     /// `return` takes the statements after it into the arm that goes on.
     private func stepBody(
         _ items: [CodeBlockItemSyntax], result: Result, _ statements: StmtReader, _ scope: inout Scope,
-        _ leave: (Outcome) throws(Refusal) -> [Stmt]
+        _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
         // `{ value }`: a step that gives a value with one expression returns it, as in Swift.
-        if result.given != nil, items.count == 1, let only = items.first?.item.as(ExprSyntax.self),
+        if continuation == nil, result.given != nil, items.count == 1, let only = items.first?.item.as(ExprSyntax.self),
             !only.is(IfExprSyntax.self), !only.is(SwitchExprSyntax.self) {
             return try leave(try outcome(only, at: only, result, &scope))
         }
@@ -458,7 +458,7 @@ struct ProcessReader {
                     try stepBody(Array(guarded.body.statements), result: result, statements, &inner, leave)
                 }
                 let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(rest, result: result, statements, &inner, leave)
+                    try stepBody(rest, result: result, statements, &inner, leave, continuing: continuation)
                 }
                 return read + [.branch(test, then: then, else: otherwise, expressions.span(guarded))]
             }
@@ -467,22 +467,29 @@ struct ProcessReader {
             if let branch = expression?.as(IfExprSyntax.self),
                 branch.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
                 let test = try condition(branch.conditions, &scope)
-                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(Array(branch.body.statements) + rest, result: result, statements, &inner, leave)
+                // Resolve the continuation outside either arm. A let in one arm may
+                // shadow a field, but its name ends at the closing brace.
+                let after = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt]? in
+                    if rest.isEmpty { return continuation }
+                    return try stepBody(rest, result: result, statements, &inner, leave, continuing: continuation)
                 }
-                var otherwise = rest
+                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                    try stepBody(Array(branch.body.statements), result: result, statements, &inner, leave, continuing: after)
+                }
+                let otherwise: [CodeBlockItemSyntax]
                 switch branch.elseBody {
-                case .none: break
-                case .codeBlock(let block): otherwise = Array(block.statements) + rest
-                case .ifExpr(let chained): otherwise = [CodeBlockItemSyntax(item: .expr(ExprSyntax(chained)))] + rest
+                case .none: otherwise = []
+                case .codeBlock(let block): otherwise = Array(block.statements)
+                case .ifExpr(let chained): otherwise = [CodeBlockItemSyntax(item: .expr(ExprSyntax(chained)))]
                 }
                 let other = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(otherwise, result: result, statements, &inner, leave)
+                    try stepBody(otherwise, result: result, statements, &inner, leave, continuing: after)
                 }
                 return read + [.branch(test, then: then, else: other, expressions.span(branch))]
             }
             read += try statements.statement(item, &scope)
         }
+        if let continuation { return read + continuation }
         // The end of a step that returns nothing goes on, as `return` would.
         if case .void = result {} else if let last = items.last {
             throw expressions.refuse(last, "This way through the step returns nothing.")
@@ -581,6 +588,18 @@ private struct Flow {
         return next
     }
 
+    /// A test of a kept value takes no turn. A path back to a loop through tests
+    /// alone would spin forever before either the checker or Swift could run a step.
+    private func reachesLoop(_ index: Int, from next: ProcessReader.Next) -> Bool {
+        switch resolve(next) {
+        case .loop(let target): target == index
+        case .test(_, _, let yes, let no): reachesLoop(index, from: yes) || reachesLoop(index, from: no)
+        case .advance(let range): reachesLoop(index, from: ranges[range].after)
+        case .enter(_, let body): reachesLoop(index, from: body)
+        case .site, .finished: false
+        }
+    }
+
     mutating func sequence(
         _ items: [CodeBlockItemSyntax], then next: ProcessReader.Next, breakTo: ProcessReader.Next?
     ) throws(Refusal) -> ProcessReader.Next {
@@ -652,6 +671,9 @@ private struct Flow {
                 entry = body
             } else {
                 entry = try condition(loop.conditions, yes: body, no: next)
+            }
+            if reachesLoop(index, from: entry) {
+                throw expressions.refuse(loop.whileKeyword, "Each path back to a process loop must await a step.")
             }
             loops[index] = entry
             return entry

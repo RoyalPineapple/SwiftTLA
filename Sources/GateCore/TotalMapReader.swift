@@ -89,6 +89,9 @@ extension ExprReader {
     ) throws(Refusal) -> (LocalID, Expr) {
         var name = "$0"
         if let signature = closure.signature {
+            if let capture = signature.capture {
+                throw refuse(capture, "A `TotalMap` closure has no capture list. Give the value a name before the closure.")
+            }
             guard case .simpleInput(let parameters) = signature.parameterClause, parameters.count == 1, let only = parameters.first else {
                 throw refuse(signature, "The closure takes one parameter, written `name in`.")
             }
