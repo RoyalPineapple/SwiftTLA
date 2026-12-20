@@ -1,11 +1,12 @@
 import UpstreamPorts
+import PortRegistry
 import Testing
 import UpstreamParity
 
 struct AtomicCommitCorpusDecisionTests {
     @Test("the published failure trace needs a decision before forwarding")
     func earlyDecisionSplitsParticipants() throws {
-        let scenarios = NonBlockingAtomicCommitChecks.scenarios
+        let scenarios = NonBlockingAtomicCommitChecks.scenarios.map(\.request)
         for name in ["twoParticipants", "earlyDecision"] {
             let scenario = try #require(scenarios.first { $0.name == name })
             var machine = try #require(scenario.initialMachines().first {

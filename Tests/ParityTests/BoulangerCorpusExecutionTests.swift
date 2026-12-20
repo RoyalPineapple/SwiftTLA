@@ -1,4 +1,5 @@
 import UpstreamPorts
+import PortRegistry
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -9,7 +10,7 @@ struct BoulangerCorpusExecutionTests {
 
     @Test("configured Boulanger dispatch retains all process and ambiguous successors")
     func nativeProcessControl() throws {
-        let scenario = BoulangerChecks.mcBoulanger
+        let scenario = BoulangerChecks.mcBoulanger.request
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         var machine = try #require(initial.first)
@@ -58,7 +59,7 @@ struct BoulangerCorpusExecutionTests {
 
     @Test("passing a peer advances to the critical section only when it was the last peer", arguments: [2, 3])
     func waitingTurnContinuation(process: Int) throws {
-        var machine = try #require(try BoulangerChecks.mcBoulanger.initialMachines().first)
+        var machine = try #require(try BoulangerChecks.mcBoulanger.request.initialMachines().first)
         let scan = BoulangerModel.Action.findMaximum(process: process)
         let choose = BoulangerModel.Action.chooseTicket(process: process)
         let finish = BoulangerModel.Action.finishChoosing(process: process)

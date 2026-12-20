@@ -13,13 +13,13 @@ struct SetChoiceMachine {
 }
 
 enum SetChoiceScenarios {
-    typealias Run = SetChoiceMachine.Machine.ValidationScenario
+    typealias Run = CheckRequest<SetChoiceMachine.Machine>
 
     static func all() throws -> [Run] {
         [
-            .run("empty", label: "Empty", configuration: .init(members: []), checking: [], deadlock: .violated),
-            .run("singleton", label: "Singleton", configuration: .init(members: [1]), checking: []),
-            .run("multiple", label: "Multiple", configuration: .init(members: [1, 2]), checking: []),
+            .init("empty", label: "Empty", configuration: .init(members: []), checking: [], deadlock: .violated),
+            .init("singleton", label: "Singleton", configuration: .init(members: [1]), checking: []),
+            .init("multiple", label: "Multiple", configuration: .init(members: [1, 2]), checking: []),
         ]
     }
 }

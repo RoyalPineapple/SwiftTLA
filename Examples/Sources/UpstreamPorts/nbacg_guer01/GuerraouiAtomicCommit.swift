@@ -114,20 +114,3 @@ package struct GuerraouiAtomicCommitModel {
             || processes.allSatisfy { process in phases[process] == .commit || phases[process] == .abort })
     }
 }
-
-package enum GuerraouiAtomicCommitChecks {
-    package typealias Run = GuerraouiAtomicCommitModel.Machine.ValidationScenario
-
-    private static func check(_ name: String, processes: Int, properties: Set<GuerraouiAtomicCommitModel.Machine.Property>) -> Run {
-        .run(name, configuration: .init(processCount: processes), checking: properties)
-    }
-
-    private static let temporal: Set<GuerraouiAtomicCommitModel.Machine.Property> =
-        [.TypeOK, .AgrrLtl, .AbortValidityLtl, .CommitValidityLtl, .TerminationLtl]
-
-    package static let upstream = check("Upstream", processes: 3, properties: temporal)
-    package static let ap = check("AP", processes: 3, properties: [.TypeOK])
-    package static let oneProcess = check("OneProcess", processes: 1, properties: temporal)
-    package static let apOneProcess = check("APOneProcess", processes: 1, properties: [.TypeOK])
-    package static let scenarios = [upstream, ap, oneProcess, apOneProcess]
-}

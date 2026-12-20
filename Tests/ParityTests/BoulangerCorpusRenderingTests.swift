@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 @testable import UpstreamParity
@@ -8,7 +9,7 @@ struct BoulangerCorpusRenderingTests {
     @Test("Boulanger exports its process labels and published checks")
     func processFormalExport() throws {
 
-        let scenario = BoulangerChecks.mcBoulanger
+        let scenario = BoulangerChecks.mcBoulanger.request
         #expect(scenario.name == "MCBoulanger")
         #expect(scenario.configuration.processCount == 3)
         #expect(scenario.configuration.maximumNatural == 3)

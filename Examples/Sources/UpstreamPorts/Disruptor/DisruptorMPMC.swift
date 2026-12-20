@@ -171,25 +171,3 @@ package struct DisruptorMPMCModel {
             && consumed[position.reader][position.sequence] == position.sequence))
     }
 }
-
-package enum DisruptorMPMCChecks {
-    package typealias Run = DisruptorMPMCModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        configuration: .init(writers: [.w1, .w2], readers: [.r1, .r2, .r3], bufferSize: 4, maxPublished: 10, emptySlot: .null),
-        checking: [.NoDataRaces, .TypeOk],
-        deadlock: nil)
-
-    package static let livelinessCheck = Run.run("LivelinessCheck",
-        configuration: .init(writers: [.w1, .w2], readers: [.r1, .r2], bufferSize: 4, maxPublished: 10, emptySlot: .null),
-        checking: [.NoDataRaces, .TypeOk, .Liveliness],
-        deadlock: nil)
-
-    package static let smallSafety = Run.run("SmallSafety",
-        configuration: .init(writers: [.r1], readers: [.w1], bufferSize: 2, maxPublished: 3, emptySlot: .null),
-        checking: [.NoDataRaces, .TypeOk], deadlock: nil)
-
-    package static let smallLiveness = Run.run("SmallLiveness",
-        configuration: .init(writers: [.r1], readers: [.w1], bufferSize: 2, maxPublished: 3, emptySlot: .null),
-        checking: [.NoDataRaces, .TypeOk, .Liveliness], deadlock: nil)
-}

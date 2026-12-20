@@ -16,7 +16,7 @@ struct FiniteDomainOperationsModelTests {
         let cardinality = FiniteDomainOperations.cardinality(dimensions: width, radix: radix, limit: Int.max)
         #expect(cardinality == expected.count)
         #expect(Set((0..<cardinality).map { FiniteDomainOperations.digits(rank: $0, dimensions: width, radix: radix) }) == expected)
-        let scenario = FiniteDomainOperations.Machine.ValidationScenario.run("product", configuration: .init(
+        let scenario = CheckRequest<FiniteDomainOperations.Machine>("product", configuration: .init(
             dimensions: width, radix: radix, bound: 100, requested: 0, sample: false),
             checking: Set(FiniteDomainOperations.Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
@@ -27,7 +27,7 @@ struct FiniteDomainOperationsModelTests {
 
     @Test("sampling never exceeds the requested distinct support; all points are taken when fewer are available", arguments: 0...5)
     func checksSampling(requested: Int) throws {
-        let scenario = FiniteDomainOperations.Machine.ValidationScenario.run("sample", configuration: .init(
+        let scenario = CheckRequest<FiniteDomainOperations.Machine>("sample", configuration: .init(
             dimensions: 2, radix: 2, bound: 100, requested: requested, sample: true),
             checking: Set(FiniteDomainOperations.Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)

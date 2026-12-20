@@ -186,15 +186,3 @@ package struct VoucherCancelModel {
         }
     }
 }
-
-package enum VoucherCancelChecks {
-    package typealias Run = VoucherCancelModel.Machine.ValidationScenario
-
-    package static let published = Run.run("published",
-        configuration: .init(vouchers: [.v1, .v2, .v3], holders: [.holder1, .holder2, .holder3], issuers: [.issuer1, .issuer2, .issuer3]),
-        checking: [.VTPTypeOK, .VTPConsistent], deadlock: nil)
-
-    package static let singleVoucher = Run.run("SingleVoucher",
-        configuration: .init(vouchers: [.v1], holders: [.holder1], issuers: [.issuer1]),
-        checking: [.VTPTypeOK, .VTPConsistent], deadlock: nil)
-}

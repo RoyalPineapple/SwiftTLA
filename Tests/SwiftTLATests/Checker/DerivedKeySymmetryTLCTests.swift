@@ -63,7 +63,7 @@ struct DerivedKeySymmetryTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func keyedVisitOrbitsMatch() throws {
         let configuration = KeyedVisit<Value>.Configuration(keys: Set(Value.first(4)))
-        let scenario = KeyedVisit<Value>.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<KeyedVisit<Value>.Machine>(
             "orbits", configuration: configuration, checking: [], deadlock: .violated)
         let rendered = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
             .render(validation: scenario)
@@ -82,7 +82,7 @@ struct DerivedKeySymmetryTLCTests {
     func rootedVisitOrbitsMatch() throws {
         let keys = Value.first(4)
         let configuration = RootedVisit<Value>.Configuration(keys: Set(keys), first: keys[0])
-        let scenario = RootedVisit<Value>.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<RootedVisit<Value>.Machine>(
             "orbits", configuration: configuration, checking: [], deadlock: .violated)
         let rendered = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
             .render(validation: scenario)
@@ -100,7 +100,7 @@ struct DerivedKeySymmetryTLCTests {
         let keys = Value.first(3)
         let first = keys[index]
         let configuration = RootedVisit<Value>.Configuration(keys: Set(keys), first: first)
-        let scenario = RootedVisit<Value>.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<RootedVisit<Value>.Machine>(
             "rooted-\(first)", configuration: configuration, checking: [], deadlock: .violated)
         let rendered = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
             .render(validation: scenario)

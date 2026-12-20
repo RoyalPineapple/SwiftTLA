@@ -23,25 +23,40 @@ enum CheckChildExit: CInt {
 /// `#check` calls it inside the first child.
 @_documentation(visibility: internal)
 public func _runCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], maximumStates: Int,
-    _ initialMachines: @escaping @Sendable () throws -> [Machine]
+    named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
+    maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
-        let claims = try ClaimSelection<Machine>(model: model, selection: selection)
-        let initial = try initialMachines()
-        // The scheduling model selects stopping checks and distinguishes process completion from a blocked process.
-        let search = try SwiftTLA.CheckReport(initial: initial,
-            checking: ModelChecks(properties: claims.checked, checkDeadlock: Machine._checksStopping),
-            maximumStates: maximumStates, behavior: .specification, fairness: { try $0.fairnessConditions() },
-            search: (identity: .fullSnapshot, viewOperator: nil,
-                     run: ReachabilityGraph.search(initial, maximumStates: maximumStates)))
+        let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
+        try PropertySelectionError.check(view, of: model, kind: "@StateView", among: Machine._viewNames)
+        try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
+        // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
+        // possible. A state where every process has finished steps to itself, so it is never a stop.
+        let request = CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
+            deadlock: Machine._checksStopping ? .satisfied : nil, view: view, fairness: fairness,
+            starts: { _ in .init(states: try initialMachines(), failures: []) })
+        let initial = try request.initialMachines()
+        let search = try request.checkReport(maximumStates: maximumStates)
         let report = try CheckReport(model: model, search: search, describedBy: initial[0], claims: claims)
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
         finishChild(.failed, message: error.description)
+    } catch let error as PropertySelectionError {
+        finishChild(.failed, message: error.description)
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
+    }
+}
+
+/// `view:` or `fairness:` named a property of the model that is not a `@StateView` or a `@Fairness` group.
+struct PropertySelectionError: Error, CustomStringConvertible {
+    let description: String
+
+    static func check(_ name: String?, of model: String, kind: String, among names: [String]) throws {
+        guard let name, !names.contains(name) else { return }
+        throw Self(description: "`\(name)` is not a \(kind) of \(model). Its \(kind)s are: "
+            + (names.isEmpty ? "none" : names.sorted().joined(separator: ", ")) + ".")
     }
 }
 
@@ -49,11 +64,11 @@ public func _runCheckInChild<Machine: StateMachine>(
 /// child, only after the first one crashed, so it is written to be plain rather than fast.
 @_documentation(visibility: internal)
 public func _runTracedCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], maximumStates: Int,
-    _ initialMachines: @escaping @Sendable () throws -> [Machine]
+    named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
+    maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
-        let claims = try ClaimSelection<Machine>(model: model, selection: selection)
+        let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
         try tracedSearch(claims: claims, maximumStates: maximumStates, initialMachines)
         finishChild(.reported)
     } catch {
@@ -64,6 +79,8 @@ public func _runTracedCheckInChild<Machine: StateMachine>(
 /// The claims of a check: the ones `claims:` names, by Swift name, or every claim of the model.
 struct ClaimSelection<Machine: StateMachine> {
     let checked: Set<Machine.Property>
+    /// The checked claims `failing:` named: the test expects each to fail.
+    let failing: Set<Machine.Property>
     let leftOut: [String]
 
     /// A claim's name in the report: its Swift name, `role.name` for a member's claim, or the checker's name for a
@@ -72,20 +89,20 @@ struct ClaimSelection<Machine: StateMachine> {
         Machine.claimSwiftNames[property] ?? Machine.propertyDisplayNames[property] ?? String(describing: property)
     }
 
-    init(model: String, selection: [String]) throws(ClaimSelectionError) {
+    init(model: String, selection: [String], failing: [String] = []) throws(ClaimSelectionError) {
         let all = Machine.Property.allCases
-        guard !selection.isEmpty else {
-            checked = Set(all)
-            leftOut = []
-            return
-        }
-        var checked: Set<Machine.Property> = []
-        for name in selection {
-            guard let property = all.first(where: { Self.name($0) == name }) else {
-                throw ClaimSelectionError(model: model, name: name, claims: all.map(Self.name).sorted())
+        func claims(_ names: [String]) throws(ClaimSelectionError) -> Set<Machine.Property> {
+            var claims: Set<Machine.Property> = []
+            for name in names {
+                guard let property = all.first(where: { Self.name($0) == name }) else {
+                    throw ClaimSelectionError(model: model, name: name, claims: all.map(Self.name).sorted())
+                }
+                claims.insert(property)
             }
-            checked.insert(property)
+            return claims
         }
+        self.failing = try claims(failing)
+        let checked = selection.isEmpty ? Set(all) : try claims(selection).union(self.failing)
         self.checked = checked
         leftOut = all.filter { !checked.contains($0) }.map(Self.name).sorted()
     }

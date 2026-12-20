@@ -219,7 +219,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = PublicActionVerdict.State
         public typealias Action = PublicActionVerdict.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -251,146 +251,32 @@ package struct PublicActionVerdict {
                 .invalidStartIsSeparate: .init(file: "PublicActionVerdict.swift", line: 73, column: 5, endLine: 75, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
                 .passedRequiresCorrectResultAndRollback: .init(file: "PublicActionVerdict.swift", line: 76, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
-            public typealias Machine = PublicActionVerdict.Machine
-            public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-                "PublicActionVerdict"
-            }
-            public typealias Property = PublicActionVerdict.Machine.Property
-            public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "f6c284a91540ff10f3a3f4db4028d2d325af0e57a22ef2d08a0ee8acd7dbdec7"
-            }
-            public let name: SwiftTLA.TLAValue.StringLiteralType
-            public let displayName: SwiftTLA.TLAValue.StringLiteralType
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "PublicActionVerdict"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "f6c284a91540ff10f3a3f4db4028d2d325af0e57a22ef2d08a0ee8acd7dbdec7"
+        }
+        public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
 
-                let interactions: [Machine.Expect]
-            private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, value: try PublicActionVerdict.Machine._nativeFormalValue0(state.expectedKind)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, value: try PublicActionVerdict.Machine._nativeFormalValue0(state.observedKind)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, value: SwiftTLA.TLAValue.bool(state.payloadMatches)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "snapshotUnchanged")!, value: SwiftTLA.TLAValue.bool(state.snapshotUnchanged)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, value: SwiftTLA.TLAValue.bool(state.evaluated)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try PublicActionVerdict.Machine._nativeFormalValue1(state.verdict))])
-            }
-            public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
-            }
-            public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                Machine.Expect._checkAll(interactions) {
-                    try Machine.makeMachine($0)
-                }
-            }
-            public var checking: ModelChecks<Property> {
-                .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
-            }
-            public let checkingMode: ValidationCheckingMode
-            public let behavior: ModelBehavior
-            public let selectedSymmetry: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedFairnessProfile: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let selectedFairnessProfileName: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedView: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let expectations: [Property: ValidationExpectation]
-            public let deadlockExpectation: ValidationExpectation?
-
-
-
-
-            fileprivate var isExternal = false
-            public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
-                guard isExternal else {
-                return nil
-            }
-                return try SwiftTLA._nativeFormalProjection([])
-            }
-            public static func run(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, checking: Set<Property>,
-                expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification, expectations: [Machine.Expect] = []) -> Self {
-                Self(name: name, displayName: label ?? name,
-                    interactions: expectations,
-                    checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: nil,
-                    selectedFairnessProfileName: nil, selectedView: nil,
-                    expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
-                    deadlockExpectation: deadlock, isExternal: true)
-            }
-
-            public var selectedViewOperator: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedView.map {
-                    "__SwiftTLAView" + SwiftTLA.TLAValue.StringLiteralType($0)
-                }
-            }
-            public var usesView: SwiftTLA.TLAValue.BooleanLiteralType {
-                selectedView != nil
-            }
-            public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
-                !usesSampledInitialStates
-            }
-
-            public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
-
-                return try PublicActionVerdict.Machine.initialOutcomes()
-            }
-            public func initialMachines() throws -> [PublicActionVerdict.Machine] {
-                let outcome = try initialOutcomes()
-                return try SwiftTLA._completeNativeInitialOutcomes(outcome)
-            }
-            public var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-                Machine.formalPropertyNames
-            }
-            public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
-                switch selectedFairnessProfile {
-
-                case nil:
-                    return try machine.fairnessConditions()
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func runValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
-                stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                try runValidation(initialOutcomes: .init(states: initialMachines, failures: []),
-                    maximumStates: maximumStates, checking: checking,
-                    stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-            }
-            public func runValidation(initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Machine>, maximumStates: SwiftTLA.TLAValue.IntegerLiteralType,
-                checking: ModelChecks<Property>, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation,
-                        stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func captureValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
-                stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-                observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                        fairness: fairness, observe: observe)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
-                atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAStateProjection {
-                switch selectedView {
-
-                case nil:
-                    return try machine.formalProjection(of: snapshot)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+            return try Self.initialOutcomes()
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, value: try PublicActionVerdict.Machine._nativeFormalValue0(state.expectedKind)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, value: try PublicActionVerdict.Machine._nativeFormalValue0(state.observedKind)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, value: SwiftTLA.TLAValue.bool(state.payloadMatches)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "snapshotUnchanged")!, value: SwiftTLA.TLAValue.bool(state.snapshotUnchanged)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, value: SwiftTLA.TLAValue.bool(state.evaluated)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try PublicActionVerdict.Machine._nativeFormalValue1(state.verdict))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0)
             }
         }
         public struct CheckingRegisters: Sendable {

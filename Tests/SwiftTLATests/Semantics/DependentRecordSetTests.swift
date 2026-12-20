@@ -8,10 +8,10 @@ import SwiftTLACompilerSupport
 struct DependentRecordSetTests {
     @Test("Dependent record sets preserve parameters, nested bindings, and nominal fields")
     func generatedDomains() throws {
-        typealias Run = DependentRecordSetModel.Machine.ValidationScenario
+        typealias Run = CheckRequest<DependentRecordSetModel.Machine>
         let scenarios = [
-            Run.run("zero", label: "Zero", configuration: .init(maximum: 0), checking: []),
-            Run.run("four", label: "Four", configuration: .init(maximum: 4), checking: []),
+            Run("zero", label: "Zero", configuration: .init(maximum: 0), checking: []),
+            Run("four", label: "Four", configuration: .init(maximum: 4), checking: []),
         ]
         #expect(scenarios.count == 2)
         for (scenario, maximum) in zip(scenarios, [0, 4]) {

@@ -47,11 +47,11 @@ package struct TransitionPropertyClaims {
 }
 
 extension TransitionPropertyClaims {
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Two", configuration: .init(limit: 2), checking: properties, expectingViolations: [.preservesParity]),
-            .run("Three", configuration: .init(limit: 3), checking: properties, expectingViolations: [.preservesParity])
+            .init("Two", configuration: .init(limit: 2), checking: properties, expectingViolations: [.preservesParity]),
+            .init("Three", configuration: .init(limit: 3), checking: properties, expectingViolations: [.preservesParity])
         ]
     }
 }

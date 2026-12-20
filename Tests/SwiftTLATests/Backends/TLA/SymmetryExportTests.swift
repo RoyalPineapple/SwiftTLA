@@ -94,8 +94,8 @@ struct SymmetryScenarioModel {
 
     @TLAName("members") @Symmetry var members: Set<SymmetryExportMember> { Set(SymmetryExportMember.allCases) }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("ordinary", checking: []), .run("reduced", checking: [], symmetry: .members)]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("ordinary", checking: []), .init("reduced", checking: [], symmetry: "members")]
     }
 }
 
@@ -110,10 +110,10 @@ struct TemporalSymmetryModel {
     @TLAName("progress") @Temporal var progress: TemporalProperty { .eventually(state == 1) }
     @TLAName("stable") @Invariant var stable: Bool { state >= 0 }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
+    static func scenarios() -> [CheckRequest<Machine>] {
         [
-            .run("temporal", checking: [.progress], deadlock: nil, symmetry: .members),
-            .run("safety", checking: [.stable], deadlock: nil, symmetry: .members)
+            .init("temporal", checking: [.progress], deadlock: nil, symmetry: "members"),
+            .init("safety", checking: [.stable], deadlock: nil, symmetry: "members")
         ]
     }
 }

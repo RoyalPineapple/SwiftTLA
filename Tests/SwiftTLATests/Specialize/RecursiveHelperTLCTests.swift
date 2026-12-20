@@ -12,7 +12,7 @@ struct RecursiveHelperTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func tlcFindsTheLedgerStates() throws {
         typealias Machine = RecursiveHelperLedger.Machine
-        let scenario = Machine.ValidationScenario.run("Ledger", checking: Set(Machine.Property.allCases))
+        let scenario = CheckRequest<Machine>("Ledger", checking: Set(Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try compiledFixture(RecursiveHelperLedger.self, in: "RecursiveHelperFixtures.swift")

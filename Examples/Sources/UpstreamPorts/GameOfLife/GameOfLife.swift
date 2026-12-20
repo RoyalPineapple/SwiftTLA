@@ -47,9 +47,3 @@ package struct GameOfLifeModel {
         Set(grid.keys) == positions
     }
 }
-
-package enum GameOfLifeChecks {
-    package typealias Run = GameOfLifeModel.Machine.ValidationScenario
-
-    package static let gameOfLife: Run = .run("GameOfLife", configuration: .init(gridSize: 4), checking: [.TypeOK])
-}

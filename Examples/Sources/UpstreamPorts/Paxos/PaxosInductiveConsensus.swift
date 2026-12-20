@@ -24,12 +24,3 @@ package struct PaxosInductiveConsensusModel {
 
     @TLAName("Inv") @Invariant var invariant: Bool { chosen.isSubset(of: values) && chosen.count <= 1 }
 }
-
-package enum PaxosInductiveConsensusChecks {
-    package typealias Run = PaxosInductiveConsensusModel.Machine.ValidationScenario
-
-    package static let published = Run.run("published", configuration: .init(values: ["a", "b", "c"]),
-                                           checking: [.Inv], deadlock: nil)
-    package static let newValues = Run.run("NewValues", configuration: .init(values: ["red", "green", "blue", "orange"]),
-                                           checking: [.Inv], deadlock: nil)
-}

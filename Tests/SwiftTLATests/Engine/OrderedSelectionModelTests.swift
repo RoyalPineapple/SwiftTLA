@@ -5,7 +5,7 @@ struct OrderedSelectionModelTests {
     @Test("the search selects the first satisfying member, and skips all later predicates")
     func checksFirstMatch() throws {
         for matches in [[], [false], [true], [false, true, true], [false, false, false]] {
-            let scenario = OrderedSelection.Machine.ValidationScenario.run("choice", configuration: .init(matches: matches),
+            let scenario = CheckRequest<OrderedSelection.Machine>("choice", configuration: .init(matches: matches),
                 checking: Set(OrderedSelection.Machine.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)

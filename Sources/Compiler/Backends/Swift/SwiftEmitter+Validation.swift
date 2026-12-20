@@ -76,15 +76,17 @@ extension SwiftEmitter {
         """
     }
 
+    /// The machine's check hooks: its views, its fairness groups, its starts and its public-action expectations, each
+    /// selected by position. The library's one `CheckRequest` calls them; nothing scenario-shaped is generated.
     mutating func validationDeclarations() throws -> [DeclSyntax] {
-        guard model.namespace || !program.behavior.validationScenarios.isEmpty else { return [] }
+        guard model.namespace else { return [] }
+        guard program.behavior.validationScenarios.isEmpty else {
+            throw unsupported("an inline validation scenario; check the model with #check")
+        }
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
-        let properties = program.layout.properties
-        let identifiers = properties.map { propertyCases[$0.id]! }
         let hasConfiguration = !program.layout.parameters.isEmpty
-        var scenarios: [String] = []
         let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.sorted {
             $0.formalName.utf8.lexicographicallyPrecedes($1.formalName.utf8)
         }.enumerated().map { ($0.element.id, $0.offset) })
@@ -121,9 +123,9 @@ extension SwiftEmitter {
             if let property = authoredViewProperty(at: index) {
                 let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
                 let convert = "let _view = try SwiftTLA._nativeCheckedProjection(_model.`\(property)`) as \(try swiftType(view.resultType))"
-                identityProjections = ["let _model = try Machine._authoredModel(machine.snapshot\(arguments))", convert]
+                identityProjections = ["let _model = try Self._authoredModel(machine.snapshot\(arguments))", convert]
                 identityValue = usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(_view))" : "_view"
-                projections = ["let _model = try Machine._authoredModel(snapshot\(arguments))", convert]
+                projections = ["let _model = try Self._authoredModel(snapshot\(arguments))", convert]
                 projected = "_view"
             } else {
                 (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
@@ -134,7 +136,10 @@ extension SwiftEmitter {
                     try emitter.expression(view, state: "snapshot.")
                 }
             }
-            let identityStatements = admission + identityProjections
+            // The search's identity closure is static, so it reads the configuration of the machine it is given.
+            let readsConfiguration = hasConfiguration && (identityProjections + [identityValue]).contains { $0.contains("configuration") }
+            let identityStatements = admission + (readsConfiguration ? ["let configuration = machine.configuration"] : [])
+                + identityProjections
             let identity = identityStatements.isEmpty
                 ? identityValue : (identityStatements + ["return \(identityValue)"]).joined(separator: "\n")
             let slots = view.children.compactMap { child -> Int? in
@@ -165,14 +170,14 @@ extension SwiftEmitter {
             }
             captures.append("""
             case \(index):
-                return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
+                return try SwiftTLA.MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                     fairness: fairness, identity: { machine, level in \(identity) },
                     project: \(project), observe: observe)
             """)
             viewRuns.append("""
             case \(index):
-                return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+                return try SwiftTLA.MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation,
                     stopOnReachability: stopOnReachability, fairness: fairness,
                     identity: { machine, level in \(identity) }, emit: emit)
@@ -186,272 +191,86 @@ extension SwiftEmitter {
             """)
         }
         if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
-        for (index, scenario) in program.behavior.validationScenarios.enumerated() {
-            let bindings = try program.layout.parameters.map { parameter in
-                guard let value = scenario.bindings[parameter.binder] else {
-                    throw unsupported("missing scenario binding: \(parameter.reference.name)")
-                }
-                let field = parameter.reference.name
-                let native = try expression(value, state: "")
-                let authored = try authoredConfigurationValue(native, field: field, type: program.bindingTypes[parameter.binder]!)
-                return "\(field): \(authored)"
-            }.joined(separator: ", ")
-            let expectations = zip(properties, identifiers).compactMap { property, identifier in
-                scenario.expectations[property.id].map { ".\(identifier): .\($0.rawValue)" }
-            }.joined(separator: ", ")
-            let deadlock = scenario.deadlockExpectation.map { ".\($0.rawValue)" } ?? "nil"
-            let symmetry = scenario.symmetry.map { String(reflecting: "Symm\($0.variableName)") } ?? "nil"
-            let profileName = scenario.fairnessProfileIndex.map {
-                String(reflecting: program.behavior.fairnessProfiles[$0].name)
-            } ?? "nil"
-            let checkingMode = switch scenario.checkingMode {
-            case .exhaustive: ".exhaustive"
-            case .decisiveCounterexample: ".decisiveCounterexample"
-            case .simulation(let traces, let maximumDepth):
-                ".simulation(traces: \(traces), maximumDepth: \(maximumDepth))"
-            }
-            let interactionArgument: String
-            if !model.supportsPublicActions {
-                interactionArgument = ""
-            } else if scenario.publicActionNames.isEmpty {
-                interactionArgument = "interactions: [],"
-            } else {
-                interactionArgument = "interactions: \(try publicActionSelection(scenario.publicActionNames, in: model)),"
-            }
-            scenarios.append("""
-            ValidationScenario(name: \(String(reflecting: scenario.name)),
-                displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name)),
-                \(hasConfiguration ? "configuration: \(model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty ? "try " : "")Configuration(\(bindings))," : "")
-                \(interactionArgument)
-                checkingMode: \(checkingMode),
-                behavior: .\(scenario.behavior.rawValue),
-                selectedSymmetry: \(symmetry),
-                selectedFairnessProfile: \(scenario.fairnessProfileIndex.map(String.init) ?? "nil"),
-                selectedFairnessProfileName: \(profileName),
-                selectedView: \(scenario.view == nil ? "nil" : String(index)),
-                expectations: [\(expectations.isEmpty ? ":" : expectations)],
-                deadlockExpectation: \(deadlock))
-            """)
+        let configurationType = hasConfiguration ? "Configuration" : "SwiftTLA.EmptyModelConfiguration"
+        let configurationArgument = hasConfiguration ? "configuration: configuration" : ""
+        let viewNames = program.behavior.namedViews.map { model.surface.authoredStruct?.views[$0.name] ?? $0.name }
+        let profiles = program.behavior.fairnessProfiles
+        let fairnessNames = profiles.map { model.surface.authoredStruct?.fairnessGroups[$0.name] ?? $0.name }
+        var hooks: [String] = ["""
+        public static var _modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
+        public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
+        public static func _starts(configuration: \(configurationType), sampled: \(nativeBoolType))
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+            \(hasRandomSubsetInitializer
+                ? "if sampled { return .init(states: try Self.sampledInitialMachines(\(configurationArgument)), failures: []) }" : "")
+            return try Self.initialOutcomes(\(configurationArgument))
         }
-        let arguments = hasConfiguration ? "configuration: configuration" : ""
-        let hasRandomSubset = hasRandomSubsetInitializer
-        let viewReportCases = program.behavior.namedViews.enumerated().map {
-            "case \(program.behavior.validationScenarios.count + $0.offset): return \(String(reflecting: $0.element.name))"
-        }
-        var reportMetadata: [String] = []
-        if !viewReportCases.isEmpty {
-            reportMetadata.append("""
-            public var selectedViewName: \(nativeStringType)? {
-                switch selectedView {
-                \(viewReportCases.joined(separator: "\n"))
-                default: return nil
+        """]
+        if hasRandomSubsetInitializer { hooks.append("public static var _samplesStarts: \(nativeBoolType) { true }") }
+        if !profiles.isEmpty {
+            hooks.append("""
+            public static var _fairnessGroupNames: [\(nativeStringType)] { \(fairnessNames) }
+            public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(profiles.map(\.name)) }
+            public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Snapshot, Action>] {
+                switch group {
+                \(profiles.indices.map { "case \($0): return try _fairnessProfile\($0)Conditions()" }.joined(separator: "\n"))
+                default: throw SwiftTLA.ExplorationError.configurationMismatch
                 }
             }
             """)
         }
-        if hasRandomSubset {
-            reportMetadata.append("""
-            public var usesSampledInitialStates: \(nativeBoolType) {
-                if case .simulation = checkingMode { return true }
-                return false
+        if !viewRuns.isEmpty {
+            hooks.append("""
+            public static var _viewNames: [\(nativeStringType)] { \(viewNames) }
+            public static func _search(view: \(nativeIntType), initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Self>,
+                maximumStates: \(nativeIntType),
+                checking: SwiftTLA.ModelChecks<Property>, stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
+                fairness: [SwiftTLA.MachineFairnessCondition<Snapshot, Action>],
+                emit: (SwiftTLA.MachineValidationEvent<Self>) throws -> Void) throws -> SwiftTLA.MachineValidationSummary<Property> {
+                switch view {
+                \(viewRuns.joined(separator: "\n"))
+                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                }
+            }
+            public static func _capture(view: \(nativeIntType), initialMachines: [Self], maximumStates: \(nativeIntType),
+                checking: SwiftTLA.ModelChecks<Property>, stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
+                fairness: [SwiftTLA.MachineFairnessCondition<Snapshot, Action>],
+                observe: (SwiftTLA.MachineValidationObservation<Self>) throws -> Void) throws -> SwiftTLA.MachineValidationSummary<Property> {
+                switch view {
+                \(captures.joined(separator: "\n"))
+                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                }
+            }
+            public func _viewProjection(_ view: \(nativeIntType), of snapshot: Snapshot, atLevel level: \(nativeIntType))
+                throws -> SwiftTLA.TLAStateProjection {
+                switch view {
+                \(viewProjections.joined(separator: "\n"))
+                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                }
             }
             """)
         }
-        let reportDeclarations = reportMetadata.isEmpty ? "" : "\n" + reportMetadata.joined(separator: "\n")
-        let sampledInitialOutcomes = hasRandomSubset
-            ? "if usesSampledInitialStates { return try .init(states: \(model.machineTypeName).sampledInitialMachines(\(arguments)), failures: []) }"
-            : ""
-        let publicFields = try (model.supportsPublicActions ? model.api.variables : []).map { field in
-            let name = program.layout.variables[field.id.ordinal].formalName
-            let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!), type: program.variableTypes[field.id]!)
-            return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
-        }.joined(separator: ",\n")
-        let makeInteractionMachine = "try Machine.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : ""))"
-        // Only a namespaced machine declares the PublicDispatchMachine conformance.
-        let checkInteractions = model.namespace
-            ? "Machine.Expect._checkAll(interactions) { \(makeInteractionMachine) }"
-            : """
-            interactions.map {
-                $0._check(make: { \(makeInteractionMachine) }, send: { try $0.step($1) }, state: { $0.state })
-            }
-            """
-        let interactions = model.supportsPublicActions ? """
-            let interactions: [Machine.Expect]
-            private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
+        if model.supportsPublicActions {
+            let publicFields = try model.api.variables.map { field in
+                let name = program.layout.variables[field.id.ordinal].formalName
+                let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!),
+                                            type: program.variableTypes[field.id]!)
+                return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
+            }.joined(separator: ",\n")
+            let make = "try Self.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : ""))"
+            hooks.append("""
+            private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
-            public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
+            public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+                try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
             }
-            public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                \(checkInteractions)
+            public static func _checkInteractions(_ interactions: [Expect], configuration: \(configurationType))
+                throws -> [SwiftTLA.PublicActionResult] {
+                Expect._checkAll(interactions) { \(make) }
             }
-        """ : ""
-        let set = swiftCollectionName("Set")
-        let canFreeze = model.namespace && program.variableTypes.values.contains {
-            if case .dictionary(.string, .int) = $0 { return true }
-            return false
+            """)
         }
-        let peerAPI: String
-        if model.namespace {
-            let viewNames = program.behavior.namedViews.map(\.name)
-            let viewCases = GeneratedMachineAPI.generatedIdentifiers(viewNames, fallback: "view").enumerated().map {
-                "case `" + $0.element + "` = " + String(program.behavior.validationScenarios.count + $0.offset)
-            }.joined(separator: "\n")
-            let symmetries = program.symmetryNames
-            let cases = GeneratedMachineAPI.generatedIdentifiers(symmetries, fallback: "symmetry")
-            let symmetryCases = zip(cases, symmetries).map { "case `" + $0.0 + "` = " + String(reflecting: "Symm" + $0.1) }.joined(separator: "\n")
-            let profiles = program.behavior.fairnessProfiles
-            let profileParameter = profiles.isEmpty ? "" : ", fairness: Fairness? = nil"
-            let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
-            let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
-            let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
-            let searchParameter = canFreeze ? ", freezing: SwiftTLA.FreezeOnFirstHit<Machine.State>? = nil" : ""
-            let searchArgument = canFreeze ? ", globalFreeze: freezing?.policy" : ""
-            let options = (viewNames.isEmpty ? "" : ", view: View? = nil")
-                + (symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")
-                + profileParameter + searchParameter
-                + (model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")
-            let fairnessDeclaration = profiles.isEmpty ? ""
-                : "public enum Fairness: \(nativeStringType), CaseIterable, Sendable { " + profileCases + " }"
-            let runInputs = "_ name: \(nativeStringType), label: \(nativeStringType)? = nil, "
-                + (hasConfiguration ? "configuration: Configuration, " : "")
-            peerAPI = """
-            \(viewNames.isEmpty ? "" : "public enum View: \(nativeIntType), Sendable { " + viewCases + " }")
-            \(symmetries.isEmpty ? "" : "public enum Symmetry: \(nativeStringType), Sendable { " + symmetryCases + " }")
-            \(fairnessDeclaration)
-            fileprivate var isExternal = false
-            public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
-                guard isExternal else { return nil }
-                return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
-            }
-            public static func run(\(runInputs)checking: \(set)<Property>,
-                expectingViolations: \(set)<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(options)) -> Self {
-                Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
-                    \(model.supportsPublicActions ? "interactions: expectations," : "")
-                    checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
-                    selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"),
-                    expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
-                    deadlockExpectation: deadlock\(searchArgument), isExternal: true)
-            }
-            """
-        } else { peerAPI = "" }
-        let registry = scenarios.isEmpty ? "" : """
-        public static func validationScenarios() throws -> [ValidationScenario] {
-            [\(scenarios.joined(separator: ",\n"))]
-        }
-        """
-        let freezeArgument = canFreeze ? ", globalFreeze: globalFreeze" : ""
-        let declarations = try fragments.declarations("""
-        public struct ValidationScenario: ModelValidationScenario {
-            public typealias Machine = \(model.machineTypeName)
-            public static var modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
-            public typealias Property = \(model.machineTypeName).Property
-            public var compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
-            public let name: \(nativeStringType)
-            public let displayName: \(nativeStringType)
-            \(hasConfiguration ? "public let configuration: Configuration" : "")
-            \(interactions)
-            public var checking: ModelChecks<Property> {
-                .init(properties: \(set)(expectations.keys), checkDeadlock: deadlockExpectation != nil\(freezeArgument))
-            }
-            public let checkingMode: ValidationCheckingMode
-            public let behavior: ModelBehavior
-            public let selectedSymmetry: \(nativeStringType)?
-            let selectedFairnessProfile: \(nativeIntType)?
-            public let selectedFairnessProfileName: \(nativeStringType)?
-            let selectedView: \(nativeIntType)?
-            public let expectations: [Property: ValidationExpectation]
-            public let deadlockExpectation: ValidationExpectation?
-            \(canFreeze ? "fileprivate var globalFreeze: SwiftTLA.GlobalFreeze? = nil" : "")
-            \(peerAPI)
-            \(viewDeclarations.joined(separator: "\n"))
-            public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
-            public var usesView: \(nativeBoolType) { selectedView != nil }\(reportDeclarations)
-            public var enumeratesAllInitialStates: \(nativeBoolType) { !usesSampledInitialStates }
-
-            public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
-                \(sampledInitialOutcomes)
-                return try \(model.machineTypeName).initialOutcomes(\(arguments))
-            }
-            public func initialMachines() throws -> [\(model.machineTypeName)] {
-                let outcome = try initialOutcomes()
-                return try SwiftTLA._completeNativeInitialOutcomes(outcome)
-            }
-            public var formalPropertyNames: [Property: \(nativeStringType)] {
-                Machine.formalPropertyNames
-            }
-            public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
-                switch selectedFairnessProfile {
-                \(program.behavior.fairnessProfiles.indices.map { index in
-                    "case \(index): return try machine._fairnessProfile\(index)Conditions()"
-                }.joined(separator: "\n"))
-                case nil: return try machine.fairnessConditions()
-                default: throw ExplorationError.configurationMismatch
-                }
-            }
-            public func runValidation(initialMachines: [Machine], maximumStates: \(nativeIntType), checking: ModelChecks<Property>,
-                stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                try runValidation(initialOutcomes: .init(states: initialMachines, failures: []),
-                    maximumStates: maximumStates, checking: checking,
-                    stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-            }
-            public func runValidation(initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Machine>, maximumStates: \(nativeIntType),
-                checking: ModelChecks<Property>, stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-                \(viewRuns.joined(separator: "\n"))
-                case nil:
-                    return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation,
-                        stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-                default: throw ExplorationError.configurationMismatch
-                }
-            }
-            public func captureValidation(initialMachines: [Machine], maximumStates: \(nativeIntType), checking: ModelChecks<Property>,
-                stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-                observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-                \(captures.joined(separator: "\n"))
-                case nil:
-                    return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                        fairness: fairness, observe: observe)
-                default: throw ExplorationError.configurationMismatch
-                }
-            }
-            public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
-                atLevel level: \(nativeIntType)) throws -> SwiftTLA.TLAStateProjection {
-                switch selectedView {
-                \(viewProjections.joined(separator: "\n"))
-                case nil:
-                    return try machine.formalProjection(of: snapshot)
-                default: throw ExplorationError.configurationMismatch
-                }
-            }
-        }
-        \(registry)
-        """)
-        return declarations
+        return try fragments.declarations((viewDeclarations + hooks).joined(separator: "\n"))
     }
-}
-
-/// The expectations a scenario selects, constructed from the arguments the model's `Expect`
-/// declarations were written with.
-func publicActionSelection(_ names: [String], in model: MacroCompilation) throws -> String {
-    let expectations = try names.map { name in
-        guard let arguments = model.publicActionArguments[name] else {
-            throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "Expect.\(name)",
-                expected: "an Expect declared in this specification", actual: "no declaration with that name",
-                nextSafeAction: "Declare the Expect in the specification that selects it.")
-        }
-        return "Self.Expect(\(String(reflecting: name)), \(arguments))"
-    }
-    return "[" + expectations.joined(separator: ", ") + "]"
 }

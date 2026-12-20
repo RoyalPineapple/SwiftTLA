@@ -88,16 +88,3 @@ package struct EWD840AnimationModel {
     var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0] == .white && !active[0] }
     @TLAName("AnimInv") @Invariant var animationLimit: Bool { !terminationDetected || level < 20 }
 }
-
-package enum EWD840AnimationChecks {
-    package typealias Run = EWD840AnimationModel.Machine.ValidationScenario
-
-    package static var ewd840_anim: Run {
-        .run("EWD840_anim",
-                 configuration: .init(nodeCount: 9),
-                 checking: [],
-                 expectingViolations: [.AnimInv],
-                 deadlock: nil,
-                 checkingMode: .simulation(traces: 100, maximumDepth: 100))
-    }
-}

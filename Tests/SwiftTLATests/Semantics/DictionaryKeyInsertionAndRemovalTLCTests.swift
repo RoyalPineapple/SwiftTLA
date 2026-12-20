@@ -31,7 +31,7 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func dictionarySubscriptUpdates() throws {
         typealias Machine = DictionarySubscriptUpdates.Machine
-        let scenario = Machine.ValidationScenario.run("dictionarySubscriptUpdates",
+        let scenario = CheckRequest<Machine>("dictionarySubscriptUpdates",
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try compiledFixture(DictionarySubscriptUpdates.self,
             in: "DictionaryKeyInsertionAndRemovalFixtures.swift").render(validation: scenario)

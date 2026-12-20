@@ -17,7 +17,7 @@ private func generatedMatching(_ candidates: [[Int]], rightCount: Int) throws ->
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ candidates: [[Int]], rightCount: Int) throws -> String? {
-    let report = try BipartiteMatching.Machine.ValidationScenario.run(
+    let report = try CheckRequest<BipartiteMatching.Machine>(
         "matching", configuration: .init(candidates: candidates, rightCount: rightCount),
         checking: Set(BipartiteMatching.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
@@ -110,7 +110,7 @@ struct BipartiteMatchingModelTests {
     func rejectsMalformedGraphs() throws {
         for configuration in [BipartiteMatching.Configuration(leftCount: 1, rightCount: 1, offsets: [0, 1], targets: [2]),
                               BipartiteMatching.Configuration(leftCount: 1, rightCount: 1, offsets: [0, 0], targets: [1])] {
-            let scenario = BipartiteMatching.Machine.ValidationScenario.run(
+            let scenario = CheckRequest<BipartiteMatching.Machine>(
                 "malformed", configuration: configuration,
                 checking: Set(BipartiteMatching.Machine.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }

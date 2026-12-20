@@ -10,7 +10,7 @@ struct CandidateIndexModelTests {
             let hashes = identities.map { $0 % 3 - 1 }
             var seen: Set<Int> = []
             let expected = identities.enumerated().compactMap { offset, identity in seen.insert(identity).inserted ? offset + 1 : nil }
-            let scenario = CandidateIndex.Machine.ValidationScenario.run("index", configuration: .init(
+            let scenario = CheckRequest<CandidateIndex.Machine>("index", configuration: .init(
                 hashes: hashes, identities: identities, linearLimit: 2),
                 checking: Set(CandidateIndex.Machine.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 1000)
@@ -29,7 +29,7 @@ struct CandidateIndexModelTests {
         let futureRepresentative = CandidateIndex.Machine._machineForRefinement(future, configuration: configuration)
         #expect(try futureRepresentative.violatedInvariants(checking: [.representativesBelongToConsideredPrefix], atLevel: 1)
             == [.representativesBelongToConsideredPrefix])
-        let scenario = CandidateIndex.Machine.ValidationScenario.run("index", configuration: configuration,
+        let scenario = CheckRequest<CandidateIndex.Machine>("index", configuration: configuration,
             checking: Set(CandidateIndex.Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100)
         var missing = try #require(graph.transitions.keys.map(\.state).first { $0.phase == .done })

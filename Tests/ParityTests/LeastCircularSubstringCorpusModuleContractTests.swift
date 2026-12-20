@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 @testable import SwiftTLA
@@ -9,7 +10,7 @@ import Testing
 struct LeastCircularSubstringCorpusModuleContractTests {
   @Test("keeps the upstream input domain and uses linked typed rotation in Correctness")
   func emitsModuleBundle() throws {
-    let scenarios = LeastCircularSubstringChecks.scenarios
+    let scenarios = LeastCircularSubstringChecks.scenarios.map(\.request)
     let scenario = try #require(scenarios.first)
     let bundle = try renderCorpusValidation(scenario).tlaBundle
     guard let config = bundle.root.cfg else {
@@ -42,7 +43,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
 
   @Test("preserves both upstream configurations and typed initial values")
   func retainsUpstreamConfigurations() throws {
-    let scenarios = LeastCircularSubstringChecks.scenarios
+    let scenarios = LeastCircularSubstringChecks.scenarios.map(\.request)
     #expect(scenarios.count == 2)
     for (scenario, expected) in zip(scenarios, [(2, 6, 127), (3, 8, 9_841)]) {
       let machines = try scenario.initialMachines()
@@ -64,7 +65,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
 
   @Test("replays the published control route for an empty word and for 10")
   func replaysActionLabels() throws {
-    let machines = try LeastCircularSubstringChecks.small.initialMachines()
+    let machines = try LeastCircularSubstringChecks.small.request.initialMachines()
     var empty = try #require(machines.first { $0.state.input.isEmpty })
     let emptyState = empty.state
     #expect(try empty.enabledActions() == [.checkCursor])

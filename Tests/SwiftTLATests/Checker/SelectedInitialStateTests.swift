@@ -8,7 +8,7 @@ struct SelectedInitialStateTests {
         #expect(try Machine.makeMachine(.init(value: 2)).state.value == 2)
         #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine.makeMachine(.init(value: 4)) }
         #expect(throws: GeneratedMachineError.ambiguousInitialState) { try Machine.makeMachine() }
-        let scenario = Machine.ValidationScenario.run("allStarts", checking: [.TypeOK])
+        let scenario = CheckRequest<Machine>("allStarts", checking: [.TypeOK])
         let initial = try scenario.initialMachines()
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 3)
         #expect(Set(initial.map { $0.state.value }) == [1, 2, 3])

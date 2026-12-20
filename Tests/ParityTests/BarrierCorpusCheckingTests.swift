@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import SwiftTLA
 import Testing
@@ -8,7 +9,7 @@ import Testing
 struct BarrierCorpusCheckingTests {
     @Test("Six processes enter independently and leave the barrier together")
     func publishedScenarios() throws {
-        let scenarios = [BarrierChecks.safety, BarrierChecks.release]
+        let scenarios = [BarrierChecks.safety.request, BarrierChecks.release.request]
         #expect(scenarios.map(\.name) == ["APBarrier", "Barrier"])
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)

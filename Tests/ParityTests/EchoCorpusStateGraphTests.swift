@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 @testable import UpstreamPorts
 import Testing
 @testable import SwiftTLA
@@ -9,7 +10,7 @@ import Testing
 struct EchoCorpusStateGraphTests {
     @Test("Echo exports the connected-relation assumption with its generated machine")
     func connectedRelationExport() throws {
-        let scenario = try EchoChecks.mcEcho
+        let scenario = try EchoChecks.mcEcho.request
         let exported = try compiledFixture(EchoModel.self, in: "../../Examples/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).tlaBundle
         let assumptions = exported.root.tla
         let recursive = assumptions.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
@@ -28,7 +29,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("MCEcho binds its initiator and checks every generated claim over a complete graph")
     func configuredChecking() throws {
-        let scenario = try EchoChecks.mcEcho
+        let scenario = try EchoChecks.mcEcho.request
         #expect(scenario.name == "MCEcho")
         #expect(scenario.configuration.nodes == [.a, .b, .c])
         #expect(scenario.configuration.initiator == .a)
@@ -98,7 +99,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo initial state preserves the upstream parent sentinel and neighbor domains")
     func initialStateMatchesUpstreamShape() throws {
-        let scenario = try EchoChecks.mcEcho
+        let scenario = try EchoChecks.mcEcho.request
         let machine = try #require(EchoModel.Machine.initialMachines(configuration: scenario.configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let parent = try #require(TLAStateProjection.Token(validating: "parent"))
@@ -138,7 +139,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo rejects self-loop, asymmetric, and disconnected relations")
     func rejectsInvalidRelations() throws {
-        let scenario = try EchoChecks.mcEcho
+        let scenario = try EchoChecks.mcEcho.request
         var selfLoop = scenario.configuration.edges
         selfLoop.insert(.init(from: .a, to: .a))
         var asymmetric = scenario.configuration.edges

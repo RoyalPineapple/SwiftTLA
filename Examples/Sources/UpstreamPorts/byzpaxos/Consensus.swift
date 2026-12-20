@@ -29,24 +29,3 @@ package struct ConsensusModel {
     @TLAName("Inv") @Invariant var invariant: Bool { chosen.isSubset(of: choices) && chosen.count <= 1 }
     @TLAName("Success") @Temporal var success: TemporalProperty { .eventually(!chosen.isEmpty) }
 }
-
-package enum ConsensusChecks {
-    package typealias Run = ConsensusModel.Machine.ValidationScenario
-
-    package static var published: Run {
-        .run("published",
-             label: "Consensus",
-             configuration: .init(choices: [.one, .two, .three]),
-             checking: [.TypeOK, .Inv, .Success],
-             deadlock: nil)
-    }
-
-    package static var twoChoices: Run {
-        .run("TwoChoices",
-             configuration: .init(choices: [.one, .three]),
-             checking: [.TypeOK, .Inv, .Success],
-             deadlock: nil)
-    }
-
-    package static var scenarios: [Run] { [published, twoChoices] }
-}

@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -225,7 +226,7 @@ struct MachineValidationTests {
 
     @Test("a decisive generated scenario reports its witness without exhausting an unbounded graph")
     func retainsDecisiveDieHardestResult() throws {
-        let scenario = try DieHardestChecks.mcDieHardest
+        let scenario = try DieHardestChecks.mcDieHardest.request
         #expect(scenario.checkingMode == .decisiveCounterexample)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -406,7 +407,7 @@ struct MachineValidationTests {
         #expect(report.deadlock == .satisfied)
         #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("report.json").path))
 
-        let changed = ConstantStateClaims.Machine.ValidationScenario.run(
+        let changed = CheckRequest<ConstantStateClaims.Machine>(
             scenario.name, label: scenario.displayName, configuration: scenario.configuration,
             checking: scenario.checking.properties, expectingViolations: [.absentWitness],
             deadlock: scenario.deadlockExpectation, checkingMode: scenario.checkingMode, behavior: scenario.behavior)

@@ -1,4 +1,5 @@
 import UpstreamPorts
+import PortRegistry
 import Testing
 import SwiftTLA
 import UpstreamParity
@@ -21,7 +22,7 @@ struct PetersonCorpusExecutionTests {
 
     @Test("Peterson native exploration covers the complete graph without deadlock")
     func nativeExplorationCoversCompleteGraph() throws {
-        let scenarios = PetersonChecks.scenarios
+        let scenarios = PetersonChecks.scenarios.map(\.request)
         let published = try #require(scenarios.first { $0.name == "published" })
         let safety = try #require(scenarios.first { $0.name == "safety" })
         #expect(safety.checking.properties == [.TypeOK, .Inv])

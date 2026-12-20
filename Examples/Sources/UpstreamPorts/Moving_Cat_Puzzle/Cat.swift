@@ -52,21 +52,3 @@ package struct CatModel {
 
     @TLAName("Victory") @Temporal var victory: TemporalProperty { .eventually(observedBox == catBox) }
 }
-
-package enum CatChecks {
-    package typealias Run = CatModel.Machine.ValidationScenario
-
-    package static var catEvenBoxes: Run {
-        .run("CatEvenBoxes", configuration: .init(boxCount: 6), checking: [.TypeOK, .Victory])
-    }
-
-    package static var catOddBoxes: Run {
-        .run("CatOddBoxes", configuration: .init(boxCount: 5), checking: [.TypeOK, .Victory])
-    }
-
-    package static var apCat: Run {
-        .run("APCat", configuration: .init(boxCount: 4), checking: [.TypeOK])
-    }
-
-    package static var scenarios: [Run] { [catEvenBoxes, catOddBoxes, apCat] }
-}

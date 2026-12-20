@@ -181,7 +181,7 @@ struct FairCycleSearchModelTests {
         var generator = SeededGenerator(state: 0xC1A1_0001)
         for _ in 0..<40 {
             let problem = FairCycleProblem.random(nodes: 3, conditions: 2, using: &generator)
-            let report = try FairCycleSearch.Machine.ValidationScenario.run(
+            let report = try CheckRequest<FairCycleSearch.Machine>(
                 "fair cycle", configuration: problem.configuration,
                 checking: Set(FairCycleSearch.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
             guard case .exhausted(let reached) = report.outcome else {

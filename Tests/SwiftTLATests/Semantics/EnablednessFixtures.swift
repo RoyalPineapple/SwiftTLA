@@ -49,8 +49,8 @@ struct BoundStepEnabledness {
 
     @TLAName("Finished") @Temporal var finished: TemporalProperty { .eventually(isEnabled(.action(.finish))) }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("choicesValidation", label: "Choices", configuration: .init(choices: [1, 2]),
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("choicesValidation", label: "Choices", configuration: .init(choices: [1, 2]),
               checking: Set(Machine.Property.allCases))]
     }
 }

@@ -56,13 +56,3 @@ package struct CarTalkPuzzleModel {
             : printValue(ArithmeticPrintout(marker: marker, weights: [threeToTheFourth * 3 - 1, 40 + threeToTheFourth]))
     }
 }
-
-package enum CarTalkPuzzleChecks {
-    package typealias Run = CarTalkPuzzleModel.ValidationScenario
-
-    package static let arithmetic: Run = .init(name: "Arithmetic", configuration: .init(totalWeight: 40, pieceCount: 4, findSolutions: false))
-
-    package static let allSolutions: Run = .init(name: "AllSolutions", configuration: .init(totalWeight: 15, pieceCount: 4, findSolutions: true))
-
-    package static let fivePieceSolutions: Run = .init(name: "FivePieceSolutions", configuration: .init(totalWeight: 121, pieceCount: 5, findSolutions: true))
-}

@@ -27,11 +27,11 @@ struct CheckMacroExpansionTests {
         #expect(expanded.ranges(of: trace).count == 1)
         #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in"))
         #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
-        let child = #"(named: "TicketOffice", claims: [], maximumStates: 1_000_000, "#
+        let child = #"(named: "TicketOffice", claims: [], failing: [], view: nil, fairness: nil, maximumStates: 1_000_000, "#
             + "{ try TicketOffice.Machine.initialMachines() })"
         #expect(expanded.contains("SwiftTLATesting._runCheckInChild" + child))
         #expect(expanded.contains("SwiftTLATesting._runTracedCheckInChild" + child))
-        #expect(expanded.contains(#"_checkModel(named: "TicketOffice", maximumStates: 1_000_000, "#))
+        #expect(expanded.contains(#"_checkModel(named: "TicketOffice", failing: [], maximumStates: 1_000_000, "#))
         #expect(expanded.contains("#if os(macOS) || os(Linux)"))
         #expect(expanded.contains("return try SwiftTLATesting._recordUnsupportedModelCheck("))
         #expect(expanded.contains(#"fileID: "Checks/Checks.swift", filePath: "/checks/Checks.swift", line: 1, column: 1"#))
@@ -41,7 +41,7 @@ struct CheckMacroExpansionTests {
     @Test("a configuration and a state limit are copied into both children")
     func arguments() throws {
         let expanded = try expand("#check(DraftSave.self, configuration: .init(acknowledgeEveryEdit: false), maximumStates: 64)")
-        let child = #"named: "DraftSave", claims: [], maximumStates: 64, "#
+        let child = #"named: "DraftSave", claims: [], failing: [], view: nil, fairness: nil, maximumStates: 64, "#
             + "{ try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
         #expect(expanded.ranges(of: child).count == 2)
     }
@@ -51,9 +51,9 @@ struct CheckMacroExpansionTests {
         let expanded = try expand(
             #"#check(TicketOffice.self, claims: \.noDoubleSale, \.phone.paired, TicketOffice.respondsToEveryone)"#)
         let child = #"named: "TicketOffice", claims: ["noDoubleSale", "phone.paired", "respondsToEveryone"], "#
-            + "maximumStates: 1_000_000, "
+            + "failing: [], view: nil, fairness: nil, maximumStates: 1_000_000, "
         #expect(expanded.ranges(of: child).count == 2)
-        #expect(expanded.contains(#"_checkModel(named: "TicketOffice", maximumStates: 1_000_000, "#))
+        #expect(expanded.contains(#"_checkModel(named: "TicketOffice", failing: [], maximumStates: 1_000_000, "#))
     }
 
     @Test("a stopping: argument is rejected: whether a stop is a finding follows from the model")

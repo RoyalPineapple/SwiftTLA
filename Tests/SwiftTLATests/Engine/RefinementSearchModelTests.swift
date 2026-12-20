@@ -104,7 +104,7 @@ struct RefinementSearchModelTests {
         let configuration = Search.Configuration(initialAllowed: [true, true], offsets: [0, 3, 5],
             targets: [0, 1, 1, 1, 0], projections: [0, 1], fairnessCount: 2,
             scope: scope, fairnessUnavailable: unavailable)
-        let report = try Search.Machine.ValidationScenario.run("refinement", configuration: configuration,
+        let report = try CheckRequest<Search.Machine>("refinement", configuration: configuration,
             checking: Set(Search.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exhaustion failed: \(report)")
@@ -129,7 +129,7 @@ struct RefinementSearchModelTests {
     func rejectsInitialBeforeAnyOtherObservation() throws {
         let config = Search.Configuration(initialAllowed: [true, false, false], offsets: [0, 1], targets: [0],
             projections: [0], fairnessCount: 2, scope: .traversal, fairnessUnavailable: true)
-        let report = try Search.Machine.ValidationScenario.run("invalid-initial", configuration: config,
+        let report = try CheckRequest<Search.Machine>("invalid-initial", configuration: config,
             checking: Set(Search.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exhaustion failed: \(report)")

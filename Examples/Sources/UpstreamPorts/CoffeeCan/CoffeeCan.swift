@@ -75,18 +75,3 @@ package struct CoffeeCanModel {
             else: .eventually(can.black == 0 && can.white == 1))
     }
 }
-
-package enum CoffeeCanChecks {
-    package typealias Run = CoffeeCanModel.Machine.ValidationScenario
-
-    private static func fair(maximumBeans: Int) -> Run {
-        .run("CoffeeCan\(maximumBeans)Beans", configuration: .init(maximumBeans: maximumBeans),
-                 checking: [.TypeInvariant, .MonotonicDecrease, .EventuallyTerminates, .LoopInvariant, .TerminationHypothesis])
-    }
-
-    package static let twoBeans = Run.run("TwoBeans", configuration: .init(maximumBeans: 2), checking: [.TypeInvariant])
-
-    package static let ap = Run.run("APCoffeeCan", configuration: .init(maximumBeans: 5), checking: [.TypeInvariant])
-
-    package static let scenarios = [fair(maximumBeans: 100), fair(maximumBeans: 1000), fair(maximumBeans: 3000), twoBeans, ap]
-}

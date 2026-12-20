@@ -43,10 +43,10 @@ struct GeneratedParameterSymmetryModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool { value >= 0 }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("first", configuration: .init(members: [1, 2]), checking: [.TypeOK], symmetry: .membersSymmetry),
-            .run("second", configuration: .init(members: [3, 4]), checking: [.TypeOK], symmetry: .membersSymmetry)
+            .init("first", configuration: .init(members: [1, 2]), checking: [.TypeOK], symmetry: "membersSymmetry"),
+            .init("second", configuration: .init(members: [3, 4]), checking: [.TypeOK], symmetry: "membersSymmetry")
         ]
     }
 }

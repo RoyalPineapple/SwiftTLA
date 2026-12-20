@@ -95,6 +95,8 @@ package struct GeneratedSurface: Sendable {
         package var actionConstraintNames: [String] = []
         /// The Swift name of each `@StateView` property, by formal name.
         package var views: [String: String] = [:]
+        /// The Swift name of each @Fairness property, by formal name.
+        package var fairnessGroups: [String: String] = [:]
 
         package struct Process: Sendable {
             /// The static process function and the argument label of its process identifier, `nil` for `_` or no parameter.
@@ -639,6 +641,7 @@ package enum SwiftBackend {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredActorMachine" : ", SwiftTLA.ConfiguredActorMachine"
         }
+        if compilation.supportsPublicActions { conformance += ", SwiftTLA._PublicActionChecking" }
         if compilation.isSystemMember { conformance += ", SwiftTLA.SystemMemberMachine" }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }

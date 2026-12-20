@@ -4,7 +4,7 @@ import Testing
 struct LiveExecutionModelTests {
     @Test("failure before commitment allows another input; failure after commitment stops the actor")
     func checksCommitment() throws {
-        let scenario = LiveExecution.Machine.ValidationScenario.run("commitment", configuration: .init(stepLimit: 3),
+        let scenario = CheckRequest<LiveExecution.Machine>("commitment", configuration: .init(stepLimit: 3),
             checking: Set(LiveExecution.Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty)

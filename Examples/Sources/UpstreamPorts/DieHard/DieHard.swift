@@ -37,13 +37,3 @@ package struct DieHardModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool { (0...5).contains(big) && (0...3).contains(small) }
     @TLAName("NotSolved") @Invariant var notSolved: Bool { big != 4 }
 }
-
-package enum DieHardChecks {
-    package typealias Run = DieHardModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        checking: [.TypeOK],
-        expectingViolations: [.NotSolved])
-
-    package static let scenarios = [upstream]
-}

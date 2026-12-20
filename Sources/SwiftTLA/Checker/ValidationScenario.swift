@@ -24,16 +24,6 @@ public enum ValidationExpectation: String, Sendable, Codable {
     case violated
 }
 
-/// A violation expectation selects its property and overrides default satisfaction.
-@_documentation(visibility: internal)
-public func _nativeValidationExpectations<Property: Hashable>(
-    checking: Set<Property>, expectingViolations: Set<Property>
-) -> [Property: ValidationExpectation] {
-    var result = Dictionary(uniqueKeysWithValues: checking.map { ($0, ValidationExpectation.satisfied) })
-    for property in expectingViolations { result[property] = .violated }
-    return result
-}
-
 public enum ValidationCheckingMode: Equatable, Sendable, Codable {
     case exhaustive
     case decisiveCounterexample
@@ -117,7 +107,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     }
 }
 
-public protocol ModelValidationScenario: Sendable {
+package protocol ModelValidationScenario: Sendable {
     associatedtype Machine: StateMachine
     associatedtype Property: Hashable, Sendable where Property == Machine.Property
     var name: String { get }
@@ -196,7 +186,7 @@ public struct AssumptionEvaluation: Sendable {
 }
 
 /// A configured module that evaluates assumptions but declares no state machine.
-public protocol AssumptionValidationScenario: Sendable {
+package protocol AssumptionValidationScenario: Sendable {
     var modelDeclarationName: String { get }
     var compilationIdentity: String { get }
     func formalParameters() throws -> TLAStateProjection
@@ -206,24 +196,24 @@ public protocol AssumptionValidationScenario: Sendable {
 }
 
 extension ModelValidationScenario {
-    public static var modelDeclarationName: String { String(describing: Machine.self) }
-    public func externalRunParameters() throws -> TLAStateProjection? { nil }
+    package static var modelDeclarationName: String { String(describing: Machine.self) }
+    package func externalRunParameters() throws -> TLAStateProjection? { nil }
 
-    public func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine> {
+    package func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine> {
         try .init(states: initialMachines(), failures: [])
     }
 
-    public var checkingMode: ValidationCheckingMode { .exhaustive }
-    public var usesView: Bool { false }
-    public var selectedViewOperator: String? { nil }
-    public var selectedViewName: String? { nil }
-    public var usesSampledInitialStates: Bool { false }
-    public var enumeratesAllInitialStates: Bool { false }
-    public var selectedSymmetry: String? { nil }
-    public var selectedFairnessProfileName: String? { nil }
-    public func formalInteractions() throws -> [FormalPublicActionContract] { [] }
-    public func checkPublicActions() throws -> [PublicActionResult] { [] }
-    public func runValidation(maximumStates: Int, checking: ModelChecks<Property>,
+    package var checkingMode: ValidationCheckingMode { .exhaustive }
+    package var usesView: Bool { false }
+    package var selectedViewOperator: String? { nil }
+    package var selectedViewName: String? { nil }
+    package var usesSampledInitialStates: Bool { false }
+    package var enumeratesAllInitialStates: Bool { false }
+    package var selectedSymmetry: String? { nil }
+    package var selectedFairnessProfileName: String? { nil }
+    package func formalInteractions() throws -> [FormalPublicActionContract] { [] }
+    package func checkPublicActions() throws -> [PublicActionResult] { [] }
+    package func runValidation(maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
@@ -232,7 +222,7 @@ extension ModelValidationScenario {
             stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
     }
 
-    public func runValidation(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+    package func runValidation(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
@@ -247,7 +237,7 @@ extension ModelValidationScenario {
             stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
     }
 
-    public func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+    package func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
@@ -258,7 +248,7 @@ extension ModelValidationScenario {
 
     /// Custom scenarios may implement only the event stream. Keep their traversal and recover
     /// the discovery level at this boundary. Generated captures get the level from the checker.
-    public func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+    package func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
@@ -287,12 +277,12 @@ extension ModelValidationScenario {
         }
     }
 
-    public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
+    package func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection {
         return try machine.formalProjection(of: snapshot)
     }
 
-    public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
+    package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
         try machine.fairnessConditions()
     }
 
@@ -310,7 +300,7 @@ extension ModelValidationScenario {
         }
     }
 
-    public func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
+    package func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let (initial, fairness) = try nativeCheckInputs()
         if let failure = try checkPublicActions().first(where: { $0.verdict != .passed }) {
@@ -321,7 +311,7 @@ extension ModelValidationScenario {
             search: search(initial, maximumStates: maximumStates))
     }
 
-    public func checkReport(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Machine> {
+    package func checkReport(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let initial = try initialMachines()
         let scenario = CheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
@@ -336,14 +326,14 @@ extension ModelValidationScenario {
                                               run: search(initial, maximumStates: maximumStates)))
     }
 
-    public func explore(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> ReachabilityGraph<Machine> {
+    package func explore(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> ReachabilityGraph<Machine> {
         let (initial, fairness) = try nativeCheckInputs()
         return try ReachabilityGraph(initialMachines: initial, maximumStates: maximumStates,
             checking: checking.comparingStates(using: stateComparison), behavior: behavior, fairness: fairness,
             search: search(initial, maximumStates: maximumStates))
     }
 
-    public func simulate<Generator: RandomNumberGenerator>(
+    package func simulate<Generator: RandomNumberGenerator>(
         maximumDepth: Int, traceCount: Int = 1, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         let initial = try initialMachines()
@@ -352,14 +342,14 @@ extension ModelValidationScenario {
             traceCount: traceCount, checking: checking, behavior: behavior, fairness: fairness, using: &generator)
     }
 
-    public func simulate<Generator: RandomNumberGenerator>(
+    package func simulate<Generator: RandomNumberGenerator>(
         using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         try simulate(initialMachines: initialMachines(), using: &generator)
     }
 
     /// Samples this scenario with its configured limits and returns the actual invocation settings.
-    public func simulationReport<Generator: RandomNumberGenerator>(
+    package func simulationReport<Generator: RandomNumberGenerator>(
         using generator: inout Generator
     ) throws -> NativeSimulationReport<Machine> {
         let limits = try configuredSimulationLimits()

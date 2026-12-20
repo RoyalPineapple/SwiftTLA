@@ -122,15 +122,3 @@ package struct OneStepByzantineConsensusModel {
             then: .eventually(oneOnly), else: .always(true))
     }
 }
-
-package enum OneStepByzantineConsensusChecks {
-    package typealias Run = OneStepByzantineConsensusModel.Machine.ValidationScenario
-
-    package static var upstream: Run {
-        get throws {
-            .run("Upstream",
-                     configuration: .init(processCount: 4, faultTolerance: 1, faultCount: 1),
-                     checking: [.TypeOK, .OneStep0_Ltl, .OneStep1_Ltl])
-        }
-    }
-}
