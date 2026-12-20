@@ -1,0 +1,105 @@
+name: Temporary 522 corpus parity candidate after 523
+on:
+  push:
+    branches: [codex/522-parity-523-candidate]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SWIFTTLA_UPSTREAM_EXAMPLES: '1'
+    outputs:
+      matrix: ${{ steps.groups.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: 8ca80929d53f06033078d156ffcc9bd60be5a91d
+          path: source
+          persist-credentials: false
+      - id: groups
+        run: echo "matrix=$(jq -c '{include:.}' harness/scripts/temporary-parity/groups.json)" >> "$GITHUB_OUTPUT"
+      - working-directory: source
+        run: |
+          bash scripts/run-with-swift-resource-monitor.sh swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors -j 3
+          mkdir -p "$RUNNER_TEMP/validator"
+          cp .build/release/tlc-validate "$RUNNER_TEMP/validator/"
+          git rev-parse HEAD > "$RUNNER_TEMP/validator/revision.txt"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: validator-candidate
+          path: ${{ runner.temp }}/validator
+          if-no-files-found: error
+          retention-days: 7
+  parity:
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      max-parallel: 12
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.compile.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: source
+          ref: 8ca80929d53f06033078d156ffcc9bd60be5a91d
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: validator-candidate
+          path: validator
+      - env:
+          CASE_IDS: ${{ matrix.ids }}
+          FLAGS: ${{ matrix.flags }}
+        run: |
+          set -euxo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$(cat validator/revision.txt)"
+          chmod +x validator/tlc-validate
+          python3 -u harness/scripts/temporary-parity/native-parity.py source validator/tlc-validate result.jsonl --ids $CASE_IDS $FLAGS --rss-gib 12
+          jq -se 'length > 0 and all(.[]; .status == "ok")' result.jsonl
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: result-candidate-${{ matrix.name }}
+          path: result.jsonl
+          if-no-files-found: warn
+          retention-days: 7
+  exports:
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: source
+          ref: 8ca80929d53f06033078d156ffcc9bd60be5a91d
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: validator-candidate
+          path: validator
+      - run: |
+          chmod +x validator/tlc-validate
+          (cd source/Examples && ../../validator/tlc-validate native list) > ids.json
+          python3 harness/scripts/temporary-parity/export-parity.py source validator/tlc-validate exports.jsonl
+      - uses: actions/upload-artifact@v6
+        with:
+          name: exports-candidate
+          path: |
+            ids.json
+            exports.jsonl
+          retention-days: 7
