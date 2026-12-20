@@ -81,7 +81,7 @@ package struct SingleLaneBridgeModel {
     @Fair(.each) @TLAName("MoveInsideBridge") @Action
     mutating func moveInsideBridge(@In(\Self.cars) car: Car) throws {
         let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
-        try #when(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other] != next })
+        try #when(carsOnBridge.contains(car) && !location.values.contains(next))
         if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
             waiting.append(car)
         }
@@ -94,23 +94,21 @@ package struct SingleLaneBridgeModel {
         let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
         let canFollow = !carsOnBridge.contains(car)
             && carsOnBridge.allSatisfy { other in rightLane.contains(other) == rightLane.contains(car) }
-            && cars.allSatisfy { other in location[other] != next }
+            && !location.values.contains(next)
         try #when(carsOnBridge.isEmpty || canFollow)
         location[car] = next
-        waiting = Array(waiting.dropFirst())
+        waiting.remove(at: 0)
     }
 
     @TLAName("Invariants") @Invariant var safeCrossing: Bool {
-        cars.allSatisfy { first in cars.allSatisfy { second in
-            !(bridge.contains(location[first]) && location[first] == location[second]) || first == second
-        } } && carsOnBridge.count < bridge.count + 1
-            && rightLane.allSatisfy { right in leftLane.allSatisfy { left in
-                !(bridge.contains(location[right]) && bridge.contains(location[left]))
-            } }
+        let crossing = carsOnBridge
+        let occupied = Set(crossing.map { location[$0] })
+        return occupied.count == crossing.count && crossing.count <= bridge.count
+            && (crossing.isSubset(of: rightLane) || crossing.isSubset(of: leftLane))
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(location.keys) == cars && cars.allSatisfy { car in positions.contains(location[car]) } && waiting.count <= cars.count
+        Set(location.keys) == cars && location.values.allSatisfy { positions.contains($0) } && waiting.count <= cars.count
     }
 
     @TLAName("CarsInBridgeExitBridge") @Temporal func carsExitBridge(@In(\Self.cars) car: Car) -> TemporalProperty {

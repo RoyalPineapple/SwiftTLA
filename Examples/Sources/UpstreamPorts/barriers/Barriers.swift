@@ -134,12 +134,12 @@ package struct BarriersModel {
     static let refinementWaitingStations = Set([Location.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,
         .unlockAfterArrival, .passFirstGate, .lockForDeparture, .countDeparture, .checkForLastDeparture, .openSecondGate])
 
-    var lockHolders: Set<Int> { Set(processes.filter { process in Self.lockStations.contains(locations[process]) }) }
-    var firstChamber: Set<Int> { Set(processes.filter { process in Self.firstChamberStations.contains(locations[process]) }) }
-    var secondChamber: Set<Int> { Set(processes.filter { process in Self.secondChamberStations.contains(locations[process]) }) }
-    var enteringFirst: Bool { processes.contains { process in Self.firstEntrance.contains(locations[process]) } }
-    var enteringSecond: Bool { processes.contains { process in Self.secondEntrance.contains(locations[process]) } }
-    var arrivedProcesses: Set<Int> { Set(processes.filter { process in Self.arrivedStations.contains(locations[process]) }) }
+    var lockHolderCount: Int { processes.filter { Self.lockStations.contains(locations[$0]) }.count }
+    var firstChamberCount: Int { processes.filter { Self.firstChamberStations.contains(locations[$0]) }.count }
+    var secondChamberCount: Int { processes.filter { Self.secondChamberStations.contains(locations[$0]) }.count }
+    var enteringFirst: Bool { locations.values.contains { Self.firstEntrance.contains($0) } }
+    var enteringSecond: Bool { locations.values.contains { Self.secondEntrance.contains($0) } }
+    var arrivedCount: Int { processes.filter { Self.arrivedStations.contains(locations[$0]) }.count }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && firstGatePermits >= 0 && secondGatePermits >= 0
@@ -147,22 +147,22 @@ package struct BarriersModel {
     }
 
     @TLAName("LockInv") @Invariant var lockInvariant: Bool {
-        lockHolders.count <= 1 && (lockHolders.isEmpty || lock == 0)
+        lockHolderCount <= 1 && (lockHolderCount == 0 || lock == 0)
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
         (0...processCount).contains(firstGatePermits) && (0...processCount).contains(secondGatePermits)
-            && arrivalCount == arrivedProcesses.count
-            && (firstGatePermits <= 0 || processes.contains { process in Self.firstGateStations.contains(locations[process]) })
-            && (secondGatePermits <= 0 || processes.contains { process in Self.secondGateStations.contains(locations[process]) })
+            && arrivalCount == arrivedCount
+            && (firstGatePermits <= 0 || locations.values.contains { Self.firstGateStations.contains($0) })
+            && (secondGatePermits <= 0 || locations.values.contains { Self.secondGateStations.contains($0) })
             && (firstGatePermits == 0 || secondGatePermits == 0) && (!enteringFirst || !enteringSecond)
-            && firstGatePermits <= firstChamber.count && (!enteringFirst || firstGatePermits == 0)
+            && firstGatePermits <= firstChamberCount && (!enteringFirst || firstGatePermits == 0)
             && processes.allSatisfy { process in
                 locations[process] != .openFirstGate || (arrivalCount == processCount && processes.allSatisfy { other in
                     process == other || locations[other] == .passFirstGate
                 })
             }
-            && secondGatePermits <= secondChamber.count && (!enteringSecond || secondGatePermits == 0)
+            && secondGatePermits <= secondChamberCount && (!enteringSecond || secondGatePermits == 0)
             && processes.allSatisfy { process in
                 locations[process] != .openSecondGate || (arrivalCount == 0 && processes.allSatisfy { other in
                     process == other || locations[other] == .passSecondGate
@@ -171,8 +171,8 @@ package struct BarriersModel {
     }
 
     @TLAName("FlushInv") @Invariant var flushInvariant: Bool {
-        (firstGatePermits <= 0 || firstGatePermits == firstChamber.count)
-            && (secondGatePermits <= 0 || secondGatePermits == secondChamber.count)
+        (firstGatePermits <= 0 || firstGatePermits == firstChamberCount)
+            && (secondGatePermits <= 0 || secondGatePermits == secondChamberCount)
     }
 
     var translatedLocations: TotalMap<Int, String> {
