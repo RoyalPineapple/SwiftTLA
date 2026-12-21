@@ -60,3 +60,21 @@ struct FilteredOffsets {
         chosen = offsets[0] * 10 + offsets[2]
     }
 }
+
+@TLAModel
+struct FilteredSetImages {
+    private(set) var image: Set<Int> = []
+
+    static func singletonImage(_ value: Int) -> Set<Int> {
+        Set([0, value, value + 1])
+    }
+
+    static func filteredImage() -> Set<Int> {
+        let candidates = (3..<9).filter { $0 % 2 == 0 }
+        return Set(candidates.flatMap { value in singletonImage(value) })
+    }
+
+    @Action mutating func collect() {
+        image = Self.filteredImage()
+    }
+}
