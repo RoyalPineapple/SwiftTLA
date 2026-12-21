@@ -1,3 +1,4 @@
+import SwiftOperators
 import SwiftSyntax
 
 extension Gate {
@@ -142,23 +143,19 @@ extension Gate {
 }
 
 extension Gate {
-    /// Swift's conditional `condition ? then : else`. The parse leaves it in a flat operator sequence; `?:` binds
-    /// looser than every operator the model language reads, so the condition is everything before the first `?`.
+    /// The module reader receives folded expressions. A source-only caller
+    /// can use the same Swift operator table to resolve a raw ternary.
     package static func swiftConditional(_ expression: ExprSyntax) -> (condition: ExprSyntax, then: ExprSyntax, else: ExprSyntax)? {
-        if let ternary = expression.as(TernaryExprSyntax.self) {
-            return (ternary.condition, ternary.thenExpression, ternary.elseExpression)
+        let resolved: ExprSyntax
+        if let sequence = expression.as(SequenceExprSyntax.self),
+           sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }) {
+            guard let folded = OperatorTable.standardOperators.foldAll(sequence, errorHandler: { _ in }).as(ExprSyntax.self) else { return nil }
+            resolved = folded
+        } else {
+            resolved = expression
         }
-        guard let sequence = expression.as(SequenceExprSyntax.self) else { return nil }
-        let elements = Array(sequence.elements)
-        guard let index = elements.firstIndex(where: { $0.is(UnresolvedTernaryExprSyntax.self) }),
-              index > 0, index < elements.count - 1,
-              let ternary = elements[index].as(UnresolvedTernaryExprSyntax.self) else { return nil }
-        func joined(_ part: ArraySlice<ExprSyntax>) -> ExprSyntax? {
-            guard let first = part.first else { return nil }
-            return part.count == 1 ? first : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(Array(part))))
-        }
-        guard let condition = joined(elements[..<index]), let otherwise = joined(elements[(index + 1)...]) else { return nil }
-        return (condition, ternary.thenExpression, otherwise)
+        guard let ternary = resolved.as(TernaryExprSyntax.self) else { return nil }
+        return (ternary.condition, ternary.thenExpression, ternary.elseExpression)
     }
 
     /// Optional step results are either constructors, conditional returns, or

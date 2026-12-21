@@ -382,3 +382,20 @@ extension DeclarationGateTests {
         #expect(try declaration.exported() == module.exported())
     }
 }
+
+extension DeclarationGateTests {
+    @Test func rawTernaryUsesSwiftPrecedenceAndAssociativity() throws {
+        let source = Parser.parse(source: "let choice = ready && allowed ? 1 + 2 * 3 : retry ? 4 : 5")
+        let value = try #require(source.statements.first?.item.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value)
+        let conditional = try #require(Gate.swiftConditional(value))
+        let condition = try #require(conditional.condition.as(InfixOperatorExprSyntax.self))
+        #expect(condition.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "&&")
+        let sum = try #require(conditional.then.as(InfixOperatorExprSyntax.self))
+        #expect(sum.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "+")
+        #expect(sum.rightOperand.as(InfixOperatorExprSyntax.self)?.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "*")
+        let retry = try #require(Gate.swiftConditional(conditional.else))
+        #expect(retry.condition.trimmedDescription == "retry")
+        #expect(retry.then.trimmedDescription == "4")
+        #expect(retry.else.trimmedDescription == "5")
+    }
+}
