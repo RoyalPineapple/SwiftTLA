@@ -31,7 +31,7 @@ extension SwiftEmitter {
         declarations += try propertyIdentityDeclarations()
         declarations += try validationDeclarations()
         let hiddenVariables = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
-        let storage = try refinementStorage(hiddenVariables, parameters: appendedParameters, arguments: appendedArguments)
+        let storage = try refinementStorage(parameters: appendedParameters, arguments: appendedArguments)
         let fields = try hiddenVariables.map {
             let type = $0.declaration.name == TransitionEffectCall.root
                 ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[$0.id]!)

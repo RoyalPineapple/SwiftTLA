@@ -160,3 +160,14 @@ struct FinalLabelTarget {
 
     @TLAName("finished") @Step private mutating func finish(_ id: Int) { count += 1 }
 }
+
+@TLAModel
+struct LoopingSwitch {
+    private(set) var on = false
+
+    @Process private static func run() async throws {
+        while true { try await flip() }
+    }
+
+    @Step private mutating func flip() { on = !on }
+}
