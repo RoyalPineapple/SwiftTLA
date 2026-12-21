@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
@@ -39,27 +41,27 @@ struct StateDeclarationNamesTests {
             let expanded = try MacroExpansionHost.expandEngineModel(file, in: context)
             #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
             #expect(expanded.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
-            let output = try model.render().tlaBundle.tla
+            let output = try checkedModel(source: source, declaration: "BoundStateNames").exported().tla
             #expect(output.contains("VARIABLES \(formalName), \(sibling)\n"))
-            let initialAssignment = "  /\\ \(formalName) = " + #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>"#
-            #expect(output.split(separator: "\n").contains(Substring(initialAssignment)))
+            #expect(output.components(separatedBy: "\n").contains("    /\\ \(formalName) = 0"))
             #expect(output.contains("\(formalName)' ="))
         }
     }
 
     @Test("a state named vars retains its value without a conflicting generated tuple alias")
     func retainsVarsStateName() throws {
-        let model = try CompiledModel(source: """
+        let source = """
         @TLAModel
         struct BoundStateNames {
             private(set) var vars = 0
             private(set) var count = 1
         }
-        """, declarationNamed: "BoundStateNames")
-        let output = try model.render().tlaBundle.tla
+        """
+        let output = try checkedModel(source: source, declaration: "BoundStateNames").exported().tla
         #expect(output.contains("VARIABLES vars, count\n"))
         #expect(!output.split(separator: "\n").contains { $0.hasPrefix("vars ==") })
-        #expect(output.contains("[][Next]_<<vars, count>>"))
+        #expect(output.contains("vars2 == <<vars, count>>"))
+        #expect(output.contains("[][Next]_vars2"))
     }
 
     @Test("escaped Swift declarations retain unescaped model identities")
@@ -139,19 +141,22 @@ struct StateDeclarationNamesTests {
 
     @Test("changing a state display label leaves formal identity unchanged")
     func stateLabelsArePresentationOnly() throws {
-        func compile(_ label: String) throws -> LoweredModule {
-            try CompiledModel(source: """
+        func source(_ label: String) -> String {
+            """
             @TLAModel
             struct LabelIdentity {
                 @TLAName(label: "\(label)") private(set) var count = 0
             }
-            """, declarationNamed: "LabelIdentity").specification
+            """
         }
-        let first = try compile("Count")
-        let second = try compile("Number of visits")
+        let firstSource = source("Count"), secondSource = source("Number of visits")
+        let first = try CompiledModel(source: firstSource, declarationNamed: "LabelIdentity").specification
+        let second = try CompiledModel(source: secondSource, declarationNamed: "LabelIdentity").specification
+        let firstExport = try checkedModel(source: firstSource, declaration: "LabelIdentity").exported()
+        let secondExport = try checkedModel(source: secondSource, declaration: "LabelIdentity").exported()
         #expect(first.identity == second.identity)
-        #expect(try first.productExport().tlaBundle.tla == second.productExport().tlaBundle.tla)
-        #expect(try !second.productExport().tlaBundle.tla.contains("Number of visits"))
+        #expect(firstExport.tla == secondExport.tla)
+        #expect(!secondExport.tla.contains("Number of visits"))
         #expect(first.description.variables.map(\.name) == second.description.variables.map(\.name))
         #expect(first.description.variables.first?.displayName == "Count")
         #expect(second.description.variables.first?.displayName == "Number of visits")

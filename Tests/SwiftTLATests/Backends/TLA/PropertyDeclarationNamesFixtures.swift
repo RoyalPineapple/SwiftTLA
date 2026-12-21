@@ -23,7 +23,9 @@ struct QualifiedPropertyClaims {
     @Temporal var recurring: TemporalProperty { .alwaysEventually(value == 0) }
     @Temporal var stable: TemporalProperty { .eventuallyAlways(value == 0) }
     @Temporal var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
+}
 
+extension QualifiedPropertyClaims {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("all", label: "All", checking: Set(Machine.Property.allCases))]
     }
