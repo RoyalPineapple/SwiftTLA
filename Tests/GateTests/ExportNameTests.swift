@@ -4,6 +4,21 @@ import SwiftTLAGateCore
 import Testing
 
 struct ExportNameTests {
+    @Test(arguments: ["TRUE", "WF_step", "_1", "CASE", "not a name"])
+    func anInvalidExactActionNameIsNotRewritten(_ spelling: String) throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Counter {
+                private(set) var count = 0
+                @TLAName("\(spelling)") @Action mutating func step() { count = 1 }
+            }
+            """, file: "Counter.swift")
+        if let model = result.models.first {
+            #expect(throws: ExportDefect.self) { try model.exported() }
+        } else {
+            #expect(!result.diagnostics.isEmpty)
+        }
+    }
+
     @Test func anImplicitFieldMovesAsideForAnExplicitAction() throws {
         let result = Gate.check(source: """
             @TLAModel struct Numbering {

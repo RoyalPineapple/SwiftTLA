@@ -2,15 +2,19 @@ import SwiftTLACheckedModel
 import SwiftTLAFormalStrings
 
 extension Names {
-    enum Role { case field, setting, property, binder }
+    enum Role { case field, setting, property, action, binder }
 
     /// Keep the native machine's formal names in the exported variables,
-    /// parameters and checks. Only state and setting requests are exact.
+    /// parameters and checks. Action names can keep Next and Spec, since the
+    /// generated operators are allocated after the authored names.
     static func declarations(_ names: [Name], role: Role) throws(ExportDefect) -> [TLAName] {
         let standard = DeclarationNames.integers.union(DeclarationNames.sequences)
             .union(DeclarationNames.finiteSets).union(DeclarationNames.tlaPredefinedIdentifierNames)
-        var reserved = standard.union(["Init", "Next", "Spec"])
-        if role != .field { reserved.insert("vars") }
+        var reserved = standard
+        if role != .action {
+            reserved.formUnion(["Init", "Next", "Spec"])
+            if role != .field { reserved.insert("vars") }
+        }
         let originals = names.map { $0.tla ?? $0.swift }
         guard Set(originals).count == originals.count else { throw ExportDefect("two declarations share a TLA+ name") }
         var used = reserved.union(originals)
@@ -20,7 +24,7 @@ extension Names {
             if declaration.tla != nil && role != .binder {
                 let exact = role != .property
                 guard DeclarationNames.isTLADeclarationName(original),
-                    !exact || (stem == original && !reserved.contains(original) && original != "vars") else {
+                    !exact || (stem == original && !reserved.contains(original) && (role == .action || original != "vars")) else {
                     throw ExportDefect("Cannot honor the TLA+ name `\(original)` for `\(declaration.swift)`")
                 }
             }

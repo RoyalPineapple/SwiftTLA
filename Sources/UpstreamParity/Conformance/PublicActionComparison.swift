@@ -34,9 +34,10 @@ extension CheckedGraphSpecification {
         return try contracts.enumerated().map { index, contract in
             let call = contract.action
             guard case .compiled = bundle.provenance,
-                  actions.contains(where: { $0.emittedBaseName == call.name && $0.arguments == call.arguments }),
-                  let name = TLAName(call.name), let swift = exported.identifiers.actions[name],
-                  let action = model.actions.first(where: { $0.name.swift == swift }) else {
+                  let (action, name) = zip(model.actions, exported.identifiers.orderedActions).first(where: {
+                      ($0.0.name.tla ?? $0.0.name.swift) == call.name
+                  }),
+                  actions.contains(where: { $0.emittedBaseName == name.text && $0.arguments == call.arguments }) else {
                 throw FormalPublicActionContract.unsupported(contract.name, "no configured formal action for \(call)")
             }
             let arguments = try zip(call.arguments, action.parameters).map { try $0.literal(of: $1.type, at: $1.span) }

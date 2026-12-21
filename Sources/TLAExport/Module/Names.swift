@@ -136,7 +136,7 @@ struct Names {
         pools = try names(definitions.map { Name($0.model + "IDs") })
         symmetries = try names(model.symmetries.map(\.name))
         groups = try names(model.fairnessGroups.map(\.name))
-        actions = try names(model.actions.map(\.name))
+        actions = try Self.declarations(model.actions.map(\.name), role: .action)
         let properties = try Self.declarations(model.claims.map(\.name) + model.temporals.map(\.name), role: .property)
         claims = Array(properties.prefix(model.claims.count))
         temporals = Array(properties.dropFirst(model.claims.count))
