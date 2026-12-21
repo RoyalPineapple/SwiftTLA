@@ -138,7 +138,8 @@ struct Names {
         module = header
         constants = try names(model.constants.map(\.name))
         var wantedFields = try Self.declarations(model.fields.map(\.name), role: .field)
-        settings = try Self.declarations(model.settings.map(\.name), role: .setting)
+        settings = try Self.declarations(model.settings.map(\.name), role: .setting,
+            reserving: Set(model.fields.compactMap(\.name.tla)))
         keys = try Self.declarations(model.keyParameters.map { Name($0) }, role: .setting)
         poolDefinitions = definitions
         pools = try names(definitions.map { Name($0.model + "IDs") })

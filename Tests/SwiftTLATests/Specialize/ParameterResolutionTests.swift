@@ -1,7 +1,9 @@
+import Foundation
+import SwiftTLAExport
 import SwiftTLACompilerSupport
 import Testing
 import SwiftSyntax
-import UpstreamParity
+@testable import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -83,8 +85,26 @@ struct ParameterResolutionTests {
 
     @Test("an export without parameter values rejects unbound model parameters instead of emitting invalid TLA")
     func rejectsUnboundExport() throws {
-        let model = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
-        #expect(throws: CompilationDiagnostic.self) { try model.render() }
+        let file = testSourceFile("../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
+        let model = try checkedModel(source: String(contentsOf: file, encoding: .utf8), declaration: "ConfiguredCounter")
+        let template = try model.exported().configuration
+        #expect(template.contains("\\* CONSTANT limit = (give a value)"))
+        #expect(template.contains("\\* CONSTANT stopAtLimit = (give a value)"))
+        let empty = try TLAStateProjection(validating: [])
+        #expect(throws: EvidenceFormatError.invalidField(record: "ConfiguredCounter", field: "configuration parameters")) {
+            try model.configured(with: empty).exported()
+        }
+    }
+
+    @Test("An explicit field name displaces only a setting without its own formal name")
+    func refusesTwoExplicitNames() throws {
+        let model = try checkedModel(source: """
+            @TLAModel struct ExplicitNames {
+                @TLAName("limit") let bound: Int
+                @TLAName("limit") private(set) var count = 0
+            }
+            """, declaration: "ExplicitNames")
+        #expect(throws: ExportDefect.self) { try model.exported() }
     }
 
     @Test("formal parameter names cannot capture state, library or generated declarations")
@@ -94,7 +114,7 @@ struct ParameterResolutionTests {
             ("Init", true), ("Next", true), ("Spec", true),
             ("WF_count", true), ("SF_count", true), ("_1", true),
             ("IF", true), ("LET", true), ("CONSTANTS", true),
-            ("TRUE", true), ("FALSE", true), ("BOOLEAN", true), ("STRING", true),
+            ("TRUE", true), ("FALSE", true), ("BOOLEAN", true), ("STRING", true)
         ] {
             let reference = ParameterReference(name: name)
             var spec = TLASpec(name: "ParameterNames", variables: [.init(name: "limit", initial: .int(0))],
@@ -111,10 +131,19 @@ struct ParameterResolutionTests {
                                "TRUE": "TRUE_1", "FALSE": "FALSE_1", "BOOLEAN": "BOOLEAN_1", "STRING": "STRING_1"][name] {
                 #expect(formalName == expected)
             }
-            let module = try program.renderModule()
-            #expect(module.renderedModuleSource.contains("VARIABLES limit"))
-            #expect(module.renderedModuleSource.contains("CONSTANTS \(formalName)\n"))
-            if needsAlias { #expect(!module.renderedModuleSource.contains("CONSTANTS \(name)\n")) }
+            // Swift cannot declare a property twice. An explicit field spelling
+            // creates the same formal collision with the implicit setting name.
+            let module = try checkedModel(source: """
+                @TLAModel struct ParameterNames {
+                    @In(1...3) let \(name): Int
+                    @TLAName("limit") private(set) var value = 0
+                    @Action mutating func advance() { value = \(name) }
+                }
+                """, declaration: "ParameterNames").exported()
+            #expect(module.tla.contains("VARIABLE limit\n"))
+            #expect(module.tla.contains("CONSTANT \(formalName)\n"))
+            #expect(module.tla.contains("advance == limit' = \(formalName)"))
+            if needsAlias { #expect(!module.tla.contains("CONSTANT \(name)\n")) }
             // The generated configuration of the model's authored struct: its input is the parameter, its state `limit`.
             var surface = GeneratedSurface(typeName: "ParameterNames")
             surface.authoredStruct = GeneratedSurface.AuthoredStruct(actions: ["advance": .init(labels: [])])

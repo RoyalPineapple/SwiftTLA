@@ -7,10 +7,10 @@ extension Names {
     /// Keep the native machine's formal names in the exported variables,
     /// parameters and checks. Action names can keep Next and Spec, since the
     /// generated operators are allocated after the authored names.
-    static func declarations(_ names: [Name], role: Role) throws(ExportDefect) -> [TLAName] {
+    static func declarations(_ names: [Name], role: Role, reserving explicit: Set<String> = []) throws(ExportDefect) -> [TLAName] {
         let standard = DeclarationNames.integers.union(DeclarationNames.sequences)
             .union(DeclarationNames.finiteSets).union(DeclarationNames.tlaPredefinedIdentifierNames)
-        var reserved = standard
+        var reserved = standard.union(explicit)
         if role != .action {
             reserved.formUnion(["Init", "Next", "Spec"])
             if role != .field { reserved.insert("vars") }
