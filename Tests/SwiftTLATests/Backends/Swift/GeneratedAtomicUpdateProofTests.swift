@@ -91,7 +91,9 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(turn.bundle.tla == explicit.bundle.tla)
         let before = try turn.before("choose")
         let prefix = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(before) == ") })
-        #expect(prefix.contains("<<\(ConfiguredInt64.literal(7)), TRUE>>"))
+        let names = try #require(prefix.firstMatch(of: #/LET (\w+) == .* IN LET (\w+) == TRUE IN /#))
+        #expect(names.1 != names.2)
+        #expect(prefix == "\(before) == LET \(names.1) == \(ConfiguredInt64.literal(7)) IN LET \(names.2) == TRUE IN <<\(names.1), \(names.2)>>")
         #expect(turn.bundle.tla.contains("integerOverflow.addition"))
 
         _ = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").nativeMembers()

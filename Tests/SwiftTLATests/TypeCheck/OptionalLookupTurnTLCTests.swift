@@ -10,7 +10,9 @@ extension PrimitiveChoiceProcessBindingTests {
         #expect(try turn.safety("choose") != "TRUE")
         #expect(try turn.before("choose") != turn.failure("choose"))
         #expect(turn.bundle.tla.contains("<<\"missingKey\", <<key>>>>"))
-        #expect(turn.bundle.cfg.contains("CONSTANT None = None"))
+        // The binding selects the next step immediately. No later step reads it.
+        #expect(turn.bundle.tla.contains("VARIABLES key, flags, choices, total, position\\n"))
+        #expect(!turn.bundle.cfg.contains("CONSTANT None = None"))
     }
 
     @Test("Configured TLC checks each labeled optional continuation and a reached lookup with no successor",
@@ -38,15 +40,8 @@ extension PrimitiveChoiceProcessBindingTests {
             ("choose", 2, 8), ("finish", 2, 8), ("finished", 2, 8)
         ]
         func predicate(_ frame: Frame, key: Int, prime: String = "") -> String {
-            let left: String
-            switch (frame.position, frame.choices) {
-            case ("choose", 0), ("finish", _), ("finished", _): left = "None"
-            case ("takeLeft", _): left = "TRUE"
-            case ("choose", 1) where key == 1: left = "TRUE"
-            default: left = "FALSE"
-            }
             return "(key\(prime) = \(key) /\\ position\(prime) = \(String(reflecting: frame.position)) "
-                + "/\\ choices\(prime) = \(frame.choices) /\\ total\(prime) = \(frame.total) /\\ left\(prime) = \(left))"
+                + "/\\ choices\(prime) = \(frame.choices) /\\ total\(prime) = \(frame.total))"
         }
         let traces = [(1, keyOne), (2, keyTwo)]
         let failedStart = predicate(("choose", 0, 0), key: 3)

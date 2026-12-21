@@ -276,9 +276,11 @@ extension SequenceFoldExportTests {
             let safe = try turn.definition(turn.safety(action))
             #expect(safe.contains("\(fold)_defined(values, 3)"))
             let failure = try turn.definition(turn.failure(action))
-            #expect(failure.contains("\(fold)_failure(values, 3)"))
-            let recursive = try turn.definition(fold + "_failure")
-            #expect(recursive.contains("\(fold)_failure(SubSeq(items, 2, Len(items)), seed)"))
+            let call = try #require(failure.wholeMatch(of: #/(\w+)\(values, 3\)/#))
+            let report = String(call.1)
+            #expect(report.hasPrefix(fold + "_failure"))
+            let recursive = try turn.definition(report)
+            #expect(recursive.contains("\(report)(SubSeq(items, 2, Len(items)), seed)"))
             #expect(recursive.contains("divisionByZero"))
         }
     }
@@ -338,12 +340,19 @@ extension SequenceFoldExportTests {
             switch failure.provenance {
             case .compiled(_, _, let edges), .external(let edges): dependencies = edges
             }
+            // The reached error violates each generated safety invariant. Inspect the
+            // exact error and both disabled steps before running the normal rejection.
+            let settings = failure.cfg.split(separator: "\n").filter { !$0.hasPrefix("INVARIANT ") }
             let (outcome, diagnostic) = try pinnedTLCRun(
                 modules: failure.imports.map { ($0.name, $0.tla) } + [(failure.root.name, probe)],
-                root: failure.root.name, cfg: failure.cfg + "\nINVARIANT FoldFailure\n",
+                root: failure.root.name, cfg: settings.joined(separator: "\n") + "\nINVARIANT FoldFailure\n",
                 id: "checked-fold-failure-\(input.count)", dependencies: dependencies)
             #expect(outcome == .completed, "\(diagnostic)")
             #expect(diagnostic.contains("1 distinct states found"), "\(diagnostic)")
+            let rejected = try pinnedTLCRun(modules: failure.files.map { ($0.name, $0.tla) },
+                root: failure.root.name, cfg: failure.cfg, id: "checked-fold-rejected-\(input.count)", dependencies: dependencies)
+            #expect(rejected.0 == .safetyViolation, "\(rejected.1)")
+            #expect(rejected.1.contains("Invariant direct_defined is violated"), "\(rejected.1)")
         }
     }
 }

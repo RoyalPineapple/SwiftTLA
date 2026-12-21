@@ -100,9 +100,9 @@ extension ValidationOperationTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let module = try #require(result.models.first).exportedForComparison()
         let names = try #require(module.checks.assertionChecks.values.first)
-        #expect(names.map(\.text) == ["update_assertion0", "update_assertion1"])
-        #expect(module.tla.contains("update_assertion0 == value < 5 => value >= 0"))
-        let second = try #require(module.tla.split(whereSeparator: \.isNewline).first { $0.hasPrefix("update_assertion1 ==") })
+        try #require(names.count == 2 && names[0] != names[1])
+        #expect(module.tla.contains("\(names[0].text) == value < 5 => value >= 0"))
+        let second = try #require(module.tla.split(whereSeparator: \.isNewline).first { $0.hasPrefix("\(names[1].text) ==") })
         #expect(second.contains("value < 5") && second.contains("value >= 0") && second.contains("value + 1 /= 3"))
         #expect(names.allSatisfy(module.checks.invariants.contains))
     }
