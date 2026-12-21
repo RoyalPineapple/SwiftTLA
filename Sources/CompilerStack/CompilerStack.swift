@@ -12,6 +12,11 @@ import Synchronization
 /// SwiftSyntax and checked expressions are both recursive. A Swift Testing
 /// worker on Darwin can have only 512 KB even for a normal debug build.
 package enum CompilerStack {
+    /// SwiftParser defaults to a shallower limit in Debug. Use the same
+    /// source limit and stack budget for the plugin and the native compiler.
+    package static let maximumNestingLevel = 256
+    package static let parserStack = 12 << 20
+
     package static func run<Value: Sendable>(
         required: Int = 4 << 20, _ body: @escaping @Sendable () -> Value
     ) -> Value {

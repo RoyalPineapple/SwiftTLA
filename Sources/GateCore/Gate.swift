@@ -33,6 +33,13 @@ public enum Gate {
         }
     }
 
+    static func parse(_ source: String) -> SourceFileSyntax {
+        CompilerStack.run(required: CompilerStack.parserStack) {
+            var parser = Parser(source, maximumNestingLevel: CompilerStack.maximumNestingLevel)
+            return SourceFileSyntax.parse(from: &parser)
+        }
+    }
+
     private static func read(
         sources: [(file: String, source: String)], values: [String: String],
         copies: [String: Int], libraries: [String: [(file: String, source: String)]]
@@ -57,7 +64,7 @@ public enum Gate {
             var types: [DeclSyntax] = []
             var valid = true
             for (file, source) in inputs {
-                let parsed = Parser.parse(source: source)
+                let parsed = parse(source)
                 let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
                 macros.registerPlugins(in: tree, module: module)
                 locations[file] = SourceLocationConverter(fileName: file, tree: tree)
@@ -87,7 +94,7 @@ public enum Gate {
         }
         var imported: [String: [String]] = [:]
         for (file, source) in sources {
-            let parsed = Parser.parse(source: source)
+            let parsed = parse(source)
             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
             let tree = folded.as(SourceFileSyntax.self) ?? parsed
             let converter = SourceLocationConverter(fileName: file, tree: tree)
@@ -226,7 +233,7 @@ struct Refusal: Error {
 extension Gate {
     /// Identify a replaced source file without resolving its sibling declarations.
     package static func declares(_ name: String, in source: String) -> Bool {
-        Parser.parse(source: source).statements.contains { item in
+        parse(source).statements.contains { item in
             item.item.as(StructDeclSyntax.self)?.name.text == name
         }
     }
@@ -241,7 +248,7 @@ extension Gate {
                 if let child = member.decl.as(StructDeclSyntax.self) { collect(child) }
             }
         }
-        for item in Parser.parse(source: source).statements {
+        for item in parse(source).statements {
             if let declaration = item.item.as(StructDeclSyntax.self) { collect(declaration) }
         }
         return names
