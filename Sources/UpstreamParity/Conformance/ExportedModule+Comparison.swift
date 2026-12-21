@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 import SwiftTLAExport
 
@@ -28,16 +29,25 @@ extension ExportedModule {
             symmetry: symmetry, view: view, profile: profile, search: .firstViolation)
         try visit(self)
         let root = identifiers.module.text
+        let files = modules.values.sorted { $0.name < $1.name }
         let provenance: TLAModuleBundle.Provenance
         if let identity {
             let ownership = [TLAModuleBundle.OwnershipEntry(moduleName: root, owningRoot: root, structuralPath: [])]
                 + edges.map { .init(moduleName: $0.importedModule, owningRoot: root, structuralPath: $0.structuralPath) }
-            provenance = .compiled(identity: identity, ownership: ownership, dependencies: edges)
+            // The native machine owns the selection. A linked bundle also depends on
+            // the mappings written into the root and every transitive target module.
+            var linked = identity
+            if !files.isEmpty {
+                let targets = files.map { $0.name + ":" + SHA256.hex(Data($0.tla.utf8)) }
+                let inputs = [identity.value, root + ":" + SHA256.hex(Data(tla.utf8))] + targets
+                linked = CompilationIdentity(value: SHA256.hex(Data(inputs.joined(separator: "\n").utf8)))
+            }
+            provenance = .compiled(identity: linked, ownership: ownership, dependencies: edges)
         } else {
             provenance = .external(dependencies: edges)
         }
         let bundle = TLAModuleBundle(root: .init(name: root, tla: tla, cfg: configuration),
-            imports: modules.values.sorted { $0.name < $1.name }, provenance: provenance)
+            imports: files, provenance: provenance)
         try bundle.validateDeclaredClosure()
         return bundle
     }
