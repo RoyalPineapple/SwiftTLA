@@ -17,7 +17,10 @@ package enum TLCTraceError: Error, Equatable, Sendable {
 package struct TLCTraceParser: Sendable {
     private let decodesConfiguredInt64: Bool
 
-    package init(decodesConfiguredInt64: Bool = false) {
+    private let position: PositionProjection?
+
+    package init(decodesConfiguredInt64: Bool = false, position: PositionProjection? = nil) {
+        self.position = position
         self.decodesConfiguredInt64 = decodesConfiguredInt64
     }
 
@@ -185,7 +188,7 @@ package struct TLCTraceParser: Sendable {
               Self.jsonInteger(pair[0]) == index + 1,
               let bindings = pair[1] as? [String: Any], Set(bindings.keys) == Set(variables)
         else { throw TLCTraceError.invalidState(index) }
-        return bindings
+        return try position?.traceBindings(bindings, at: index) ?? bindings
     }
 
     private func parseAction(

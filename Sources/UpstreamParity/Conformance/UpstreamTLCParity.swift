@@ -494,7 +494,7 @@ package enum UpstreamTLCParity {
                 generated: reusedInput ?? generatedGraphOutput.appendingPathComponent("graph-events.bin.gz"),
                 reference: referenceGraphOutput.appendingPathComponent("graph-events.bin.gz"),
                 actions: rendered.actions, in: directory, maximumGeneratedStates: maximumStates,
-                spoolExecutable: spoolExecutable, prepared: prepared)
+                spoolExecutable: spoolExecutable, prepared: prepared, position: rendered.positionProjection)
         }
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: id,

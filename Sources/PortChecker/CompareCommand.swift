@@ -25,10 +25,10 @@ func runCompare(arguments: [String]) -> Never {
            arguments[1] == "--kind", arguments[3] == "--case",
            arguments[5] == "--input", arguments[7] == "--output",
            ["native", "upstream", "reference"].contains(arguments[2].replacingOccurrences(of: "-unnamed", with: "")) {
-            let actions = try spoolActions(caseID: arguments[4], kind: arguments[2].replacingOccurrences(of: "-unnamed", with: ""))
+            let rendered = try spoolSpecification(caseID: arguments[4], kind: arguments[2].replacingOccurrences(of: "-unnamed", with: ""))
             try ValidationEvidenceComparison.writeTLCSpool(
                 URL(fileURLWithPath: arguments[6]).standardizedFileURL,
-                caseID: arguments[4], actions: actions, kind: arguments[2],
+                caseID: arguments[4], actions: rendered.actions, kind: arguments[2], position: rendered.positionProjection,
                 in: URL(fileURLWithPath: arguments[8]).standardizedFileURL)
             exit(0)
         }
@@ -36,7 +36,7 @@ func runCompare(arguments: [String]) -> Never {
            arguments[1] == "--case", arguments[3] == "--input",
            arguments[5] == "--complete", arguments[7] == "--output",
            ["true", "false"].contains(arguments[6]) {
-            let actions = try spoolActions(caseID: arguments[2], kind: "native")
+            let actions = try spoolSpecification(caseID: arguments[2], kind: "native").actions
             try ValidationEvidenceComparison.writeNativeSpool(
                 URL(fileURLWithPath: arguments[4]).standardizedFileURL,
                 caseID: arguments[2], expectedComplete: arguments[6] == "true", actions: actions,
@@ -96,12 +96,12 @@ func runCompare(arguments: [String]) -> Never {
     }
 }
 
-private func spoolActions(caseID: String, kind: String) throws -> [RenderedAction] {
+private func spoolSpecification(caseID: String, kind: String) throws -> any GraphSpecification {
     if kind == "native" {
         guard let scenario = try modelValidationScenarios(caseID: caseID).first else {
             throw CompareCommandError.unknownScenario(caseID)
         }
-        return try renderCorpusValidation(scenario.scenario).actions
+        return try renderCorpusValidation(scenario.scenario)
     }
     let root = try RetainedFiles.projectRoot(
         URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
@@ -110,5 +110,5 @@ private func spoolActions(caseID: String, kind: String) throws -> [RenderedActio
     guard let declaration = manifest.cases.first(where: { $0.id == caseID }) else {
         throw CompareCommandError.unknownScenario(caseID)
     }
-    return try declaration.renderModel().actions
+    return try declaration.renderModel()
 }

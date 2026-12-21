@@ -14,7 +14,7 @@ public struct Model: Hashable, Sendable {
     package func bindingSettings(_ value: (Setting) throws -> Expr) throws -> Self {
         var result = self
         result.settings = try settings.map {
-            Setting(name: $0.name, type: $0.type, value: try value($0), span: $0.span)
+            Setting(name: $0.name, type: $0.type, value: try value($0), span: $0.span, domain: $0.domain)
         }
         try result.checkAgreement()
         return result

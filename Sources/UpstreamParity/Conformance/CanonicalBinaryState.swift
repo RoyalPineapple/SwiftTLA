@@ -330,6 +330,40 @@ enum CanonicalBinaryState {
         guard cursor.atEnd else { throw CodingError.malformed }
     }
 
+    /// Re-key a validated TLC state after checking exactly one exported
+    /// position. Other fields, including any string equal to a label, stay byte-identical.
+    static func mappingPosition(_ data: Data, _ position: PositionProjection) throws -> Data {
+        var cursor = Cursor(data: data)
+        guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
+        let count = try cursor.count()
+        var fields: [(String, Data)] = []
+        var found = false
+        for _ in 0..<count {
+            let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
+            if name == position.exported {
+                guard !found else { throw CodingError.malformed }
+                found = true
+                let value = try cursor.position(position)
+                if let native = position.native { fields.append((native, value)) }
+            } else {
+                guard name != position.native else { throw CodingError.malformed }
+                fields.append((name, try cursor.encodedValue()))
+            }
+        }
+        guard found, cursor.atEnd else { throw CodingError.malformed }
+        return try state(fields)
+    }
+
+    private static func state(_ fields: [(String, Data)]) throws -> Data {
+        var result = fullVersion
+        try appendCount(fields.count, to: &result)
+        for (name, value) in fields.sorted(by: { $0.0.utf8.lexicographicallyPrecedes($1.0.utf8) }) {
+            try appendString(name, to: &result)
+            result.append(value)
+        }
+        return result
+    }
+
     /// Re-key the upstream graph without dropping any participant, field, or value.
     static func wrappingIndexedField(in data: Data, layout: PortCatalog.IndexedRecord) throws -> Data {
         var cursor = Cursor(data: data)
@@ -366,13 +400,7 @@ enum CanonicalBinaryState {
             }
         }
         guard found, cursor.atEnd else { throw CodingError.malformed }
-        var result = fullVersion
-        try appendCount(count, to: &result)
-        for (name, value) in fields.sorted(by: { $0.0.utf8.lexicographicallyPrecedes($1.0.utf8) }) {
-            try appendString(name, to: &result)
-            result.append(value)
-        }
-        return result
+        return try state(fields)
     }
 
     /// Compare complete reference states in the port's representation. Every tuple slot becomes
@@ -440,6 +468,44 @@ enum CanonicalBinaryState {
             let start = offset
             try value()
             return data[start..<offset]
+        }
+
+        private mutating func label(_ projection: PositionProjection, to output: inout Data) throws {
+            guard try byte() == 3 else { throw CodingError.malformed }
+            let name = String(decoding: try stringBytes(), as: UTF8.self)
+            output.append(3)
+            try CanonicalBinaryState.appendString(projection.position(name), to: &output)
+        }
+
+        mutating func position(_ projection: PositionProjection) throws -> Data {
+            var result = Data()
+            if !projection.family {
+                try label(projection, to: &result)
+                return result
+            }
+            // A function is encoded as a tuple for keys 1...n, a record for
+            // string keys or a key-value list otherwise. Preserve all keys.
+            let tag = try byte()
+            guard (6...8).contains(tag) else { throw CodingError.malformed }
+            let length = try count()
+            let end = offset + length
+            let members = try count()
+            var payload = Data()
+            try CanonicalBinaryState.appendCount(members, to: &payload)
+            for _ in 0..<members {
+                if tag == 7 {
+                    let key = try stringBytes()
+                    try CanonicalBinaryState.appendCount(key.count, to: &payload)
+                    payload.append(key)
+                }
+                if tag == 8 { payload.append(try encodedValue()) }
+                try label(projection, to: &payload)
+            }
+            guard offset == end else { throw CodingError.malformed }
+            result.append(tag)
+            try CanonicalBinaryState.appendCount(payload.count, to: &result)
+            result.append(payload)
+            return result
         }
 
         mutating func mapTuple(containers: ArraySlice<PortCatalog.TupleRecord.Container>,

@@ -3,7 +3,19 @@ import Foundation
 import SwiftTLA
 import SwiftTLACompiler
 
-private let actionFixtures: [PortModel] = [
+private let checkedFixtures: [PortModel] = [
+    .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
+    .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.scenarios() }),
+    .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
+          scenarios: { try WeaklyFairConfiguredProcessMachine.scenarios() }),
+    .init(id: "strongly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
+          scenarios: { try StronglyFairConfiguredProcessMachine.scenarios() }),
+    .init(id: "constant-state-claims", file: "ValidationModels/ConstantStateClaims.swift", scenarios: { ConstantStateClaims.scenarios() }),
+    .init(id: "labelled-property-claims", file: "ValidationModels/LabelledPropertyClaims.swift", scenarios: { LabelledPropertyClaims.scenarios() }),
+    .init(id: "parameterized-atomic-steps", file: "ValidationModels/ParameterizedAtomicSteps.swift",
+          scenarios: { try ParameterizedAtomicSteps.scenarios() }),
+    .init(id: "scoped-reachability-claims", file: "ValidationModels/ScopedReachabilityClaims.swift",
+          scenarios: { try ScopedReachabilityClaims.scenarios() }),
     .init(id: "independent-atomic-steps", file: "ValidationModels/IndependentAtomicSteps.swift", scenarios: { IndependentAtomicSteps.scenarios() }),
     .init(id: "configured-dictionary-values", file: "ValidationModels/ConfiguredDictionaryValues.swift",
           scenarios: { try ConfiguredDictionaryValues.scenarios() }),
@@ -16,13 +28,7 @@ private let actionFixtures: [PortModel] = [
     .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
 ]
 
-private let fixtureModelRegistrations: [PortModel] = actionFixtures + [
-    .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
-    .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.scenarios() }),
-    .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
-          scenarios: { try WeaklyFairConfiguredProcessMachine.scenarios() }),
-    .init(id: "strongly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
-          scenarios: { try StronglyFairConfiguredProcessMachine.scenarios() }),
+private let fixtureModelRegistrations: [PortModel] = checkedFixtures + [
     .init(id: "recurring-population", file: "ValidationModels/RecurringPopulation.swift", scenarios: { try RecurringPopulation.scenarios() }),
     .init(id: "scoped-temporal-claims", file: "ValidationModels/ScopedTemporalClaims.swift",
           scenarios: { try ScopedTemporalClaims.scenarios() }),
@@ -33,12 +39,6 @@ private let fixtureModelRegistrations: [PortModel] = actionFixtures + [
     .init(id: "mixed-step-composition", file: "ValidationModels/MixedStepComposition.swift", scenarios: { MixedStepComposition.scenarios() }),
     .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
     .init(id: "recursive-step", file: "ValidationModels/RecursiveStep.swift", scenarios: { RecursiveStep.scenarios() }),
-    .init(id: "parameterized-atomic-steps", file: "ValidationModels/ParameterizedAtomicSteps.swift",
-          scenarios: { try ParameterizedAtomicSteps.scenarios() }),
-    .init(id: "scoped-reachability-claims", file: "ValidationModels/ScopedReachabilityClaims.swift",
-          scenarios: { try ScopedReachabilityClaims.scenarios() }),
-    .init(id: "constant-state-claims", file: "ValidationModels/ConstantStateClaims.swift", scenarios: { ConstantStateClaims.scenarios() }),
-    .init(id: "labelled-property-claims", file: "ValidationModels/LabelledPropertyClaims.swift", scenarios: { LabelledPropertyClaims.scenarios() }),
     .init(id: "refinement-counter", file: "ValidationModels/RefinementScenarioCounter.swift",
           scenarios: { try RefinementScenarioCounter.scenarios() }),
     .init(id: "parameterized-refinement-counter", file: "ValidationModels/ParameterizedRefinementCounter.swift",
@@ -137,9 +137,9 @@ package struct CorpusRenderBatch {
         let compiled = authored.model
         // The comparison fixtures exercise the complete path from source to TLC.
         // Both readers see the same bytes. Failure in either reader stops the run.
-        if (actionFixtures + comparisonFixtures).contains(where: { $0.declaration == owner }) {
+        if (checkedFixtures + comparisonFixtures).contains(where: { $0.declaration == owner }) {
             return try CheckedGraphSpecification(source: authored.source, file: authored.file.path,
-                identity: compiled.validatedIdentity(for: scenario), scenario: scenario)
+                compiled: compiled, scenario: scenario)
         }
         var pending = compiled.refinementTargetNames
         var targets: [String: CompiledModel] = [:]

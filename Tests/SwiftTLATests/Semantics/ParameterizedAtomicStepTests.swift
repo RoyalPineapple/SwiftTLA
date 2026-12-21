@@ -75,7 +75,10 @@ struct ParameterizedAtomicStepTests {
             let compilation = try syntaxSpecification(ParameterizedAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/ParameterizedAtomicSteps.swift")
             let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             let builderSource = try program.renderModule().renderedModuleSource
-            let generatedSource = rendered.tlaBundle.tla
+            #expect(rendered.tlaBundle.cfg.contains("INVARIANT transfer_defined"))
+            #expect(rendered.tlaBundle.cfg.contains("INVARIANT select_defined"))
+            let generatedSource = try compiledFixture(ParameterizedAtomicSteps.self,
+                in: "../../Sources/UpstreamParity/ValidationModels/ParameterizedAtomicSteps.swift").render(validation: scenario).tlaBundle.tla
             let differences = zip(builderSource.split(separator: "\n"), generatedSource.split(separator: "\n"))
                 .filter { $0 != $1 }.map { "builder: \($0)\ngenerated: \($1)" }.joined(separator: "\n")
             #expect(builderSource == generatedSource, "\(differences)")
