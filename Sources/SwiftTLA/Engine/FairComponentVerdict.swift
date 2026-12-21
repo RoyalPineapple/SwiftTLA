@@ -307,6 +307,33 @@ package struct FairComponentVerdict {
         package var remaining: Set<Int> = []
         package var verdict: Verdict = .undecided
         package var pc: Location = .checkStrong
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FairComponentVerdict(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FairComponentVerdict(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(condition: Int = 0, failing: Int = 0, remaining: Set<Int> = [], verdict: Verdict = .undecided, pc: Location = .checkStrong) {
             self.condition = condition
@@ -517,6 +544,33 @@ package struct FairComponentVerdict {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1051,29 +1105,47 @@ package struct FairComponentVerdict {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`checkedConditionsHold`
+        }
         private static func _invariant0(in state: Snapshot, model _model: FairComponentVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`checkedConditionsHold`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`failingConditionKeepsInputOrder`
         }
         private static func _invariant1(in state: Snapshot, model _model: FairComponentVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`failingConditionKeepsInputOrder`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`verdictMatchesTheConditions`
         }
         private static func _invariant2(in state: Snapshot, model _model: FairComponentVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`verdictMatchesTheConditions`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`fairHasEveryConditionWitness`
         }
         private static func _invariant3(in state: Snapshot, model _model: FairComponentVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`fairHasEveryConditionWitness`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`unfairHasBlockingWeakCondition`
         }
         private static func _invariant4(in state: Snapshot, model _model: FairComponentVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`unfairHasBlockingWeakCondition`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`reductionShrinksTheComponent`
         }
         private static func _invariant5(in state: Snapshot, model _model: FairComponentVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`reductionShrinksTheComponent`
+            return Self._readInvariant5(_model)
         }
         public static var invariantProperties: [Property] {
             [.checkedConditionsHold, .failingConditionKeepsInputOrder, .verdictMatchesTheConditions, .fairHasEveryConditionWitness, .unfairHasBlockingWeakCondition, .reductionShrinksTheComponent]
@@ -1147,6 +1219,14 @@ package struct FairComponentVerdict {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1307,6 +1387,74 @@ package struct FairComponentVerdict {
                 return 3
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `checkedConditionsHold`: Self {
+            Self(.checkedConditionsHold, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `failingConditionKeepsInputOrder`: Self {
+            Self(.failingConditionKeepsInputOrder, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `verdictMatchesTheConditions`: Self {
+            Self(.verdictMatchesTheConditions, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `fairHasEveryConditionWitness`: Self {
+            Self(.fairHasEveryConditionWitness, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `unfairHasBlockingWeakCondition`: Self {
+            Self(.unfairHasBlockingWeakCondition, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `reductionShrinksTheComponent`: Self {
+            Self(.reductionShrinksTheComponent, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        return _all
     }
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], condition: Int, failing: Int, remaining: Set<Int>, verdict: Verdict, pc: Location) {

@@ -91,6 +91,7 @@ extension SwiftEmitter {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
             \(fields)\(storage.map { "\n" + $0.snapshot } ?? "")
+            \(queries.snapshot)
         }
         private var _execution: Snapshot
         """)
@@ -173,6 +174,8 @@ extension SwiftEmitter {
     mutating func machineMembers() throws -> [DeclSyntax] {
         try verifyAuthoredRecordFields()
         var declarations = try machineBody()
+        let invariantQueries = queries.machine
+        if !invariantQueries.isEmpty { declarations += try nativeDeclarations(invariantQueries) }
         declarations += actorMembers()
         if !program.layout.controlLocations.isEmpty {
             declarations += try nativeDeclarations("""
@@ -2061,8 +2064,19 @@ extension SwiftEmitter {
                 guard let propertyName = model.surface.authoredStruct?.invariants[layout.declaration.name] else {
                     throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
                 }
-                let value = authoredModelValue("_model.`\(propertyName)`", enabledActions: invariant.predicate.enabledActions,
-                    configurationArguments: arguments)
+                let getter = "_model.`\(propertyName)`"
+                let query = model.surface.authoredStruct?.queries[layout.declaration.name]
+                let value: String
+                if !model.surface.isOwnPart, let query, query.context != .machine {
+                    declarations += try fragments.declarations("""
+                    fileprivate static func _readInvariant\(ordinal)(_ _model: \(model.surface.typeName)) -> \(nativeBoolType) {
+                        return \(getter)
+                    }
+                    """)
+                    value = "Self._readInvariant\(ordinal)(_model)"
+                } else {
+                    value = authoredModelValue(getter, enabledActions: invariant.predicate.enabledActions, configurationArguments: arguments)
+                }
                 declarations += try fragments.declarations("""
                 private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
                     atLevel level: \(nativeIntType)\(configurationParameters)) throws -> \(nativeBoolType) {

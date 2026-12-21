@@ -190,6 +190,27 @@ package struct WitnessSelection {
         package var considered: Int = 0
         package var selected: Int = 0
         package var finished: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = WitnessSelection(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = WitnessSelection(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(considered: Int = 0, selected: Int = 0, finished: Bool = false) {
             self.considered = considered
@@ -361,6 +382,27 @@ package struct WitnessSelection {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -790,21 +832,33 @@ package struct WitnessSelection {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`lengthAndTieHonorWitnessOrder`
+        }
         private static func _invariant0(in state: Snapshot, model _model: WitnessSelection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`lengthAndTieHonorWitnessOrder`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`rankingHonorsWitnessOrder`
         }
         private static func _invariant1(in state: Snapshot, model _model: WitnessSelection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`rankingHonorsWitnessOrder`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`firstMinimumOfConsidered`
         }
         private static func _invariant2(in state: Snapshot, model _model: WitnessSelection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`firstMinimumOfConsidered`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedConsidersEveryKey`
         }
         private static func _invariant3(in state: Snapshot, model _model: WitnessSelection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedConsidersEveryKey`
+            return Self._readInvariant3(_model)
         }
         public static var invariantProperties: [Property] {
             [.lengthAndTieHonorWitnessOrder, .rankingHonorsWitnessOrder, .firstMinimumOfConsidered, .finishedConsidersEveryKey]
@@ -873,6 +927,14 @@ package struct WitnessSelection {
 
             return [:]
         }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
+        }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
@@ -939,6 +1001,58 @@ package struct WitnessSelection {
         private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `lengthAndTieHonorWitnessOrder`: Self {
+            Self(.lengthAndTieHonorWitnessOrder, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `rankingHonorsWitnessOrder`: Self {
+            Self(.rankingHonorsWitnessOrder, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `firstMinimumOfConsidered`: Self {
+            Self(.firstMinimumOfConsidered, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `finishedConsidersEveryKey`: Self {
+            Self(.finishedConsidersEveryKey, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(

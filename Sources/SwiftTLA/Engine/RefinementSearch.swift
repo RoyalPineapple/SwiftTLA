@@ -506,6 +506,66 @@ package struct RefinementSearch {
         package var rejectedEdge: Int = -1
         package var rejectedCondition: Int = -1
         package var behaviorAnswer: Int = 0
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = RefinementSearch(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = RefinementSearch(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant9(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant10(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant11(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant12(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant13(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant14(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant15(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant16(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .initials, verdict: Verdict = .pending, initial: Int = 0, source: Int = 0, edge: Int = 0, condition: Int = 0, approvedEdges: Int = 0, approvedConditions: Int = 0, approvedProbes: Int = 0, rejectedEdge: Int = -1, rejectedCondition: Int = -1, behaviorAnswer: Int = 0) {
             self.phase = phase
@@ -796,6 +856,66 @@ package struct RefinementSearch {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant9(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant10(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant11(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant12(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant13(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant14(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant15(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant16(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1447,73 +1567,124 @@ package struct RefinementSearch {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`concreteRefinementEvidenceIsDecisive`
+        }
         private static func _invariant0(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`concreteRefinementEvidenceIsDecisive`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorsInRange`
         }
         private static func _invariant1(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsInRange`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`previousInitialsAreAllowed`
         }
         private static func _invariant2(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`previousInitialsAreAllowed`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`initialsPrecedeTransitionChecks`
         }
         private static func _invariant3(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`initialsPrecedeTransitionChecks`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyPreviousEdgeWasApproved`
         }
         private static func _invariant4(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyPreviousEdgeWasApproved`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyNonstutterWasProbed`
         }
         private static func _invariant5(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyNonstutterWasProbed`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`failedObservationsAreDecisive`
         }
         private static func _invariant6(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`failedObservationsAreDecisive`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`onlyNonstutteringEdgesRequireProbe`
         }
         private static func _invariant7(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`onlyNonstutteringEdgesRequireProbe`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyPreviousConditionWasApproved`
         }
         private static func _invariant8(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyPreviousConditionWasApproved`
+            return Self._readInvariant8(_model)
+        }
+        fileprivate static func _readInvariant9(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`fairnessFollowsTransitionChecks`
         }
         private static func _invariant9(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`fairnessFollowsTransitionChecks`
+            return Self._readInvariant9(_model)
+        }
+        fileprivate static func _readInvariant10(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`doneHasVerdict`
         }
         private static func _invariant10(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`doneHasVerdict`
+            return Self._readInvariant10(_model)
+        }
+        fileprivate static func _readInvariant11(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`initialFailureIsFirstRejected`
         }
         private static func _invariant11(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`initialFailureIsFirstRejected`
+            return Self._readInvariant11(_model)
+        }
+        fileprivate static func _readInvariant12(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`satisfiedExhaustsEveryCheck`
         }
         private static func _invariant12(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`satisfiedExhaustsEveryCheck`
+            return Self._readInvariant12(_model)
+        }
+        fileprivate static func _readInvariant13(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`scopeLimitKeepsFirstOmission`
         }
         private static func _invariant13(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`scopeLimitKeepsFirstOmission`
+            return Self._readInvariant13(_model)
+        }
+        fileprivate static func _readInvariant14(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`scopeVerdictFollowsChecks`
         }
         private static func _invariant14(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`scopeVerdictFollowsChecks`
+            return Self._readInvariant14(_model)
+        }
+        fileprivate static func _readInvariant15(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`fairnessUnavailableHasPrecedence`
         }
         private static func _invariant15(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`fairnessUnavailableHasPrecedence`
+            return Self._readInvariant15(_model)
+        }
+        fileprivate static func _readInvariant16(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`fairBehaviorRequiresAllConditions`
         }
         private static func _invariant16(in state: Snapshot, model _model: RefinementSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`fairBehaviorRequiresAllConditions`
+            return Self._readInvariant16(_model)
         }
         public static var invariantProperties: [Property] {
             [.concreteRefinementEvidenceIsDecisive, .cursorsInRange, .previousInitialsAreAllowed, .initialsPrecedeTransitionChecks, .everyPreviousEdgeWasApproved, .everyNonstutterWasProbed, .failedObservationsAreDecisive, .onlyNonstutteringEdgesRequireProbe, .everyPreviousConditionWasApproved, .fairnessFollowsTransitionChecks, .doneHasVerdict, .initialFailureIsFirstRejected, .satisfiedExhaustsEveryCheck, .scopeLimitKeepsFirstOmission, .scopeVerdictFollowsChecks, .fairnessUnavailableHasPrecedence, .fairBehaviorRequiresAllConditions]
@@ -1620,6 +1791,14 @@ package struct RefinementSearch {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1908,6 +2087,162 @@ package struct RefinementSearch {
                 return 9
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `concreteRefinementEvidenceIsDecisive`: Self {
+            Self(.concreteRefinementEvidenceIsDecisive, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `cursorsInRange`: Self {
+            Self(.cursorsInRange, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `previousInitialsAreAllowed`: Self {
+            Self(.previousInitialsAreAllowed, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `initialsPrecedeTransitionChecks`: Self {
+            Self(.initialsPrecedeTransitionChecks, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `everyPreviousEdgeWasApproved`: Self {
+            Self(.everyPreviousEdgeWasApproved, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `everyNonstutterWasProbed`: Self {
+            Self(.everyNonstutterWasProbed, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `failedObservationsAreDecisive`: Self {
+            Self(.failedObservationsAreDecisive, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `onlyNonstutteringEdgesRequireProbe`: Self {
+            Self(.onlyNonstutteringEdgesRequireProbe, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `everyPreviousConditionWasApproved`: Self {
+            Self(.everyPreviousConditionWasApproved, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+        static var `fairnessFollowsTransitionChecks`: Self {
+            Self(.fairnessFollowsTransitionChecks, read: {
+                    Machine._readInvariant9($0)
+                })
+        }
+        static var `doneHasVerdict`: Self {
+            Self(.doneHasVerdict, read: {
+                    Machine._readInvariant10($0)
+                })
+        }
+        static var `initialFailureIsFirstRejected`: Self {
+            Self(.initialFailureIsFirstRejected, read: {
+                    Machine._readInvariant11($0)
+                })
+        }
+        static var `satisfiedExhaustsEveryCheck`: Self {
+            Self(.satisfiedExhaustsEveryCheck, read: {
+                    Machine._readInvariant12($0)
+                })
+        }
+        static var `scopeLimitKeepsFirstOmission`: Self {
+            Self(.scopeLimitKeepsFirstOmission, read: {
+                    Machine._readInvariant13($0)
+                })
+        }
+        static var `scopeVerdictFollowsChecks`: Self {
+            Self(.scopeVerdictFollowsChecks, read: {
+                    Machine._readInvariant14($0)
+                })
+        }
+        static var `fairnessUnavailableHasPrecedence`: Self {
+            Self(.fairnessUnavailableHasPrecedence, read: {
+                    Machine._readInvariant15($0)
+                })
+        }
+        static var `fairBehaviorRequiresAllConditions`: Self {
+            Self(.fairBehaviorRequiresAllConditions, read: {
+                    Machine._readInvariant16($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant9(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant10(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant11(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant12(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant13(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant14(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant15(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant16(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(

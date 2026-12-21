@@ -546,6 +546,42 @@ package struct TemporalPolicy {
         package var result: Status = .none
         package var behaviorRequest: BehaviorRequest = .absent
         package var finished: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalPolicy(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalPolicy(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(plan: Plan = .unavailable, failure: GraphFailure = .none, selection: Selection = .keep, shape: LassoShape = .none, nonviolating: Status = .none, result: Status = .none, behaviorRequest: BehaviorRequest = .absent, finished: Bool = false) {
             self.plan = plan
@@ -799,6 +835,42 @@ package struct TemporalPolicy {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1269,41 +1341,68 @@ package struct TemporalPolicy {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completionAndFairnessShapes`
+        }
         private static func _invariant0(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completionAndFairnessShapes`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`routeHonorsFormula`
         }
         private static func _invariant1(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`routeHonorsFormula`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`graphFailuresHaveFirstCause`
         }
         private static func _invariant2(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`graphFailuresHaveFirstCause`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`violativeChildStops`
         }
         private static func _invariant3(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`violativeChildStops`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`replacementPreservesChildPriority`
         }
         private static func _invariant4(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`replacementPreservesChildPriority`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`shapeMatchesFormula`
         }
         private static func _invariant5(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`shapeMatchesFormula`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`concreteWitnessIsDecisive`
         }
         private static func _invariant6(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`concreteWitnessIsDecisive`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`nonviolationNeedsFairBehavior`
         }
         private static func _invariant7(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`nonviolationNeedsFairBehavior`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`behaviorRequestHonorsRoots`
         }
         private static func _invariant8(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`behaviorRequestHonorsRoots`
+            return Self._readInvariant8(_model)
         }
         public static var invariantProperties: [Property] {
             [.completionAndFairnessShapes, .routeHonorsFormula, .graphFailuresHaveFirstCause, .violativeChildStops, .replacementPreservesChildPriority, .shapeMatchesFormula, .concreteWitnessIsDecisive, .nonviolationNeedsFairBehavior, .behaviorRequestHonorsRoots]
@@ -1382,6 +1481,14 @@ package struct TemporalPolicy {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1722,6 +1829,98 @@ package struct TemporalPolicy {
                 return 2
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `completionAndFairnessShapes`: Self {
+            Self(.completionAndFairnessShapes, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `routeHonorsFormula`: Self {
+            Self(.routeHonorsFormula, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `graphFailuresHaveFirstCause`: Self {
+            Self(.graphFailuresHaveFirstCause, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `violativeChildStops`: Self {
+            Self(.violativeChildStops, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `replacementPreservesChildPriority`: Self {
+            Self(.replacementPreservesChildPriority, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `shapeMatchesFormula`: Self {
+            Self(.shapeMatchesFormula, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `concreteWitnessIsDecisive`: Self {
+            Self(.concreteWitnessIsDecisive, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `nonviolationNeedsFairBehavior`: Self {
+            Self(.nonviolationNeedsFairBehavior, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `behaviorRequestHonorsRoots`: Self {
+            Self(.behaviorRequestHonorsRoots, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(

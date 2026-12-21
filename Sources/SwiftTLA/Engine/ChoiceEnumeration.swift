@@ -234,6 +234,27 @@ package struct ChoiceEnumeration {
         package var node: Int = 1
         package var ended: [Int]
         package var phase: Phase = .running
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ChoiceEnumeration(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ChoiceEnumeration(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(script: [Int] = [], taken: [Int] = [], sizes: [Int] = [], orderCount: Int = 0, orderNodes: [Int] = [], node: Int = 1, ended: [Int], phase: Phase = .running) {
             self.script = script
@@ -419,6 +440,27 @@ package struct ChoiceEnumeration {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -919,21 +961,33 @@ package struct ChoiceEnumeration {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`scriptNamesOfferedValues`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ChoiceEnumeration,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`scriptNamesOfferedValues`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cachedOrdersFollowTheScript`
         }
         private static func _invariant1(in state: Snapshot, model _model: ChoiceEnumeration,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cachedOrdersFollowTheScript`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`noCombinationRunsTwice`
         }
         private static func _invariant2(in state: Snapshot, model _model: ChoiceEnumeration,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`noCombinationRunsTwice`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyCombinationRuns`
         }
         private static func _invariant3(in state: Snapshot, model _model: ChoiceEnumeration,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyCombinationRuns`
+            return Self._readInvariant3(_model)
         }
         public static var invariantProperties: [Property] {
             [.scriptNamesOfferedValues, .cachedOrdersFollowTheScript, .noCombinationRunsTwice, .everyCombinationRuns]
@@ -1001,6 +1055,14 @@ package struct ChoiceEnumeration {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1091,6 +1153,58 @@ package struct ChoiceEnumeration {
                 return 1
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `scriptNamesOfferedValues`: Self {
+            Self(.scriptNamesOfferedValues, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `cachedOrdersFollowTheScript`: Self {
+            Self(.cachedOrdersFollowTheScript, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `noCombinationRunsTwice`: Self {
+            Self(.noCombinationRunsTwice, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `everyCombinationRuns`: Self {
+            Self(.everyCombinationRuns, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        return _all
     }
 
     init(offered: [Int], first: [Int], script: [Int], taken: [Int], sizes: [Int], orderCount: Int, orderNodes: [Int], node: Int, ended: [Int], phase: Phase) {

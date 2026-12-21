@@ -313,6 +313,30 @@ package struct InitializationCertificate {
         package var offendingEntry: Int = 0
         package var offender: Int = 0
         package var pc: Location = .admit
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = InitializationCertificate(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = InitializationCertificate(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(position: [Int], admitted: Int = 0, cursor: Int = 0, candidate: Int = 0, reason: Int = 0, offendingEntry: Int = 0, offender: Int = 0, pc: Location = .admit) {
             self.position = position
@@ -526,6 +550,30 @@ package struct InitializationCertificate {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1183,25 +1231,40 @@ package struct InitializationCertificate {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorsStayInRange`
+        }
         private static func _invariant0(in state: Snapshot, model _model: InitializationCertificate,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`positionsAreTheAdmittedEntries`
         }
         private static func _invariant1(in state: Snapshot, model _model: InitializationCertificate,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`positionsAreTheAdmittedEntries`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`eachAdmittedEntryReadsOnlyEarlierEntries`
         }
         private static func _invariant2(in state: Snapshot, model _model: InitializationCertificate,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`eachAdmittedEntryReadsOnlyEarlierEntries`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`certifiedEntriesFollowEarlierReadyOnes`
         }
         private static func _invariant3(in state: Snapshot, model _model: InitializationCertificate,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`certifiedEntriesFollowEarlierReadyOnes`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedRunCertifiesOrNamesOffender`
         }
         private static func _invariant4(in state: Snapshot, model _model: InitializationCertificate,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunCertifiesOrNamesOffender`
+            return Self._readInvariant4(_model)
         }
         public static var invariantProperties: [Property] {
             [.cursorsStayInRange, .positionsAreTheAdmittedEntries, .eachAdmittedEntryReadsOnlyEarlierEntries, .certifiedEntriesComeAfterEveryEarlierReadyVariable, .finishedRunCertifiesOrNamesTheFirstOffender]
@@ -1272,6 +1335,14 @@ package struct InitializationCertificate {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1407,6 +1478,66 @@ package struct InitializationCertificate {
                 return 5
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `positionsAreTheAdmittedEntries`: Self {
+            Self(.positionsAreTheAdmittedEntries, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `eachAdmittedEntryReadsOnlyEarlierEntries`: Self {
+            Self(.eachAdmittedEntryReadsOnlyEarlierEntries, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `certifiedEntriesFollowEarlierReadyOnes`: Self {
+            Self(.certifiedEntriesComeAfterEveryEarlierReadyVariable, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `finishedRunCertifiesOrNamesOffender`: Self {
+            Self(.finishedRunCertifiesOrNamesTheFirstOffender, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        return _all
     }
 
     init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool], position: [Int], admitted: Int, cursor: Int, candidate: Int, reason: Int, offendingEntry: Int, offender: Int, pc: Location) {

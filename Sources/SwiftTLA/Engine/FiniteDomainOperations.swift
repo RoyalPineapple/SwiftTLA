@@ -310,6 +310,33 @@ package struct FiniteDomainOperations {
         var rank: Int = 0
         var points: Set<[Int]> = []
         var picked: Set<Int> = []
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FiniteDomainOperations(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FiniteDomainOperations(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .start, rank: Int = 0, points: Set<[Int]> = [], picked: Set<Int> = []) {
             self.phase = phase
@@ -521,6 +548,33 @@ package struct FiniteDomainOperations {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1074,29 +1128,47 @@ package struct FiniteDomainOperations {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`enumerationHasNoDuplicates`
+        }
         private static func _invariant0(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`enumerationHasNoDuplicates`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyPointInDomain`
         }
         private static func _invariant1(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyPointInDomain`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`ranksAndPointsAgree`
         }
         private static func _invariant2(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`ranksAndPointsAgree`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completedEnumerationHasEveryPoint`
         }
         private static func _invariant3(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completedEnumerationHasEveryPoint`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`sampleContainsDistinctRanks`
         }
         private static func _invariant4(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`sampleContainsDistinctRanks`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`sampleHasRequestedCardinality`
         }
         private static func _invariant5(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`sampleHasRequestedCardinality`
+            return Self._readInvariant5(_model)
         }
         public static var invariantProperties: [Property] {
             [.enumerationHasNoDuplicates, .everyPointInDomain, .ranksAndPointsAgree, .completedEnumerationHasEveryPoint, .sampleContainsDistinctRanks, .sampleHasRequestedCardinality]
@@ -1170,6 +1242,14 @@ package struct FiniteDomainOperations {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1320,6 +1400,74 @@ package struct FiniteDomainOperations {
                 return 3
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `enumerationHasNoDuplicates`: Self {
+            Self(.enumerationHasNoDuplicates, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `everyPointInDomain`: Self {
+            Self(.everyPointInDomain, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `ranksAndPointsAgree`: Self {
+            Self(.ranksAndPointsAgree, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `completedEnumerationHasEveryPoint`: Self {
+            Self(.completedEnumerationHasEveryPoint, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `sampleContainsDistinctRanks`: Self {
+            Self(.sampleContainsDistinctRanks, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `sampleHasRequestedCardinality`: Self {
+            Self(.sampleHasRequestedCardinality, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(

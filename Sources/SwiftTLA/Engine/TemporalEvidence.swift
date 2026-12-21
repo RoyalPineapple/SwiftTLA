@@ -262,6 +262,30 @@ package struct TemporalEvidence {
         package var decision: Decision = .retainResult
         package var validIdentity: Bool = false
         package var finished: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalEvidence(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalEvidence(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(missing: MissingGoal = .unreachable, request: Request = .evaluate, decision: Decision = .retainResult, validIdentity: Bool = false, finished: Bool = false) {
             self.missing = missing
@@ -477,6 +501,30 @@ package struct TemporalEvidence {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -902,25 +950,40 @@ package struct TemporalEvidence {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`missingGoalRespectsSearchScope`
+        }
         private static func _invariant0(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`missingGoalRespectsSearchScope`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`traversalPrecludesGraphAnalysis`
         }
         private static func _invariant1(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`traversalPrecludesGraphAnalysis`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`shortestConcreteBoundaryIsRetained`
         }
         private static func _invariant2(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`shortestConcreteBoundaryIsRetained`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`omittedSnapshotsWithholdProof`
         }
         private static func _invariant3(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`omittedSnapshotsWithholdProof`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`requiredIdentityMustBePresent`
         }
         private static func _invariant4(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`requiredIdentityMustBePresent`
+            return Self._readInvariant4(_model)
         }
         public static var invariantProperties: [Property] {
             [.missingGoalRespectsSearchScope, .traversalPrecludesGraphAnalysis, .shortestConcreteBoundaryIsRetained, .omittedSnapshotsWithholdProof, .requiredIdentityMustBePresent]
@@ -987,6 +1050,14 @@ package struct TemporalEvidence {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1156,6 +1227,66 @@ package struct TemporalEvidence {
                 return 3
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `missingGoalRespectsSearchScope`: Self {
+            Self(.missingGoalRespectsSearchScope, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `traversalPrecludesGraphAnalysis`: Self {
+            Self(.traversalPrecludesGraphAnalysis, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `shortestConcreteBoundaryIsRetained`: Self {
+            Self(.shortestConcreteBoundaryIsRetained, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `omittedSnapshotsWithholdProof`: Self {
+            Self(.omittedSnapshotsWithholdProof, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `requiredIdentityMustBePresent`: Self {
+            Self(.requiredIdentityMustBePresent, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
