@@ -15,6 +15,11 @@ struct ComposedGraphComparisonTests {
         try compare(RoomyLinkedDoorbell.Machine.self, "RoomyLinkedDoorbell", in: "LinkedMemberFixtures.swift")
     }
 
+    @Test("Each linked copy owns the messages for its id")
+    func linkedCopies() throws {
+        try compare(LinkedHub.Machine.self, "LinkedHub", in: "LinkedHubFixtures.swift", copies: ["lights": 2])
+    }
+
     @Test("The Swift checker's hub of two lights, held in copies, is TLC's")
     func copies() throws {
         try compare(ExportHub.Machine.self, "ExportHub", in: "OwnedMemberExportFixtures.swift", copies: ["lights": 2])
@@ -81,11 +86,18 @@ struct Rendering {
             guard let field = model.fields.first(where: { $0.name.swift == swift }) else { throw Unmapped(description: swift) }
             let role = swift.hasPrefix("$") ? String(swift.dropFirst().prefix { $0 != "." }) : swift
             let text: String
-            if swift.hasSuffix(".inbox") {
-                guard case .tuple(let messages) = try take("_queue_self__send_" + role) else { throw Unmapped(description: swift) }
-                text = "<<" + (try messages.map { try inbox($0, role) }).joined(separator: ",") + ">>"
-            } else if swift.hasSuffix(".outbox") {
-                text = render(try take("_queue_" + role + "_outputs"))
+            if swift.hasSuffix(".inbox") || swift.hasSuffix(".outbox") {
+                let sent = swift.hasSuffix(".inbox")
+                let token = sent ? "_queue_self__send_" + role : "_queue_" + role + "_outputs"
+                func queue(_ value: TLAValue) throws -> String {
+                    guard case .tuple(let messages) = value else { throw Unmapped(description: swift) }
+                    return "<<" + (try messages.map { try sent ? inbox($0, role) : render($0) }).joined(separator: ",") + ">>"
+                }
+                let value = try take(token)
+                if case .function(let lists) = value {
+                    let entries = try lists.map { render($0.key) + ":>" + (try queue($0.value)) }.sorted()
+                    text = entries.isEmpty ? "<<>>" : "(" + entries.joined(separator: "@@") + ")"
+                } else { text = try queue(value) }
             } else if case .dictionary(.identifier, .record(let record)) = field.type {
                 // Copies: one function per property of the member, from each id held to that copy's value.
                 var copies: [String: [String]] = [:]
