@@ -100,7 +100,7 @@ extension ModelExpansion {
         of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, compiled: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let initializers = try modelInitializers(model, projectsState: !ownPart && compiled.projectsState,
+        let initializers = try modelInitializers(model, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
             positionType: !ownPart && compiled.carriesStorage ? syntax.refinementPositionType : nil,
             carriesStorage: compiled.carriesStorage)
         return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
