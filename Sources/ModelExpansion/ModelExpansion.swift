@@ -236,7 +236,7 @@ extension ModelExpansion {
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, in: ownContext) { model in
+                    includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
                     try SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, in: host)
                 }
@@ -307,7 +307,12 @@ extension ModelExpansion {
         } else {
             view = declaration
         }
-        let checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        let checked: Gate.DeclarationResult?
+        if ownPart, let model = declaration.as(StructDeclSyntax.self), let part = view.as(StructDeclSyntax.self) {
+            checked = try Gate.check(declaration: model).forOwnPart(part) ?? Gate.check(declaration: part)
+        } else {
+            checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        }
         let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, ownPart: ownPart, checked: checked)
         return try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart)
     }

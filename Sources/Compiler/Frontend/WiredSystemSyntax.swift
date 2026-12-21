@@ -142,7 +142,7 @@ package enum WiredSystemSyntax {
                                                       removed: Set<SyntaxIdentifier>) throws {
         guard !peers.isEmpty else { return }
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
-            let finder = LinkedReferenceFinder(peers: peers)
+            let finder = LinkedReferenceFinder(peers: peers, receivers: processReceivers(in: item.decl))
             // An `@Outputs(of: \Self.chime)` names its member in the attribute: only the method's body is own code.
             if let function = item.decl.as(FunctionDeclSyntax.self), isHandler(function) {
                 function.body.map { finder.walk($0) }
@@ -163,16 +163,26 @@ package enum WiredSystemSyntax {
     }
 
     /// Finds the first use of a peer's name as a value: `chime`, `self.chime`, but not `other.chime`.
+    private static func processReceivers(in declaration: DeclSyntax) -> Set<SyntaxIdentifier> {
+        guard let function = declaration.as(FunctionDeclSyntax.self), function.signature.effectSpecifiers?.asyncSpecifier != nil,
+              let body = function.body else { return [] }
+        return Set(Gate.linkedAwaits(in: body).compactMap { $0.receiver?.id })
+    }
+
     private final class LinkedReferenceFinder: SyntaxVisitor {
         let peers: Set<String>
         var found: DeclReferenceExprSyntax?
 
-        init(peers: Set<String>) {
+        private let receivers: Set<SyntaxIdentifier>
+
+        init(peers: Set<String>, receivers: Set<SyntaxIdentifier>) {
+            self.receivers = receivers
             self.peers = peers
             super.init(viewMode: .sourceAccurate)
         }
 
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+            if receivers.contains(node.baseName.id) { return .skipChildren }
             // `look` opens what a door shows: a claim's word.
             if found == nil, node.baseName.text == "look", node.parent?.is(FunctionCallExprSyntax.self) == true {
                 found = node
@@ -763,7 +773,7 @@ package enum WiredSystemSyntax {
         while growing {
             growing = false
             for item in code where !users.contains(item.decl.id) {
-                let use = MemberUse(handles: names)
+                let use = MemberUse(handles: names, receivers: processReceivers(in: item.decl))
                 use.walk(item)
                 guard let found = use.found else { continue }
                 guard let name = helperName(item.decl) else {
@@ -878,14 +888,17 @@ package enum WiredSystemSyntax {
         private let handles: Set<String>
         private(set) var found: (handle: String, site: Syntax)?
 
-        init(handles: Set<String>) {
+        private let receivers: Set<SyntaxIdentifier>
+
+        init(handles: Set<String>, receivers: Set<SyntaxIdentifier> = []) {
+            self.receivers = receivers
             self.handles = handles
             super.init(viewMode: .sourceAccurate)
         }
 
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
             let name = node.baseName.sourceIdentifierName
-            guard found == nil, handles.contains(name) else { return .visitChildren }
+            guard found == nil, handles.contains(name), !receivers.contains(node.baseName.id) else { return .visitChildren }
             if let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id,
                access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind != .keyword(.self) {
                 return .visitChildren

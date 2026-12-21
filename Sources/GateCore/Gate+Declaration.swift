@@ -23,6 +23,16 @@ extension Gate {
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
         package let unresolved: [SwiftDiagnostics.Diagnostic]
+
+        /// The own view omits member declarations and system claims. Preserve the
+        /// process resolved against the complete host, but use the view's own
+        /// declaration ordinals and storage layout.
+        package func forOwnPart(_ view: StructDeclSyntax) throws(HeaderError) -> Self? {
+            guard header?.process != nil else { return nil }
+            return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], process: process, awaited: awaited,
+                stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
+                diagnostics: diagnostics, unresolved: unresolved)
+        }
     }
 
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
