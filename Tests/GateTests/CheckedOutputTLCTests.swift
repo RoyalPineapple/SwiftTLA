@@ -158,66 +158,80 @@ struct CheckedOutputTLCTests {
 }
 
 extension CheckedOutputTLCTests {
-    /// The member reader supplies these checked bindings and handler body.
-    func routedBatch(linked: Bool) throws -> Model {
-        let span = SourceSpan(file: "Batches.swift", utf8: 0..<1)
-        let batch = ModelType.Record(name: "Batch", fields: [.init(name: "items", type: .array(.int))])
-        let family = ModelType.Enumeration(name: "Shipment", cases: [
-            .init(name: "sent", text: "sent", fields: [.init(name: "batch", type: .record(batch))]),
-            .init(name: "stop", text: "stop")
-        ], effects: true)
-        let done = FieldID(0), received = FieldID(1), pending = FieldID(2)
-        let output = Expr.local(LocalID(0), .enumeration(family), at: span)
-        let payload = try Expr.caseField(output, 0, 0, at: span)
-        let handler = OutputRoute.Handler(parameter: LocalID(0), body: [
-            .branch(try .isCase(output, 0, at: span), then: [
-                .assign(received, try .recordField(payload, 0, at: span), span)
-            ], else: [], span)
-        ])
-        var fields: [Model.Field] = [
-            .init(name: Name("done"), type: .bool, start: .value(.bool(false, at: span)), span: span),
-            .init(name: Name("received"), type: .array(.int), start: .value(try .arrayLiteral([], of: .int, at: span)), span: span)
-        ]
-        let route: OutputRoute
-        var actions: [Model.Action] = []
-        if linked {
-            let queue = try OutputRoute.Queue(field: pending, capacity: 1, family: family)
-            let empty = try Expr.arrayLiteral([], of: .enumeration(family), at: span)
-            fields.append(.init(name: Name("pending"), type: empty.type, start: .value(empty), span: span))
-            route = .linked(queue)
-            actions.append(.init(name: Name("deliver"), parameters: [], fairness: .none,
-                body: try queue.deliver(to: handler, at: span), span: span))
-        } else {
-            route = .owned(handler)
-        }
-        let one = Expr.int(1, at: span), two = Expr.int(2, at: span)
-        let items = try Expr.conditional(.parameter(ParameterID(0), .bool, at: span),
-            .arrayLiteral([two, one], of: .int, at: span), .arrayLiteral([one, two], of: .int, at: span), at: span)
-        let message = try Expr.enumCase(family, 0, values: [.record(batch, [items], at: span)], at: span)
-        let body: [Stmt] = [
-            .when(try .apply(.not, [.field(done, .bool, at: span)], at: span), span),
-            .assign(done, .bool(true, at: span), span)
-        ] + (try route.emit(message, at: span))
-        actions.append(.init(name: Name("send"), parameters: [
-            .init(name: Name("reverse"), type: .bool, domain: .wholeType, span: span)
-        ], fairness: .none, body: body, span: span))
-        return try Model(name: Name(linked ? "LinkedBatch" : "OwnedBatch"), span: span, constants: [], fields: fields,
-            locals: [.init(name: Name("output"), type: output.type, span: span)], actions: actions, claims: [])
+    func routedBatches() throws -> (owned: Model, linked: Model) {
+        let source = """
+            @Outputs enum Shipment: Sendable { case sent(batch: BatchSender.Batch), stop }
+            @TLAModel(outputs: Shipment.self)
+            struct BatchSender {
+                struct Batch: Hashable, Sendable { let items: [Int] }
+                private(set) var done = false
+                @Action mutating func send(reverse: Bool) throws {
+                    try #when(!done)
+                    let items = reverse ? [2, 1] : [1, 2]
+                    let batch = Batch(items: items)
+                    done = true
+                    outputs.sent(batch: batch)
+                }
+            }
+            @TLAModel struct OwnedBatch {
+                @Owned private(set) var sender = BatchSender()
+                private(set) var received: [Int] = []
+                @Action mutating func send(reverse: Bool) throws {
+                    try sender.send(reverse: reverse)
+                }
+                @Outputs(of: \\Self.sender)
+                private mutating func senderSaid(_ output: Shipment) {
+                    switch output {
+                    case .sent(let batch): received = batch.items
+                    case .stop: break
+                    }
+                }
+            }
+            @TLAModel struct LinkedBatch {
+                @Linked var sender = BatchSender()
+                private(set) var received: [Int] = []
+                private(set) var requested = false
+                @Action mutating func send(reverse: Bool) throws {
+                    try #when(!requested)
+                    try $sender.send(.send(reverse: reverse))
+                    requested = true
+                }
+                @Outputs(of: \\Self.$sender)
+                private mutating func senderSaid(_ output: Shipment) {
+                    switch output {
+                    case .sent(let batch): received = batch.items
+                    case .stop: break
+                    }
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Batches.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return (try #require(result.models.first { $0.name.swift == "OwnedBatch" }),
+                try #require(result.models.first { $0.name.swift == "LinkedBatch" }))
     }
 
     @Test func ownedAndQueuedTransfers() throws {
-        let owned = "done=FALSE,received=<<>>"
-        let linked = "done=FALSE,pending=<<>>,received=<<>>"
-        var direct = Set([owned]), queued = Set([linked])
-        for pair in ["<<1,2>>", "<<2,1>>"] {
-            direct.insert("\(owned) -send-> done=TRUE,received=\(pair)")
-            let waiting = "done=TRUE,pending=<<[sent|->[batch|->[items|->\(pair)]]]>>,received=<<>>"
-            queued.insert("\(linked) -send-> \(waiting)")
-            queued.insert("\(waiting) -deliver-> done=TRUE,pending=<<>>,received=\(pair)")
+        let models = try routedBatches()
+        let owned = "received=<<>>,sender=[done|->FALSE]"
+        func linked(_ received: String, _ requested: String, _ done: String, _ inbox: String, _ outbox: String) -> String {
+            "received=\(received),requested=\(requested),sender=[done|->\(done)],sender_inbox=\(inbox),sender_outbox=\(outbox)"
         }
-        #expect(try graph(routedBatch(linked: false), count: 3) == direct)
-        let arrivals = try graph(routedBatch(linked: true), count: 5)
-        #expect(arrivals == queued)
+        let start = linked("<<>>", "FALSE", "FALSE", "<<>>", "<<>>")
+        var direct = Set([owned]), queued = Set([start])
+        // Both argument values produce distinct payloads, and the linked send,
+        // service transition and delivery occur in three separate steps.
+        for (reverse, pair) in [("FALSE", "<<1,2>>"), ("TRUE", "<<2,1>>")] {
+            direct.insert("\(owned) -send-> received=\(pair),sender=[done|->TRUE]")
+            let inbox = linked("<<>>", "TRUE", "FALSE", "<<[send|->[reverse|->\(reverse)]]>>", "<<>>")
+            let outbox = linked("<<>>", "TRUE", "TRUE", "<<>>", "<<[sent|->[batch|->[items|->\(pair)]]]>>")
+            let arrived = linked(pair, "TRUE", "TRUE", "<<>>", "<<>>")
+            queued.insert("\(start) -send-> \(inbox)")
+            queued.insert("\(inbox) -sender_receive-> \(outbox)")
+            queued.insert("\(outbox) -senderSaid-> \(arrived)")
+        }
+        #expect(try graph(models.owned, count: 3) == direct)
+        #expect(try graph(models.linked, count: 7) == queued)
     }
 }
 
