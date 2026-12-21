@@ -54,7 +54,6 @@ struct LinkedCalls {
     struct Invocation {
         var action: Int
         var service: String
-        let requestedRole: String
         let operation: String
         var arguments: [Expr]
         var path: [String] = []
@@ -66,16 +65,18 @@ struct LinkedCalls {
         var waiting: Storage
         var result: Storage
         let positions: ModelType.Enumeration
-        let continuation: Int?
+        var completed: [Stmt]
+        var otherwise: [Stmt]?
+        var absent: [Stmt]?
+        let conditional: Bool
         let span: SourceSpan
 
         var route: Route { .init(path: path, process: process, site: site, copy: copyType, family: family?.type) }
 
-        init(_ call: Model.Process.Plan.Call, process: Model.Process, site: Int, action: Int) {
+        init(_ call: Model.Process.Plan.Call, turn: Model.Process.Plan.Turn, process: Model.Process, site: Int, action: Int) {
             self.action = action
             service = call.role
-            requestedRole = call.role
-            operation = call.operation
+            operation = call.sourceOperation
             arguments = call.arguments
             self.process = process.name.swift
             self.site = site
@@ -84,11 +85,15 @@ struct LinkedCalls {
             waiting = Storage(field: call.waiting)
             result = Storage(field: call.result)
             positions = process.positions
-            continuation = call.continuation
+            completed = turn.completed
+            otherwise = turn.otherwise
+            absent = turn.absent
+            conditional = turn.conditional
             span = call.span
         }
 
-        func carried(by held: Held, action: Int, arguments: [Expr]) -> Self {
+        func carried(by held: Held, action: Int, arguments: [Expr],
+                     moving move: ([Stmt]) throws(Refusal) -> [Stmt]) throws(Refusal) -> Self {
             var call = self
             call.action = action
             call.path.insert(held.role, at: 0)
@@ -98,6 +103,9 @@ struct LinkedCalls {
             call.waiting = waiting.carried(by: held)
             call.result = result.carried(by: held)
             call.arguments = arguments
+            call.completed = try move(completed)
+            call.otherwise = try otherwise.map(move)
+            call.absent = try absent.map(move)
             return call
         }
 
@@ -130,14 +138,42 @@ struct LinkedCalls {
                 let waiting = waiting.location(in: scope, copy: copy, family: key)
                 let result = result.location(in: scope, copy: copy, family: key)
                 let expected = try Expr.enumCase(positions, site, at: span)
-                let next = try Expr.enumCase(positions, continuation ?? positions.cases.count - 1, at: span)
                 let stored = try result.read(at: span)
-                let payload = stored.type == value.type ? value : try Expr.apply(.optionalSome, [value], at: span)
+                let payload: Expr
+                if stored.type == value.type {
+                    payload = value
+                } else if stored.type == .array(value.type) {
+                    payload = try .arrayLiteral([value], of: value.type, at: span)
+                } else {
+                    payload = try .apply(.optionalSome, [value], at: span)
+                }
                 let waitingNow = try waiting.read(at: span)
                 let current = try position.read(at: span)
                 let atSite = try Expr.apply(.equal, [current, expected], at: span)
+                let parameters = [copy, key].compactMap { $0 }
+                let move = Move(field: { .field($0, scope.fields[$0.index].type, at: $1) },
+                    constant: { .constant($0, scope.constants[$0.index].type, at: $1) },
+                    parameter: { id, _ in parameters[id.index] }, local: { $0 }, helper: { $0 })
+                let yes = completed.map { $0.movingExpressions(move) }
+                let continuation: [Stmt]
+                if let otherwise {
+                    let no = otherwise.map { $0.movingExpressions(move) }
+                    if let absent {
+                        let nilResult = try Expr.apply(.optionalIsNil, [value], at: span)
+                        let unwrapped = try Expr.apply(.optionalUnwrap, [value], at: span)
+                        continuation = [.branch(nilResult, then: absent.map { $0.movingExpressions(move) },
+                            else: [.branch(unwrapped, then: yes, else: no, span)], span)]
+                    } else if conditional {
+                        let nilResult = try Expr.apply(.optionalIsNil, [value], at: span)
+                        continuation = [.branch(nilResult, then: no, else: yes, span)]
+                    } else {
+                        continuation = [.branch(value, then: yes, else: no, span)]
+                    }
+                } else {
+                    continuation = yes
+                }
                 let body: [Stmt] = [.assertion(waitingNow, span), .assertion(atSite, span), try result.write(payload, at: span),
-                    try waiting.write(.bool(false, at: span), at: span), try position.write(next, at: span)]
+                    try waiting.write(.bool(false, at: span), at: span)] + continuation
                 return [.branch(identity[1], then: [], else: body, span)]
             } catch { throw Refusal(message: "The linked return has an inconsistent continuation: \(error.description).", span: span) }
         }
@@ -146,4 +182,20 @@ struct LinkedCalls {
 
 extension Held {
     var role: String { name.hasPrefix("$") ? String(name.dropFirst()) : name }
+}
+
+private extension Stmt {
+    /// A delivery reads the family/copy identity from its message instead of
+    /// the send turn's parameters. All other references are already carried.
+    func movingExpressions(_ move: Move) -> Self {
+        switch self {
+        case .when(let test, let at): .when(test.moved(move), at)
+        case .assertion(let test, let at): .assertion(test.moved(move), at)
+        case .assign(let field, let value, let at): .assign(field, value.moved(move), at)
+        case .local(let local, let value, let at): .local(local, value.moved(move), at)
+        case .pick(let local, let value, let at): .pick(local, value.moved(move), at)
+        case .branch(let test, let yes, let no, let at):
+            .branch(test.moved(move), then: yes.map { $0.movingExpressions(move) }, else: no.map { $0.movingExpressions(move) }, at)
+        }
+    }
 }
