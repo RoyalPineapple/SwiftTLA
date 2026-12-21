@@ -165,3 +165,40 @@ extension DeclarationGateTests {
         #expect(Gate.check(source: source, file: "Signal.swift").diagnostics.map(\.message) == [issue.message])
     }
 }
+
+extension DeclarationGateTests {
+    @Test func aSiblingOutputEnumIsResolvedAfterTheProcessPlan() throws {
+        let source = """
+            @TLAModel(outputs: VisitOut.self)
+            struct Visit {
+                private(set) var visits = 0
+                @Process private static func run() async throws {
+                    try await arrive()
+                    try await depart()
+                }
+                @Step private mutating func arrive() {
+                    visits += 1
+                    outputs.arrived()
+                }
+                @Step private mutating func depart() { visits += 1 }
+            }
+            """
+        let declaration = try read(source)
+        #expect(declaration.model == nil)
+        #expect(!declaration.unresolved.isEmpty)
+        let plan = try #require(declaration.process?.plan)
+        #expect(plan.turns.count == 2)
+        let missing = Gate.check(source: source, file: "Visit.swift")
+        #expect(missing.models.isEmpty)
+        #expect(!missing.diagnostics.isEmpty)
+        let complete = Gate.check(sources: [
+            (file: "Output.swift", source: "@Outputs enum VisitOut: Hashable, Sendable { case arrived }"),
+            (file: "Visit.swift", source: source)
+        ])
+        try #require(complete.diagnostics.isEmpty, "\(complete.diagnostics)")
+        let model = try #require(complete.models.first)
+        let resolved = try #require(model.processes.first?.plan)
+        #expect(resolved.turns.map(\.sourceLabel) == plan.turns.map(\.sourceLabel))
+        #expect(resolved.entry == plan.entry)
+    }
+}

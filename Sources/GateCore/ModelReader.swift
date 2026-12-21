@@ -833,16 +833,18 @@ struct ModelReader {
         }
 
         var reset: [Stmt] = []
-        if let argument = Gate.modelAttribute(in: declaration, names: modelNames)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
+        // An attached macro cannot see a sibling output enum. Preserve the refusal for the
+        // module check, but still resolve the process plan needed for the async overloads.
+        func readOutputs(_ argument: LabeledExprSyntax) {
             guard let access = argument.expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "self",
                 let name = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
                 let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
                 refusals.append(expressions.refuse(argument, "Name an @Outputs enum with outputs: Output.self."))
-                return nil
+                return
             }
             guard let resolved = expressions.enums[name] else {
                 refusals.append(problems[family.id] ?? expressions.refuse(argument, "Check the output declaration."))
-                return nil
+                return
             }
             let at = expressions.span(argument)
             do {
@@ -855,6 +857,9 @@ struct ModelReader {
             } catch {
                 refusals.append(expressions.refuse(argument, error.description))
             }
+        }
+        if let argument = Gate.modelAttribute(in: declaration, names: modelNames)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
+            readOutputs(argument)
         }
 
         var symmetries: [Model.Symmetry] = []
