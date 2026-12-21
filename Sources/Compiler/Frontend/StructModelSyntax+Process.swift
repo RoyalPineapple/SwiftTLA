@@ -159,11 +159,11 @@ extension StructModelSyntax {
     }
 
     static func processMethod(
-        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked: Gate.DeclarationResult?
+        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult
     ) throws -> ProcessMethod? {
         guard let method = header.process?.function else { return nil }
-        guard let declaration = checked, let process = declaration.process, let plan = process.plan else {
-            if let diagnostic = checked?.unresolved.first ?? checked?.diagnostics.first {
+        guard let process = declaration.process, let plan = process.plan else {
+            if let diagnostic = declaration.unresolved.first ?? declaration.diagnostics.first {
                 throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
             }
             throw SourceParseDiagnostic(message: "The gate could not resolve this process.", source: method)
