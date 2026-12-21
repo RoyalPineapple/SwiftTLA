@@ -2,7 +2,6 @@ import Foundation
 import Testing
 import TLAPlusSyntax
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct ConfiguredInt64DefinitionsTests {
     // Frozen spelling from the previous formal helper writer.

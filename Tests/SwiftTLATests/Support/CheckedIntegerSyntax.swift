@@ -1,4 +1,4 @@
-/// Spelling shared by the compiler's arithmetic operators and its checking view.
+/// Mathematical integer spelling used by the tests' checking view.
 enum CheckedIntegerSyntax {
     static func checkedIntegerLiteral(_ value: Int) -> String {
         let radix = 1_000_000_000

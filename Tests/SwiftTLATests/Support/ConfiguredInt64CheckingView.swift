@@ -1,15 +1,18 @@
 import TLAPlusParser
 import TLAPlusSyntax
 import SwiftTLA
+import SwiftTLAIntegerEncoding
+
+typealias ConfiguredInt64 = ConfiguredInteger
 
 extension ConfiguredInt64 {
     /// Decode the configured view used by mathematical source checks. The actual
     /// helper block has to match before any of its callers can change meaning.
-    package static func checkingModuleView(_ text: String) throws -> String {
+    static func checkingModuleView(_ text: String) throws -> String {
         try checkingModuleComponents(text).view
     }
 
-    package static func checkingModuleComponents(_ text: String) throws -> (wire: Self?, view: String) {
+    static func checkingModuleComponents(_ text: String) throws -> (wire: Self?, view: String) {
         guard isDeclared(in: text) else { return (nil, text) }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
         let markers = lines.dropFirst().prefix(while: { $0.hasPrefix("\\*") })
@@ -31,10 +34,8 @@ extension ConfiguredInt64 {
             guard name.hasSuffix("Math"), name.count > 4 else { return nil }
             let prefix = String(name.dropLast(4))
             let base = ConfiguredInt64(prefix: prefix)
-            var extensions: Set<CompiledOperation> = []
-            if localDefinitions.contains(base.subtract) { extensions.insert(.subtract) }
-            if localDefinitions.contains(base.multiply) { extensions.insert(.multiply) }
-            let wire = ConfiguredInt64(prefix: prefix, extendedArithmetic: extensions)
+            let wire = ConfiguredInt64(prefix: prefix, hasSubtraction: localDefinitions.contains(base.subtract),
+                hasMultiplication: localDefinitions.contains(base.multiply))
             let start = local.positionAfterSkippingLeadingTrivia
             let definitions = try wire.definitions.utf8
             let end = start.advanced(by: definitions.count)
@@ -52,7 +53,7 @@ extension ConfiguredInt64 {
 
     /// The text overload is for an existing source boundary. Compiled operands
     /// that already have a syntax tree keep their positioned children.
-    package func checkingView(_ text: String) throws -> String {
+    func checkingView(_ text: String) throws -> String {
         guard let parsed = ExprSyntax.parsed(text) else { throw Self.invalidCheckingView() }
         return try checkingView(parsed)
     }
@@ -218,7 +219,7 @@ extension ConfiguredInt64 {
         return low == high ? "{\(first)}" : "\(first)..\(last)"
     }
 
-    package static func checkedLiteralValue(_ limbs: [Int]) -> Int? {
+    private static func checkedLiteralValue(_ limbs: [Int]) -> Int? {
         guard limbs.count == 4, let high = Int16(exactly: limbs[0]),
               let first = UInt16(exactly: limbs[1]), let second = UInt16(exactly: limbs[2]),
               let low = UInt16(exactly: limbs[3]) else { return nil }

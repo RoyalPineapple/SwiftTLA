@@ -1,6 +1,6 @@
 import SwiftTLA
 
-/// The checks that Swift `Int` arithmetic stays in range, each defined once in the module that uses it.
+/// The mathematical checking view used by tests describes the Swift `Int` arithmetic guards.
 ///
 /// A guard reads `SwiftAddOK(x, y)` instead of repeating the range test at every site. TLC evaluates the
 /// small-operand test first, so it decides most sites without building the 64-bit bounds.

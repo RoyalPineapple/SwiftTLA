@@ -1,6 +1,5 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct ConfiguredIntegerSyntaxTests {
     private let wire = ConfiguredInt64(prefix: "__Syntax")
@@ -38,11 +37,12 @@ struct ConfiguredIntegerSyntaxTests {
         }
     }
 
-    @Test("Configured ranges round-trip as mathematical intervals and retain limb boundary splits")
+    @Test("The checking decoder recognizes canonical products and rejects malformed products")
     func configuredRangeView() throws {
-        let singleProduct = try ConfiguredInt64.actionDomain(1, 2).description
+        let tagSet = "{\"\(ConfiguredInt64.tag)\"}"
+        let singleProduct = #"((\#(tagSet) \X {0} \X {0} \X {0} \X (1..2)))"#
         #expect(try wire.checkingView(singleProduct) == "((1..2))")
-        let acrossLimbs = try ConfiguredInt64.actionDomain(65534, 65537).description
+        let acrossLimbs = #"((\#(tagSet) \X {0} \X {0} \X {0} \X (65534..65535)) \cup (\#(tagSet) \X {0} \X {0} \X {1} \X (0..1)))"#
         let source = """
             ---- MODULE Model ----
             \(ConfiguredInt64.declaration)
@@ -55,7 +55,6 @@ struct ConfiguredIntegerSyntaxTests {
         #expect(decoded.contains("Candidates == ((65534..65535) \\cup (65536..65537))"))
         #expect(!decoded.contains(ConfiguredInt64.tag))
 
-        let tagSet = "{\"\(ConfiguredInt64.tag)\"}"
         for malformed in [
             "(\(tagSet) \\X {0} \\X {0} \\X {0} \\X (1..2) \\X {0})",
             "(\(tagSet) \\X {0} \\X {0} \\X (0..1) \\X (0..1))",
