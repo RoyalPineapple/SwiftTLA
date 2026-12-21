@@ -358,9 +358,8 @@ extension DeclarationGateTests {
         #expect(model.actions.map(\.name.tla) == ["Connect"])
         let expansion = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked)
         let surface = expansion.model.surface
-        #expect(surface.authoredActionNames == ["Connect": "switch"])
-        #expect(surface.payloadLabels == ["switch": ["to"]])
-        #expect(surface.authoredActionCases == ["switch"])
+        #expect(surface.actionCases == ["Connect": .init(identifier: "`switch`", labels: ["to"])])
+        #expect(surface.actionCases["Connect"]?.name == "switch")
         #expect(surface.authoredStruct?.actions["switch"]?.labels == ["to"])
     }
 }
