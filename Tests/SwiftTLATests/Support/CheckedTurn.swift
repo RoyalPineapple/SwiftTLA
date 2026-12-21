@@ -1,6 +1,7 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
+import SwiftTLACompilerSupport
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -27,6 +28,7 @@ struct CheckedTurn {
     let checked: Model
     let exported: ExportedModule
     let bundle: TLAModuleBundle
+    private let parsed: TLAPlusSyntax.SourceFileSyntax
 
     init<Machine: StateMachine>(machine: Machine.Type, in file: String) throws {
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
@@ -43,6 +45,13 @@ struct CheckedTurn {
         // generated module, including its integer encoding and probe dependencies.
         let owner = identity ?? CompilationIdentity(value: match.record.digest)
         bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: owner)
+        // Debug TLAPlusParser stops at 20 nested expressions. Keep deep guard
+        // tests on the compiler stack and parse each checked module only once.
+        let source = bundle.tla
+        parsed = try AuthoredSwiftSource.withCompilerStack {
+            var parser = TLAPlusParser.Parser(source, maximumNestingLevel: AuthoredSwiftSource.maximumNestingLevel)
+            return TLAPlusSyntax.SourceFileSyntax.parse(from: &parser)
+        }
     }
 
     private func identifier(_ name: String) throws -> TLAName {
@@ -59,7 +68,6 @@ struct CheckedTurn {
     }
 
     func expression(_ name: String) throws -> ExprSyntax {
-        let parsed = TLAPlusParser.Parser.parse(source: bundle.tla)
         try #require(!parsed.hasError)
         let definitions = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }.filter { $0.definedName == name }
         try #require(definitions.count == 1, "Expected one definition of \(name)")

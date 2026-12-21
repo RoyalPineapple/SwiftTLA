@@ -32,8 +32,8 @@ struct TLAEmitterTests {
         let interval = TLA.infix(.range, .int(1), .int(2))
         let domain = TLA.functionSet(interval, .prefix(.powerSet, interval))
         #expect(domain.syntax.is(FunctionSetExprSyntax.self))
-        #expect(domain.syntax.operands.map(\.operatorText) == ["..", "SUBSET"])
-        #expect(domain.text == "[1..2 -> SUBSET (1..2)]")
+        #expect(domain.syntax.operands.map { $0.as(ParenExprSyntax.self)?.expression.operatorText } == ["..", "SUBSET"])
+        #expect(domain.text == "[(1..2) -> (SUBSET (1..2))]")
     }
 
     @Test("Typed instance arguments keep arithmetic, conditional order and function updates")
@@ -202,8 +202,10 @@ struct TLAEmitterTests {
             #expect(try turn.definition("Next") == action)
             #expect(try turn.definition("CanAdvance") == #"\E amount \in 1..2 : IF amount \in 1..2 THEN ENABLED advance(amount) ELSE FALSE"#)
             #expect(try turn.definition("Spec").contains("\(strength)_count(\(action))"))
-            #expect(try turn.definition("promise") == "advance(participant)")
-            #expect(try turn.definition("Spec").contains(#"\A participant \in 1..2 : WF_count(promise(participant))"#))
+            let signature = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("promise(") })
+            let binding = try #require(signature.wholeMatch(of: #/promise\((participant[0-9]*)\) == advance\((\w+)\)/#))
+            #expect(binding.1 == binding.2)
+            #expect(try turn.definition("Spec").contains("\\A \(binding.1) \\in 1..2 : WF_count(promise(\(binding.1)))"))
         }
     }
 
