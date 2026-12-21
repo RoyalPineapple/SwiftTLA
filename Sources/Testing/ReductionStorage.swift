@@ -32,18 +32,47 @@ struct ReductionStorage: LinkedReductionStore {
     func resolve(
         key: Data, accept: (Data) throws -> Bool, build: () throws -> Data?
     ) throws -> (handle: String?, loaded: Bool, bytes: Int) {
-        let handle = digest(key) + ".reduction"
+        let results = try resolve(keys: [key], accept: { _, payload in try accept(payload) }, build: { _ in
+            guard let payload = try build() else { return [:] }
+            return [0: payload]
+        })
+        return results.first ?? (nil, false, 0)
+    }
+
+    /// Hold every distinct lock in the same order, including for overlapping batches.
+    /// A failed lock or publication only disables storage for that key.
+    func resolve(
+        keys: [Data], accept: (Int, Data) throws -> Bool, build: ([Int]) throws -> [Int: Data]
+    ) throws -> [(handle: String?, loaded: Bool, bytes: Int)] {
+        let handles = keys.map { digest($0) + ".reduction" }
         let directory = openDirectory()
         defer { if directory >= 0 { close(directory) } }
-        let lock = directory >= 0 ? acquire(handle + ".lock", in: directory) : -1
-        defer { if lock >= 0 { close(lock) } }
-        if lock >= 0, let payload = readEntry(handle, in: directory), try accept(payload) {
-            return (handle, true, Self.headerSize + payload.count)
+        var locks: [String: Int32] = [:]
+        defer { for descriptor in locks.values { close(descriptor) } }
+        if directory >= 0 {
+            for handle in Set(handles).sorted() {
+                let lock = acquire(handle + ".lock", in: directory)
+                if lock >= 0 { locks[handle] = lock }
+            }
         }
-        guard let payload = try build(), lock >= 0, publish(payload, as: handle, in: directory) else {
-            return (nil, false, 0)
+
+        var results: [(handle: String?, loaded: Bool, bytes: Int)] = handles.map { _ in (nil, false, 0) }
+        var missing: [Int] = []
+        for (index, handle) in handles.enumerated() {
+            if locks[handle] != nil, let payload = readEntry(handle, in: directory), try accept(index, payload) {
+                results[index] = (handle, true, Self.headerSize + payload.count)
+            } else {
+                missing.append(index)
+            }
         }
-        return (handle, false, Self.headerSize + payload.count)
+        guard !missing.isEmpty else { return results }
+        let built = try build(missing)
+        for index in missing {
+            let handle = handles[index]
+            guard let payload = built[index], locks[handle] != nil, publish(payload, as: handle, in: directory) else { continue }
+            results[index] = (handle, false, Self.headerSize + payload.count)
+        }
+        return results
     }
 
     /// Pin each directory while opening its child. A symlink in a build directory must never redirect a write.

@@ -2,8 +2,8 @@ import Foundation
 
 /// A checker may persist evidence. Executing a generated machine never requires a store.
 package protocol LinkedReductionStore: Sendable {
-    func resolve(key: Data, accept: (Data) throws -> Bool, build: () throws -> Data?) throws
-        -> (handle: String?, loaded: Bool, bytes: Int)
+    func resolve(keys: [Data], accept: (Int, Data) throws -> Bool, build: ([Int]) throws -> [Int: Data]) throws
+        -> [(handle: String?, loaded: Bool, bytes: Int)]
     func digest(_ behavior: Data) -> String
 }
 
@@ -12,6 +12,7 @@ public struct LinkedReductionSummary: Codable, Equatable, Sendable {
     public let behavior: String?
     public let loaded: Bool
     public let built: Bool
+    public let partitioned: Bool
     public let bytes: Int
 }
 
@@ -21,8 +22,8 @@ struct LinkedReceipt: Sendable {
     let bytes: Int
     let behavior: String?
 
-    func summary(built: Bool) -> LinkedReductionSummary {
-        .init(handle: handle, behavior: behavior, loaded: loaded, built: built, bytes: bytes)
+    func summary(built: Bool, partitioned: Bool) -> LinkedReductionSummary {
+        .init(handle: handle, behavior: behavior, loaded: loaded, built: built, partitioned: partitioned, bytes: bytes)
     }
 }
 
