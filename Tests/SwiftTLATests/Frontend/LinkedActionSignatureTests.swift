@@ -47,8 +47,8 @@ struct LinkedActionSignatureTests {
         #expect(method.resultType == nil)
         #expect(method.presentType == nil)
         #expect(method.labels == [nil, "by"])
-        #expect(surface.payloadLabels["deliver"] == ["amount", "by"])
-        #expect(surface.authoredActionNames == ["Deliver": "deliver"])
+        #expect(surface.actionCases == ["Deliver": .init(identifier: "deliver", labels: ["amount", "by"])])
+        #expect(surface.actionCases["Deliver"]?.name == "deliver")
     }
 
     @Test(arguments: [
@@ -104,7 +104,7 @@ struct LinkedActionSignatureTests {
         #expect(method.resultType == type)
         #expect(method.presentType == (optional ? "Bool" : nil))
         #expect(method.labels == [nil, "by"])
-        #expect(surface.payloadLabels["deliver"] == ["amount", "by"])
-        #expect(surface.authoredActionNames == ["Deliver": "deliver"])
+        #expect(surface.actionCases == ["Deliver": .init(identifier: "deliver", labels: ["amount", "by"])])
+        #expect(surface.actionCases["Deliver"]?.name == "deliver")
     }
 }
