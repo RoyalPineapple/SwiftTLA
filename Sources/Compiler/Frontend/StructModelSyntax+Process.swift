@@ -85,7 +85,8 @@ extension StructModelSyntax {
             let end = checked?.positions.cases.last?.text ?? Gate.finishedLabel(among: positions.map(\.formalName))
             let terminal = mapsPosition && end != "finished" ? "case finished = " + String(reflecting: end) : "case finished"
             let cases = (positions.map { step in
-                "case " + step.function.name.trimmedDescription + (mapsPosition ? " = " + String(reflecting: step.formalName) : "")
+                let label = checked?.positions.cases.first(where: { $0.name == step.swiftName })?.text ?? step.formalName
+                return "case " + step.function.name.trimmedDescription + (mapsPosition ? " = " + String(reflecting: label) : "")
             } + [terminal]).joined(separator: "\n")
             let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
             source += """

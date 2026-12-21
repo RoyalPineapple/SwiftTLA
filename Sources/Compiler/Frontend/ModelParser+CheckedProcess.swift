@@ -3,35 +3,6 @@ import SwiftTLA
 import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 
-extension SwiftTLACheckedModel.Model.Process.Plan.Local {
-    var storageName: String { "process_\(name)" }
-}
-
-extension SwiftTLACheckedModel.Model.Process.Plan {
-    /// An optional Boolean tested immediately has three exits. It needs no
-    /// storage unless the process also reads the value in another expression.
-    func immediateDecision(_ turn: Turn) -> (yes: [Stmt], no: [Stmt], absent: [Stmt])? {
-        guard turn.conditional, let result = turn.result, let absent = turn.otherwise,
-              turn.completed.count == 1, case .branch(let test, let yes, let no, _) = turn.completed[0],
-              case .apply(.optionalUnwrap, _) = test.kind, test.readFields == [result.index] else { return nil }
-        var reads = 0
-        for other in turns {
-            for statement in other.bindings + other.completed + (other.otherwise ?? []) {
-                for value in statement.expressions where value.readFields.contains(result.index) {
-                    reads += 1
-                    if reads > 1 { return nil }
-                }
-            }
-        }
-        return (yes, no, absent)
-    }
-
-    var storedLocals: [Local] {
-        let immediate: Set<FieldID> = Set(turns.compactMap { immediateDecision($0) == nil ? nil : $0.result })
-        return locals.filter { !immediate.contains($0.field) }
-    }
-}
-
 extension ParserSession {
     /// Keep a step result even if the field it came from changes before its next use.
     /// The machine stores the optional as an empty or one-element sequence in its snapshot.
@@ -179,7 +150,9 @@ private struct CheckedCall {
                 return .call(target: name, arguments: try to.arguments.map { try expression($0) })
             }
         }
-        return target == end ? .stop : .goto(.init(name: process.positions.cases[target].text))
+        if target == end { return .stop }
+        guard let plan = process.plan else { throw unsupported }
+        return .goto(.init(name: plan.turns[target].sourceLabel))
     }
 
     func expression(_ value: SwiftTLACheckedModel.Expr, in bound: [LocalID: StateExpr] = [:]) throws -> StateExpr {
