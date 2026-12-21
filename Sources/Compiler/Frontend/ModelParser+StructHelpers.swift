@@ -42,9 +42,9 @@ extension StructModelSyntax {
     }
 }
 
-/// A named operator reads state roots directly. Atomic scheduling substitutes
-/// pending writes in explicit arguments, so a call must precede writes to every
-/// root its operator can read through that route.
+/// Authored actions and turns call helpers on the current Swift value. Only a
+/// compiler-scheduled assertion can still read an operator against the entry
+/// state. Check its path, including bindings and conditions leading to it.
 struct StructHelperCaptures {
     private let byName: [String: Set<String>]
 
@@ -73,11 +73,12 @@ struct StructHelperCaptures {
 
     typealias Conflict = (helper: String, field: String)
 
-    func reorderedRead(in statements: [AlgorithmStatementModel]) -> Conflict? {
+    func reorderedAssertionRead(in statements: [AlgorithmStatementModel]) -> Conflict? {
         guard !byName.isEmpty else { return nil }
-        var paths = [(statements, Set<String>())]
-        while let (statements, previousWrites) = paths.popLast() {
+        var paths = [(statements, Set<String>(), nil as Conflict?)]
+        while let (statements, previousWrites, earlierRead) = paths.popLast() {
             var writes = previousWrites
+            var stale = earlierRead
             for (index, statement) in statements.enumerated() {
                 let expressions: [StateExpr]
                 let targets: [String]
@@ -101,17 +102,21 @@ struct StructHelperCaptures {
                 case .rejected, .goto, .return, .stop, .skip:
                     (expressions, targets, branches) = ([], [], [])
                 }
-                if !writes.isEmpty {
-                    for expression in expressions {
+                if stale == nil, !writes.isEmpty {
+                    search: for expression in expressions {
                         for name in expression.referencedOperatorNames.sorted() {
-                            if let field = byName[name]?.intersection(writes).min() { return (name, field) }
+                            if let field = byName[name]?.intersection(writes).min() {
+                                stale = (name, field)
+                                break search
+                            }
                         }
                     }
                 }
+                if case .assert = statement, let stale { return stale }
                 writes.formUnion(targets)
                 guard !branches.isEmpty else { continue }
                 let suffix = statements.dropFirst(index + 1)
-                paths += branches.reversed().map { ($0 + suffix, writes) }
+                paths += branches.reversed().map { ($0 + suffix, writes, stale) }
                 break
             }
         }

@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
 
@@ -149,11 +150,14 @@ extension ParserSession {
             }
         }
         let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))
-        let captures: StructHelperCaptures
+        let captures: StructHelperCaptures?
         do {
             let definitions = try helperDefinitions(namedHelpers, modelScope: sourceScope)
             try components.addHelperDefinitions(definitions, declarations: namedHelpers)
-            captures = StructHelperCaptures(definitions, stateRoots: Set(components.variables.map(\.name)))
+            let needsAssertions = model.checkedModel?.actions.contains { action in
+                action.body.contains { !$0.assertionSites.isEmpty }
+            } ?? true
+            captures = needsAssertions ? StructHelperCaptures(definitions, stateRoots: Set(components.variables.map(\.name))) : nil
         } catch {
             components.diagnostics.append(error)
             return components
@@ -169,7 +173,7 @@ extension ParserSession {
         }
         for action in model.actions where !action.isProcessTurn {
             guard let step = parseActionMethod(action, model: model.typeName, helpers: helpers, into: &components) else { continue }
-            if let conflict = captures.reorderedRead(in: step.model.statements) {
+            if let conflict = captures?.reorderedAssertionRead(in: step.model.statements) {
                 components.diagnostics.append(.init(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after "
                     + "this action may have written it. Pass the current field as a helper argument.", source: action.function))
                 continue

@@ -8,7 +8,7 @@ extension ParserSession {
     /// Adapt the checked turns to the scheduler's control layout.
     func registerProcess(
         _ process: StructModelSyntax.ProcessMethod, model: StructModelSyntax,
-        helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
+        helpers: StructActionHelpers, captures: StructHelperCaptures?, into components: inout TLASpec
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
         let checked = process.checked, plan = process.plan

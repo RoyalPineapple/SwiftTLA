@@ -9,7 +9,7 @@ extension ParserSession {
     func checkedTurns(
         _ model: StructModelSyntax, process: SwiftTLACheckedModel.Model.Process, plan: SwiftTLACheckedModel.Model.Process.Plan,
         population: (domain: StateExpr, element: CompiledValueType)?,
-        helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
+        helpers: StructActionHelpers, captures: StructHelperCaptures?, into components: inout TLASpec
     ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
         let turns = Dictionary(uniqueKeysWithValues: model.actions.filter(\.isProcessTurn).map { ($0.function.name.text, $0) })
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
@@ -150,7 +150,7 @@ extension ParserSession {
                 let waiting = try bindings.target(invocation.waiting).expression
                 body.insert(.when(.equal(waiting, .value(.bool(false)))), at: 0)
             }
-            if let conflict = captures.reorderedRead(in: body) {
+            if let conflict = captures?.reorderedAssertionRead(in: body) {
                 throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                     source: action.function)
             }
