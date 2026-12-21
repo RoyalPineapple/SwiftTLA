@@ -1,7 +1,7 @@
 # A counter and a clock in SwiftUI
 
-To use SwiftTLA, add the `SwiftTLA` and `SwiftTLAMacros` library products to
-your SwiftPM target. The [external example package](../Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
+Add `SwiftTLA`, `SwiftTLAMacros` and the `SwiftTLAGate` build plugin to the
+SwiftPM target that declares the models. The [external example package](../Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
 shows the dependencies for an app and its tests.
 
 ## Write and run your first action

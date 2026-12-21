@@ -16,6 +16,7 @@ Application code uses the generated machine. Tests check it with
 
 ## Generate a machine
 
+Add the [SwiftTLAGate build plugin](GettingStarted.md#try-it-in-swift) to your model target.
 Import `SwiftTLA` and `SwiftTLAMacros`. Write a `@TLAModel` struct. Its
 `private(set) var` properties describe state. Each method marked `@Action` or
 `@Step` gives the generated machine an action.

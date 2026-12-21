@@ -11,11 +11,11 @@ If you haven't yet, read the [authoring guide](AuthoringGuide.md) first: it expl
 Use a macOS or Linux Swift package with a Swift Testing target. The checker runs entirely in Swift. You can follow this guide without a TLA+ installation.
 
 <details>
-<summary><strong>Set up the two package products</strong></summary>
+<summary><strong>Set up the test target and build plugin</strong></summary>
 
 This walkthrough uses the struct-model authoring API in this checkout. Add the checkout as a local package dependency.
 
-In Xcode, select your local SwiftTLA checkout and add **SwiftTLA** and **SwiftTLAMacros** to your test target. Review the macro trust prompt when you build.
+This example keeps the model and its test in one test target. In Xcode, review the macro and plugin trust prompts during the build.
 
 For Swift Package Manager, add this entry to your package's `dependencies` array. Use the path from your package to the SwiftTLA checkout.
 
@@ -23,13 +23,25 @@ For Swift Package Manager, add this entry to your package's `dependencies` array
 .package(name: "SwiftTLA", path: "../SwiftTLA")
 ```
 
-Add both products to the dependencies of the target containing the model, and `SwiftTLATesting` to the test target.
+Add these dependencies and the build plugin to your test target. Use your own target name.
 
 ```swift
-.product(name: "SwiftTLA", package: "SwiftTLA"),
-.product(name: "SwiftTLAMacros", package: "SwiftTLA"),
-.product(name: "SwiftTLATesting", package: "SwiftTLA"),
+.testTarget(
+    name: "EditorTests",
+    dependencies: [
+        .product(name: "SwiftTLA", package: "SwiftTLA"),
+        .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
+        .product(name: "SwiftTLATesting", package: "SwiftTLA")
+    ],
+    plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
+)
 ```
+
+If your model lives in a separate target, put `SwiftTLA`, `SwiftTLAMacros` and the plugin there. Keep `SwiftTLATesting` in the test target.
+
+At build time, `SwiftTLAGate` checks all Swift files in the target. It writes the TLA+ files to the build folder. If it finds an unsupported operation, the build stops at the source line.
+
+After a successful build, the model carries a record of the check. If the record is missing or out of date, `#check` issues a warning and sets `report.gateNotice`. The test still runs. Check that the plugin is on the target that declares the model, then rebuild it.
 
 Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. A model with a `@Process` runs on macOS 15, iOS 18 or later. The project also exercises the portable package on Ubuntu 24.04.
 
@@ -88,7 +100,7 @@ Declaring an invariant gives the checker a question to ask. It doesn't prevent y
 
 ## 2. Let the checker choose the events
 
-Add this test below the model. Run it from Xcode's Test navigator or with `swift test` in your package.
+Add this test in a separate file in the same test target. Keep the `Testing` import in the test file. Run it from Xcode's Test navigator or with `swift test` in your package.
 
 **Example ID:** `save-badge-exploration`
 

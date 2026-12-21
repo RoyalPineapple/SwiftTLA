@@ -50,7 +50,7 @@ A `@Process` is an ordinary Swift `async` function. Each `await` of a `@Step` me
 @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
-A temporal claim needs a fairness assumption, written on the thing that is fair: `@Fair` on an action, a process or the model, or a `@Fairness` group of actions, as Sorted Merge does. [Processes](Documentation/ModelAuthoring.md#processes) · [Fairness](Documentation/ModelAuthoring.md#fairness-and-symmetry)
+A process has weak fairness by default. Use `@Fair(.strong)` for strong fairness or `@Unfair` to remove fairness from a step. Sorted Merge uses a `@Fairness` group. [Processes](Documentation/ModelAuthoring.md#processes) · [Fairness](Documentation/ModelAuthoring.md#fairness-and-symmetry)
 
 ### Check machines together
 
@@ -101,13 +101,26 @@ print(merge.state.merged)  // [1]
 
 ## Installation
 
-Use Swift 6.2 or newer. Add this checkout as a local SwiftPM dependency. Include `SwiftTLA` and `SwiftTLAMacros` in the target with your model, and `SwiftTLATesting` in its test target.
+Use Swift 6.2 or newer. Add this checkout as a local SwiftPM dependency.
 
 ```swift
 .package(name: "SwiftTLA", path: "../SwiftTLA")
 ```
 
-In Xcode, select your local SwiftTLA checkout and add both products. [Complete setup instructions](Documentation/GettingStarted.md#try-it-in-swift)
+Add `SwiftTLA`, `SwiftTLAMacros` and the `SwiftTLAGate` build plugin to the target that declares your models. Add `SwiftTLATesting` to the test target.
+
+```swift
+.target(
+    name: "MyModels",
+    dependencies: [
+        .product(name: "SwiftTLA", package: "SwiftTLA"),
+        .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+    ],
+    plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
+)
+```
+
+The plugin checks the whole target and writes TLA+ files during the build. If the record is missing or out of date, `#check` warns you and still runs. [Complete setup instructions](Documentation/GettingStarted.md#try-it-in-swift)
 
 ## Philosophy
 

@@ -1,33 +1,5 @@
 import Foundation
 import SwiftTLA
-import SwiftTLAMacros
-
-@TLAModel(outputs: DeviceCommand.self)
-public struct Recorder {
-    private(set) public var attempt: Int = 7
-
-    @Action public mutating func cancel() throws {
-        try #when(attempt == 7)
-        outputs.stopWriter(attempt: attempt)
-        attempt = 8
-        outputs.stopWriter(attempt: attempt)
-        outputs.mark(name: "finished", enabled: true)
-    }
-
-    @Action public mutating func finished() throws {
-        try #when(attempt == 8)
-        outputs.flush()
-    }
-
-    @Action public mutating func ambiguous() throws {
-        let flush = try #oneOf(Set<Bool>([false, true]))
-        if flush {
-            outputs.flush()
-        } else {
-            outputs.stopWriter(attempt: attempt)
-        }
-    }
-}
 
 /// Keeps the requests a session hands to its handler.
 @MainActor
