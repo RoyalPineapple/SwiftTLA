@@ -1,0 +1,89 @@
+import SwiftSyntax
+import SwiftTLACheckedModel
+
+/// A synchronous helper runs as part of the calling turn. Its arguments are evaluated once,
+/// in the caller, before the helper binds its own names or changes the model.
+struct MutatingHelper {
+    struct Parameter {
+        let label: String?
+        let name: String
+        let type: ModelType
+    }
+
+    let parameters: [Parameter]
+    let body: CodeBlockItemListSyntax
+
+    init(_ function: FunctionDeclSyntax, expressions: ExprReader) throws(Refusal) {
+        guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }),
+              !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+              function.signature.returnClause == nil, function.signature.effectSpecifiers?.asyncSpecifier == nil,
+              function.signature.effectSpecifiers?.throwsClause?.type == nil,
+              function.genericParameterClause == nil, function.genericWhereClause == nil, function.attributes.isEmpty,
+              let code = function.body else {
+            throw expressions.refuse(function.name, "Write a mutating helper as a private method with no result or generic parameters.")
+        }
+        let types = TypeReader(expressions: expressions)
+        var parameters: [Parameter] = []
+        for parameter in function.signature.parameterClause.parameters {
+            let name = (parameter.secondName ?? parameter.firstName).text
+            guard parameter.attributes.isEmpty, parameter.ellipsis == nil, parameter.defaultValue == nil,
+                  !parameter.type.is(AttributedTypeSyntax.self), parameter.modifiers.isEmpty,
+                  name != "_", !parameters.contains(where: { $0.name == name }) else {
+                throw expressions.refuse(parameter, "A mutating helper takes named value parameters without defaults.")
+            }
+            let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
+            parameters.append(Parameter(label: label, name: name, type: try types.read(parameter.type)))
+        }
+        self.parameters = parameters
+        body = code.statements
+    }
+}
+
+extension StmtReader {
+    /// Check unused helpers too. The temporary locals belong only to this validation.
+    func checkMutations(in scope: Scope) throws(Refusal) {
+        for name in mutations.keys.sorted() {
+            guard let method = mutations[name] else { continue }
+            var probe = scope
+            probe.parameters = method.parameters.map { ($0.name, $0.type) }
+            var reader = self
+            reader.expanding.insert(name)
+            _ = try reader.read(method.body, &probe)
+        }
+    }
+
+    func mutation(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
+        let name: String
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            name = reference.baseName.text
+        } else if let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+                  access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+            name = access.declName.baseName.text
+        } else { return nil }
+        guard let method = mutations[name] else { return nil }
+        var reader = self
+        guard reader.expanding.insert(name).inserted else {
+            throw expressions.refuse(call, "The mutating helper `\(name)` calls itself, directly or through another helper.")
+        }
+        guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              call.arguments.map({ $0.label?.text }) == method.parameters.map(\.label) else {
+            throw expressions.refuse(call, "Pass each argument of `\(name)` with its declared label.")
+        }
+        var values: [Expr] = []
+        for (argument, parameter) in zip(call.arguments, method.parameters) {
+            let value = try expressions.read(argument.expression, &scope, expecting: parameter.type)
+            guard value.type == parameter.type else {
+                throw expressions.refuse(argument, "The parameter `\(parameter.name)` of `\(name)` takes a \(parameter.type).")
+            }
+            values.append(value)
+        }
+        return try scope.inHelper { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+            var body: [Stmt] = []
+            for (parameter, value) in zip(method.parameters, values) {
+                let id = inner.bind(parameter.name, parameter.type, at: value.span)
+                body.append(.local(id, value, value.span))
+            }
+            return body + (try reader.read(method.body, &inner))
+        }
+    }
+}

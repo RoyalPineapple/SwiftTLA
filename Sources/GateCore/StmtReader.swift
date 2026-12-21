@@ -10,6 +10,8 @@ struct StmtReader {
     /// For each helper of the model, by position: the fields it reads and whether it can stop the
     /// program, through the helpers it calls too. Set once every helper is read.
     var helpers: [HelperFacts] = []
+    var mutations: [String: MutatingHelper] = [:]
+    var expanding: Set<String> = []
 
     /// `action` is set for the top of an action's body, where member calls written one after another may run their
     /// checks first (`CallOrder`). Running code moves the same checks (`MovedChecksSyntax`), and only there.
@@ -123,6 +125,7 @@ struct StmtReader {
             guard test.type == .bool else { throw expressions.refuse(only, "An assertion checks a Boolean condition.") }
             return [.assertion(test, at)]
         }
+        if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
             do {
                 return try OutputRoute.standalone(output.field).emit(output.value, at: at)

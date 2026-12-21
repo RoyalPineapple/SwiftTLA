@@ -74,6 +74,15 @@ struct Scope {
         return try block(body)
     }
 
+    /// Only the helper's own bindings and model members are in scope. Keep the caller's
+    /// allocated local ids so repeated calls have distinct binders in the exported action.
+    mutating func inHelper<T, E: Error>(_ body: (inout Scope) throws(E) -> T) throws(E) -> T {
+        let saved = visible
+        visible = []
+        defer { visible = saved }
+        return try called(with: [:], body)
+    }
+
     func reference(_ name: String, at span: SourceSpan) -> Expr? {
         if let local = visible.last(where: { $0.name == name }) { return .local(local.id, locals[local.id.index].type, at: span) }
         if let passed { return passed[name] ?? member(name, at: span) }

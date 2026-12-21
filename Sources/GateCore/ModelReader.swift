@@ -623,7 +623,15 @@ struct ModelReader {
                 if let mark = function.attributes.unknown(besides: [Vocabulary.rename]).first {
                     throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
                 }
-                guard !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body,
+                if function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
+                    let name = function.name.text
+                    guard statements.mutations[name] == nil else {
+                        throw expressions.refuse(function.name, "Give each mutating helper its own name.")
+                    }
+                    statements.mutations[name] = try MutatingHelper(function, expressions: expressions)
+                    continue
+                }
+                guard let body = function.body,
                     let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
                     function.genericParameterClause == nil
                 else {
@@ -947,7 +955,14 @@ struct ModelReader {
         statements.helpers = HelperFacts.of(helpers)
         var actionExpressions = expressions
         actionExpressions.selectedActions = steps
-        let actionReader = StmtReader(expressions: actionExpressions, holding: statements.holding, helpers: statements.helpers)
+        let actionReader = StmtReader(expressions: actionExpressions, holding: statements.holding, helpers: statements.helpers,
+            mutations: statements.mutations)
+        do throws(Refusal) {
+            try actionReader.checkMutations(in: scope)
+        } catch {
+            refusals.append(error)
+            return nil
+        }
         for function in steps {
             do throws(Refusal) {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
