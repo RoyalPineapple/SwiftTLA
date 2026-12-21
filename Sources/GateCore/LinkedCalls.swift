@@ -207,6 +207,7 @@ private extension Stmt {
         switch self {
         case .when(let test, let at): .when(test.moved(move), at)
         case .assertion(let test, let at): .assertion(test.moved(move), at)
+        case .send(let role, let value, let at): .send(role, value.moved(move), at)
         case .assign(let field, let value, let at): .assign(field, value.moved(move), at)
         case .local(let local, let value, let at): .local(local, value.moved(move), at)
         case .pick(let local, let value, let at): .pick(local, value.moved(move), at)

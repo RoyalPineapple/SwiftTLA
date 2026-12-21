@@ -12,11 +12,7 @@ struct LinkedDelivery {
 
     init(member: Member, address: ModelType.Enumeration) {
         self.address = address
-        let actions = Array(member.model.actions.prefix(member.authored))
-        let resultActions = actions.enumerated().compactMap { index, action in
-            action.result.map { (index, action, $0.type) }
-        }
-        let requests = resultActions.map { $0.0 }
+        let requests = member.returningInputs.map(\.index)
         self.requests = requests
         let source: ModelType.Enumeration?
         if let field = member.outputs,
@@ -26,20 +22,20 @@ struct LinkedDelivery {
             source = nil
         }
         let ordinaryOutputs = source?.cases ?? []
-        let outputCases = ordinaryOutputs + resultActions.map { _, action, resultType in
-            ModelType.Enumeration.Case(
-                name: "_return_" + Name.unescaped(action.name.swift),
-                text: "_return_" + Name.unescaped(action.name.swift),
-                fields: [.init(name: "result", type: resultType),
-                         .init(name: "_caller", type: .enumeration(address))])
+        let outputCases = ordinaryOutputs + member.returningInputs.map { index, resultType in
+            let name = "_return_" + member.inputs.cases[index].name
+            return ModelType.Enumeration.Case(name: name, text: name, fields: [
+                .init(name: "result", type: resultType), .init(name: "_caller", type: .enumeration(address))])
         }
         returns = Dictionary(uniqueKeysWithValues: requests.enumerated().map { ($0.element, ordinaryOutputs.count + $0.offset) })
-        inputs = .init(name: member.inputs.name, cases: actions.map { action in
-            let parameters = action.parameters.map { ModelType.Record.Field(name: $0.name.swift, type: $0.type) }
-            let fields = action.result == nil ? parameters : parameters + [.init(name: "_caller", type: .enumeration(address))]
-            return .init(name: Name.unescaped(action.name.swift), text: Name.unescaped(action.name.swift), fields: fields)
-        }, effects: true)
-        outputs = resultActions.isEmpty ? source : .init(name: member.model.name.swift + ".Delivery", cases: outputCases, effects: true)
+        var cases = member.inputs.cases
+        for index in requests {
+            let input = cases[index]
+            cases[index] = .init(name: input.name, text: input.text,
+                fields: input.fields + [.init(name: "_caller", type: .enumeration(address))])
+        }
+        inputs = .init(name: member.inputs.name, cases: cases, effects: true)
+        outputs = requests.isEmpty ? source : .init(name: member.model.name.swift + ".Delivery", cases: outputCases, effects: true)
     }
 
     /// The caller payload is generated from the resolved route's typed identities, not from the source spelling.

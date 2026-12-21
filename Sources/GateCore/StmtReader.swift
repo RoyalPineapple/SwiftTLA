@@ -91,7 +91,7 @@ struct StmtReader {
                     return false
                 }) { continue }
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
-            case .assign: assigned = true
+            case .assign, .send: assigned = true
             case .local, .assertion: break
             case .branch(let test, let then, let otherwise, _):
                 var inThen = assigned
