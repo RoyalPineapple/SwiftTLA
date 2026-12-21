@@ -642,7 +642,7 @@ public struct SystemModels: Sendable {
     let configuration: SystemConfiguration
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
-    let observed: (queues: [[TransitionEffectObservation]], wires: [(Int, TLAValue?)], isIdle: Bool)?
+    let observed: (queues: [[TransitionEffectObservation]], wires: [(member: Int, output: Bool, copy: TLAValue?)], isIdle: Bool)?
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
     init(members: [SystemMemberState], configuration: SystemConfiguration) {
@@ -653,7 +653,7 @@ public struct SystemModels: Sendable {
 
     /// The boxes and what a claim reads beside them.
     init(members: [SystemMemberState], configuration: SystemConfiguration, queues: [[TransitionEffectObservation]],
-         wires: [(Int, TLAValue?)], isIdle: Bool) {
+         wires: [(member: Int, output: Bool, copy: TLAValue?)], isIdle: Bool) {
         self.members = members
         self.configuration = configuration
         observed = (queues: queues, wires: wires, isIdle: isIdle)
@@ -669,13 +669,14 @@ public struct SystemModels: Sendable {
     public var _isIdle: Bool? { observed?.isIdle }
 
     /// The messages waiting on the model's own wires, for a claim: wire by wire in the order written, oldest first on
-    /// each, each as `delivery` gives it from the wire's index and the message. Nil for a step.
-    public func _pendingDeliveries<Delivery>(_ delivery: (Int, TLAValue?) throws -> Delivery) rethrows
+    /// each. Use the actual endpoint, direction and copy of each physical wire. A service may have
+    /// either a dedicated result outbox or a single outbox shared with its ordinary outputs.
+    public func _pendingDeliveries<Delivery>(_ delivery: (Int, Bool, TLAValue?) throws -> Delivery) rethrows
         -> [Delivery]? {
         guard let observed else { return nil }
         return try observed.queues.indices.flatMap { index in
-            let (wire, id) = observed.wires[index]
-            return try observed.queues[index].map { _ in try delivery(wire, id) }
+            let wire = observed.wires[index]
+            return try observed.queues[index].map { _ in try delivery(wire.member, wire.output, wire.copy) }
         }
     }
 

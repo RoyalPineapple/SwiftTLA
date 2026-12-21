@@ -3,6 +3,23 @@ import SwiftTLATesting
 import Testing
 
 struct DirectedCallsTests {
+    @Test("Store claims can observe a serviced request before its caller receives the answer")
+    func pendingReply() throws {
+        let start = try Store.Machine.makeMachine()
+        var context = CheckingContext(registers: Store.Machine.CheckingRegisters())
+        let starts = try start.steps(checking: &context)
+        try #require(starts.count == 2)
+        for send in starts {
+            let choices = try send.machine.steps(checking: &context)
+            let served = try #require(choices.first { !$0.machine.snapshot.queues[1].isEmpty })
+            #expect(served.machine.snapshot.queues.map(\.count) == [0, 1])
+            let model = try served.machine._systemModel()
+            #expect(!model.checkout.answered && !model.warehouse.answered)
+            let failures = try served.machine.violatedInvariants(checking: [.noDoubleAllocation, .successRequiresAnswer], atLevel: 2)
+            #expect(failures.isEmpty)
+        }
+    }
+
     @Test("The result uses the value at the return point and requires a waiting caller")
     func results() throws {
         let start = try Inventory.Machine.makeMachine()

@@ -238,7 +238,9 @@ extension SystemMachine {
         let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues,
             configuration: snapshot.configuration).isIdle
         return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration,
-            queues: snapshot.queues, wires: wires(for: snapshot.members).map { ($0.declaration, $0.copyValue) }, isIdle: idle))
+            queues: snapshot.queues, wires: wires(for: snapshot.members).map {
+                ($0.linkedMember, $0.carried == nil, $0.copyValue)
+            }, isIdle: idle))
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {

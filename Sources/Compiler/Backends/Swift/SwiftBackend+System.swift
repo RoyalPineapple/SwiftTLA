@@ -117,7 +117,9 @@ extension SwiftBackend {
         let parent = index[ownRole] ?? boxes.count
         var actionCases: [String] = [], descriptions: [String] = []
         var wires: [String] = []
-        func addWire(_ handle: String, _ delivery: String, _ expression: String) {
+        var pending: [(handle: String, box: Int, output: Bool)] = []
+        func addWire(_ handle: String, _ delivery: String, output: Bool, _ expression: String) {
+            pending.append((handle, index[handle] ?? 0, output))
             if let member = system.members.first(where: { $0.handle == handle && $0.isCopies }) {
                 actionCases.append("case \(name(delivery))(SwiftTLA.MemberID<\(member.typeName)>)")
                 descriptions.append("case .\(name(delivery))(let id): \"\(delivery)(\\(id))\"")
@@ -135,7 +137,7 @@ extension SwiftBackend {
             let delivery = SystemFormalNames.deliveryStepName(from: handler.memberHandle, effect: "outputs")
             let many = copies.contains(handler.memberHandle)
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
-            addWire(handler.memberHandle, delivery, """
+            addWire(handler.memberHandle, delivery, output: true, """
             SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : ""))) },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
@@ -163,7 +165,7 @@ extension SwiftBackend {
         for member in sendTargets(system) {
             let delivery = SystemFormalNames.deliveryStepName(from: ownRole, effect: "_send_" + member.handle)
             let many = copies.contains(member.handle)
-            addWire(member.handle, delivery, """
+            addWire(member.handle, delivery, output: false, """
             SwiftTLA.SystemWire(sendingTo: \(index[member.handle] ?? 0), \(member.typeName).Machine.self, from: \(parent),
                 role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
                 \(many ? "copy: _id, " : "")delivery: .\(name(delivery))\(many ? "(_id)" : ""))
@@ -172,6 +174,7 @@ extension SwiftBackend {
         let replyWires = sendTargets(system).compactMap { member -> String? in
             guard hasCaller(member, in: system, calls: calls),
                   !system.handlers.contains(where: { $0.memberHandle == member.handle }) else { return nil }
+            pending.append((member.handle, index[member.handle] ?? 0, true))
             let delivery = SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs")
             actionCases.append("case \(name(delivery))")
             descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
@@ -180,7 +183,7 @@ extension SwiftBackend {
                 returningFrom: \(index[member.handle] ?? 0), capacity: \(member.capacity), delivery: .\(name(delivery)))] : [])
             """
         }.joined()
-        let observed = observedMembers(system, typeName: typeName, machineOf: machineOf)
+        let observed = observedMembers(system, typeName: typeName, pending: pending)
 
         // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
         // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
@@ -666,7 +669,8 @@ extension SwiftBackend {
             """
     }
 
-    static func observedMembers(_ system: WiredSystemSyntax.System, typeName: String, machineOf: [String: String])
+    static func observedMembers(_ system: WiredSystemSyntax.System, typeName: String,
+                                pending: [(handle: String, box: Int, output: Bool)])
         -> (declarations: String, loads: String) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         var declarations = """
@@ -678,56 +682,46 @@ extension SwiftBackend {
 
             """
         var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
-        let sends = sendTargets(system)
-        guard !inFlightHandlers(system).isEmpty || !sends.isEmpty else { return (declarations, loads) }
+        guard !pending.isEmpty else { return (declarations, loads) }
         var cases: [String] = [], reads: [String] = []
-        func pending(_ handle: String, _ delivery: String, _ index: Int) {
+        for (handle, box, output) in pending {
+            let delivery = name(output ? handle + "Output" : "sentTo_" + handle)
+            let endpoint = "(\(box), \(output))"
             if let member = system.members.first(where: { $0.handle == handle && $0.isCopies }) {
                 let id = "SwiftTLA.MemberID<\(member.typeName)>"
                 cases.append("case \(delivery)(\(id))")
                 reads.append("""
-                case \(index):
+                case \(endpoint):
                     guard let _copy, let id = \(id)(formalValue: _copy) else { throw SwiftTLA.SystemMachineError.memberMismatch }
                     self = .\(delivery)(id)
                 """)
             } else {
                 cases.append("case \(delivery)")
-                reads.append("case \(index): self = .\(delivery)")
+                reads.append("case \(endpoint): self = .\(delivery)")
             }
         }
-        // An output of a `@Linked` member waiting for its `@Outputs` method. It names the member, not the output.
-        for (offset, handler) in inFlightHandlers(system).enumerated() {
-            let delivery = name(handler.memberHandle + "Output"), index = offset
-            pending(handler.memberHandle, delivery, index)
-        }
-        // A message sent through a `@Linked` member's door, after the `@Outputs` wires. It names the member.
-        for (offset, member) in sends.enumerated() {
-            let delivery = name("sentTo_" + member.handle)
-            let index = inFlightHandlers(system).count + offset
-            pending(member.handle, delivery, index)
-        }
         declarations += """
-            /// A message in flight: an output of a `@Linked` member waiting for its `@Outputs` method (`chimeOutput`),
-            /// or a message waiting at a `@Linked` member's door (`sentTo_chime`).
+            /// One pending door request or service output, including a directed result.
             private enum Delivery: Hashable, Sendable {
                 \(cases.joined(separator: "\n"))
 
-                /// The message `_message` waiting on the wire at `_wire`: the linked members' outputs, then their doors.
-                init(_wire: SwiftTLA.TLAValue.IntegerLiteralType, _ _copy: SwiftTLA.TLAValue?) throws {
-                    switch _wire {
+                /// Decode the bound wire directly so optional outboxes cannot shift subsequent endpoints.
+                init(_member: SwiftTLA.TLAValue.IntegerLiteralType, _ output: SwiftTLA.TLAValue.BooleanLiteralType,
+                     _ _copy: SwiftTLA.TLAValue?) throws {
+                    switch (_member, output) {
                     \(reads.joined(separator: "\n"))
                     default: throw SwiftTLA.SystemMachineError.memberMismatch
                     }
                 }
             }
 
-            /// The messages in flight: the linked members' outputs, then their doors, the oldest first on each.
+            /// The messages in physical wire order, oldest first on each.
             /// A member's wires are its own: only the member's claims read its `pendingDeliveries`.
             private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }
             private var _swiftTLAPendingDeliveries: [Delivery] = []
 
             """
-        loads += "\nif let _pending = try _models._pendingDeliveries({ try \(typeName).Delivery(_wire: $0, $1) }) {\n"
+        loads += "\nif let _pending = try _models._pendingDeliveries({ try \(typeName).Delivery(_member: $0, $1, $2) }) {\n"
             + "    _system._swiftTLAPendingDeliveries = _pending\n}"
         return (declarations, loads)
     }
