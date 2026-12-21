@@ -59,10 +59,10 @@ struct SwiftRecordOperationTests {
         let swift = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!swift.contains("struct NativeRecord"))
         #expect(!swift.contains(".compile("))
-        let formal = try model.program.renderModule()
-        #expect(formal.renderedModuleSource.contains("count |->"))
-        #expect(formal.renderedModuleSource.contains("ready |->"))
-        #expect(!formal.renderedModuleSource.contains("RecordMachine.Packet"))
+        let formal = try CheckedTurn(source: swiftRecordSource(), declaration: "RecordMachine").bundle.tla
+        #expect(formal.contains("count |->"))
+        #expect(formal.contains("ready |->"))
+        #expect(!formal.contains("RecordMachine.Packet"))
 
         // A fixed choice among records keeps the records' nominal type.
         for predicate in ["candidate in candidate.count == 2", "$0.count == 2"] {

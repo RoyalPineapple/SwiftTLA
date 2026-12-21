@@ -4,7 +4,7 @@ import Testing
 
 struct FormalUnicodeKeyTransitionTests {
     private func renderModel() throws -> any GraphSpecification {
-        let check = CheckRequest<FormalUnicodeKeyTransition.Machine>("UnicodeKeys", checking: [.readsOneKey])
+        let check = CheckRequest<FormalUnicodeKeyTransition.Machine>("UnicodeKeys", checking: [.ReadsOneKey])
         return try checkedScenario(check, in: "FormalUnicodeKeyTransitionFixtures.swift")
     }
 

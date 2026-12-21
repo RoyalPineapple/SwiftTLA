@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAGateCore
 import Testing
 import SwiftTLA
 
@@ -39,9 +41,18 @@ struct GeneratedSwiftRecordTests {
             #expect(try machine.violatedInvariants(checking: [property], atLevel: 1).isEmpty, "Unexpected violation of \(property)")
         }
         let caseName = try #require(GeneratedSwiftRecord.Machine.formalPropertyNames[.OrderedCaseSelection])
-        let caseDefinition = try #require(try compiledFixture(GeneratedSwiftRecord.self, in: "GeneratedSwiftRecordFixtures.swift").render().tlaBundle.tla
-            .split(separator: "\n").first { $0.hasPrefix(caseName + " ==") })
-        #expect(caseDefinition.contains("(IF ((packet).count >= 0) THEN 1 ELSE (IF ((packet).count >= 0) THEN 2 ELSE 0))"))
+        // The native fixture deliberately shadows standard names. The file gate
+        // rejects that spelling. Keep the same record and claim for formal checking.
+        let file = testSourceFile("GeneratedSwiftRecordFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let rejected = Gate.check(source: source, file: file.path)
+        #expect(rejected.diagnostics.contains { $0.message.contains("typealias Array") })
+        let unshadowed = source.components(separatedBy: "\n").filter {
+            !$0.contains("typealias Array =") && !$0.contains("typealias Swift =")
+        }.joined(separator: "\n")
+        let turn = try CheckedTurn(source: unshadowed, declaration: "GeneratedSwiftRecord")
+        let caseDefinition = try turn.definition(caseName)
+        #expect(caseDefinition.contains("(IF packet.count >= 0 THEN 1 ELSE IF packet.count >= 0 THEN 2 ELSE 0) = 1"))
         let candidates = try machine.successors(for: .advance(process: 0))
         #expect(candidates.map { $0.state.packet.count }.sorted() == [1, 1, 2, 2])
         for candidate in candidates {

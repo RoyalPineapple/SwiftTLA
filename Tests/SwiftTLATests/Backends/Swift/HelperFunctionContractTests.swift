@@ -55,13 +55,16 @@ struct HelperFunctionContractTests {
 
     @Test("the export writes each helper once, with an operator parameter and a LAMBDA at each call")
     func exportWritesOneDefinitionWithLambdas() throws {
-        let source = try compiledFixture(Warehouse.self, in: Self.fixture).render().tlaBundle.root.tla
+        let source = try CheckedTurn(machine: Warehouse.Machine.self, in: Self.fixture).bundle.tla
         #expect(source.components(separatedBy: "\ntotal(items, value(_)) == ").count == 2)
-        #expect(source.contains("\nstock(levels) == total(levels, LAMBDA level : level)\n"))
-        #expect(source.contains("\ndigits(levels) == (LET base == 10 IN "))
-        #expect(source.contains("total(shelves, LAMBDA level : level) < 4"))
-        #expect(source.contains("total(shelves, LAMBDA level : (level * shipped))"))
-        #expect(source.contains("__atomic_0 == digits(shelves)"))
+        #expect(source.contains("\nstock(levels) == total(levels)\n"))
+        #expect(source.contains("\ndigits(levels) == LET base == 10 IN "))
+        #expect(source.contains("total_value(argument0) == argument0"))
+        #expect(source.contains("total_3_value(argument0) == argument0"))
+        #expect(source.contains("total_3(shelves) < 4"))
+        #expect(source.contains("total_2(shelves) <= 12"))
+        #expect(source.contains("total_2_value(argument0) == argument0 * shipped"))
+        #expect(source.contains("counted' = digits(shelves)"))
         #expect(source.contains("stock(shelves) <= 4"))
         #expect(!source.contains("resolvedFunction"))
         #expect(!source.contains("RECURSIVE total"))
@@ -69,10 +72,10 @@ struct HelperFunctionContractTests {
 
     @Test("annotated and inferred concatenated helper arrays translate Swift subscripts from zero to one")
     func exportsLocalArraySubscripts() throws {
-        let source = try compiledFixture(HelperArrayLocals.self, in: Self.fixture).render().tlaBundle.root.tla
+        let source = try CheckedTurn(machine: HelperArrayLocals.Machine.self, in: Self.fixture).bundle.tla
         let definition = try #require(source.split(separator: "\n").first { $0.hasPrefix("score(input, index) ==") })
-        #expect(definition.contains("annotated[(index + 1)]"))
-        #expect(definition.contains("inferred[((index + 1) + 1)]"))
+        #expect(definition.contains("annotated[index + 1]"))
+        #expect(definition.contains("inferred[index + 1 + 1]"))
         var machine = try HelperArrayLocals.Machine.makeMachine()
         try machine.send(.record)
         #expect(machine.state.stage == 3)

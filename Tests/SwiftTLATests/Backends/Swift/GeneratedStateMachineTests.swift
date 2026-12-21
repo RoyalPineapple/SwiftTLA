@@ -57,7 +57,7 @@ struct GeneratedStateMachineTests {
             [.int(2), .int(10), .int(100)], [.int(2), .int(10), .int(200)],
             [.int(2), .int(20), .int(100)], [.int(2), .int(20), .int(200)]
         ]
-        let compilation = try syntaxSpecification(EndToEndThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
+        let turn = try CheckedTurn(machine: EndToEndThreeParameterActionMachine.Machine.self, in: "GeneratedStateMachineFixtures.swift")
         let machine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
         let initialTransitions = try #require(graph.transitions[machine.snapshot])
@@ -74,13 +74,11 @@ struct GeneratedStateMachineTests {
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 30, amount: 200)) == false)
 
-        let renderedCalls = try compilation.productExport().actions
-        #expect(renderedCalls.map(\.sourceName) == Array(repeating: "transfer", count: 8))
-        #expect(renderedCalls.map(\.arguments) == expectedArguments)
-        #expect(renderedCalls.map(\.renderedName) == [
-            "transfer__0_0_0", "transfer__0_0_1", "transfer__0_1_0", "transfer__0_1_1",
-            "transfer__1_0_0", "transfer__1_0_1", "transfer__1_1_0", "transfer__1_1_1"
-        ])
+        let exportedName = try turn.action("transfer")
+        #expect(try initialActions.map { try machine.formalCall(for: $0).name } == Array(repeating: exportedName, count: 8))
+        #expect(try turn.definition("Next") ==
+            #"\E source \in {1, 2} : \E destination \in {10, 20} : \E amount \in {100, 200} : transfer(source, destination, amount)"#)
+        #expect(try turn.definition(exportedName) == "value' = source + destination + amount")
 
         var generatedMachine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let before = generatedMachine.state

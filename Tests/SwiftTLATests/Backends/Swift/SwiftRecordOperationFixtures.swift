@@ -5,7 +5,13 @@ import Testing
 @testable import SwiftTLACompiler
 
 func swiftRecordModel(target: String = "packet", replacement: String = "Packet(count: saved.count + 1, ready: true)") throws -> MacroCompilation {
-    let source = Parser.parse(source: """
+    let source = Parser.parse(source: swiftRecordSource(target: target, replacement: replacement))
+    let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+    return try ModelSourceCompiler.parseAndVerify(model)
+}
+
+func swiftRecordSource(target: String = "packet", replacement: String = "Packet(count: saved.count + 1, ready: true)") -> String {
+    """
         @TLAName("Records") @TLAModel
         struct RecordMachine {
             struct Packet: Hashable, Sendable { let count: Int; let ready: Bool }
@@ -24,7 +30,5 @@ func swiftRecordModel(target: String = "packet", replacement: String = "Packet(c
 
             @TLAName("Bounded") @Invariant var bounded: Bool { packet.count <= 1 }
         }
-        """)
-    let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-    return try ModelSourceCompiler.parseAndVerify(model)
+        """
 }

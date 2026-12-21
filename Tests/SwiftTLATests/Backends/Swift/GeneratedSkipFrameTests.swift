@@ -41,7 +41,7 @@ struct GeneratedSkipFrameTests {
         #expect(frames == [variable.id])
         #expect(others == 0)
 
-        _ = try compiledFixture(GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").render().tlaBundle.root.tla
+        _ = try CheckedTurn(machine: GeneratedSkipFrameModel.Machine.self, in: "GeneratedSkipFrameFixtures.swift").bundle.tla
 
         let machine = try GeneratedSkipFrameModel.Machine.makeMachine()
         let successors = try machine.successors(for: .stay)
