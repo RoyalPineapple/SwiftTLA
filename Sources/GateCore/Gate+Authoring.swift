@@ -42,13 +42,6 @@ extension Gate {
         return (pass.found.sorted { $0.position < $1.position }, pass.awaited)
     }
 
-    /// The header-only reader needs the same signature inventory without a model body.
-    package static func awaitedMethods(in model: StructDeclSyntax) -> [String: Set<String>] {
-        var pass = Pass(model: model, nestedInModel: false, modelNames: Gate.builtInModels)
-        _ = pass.processMethods()
-        return pass.awaited
-    }
-
     /// Calls that read a hidden input: time, randomness, the environment, files, the network, other threads, or
     /// the console. The checker never sees these values, so a step that reads one can do what no checked step did.
     ///
