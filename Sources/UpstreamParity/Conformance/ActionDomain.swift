@@ -2,6 +2,25 @@ import SwiftTLA
 import SwiftTLACheckedModel
 
 extension Model {
+    /// Conditional properties need a separate start for each configured input.
+    /// Use the same domains as action labels, including mapped record sets.
+    func temporalBindings() throws -> [Int: [[Literal]]] {
+        var result: [Int: [[Literal]]] = [:]
+        for (index, temporal) in temporals.enumerated() {
+            guard case .conditional = temporal.shape, !temporal.parameters.isEmpty else { continue }
+            var calls: [[TLAValue]] = [[]]
+            for parameter in temporal.parameters {
+                calls = try calls.flatMap { arguments in
+                    try actionValues(parameter, after: arguments).map { arguments + [$0] }
+                }
+            }
+            result[index] = try calls.map { arguments in
+                try zip(arguments, temporal.parameters).map { try $0.literal(of: $1.type, at: $1.span) }
+            }
+        }
+        return result
+    }
+
     /// Enumerate action labels from the checked input domains. The native
     /// machine's enabled actions are independent evidence and may be fewer.
     func actionValues(_ parameter: Parameter, after arguments: [TLAValue]) throws -> [TLAValue] {
@@ -46,6 +65,15 @@ private struct ActionDomain {
             guard case .record(let record) = expression.type else { throw failure }
             if record.isTuple { return .tuple(try fields.map(value)) }
             return .record(TLARecord(try zip(record.fields, fields).map { .init($0.name, try value($1)) }))
+        case .recordField(let base, let index):
+            guard case .record(let type) = base.type else { throw failure }
+            switch try value(base) {
+            case .record(let record):
+                guard let field = record.value(named: type.fields[index].name) else { throw failure }
+                return field
+            case .tuple(let values) where type.isTuple: return values[index]
+            default: throw failure
+            }
         case .constant(let id): return try value(model.constants[id.index].value)
         case .setting(let id):
             guard let supplied = model.settings[id.index].value else { throw failure }

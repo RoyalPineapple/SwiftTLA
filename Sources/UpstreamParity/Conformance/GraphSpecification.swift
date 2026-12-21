@@ -141,7 +141,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         }
         let exported = try model.exportedForComparison(freezing: freeze.map { policy in
             (policy.fields.map { ($0.sourceName, $0.formalName) }, policy.goal)
-        })
+        }, temporalBindings: model.temporalBindings())
         assertions = try model.assertionOperators(in: exported)
         let available = Set(exported.checks.claims.keys.map(\.text)).union(assertions.keys)
         let selected = selection ?? available
