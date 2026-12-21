@@ -1875,9 +1875,7 @@ extension SwiftEmitter {
         failures = try _visitOutcomes(for: action, \(walkedModel)checking: &context) { execution, reply in
             _recordReply?(reply)
         """ : "failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in"
-        let bridge = hasReplies ? """
-            try _visitOutcomes(for: action, \(walkedModel)checking: &context) { snapshot, _ in try visit(snapshot) }
-        }
+        let replyTransport = hasReplies && model.isSystemMember ? """
         \(resultTypes.joined(separator: "\n"))
         public static var _hasReplies: Bool { true }
         public static func _hasReply(_ action: Action) -> Bool {
@@ -1895,6 +1893,11 @@ extension SwiftEmitter {
             if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
             return results
         }
+        """ : ""
+        let bridge = hasReplies ? """
+            try _visitOutcomes(for: action, \(walkedModel)checking: &context) { snapshot, _ in try visit(snapshot) }
+        }
+        \(replyTransport)
         private func _visitOutcomes(for action: Action, \(routedModel)checking context: inout CheckingContext<CheckingRegisters>?,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws
             -> [NativeMachineEvaluationError] {

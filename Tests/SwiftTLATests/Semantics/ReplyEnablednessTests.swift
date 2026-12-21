@@ -4,6 +4,13 @@ import Testing
 @testable import SwiftTLA
 
 struct ReplyEnablednessTests {
+    @Test func aRefinementTargetCanReturnAValueWithoutAMemberTransport() throws {
+        let start = try ReturningTarget.Machine.makeMachine()
+        let outcomes = try start.successors(for: .increment)
+        #expect(outcomes.map { $0.state.count } == [1])
+        #expect(start.state.count == 0)
+    }
+
     @Test func aTypedReplyReadsEnablednessFromTheSourceMachine() throws {
         typealias Machine = ReplyQuery.Machine
         let initial = try Machine.makeMachine()

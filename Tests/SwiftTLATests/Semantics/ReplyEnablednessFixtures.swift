@@ -16,3 +16,13 @@ struct ReplyQuery {
 
     var canInspect: Bool { isEnabled(.action(.inspect(requested: 2))) }
 }
+
+@TLAModel(refinementTarget: true)
+struct ReturningTarget {
+    private(set) var count = 0
+
+    @Action mutating func increment() -> Int {
+        count += 1
+        return count
+    }
+}
