@@ -2263,6 +2263,8 @@ extension SwiftEmitter {
         var declarations: [DeclSyntax] = []
         var fairness: [String] = []
         var configuredFairness: [String] = []
+        // Generated API actions retain the compiled catalog's order and IDs.
+        let actions = model.api.actions
         for (index, condition) in conditions.enumerated() {
             let name: String
             let matcher: String
@@ -2295,18 +2297,18 @@ extension SwiftEmitter {
                 name = "Next"
                 matcher = "{ _ in true }"
             case .action(let id):
-                let action = model.api.actions.first { $0.compiledAction == id }!
+                let action = actions[id.ordinal]
                 name = program[id].renderedName
                 matcher = "{ action in if case .\(action.swiftIdentifier) = action { return true }; return false }"
             case .actionGroup(let ids):
                 name = ids.map { program[$0].renderedName }.joined(separator: " or ")
                 let cases = ids.map { id -> String in
-                    let action = model.api.actions.first { $0.compiledAction == id }!
+                    let action = actions[id.ordinal]
                     return "if case .\(action.swiftIdentifier) = action { return true }"
                 }.joined(separator: "; ")
                 matcher = "{ action in \(cases); return false }"
             case .actionCall(let call):
-                let action = model.api.actions.first { $0.compiledAction == call.action }!
+                let action = actions[call.action.ordinal]
                 // The resolved call lists its arguments in the order of the action's parameters.
                 let arguments = try zip(action.bindings, call.arguments).compactMap { binding, value -> String? in
                     guard binding.isPublic else { return nil }
@@ -2319,7 +2321,7 @@ extension SwiftEmitter {
                 ).description
                 matcher = "{ \(captureList)action in action == \(value) }"
             case .eachAction(let id):
-                let action = model.api.actions.first { $0.compiledAction == id }!
+                let action = actions[id.ordinal]
                 let bindings = program[id].bindings
                 var loops: [String] = []
                 var arguments: [String] = []
@@ -2343,7 +2345,7 @@ extension SwiftEmitter {
                 let outer = binder(actor.binder)
                 var members: [String] = []
                 for member in group.members {
-                    let action = model.api.actions.first { $0.compiledAction == member.action }!
+                    let action = actions[member.action.ordinal]
                     let values = [(member.actor, outer)] + member.suffix.map { ($0, binder(catalog[$0].binder)) }
                     let arguments = values.compactMap { slot, value -> String? in
                         let binding = action[catalog[slot].binder]
