@@ -1,6 +1,7 @@
 import Foundation
 @testable import SwiftTLA
 import SwiftTLACheckedModel
+import SwiftTLACompilerStack
 import SwiftTLAExport
 import SwiftTLAGateCore
 import UpstreamParity
@@ -80,11 +81,16 @@ struct LinkedBoundaryTests {
 
 extension LinkedBoundaryTests {
     private func refusalBody(_ source: String) throws -> String {
-        let parsed = TLAPlusParser.Parser.parse(source: source)
-        try #require(!parsed.hasError)
-        let operators = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
-        let refusal = try #require(operators.first { $0.definedName == "NoUnacceptedMessage" })
-        return refusal.body.trimmedDescription.filter { !$0.isWhitespace }
+        // A decoded class can contain deeply nested record and sequence expressions.
+        // Parse and walk the syntax on the compiler's parser stack.
+        let body: String? = CompilerStack.run(required: CompilerStack.parserStack) {
+            let parsed = TLAPlusParser.Parser.parse(source: source)
+            guard !parsed.hasError else { return nil }
+            let operators = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
+            let refusal = operators.first { $0.definedName == "NoUnacceptedMessage" }
+            return refusal?.body.trimmedDescription.filter { !$0.isWhitespace }
+        }
+        return try #require(body)
     }
 
     @Test("The reduced relay's nested refusal checks decode the member before reading its queues")
