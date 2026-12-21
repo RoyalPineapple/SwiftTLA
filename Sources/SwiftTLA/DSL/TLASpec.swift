@@ -321,7 +321,6 @@ public struct TLASpec: Sendable {
   package var requiresCompleteInstanceBindings = false
   package var actions: [NamedAction]
   package var invariants: [NamedStatePredicate]
-  package var initialInvariantSelections: [PropertyReference] = []
   package var reachabilityProperties: [NamedStatePredicate]
   package var temporalProperties: [NamedTemporal]
   package var fairness: [FairnessCondition]
@@ -471,11 +470,6 @@ public struct InvDecl: ModelProperty, SpecComponent {
     self.name = reference.name
     self.body = body
   }
-}
-
-package struct InitialStatesDecl: SpecComponent {
-  package let invariant: PropertyReference
-  package init(invariant: PropertyReference) { self.invariant = invariant }
 }
 
 public struct ReachableDecl: ModelProperty, SpecComponent {
@@ -670,7 +664,6 @@ package enum SpecBuilder {
   package static func buildExpression(_ expr: VarDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ActionDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: InvDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }

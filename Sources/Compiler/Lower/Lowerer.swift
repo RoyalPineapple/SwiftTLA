@@ -246,12 +246,6 @@ struct Lowerer {
             }
             return (id: entry.id, name: property.name, body: body)
         }
-        guard spec.initialInvariantSelections.isEmpty else {
-            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .binding,
-                path: "initialStates", expected: "starting states written as initial values",
-                actual: "starting states selected by an invariant",
-                nextSafeAction: "Write the starting states in `init` with `#anyOf`.")
-        }
         let temporalBodies = try zip(spec.temporalProperties, layout.temporalProperties).map { property, declaration in
             var scope = rootScope
             let path = "temporalProperties.\(property.name)"

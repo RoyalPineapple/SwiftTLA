@@ -57,8 +57,7 @@ enum AlgorithmLowerer {
         _ algorithm: AlgorithmModel,
         processNames: [String],
         enclosingStateNames: Set<String> = [],
-        formalOperatorDefinitions: [FormalOperatorDefinition] = [],
-        enumerateInitialControl: Bool = false
+        formalOperatorDefinitions: [FormalOperatorDefinition] = []
     ) -> TLASpec {
         let resolvedFormalOperators = formalOperatorDefinitions + algorithm.formalOperatorDefinitions
         let processes = algorithm.processes
@@ -66,8 +65,7 @@ enum AlgorithmLowerer {
             return lowerSequential(
                 algorithm,
                 enclosingStateNames: enclosingStateNames,
-                formalOperatorDefinitions: resolvedFormalOperators,
-                enumerateInitialControl: enumerateInitialControl
+                formalOperatorDefinitions: resolvedFormalOperators
             )
         }
         let requiresProgramCounter = requiresProgramCounter(for: algorithm)
@@ -238,31 +236,8 @@ enum AlgorithmLowerer {
                     algorithm.startsFinished ? control.finished : control.location(first.label.name)
                 ]
             }
-            let initialControl: VariableInitialization
-            if enumerateInitialControl {
-                let locationsByProcess = processes.enumerated().map { index, process in
-                    let control = ControlFlow(algorithm: algorithm.name,
-                        owner: .process(algorithm: algorithm.name, ordinal: index, typeName: process.typeName))
-                    return process.steps.map { control.location($0.label.name) }
-                }
-                let space = StateExpr.functionSet(controlDomain,
-                    .setLiteral(locationsByProcess.flatMap { $0 }))
-                if processes.count > 1 {
-                    let candidate = "__pcal_initial_control"
-                    let restrictions = zip(processes, locationsByProcess).map { process, locations in
-                        StateExpr.forAll(process.domain, controlBinding,
-                            .in(.functionApply(.variable(candidate), .variable(controlBinding)),
-                                .setLiteral(locations)))
-                    }
-                    initialControl = .memberOf(.setFilter(space, candidate,
-                        restrictions.dropFirst().reduce(restrictions[0], StateExpr.and)))
-                } else {
-                    initialControl = .memberOf(space)
-                }
-            } else {
-                initialControl = .expression(.functionLiteral(controlDomain, controlBinding,
-                    .caseExpr(controlCases, nil)))
-            }
+            let initialControl = VariableInitialization.expression(.functionLiteral(controlDomain, controlBinding,
+                .caseExpr(controlCases, nil)))
             variables.insert(NamedVar(
                 name: StateExpr.freshBoundName(CompilerControlSymbol.programCounter.rawValue,
                     avoiding: enclosingStateNames.union(variables.map(\.name) + procedureSlots(procedures).map(\.root))),
@@ -563,8 +538,7 @@ enum AlgorithmLowerer {
     private static func lowerSequential(
         _ algorithm: AlgorithmModel,
         enclosingStateNames: Set<String>,
-        formalOperatorDefinitions: [FormalOperatorDefinition],
-        enumerateInitialControl: Bool
+        formalOperatorDefinitions: [FormalOperatorDefinition]
     ) -> TLASpec {
         let steps = algorithm.sequentialSteps
         let procedures = algorithm.procedures
@@ -654,9 +628,7 @@ enum AlgorithmLowerer {
         var variables = (needsProgramCounter ? [NamedVar(
             name: StateExpr.freshBoundName(CompilerControlSymbol.programCounter.rawValue,
                 avoiding: enclosingStateNames.union((sharedVariables + procedureVariables).map(\.name))),
-            initialization: enumerateInitialControl
-                ? .memberOf(.setLiteral(steps.map { sequentialControl.location($0.label.name) }))
-                : .expression(algorithm.startsFinished ? sequentialControl.finished : sequentialControl.location(first.label.name)),
+            initialization: .expression(algorithm.startsFinished ? sequentialControl.finished : sequentialControl.location(first.label.name)),
             origin: .programCounter
         )] : [])
             + sharedVariables

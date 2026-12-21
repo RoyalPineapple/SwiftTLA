@@ -38,7 +38,6 @@ extension TLASpec {
           bindings: a.bindings
         ))
       } else if let algorithm = comp as? Algorithm {
-        initialInvariantSelections += algorithm.initialSelections.map(\.invariant)
         sourceAlgorithms.append(algorithm)
       } else if let step = comp as? AtomicStep {
         sourceAtomicSteps.append(step)
@@ -48,8 +47,6 @@ extension TLASpec {
         fairnessProfiles.append(profile)
       } else if let i = comp as? InvDecl {
         invariants.append(NamedStatePredicate(name: i.name, body: i.body, reference: i.reference))
-      } else if let initial = comp as? InitialStatesDecl {
-        initialInvariantSelections.append(initial.invariant)
       } else if let property = comp as? ReachableDecl {
         reachabilityProperties.append(.init(name: property.name, body: property.body, reference: property.reference))
       } else if let t = comp as? TemporalDecl {

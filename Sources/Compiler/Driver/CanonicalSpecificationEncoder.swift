@@ -80,9 +80,6 @@ struct CanonicalSpecificationEncoder {
             node("invariant", [$0.name, statePredicate($0.body)])
         }
         list("invariants", invariants) { $0 }
-        list("initialInvariantSelections", spec.initialInvariantSelections) { selected in
-            String(spec.invariants.firstIndex(where: { $0.reference == selected }) ?? -1)
-        }
         if !spec.reachabilityProperties.isEmpty {
             let reachability = spec.reachabilityProperties.map {
                 node("reachable", [$0.name, statePredicate($0.body)])

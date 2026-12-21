@@ -397,8 +397,6 @@ extension Var {
 
 package struct AlgorithmElement: Sendable {
     fileprivate let model: AlgorithmComponentModel
-    fileprivate var processInitialStates: [InitialStatesDecl] = []
-    fileprivate var initialStates: InitialStatesDecl?
 }
 
 package struct AtomicStep: SpecComponent {
@@ -629,10 +627,6 @@ package enum AlgorithmBuilder {
         [AlgorithmElement(model: .reachable(.init(name: component.name, body: component.body, reference: component.reference)))]
     }
 
-    package static func buildExpression(_ component: InitialStatesDecl) -> [AlgorithmElement] {
-        [.init(model: .invalidPlacement(.nestedCheckSelection), initialStates: component)]
-    }
-
     package static func buildExpression(_ component: TemporalDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .temporal(.init(name: component.name, expr: component.expr, bindings: component.bindings, reference: component.reference)))]
     }
@@ -704,7 +698,6 @@ package enum DoBuilder {
 
 package struct Algorithm: Sendable, SpecComponent {
     package private(set) var model: AlgorithmModel
-    package private(set) var initialSelections: [InitialStatesDecl] = []
 
     public init(
         label: String? = nil,
@@ -798,12 +791,7 @@ package struct Algorithm: Sendable, SpecComponent {
     }
 
     private init(name: String, label: String?, fairness: SequentialAlgorithmFairness, elements: [AlgorithmElement]) {
-        var components: [AlgorithmComponentModel] = []
-        for element in elements {
-            initialSelections.append(contentsOf: element.processInitialStates)
-            if let initial = element.initialStates { initialSelections.append(initial) } else { components.append(element.model) }
-        }
-        model = .init(name: name, displayLabel: label, sequentialFairness: fairness, components: components)
+        model = .init(name: name, displayLabel: label, sequentialFairness: fairness, components: elements.map(\.model))
     }
 
     package init(model: AlgorithmModel) {
@@ -826,8 +814,7 @@ private func processElement(
     _ elements: [AlgorithmElement],
     make: ([AlgorithmComponentModel]) -> AlgorithmProcessModel
 ) -> AlgorithmElement {
-    let model = make(elements.compactMap { $0.initialStates == nil ? $0.model : nil })
-    return .init(model: .process(model), processInitialStates: elements.compactMap(\.initialStates))
+    .init(model: .process(make(elements.map(\.model))))
 }
 
 /// Declares one independently scheduled process identified by a literal or model parameter.
