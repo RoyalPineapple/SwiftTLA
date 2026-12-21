@@ -164,6 +164,8 @@ struct MacroTableAgreementTests {
         #expect(entries["TLAShared"]?.plugin == Self.declarationPlugin)
         #expect(entries["spec"] == nil)
         #expect(entries["TLAModel"]?.plugin == Self.modelPlugin)
+        #expect(entries["_TLAProcessWitness"]?.plugin == Self.modelPlugin)
+        #expect(entries["_TLAProcessWitness"]?.roles == ["body"])
     }
 
     @Test("a declaration that adds a conformance the host's table lacks is reported")

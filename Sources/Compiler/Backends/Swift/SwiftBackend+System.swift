@@ -49,20 +49,18 @@ extension SwiftBackend {
     }
 
     /// The macro sees checked process calls and injected requirements on the parent.
-    /// The service machine supplies the result capability when its declaration is external.
+    /// An external caller supplies its own checked requirement usage.
     private static func linkedDeclarations(_ system: WiredSystemSyntax.System, wires: [WireSource],
-                                           calls: Set<String>, callers: Set<String>) -> [String] {
+                                           layout: LinkedWire.Layout) -> [String] {
         system.members.filter(\.isLinked).map { member in
             let handler = system.handlers.first { $0.memberHandle == member.handle }
-            let injected = system.members.flatMap { caller in
-                caller.bindings.filter { $0.target == member.handle }.map { caller.handle + "." + $0.label }
-            }
+            let injected = (layout.sources[member.handle] ?? []).map { $0.caller + "." + $0.requirement }
             let takes = wires.contains { $0.handle == member.handle && !$0.output }
             let reply = handler.map { String(reflecting: $0.method) } ?? "nil"
-            let returns = callers.contains(member.handle) ? "\(member.typeName).Machine._hasReplies" : "false"
+            let returns = layout.callers.contains(member.handle) ? "_awaits_\(member.handle)" : "false"
             let dropped = (handler?.dropped ?? []).map { String(reflecting: $0) }.joined(separator: ", ")
             var producers = system.sendSites[member.handle] ?? []
-            if calls.contains(member.handle) { producers.append("self") }
+            if layout.calls.contains(member.handle) { producers.append("self") }
             let sources = (producers + injected).map { String(reflecting: $0) }.joined(separator: ", ")
             return """
             SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(takes),
@@ -134,14 +132,36 @@ extension SwiftBackend {
         }
         let links = system.members.filter(\.isLinked)
         let outputs = inFlightHandlers(system)
-        let (layout, callers) = LinkedWire.layout(
-            members: links.map(\.handle), handlers: outputs.map(\.memberHandle),
-            hasOwnSteps: system.own != nil || !system.handlers.isEmpty,
-            injected: Set(system.members.flatMap { $0.bindings.map(\.target) }), calls: calls,
-            canReply: Set(links.filter { !$0.isCopies }.map(\.handle)))
-        for wire in layout {
+        let transfers = system.members.flatMap { caller in
+            caller.bindings.map {
+                LinkedWire.Binding(caller: caller.handle, requirement: $0.label, target: $0.target, use: .sibling)
+            }
+        }
+        let layout = LinkedWire.Layout(members: links.map(\.handle), handlers: outputs.map(\.memberHandle),
+            hasOwnSteps: system.own != nil || !system.handlers.isEmpty, bindings: transfers, calls: calls)
+        let roles = Dictionary(uniqueKeysWithValues: system.members.map { ($0.handle, $0) })
+        // A service may offer both returning and one-way operations. Its
+        // capability alone says nothing about which a bound client uses.
+        // Follow each actual requirement through forwarded bindings.
+        let returnSites = try (links + system.requirements).compactMap { role -> String? in
+            guard role.requiresLink || layout.callers.contains(role.handle) else { return nil }
+            let uses: String
+            if calls.contains(role.handle) {
+                uses = "true"
+            } else {
+                let forwarded = try (layout.sources[role.handle] ?? []).map { binding in
+                    guard let caller = roles[binding.caller] else {
+                        throw SourceParseDiagnostic(message: "No caller for this requirement.", source: role.site)
+                    }
+                    return "\(caller.typeName).\(specification)._awaits_\(binding.requirement)"
+                }
+                uses = forwarded.isEmpty ? "false" : forwarded.joined(separator: " || ")
+            }
+            return "public static var _awaits_\(role.handle): Swift.Bool { \(uses) }"
+        }
+        for wire in layout.wires {
             let handle = wire.role
-            guard let member = system.members.first(where: { $0.handle == handle }) else {
+            guard let member = roles[handle] else {
                 throw SourceParseDiagnostic(message: "The linked wire has no member '\(handle)'.", source: host)
             }
             let many = member.isCopies
@@ -171,7 +191,7 @@ extension SwiftBackend {
                     """
                 }
             case .reply:
-                try addWire(handle, delivery, output: true, condition: "\(member.typeName).Machine._hasReplies") { box in
+                try addWire(handle, delivery, output: true, condition: "_awaits_\(handle)") { box in
                     """
                     SwiftTLA.SystemWire<\(specification)>(
                         returningFrom: \(box), capacity: \(member.capacity), delivery: .\(name(delivery)))
@@ -432,12 +452,10 @@ extension SwiftBackend {
             return "\(field) = \(field)._requesting(0, sender: SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent)))"
         }
         let requirements = system.requirements.map { String(reflecting: $0.handle) }
-        let bindings = try system.members.flatMap { caller in
-            let box = try position(caller.handle)
-            return caller.bindings.map { link in
-                "SwiftTLA.SystemLinkReference(box: \(box), requirement: \(String(reflecting: link.label)), "
-                    + "target: \(String(reflecting: link.target)))"
-            }
+        let bindings = try layout.bindings.map { link in
+            let box = try position(link.caller)
+            return "SwiftTLA.SystemLinkReference(box: \(box), requirement: \(String(reflecting: link.requirement)), "
+                + "target: \(String(reflecting: link.target)))"
         }
         let stores = boxes.enumerated().map { position, member in
             copies.contains(member.handle)
@@ -601,10 +619,11 @@ extension SwiftBackend {
                 \(members.joined(separator: ",\n"))
             ]
 
+            \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
-                [\(list(linkedDeclarations(system, wires: wires, calls: calls, callers: callers)))]
+                [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]
             }
             public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 

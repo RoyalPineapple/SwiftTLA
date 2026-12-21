@@ -45,6 +45,30 @@ struct ForwardedRetirementTests {
         #expect(machine.snapshot == step.machine.snapshot)
     }
 
+    private func checkRetiredRoute(_ machine: Machine, reply: TransitionEffectObservation) throws {
+        let outbox = try #require(machine.wires.first {
+            $0.carried == nil && $0.senderRole(in: ForwardedRetirementStore._SwiftTLASystem.members) == "inventory"
+        })
+        let address = try #require(reply.address)
+        try #require(address.retired && address.hops.count == 2)
+        let valid = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration, front: reply)
+        let retirement = try #require(valid.first)
+        #expect(valid.count == 1)
+        #expect(retirement.members.isEmpty && retirement.requests.isEmpty)
+
+        // Preserve the outer service binding, operation, value and lifetime.
+        // Only the inner buyer's requirement is invalid.
+        let secondHop = address.hops[1]
+        var forged = reply
+        forged.address?.hops[1] = .init(role: secondHop.role, requirement: "unknownLink", copy: secondHop.copy)
+        #expect(forged.address?.hops.first == address.hops.first)
+        #expect(forged.address?.retired == true)
+        #expect(forged.baseName == reply.baseName)
+        #expect(throws: SystemMachineError.memberMismatch) {
+            _ = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
+        }
+    }
+
     @Test("Retiring a forwarded caller updates the outer service's message and preserves the replacement", arguments: [false, true])
     func forwardedRetirement(servedBeforeRemoval: Bool) throws {
         let id = MemberID<Checkout>(number: 1)
@@ -79,6 +103,10 @@ struct ForwardedRetirementTests {
         var expectedRetirement = sent
         expectedRetirement.retired = true
         #expect(surviving == expectedRetirement)
+        if servedBeforeRemoval {
+            let retiredReply = try #require(messages(machine, replies: true).first)
+            try checkRetiredRoute(machine, reply: retiredReply)
+        }
 
         try take(.replace(id: id), on: &machine, recording: &turns)
         #expect(try !buyer(machine, id: id)._systemModel().answered)
@@ -100,6 +128,7 @@ struct ForwardedRetirementTests {
         #expect(try oldReply.value(as: Bool.self))
         #expect(try stock(machine).state.available == false)
         #expect(messages(machine, replies: false).first?.address == live)
+        try checkRetiredRoute(machine, reply: oldReply)
 
         try takeInside(&machine, recording: &turns) {
             self.messages($0, replies: true).isEmpty && self.messages($0, replies: false).first?.address == live

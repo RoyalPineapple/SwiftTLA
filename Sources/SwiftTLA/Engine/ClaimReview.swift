@@ -1237,6 +1237,7 @@ struct ClaimReview {
                 property: Property.`resolution`)
         ]
 
+
         public static var _requirements: [String] {
             []
         }

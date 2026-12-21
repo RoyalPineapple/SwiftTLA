@@ -84,12 +84,8 @@ struct SystemScheduling {
     }
 
     static func returnRoute(retired: Bool, operationMatches: Bool, recipientMatches: Bool) -> ReturnRoute {
-        operationMatches && recipientMatches ? (retired ? .retire : .resume) : .invalid
-    }
-
-    /// Every outstanding address for this exact instance becomes retired when it is removed.
-    static func retiresCaller(sameRole: Bool, sameCopy: Bool) -> Bool {
-        sameRole && sameCopy
+        AdmissionRules.acceptsReply(operationMatches: operationMatches, recipientMatches: recipientMatches)
+            ? (retired ? .retire : .resume) : .invalid
     }
 
     /// A sequential call slot may issue another request only after its old live address is gone.
@@ -209,7 +205,7 @@ struct SystemScheduling {
     /// before the step may not hold more than its wire's capacity after it.
     static func admits(before: [Int], after: [Int], capacities: [Int]) -> Bool {
         (0..<before.count).allSatisfy { wire in
-            after[wire] <= before[wire] || before[wire] == 0 || after[wire] <= capacities[wire]
+            AdmissionRules.admitsBatch(before: before[wire], after: after[wire], capacity: capacities[wire])
         }
     }
 
