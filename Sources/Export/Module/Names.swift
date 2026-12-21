@@ -124,6 +124,7 @@ struct Names {
             }
         }
         for field in model.fields { try properties(field.type) }
+        for setting in model.settings { try properties(setting.type) }
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
         var wantedFields = try names(model.fields.map(\.name))
