@@ -531,7 +531,7 @@ private struct StarvingScheduler {
     private(set) var progress = [true, false]
     private(set) var ran = 1
 
-    @Unfair @Action mutating func pick() {
+    @Action mutating func pick() {
         progress[0] = !progress[0]
         ran = 1
     }
