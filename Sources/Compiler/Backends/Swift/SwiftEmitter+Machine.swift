@@ -1674,8 +1674,8 @@ extension SwiftEmitter {
                 kept[field.id] = "state." + variable(field.id)
             }
         }
-        if model.surface.authoredStruct?.process?.plan?.waiting != nil,
-           let waiting = program.layout.variables.first(where: { $0.declaration.name == GeneratedSurface.AuthoredStruct.processWaitingName }) {
+        if let waitingName = model.surface.authoredStruct?.process?.plan?.waitingStorageName,
+           let waiting = program.layout.variables.first(where: { $0.declaration.name == waitingName }) {
             kept[waiting.id] = "state." + variable(waiting.id)
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.

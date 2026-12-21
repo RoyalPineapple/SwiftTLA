@@ -44,7 +44,7 @@ extension SwiftEmitter {
         var slots: [FieldID: VariableID] = [:]
         let locals = plan.locals
         var storage = plan.forwarded.merging(locals.map { ($0.field, $0.storageName) }) { name, _ in name }
-        if let waiting = plan.waiting { storage[waiting] = GeneratedSurface.AuthoredStruct.processWaitingName }
+        if let waiting = plan.waiting, let name = plan.waitingStorageName { storage[waiting] = name }
         for (id, name) in storage {
             guard let field = program.layout.variables.first(where: { $0.declaration.name == name }) else {
                 throw unsupported("a missing process local")
@@ -213,10 +213,10 @@ extension SwiftEmitter {
     /// following authored region is reached by the ordinary inside-step schedule.
     func processReceivingDeclarations() throws -> [DeclSyntax] {
         guard let authored = model.surface.authoredStruct, let process = authored.process,
-              let plan = process.plan, plan.waiting != nil else { return [] }
+              let plan = process.plan, let waitingName = plan.waitingStorageName else { return [] }
         guard let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
               let waiting = program.layout.variables.first(where: {
-                  $0.declaration.name == GeneratedSurface.AuthoredStruct.processWaitingName
+                  $0.declaration.name == waitingName
               }) else { throw unsupported("a linked process without its continuation storage") }
         let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
         let processName = process.name.tla ?? process.name.unescapedSwift
