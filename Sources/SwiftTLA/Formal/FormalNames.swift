@@ -16,12 +16,7 @@ package func exactNameDiagnostic(_ declaration: String, _ request: String) -> Co
 }
 
 // Record fields allow keywords, unlike declarations; lexer restrictions still apply.
-package func isTLARecordFieldName(_ name: String) -> Bool {
-    guard isFormalIdentifier(name) else { return false }
-    if name == "_" || name == "WF_" || name == "SF_" { return true }
-    return !name.hasPrefix("WF_") && !name.hasPrefix("SF_")
-        && name.utf8.contains { (65...90).contains($0) || (97...122).contains($0) }
-}
+package func isTLARecordFieldName(_ name: String) -> Bool { DeclarationNames.isTLARecordFieldName(name) }
 
 package func tlaDeclarationStem(_ name: String) -> String { DeclarationNames.tlaDeclarationStem(name) }
 

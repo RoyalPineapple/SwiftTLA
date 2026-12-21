@@ -327,7 +327,7 @@ extension Model {
             var type = fields[take.field.index].type
             for position in take.path {
                 guard case .record(let declared) = type else { throw ExportDefect("a take's path leaves the records") }
-                queue = .field(queue, TLAName(declared.fields[position].name)!)
+                queue = .reading(queue, declared.fields[position].name)
                 type = declared.fields[position].type
             }
             // The same id must select both the queue and the receiver that can take its front.

@@ -1,4 +1,5 @@
 import SwiftTLACompilerSupport
+import SwiftTLAExport
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -49,7 +50,7 @@ struct NativeCodeGenerationTests {
             .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
         let model = try ModelSourceCompiler.parseAndVerify(declaration)
         let swiftMembers = try SwiftBackend.members(for: model)
-        let module = try model.program.renderModule()
+        let module = try checkedModel(source: file.description, declaration: declaration.name.text, file: fixture.path).exported()
         let machineDeclaration = try #require(swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
         let entries = machineDeclaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
@@ -59,8 +60,8 @@ struct NativeCodeGenerationTests {
         try #require(entries.count == 1, "The paired Swift product lost the macro's refinement entry")
         let swift = swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
         Attachment.record(Array(swift.utf8), named: "PairedParameterlessMembers.swift")
-        Attachment.record(Array(module.renderedModuleSource.utf8), named: "PairedParameterless.tla")
-        let cfg = try module.configuration.render(usesSymmetryReduction: false)
+        Attachment.record(Array(module.tla.utf8), named: "PairedParameterless.tla")
+        let cfg = module.configuration
         Attachment.record(Array(cfg.utf8), named: "PairedParameterless.cfg")
     }
 
@@ -134,8 +135,9 @@ struct NativeCodeGenerationTests {
             @Action mutating func replace() { value = Value.present(amount + 1) }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "DerivedPayload").render().tlaBundle.root.tla
-        #expect(module.contains("CASE"))
+        let turn = try CheckedTurn(source: source, declaration: "DerivedPayload")
+        #expect(try turn.definition("amount") == #"IF value.tag = "absent" THEN 0 ELSE LET amount2 == value.values[1] IN amount2"#)
+        #expect(try turn.definition("replace").contains(#"[tag |-> "present", values |-> <<amount + 1>>]"#))
     }
 
     @Test("Bound parameters retain source APIs and valid emitted declaration names")
@@ -225,27 +227,6 @@ struct NativeCodeGenerationTests {
         }
         #expect(fields == ["a", field].sorted())
         #expect(constructor.children.map(\.resultType) == [.int, .int])
-        var recordNameIndex = 0
-        let syntax = try constructor.operation.tlaSyntax(operandCount: constructor.children.count,
-            binderName: { _ in "unused" }, recordName: {
-                defer { recordNameIndex += 1 }
-                return "record\(recordNameIndex)"
-            })
-        let text = syntax.compactMap { part -> String? in
-            if case .text(let value) = part { return value }
-            return nil
-        }.joined()
-        if bareField {
-            #expect(text.contains("\(field) |-> "))
-        } else {
-            #expect(!text.contains("\(field) |-> "))
-            #expect(text.contains("\"\(field)\""))
-            #expect(text.contains("\\in {"))
-        }
-        #expect(syntax.compactMap { part -> Int? in
-            if case .operand(let index) = part { return index }
-            return nil
-        } == Array(fields.indices))
         var values: [CompiledValue] = fields.map { .integer($0 == "a" ? 2 : 0) }
         try constructor.operation.apply(to: &values, operandCount: 2)
         #expect(values == [.record(CompiledRecord([
@@ -258,39 +239,59 @@ struct NativeCodeGenerationTests {
         #expect(access.resultType == .int)
         try access.operation.apply(to: &values, operandCount: 1)
         #expect(values == [.integer(0)])
-        let bundle = try compilation.productExport().tlaBundle
-        let typed = try program.renderModule().renderedModuleSource
-        for source in [bundle.tla, typed] {
-            if field == "WF_z" {
-                let strict = try #require(source.split(whereSeparator: \.isNewline).first { $0.hasPrefix("StrictRead ==") })
-                #expect(strict.contains("CHOOSE "))
-                #expect(strict.contains("\\in {<<"))
-            }
-            if field == "z" {
-                let empty = try #require(source.split(whereSeparator: \.isNewline).first { $0.hasPrefix("Empty ==") })
-                #expect(empty.components(separatedBy: "\\in {} |-> TRUE]").count - 1 == 2)
-            }
-            if bareField {
-                #expect(source.contains(".\(field)"))
-                let domain = try #require(source.split(whereSeparator: \.isNewline).first { $0.hasPrefix("Domain ==") })
-                if field == "z" {
-                    #expect(domain.contains("Cardinality([a : {0, 1}, z : {0, 1}]) = 4"))
-                } else {
-                    // A contextual first key works in a record literal, but not in a record set.
-                    #expect(!domain.contains("\(field) : "))
-                    #expect(domain.contains(
-                        "Cardinality(UNION {{[\(field) |-> second, a |-> first] : second \\in {0, 1}} : first \\in {0, 1}}) = 4"))
+        let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
+        if field == "z" {
+            let empty = try #require(program.behavior.invariants.first { $0.name == "Empty" })
+            #expect(try evaluator.evaluate(empty.predicate.expression) == .boolean(true))
+        }
+        if field == "WF_z" {
+            let strict = try #require(program.behavior.invariants.first { $0.name == "StrictRead" })
+            #expect(throws: EvalError.divisionByZero) { try evaluator.evaluate(strict.predicate.expression) }
+        }
+
+        let swift = field == "_" ? "`_`" : field
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct RecordIdentity {
+                struct Pair: Hashable { var \(swift): Int; var a: Int }
+                private(set) var count = 0
+                private(set) var __RecordIdentity_record0 = 2
+                private(set) var raw = Pair(\(swift): 0, a: 2)
+                @Action mutating func update() { raw.\(swift) = count }
+                @Invariant var Equal: Bool { Pair(\(swift): count, a: __RecordIdentity_record0) == raw }
+                @Invariant var Read: Bool { raw.\(swift) == 0 }
+                @Invariant var Domain: Bool {
+                    Set((0...1).flatMap { first in
+                        (0...1).map { second in Pair(\(swift): second, a: first) }
+                    }).count == 4
                 }
-            } else {
-                #expect(!source.contains("\(field) |-> "))
-                #expect(!source.contains(".\(field)"))
-                #expect(!source.contains("\(field) : "))
-                #expect(source.contains("[\"\(field)\"]"))
-                #expect(!source.contains("[__RecordIdentity_record0 \\in"))
-                #expect(source.contains("<<count, __RecordIdentity_record0>>"))
-                #expect(!source.contains("[__tla_fn_0 \\in"))
-                #expect(source.contains(") -> __tla_fn_0"))
+                @Invariant var StrictRead: Bool { Pair(\(swift): count, a: 1 / 0).\(swift) == 0 }
             }
+            """, declaration: "RecordIdentity")
+        let equal = try turn.definition("Equal")
+        let domain = try turn.definition("Domain")
+        let strict = try turn.definition("StrictRead")
+        #expect(strict.components(separatedBy: "SwiftDiv(1, 0)").count == 2)
+        #expect(try turn.definition("StrictRead_defined") == "0 /= 0")
+        #expect(equal.components(separatedBy: "__RecordIdentity_record0").count == 2)
+        if bareField {
+            #expect(equal == "[\(field) |-> count, a |-> __RecordIdentity_record0] = raw")
+            #expect(try turn.definition("Read") == "raw.\(field) = 0")
+            #expect(try turn.definition("update").contains("[raw EXCEPT !.\(field) = count]"))
+        } else {
+            #expect(equal == "(\"\(field)\" :> count) @@ (\"a\" :> __RecordIdentity_record0) = raw")
+            #expect(try turn.definition("Read") == "raw[\"\(field)\"] = 0")
+            #expect(try turn.definition("update").contains("[raw EXCEPT ![\"\(field)\"] = count]"))
+            #expect(!turn.bundle.tla.contains("\(field) |-> "))
+            #expect(!turn.bundle.tla.contains(".\(field)"))
+        }
+        if field == "z" {
+            #expect(domain.contains("Cardinality([z: 0..1, a: 0..1]) = 4"))
+        } else {
+            #expect(!domain.contains("\(field): "))
+            #expect(domain.contains("Cardinality(UNION "))
+            #expect(domain.contains(#"second \in 0..1"#))
+            #expect(domain.contains(#"first \in 0..1"#))
+            #expect(try turn.definition("TypeOK").contains("DOMAIN raw = {\"\(field)\", \"a\"}"))
         }
     }
 

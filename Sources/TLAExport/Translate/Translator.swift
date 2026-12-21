@@ -12,6 +12,7 @@ final class Translator {
     /// The module declares `None` though none of its own values need it.
     func needsNone() { usesNone = true }
     func needsIntegers() { modules.insert(.integers) }
+    func needsTLC() { modules.insert(.tlc) }
 
     /// Whether each helper written so far can trap, by position. `Export` writes helpers before
     /// their callers and records each one here.
@@ -215,20 +216,19 @@ final class Translator {
             var parts: [Translated] = []
             for value in values { parts.append(try self.expression(value, scope)) }
             if declared.isTuple { return Translated(tla: .tuple(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined))) }
-            var named: [(TLAName, TLA)] = []
-            for (field, part) in zip(declared.fields, parts) { named.append((try property(field.name), part.tla)) }
-            return Translated(tla: .record(named), defined: Defined.all(parts.map(\.defined)))
+            let named = zip(declared.fields, parts).map { ($0.name, $1.tla) }
+            return Translated(tla: record(named), defined: Defined.all(parts.map(\.defined)))
         case .recordField(let base, let index):
             guard case .record(let declared) = base.type else { throw ExportDefect("a property of something that is not a struct") }
             let whole = try self.expression(base, scope)
-            let part = declared.isTuple ? TLA.apply(whole.tla, [.int(index + 1)]) : .field(whole.tla, try property(declared.fields[index].name))
+            let part = declared.isTuple ? TLA.apply(whole.tla, [.int(index + 1)]) : .reading(whole.tla, declared.fields[index].name)
             return Translated(tla: part, defined: whole.defined)
         case .recordWith(let base, let index, let value):
             guard case .record(let declared) = base.type else { throw ExportDefect("a property of something that is not a struct") }
             let whole = try self.expression(base, scope), new = try self.expression(value, scope)
             return Translated(
                 tla: declared.isTuple ? .except(whole.tla, index: .int(index + 1), new.tla)
-                    : .except(whole.tla, field: try property(declared.fields[index].name), new.tla),
+                    : .replacing(whole.tla, declared.fields[index].name, new.tla),
                 defined: Defined.all([whole.defined, new.defined]))
         case .apply(.rangeArray, let operands):
             return try range(operands[0], scope, as: .array)
@@ -273,18 +273,18 @@ final class Translator {
         guard case .enumeration(let declared) = expression.type else { throw ExportDefect("an enum case without its enum") }
         let item = declared.cases[index]
         guard declared.tagged else { return plain(caseValue(item, of: declared)) }
-        var fields: [(TLAName, TLA)] = []
+        var fields: [(String, TLA)] = []
         var defined: [TLA?] = []
         for (field, argument) in zip(item.fields, arguments) {
             let part = try self.expression(argument, scope)
-            fields.append((try property(field.name), part.tla))
+            fields.append((field.name, part.tla))
             defined.append(part.defined)
         }
         if let tag = declared.tagField {
-            let payload = item.tuplePayload ? [(TLAName("values")!, TLA.tuple(fields.map(\.1)))] : fields
-            return Translated(tla: .record([(try property(tag), .string(item.text))] + payload), defined: Defined.all(defined))
+            let payload = item.tuplePayload ? [("values", TLA.tuple(fields.map(\.1)))] : fields
+            return Translated(tla: record([(tag, .string(item.text))] + payload), defined: Defined.all(defined))
         }
-        let payload = fields.isEmpty ? TLA.tuple([]) : .record(fields)
+        let payload = record(fields)
         return Translated(tla: .record([(try property(item.text), payload)]), defined: Defined.all(defined))
     }
 
@@ -303,11 +303,11 @@ final class Translator {
         if case .caseField(_, _, let field) = expression.kind {
             if family.tagField != nil {
                 let part = item.tuplePayload ? TLA.apply(.field(value.tla, TLAName("values")!), [.int(field + 1)])
-                    : TLA.field(value.tla, try property(item.fields[field].name))
+                    : TLA.reading(value.tla, item.fields[field].name)
                 return Translated(tla: part, defined: Defined.all([value.defined, matches]))
             }
             let payload = TLA.field(value.tla, try property(item.text))
-            return Translated(tla: .field(payload, try property(item.fields[field].name)),
+            return Translated(tla: .reading(payload, item.fields[field].name),
                 defined: Defined.all([value.defined, matches]))
         }
         return Translated(tla: matches, defined: value.defined)
@@ -533,7 +533,7 @@ final class Translator {
         guard family.cases.contains(where: { $0.text == item.text && $0 != item }) else { return matches }
         // Overloads share a base name. Inspect their argument labels only after the outer field exists.
         let payload = TLA.field(value, TLAName(item.text)!)
-        let labels = TLA.set(item.fields.map { .string($0.name) })
+        let labels = TLA.set(item.fields.map { .string(Name.unescaped($0.name)) })
         return .ifThenElse(matches, .infix(.equal, .prefix(.domain, payload), labels), .bool(false))
     }
 
@@ -662,14 +662,14 @@ final class Translator {
             let matches = Self.hasTag(value, item, in: declared)
             if let tag = declared.tagField {
                 let fields = declared.payload(index)
-                let labels = item.tuplePayload ? ["values"] : fields.map(\.name)
+                let labels = item.tuplePayload ? ["values"] : fields.map { Name.unescaped($0.name) }
                 let keys = TLA.infix(.equal, .prefix(.domain, value), .set(([tag] + labels).map { .string($0) }))
                 var checks = [keys]
                 if item.tuplePayload {
                     let tuple = TLA.field(value, TLAName("values")!)
                     checks += tupleChecks(tuple, fields: fields)
                 } else {
-                    for field in fields { checks.append(belongs(.field(value, TLAName(field.name)!), to: field.type)) }
+                    for field in fields { checks.append(belongs(.reading(value, field.name), to: field.type)) }
                 }
                 let valid = checks.dropFirst().reduce(keys) { TLA.infix(.and, $0, $1) }
                 return .ifThenElse(matches, valid, other)
@@ -728,8 +728,11 @@ final class Translator {
             return .quantified(.forAll, each, in: .prefix(.domain, value), both)
         case .record(let declared):
             let parts = declared.isTuple ? tupleChecks(value, fields: declared.fields)
-                : declared.fields.map { belongs(.field(value, TLAName($0.name)!), to: $0.type) }
-            return parts.dropFirst().reduce(parts[0]) { .infix(.and, $0, $1) }
+                : declared.fields.map { belongs(.reading(value, $0.name), to: $0.type) }
+            let fields = parts.dropFirst().reduce(parts[0]) { TLA.infix(.and, $0, $1) }
+            guard !declared.isTuple, declared.fieldNamesForSet == nil else { return fields }
+            let keys = TLA.set(declared.fields.map { .string(Name.unescaped($0.name)) })
+            return .ifThenElse(.infix(.equal, .prefix(.domain, value), keys), fields, .bool(false))
         }
     }
 
@@ -752,8 +755,8 @@ final class Translator {
             // Not every dictionary: only those with every key. `belongs` does not come here.
             return .functionSet(values(of: key), values(of: value))
         case .record(let declared):
-            // The gate accepts only property names that are TLA+ identifiers.
-            return .recordSet(declared.fields.map { (TLAName($0.name)!, values(of: $0.type)) })
+            // Only the structural membership test sees a record with contextual keys.
+            return .recordSet(declared.fields.map { (TLAName(Name.unescaped($0.name))!, values(of: $0.type)) })
         case .optional(let wrapped):
             return .infix(.union, values(of: wrapped), .set([nilValue(for: type)]))
         case .set(let element): return .prefix(.powerSet, values(of: element))
@@ -772,7 +775,8 @@ extension ModelType {
         case .enumeration(let declared): declared.tagged
         case .dictionary, .totalMap, .range: true
         case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck
-        case .record(let declared): declared.isTuple || declared.fields.contains { $0.type.needsStructuralCheck }
+        case .record(let declared):
+            declared.isTuple || declared.fieldNamesForSet == nil || declared.fields.contains { $0.type.needsStructuralCheck }
         }
     }
 }

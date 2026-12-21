@@ -64,12 +64,12 @@ private struct ActionDomain {
         case .record(let fields):
             guard case .record(let record) = expression.type else { throw failure }
             if record.isTuple { return .tuple(try fields.map(value)) }
-            return .record(TLARecord(try zip(record.fields, fields).map { .init($0.name, try value($1)) }))
+            return .record(TLARecord(try zip(record.fields, fields).map { .init(Name.unescaped($0.name), try value($1)) }))
         case .recordField(let base, let index):
             guard case .record(let type) = base.type else { throw failure }
             switch try value(base) {
             case .record(let record):
-                guard let field = record.value(named: type.fields[index].name) else { throw failure }
+                guard let field = record.value(named: Name.unescaped(type.fields[index].name)) else { throw failure }
                 return field
             case .tuple(let values) where type.isTuple: return values[index]
             default: throw failure

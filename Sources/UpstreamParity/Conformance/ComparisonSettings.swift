@@ -61,7 +61,7 @@ extension TLAValue {
         case (.record(let record), .record(let declared)):
             guard declared.fields.count == record.fields.count else { throw invalid(type, at: span) }
             let fields = try declared.fields.map { field in
-                guard let value = record.value(named: field.name) else { throw invalid(type, at: span) }
+                guard let value = record.value(named: Name.unescaped(field.name)) else { throw invalid(type, at: span) }
                 return try value.literal(of: field.type, at: span)
             }
             return try .record(declared, fields, at: span)

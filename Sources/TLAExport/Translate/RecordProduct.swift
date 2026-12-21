@@ -8,7 +8,7 @@ extension Translator {
         guard case .mapped(let first, let outer, let group) = groups.kind,
               case .mapped(let second, let inner, let result) = group.kind,
               case .record(let fields) = result.kind, fields.count == 2,
-              case .record(let type) = result.type, !type.isTuple,
+              case .record(let type) = result.type, !type.isTuple, let keys = type.fieldNamesForSet,
               case .local(let left) = fields[0].kind, case .local(let right) = fields[1].kind,
               (left == first && right == second) || (left == second && right == first) else { return nil }
 
@@ -20,8 +20,8 @@ extension Translator {
 
         let a = try expression(outer, scope), b = try expression(inner, scope)
         var product = TLA.recordSet([
-            (try property(type.fields[0].name), left == first ? a.tla : b.tla),
-            (try property(type.fields[1].name), right == first ? a.tla : b.tla)
+            (keys[0], left == first ? a.tla : b.tla),
+            (keys[1], right == first ? a.tla : b.tla)
         ])
         // Swift never evaluates the second domain for an empty first one.
         if b.defined != nil { product = .ifThenElse(.infix(.equal, a.tla, .set([])), .set([]), product) }
