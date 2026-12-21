@@ -100,8 +100,9 @@ package struct GeneratedSurface: Sendable {
         /// The argument label of each parameter of each `@Temporal` method, `nil` for `_`, by formal name. A `@Temporal`
         /// property has no entry.
         package var temporalLabels: [String: [String?]] = [:]
-        /// The check calls each Swift declaration and reports its formal name in the same order.
         var constraintInputs: Set<String> = []
+        var transitionInputs: Set<String> = []
+        /// The check calls each Swift declaration and reports its formal name in the same order.
         package var constraints: [(formalName: String, swiftName: String)] = []
         package var actionConstraints: [(formalName: String, swiftName: String)] = []
         package var assumptions: [String] = []
@@ -168,11 +169,13 @@ package final class MacroCompilation: Sendable {
 
     /// Actions whose enabledness is read by a compiled native consumer.
     var nativeEnabledActionIDs: Set<ActionID> {
-        var ids = Set(program.behavior.constraints.compactMap(\.loweredQuery).flatMap(\.enabledActions))
+        let clauses = program.behavior.constraints + program.behavior.actionConstraints
+        var ids = Set(clauses.compactMap(\.loweredQuery).flatMap(\.enabledActions))
         for action in api.actions {
             ids.formUnion(program.behavior.enabledActionDependencies[action.compiledAction] ?? [])
         }
         var enabled = surface.authoredStruct?.constraintInputs ?? []
+        if let authored = surface.authoredStruct { enabled.formUnion(authored.transitionInputs) }
         for property in program.behavior.invariants + program.behavior.reachabilityProperties {
             let key = program.layout.stateProperties[property.id.ordinal].declaration.name
             let owner = surface.authoredStruct

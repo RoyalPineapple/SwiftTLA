@@ -37,8 +37,8 @@ package struct CompiledBehavior: Sendable {
     }
 
     mutating func resolvePropertyNames(_ names: [PropertyID: String]) {
-        invariants = invariants.map { .init(id: $0.id, name: names[$0.id]!, loweredQuery: $0.loweredQuery) }
-        reachabilityProperties = reachabilityProperties.map { .init(id: $0.id, name: names[$0.id]!, loweredQuery: $0.loweredQuery) }
+        invariants = invariants.map { .init(id: $0.id, name: names[$0.id]!, body: $0.body) }
+        reachabilityProperties = reachabilityProperties.map { .init(id: $0.id, name: names[$0.id]!, body: $0.body) }
         temporalProperties = temporalProperties.map {
             .init(id: $0.id, name: names[$0.id]!, expression: $0.expression, bindings: $0.bindings)
         }

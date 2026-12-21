@@ -86,20 +86,23 @@ package struct StructModelSyntax {
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, process: process?.checked)
         let dependencies = checkedModel?.claimDependencies
-        for property in properties where [.invariant, .reachable, .constraint].contains(property.role) {
+        for property in properties {
             let checked = property.claimIndex.flatMap { dependencies?[$0] }
             let name = checked?.name ?? property.check.name
             let key = name.tla ?? name.unescapedSwift
             let inputs = checkedModel.flatMap { model in
                 checked.map { Set($0.inputs.enabled.map { model.actions[$0.index].name.unescapedSwift }) }
             }
-            if property.role == .constraint {
-                if let inputs { facts.constraintInputs.formUnion(inputs) }
-                continue
+            switch property.role {
+            case .constraint: if let inputs { facts.constraintInputs.formUnion(inputs) }
+            case .actionConstraint: if let inputs { facts.transitionInputs.formUnion(inputs) }
+            case .invariant:
+                facts.invariants[key] = .init(getter: name.unescapedSwift, enabledInputs: inputs,
+                    query: property.query(requirements: checked?.requirements))
+            case .reachable:
+                facts.reachable[key] = .init(getter: name.unescapedSwift, enabledInputs: inputs, query: nil)
+            default: break
             }
-            let claim = GeneratedSurface.AuthoredStruct.Claim(getter: name.unescapedSwift, enabledInputs: inputs,
-                query: property.query(requirements: checked?.requirements))
-            if property.role == .invariant { facts.invariants[key] = claim } else { facts.reachable[key] = claim }
         }
         facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.linkedOperations = process?.linkedOperations ?? [:]

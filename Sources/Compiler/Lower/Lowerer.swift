@@ -240,13 +240,9 @@ struct Lowerer {
         let definitions = try actionDeclarations.entries.map { try lower($0) }
         let actions = try actionDeclarations.resolve(definitions)
         let statePropertyBodies = try zip(spec.invariants + spec.reachabilityProperties, layout.stateProperties).map { property, entry in
-            let body: IRExpr?
-            switch property.body {
-            case .expression(let expression):
+            let body = try property.body.mapExpression { expression in
                 let group = entry.declaration.kind == .invariant ? "invariants" : "reachabilityProperties"
-                body = try lower(expression, at: "\(group).\(property.name).body", scope: rootScope)
-            case .getter:
-                body = nil
+                return try lower(expression, at: "\(group).\(property.name).body", scope: rootScope)
             }
             return (id: entry.id, name: property.name, body: body)
         }
@@ -367,7 +363,7 @@ struct Lowerer {
         }
         let fairnessProfiles = try lowerFairnessProfiles(spec.fairnessProfiles, base: compiledFairness)
         let stateProperties = statePropertyBodies.map { property in
-            CompiledStatePredicate(id: property.id, name: property.name, loweredQuery: property.body.map(predicate))
+            CompiledStatePredicate(id: property.id, name: property.name, body: property.body.mapExpression(predicate))
         }
         let temporalProperties = try temporalBodies.map { property in
             for binding in property.bindings {
@@ -384,27 +380,30 @@ struct Lowerer {
         func clauses(_ values: [ModelPredicateClause], named name: String, in scope: BindingScope,
                      fixed: Bool = false) throws -> [CompiledClause] {
             try values.enumerated().map { index, clause in
-                guard case .expression(let body) = clause.body else {
-                    return CompiledClause(sourceOffset: clause.sourceOffset, loweredQuery: nil)
-                }
                 let path = "\(name)[\(index)]"
-                do {
-                    let expression = try lower(body, at: path, scope: scope)
+                let body = try clause.body.mapExpression { source in
+                    let expression: IRExpr
+                    do {
+                        expression = try lower(source, at: path, scope: scope)
+                    } catch var diagnostic as CompilationDiagnostic {
+                        if diagnostic.sourceOffset == nil { diagnostic.sourceOffset = clause.sourceOffset }
+                        throw diagnostic
+                    }
                     if fixed {
                         let reads = expression.stateRequirements(operators: operators)
                         guard reads.variables.isEmpty && !reads.requiresCompleteState else {
-                            throw CompilationDiagnostic(code: .stateDependentAssumption, stage: .lowering,
+                            var diagnostic = CompilationDiagnostic(code: .stateDependentAssumption, stage: .lowering,
                                 path: path, expected: "a state-independent module assumption",
                                 actual: reads.requiresCompleteState ? "an assumption that evaluates action enabledness"
                                     : "an assumption that reads model state",
                                 nextSafeAction: "Express state rules as invariants or temporal properties.")
+                            diagnostic.sourceOffset = clause.sourceOffset
+                            throw diagnostic
                         }
                     }
-                    return CompiledClause(sourceOffset: clause.sourceOffset, loweredQuery: predicate(expression))
-                } catch var diagnostic as CompilationDiagnostic {
-                    if diagnostic.sourceOffset == nil { diagnostic.sourceOffset = clause.sourceOffset }
-                    throw diagnostic
+                    return predicate(expression)
                 }
+                return CompiledClause(sourceOffset: clause.sourceOffset, body: body)
             }
         }
         let assumptions = try clauses(spec.assumptions, named: "assume", in: rootScope, fixed: true)

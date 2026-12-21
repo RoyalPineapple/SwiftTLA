@@ -92,10 +92,10 @@ struct CanonicalSpecificationEncoder {
         }
         list("formalParameters", formalParameters) { $0 }
         list("actions", spec.actions, canonicalAction)
-        func statePredicate(_ body: PredicateBody) -> String {
+        func statePredicate(_ body: PredicateBody<StateExpr>) -> String {
             switch body {
             case .expression(let expression): canonicalExpression(expression)
-            case .getter(let identity): node("getter", [identity])
+            case .getter(_, let formal, let identity): node("getter", [formal, identity])
             }
         }
         let invariants = spec.invariants.map {

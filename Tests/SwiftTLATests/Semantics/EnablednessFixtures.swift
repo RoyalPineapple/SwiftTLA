@@ -70,3 +70,23 @@ struct ConstraintOnlyEnabledness {
 
     @TLAName("Admitted") @Constraint var admitted: Bool { mayProceed }
 }
+
+/// Only the transition constraint queries the selected input's current enabledness.
+@TLAModel
+struct TransitionOnlyEnabledness {
+    private(set) var ticket = 2
+
+    @TLAName("InspectTicket") @Action mutating func inspect(@In(1...2) requested: Int) throws {
+        try #when(requested == ticket)
+    }
+
+    @Action mutating func switchTicket() { ticket = 1 }
+
+    @TLAName("SelectedTicketEnabled") @StateView var canInspect: Bool {
+        isEnabled(.action(.inspect(requested: 2)))
+    }
+
+    var mayProceed: Bool { canInspect }
+
+    @TLAName("Admitted") @ActionConstraint func admitted(next: Self) -> Bool { mayProceed && next.ticket == 1 }
+}

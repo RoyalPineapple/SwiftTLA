@@ -574,14 +574,28 @@ package struct CompiledStateQuery: Sendable {
     }
 }
 
+extension PredicateBody where Expression == CompiledStateQuery {
+    var loweredQuery: CompiledStateQuery? {
+        guard case .expression(let query) = self else { return nil }
+        return query
+    }
+
+    /// Count alone cannot detect swapped getters, roles or reordered clauses.
+    func matches(swift: String, formal: String? = nil) -> Bool {
+        guard case .getter(let name, let key, _) = self else { return true }
+        return swift == name && (formal == nil || formal == key)
+    }
+}
+
 /// Keep clauses in source order. The compiler can diagnose each clause without
 /// first joining the expressions and later taking the conjunction apart.
 package struct CompiledClause: Sendable {
     package let sourceOffset: Int?
-    package let loweredQuery: CompiledStateQuery?
+    package let body: PredicateBody<CompiledStateQuery>
+    package var loweredQuery: CompiledStateQuery? { body.loweredQuery }
 
     package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> CompiledClause {
-        .init(sourceOffset: sourceOffset, loweredQuery: try loweredQuery?.map(transform))
+        .init(sourceOffset: sourceOffset, body: try body.mapExpression { try $0.map(transform) })
     }
 }
 
@@ -589,12 +603,13 @@ package struct CompiledStatePredicate: Sendable {
     package let id: PropertyID
     package let name: String
     /// Only assertions and expressions unresolved in this macro invocation need IR.
-    package let loweredQuery: CompiledStateQuery?
+    package let body: PredicateBody<CompiledStateQuery>
+    package var loweredQuery: CompiledStateQuery? { body.loweredQuery }
 
     package func map(
         _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledStatePredicate {
-        .init(id: id, name: name, loweredQuery: try loweredQuery?.map(transform))
+        .init(id: id, name: name, body: try body.mapExpression { try $0.map(transform) })
     }
 }
 

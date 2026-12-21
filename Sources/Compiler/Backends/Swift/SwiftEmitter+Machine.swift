@@ -1501,15 +1501,14 @@ extension SwiftEmitter {
     func authoredModelRead(_ read: String, needsEnabledness: Bool, configurationArguments: String) -> String {
         """
         let _model = try Self._authoredModel(state\(configurationArguments))
-        return \(authoredModelValue(read, needsEnabledness: needsEnabledness, configurationArguments: configurationArguments))
+        return \(authoredModelValue(read, needsEnabledness: needsEnabledness, machine: "Self(execution: state\(configurationArguments))"))
         """
     }
 
     /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` or `isEnabled(.next)` gets the machine's answer for
     /// the same state.
-    private func authoredModelValue(_ read: String, needsEnabledness: Bool, configurationArguments: String) -> String {
-        let machine = "Self(execution: state\(configurationArguments))"
-        return !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
+    private func authoredModelValue(_ read: String, needsEnabledness: Bool, machine: String) -> String {
+        !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
             + "try \(machine).isEnabled(_action) }, next: { try !\(machine).enabledActions().isEmpty }) { \(read) }"
     }
 
@@ -2081,8 +2080,10 @@ extension SwiftEmitter {
         }
         let constraints = model.surface.authoredStruct?.constraints ?? []
         let transitions = model.surface.authoredStruct?.actionConstraints ?? []
-        guard constraints.count == program.behavior.constraints.count,
-              transitions.count == program.behavior.actionConstraints.count else {
+        func matches(_ clauses: [CompiledClause], _ names: [(formalName: String, swiftName: String)]) -> Bool {
+            clauses.elementsEqual(names) { $0.body.matches(swift: $1.swiftName, formal: $1.formalName) }
+        }
+        guard matches(program.behavior.constraints, constraints), matches(program.behavior.actionConstraints, transitions) else {
             throw unsupported("the checked constraints do not match the model's declarations")
         }
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(!transitions.isEmpty) }")
@@ -2109,12 +2110,15 @@ extension SwiftEmitter {
         }
         if !transitions.isEmpty {
             let read = transitions.map { "_model.`\($0.swiftName)`(next: _next)" }.joined(separator: " && ")
+            let needsInputs = model.surface.authoredStruct?.transitionInputs.isEmpty == false
+                || program.behavior.actionConstraints.contains { $0.loweredQuery?.enabledActions.isEmpty == false }
+            let value = authoredModelValue(read, needsEnabledness: needsInputs, machine: "self")
             declarations += try fragments.declarations("""
             public func satisfiesActionConstraint(to successor: Self,
                 checking context: inout CheckingContext<CheckingRegisters>) throws -> \(nativeBoolType) {
                 let _model = try Self._authoredModel(_execution\(arguments))
                 let _next = try Self._authoredModel(successor._execution\(arguments))
-                return \(read)
+                return \(value)
             }
             """)
         } else {
@@ -2140,7 +2144,8 @@ extension SwiftEmitter {
                 """)
                 call = "_assertion\(ordinal)(in: _execution\(arguments))"
             } else {
-                guard let claim = model.surface.authoredStruct?.invariants[layout.declaration.name] else {
+                guard let claim = model.surface.authoredStruct?.invariants[layout.declaration.name],
+                      invariant.body.matches(swift: claim.getter, formal: layout.declaration.name) else {
                     throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
                 }
                 let getter = "_model.`\(claim.getter)`"
@@ -2154,7 +2159,7 @@ extension SwiftEmitter {
                     value = "Self._readInvariant\(ordinal)(_model)"
                 } else {
                     let needsInputs = claim.enabledInputs?.isEmpty == false || invariant.loweredQuery?.enabledActions.isEmpty == false
-                    value = authoredModelValue(getter, needsEnabledness: needsInputs, configurationArguments: arguments)
+                    value = authoredModelValue(getter, needsEnabledness: needsInputs, machine: "Self(execution: state\(arguments))")
                 }
                 declarations += try fragments.declarations("""
                 private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
@@ -2179,12 +2184,14 @@ extension SwiftEmitter {
         var reachabilityChecks: [String] = []
         for property in program.behavior.reachabilityProperties {
             let layout = program.layout.stateProperties[property.id.ordinal]
-            guard let claim = model.surface.authoredStruct?.reachable[layout.declaration.name] else {
+            guard let claim = model.surface.authoredStruct?.reachable[layout.declaration.name],
+                  property.body.matches(swift: claim.getter, formal: layout.declaration.name) else {
                 throw unsupported("the checked reachable claim \(property.name) has no Swift property")
             }
             let ordinal = property.id.ordinal
             let needsInputs = claim.enabledInputs?.isEmpty == false || property.loweredQuery?.enabledActions.isEmpty == false
-            let value = authoredModelValue("_model.`\(claim.getter)`", needsEnabledness: needsInputs, configurationArguments: arguments)
+            let value = authoredModelValue("_model.`\(claim.getter)`", needsEnabledness: needsInputs,
+                machine: "Self(execution: state\(arguments))")
             declarations += try fragments.declarations("""
             private static func _reachable\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName)\(configurationParameters))
                 throws -> \(nativeBoolType) {
@@ -2237,7 +2244,7 @@ extension SwiftEmitter {
                 captureList: captureList)
         }
         let assumptions = model.surface.authoredStruct?.assumptions ?? []
-        guard assumptions.count == program.behavior.assumptions.count else {
+        guard program.behavior.assumptions.elementsEqual(assumptions, by: { $0.body.matches(swift: $1) }) else {
             throw unsupported("the checked assumptions do not match the model's declarations")
         }
         if !assumptions.isEmpty {
