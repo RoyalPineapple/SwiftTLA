@@ -584,8 +584,7 @@ struct ModelReader {
                         throw expressions.refuse(mark, "`@\(name)` on a procedure is not accepted by the new reader yet.")
                     }
                     guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }),
-                        !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
-                        function.genericParameterClause == nil
+                        !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
                     else {
                         throw expressions.refuse(function.name, "A procedure is a `private func name() async throws` and may return a value.")
                     }
@@ -598,9 +597,6 @@ struct ModelReader {
                     }
                     guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }) else {
                         throw expressions.refuse(function.name, "A step is `private`: only its process runs it.")
-                    }
-                    guard function.signature.effectSpecifiers?.asyncSpecifier == nil, function.genericParameterClause == nil else {
-                        throw expressions.refuse(function.signature, "A step is synchronous: the process awaits it, and it runs in one go.")
                     }
                     guard stepFunctions[function.name.text] == nil else {
                         throw expressions.refuse(function.name, "`\(function.name.text)` is declared twice; a step has one form.")

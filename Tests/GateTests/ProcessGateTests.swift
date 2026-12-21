@@ -112,6 +112,10 @@ import Testing
 
     /// Each refusal names the authored place.
     @Test(arguments: [
+        ("@Process private static func run() async throws { try await a(1) }\n@Step private func a(_ n: Int = 0) {}",
+            "Name each input and pass its value at the await, without a default or a domain.", "_ n: Int = 0"),
+        ("@Process private static func run() async throws { try await a() }\n@Step private func a() throws(Never) {}",
+            "Use plain `throws` on a step or procedure that can throw.", "throws(Never)"),
         ("@Process private static func run() async throws { try await finished() }\n@Step private func finished() {}",
             "`finished` is the position after the last step; name the step something else.", "finished"),
         ("@Process private static func run() async throws { if let v = try await a() {} }\n@Step private mutating func a() -> Int { 1 }",

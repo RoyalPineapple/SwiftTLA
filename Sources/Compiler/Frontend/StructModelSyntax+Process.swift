@@ -15,25 +15,11 @@ extension StructModelSyntax {
         var stronglyFair = false
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
-            let parameters = try StructModelSyntax.parameters(of: method)
-            guard method.signature.effectSpecifiers?.throwsClause == nil, method.genericParameterClause == nil,
-                  method.signature.effectSpecifiers?.asyncSpecifier == nil,
-                  method.genericWhereClause == nil, method.body != nil, parameters.allSatisfy({ $0.domain == nil }),
-                  !method.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) else {
-                throw SourceParseDiagnostic(message: "An awaited step must be a synchronous instance method. "
-                    + "Give its inputs at the call site.", source: method.signature)
-            }
-            // `Position.finished` is where the process stands after its function returns.
-            guard method.name.sourceIdentifierName != "finished" else {
-                throw SourceParseDiagnostic(message: "Give this step another name: `position == .finished` means the process "
-                    + "function has returned. `@TLAName(\"finished\")` keeps a formal label.", source: method.name)
-            }
-            let written = method.signature.returnClause?.type
             let result: Gate.StepResult
-            do { result = try Gate.StepResult.read(written, in: primitives.model) } catch {
+            do { result = try Gate.StepResult.read(method, in: primitives.model) } catch {
                 throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
-            if let written, result.kind.mayPend {
+            if let written = method.signature.returnClause?.type, result.kind.mayPend {
                 try primitives.validate(.init(primitive: .progress, qualified: result.qualified), at: written)
             }
             return ActionMethod(function: method, formalName: try ParserSession.structHelperName(method),
