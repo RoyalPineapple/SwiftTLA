@@ -8,8 +8,9 @@ extension SwiftEmitter {
         let factory: String
     }
 
-    func refinementStorage(_ fields: [CompiledVariableLayout], parameters: String, arguments: String) throws -> RefinementStorage? {
-        guard !fields.isEmpty, model.surface.authoredStruct != nil, !model.surface.isOwnPart else { return nil }
+    func refinementStorage(parameters: String, arguments: String) throws -> RefinementStorage? {
+        let fields = model.carriedFields
+        guard !fields.isEmpty else { return nil }
         let sorted = fields.sorted { $0.declaration.name < $1.declaration.name }
         let labels = GeneratedMachineAPI.generatedIdentifiers(sorted.map { "stored_" + $0.declaration.name }, fallback: "slot")
         var types = ["identity: ()"]

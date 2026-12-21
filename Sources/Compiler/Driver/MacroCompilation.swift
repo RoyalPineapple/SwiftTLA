@@ -460,6 +460,16 @@ package final class MacroCompilation: Sendable {
         namespace && hasMachine ? typeName + "." + machineName : typeName
     }
     /// Whether the model has a machine: state, steps or outputs. A model with none is a stateless assumption module.
+    /// Only actual snapshot storage travels through a refinement. A single
+    /// unconditional loop can have a process without a stored program counter.
+    var carriedFields: [CompiledVariableLayout] {
+        guard surface.authoredStruct != nil, !surface.isOwnPart else { return [] }
+        return program.layout.variables.filter { !$0.exposesPublicState }
+    }
+
+    package var carriesStorage: Bool { !carriedFields.isEmpty }
+    package var projectsState: Bool { !program.layout.variables.isEmpty }
+
     package var hasMachine: Bool {
         !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
     }
