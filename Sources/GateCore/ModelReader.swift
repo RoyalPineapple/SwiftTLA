@@ -517,16 +517,26 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        var preferred: [String: ExprSyntax]?
         var others: [VariableDeclSyntax] = []
         for variable in computed {
             do throws(Refusal) {
-                if !variable.attributes.unknown(besides: [Vocabulary.rename]).isEmpty {
+                if !variable.attributes.unknown(besides: [Vocabulary.rename, Vocabulary.stateView]).isEmpty {
                     others.append(variable)
                     continue
                 }
                 guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                     case .getter(let body)? = binding.accessorBlock?.accessors, let annotation = binding.typeAnnotation
                 else { throw expressions.refuse(variable, "A computed property is `var name: Type { value }` in the subset.") }
+                let isStatic = variable.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
+                if isStatic, name == "initial", annotation.type.trimmedDescription == "State" {
+                    guard preferred == nil, variable.attributes.isEmpty else { throw expressions.refuse(variable, "Declare one preferred start.") }
+                    preferred = try expressions.preferredStart(body, fields: Set(slots.map { $0.name.swift }))
+                    continue
+                }
+                if variable.attributes.has(Vocabulary.stateView), isStatic {
+                    throw expressions.refuse(variable, "A state view reads the current instance.")
+                }
                 try declare(name, nil, [], try types.read(annotation.type), body, variable, variable.attributes)
             } catch { refusals.append(error) }
         }
@@ -698,7 +708,18 @@ struct ModelReader {
                 refusals.append(expressions.refuse(slot.node, "Give the property its starting value here or in `init`."))
                 continue
             }
-            fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at))
+            var value: Expr?
+            if let preferred {
+                if let source = preferred[slot.name.swift] {
+                    var closed = Scope()
+                    do { value = try expressions.read(source, &closed, expecting: slot.type) } catch { refusals.append(error) }
+                } else if case .value(let fixed) = start {
+                    value = fixed
+                } else {
+                    refusals.append(expressions.refuse(slot.node, "Choose a preferred start for `\(slot.name.swift)`."))
+                }
+            }
+            fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at, preferred: value))
         }
 
         // The process: where it waits is a field of the state, named `position`.
@@ -762,7 +783,8 @@ struct ModelReader {
                 let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
                 let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
                 helpers[index] = .init(name: Name(declared.name, tla: tla ?? qualified), parameters: parameters,
-                    value: read, span: expressions.span(node))
+                    value: read, span: expressions.span(node),
+                    isStateView: node.as(VariableDeclSyntax.self)?.attributes.has(Vocabulary.stateView) == true)
             } catch { refusals.append(error) }
         }
 

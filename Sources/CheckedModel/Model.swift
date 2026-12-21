@@ -99,7 +99,10 @@ public struct Model: Hashable, Sendable {
             public init(name: Name, type: ModelType) { self.name = name; self.type = type }
         }
         public let name: Name, parameters: [Parameter], value: Expr, span: SourceSpan
-        public init(name: Name, parameters: [Parameter], value: Expr, span: SourceSpan) {
+        /// A named projection available for an explicitly selected check.
+        public let isStateView: Bool
+        public init(name: Name, parameters: [Parameter], value: Expr, span: SourceSpan, isStateView: Bool = false) {
+            self.isStateView = isStateView
             self.name = name; self.parameters = parameters; self.value = value; self.span = span
         }
     }
@@ -112,7 +115,10 @@ public struct Model: Hashable, Sendable {
 
     public struct Field: Hashable, Sendable {
         public let name: Name, type: ModelType, start: Start, span: SourceSpan
-        public init(name: Name, type: ModelType, start: Start, span: SourceSpan) {
+        /// The application may prefer one of the checked starts. This never narrows Init.
+        public let preferred: Expr?
+        public init(name: Name, type: ModelType, start: Start, span: SourceSpan, preferred: Expr? = nil) {
+            self.preferred = preferred
             self.name = name; self.type = type; self.start = start; self.span = span
         }
     }

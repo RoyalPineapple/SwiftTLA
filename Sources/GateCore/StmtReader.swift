@@ -541,7 +541,7 @@ struct EnumReader {
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
         let outputs = declaration.attributes.has(Vocabulary.outputs)
         let iterable = inherited.contains("CaseIterable") || stringNil
-        let finite = iterable && !outputs && cases.allSatisfy { $0.fields.isEmpty }
+        let finite = (iterable || inherited.contains("FiniteTLAValueDomain")) && !outputs && cases.allSatisfy { $0.fields.isEmpty }
         let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"))
         if declaration.attributes.has("TLATag"), outputs || !cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Put `@TLATag` on an enum whose cases carry payloads.")
