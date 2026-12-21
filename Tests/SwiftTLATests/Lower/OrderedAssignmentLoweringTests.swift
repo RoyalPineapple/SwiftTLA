@@ -32,17 +32,42 @@ struct OrderedAssignmentLoweringTests {
                 @Step private mutating func step() { first = second }
             }
             """
-        let model = try CompiledModel(fixtureSource: source, declarationNamed: "OtherIntInitializer")
-        let program = model.program
-        let action = try #require(program.behavior.actions.first)
-        let first = try #require(program.layout.variables.first { $0.declaration.name == "first" })
-        let second = try #require(program.layout.variables.first { $0.declaration.name == "second" })
-        guard case .and(.guard_, .define(.write(_, let target, _), let value, _)) = action.body else {
-            Issue.record("The sequential action lost its evaluated write")
+        let checked = try checkedModel(source: source, declaration: "OtherIntInitializer")
+        let first = try #require(checked.fields.firstIndex { $0.name.swift == "first" })
+        let second = try #require(checked.fields.firstIndex { $0.name.swift == "second" })
+        guard case .value(let firstStart) = checked.fields[first].start,
+              case .value(let secondStart) = checked.fields[second].start,
+              case .apply(.intMultiply, let operands) = secondStart.kind else {
+            Issue.record("Expected the two dependent initializers")
             return
         }
-        #expect(target == first.id && value.operation == .stateVariable(second.id))
-        let checked = try checkedModel(source: source, declaration: "OtherIntInitializer")
+        #expect(firstStart.kind == .int(1))
+        #expect(operands.map(\.kind) == [.field(.init(first)), .int(2)])
+
+        try #require(checked.processes.count == 1)
+        let process = try #require(checked.processes.first)
+        #expect(process.positions.cases.map(\.text) == ["step", "finished"])
+        guard case .value(let initialPosition) = checked.fields[process.position.index].start else {
+            Issue.record("Expected an initial process position")
+            return
+        }
+        #expect(initialPosition.kind == .enumCase(0, []))
+        try #require(process.steps.count == 1)
+        let actionIndex = try #require(process.steps.first)
+        try #require(checked.actions.indices.contains(actionIndex))
+        let action = checked.actions[actionIndex]
+        #expect(action.name.swift == "step")
+        try #require(action.body.count == 3)
+        guard case .when(let condition, _) = action.body[0],
+              case .apply(.equal, let entry) = condition.kind,
+              case .assign(let target, let value, _) = action.body[1],
+              case .assign(let position, let next, _) = action.body[2] else {
+            Issue.record("Expected the process guard, scheduled write, and terminal position update in order")
+            return
+        }
+        #expect(entry.map(\.kind) == [.field(process.position), .enumCase(0, [])])
+        #expect(target.index == first && value.kind == .field(.init(second)))
+        #expect(position == process.position && next.kind == .enumCase(1, []))
         let rendered = try checked.exported()
         #expect(rendered.configuration.contains("CHECK_DEADLOCK TRUE"))
         #expect(rendered.tla.contains("first' = second"))
