@@ -231,13 +231,14 @@ extension ModelExpansion {
                     return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
                 })
                 guard let own = system.own else {
-                    return try SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: nil, sites: sites) + modelInitializers(host)
+                    return try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
+                        own: nil, sites: sites) + modelInitializers(host)
                 }
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
-                    try SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
+                    try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, in: host)
                 }
             } catch let diagnostic as SourceParseDiagnostic {
