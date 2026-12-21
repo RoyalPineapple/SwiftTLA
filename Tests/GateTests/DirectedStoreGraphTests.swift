@@ -331,3 +331,69 @@ extension CheckedOutputTLCTests {
         }
     }
 }
+
+extension CheckedOutputTLCTests {
+    @Test(arguments: [3, 0])
+    func oneOutboxCarriesEachEventBeforeItsDirectedReply(_ factor: Int) throws {
+        let file = DirectedStoreGraphTests.source
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        let model = try #require(result.models.first { $0.name.swift == "MeterOwner" }, "\(result.diagnostics)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, log, path) = try runTLC(model, in: directory, constants: ["factor": factor])
+        try #require(status == 0, "\(log)")
+        try #require(log.contains(" 10 distinct states found"), "\(log)")
+        let events = try Data(contentsOf: path).split(separator: 10).map { try JSONDecoder().decode(Event.self, from: Data($0)) }
+        let transitions = events.filter { $0.type == "transition" }
+        var state = try #require(events.first { $0.type == "initial" }?.state)
+        let module = try model.exported()
+        let process = try #require(model.processes.first { $0.name.swift.hasPrefix("client.") })
+        let turns = process.steps.map { module.identifiers.orderedActions[$0].text }
+        try #require(turns.count == 3)
+        let first = 2 * factor
+        let second = (factor == 3 ? 3 : 4) * factor
+        let labels = [turns[0], "service_receive", "receive", "receive", turns[1],
+                      "service_receive", "receive", "receive", turns[2], "Terminating"]
+        for (index, label) in labels.enumerated() {
+            let fields = Dictionary(uniqueKeysWithValues: state.bindings.map { ($0.name, $0.tla.filter { !$0.isWhitespace }) })
+            let client = try DirectedStoreGraphTests.record(#require(fields["client"]))
+            let inbox = try #require(fields["service_inbox"])
+            let outbox = try #require(fields["service_outbox"])
+            let queue = DirectedStoreGraphTests.fields(String(outbox.dropFirst(2).dropLast(2)))
+            #expect(fields["events"] == (index < 3 ? "0" : index < 7 ? "1" : "2"))
+            #expect(fields["sum"] == String(index < 3 ? 0 : index < 7 ? first : first + second))
+            #expect(client["firstReceived"] == (index >= 5 ? "TRUE" : "FALSE"))
+            #expect(client["first"] == String(index >= 5 ? first : 0))
+            #expect(client["secondReceived"] == (index == 9 ? "TRUE" : "FALSE"))
+            #expect(client["finished"] == (index == 9 ? "TRUE" : "FALSE"))
+            #expect(client["second"] == String(index == 9 ? second : 0))
+            let site = index < 5 ? 0 : 1
+            if index == 1 || index == 5 {
+                let sample = index == 1 ? 2 : factor == 3 ? 3 : 4
+                #expect(inbox.contains("sample|->\(sample)"))
+                #expect(inbox.contains("site|->\(site)"))
+            } else {
+                #expect(inbox == "<<>>")
+            }
+            if [2, 3, 6, 7].contains(index) {
+                let value = index < 5 ? first : second
+                if index == 2 || index == 6 {
+                    #expect(queue.first == "[measured|->[value|->\(value)]]")
+                    #expect(queue.count == 2)
+                } else {
+                    #expect(queue.count == 1)
+                }
+                let reply = try #require(queue.last)
+                #expect(reply.hasPrefix("[_return_measure|->"))
+                #expect(reply.contains("result|->\(value)") && reply.contains("site|->\(site)"))
+            } else {
+                #expect(queue.isEmpty)
+            }
+            let outgoing = transitions.filter { $0.source?.value == state.value }
+            try #require(outgoing.count == 1)
+            #expect(outgoing[0].action?.name == label)
+            state = try #require(outgoing[0].target)
+        }
+    }
+}
