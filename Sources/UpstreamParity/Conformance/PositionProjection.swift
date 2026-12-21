@@ -10,6 +10,7 @@ package struct PositionProjection: Sendable, Equatable {
     let native: String?
     let family: Bool
     let procedure: ProcedureProjection?
+    let slots: [String: ProcessSlot]
     private let positions: [String: String]
 
     init?(model: Model, names: ExportedNames, nativeStart: (() throws -> TLAStateProjection?)?) throws {
@@ -21,7 +22,15 @@ package struct PositionProjection: Sendable, Equatable {
         exported = name.text
         family = process.family != nil
         let fields = Set(start.entries.map { $0.token.description })
-        let rest = Set(names.variables.keys.map(\.text)).subtracting([exported])
+        var rest = Set(names.variables.keys.map(\.text)).subtracting([exported])
+        var saved: [String: ProcessSlot] = [:]
+        for local in process.plan?.storedLocals ?? [] {
+            let swift = model.fields[local.field.index].name.swift
+            guard let field = names.variables.first(where: { $0.value == swift })?.key.text,
+                  rest.remove(field) != nil, rest.insert(local.storageName).inserted else { throw failure }
+            saved[field] = try ProcessSlot(local, names: names)
+        }
+        slots = saved
         let controls = fields.subtracting(rest)
         procedure = try ProcedureProjection(process: process, controls: controls, start: start)
         let counters = controls.subtracting(procedure.map { Set($0.idle.keys) } ?? [])
@@ -59,6 +68,10 @@ package struct PositionProjection: Sendable, Equatable {
     /// control location back to the checked spelling, including an elided loop.
     func restore(in state: inout [String: TLAValue]) throws {
         let failure = EvidenceFormatError.invalidField(record: exported, field: "public action position")
+        for (field, slot) in slots {
+            guard let value = state.removeValue(forKey: slot.native), state[field] == nil else { throw failure }
+            state[field] = try slot.restore(value, family: family)
+        }
         func restore(_ value: TLAValue) throws -> TLAValue {
             guard case .string(let name) = value, let match = positions.first(where: { $0.value == name }) else { throw failure }
             return .string(match.key)
@@ -88,6 +101,10 @@ package struct PositionProjection: Sendable, Equatable {
         func map(_ value: Any) throws -> String {
             guard let text = value as? String, let mapped = try? position(text) else { throw TLCTraceError.invalidState(index) }
             return mapped
+        }
+        for (field, slot) in slots {
+            guard let value = result.removeValue(forKey: field), result[slot.native] == nil else { throw TLCTraceError.invalidState(index) }
+            result[slot.native] = try slot.trace(value, family: family, at: index)
         }
         let mapped: Any
         if !family {

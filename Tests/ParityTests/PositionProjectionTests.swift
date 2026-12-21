@@ -160,3 +160,47 @@ extension PositionProjectionTests {
         }
     }
 }
+
+extension PositionProjectionTests {
+    @Test func aSavedValueBelongsToTheMemberThatFinishedTheStep() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Reader {
+                private(set) var value = 0
+                @Process private static func run(@In(1...2) id: Int) async throws {
+                    let copy = try await sample(id)
+                    try await write(id, copy)
+                }
+                @Step private func sample(_ id: Int) -> Int { value + id }
+                @Step private mutating func write(_ id: Int, _ copy: Int) { value = copy }
+            }
+            """, file: "Reader.swift")
+        let graph = try CheckedGraphSpecification(result: result, declaration: "Reader", nativeStart: {
+            try TLAStateProjection(validating: [
+                .init(token: .init(validating: "value")!, value: .int(0)),
+                .init(token: .init(validating: "pc")!, value: .function([.int(1): .string("sample"), .int(2): .string("sample")])),
+                .init(token: .init(validating: "process_copy")!, value: .function([.int(1): .tuple([]), .int(2): .tuple([])]))
+            ])
+        })
+        let projection = try #require(graph.positionProjection)
+        let labels = TLAValue.function([.int(1): .string("write"), .int(2): .string("sample")])
+        let checked: [String: TLAValue] = [
+            "value": .int(0), "position": labels, "copy": .function([.int(1): .int(1), .int(2): .constant("None")])
+        ]
+        let native: [String: TLAValue] = [
+            "value": .int(0), "pc": labels, "process_copy": .function([.int(1): .tuple([.int(1)]), .int(2): .tuple([])])
+        ]
+        #expect(try CanonicalBinaryState.mappingPosition(key(checked), projection) == key(native))
+        var inverse = native
+        try projection.restore(in: &inverse)
+        #expect(inverse == checked)
+        let trace = try projection.traceBindings(["position": ["write", "sample"], "copy": [1, "None"] as [Any]], at: 1)
+        #expect(trace["process_copy"] as? [[Int]] == [[1], []])
+
+        var invalid = native
+        invalid["process_copy"] = .function([.int(1): .tuple([.int(1), .int(2)]), .int(2): .tuple([])])
+        #expect(throws: EvidenceFormatError.self) { try projection.restore(in: &invalid) }
+        #expect(throws: CanonicalBinaryState.CodingError.self) {
+            try CanonicalBinaryState.mappingPosition(key(["position": labels, "value": .int(0)]), projection)
+        }
+    }
+}

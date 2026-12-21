@@ -27,7 +27,7 @@ extension CheckedGraphSpecification {
                 guard let field = model.fields.first(where: { $0.name.swift == swift }), let value = values[name.text] else {
                     throw EvidenceFormatError.invalidField(record: model.name.swift, field: name.text)
                 }
-                result[name] = try value.literal(of: field.type, at: field.span)
+                result[name] = try value.literal(of: field.type, at: field.span, missing: position?.slots[name.text]?.missing)
             }
             return result
         }

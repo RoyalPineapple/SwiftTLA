@@ -35,8 +35,12 @@ extension TLAValue {
         .invalidField(record: span.file, field: "configuration value of type \(type)")
     }
 
-    func literal(of type: ModelType, at span: SourceSpan) throws -> Literal {
+    func literal(of type: ModelType, at span: SourceSpan, missing: TLAValue? = nil) throws -> Literal {
         switch (self, type) {
+        case (_, .optional(let wrapped)):
+            guard let missing else { throw invalid(type, at: span) }
+            if self == missing { return try .none(wrapped, at: span) }
+            return try .apply(.optionalSome, [literal(of: wrapped, at: span)], at: span)
         case (.bool(let value), .bool): return .bool(value, at: span)
         case (.int(let value), .int): return .int(value, at: span)
         case (.string(let value), .string): return .string(value, at: span)
@@ -49,7 +53,7 @@ extension TLAValue {
             return try .arrayLiteral(values.map { try $0.literal(of: element, at: span) }, of: element, at: span)
         case (.function(let values), .dictionary(let key, let value)), (.function(let values), .totalMap(let key, let value)):
             let pairs = try values.sorted { $0.key < $1.key }.map {
-                (key: try $0.key.literal(of: key, at: span), value: try $0.value.literal(of: value, at: span))
+                (key: try $0.key.literal(of: key, at: span), value: try $0.value.literal(of: value, at: span, missing: missing))
             }
             let entries = try Literal.dictionaryLiteral(pairs, key: key, value: value, at: span)
             if case .totalMap = type { return try .apply(.fixedDomain, [entries], at: span) }
