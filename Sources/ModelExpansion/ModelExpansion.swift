@@ -156,7 +156,9 @@ extension ModelExpansion {
         // #fileID starts with the declaring Swift module, even when #check lives elsewhere.
         let file = line(Syntax(model))?.file ?? ""
         let key = "_record_" + (file.split(separator: "/").first.map(String.init) ?? "")
-        var enclosing = context.lexicalContext.reversed().compactMap { $0.as(StructDeclSyntax.self)?.name.text }
+        var enclosing = context.lexicalContext.reversed().compactMap {
+            $0.as(StructDeclSyntax.self)?.name.text ?? $0.as(EnumDeclSyntax.self)?.name.text
+        }
         if enclosing.last == model.name.text { enclosing.removeLast() }
         let identity = Gate.Record(model, file: file, enclosing: enclosing)
         let record: DeclSyntax = """
@@ -165,7 +167,13 @@ extension ModelExpansion {
                 SwiftTLAGateRecord().\(raw: key).contains(\(literal: identity.key))
             }
             """
-        return [DeclSyntax(stringLiteral: source), record]
+        let witness: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+                (\(literal: identity.name), \(literal: identity.digest))
+            }
+            """
+        return [DeclSyntax(stringLiteral: source), record, witness]
             + MovedChecksSyntax.declarations(of: model, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 

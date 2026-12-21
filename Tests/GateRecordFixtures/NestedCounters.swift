@@ -24,3 +24,11 @@ package struct RightCounter {
     @Owned private(set) package var counter = Counter()
     @Action mutating func reset() { counter.reset() }
 }
+
+package enum CounterScope {
+    @TLAModel
+    package struct Counter {
+        private(set) package var value = 0
+        @Action mutating func reset() { value = 0 }
+    }
+}

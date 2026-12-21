@@ -45,6 +45,12 @@ extension GraphSpecification {
     }
 }
 
+private extension SystemMemberMachine {
+    static var declaration: (name: String, digest: String)? {
+        (SystemModel.self as? any CheckableModel.Type)?._swiftTLADeclaration
+    }
+}
+
 /// Read the authored declarations, including their domains and formal names, independently of the native machine.
 struct CheckedGraphSpecification: GraphSpecification {
     private let module: ExportedModule
@@ -99,7 +105,21 @@ struct CheckedGraphSpecification: GraphSpecification {
         if case .simulation = scenario.checkingMode, scenario.checking.globalFreeze != nil {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "global freeze requires breadth-first search")
         }
-        try self.init(result: result, declaration: Scenario.modelDeclarationName,
+        guard identity.value == scenario.compilationIdentity else {
+            throw EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")
+        }
+        var name = Scenario.modelDeclarationName
+        if result.diagnostics.isEmpty, let machine = Scenario.Machine.self as? any SystemMemberMachine.Type,
+            let expected = machine.declaration {
+            // A standalone declaration slice has no owner. In a file with owners the full path must agree.
+            let records = result.declarations.map(\.record)
+            let slice = records.count == 1 && records.first?.name == name && expected.name.split(separator: ".").last.map(String.init) == name
+            if !slice { name = expected.name }
+            guard records.contains(where: { $0.name == name && $0.digest == expected.digest }) else {
+                throw EvidenceFormatError.invalidField(record: scenario.name, field: "model declaration " + expected.name)
+            }
+        }
+        try self.init(result: result, declaration: name,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
             validation: (scenario.name, identity), settings: settings, nativeStart: {
                 guard let first = try scenario.initialOutcomes().states.first else { return nil }

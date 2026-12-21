@@ -43,11 +43,13 @@ extension GateRecordTests {
 
 extension GateRecordTests {
     @Test func equallyNamedNestedModelsHaveTheirOwnRecords() {
+        #expect(CounterScope.Counter._swiftTLAGateRecorded)
         #expect(LeftCounter._swiftTLAGateRecorded)
         #expect(RightCounter._swiftTLAGateRecorded)
         #expect(LeftCounter.Counter._swiftTLAGateRecorded)
         #expect(RightCounter.Counter._swiftTLAGateRecorded)
         let entries = SwiftTLAGateRecord()._record_GateRecordFixtures
+        #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:CounterScope.Counter:") })
         #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:LeftCounter.Counter:") })
         #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:RightCounter.Counter:") })
     }
