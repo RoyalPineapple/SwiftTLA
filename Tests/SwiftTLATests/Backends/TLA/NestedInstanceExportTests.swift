@@ -79,7 +79,13 @@ struct NestedInstanceExportTests {
         #expect(middleSource.contains("\nInnerClaim == InnerClaim_target!Spec\n"))
         #expect(bundle.cfg.split(whereSeparator: \.isNewline).contains("PROPERTY OuterClaim"))
         #expect(rendered.actions.map(\.sourceName) == ["Stay"])
-        #expect(bundle.tla.contains("Stay_safe == secondary /= 0"))
+        let parsed = TLAPlusParser.Parser.parse(source: bundle.tla)
+        try #require(!parsed.hasError)
+        let operators = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
+        let stay = try #require(operators.first { $0.definedName == "Stay" }?.body.as(IfExprSyntax.self))
+        let safety = try #require(operators.first { $0.definedName == stay.condition.trimmedDescription })
+        #expect(safety.body.trimmedDescription == "secondary /= 0")
+        #expect(stay.elseBody.trimmedDescription == "FALSE")
         #expect(bundle.tla.contains("Stay_defined == secondary /= 0"))
         #expect(bundle.cfg.split(whereSeparator: \.isNewline).contains("INVARIANT Stay_defined"))
     }
