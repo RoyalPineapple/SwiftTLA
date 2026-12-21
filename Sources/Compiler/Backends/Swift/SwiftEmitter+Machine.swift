@@ -256,10 +256,12 @@ extension SwiftEmitter {
             """
         // A model holding this one as `@Linked` sends it an action through `$member.send(_:)`, which names the action
         // the way a wire's delivery does.
+        let formalBody = turns.isEmpty ? "try _formalCall(for: action)"
+            : insideInputRejection + "\nreturn try _formalCall(for: action)"
         let formalCall = model.supportsPublicActions ? """
             @_documentation(visibility: internal)
             public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-                try _formalCall(for: action)
+                \(formalBody)
             }
             """ : ""
         return try nativeDeclarations("""
@@ -349,6 +351,14 @@ extension SwiftEmitter {
         return process.turns.compactMap { turn in
             model.api.actions.first { program[$0.compiledAction].declaration.name == turn.action }
         }
+    }
+
+    /// Internal turns remain available for explicit step/replay, but never
+    /// accept the input routes used by applications and linked doors.
+    private var insideInputRejection: String {
+        processTurnActions.map {
+            "if case .\($0.swiftIdentifier) = action { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor }"
+        }.joined(separator: "\n")
     }
 
     private mutating func machineBody() throws -> [DeclSyntax] {
@@ -495,7 +505,7 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            var next = self
+            \(turns.isEmpty ? "" : insideInputRejection + "\n")var next = self
             try next.step(action)
             return [(machine: next, requests: \(requests))]
         }

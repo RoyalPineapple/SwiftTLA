@@ -31,9 +31,12 @@ extension ParserSession {
                 type = .array(element)
             } else {
                 // A nominal payload still needs its Swift declaration for the old layout.
-                guard let producer = plan.turns.firstIndex(where: { $0.result == local.field }),
-                      let payload = try turn(producer).payloadType else {
+                guard let producer = plan.turns.firstIndex(where: { ($0.call?.result ?? $0.result) == local.field }) else {
                     throw SourceParseDiagnostic(message: "Missing the step that returns '\(local.name)'.", source: model.model)
+                }
+                let payload = try turn(producer).payloadType ?? plan.turns[producer].payload.map(TypeSyntax.init(stringLiteral:))
+                guard let payload else {
+                    throw SourceParseDiagnostic(message: "Missing the type of '\(local.name)'.", source: model.model)
                 }
                 let wrapped = payload.as(OptionalTypeSyntax.self)?.wrappedType ?? payload
                 initial = .tupleLiteral([])
@@ -68,9 +71,9 @@ extension ParserSession {
             } else {
                 completed = try bindings.move(call.completed)
             }
-            let other = try call.otherwise.map(bindings.move) ?? completed
+            let other = call.call == nil ? try call.otherwise.map(bindings.move) ?? completed : completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
-                onFalse: other, onNil: call.absent.map(bindings.move), conditional: call.conditional)
+                onFalse: other, onNil: call.call == nil ? call.absent.map(bindings.move) : nil, conditional: call.conditional)
             guard let arguments = try call.arguments(reading: bindings.expression) else { throw bindings.unsupported }
             var scope = sourceScope
             for (input, value) in arguments {
@@ -100,7 +103,17 @@ extension ParserSession {
             } else {
                 save = nil
             }
-            var body = try processBody(action, scope: scope, helpers: helpers, paths: paths, save: save)
+            let opaqueResults = Set(model.process?.linkedReturns.values.map { $0 } ?? [])
+            let usesAssociatedResult = call.inputs.contains { input in
+                if case .key(let name) = input.type { return opaqueResults.contains(name) }
+                return false
+            }
+            // The declaration macro cannot inspect another model's return
+            // type. Its region is ordinary typed Swift using the service's
+            // result alias. The old algorithm layout needs only its direct
+            // checked control transfer; Gate checks the full body at module scope.
+            var body = call.isImplicit && usesAssociatedResult ? completed
+                : try processBody(action, scope: scope, helpers: helpers, paths: paths, save: save)
             if let invocation = call.call {
                 let waiting = try bindings.target(invocation.waiting).expression
                 body.insert(.when(.equal(waiting, .value(.bool(false)))), at: 0)
