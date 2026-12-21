@@ -98,11 +98,18 @@ struct ConfiguredWriterTests {
         #expect(secondReturned.turn.events.pending.isEmpty)
         try expectWriters(secondReturned.machine, left: 0, right: 0)
 
+        let initialModel = try root._systemModel()
+        let awaitingResume = try secondReturned.machine._systemModel()
+        #expect(awaitingResume.left.position != initialModel.left.position)
+        #expect(awaitingResume.right.position != initialModel.right.position)
+        let stored = try secondReturned.machine._systemStored(awaitingResume)
+        #expect(stored.snapshot == secondReturned.machine.snapshot)
+
         // The continuations consume the returned result, and may enqueue their
         // next request in the same turn. Verify which actual writer resumed.
         let leftExpected = rightFirst ? secondHistory : firstHistory
         let rightExpected = rightFirst ? firstHistory : secondHistory
-        let leftResumed = try take(secondReturned.machine) {
+        let leftResumed = try take(stored) {
             let model = try $0.machine._systemModel()
             return model.left.first == leftExpected && model.right.first == 0
         }
