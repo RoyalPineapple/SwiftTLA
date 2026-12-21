@@ -264,10 +264,10 @@ struct SystemSchedulingModelTests {
 
     @Test("Retirement matches the exact role and copy, and a live address collision blocks a new call")
     func callerLifetimeIsTheRule() {
-        #expect(AdmissionRules.retiresCaller(sameRole: true, sameCopy: true))
-        #expect(!AdmissionRules.retiresCaller(sameRole: true, sameCopy: false))
-        #expect(!AdmissionRules.retiresCaller(sameRole: false, sameCopy: true))
-        #expect(!AdmissionRules.retiresCaller(sameRole: false, sameCopy: false))
+        #expect(SwiftTLA.AdmissionRules.retiresCaller(sameRole: true, sameCopy: true))
+        #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: true, sameCopy: false))
+        #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: false, sameCopy: true))
+        #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: false, sameCopy: false))
         for collisions in [[], [false], [false, false], [true], [true, false], [false, true], [true, true]] {
             let count = collisions.filter { $0 }.count
             #expect(SystemScheduling.admitsCaller(collisions: collisions) == (count == 0))
