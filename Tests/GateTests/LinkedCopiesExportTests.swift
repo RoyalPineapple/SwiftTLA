@@ -62,9 +62,10 @@ struct LinkedCopiesExportTests {
         }
     }
 
-    @Test func handlerNeedsTheSender() throws {
-        let messages = try Self.read(2, replacing: ", from id: MemberID<HubLight>", with: "").diagnostics.map(\.message)
-        #expect(messages.contains("A handler for linked copies takes an output and `from id: MemberID<Model>`."), "\(messages)")
+    @Test(arguments: ["", ", sender id: MemberID<HubLight>", ", from id: MemberID<LinkedHub>"])
+    func handlerNeedsTheSender(_ sender: String) throws {
+        let messages = try Self.read(2, replacing: ", from id: MemberID<HubLight>", with: sender).diagnostics.map(\.message)
+        #expect(messages.contains("A handler for linked copies takes an output and `from id: MemberID<HubLight>`."), "\(messages)")
     }
 }
 

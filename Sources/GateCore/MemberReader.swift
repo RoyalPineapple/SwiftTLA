@@ -659,6 +659,13 @@ extension StmtReader {
                         // A linked member's output waits in its outbox for the holder's later step.
                         guard let delivery = held.queues?.delivery else { throw Refusal(message: "Missing output queue type.", span: at) }
                         let output = operands[1].moved(move)
+                        if case .enumCase(let tag, _) = output.kind, case .enumeration(let family) = output.type,
+                           holding.handlers[held.name]?.dropped.contains(Name.unescaped(family.cases[tag].name)) == true {
+                            // Swift evaluates the payload even when the recipient ignores it.
+                            let local = scope.bind("discardedOutput", output.type, at: at)
+                            result.append(.local(local, output, at))
+                            continue
+                        }
                         let message = try delivery.ordinary(output, at: at)
                         result.append(try LinkedDelivery.enqueue(message, to: held, queue: outbox, at: at))
                         continue

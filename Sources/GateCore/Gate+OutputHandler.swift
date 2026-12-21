@@ -21,10 +21,14 @@ extension Gate {
     package struct OutputHandler: Sendable {
         package let handle: String
         let role: String
+        let method: String
+        let arms: [OutputGraphReader.Arm]
+        package let dropped: [String]
         private let copies: Bool
 
         struct Bound {
             let declaration: FunctionDeclSyntax
+            let dropped: [String]
             let output: FunctionParameterSyntax
             let speaker: FunctionParameterSyntax?
             let body: CodeBlockSyntax
@@ -34,7 +38,7 @@ extension Gate {
         func bind(_ method: FunctionDeclSyntax) -> Bound? {
             let parameters = method.signature.parameterClause.parameters
             guard let first = parameters.first, let body = method.body else { return nil }
-            return Bound(declaration: method, output: first, speaker: copies ? parameters.last : nil, body: body)
+            return Bound(declaration: method, dropped: dropped, output: first, speaker: copies ? parameters.last : nil, body: body)
         }
 
         init(_ function: FunctionDeclSyntax, mark: AttributeSyntax, model: String,
@@ -66,8 +70,9 @@ extension Gate {
                 guard parameters.count == 2, let from = parameters.last, from.firstName.text == "from",
                       memberIDArgument(in: from.type)?.trimmedDescription == copies.trimmedDescription else {
                     throw HeaderError(message: door
-                        ? "A handler for linked copies takes an output and `from id: MemberID<Model>`."
-                        : "An `@Outputs(of:)` method of copies takes the output and the copy's id: `(_ output: Out, from id: MemberID<Model>)`.",
+                        ? "A handler for linked copies takes an output and `from id: MemberID<\(copies.trimmedDescription)>`."
+                        : "An `@Outputs(of:)` method of copies takes the output and the copy's id: "
+                            + "`(_ output: Out, from id: MemberID<\(copies.trimmedDescription)>)`.",
                         source: function.signature)
                 }
             }
@@ -79,6 +84,12 @@ extension Gate {
                     ? "Write a handler as \(form): one parameter, the member's output, no result, not async."
                     : "A handler for copies is mutating and synchronous and returns no result.", source: function.signature)
             }
+            method = function.name.text
+            arms = OutputGraphReader.arms(of: function)
+            // A partial pattern for the same name can consume some payloads.
+            // Suppress a delivery only if the named case is wholly ignored.
+            let handled = Set(arms.flatMap { ($0.cases ?? []).subtracting($0.dropped) })
+            dropped = arms.flatMap(\.dropped).filter { !handled.contains($0) }.map(Name.unescaped)
             if let other = [Vocabulary.action, Vocabulary.process, Vocabulary.step].first(where: { function.attributes.has($0) }) {
                 throw HeaderError(message: "A handler is not also @\(other): it runs when its member's output arrives.", source: function.attributes)
             }

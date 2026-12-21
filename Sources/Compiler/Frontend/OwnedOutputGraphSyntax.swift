@@ -13,9 +13,7 @@ package enum OwnedOutputGraphSyntax {
     ) -> String {
         let owned = Dictionary((system?.members ?? []).filter { !$0.isLinked }.map { ($0.handle, $0.typeName) },
                                uniquingKeysWith: { first, _ in first })
-        let reading = OutputGraphReader.read(
-            model, owned: owned, handlers: (system?.handlers ?? []).map { ($0.memberHandle, $0.declaration) },
-            isAction: { header.action(of: $0, in: model) != nil }, line: line)
+        let reading = OutputGraphReader.read(model, header: header, owned: owned, line: line)
         func text(_ names: [String]) -> String { names.map { String(reflecting: $0) }.joined(separator: ", ") }
         func source(_ reach: OwnedOutputGraph.Reach) -> String {
             let calls = reach.calls.map { ".init(member: \(String(reflecting: $0.member)), action: \(String(reflecting: $0.action)))" }

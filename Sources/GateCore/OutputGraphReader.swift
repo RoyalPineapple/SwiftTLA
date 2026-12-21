@@ -23,12 +23,10 @@ public enum OutputGraphReader {
         }
     }
 
-    /// The reading of `declaration`. `owned` gives each `@Owned` member's type by property; `handlers` gives the
-    /// `@Outputs(of:)` method of each owned member; `isAction` tells an `@Action` method, as the caller spells the mark;
-    /// `line` gives the file and line of a handler's case.
-    public static func read(
-        _ declaration: StructDeclSyntax, owned: [String: String], handlers: [(member: String, method: FunctionDeclSyntax)],
-        isAction: (FunctionDeclSyntax) -> Bool, line: (Syntax) -> (file: String, line: Int)?
+    /// Reuse the handler arms and action identities from the declaration check.
+    package static func read(
+        _ declaration: StructDeclSyntax, header: Gate.ModelHeader, owned: [String: String],
+        line: (Syntax) -> (file: String, line: Int)?
     ) -> Reading {
         let functions = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         var bodies: [String: [Syntax]] = [:]
@@ -55,9 +53,11 @@ public enum OutputGraphReader {
                          calls: calls.sorted { $0.joined(separator: ".") < $1.joined(separator: ".") }
                              .map { .init(member: $0[0], action: $0[1]) })
         }
-        let actions = functions.filter(isAction).map { ($0.name.text, reach(of: $0.body.map { [Syntax($0)] } ?? [])) }
-        let taken = handlers.filter { owned[$0.member] != nil }.map { handler in
-            OwnedOutputGraph.Handler(member: handler.member, method: handler.method.name.text, arms: arms(of: handler.method).map { arm in
+        let actions = functions.filter { header.action(of: $0, in: declaration) != nil }
+            .map { ($0.name.text, reach(of: $0.body.map { [Syntax($0)] } ?? [])) }
+        let taken = header.outputHandlers.keys.sorted().compactMap { index -> OwnedOutputGraph.Handler? in
+            guard let handler = header.outputHandlers[index], owned[handler.handle] != nil else { return nil }
+            return OwnedOutputGraph.Handler(member: handler.handle, method: handler.method, arms: handler.arms.map { arm in
                 let place = line(arm.site)
                 return .init(cases: arm.cases?.sorted(), reach: reach(of: arm.body), file: place?.file ?? "", line: place?.line ?? 0)
             })
@@ -73,11 +73,12 @@ public enum OutputGraphReader {
                        memberTypes: owned)
     }
 
-    struct Arm {
+    struct Arm: Sendable {
         /// The outputs the case names; nil for `default:` or a method that is not one `switch` over its output.
         let cases: Set<String>?
         let body: [Syntax]
         let site: Syntax
+        var dropped: [String] = []
     }
 
     /// The cases of `handler`'s one `switch` over its output. A method of another shape is one arm for every output.
@@ -99,14 +100,27 @@ public enum OutputGraphReader {
                 arms.append(Arm(cases: nil, body: statements, site: Syntax(switchCase.label)))
             case .case(let label):
                 var names: Set<String> = []
+                var dropped: [String] = []
+                let ignores = switchCase.statements.count == 1 && switchCase.statements.first?.item.is(BreakStmtSyntax.self) == true
                 for item in label.caseItems {
                     guard let name = caseName(item.pattern) else { return whole }
                     names.insert(name)
+                    if ignores, item.whereClause == nil, ignoresPayload(item.pattern) { dropped.append(name) }
                 }
-                arms.append(Arm(cases: names, body: statements, site: Syntax(switchCase.label)))
+                arms.append(Arm(cases: names, body: statements, site: Syntax(switchCase.label), dropped: dropped))
             }
         }
         return arms
+    }
+
+    /// Only a whole named case, with no payload inspection, disappears before enqueue.
+    private static func ignoresPayload(_ pattern: PatternSyntax) -> Bool {
+        guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { return false }
+        guard let call = expression.as(FunctionCallExprSyntax.self) else { return true }
+        return call.arguments.allSatisfy {
+            $0.expression.is(DiscardAssignmentExprSyntax.self)
+                || $0.expression.as(PatternExprSyntax.self)?.pattern.is(WildcardPatternSyntax.self) == true
+        }
     }
 
     /// The output a case pattern names: `.name`, `.name(...)`, `let .name(...)`, `.name(let x)`.

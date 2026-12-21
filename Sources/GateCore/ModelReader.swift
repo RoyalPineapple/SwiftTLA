@@ -1081,9 +1081,7 @@ struct ModelReader {
         var sites: [Int: Syntax] = [:]
         let ownedHeld = holding.owned.values.filter { $0.queues == nil }
         let reading = OutputGraphReader.read(
-            declaration, owned: Dictionary(uniqueKeysWithValues: ownedHeld.map { ($0.name, $0.member.model.name.swift) }),
-            handlers: holding.handlers.sorted { $0.key < $1.key }.map { ($0.key, $0.value.declaration) },
-            isAction: { $0.attributes.has(Vocabulary.action) }
+            declaration, header: header, owned: Dictionary(uniqueKeysWithValues: ownedHeld.map { ($0.name, $0.member.model.name.swift) })
         ) { site in
             let line = locations.location(for: site.positionAfterSkippingLeadingTrivia).line
             sites[line] = site

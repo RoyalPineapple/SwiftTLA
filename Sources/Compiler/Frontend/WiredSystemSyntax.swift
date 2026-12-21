@@ -119,7 +119,7 @@ package enum WiredSystemSyntax {
         package let declaration: FunctionDeclSyntax
         /// The outputs whose case of the method's `switch` only breaks: they wait in no queue and make no step, as
         /// the member had not made them.
-        package var dropped: [String] { WiredSystemSyntax.droppedOutputs(of: declaration) }
+        package let dropped: [String]
     }
 
     /// An own action or output of the model: an input or an output of the model under its own name. Its `memberHandle`
@@ -253,38 +253,6 @@ package enum WiredSystemSyntax {
         }
     }
 
-    /// The outputs that `handler` drops: each `.name` or `.name(_)` pattern of a case of its body's one `switch` over
-    /// its parameter whose only statement is `break`. A `default:` case drops nothing: only a named output is dropped.
-    static func droppedOutputs(of handler: FunctionDeclSyntax) -> [String] {
-        guard let parameter = handler.signature.parameterClause.parameters.first,
-              let statements = handler.body?.statements, statements.count == 1,
-              let switched = statements.first?.item.as(ExpressionStmtSyntax.self)?.expression.as(SwitchExprSyntax.self)
-                ?? statements.first?.item.as(SwitchExprSyntax.self),
-              switched.subject.as(DeclReferenceExprSyntax.self)?.baseName.text
-                == (parameter.secondName ?? parameter.firstName).text else { return [] }
-        var dropped: [String] = []
-        for element in switched.cases {
-            guard let switchCase = element.as(SwitchCaseSyntax.self),
-                  case .case(let label) = switchCase.label,
-                  switchCase.statements.count == 1,
-                  switchCase.statements.first?.item.as(BreakStmtSyntax.self) != nil else { continue }
-            for item in label.caseItems where item.whereClause == nil {
-                guard let pattern = item.pattern.as(ExpressionPatternSyntax.self) else { continue }
-                var expression = pattern.expression
-                if let call = expression.as(FunctionCallExprSyntax.self) {
-                    guard call.arguments.allSatisfy({ $0.expression.is(DiscardAssignmentExprSyntax.self)
-                        || $0.expression.as(PatternExprSyntax.self)?.pattern.is(WildcardPatternSyntax.self) == true })
-                    else { continue }
-                    expression = call.calledExpression
-                }
-                if let member = expression.as(MemberAccessExprSyntax.self), member.base == nil {
-                    dropped.append(member.declName.baseName.text)
-                }
-            }
-        }
-        return dropped
-    }
-
     private static func systemClaim(
         _ variable: VariableDeclSyntax, index: Int, header: Gate.ModelHeader
     ) throws -> System.Claim? {
@@ -359,7 +327,8 @@ package enum WiredSystemSyntax {
         var handlers: [Handler] = []
         for (index, item) in system.memberBlock.members.enumerated() {
             if let handler = header.outputHandlers[index], let method = item.decl.as(FunctionDeclSyntax.self) {
-                handlers.append(Handler(memberHandle: handler.handle, method: method.name.sourceIdentifierName, declaration: method))
+                handlers.append(Handler(memberHandle: handler.handle, method: method.name.sourceIdentifierName,
+                    declaration: method, dropped: handler.dropped))
                 continue
             }
             guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
