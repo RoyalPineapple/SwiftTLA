@@ -96,3 +96,28 @@ extension GroupFairnessTests {
         #expect(exported.tla.contains("\\A job \\in 1..2 : SF_busy(begin(job))"))
     }
 }
+
+extension GroupFairnessTests {
+    @Test("The gate rejects a fairness property when the equivalent declaration mark exists", arguments: [
+        (".weak(.next)", "Write fairness of the whole model as a mark on the model struct: `@Fair @TLAModel struct Counter`."),
+        (".strong(.next)", "Write fairness of the whole model as a mark on the model struct: `@Fair(.strong) @TLAModel struct Counter`."),
+        (".weak(.advance)", "Write the fairness of one action as a mark on the action: `@Fair @Action mutating func advance`."),
+        (".strong(.advance)", "Write the fairness of one action as a mark on the action: `@Fair(.strong) @Action mutating func advance`."),
+        (".weak(.advance, on: count)",
+         "Write the fairness of one action as a mark on the action: `@Fair(on: \\Self.count) @Action mutating func advance`."),
+        (".strong(.advance, on: count)",
+         "Write the fairness of one action as a mark on the action: `@Fair(.strong, on: \\Self.count) @Action mutating func advance`.")
+    ])
+    func rejectsDuplicateDeclarationSpelling(rule: String, diagnostic: String) {
+        let source = """
+            @TLAModel struct Counter {
+                private(set) var count = 0
+                @TLAName("Advance") @Action mutating func advance() { count += 1 }
+                @Fairness var progress: FairnessRule<Action> { \(rule) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Counter.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message == diagnostic }, "\(result.diagnostics)")
+    }
+}
