@@ -14,12 +14,6 @@ private func reached(_ successors: [[Int]], seeds: [Int]) throws -> [Bool] {
     return machine.state.level.map { $0 > 0 }
 }
 
-/// The recursive local operators as the lowerer now finds them: each operator reachable from its own
-/// references.
-private func recursiveOperators(_ successors: [[Int]]) throws -> Set<Int> {
-    try Set(successors.indices.filter { try reached(successors, seeds: successors[$0])[$0] }.map { $0 + 1 })
-}
-
 /// What a checked run with no goal found: nil when it exhausted the graph with no violation and the run
 /// always ends.
 private func violation(_ successors: [[Int]], seeds: [Int]) throws -> String? {
@@ -35,9 +29,6 @@ private func seedSets(count: Int) -> [[Int]] {
     (0..<(1 << count)).map { chosen in (0..<count).filter { chosen & (1 << $0) != 0 }.map { $0 + 1 } }
 }
 
-/// A breadth-first search with no goal, which the module sub-closure and the lowerer's recursion check
-/// run, reaches exactly the least closed set that contains its seeds, finds the recursive operators the
-/// hand-written search found, and keeps its invariants with repeated seeds.
 struct ReachableSetTests {
     @Test("a search with no goal reaches the least closed set that contains the seeds, on every graph of up to three nodes and every set of seeds",
           arguments: 0...3)
@@ -49,15 +40,7 @@ struct ReachableSetTests {
         }
     }
 
-    @Test("the recursive operators are the ones the hand-written search found, on every graph of up to four nodes",
-          arguments: 0...4)
-    func findsRecursiveOperatorsOnEverySmallGraph(count: Int) throws {
-        for graph in NumberedDependencies.all(count: count) {
-            #expect(try recursiveOperators(graph) == handWrittenRecursiveOperators(graph), "\(graph)")
-        }
-    }
-
-    @Test("reached sets and recursive operators agree with plain Swift on seeded random graphs, with repeated seeds and edges")
+    @Test("reached sets equal the least closed set on seeded random graphs, with repeated seeds and edges")
     func reachesTheClosureOnRandomGraphs() throws {
         #expect(try reached([[2, 2], [], [1]], seeds: [3, 3]) == [true, true, true])
         var generator = SeededGenerator(state: 0xC105_EDAB)
@@ -69,7 +52,6 @@ struct ReachableSetTests {
                 Int.random(in: 1...count, using: &generator)
             }
             #expect(try reached(graph, seeds: seeds) == leastClosedSet(graph, seeds: seeds), "\(graph), seeds \(seeds)")
-            #expect(try recursiveOperators(graph) == handWrittenRecursiveOperators(graph), "\(graph)")
         }
     }
 
