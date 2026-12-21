@@ -55,8 +55,10 @@ struct ProcessReader {
     /// The arguments of each enclosing procedure call, outermost first,
     /// followed by those of this step. Each list has a separate Swift scope.
     struct Site {
-        let step: FunctionDeclSyntax, result: Result, kept: Kept?
-        let calls: [[Argument]]
+        var step: FunctionDeclSyntax
+        let result: Result, kept: Kept?
+        var calls: [[Argument]]
+        var region: [CodeBlockItemSyntax]?
         var frame: (procedure: Name, next: Next)?
         var exit: Exit
         var absent: Next?
@@ -69,6 +71,7 @@ struct ProcessReader {
     struct Local {
         /// Step results are optional until given. A loop counter starts at its lower bound.
         let name: String, wrapped: ModelType, span: SourceSpan, visible: Range<Int>
+        let typeSyntax: TypeSyntax
     }
 
     /// The process read: its steps in reading order, each with where it goes next, and where
@@ -125,15 +128,21 @@ struct ProcessReader {
             Iteration(name: range.name, lower: range.lower, last: range.last, span: range.span, visible: range.visible,
                 body: moved(range.body), after: moved(range.after))
         }
-        var locals = ranges.map { Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible) }
+        var locals = ranges.map {
+            Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible,
+                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))))
+        }
         var bindings: [SyntaxIdentifier: Int] = [:]
         for old in order {
             var site = flow.sites[old]
             if let kept = site.kept, let index = bindings[kept.node.id] {
                 // All returns from a procedure write the caller's single binding.
                 site.local = index
-            } else if let kept = site.kept, var wrapped = site.result.given {
-                if kept.conditional, case .optional(let inner) = wrapped { wrapped = inner }
+            } else if let kept = site.kept, var wrapped = site.result.given, var typeSyntax = site.result.signature.payload {
+                if kept.conditional, case .optional(let inner) = wrapped {
+                    wrapped = inner
+                    if let optional = typeSyntax.as(OptionalTypeSyntax.self) { typeSyntax = optional.wrappedType }
+                }
                 guard family?.name.swift != kept.name else {
                     throw expressions.refuse(kept.identifier, "A process result cannot shadow its process identifier.")
                 }
@@ -143,7 +152,7 @@ struct ProcessReader {
                 bindings[kept.node.id] = locals.count
                 site.local = locals.count
                 locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
-                    visible: kept.visible))
+                    visible: kept.visible, typeSyntax: typeSyntax))
             }
             if let frame = site.frame { site.frame = (frame.procedure, moved(frame.next)) }
             switch site.exit {
@@ -155,12 +164,15 @@ struct ProcessReader {
         for local in locals where local.name == "position" || state.field(local.name) != nil {
             throw Refusal(message: "`\(local.name)` is a property already; give the kept value another name.", span: local.span)
         }
+        for index in sites.indices where sites[index].region != nil {
+            try bindRegion(&sites[index], locals: locals, process: process, family: family)
+        }
         consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
         let first: Int?
         switch moved(entry).first {
         case .site(let index): first = index
         case .finished where !ranges.isEmpty && !sites.isEmpty: first = nil
-        default: throw expressions.refuse(process.name, "A process awaits at least one `@Step`.")
+        default: throw expressions.refuse(process.name, "A process performs at least one turn.")
         }
         // A call at entry has no caller turn to push a frame. Ranges and
         // returning procedures already carry their own continuation storage.
@@ -179,6 +191,45 @@ struct ProcessReader {
         cases.append(.init(name: "finished", text: Gate.finishedLabel(among: cases.map(\.text))))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, labels: labels, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
+    }
+
+    /// Bind process locals and family identifiers read by the authored region to
+    /// parameters of its synchronous executable body. Retain the original token
+    /// occurrences for lexical-scope checks and diagnostics.
+    private func bindRegion(
+        _ site: inout Site, locals: [Local], process: FunctionDeclSyntax, family: Model.Parameter?
+    ) throws(Refusal) {
+        guard let region = site.region else { return }
+        let references = region.flatMap { item in
+            item.tokens(viewMode: .sourceAccurate).filter { token in
+                guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+                return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+            }
+        }
+        var inputs: [Argument] = []
+        func capture(_ name: String, _ type: ModelType, _ syntax: TypeSyntax, _ references: [TokenSyntax]) {
+            guard let reference = references.first?.parent?.as(DeclReferenceExprSyntax.self) else { return }
+            let parameter = FunctionParameterSyntax(firstName: .identifier(name), colon: .colonToken(trailingTrivia: .space),
+                type: syntax.trimmed)
+            let argument = LabeledExprSyntax(label: .identifier(name), colon: .colonToken(trailingTrivia: .space),
+                expression: ExprSyntax(reference))
+            inputs.append(.init(name: name, type: type, parameter: parameter, actual: argument, references: references))
+        }
+        for local in locals {
+            let uses = references.filter { $0.text == local.name && local.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset) }
+            capture(local.name, local.wrapped, local.typeSyntax, uses)
+        }
+        if let family, let syntax = process.signature.parameterClause.parameters.first?.type {
+            capture(family.name.swift, family.type, syntax, references.filter { $0.text == family.name.swift })
+        }
+        for argument in site.calls.dropLast().last ?? [] {
+            capture(argument.name, argument.type, argument.parameter.type, references.filter { $0.text == argument.name })
+        }
+        site.calls[site.calls.count - 1] = inputs
+        let parameters = inputs.enumerated().map { index, input in
+            input.parameter.with(\.trailingComma, index + 1 == inputs.count ? nil : .commaToken(trailingTrivia: .space))
+        }
+        site.step.signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
     }
 
     /// `if let b = await decide() { if b ... }` has three exits from
@@ -409,12 +460,12 @@ struct ProcessReader {
         let family = shape.family.map { [$0] } ?? []
         for (index, site) in shape.sites.enumerated() {
             let step = site.step
-            let at = expressions.span(step)
+            let at = site.region?.first.map { expressions.span($0) } ?? expressions.span(step)
             guard let code = step.body, let exits = site.result.signature.body else {
                 throw expressions.refuse(step.name, "A step has a body.")
             }
             let block: Gate.StepBody.Block
-            do { block = try exits.bind(Array(code.statements)) } catch {
+            do { block = try exits.bind(site.region ?? Array(code.statements)) } catch {
                 throw expressions.refuse(error.source, error.message)
             }
             scope.parameters = family.map { ($0.name.swift, $0.type) }
@@ -555,7 +606,8 @@ struct ProcessReader {
             turns.append(.init(method: label, inputs: inputs, resultKind: site.result.signature.kind,
                 payload: site.result.signature.payload?.trimmedDescription, fairness: fairness, frame: frame, bindings: bindings,
                 result: site.local.map { kept($0).field }, conditional: site.kept?.conditional == true,
-                completed: completed, otherwise: otherwise, absent: absent, callReturnsHere: resume == .site(index)))
+                completed: completed, otherwise: otherwise, absent: absent, callReturnsHere: resume == .site(index),
+                isImplicit: site.region != nil))
             guard let body else { continue }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
@@ -756,6 +808,26 @@ struct ProcessControl {
     }
 
     var expressions: ExprReader { reader.expressions }
+
+    mutating func region(_ items: [CodeBlockItemSyntax], then next: ProcessReader.Next) throws(Refusal) -> ProcessReader.Next {
+        guard let first = items.first else { return next }
+        var name = "processRegion_\(sites.count)"
+        let occupied = Set(reader.declaration.memberBlock.members.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text })
+        while occupied.contains(name) { name += "_" }
+        let method = FunctionDeclSyntax(
+            modifiers: DeclModifierListSyntax([
+                DeclModifierSyntax(name: .keyword(.private, trailingTrivia: .space)),
+                DeclModifierSyntax(name: .keyword(.mutating, trailingTrivia: .space))
+            ]), funcKeyword: .keyword(.func, trailingTrivia: .space), name: .identifier(name),
+            signature: FunctionSignatureSyntax(parameterClause: FunctionParameterClauseSyntax(parameters: []),
+                effectSpecifiers: FunctionEffectSpecifiersSyntax(throwsClause: ThrowsClauseSyntax(throwsSpecifier: .keyword(.throws)))),
+            body: CodeBlockSyntax(statements: CodeBlockItemListSyntax(items)))
+        let result: Gate.StepResult
+        do { result = try .region(items) } catch { throw expressions.refuse(first, error.message) }
+        sites.append(.init(step: method, result: .init(signature: result, given: nil), kept: nil,
+            calls: calls + [[]], region: items, frame: frame, exit: .plain(next)))
+        return .site(sites.count - 1)
+    }
 
     mutating func returnedPosition(_ returned: ReturnStmtSyntax) throws(Refusal) -> ProcessReader.Next {
         if let returning, let value = returned.expression {

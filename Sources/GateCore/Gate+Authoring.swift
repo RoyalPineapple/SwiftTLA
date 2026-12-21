@@ -257,7 +257,8 @@ private struct Pass {
             let awaitsInside = next.signature.effectSpecifiers?.asyncSpecifier != nil || marked(next.attributes, "Process")
             guard awaitsInside, let body = next.body else { continue }
             let calls = Gate.AwaitedCalls(in: body)
-            if let request = calls.output, (try? Gate.outputDeclaration(in: model, names: modelNames)) != nil {
+            if !has(next.modifiers, "mutating"), let request = calls.output,
+               (try? Gate.outputDeclaration(in: model, names: modelNames)) != nil {
                 report(.outputBetweenSteps, at: request, "Request an output inside a step. Code between steps is only order.")
             }
             allowed.formUnion(calls.calls)

@@ -94,9 +94,10 @@ extension Gate {
         let effects = method.signature.effectSpecifiers
         guard method.body != nil, effects?.asyncSpecifier != nil,
               hasPlainThrows(method),
-              method.signature.returnClause == nil, method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+              method.signature.returnClause == nil,
+              method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.mutating) }),
               method.genericParameterClause == nil, method.genericWhereClause == nil else {
-            throw HeaderError(message: "Declare one @Process on a static async method with no result.", source: method.signature)
+            throw HeaderError(message: "Declare one @Process on a static or mutating async method with no result.", source: method.signature)
         }
         guard method.signature.parameterClause.parameters.count <= 1 else {
             throw HeaderError(message: "A process has at most one parameter: the member of its family.", source: method.signature)
