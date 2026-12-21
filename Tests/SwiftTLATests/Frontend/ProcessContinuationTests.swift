@@ -18,7 +18,7 @@ struct ProcessContinuationTests {
             await advance()
         }
         """
-        let steps = try ProcessFlow.lower(body(source), processParameter: nil, steps: [
+        let steps = try ProcessFlow(body(source)).lower(processParameter: nil, steps: [
             "remaining": predicate("L3"), "fetch": unit("L5"), "mismatch": predicate("L6"),
             "shouldShift": predicate("L7"), "shift": unit("L8"), "follow": unit("L9"), "advance": unit("LVR")
         ])
@@ -46,7 +46,7 @@ struct ProcessContinuationTests {
         """
         let maximum = StateExpr.functionApply(.variable("maxima"), .currentProcess)
         let peer = StateExpr.functionApply(.variable("peers"), .currentProcess)
-        let steps = try ProcessFlow.lower(body(source), processParameter: "id", steps: [
+        let steps = try ProcessFlow(body(source)).lower(processParameter: "id", steps: [
             "find": .init(label: .init(name: "Find"), parameterLabels: [nil], parameterTypes: [.int], kind: .progressValue,
                 forwarded: .init(expression: maximum, type: .int)) { _, arguments, paths in
                 #expect(arguments == [.currentProcess])
@@ -89,7 +89,7 @@ struct ProcessContinuationTests {
         }
         """
         let peer = StateExpr.functionApply(.variable("peers"), .currentProcess)
-        let steps = try ProcessFlow.lower(body(source), processParameter: "id", steps: [
+        let steps = try ProcessFlow(body(source)).lower(processParameter: "id", steps: [
             "outside": unit("Outside", labels: [nil]),
             "select": .init(label: .init(name: "Select"), parameterLabels: [nil], parameterTypes: [.int], kind: .optional,
                 forwarded: .init(expression: peer, type: .int)) { _, _, paths in
@@ -124,7 +124,7 @@ struct ProcessContinuationTests {
         ]
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body(source), processParameter: nil, steps: steps)
+                _ = try ProcessFlow(body(source)).lower(processParameter: nil, steps: steps)
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("Pass the stored result 'saved' to the next awaited step."))
                 throw diagnostic
@@ -193,7 +193,7 @@ struct ProcessContinuationTests {
         }
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body(source), processParameter: nil,
+                _ = try ProcessFlow(body(source)).lower(processParameter: nil,
                     steps: ["produce": producer, "consume": mutatingConsumer])
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("cannot write 'storage'"))
@@ -202,7 +202,7 @@ struct ProcessContinuationTests {
         }
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body("await tick(); await tick()"), processParameter: nil,
+                _ = try ProcessFlow(body("await tick(); await tick()")).lower(processParameter: nil,
                     steps: ["tick": unit("Tick")])
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("only one source site"))
@@ -218,7 +218,7 @@ struct ProcessContinuationTests {
         let steps = ["produce": produce, "consume": unit("Consume", labels: [nil])]
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body("let saved = await produce(); await consume(saved)"), processParameter: nil, steps: steps)
+                _ = try ProcessFlow(body("let saved = await produce(); await consume(saved)")).lower(processParameter: nil, steps: steps)
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("has type Bool. This step expects Int."))
                 throw diagnostic
@@ -226,7 +226,7 @@ struct ProcessContinuationTests {
         }
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body("await consume(await produce())"), processParameter: nil, steps: steps)
+                _ = try ProcessFlow(body("await consume(await produce())")).lower(processParameter: nil, steps: steps)
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("Bind the awaited result before passing it to another step."))
                 throw diagnostic
@@ -242,7 +242,7 @@ struct ProcessContinuationTests {
         }
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body("await run(other)"), processParameter: "id", steps: ["run": unit("Run", labels: [nil])])
+                _ = try ProcessFlow(body("await run(other)")).lower(processParameter: "id", steps: ["run": unit("Run", labels: [nil])])
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("Pass the process identifier 'id' as the first step argument."))
                 throw diagnostic
@@ -250,7 +250,7 @@ struct ProcessContinuationTests {
         }
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body("let id = await produce(id)"), processParameter: "id", steps: ["produce": producer])
+                _ = try ProcessFlow(body("let id = await produce(id)")).lower(processParameter: "id", steps: ["produce": producer])
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("A process result cannot shadow its process identifier."))
                 throw diagnostic
@@ -267,9 +267,9 @@ struct ProcessContinuationTests {
         }
         await finish()
         """
-        let syntax = try body(source)
-        #expect(ProcessFlow.immediateBooleanResultSteps(in: syntax) == ["choose"])
-        let steps = try ProcessFlow.lower(syntax, processParameter: nil, steps: [
+        let flow = try ProcessFlow(body(source))
+        #expect(flow.immediateBooleanResultSteps == ["choose"])
+        let steps = try flow.lower(processParameter: nil, steps: [
             "choose": .init(label: .init(name: "Choose"), parameterLabels: [], parameterTypes: [], kind: .optional,
                 forwarded: nil) { _, _, paths in
                 let onNil = try #require(paths.onNil)
@@ -329,7 +329,7 @@ struct ProcessContinuationTests {
         ]
         #expect(throws: SourceParseDiagnostic.self) {
             do {
-                _ = try ProcessFlow.lower(body(source), processParameter: nil, steps: steps)
+                _ = try ProcessFlow(body(source)).lower(processParameter: nil, steps: steps)
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message.contains("only in its immediate process condition"))
                 throw diagnostic

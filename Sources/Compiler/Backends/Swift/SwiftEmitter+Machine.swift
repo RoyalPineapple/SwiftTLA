@@ -1783,11 +1783,11 @@ extension SwiftEmitter {
                         // The value waits in the state for the next turn.
                         call = "_ = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
                         next = try processDestination(paths.completed)
-                    case .optionalValue:
+                    case .optional where !paths.testsBoolean:
                         entry += "\nvar _turn = false"
                         call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments))) != nil"
                         next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
-                    case .optionalBoolean:
+                    case .optional:
                         entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType? = nil"
                         call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
                         next = "{ () -> _ControlLocation in guard let _value = _turn else { "

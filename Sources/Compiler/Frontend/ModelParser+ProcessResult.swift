@@ -6,13 +6,12 @@ extension ParserSession {
     func processResult(
         of action: StructModelSyntax.ActionMethod,
         in scope: TypedFacadeScope,
-        process: StructModelSyntax.ProcessMethod
+        process: StructModelSyntax.ProcessMethod, boundResults: Set<String>
     ) throws(SourceParseDiagnostic) -> ProcessFlow.Value? {
         switch action.resultKind {
         case .unit, .progressUnit, .progressBoolean: return nil
         case .boolean:
-            guard let body = process.function.body,
-                  Gate.AwaitedCalls(in: body).boundResults.contains(action.swiftName) else { return nil }
+            guard boundResults.contains(action.swiftName) else { return nil }
         case .value, .progressValue, .optional: break
         }
         guard let declared = action.payloadType else { return nil }

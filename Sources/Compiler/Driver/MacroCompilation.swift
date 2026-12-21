@@ -141,6 +141,8 @@ package struct GeneratedSurface: Sendable {
         package var completed: String?
         package var onTrue: String?
         package var onFalse: String?
+        /// An immediate Bool? test has three paths, even when its nil branch returns.
+        package var testsBoolean: Bool
         package var onNil: String?
     }
 
@@ -190,16 +192,21 @@ package struct GeneratedSurface: Sendable {
     }
 
     /// What an awaited turn hands back to the process function.
-    package enum ProcessTurnKind: Sendable {
-        case unit, boolean, progressUnit, progressBoolean
-        /// A value bound with `let` and passed to the next turn.
+    package enum ProcessTurnKind: Equatable, Sendable {
+        case unit
+        case boolean
         case value
-        /// An optional unwrapped with `while let`: only whether it holds a value decides the next turn.
-        case optionalValue
-        /// A `Bool?` unwrapped with `while let` and tested at once: all three values decide the next turn.
-        case optionalBoolean
-        /// A `Progress` whose completed value is bound with `let` and passed to the next turn.
+        case optional
+        case progressUnit
+        case progressBoolean
         case progressValue
+
+        var mayPend: Bool {
+            switch self {
+            case .progressUnit, .progressBoolean, .progressValue: true
+            case .unit, .boolean, .value, .optional: false
+            }
+        }
     }
 
     package init(typeName: String) {

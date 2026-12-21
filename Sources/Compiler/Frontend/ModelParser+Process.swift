@@ -146,7 +146,7 @@ extension ParserSession {
                     completed: destination(paths.completed, owner: owner, from: action),
                     onTrue: destination(paths.onTrue, owner: owner, from: action),
                     onFalse: destination(paths.onFalse, owner: owner, from: action),
-                    onNil: paths.onNil.flatMap { try destination($0, owner: owner, from: action) })
+                    testsBoolean: paths.onNil != nil, onNil: paths.onNil.flatMap { try destination($0, owner: owner, from: action) })
             }
         }
     }
@@ -247,7 +247,7 @@ extension ParserSession {
     }
 
     /// The calls one step makes, each once. A step whose paths reach one call in more than one branch repeats it.
-    private static func procedureCallStatements(in statements: [AlgorithmStatementModel]) -> [(target: String, arguments: [StateExpr])] {
+    static func procedureCallStatements(in statements: [AlgorithmStatementModel]) -> [(target: String, arguments: [StateExpr])] {
         var seen: Set<String> = []
         var result: [(target: String, arguments: [StateExpr])] = []
         func walk(_ statements: [AlgorithmStatementModel]) {
@@ -284,7 +284,9 @@ extension ParserSession {
         helpers: StructActionHelpers, captures: StructHelperCaptures
     ) throws -> [AlgorithmStepModel] {
         guard let body = process.function.body else { return [] }
-        let immediateBooleanResults = ProcessFlow.immediateBooleanResultSteps(in: body.statements)
+        let flow = try ProcessFlow(body.statements)
+        let immediateBooleanResults = flow.immediateBooleanResultSteps
+        let boundResults = flow.boundResults
         var turns: [String: ProcessFlow.Step] = [:]
         for action in actions {
             let inputs = try StructModelSyntax.parameters(of: action.function)
@@ -305,7 +307,7 @@ extension ParserSession {
                 }
                 forwarded = nil
             } else {
-                forwarded = try processResult(of: action, in: entry, process: process)
+                forwarded = try processResult(of: action, in: entry, process: process, boundResults: boundResults)
                 if owner != nil, forwarded != nil {
                     throw SourceParseDiagnostic(message: "An awaited procedure result may control the next turn. Use a procedure parameter for data.",
                         source: action.function)
@@ -350,7 +352,7 @@ extension ParserSession {
             }
             recordProcessTurn(action, procedure: owner)
         }
-        let steps = try ProcessFlow.lower(body.statements, processParameter: process.parameter?.name, steps: turns,
+        let steps = try flow.lower(processParameter: process.parameter?.name, steps: turns,
             procedures: procedures, procedureParameters: parameters, returnsFromProcedure: owner != nil)
         try validateProcessResults(steps, forwarded: turns.values.compactMap(\.forwarded), process: process)
         return steps

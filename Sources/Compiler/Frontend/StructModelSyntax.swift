@@ -258,29 +258,11 @@ package struct StructModelSyntax {
     /// The parser adds where the calls stand at each of them.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
         guard let process else { return nil }
-        let immediate: Set<String>
-        if let checked = checkedProcess, let plan = checked.plan {
-            immediate = Set(plan.turns.indices.compactMap { index in
-                plan.immediateDecision(plan.turns[index]) == nil ? nil : checked.positions.cases[index].name
-            })
-        } else {
-            immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
-        }
         let turns = processTurns.map { turn, action -> GeneratedSurface.ProcessTurn in
-            let result: GeneratedSurface.ProcessTurnKind
-            switch turn.resultKind {
-            case .unit: result = .unit
-            case .boolean: result = .boolean
-            case .progressUnit: result = .progressUnit
-            case .progressBoolean: result = .progressBoolean
-            case .value: result = .value
-            case .optional: result = immediate.contains(turn.swiftName) ? .optionalBoolean : .optionalValue
-            case .progressValue: result = .progressValue
-            }
             let labels = turn.function.signature.parameterClause.parameters.map {
                 $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text
             }
-            return .init(name: turn.function.name.text, result: result, action: action, labels: labels,
+            return .init(name: turn.function.name.text, result: turn.resultKind, action: action, labels: labels,
                 payload: turn.payloadType?.trimmedDescription)
         }
         let parameter = process.function.signature.parameterClause.parameters.first
@@ -364,14 +346,6 @@ package struct StructModelSyntax {
             functions += function(Self.processDomainFunctionName, parameter)
         }
         return functions
-    }
-
-    /// The steps whose `Bool?` result the process function or a procedure tests at once. Each step has one name, so one
-    /// set serves the process function and every procedure.
-    static func immediateBooleanResultSteps(process: FunctionDeclSyntax, procedures: [FunctionDeclSyntax]) -> Set<String> {
-        ([process] + procedures).compactMap(\.body).reduce(into: []) {
-            $0.formUnion(ProcessFlow.immediateBooleanResultSteps(in: $1.statements))
-        }
     }
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
