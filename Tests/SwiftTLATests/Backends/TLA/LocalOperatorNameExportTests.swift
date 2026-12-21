@@ -127,17 +127,53 @@ struct LocalOperatorNameExportTests {
 
     @Test("a nullary local in value position is a native call without arguments")
     func nullaryLocalInValuePosition() throws {
+        let checked = try checkedModel(source: """
+            @TLAModel struct InvariantLocal {
+                private(set) var count = 0
+                @Action mutating func advance() { count = 1 }
+                @Invariant var Check: Bool {
+                    func item() -> Bool { true }
+                    return item() && count <= 1
+                }
+            }
+            """, declaration: "InvariantLocal")
+        let check = try #require(checked.claims.first { $0.name.swift == "Check" })
+        guard case .apply(.and, let operands) = check.condition.kind, operands.count == 2,
+              case .call(let helper, let arguments) = operands[0].kind,
+              case .apply(.intLessOrEqual, let comparison) = operands[1].kind, comparison.count == 2,
+              case .field(let field) = comparison[0].kind else {
+            Issue.record("Expected a nullary call and a state comparison in the checked claim")
+            return
+        }
+        #expect(checked.helpers[helper.index].name.tla == "Check_item")
+        #expect(checked.helpers[helper.index].parameters.isEmpty)
+        #expect(arguments.isEmpty)
+        #expect(checked.helpers[helper.index].value.kind == .bool(true))
+        #expect(operands.map(\.type) == [.bool, .bool])
+        #expect(checked.fields[field.index].name.swift == "count")
+        #expect(comparison[1].kind == .int(1))
+
+        // The intermediate compiler still accepts a bare nullary operator reference.
+        // Exercise that path in an executable assignment and keep the mutation control.
         let local = StateExpr.letIn([LocalOperator("item", body: .bool(true))], .variable("item"))
-        let compiled = try TLASpec(name: "InvariantLocal", variables: [.init(name: "count", initial: .int(0))],
-            actions: [.init(name: "advance", body: .assign(.named("count"), .int(1)))],
-            invariants: [.init(name: "Check", body: .and(local, .lessOrEqual(.variable("count"), .int(1))))]).compile()
+        let compiled = try TLASpec(name: "ActionLocal", variables: [
+            .init(name: "count", initial: .int(0)), .init(name: "accepted", initial: .bool(false))
+        ], actions: [.init(name: "advance", body: .assign(.named("accepted"),
+            .and(local, .lessOrEqual(.variable("count"), .int(1)))))], invariants: []).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let count = try #require(compiled.layout.testVariableID(named: "count"))
-        let check = try #require(program.behavior.invariants.first { $0.name == "Check" })
+        let accepted = try #require(compiled.layout.testVariableID(named: "accepted"))
+        let action = try #require(program.behavior.actions.first)
+        var assignments: [IRExpr] = []
+        _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, role in
+            if case .assignmentValue(let target) = role, target == accepted { assignments.append(expression) }
+            return expression
+        }
+        try #require(assignments.count == 1)
         for value in [1, 2] {
             let evaluator = IREvaluator(variableValues: [count: .integer(value)],
                 operators: compiled.semantics.operators, functions: program.functions)
-            #expect(try evaluator.evaluate(check.predicate.expression) == .boolean(value == 1))
+            #expect(try evaluator.evaluate(assignments[0]) == .boolean(value == 1))
         }
     }
 
