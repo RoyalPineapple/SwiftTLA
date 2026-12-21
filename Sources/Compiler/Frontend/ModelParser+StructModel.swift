@@ -14,7 +14,7 @@ extension ModelParser {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState,
-                structActions: model.actions + model.procedureTurns.map(\.turn),
+                structActions: model.actions + model.procedures.flatMap(\.turns),
                 modelDeclaration: model.model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
         }

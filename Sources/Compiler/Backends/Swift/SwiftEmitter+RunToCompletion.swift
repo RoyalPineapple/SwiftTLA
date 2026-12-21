@@ -250,7 +250,7 @@ extension SwiftEmitter {
     /// machine's state is the struct's stored properties and, for a process, where the process stands.
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
         guard let authored = model.surface.authoredStruct,
-              authored.process?.checked?.plan?.storesFrames != true,
+              authored.process?.plan?.storesFrames != true,
               plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
@@ -266,9 +266,8 @@ extension SwiftEmitter {
               authored.actions[name]?.refusesBeforeWriting == true,
               program.behavior.enabledActionDependencies[step.compiledAction]?.isEmpty != false else { return nil }
         guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
-        guard let turn = process.turns.first(where: { $0.name == name }),
-              let index = process.checked?.positions.cases.firstIndex(where: { $0.name == name }) else { return nil }
-        switch turn.result {
+        guard let index = process.turns.firstIndex(where: { $0.name == name }) else { return nil }
+        switch process.turns[index].resultKind {
         case .unit: return InPlaceTurn(method: name, turn: (index, false))
         case .boolean: return InPlaceTurn(method: name, turn: (index, true))
         default: return nil
@@ -329,7 +328,7 @@ extension SwiftEmitter {
                 """)
                 continue
             }
-            guard let process = authored.process?.checked, let checked = process.plan, checked.turns.indices.contains(turn.index)
+            guard let process = authored.process, let checked = process.plan, checked.turns.indices.contains(turn.index)
             else { throw unsupported("an in-place process turn without a checked plan") }
             let paths = checked.turns[turn.index]
             func destination(_ statements: [Stmt]?) throws -> String {

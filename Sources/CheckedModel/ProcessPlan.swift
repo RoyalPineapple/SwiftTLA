@@ -1,4 +1,22 @@
 extension Model.Process {
+    /// What an awaited turn hands back to the process function.
+    package enum TurnResult: Hashable, Sendable {
+        case unit
+        case boolean
+        case value
+        case optional
+        case progressUnit
+        case progressBoolean
+        case progressValue
+
+        package var mayPend: Bool {
+            switch self {
+            case .progressUnit, .progressBoolean, .progressValue: true
+            case .unit, .boolean, .value, .optional: false
+            }
+        }
+    }
+
     /// What remains of the process when the machine calls the author's step itself.
     /// The arguments and the paths out of the call are the same checked statements
     /// that the gate splices into the corresponding action.
@@ -47,8 +65,17 @@ extension Model.Process {
         }
 
         package struct Turn: Hashable, Sendable {
+            /// The original method, including the argument labels needed to call it.
+            package let method: Name
+            package let labels: [String?]
+            package let resultKind: TurnResult
+            package let payload: String?
+            package var name: String { Name.unescaped(method.swift) }
             /// The step's formal label inside its procedure, before disambiguation.
-            package let sourceLabel: String
+            package var sourceLabel: String { method.tla ?? name }
+            package var action: String {
+                frame.map { "procedure.\(Name.unescaped($0.procedure)).\(sourceLabel)" } ?? sourceLabel
+            }
             package let fairness: Model.Fairness
             package let frame: Frame?
             /// The last bindings are the arguments of the author's method, in order.
@@ -61,10 +88,14 @@ extension Model.Process {
             package let absent: [Stmt]?
 
             package init(
-                sourceLabel: String, fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
+                method: Name, labels: [String?], resultKind: TurnResult, payload: String?,
+                fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
                 conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?
             ) {
-                self.sourceLabel = sourceLabel
+                self.method = method
+                self.labels = labels
+                self.resultKind = resultKind
+                self.payload = payload
                 self.fairness = fairness
                 self.frame = frame
                 self.bindings = bindings

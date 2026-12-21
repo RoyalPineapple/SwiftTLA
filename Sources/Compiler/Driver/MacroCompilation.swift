@@ -1,7 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
-import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
@@ -70,8 +69,10 @@ package struct GeneratedSurface: Sendable {
         package var isGeneric = false
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
+        /// The generated method returning the domain of a process family.
+        static let processDomainFunctionName = "_swiftTLAProcessDomain"
         /// The process function and the continuations the parser resolved for both backends.
-        package var process: Process?
+        package var process: SwiftTLACheckedModel.Model.Process?
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
         package var invariants: [String: String] = [:]
         package var reachable: [String: String] = [:]
@@ -89,43 +90,21 @@ package struct GeneratedSurface: Sendable {
         package var views: [String: String] = [:]
         /// The Swift name of each @Fairness property, by formal name.
         package var fairnessGroups: [String: String] = [:]
-
-        package struct Process: Sendable {
-            /// The static process function and the argument label of its process identifier, `nil` for `_` or no parameter.
-            package var name: String
-            package var hasParameter: Bool
-            package var label: String?
-            /// The name of the methods of the author's struct for the values of the process identifier, written as
-            /// `@In(values)` on the parameter of a family's process function.
-            package var memberDomain: String?
-            /// The turns in the order the macro numbers their twins: the process function's own turns, then the turns
-            /// inside each procedure.
-            package var turns: [ProcessTurn]
-            var checked: SwiftTLACheckedModel.Model.Process?
-
-            /// The names used by the PlusCal snapshot for a procedure's numbered arguments.
-            var procedureSlots: [String: Int]? {
-                guard let plan = checked?.plan, plan.storesFrames else { return nil }
-                let count = plan.turns.compactMap { $0.frame?.arguments.count }.max() ?? 0
-                return Dictionary(uniqueKeysWithValues: (0..<count).map { (AlgorithmProcedureParameterModel.rootName(at: $0), $0) })
-            }
-        }
-    }
-
-    /// One turn of a process function: an awaited synchronous method of the author's struct.
-    package struct ProcessTurn: Sendable {
-        /// The author's method.
-        package var name: String
-        package var result: Gate.ProcessTurnKind
-        /// The formal name of the turn's action: the step's label, or `procedure.<name>.<label>` inside a procedure.
-        package var action: String
-        /// The argument label of each parameter of the author's method, `nil` for `_`.
-        package var labels: [String?]
-        var payload: String?
     }
 
     package init(typeName: String) {
         self.typeName = typeName
+    }
+}
+
+extension SwiftTLACheckedModel.Model.Process {
+    var turns: [Plan.Turn] { plan?.turns ?? [] }
+
+    /// The names used by the PlusCal snapshot for a procedure's numbered arguments.
+    var procedureSlots: [String: Int]? {
+        guard let plan, plan.storesFrames else { return nil }
+        let count = plan.turns.compactMap { $0.frame?.arguments.count }.max() ?? 0
+        return Dictionary(uniqueKeysWithValues: (0..<count).map { (AlgorithmProcedureParameterModel.rootName(at: $0), $0) })
     }
 }
 
@@ -210,7 +189,7 @@ package final class MacroCompilation: Sendable {
             let declaration = variable.declaration
             if declaration.origin == .source || declaration.name == TransitionEffectCall.root
                 || (declaration.origin == .programCounter && authored.process != nil)
-                || (declaration.origin == .compiler && authored.process?.checked?.plan?.locals.contains {
+                || (declaration.origin == .compiler && authored.process?.plan?.locals.contains {
                     $0.storageName == declaration.name
                 } == true)
                 || isProcedureVariable(variable, program: program, slots: authored.process?.procedureSlots) { continue }

@@ -1,6 +1,19 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+// A system schedules the turns as the process awaits them, regardless of declaration order.
+@TLAModel struct CheckedStepOrder {
+    private(set) var value = 0
+
+    @Process private static func run() async throws {
+        try await first(add: 1)
+        try await second()
+    }
+
+    @Step private mutating func second() { value += 1 }
+    @Step private mutating func first(add amount: Int) { value += amount }
+}
+
 // The last step of an iteration moves straight to the next value or out of the loop.
 @TLAModel struct CheckedRounds {
     static let rounds = 2

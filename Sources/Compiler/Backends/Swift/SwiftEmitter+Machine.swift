@@ -324,10 +324,7 @@ extension SwiftEmitter {
     private var processTurnActions: [GeneratedMachineAPI.Action] {
         guard let process = model.surface.authoredStruct?.process else { return [] }
         return process.turns.compactMap { turn in
-            model.api.actions.first { action in
-                program[action.compiledAction].declaration.name == turn.action
-                    || action.swiftIdentifier.replacingOccurrences(of: "`", with: "") == turn.name
-            }
+            model.api.actions.first { program[$0.compiledAction].declaration.name == turn.action }
         }
     }
 
@@ -1262,10 +1259,10 @@ extension SwiftEmitter {
         let function: String?
         if let process = authored.process, process.turns.contains(where: { $0.name == name }) {
             // A turn's one binding is the identifier of its process, whose values the process function's `@In` gives.
-            guard process.hasParameter, index == 0 else {
+            guard process.family != nil, index == 0 else {
                 throw unsupported("a parameter of turn '\(name)' that is not the process identifier")
             }
-            function = process.memberDomain
+            function = GeneratedSurface.AuthoredStruct.processDomainFunctionName
         } else {
             guard let method = authored.actions[name], method.domains.count == action.bindings.count else {
                 throw unsupported("a parameter of '\(name)' without its domain")
@@ -1382,13 +1379,13 @@ extension SwiftEmitter {
             let slot = "state." + variable(counter.id)
             // The loader and the turn use the same conversion from a member to the stored position key.
             var key = ""
-            if process.hasParameter, let turn = process.turns.first,
+            if process.family != nil, let turn = process.turns.first,
                let action = emittedActions.first(where: { authoredMethod(of: $0.id)?.0 == turn.name }),
                let binding = action.bindings.first?.binder,
                let read = try processKey(binding, for: counter.id), read != binder(binding) {
                 key = ", key: { \(binder(binding)) in \(read) }"
             }
-            arguments.append("position: " + (process.hasParameter
+            arguments.append("position: " + (process.family != nil
                 ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(key))" : "Self._authoredPosition(\(slot))"))
         }
         let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
@@ -1495,7 +1492,7 @@ extension SwiftEmitter {
         guard let authored = model.surface.authoredStruct,
               let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
         // A checked turn gets arguments from the call site. Only the family ID is an action binding.
-        if let process = authored.process, process.checked != nil,
+        if let process = authored.process,
            let turn = process.turns.first(where: { $0.action == program[action].declaration.name }) {
             return (turn.name, turn.labels)
         }
@@ -1616,7 +1613,7 @@ extension SwiftEmitter {
         // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
         let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectCall.root }
         if let effects { kept[effects.id] = "_effects" }
-        if let locals = model.surface.authoredStruct?.process?.checked?.plan?.locals {
+        if let locals = model.surface.authoredStruct?.process?.plan?.locals {
             for field in program.layout.variables where locals.contains(where: { $0.storageName == field.declaration.name }) {
                 kept[field.id] = "state." + variable(field.id)
             }
@@ -1628,21 +1625,21 @@ extension SwiftEmitter {
             let slot = "state." + variable(counter.id)
             if let turn {
                 let here = "_ControlLocation.location\(try location(ofAction: turn.action).ordinal)"
-                guard let checked = process.checked, action.bindings.count == (checked.family == nil ? 0 : 1) else {
+                guard action.bindings.count == (process.family == nil ? 0 : 1) else {
                     throw unsupported("a process turn without its checked family binding")
                 }
                 let binding = action.bindings.first?.binder
                 let key = try processKey(binding, for: counter.id)
                 let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
-                let step = try checkedTurn(turn, process: checked, binding: binding, here: here, kept: &kept)
+                let step = try checkedTurn(turn, process: process, binding: binding, here: here, kept: &kept)
                 entry += "\n" + step.entry
                 call = step.call
                 destination = step.destination
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
                 // The procedure stack and the parameter slots follow the location the turn leads to.
                 if let slots = process.procedureSlots {
-                    kept.merge(try procedureVariables(slots, process: checked, destination: "_to", binding: binding)) { $1 }
+                    kept.merge(try procedureVariables(slots, process: process, destination: "_to", binding: binding)) { $1 }
                 }
             } else {
                 kept[counter.id] = slot
@@ -1654,7 +1651,7 @@ extension SwiftEmitter {
                     }
                 }
             }
-        } else if turn?.result == .progressUnit {
+        } else if turn?.resultKind == .progressUnit {
             // A one-step endless loop has the same destination for pending and completed.
             // Keep the writes from either result even when the counter is omitted.
             call = "_ = try SwiftTLA._authoredResult($0.`\(name)`())"
@@ -1974,8 +1971,8 @@ extension SwiftEmitter {
             if let counter, let done {
                 let slot = "_execution." + variable(counter.id)
                 let finished = "_ControlLocation.location\(done.id.ordinal)"
-                unfinished = process.hasParameter ? "\(slot).values.contains { $0 != \(finished) }" : "\(slot) != \(finished)"
-            } else if let counter, process.hasParameter {
+                unfinished = process.family != nil ? "\(slot).values.contains { $0 != \(finished) }" : "\(slot) != \(finished)"
+            } else if let counter, process.family != nil {
                 unfinished = "!_execution.\(variable(counter.id)).isEmpty"
             } else {
                 unfinished = "true"

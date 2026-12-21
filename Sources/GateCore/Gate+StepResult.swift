@@ -1,3 +1,4 @@
+import struct SwiftTLACheckedModel.Model
 import SwiftSyntax
 
 extension Gate {
@@ -55,27 +56,9 @@ extension Gate {
         return type
     }
 
-    /// What an awaited turn hands back to the process function.
-    package enum ProcessTurnKind: Equatable, Sendable {
-        case unit
-        case boolean
-        case value
-        case optional
-        case progressUnit
-        case progressBoolean
-        case progressValue
-
-        package var mayPend: Bool {
-            switch self {
-            case .progressUnit, .progressBoolean, .progressValue: true
-            case .unit, .boolean, .value, .optional: false
-            }
-        }
-    }
-
     package struct StepResult: Sendable {
         package let payload: TypeSyntax?
-        package let kind: ProcessTurnKind
+        package let kind: Model.Process.TurnResult
         package var qualified = false
         package private(set) var body: StepBody?
 
@@ -115,7 +98,7 @@ extension Gate {
                 throw HeaderError(message: "Progress takes one payload type, as in `SwiftTLA.Progress<Void>`.", source: written)
             }
             let result = try underlyingType(of: payload, in: model)
-            let kind: ProcessTurnKind = isUnit(result) ? .progressUnit : (isBoolean(result) ? .progressBoolean : .progressValue)
+            let kind: Model.Process.TurnResult = isUnit(result) ? .progressUnit : (isBoolean(result) ? .progressBoolean : .progressValue)
             return .init(payload: result, kind: kind, qualified: qualified)
         }
 

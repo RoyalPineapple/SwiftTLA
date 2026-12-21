@@ -152,5 +152,4 @@ extension StructModelSyntax {
 
 extension StructModelSyntax.ActionMethod {
     var payloadType: TypeSyntax? { turnResult.payload }
-    var resultKind: Gate.ProcessTurnKind { turnResult.kind }
 }

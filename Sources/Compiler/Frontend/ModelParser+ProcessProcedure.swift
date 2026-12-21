@@ -14,10 +14,6 @@ extension StructModelSyntax {
         let turns: [ActionMethod]
 
         var swiftName: String { function.name.sourceIdentifierName }
-
-        func actionName(_ turn: ActionMethod) -> String {
-            function.signature.returnClause == nil ? "procedure.\(name).\(turn.formalName)" : turn.formalName
-        }
     }
 
     static func procedureMethods(in model: StructDeclSyntax, process: ProcessMethod?) throws -> [ProcedureMethod] {
