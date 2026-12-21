@@ -99,6 +99,7 @@ struct ModelReader {
         var checks: [SyntaxIdentifier: Gate.CheckingDeclaration] = [:]
         struct Declared {
             let name: String, field: FieldID, member: Member, node: VariableDeclSyntax
+            var capacity: Int?
             var queues: Held.Queues?
             /// Copies of the member keyed by `MemberID`, rather than one member.
             var copies = false
@@ -246,20 +247,7 @@ struct ModelReader {
                             else { throw expressions.refuse(linked, "Write `@Linked(capacity: n)` with a positive number.") }
                             capacity = value
                         }
-                        func queue(_ part: String, _ element: ModelType) throws(Refusal) -> FieldID {
-                            guard let empty = try? Expr.arrayLiteral([], of: element, at: at) else {
-                                throw expressions.refuse(variable, "A queue of \(element) cannot be made.")
-                            }
-                            return try store(Name("\(door).\(part)", tla: "\(name)_\(part)"), empty.type, start: empty)
-                        }
-                        // These empty queues are given their final caller domain once all
-                        // declarations and their initializer bindings have been resolved.
-                        let delivery = LinkedDelivery(member: member, address: LinkedCalls.address([]))
-                        let inbox = try queue("inbox", .enumeration(delivery.inputs))
-                        var outbox: FieldID?
-                        if let replies = delivery.outputs { outbox = try queue("outbox", .enumeration(replies)) }
-                        owned.append(.init(name: door, field: field, member: member, node: variable,
-                            queues: .init(inbox: inbox, outbox: outbox, capacity: capacity, delivery: delivery),
+                        owned.append(.init(name: door, field: field, member: member, node: variable, capacity: capacity,
                             copies: key != nil, constructor: constructor))
                         continue
                     }
@@ -352,7 +340,7 @@ struct ModelReader {
                 try types.read(parameter.type)
             }
             for index in owned.indices {
-                guard let queues = owned[index].queues else { continue }
+                guard let capacity = owned[index].capacity else { continue }
                 let target = owned[index].name
                 var routes: [LinkedCalls.Route] = []
                 if let ownProcess = header.process {
@@ -367,22 +355,7 @@ struct ModelReader {
                     }
                 }
                 let delivery = LinkedDelivery(member: owned[index].member, address: LinkedCalls.address(routes))
-                let at = expressions.span(owned[index].node)
-                func update(_ field: FieldID, element: ModelType.Enumeration) throws(Refusal) {
-                    let type = ModelType.array(.enumeration(element))
-                    let value = try built(at) { () throws(Expr.Malformed) -> Expr in
-                        if owned[index].copies {
-                            return try .dictionaryLiteral([], key: .identifier(owned[index].member.model.name.swift), value: type, at: at)
-                        }
-                        return try .arrayLiteral([], of: .enumeration(element), at: at)
-                    }
-                    slots[field.index].type = value.type
-                    slots[field.index].start = .value(value)
-                    scope.replaceField(field, type: value.type)
-                }
-                try update(queues.inbox, element: delivery.inputs)
-                if let outbox = queues.outbox, let replies = delivery.outputs { try update(outbox, element: replies) }
-                owned[index].queues = Held.Queues(inbox: queues.inbox, outbox: queues.outbox, capacity: queues.capacity, delivery: delivery)
+                owned[index].queues = Held.Queues(capacity: capacity, delivery: delivery)
             }
         } catch { refusals.append(error) }
 
@@ -882,7 +855,7 @@ struct ModelReader {
         // The process: where it waits is a field of the state, named `position`.
         let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
             declarationOnly: declarationOnly)
-        var process: (shape: ProcessReader.Shape, position: FieldID)?
+        var checkedShape: ProcessReader.Shape?
         if let function = processFunction, let body = function.body, let signature = header.process {
             do throws(Refusal) {
                 let parameters = function.signature.parameterClause.parameters
@@ -901,13 +874,37 @@ struct ModelReader {
                     if site.region != nil { implicitSteps[site.step.name.text] = site.step }
                     if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
+                checkedShape = shape
+            } catch { refusals.append(error) }
+        } else if let procedure = procedureFunctions.values.min(by: {
+            $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia
+        }) {
+            refusals.append(expressions.refuse(procedure.name, "A procedure is awaited by the model's `@Process`; this model has none."))
+        } else if let step = stepFunctions.values.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
+            refusals.append(expressions.refuse(step.name, "A `@Step` is awaited by the model's `@Process`; this model has none."))
+        }
+
+        let localWires: [Holding.Wire]
+        do {
+            let calls = Set(linkedCalls.values.compactMap { $0.invocation.receiver.map { "$" + $0.text } })
+            localWires = try holding.allocateWires(hasOwnSteps: !steps.isEmpty || checkedShape != nil, calls: calls,
+                fields: &fields, scope: &scope)
+        } catch {
+            refusals.append(error)
+            return nil
+        }
+
+        var process: (shape: ProcessReader.Shape, position: FieldID)?
+        if let shape = checkedShape {
+            let function = shape.process
+            do throws(Refusal) {
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
                 process = (shape, FieldID(fields.count))
                 fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at,
                     storage: .position))
                 scope.declare(field: "position", processes.fieldType(shape))
-                if family != nil {
+                if shape.family != nil {
                     let field = Expr.field(FieldID(fields.count - 1), processes.fieldType(shape), at: at)
                     scope.positionDomain = try expressions.apply(.dictKeys, [field], function.name, at)
                 }
@@ -928,12 +925,6 @@ struct ModelReader {
                     scope.declare(field: name, type)
                 }
             } catch { refusals.append(error) }
-        } else if let procedure = procedureFunctions.values.min(by: {
-            $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia
-        }) {
-            refusals.append(expressions.refuse(procedure.name, "A procedure is awaited by the model's `@Process`; this model has none."))
-        } else if let step = stepFunctions.values.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
-            refusals.append(expressions.refuse(step.name, "A `@Step` is awaited by the model's `@Process`; this model has none."))
         }
 
         // A computed property can inspect the process's current position. Its signature
@@ -1010,7 +1001,6 @@ struct ModelReader {
         }
         if let output = header.output { readOutputs(output) }
 
-        let localWires = holding.localWires()
         let pendingFields: [FieldID]? = localWires.isEmpty ? nil : localWires.map(\.field)
         func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
             var value = body.first?.item.as(ExprSyntax.self)
@@ -1207,7 +1197,8 @@ struct ModelReader {
         // the checked invocation records collected from those turns.
         for wire in localWires {
             let field = fields[wire.field.index]
-            ownTakes.append((wire.owner, wire.field, actions.count, takes.count))
+            guard let owner = holding.owned[wire.role] else { continue }
+            ownTakes.append((owner, wire.field, actions.count, takes.count))
             actions.append(.init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span))
             takes.append(.init(name: Name(field.name.swift + ".takes", tla: (field.name.tla ?? field.name.swift) + "_takes"),
                 field: wire.field, path: [], body: [], span: field.span))
@@ -1270,7 +1261,7 @@ struct ModelReader {
         for (held, queue, index, takeIndex) in ownTakes {
             do throws(Refusal) {
                 guard let queues = held.queues else { continue }
-                let step = try queue == queues.inbox ? receive(held, queues) : answer(held, queue)
+                let step = try queue == queues.inbox ? receive(held, queues, queue) : answer(held, queue)
                 let action = try held.addressed(step)
                 actions[index] = action
                 let take = takes[takeIndex]
@@ -1279,11 +1270,11 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
-        func receive(_ held: Held, _ queues: Held.Queues) throws(Refusal) -> Model.Action {
+        func receive(_ held: Held, _ queues: Held.Queues, _ inbox: FieldID) throws(Refusal) -> Model.Action {
             let at = fields[held.field.index].span
             let name = String(held.name.dropFirst())
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                let (message, taken) = try next(queues.inbox, of: held, called: "message", at: at, &inner)
+                let (message, taken) = try next(inbox, of: held, called: "message", at: at, &inner)
                 var result: [Stmt] = []
                 for (index, action) in held.member.model.actions.prefix(held.member.authored).enumerated().reversed() {
                     var arguments: [LocalID] = []
@@ -1321,9 +1312,6 @@ struct ModelReader {
                 return events
             }
             let method = holding.handlers[held.name]
-            if ordinary != nil, method == nil {
-                throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
-            }
             guard let delivery = held.queues?.delivery, let replies = delivery.outputs else {
                 throw Refusal(message: "The linked service has no output cases.", span: at)
             }

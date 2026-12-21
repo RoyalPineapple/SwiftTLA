@@ -70,7 +70,7 @@ extension Gate {
             return result
         }
 
-        package static func read(_ step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
+        static func read(_ step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
             let block = try awaitedBody(step, as: .step)
             var result = try signature(of: step, in: model)
             result.body = try StepBody.read(Array(block.statements), result: result, at: block, implicit: true)

@@ -20,7 +20,7 @@ extension ParserSession {
             return found
         }
         let locals = plan.locals
-        var associatedResults: [Int: String] = [:]
+        var associatedResults: Set<Int> = []
         for local in locals {
             var initial: StateExpr
             var type: CompiledValueType
@@ -36,11 +36,11 @@ extension ParserSession {
             } else if let element = CompiledValueType.checkedStorage(local.type) {
                 initial = .tupleLiteral([])
                 type = .array(element)
-                if let alias, element == .parameter(alias) { associatedResults[local.field.index] = alias }
+                if let alias, element == .parameter(alias) { associatedResults.insert(local.field.index) }
             } else if let alias {
                 // The Swift type is owned by the service, and an external
                 // nominal declaration need not be visible to this macro.
-                associatedResults[local.field.index] = alias
+                associatedResults.insert(local.field.index)
                 initial = .tupleLiteral([])
                 type = .array(.parameter(alias))
             } else {
@@ -95,27 +95,27 @@ extension ParserSession {
             let other = call.call == nil ? try call.otherwise.map(bindings.move) ?? completed : completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
                 onFalse: other, onNil: call.call == nil ? call.absent.map(bindings.move) : nil, conditional: call.conditional)
-            guard let arguments = try call.arguments(reading: bindings.expression) else { throw bindings.unsupported }
-            let associatedInputs = Dictionary(uniqueKeysWithValues: call.bindings.compactMap { statement -> (LocalID, String)? in
-                guard case .local(let local, let value, _) = statement, value.readFields.count == 1,
-                      let field = value.readFields.first, let alias = associatedResults[field] else { return nil }
-                return (local, alias)
-            })
+            let readsAssociatedResult = call.bindings.contains { statement in
+                guard case .local(_, let value, _) = statement, value.readFields.count == 1,
+                      let field = value.readFields.first else { return false }
+                return associatedResults.contains(field)
+            }
             var scope = sourceScope
-            for (input, value) in arguments {
-                let type: CompiledValueType
-                if let associated = associatedInputs[input.binding] {
-                    type = .parameter(associated)
-                } else if let resolved = CompiledValueType.checkedStorage(input.type) {
-                    type = resolved
-                } else {
-                    // A nominal parameter still needs its Swift spelling in the old layout.
-                    guard let parameter = action.function.signature.parameterClause.parameters.first(where: {
-                        ($0.secondName ?? $0.firstName).text == input.name
-                    }) else { throw bindings.unsupported }
-                    type = try sourceTypeResolver.resolve(parameter.type)
+            if !readsAssociatedResult {
+                guard let arguments = try call.arguments(reading: bindings.expression) else { throw bindings.unsupported }
+                for (input, value) in arguments {
+                    let type: CompiledValueType
+                    if let resolved = CompiledValueType.checkedStorage(input.type) {
+                        type = resolved
+                    } else {
+                        // A nominal parameter still needs its Swift spelling in the old layout.
+                        guard let parameter = action.function.signature.parameterClause.parameters.first(where: {
+                            ($0.secondName ?? $0.firstName).text == input.name
+                        }) else { throw bindings.unsupported }
+                        type = try sourceTypeResolver.resolve(parameter.type)
+                    }
+                    scope = scope.extending(binding: input.name, to: value, shape: type)
                 }
-                scope = scope.extending(binding: input.name, to: value, shape: type)
             }
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
             if !call.captures.isEmpty {
@@ -144,7 +144,7 @@ extension ParserSession {
             // type. Its region is ordinary typed Swift using the service's
             // result alias. The old algorithm layout needs only its direct
             // checked control transfer; Gate checks the full body at module scope.
-            var body = !associatedInputs.isEmpty ? completed
+            var body = readsAssociatedResult ? completed
                 : try processBody(action, scope: scope, helpers: helpers, paths: paths, save: save)
             if let invocation = call.call {
                 let waiting = try bindings.target(invocation.waiting).expression

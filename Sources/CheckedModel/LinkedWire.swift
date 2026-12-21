@@ -5,11 +5,22 @@ package enum LinkedWire: Equatable, Sendable {
     case input(String)
     case reply(String)
 
-    /// Handler order determines the output wires. Inputs and dedicated replies
-    /// follow member order. A sibling type may resolve a potential reply only
-    /// when Swift binds its generated machine.
-    package static func layout(handlers: [String], inputs: [String], replies: Set<String>) -> [Self] {
-        let dedicated = replies.subtracting(handlers)
-        return handlers.map(Self.output) + inputs.map(Self.input) + inputs.filter(dedicated.contains).map(Self.reply)
+    package var role: String {
+        switch self {
+        case .input(let role), .output(let role), .reply(let role): role
+        }
+    }
+
+    /// The macro knows the candidate services. Swift binds each sibling's
+    /// result capability at its declaration. The module reader knows it here.
+    package static func layout(
+        members: [String], handlers: [String], hasOwnSteps: Bool,
+        injected: Set<String>, calls: Set<String>, canReply: Set<String>
+    ) -> (wires: [Self], callers: Set<String>) {
+        let inputs = members.filter { hasOwnSteps || injected.contains($0) }
+        let callers = calls.union(injected).intersection(canReply).intersection(inputs)
+        let dedicated = callers.subtracting(handlers)
+        let wires = handlers.map(Self.output) + inputs.map(Self.input) + inputs.filter(dedicated.contains).map(Self.reply)
+        return (wires, callers)
     }
 }
