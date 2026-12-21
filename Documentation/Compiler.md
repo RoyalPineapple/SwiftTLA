@@ -38,7 +38,11 @@ The native path still constructs `TLASpec` and lowers it to `IRProgram`. It uses
 
 Each generated action has one descriptor that associates its formal identity with the Swift case spelling and payload labels. Authored Swift spellings, including Unicode and escaped keywords, are kept. Generation reserves those names before allocating synthesized procedure and terminal cases. Process control comes from the checked plan.
 
-Fully resolved invariant dependencies determine which queries a value, snapshot or machine can answer. With an unresolved claim body, generation exposes the machine query. The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
+When the declaration check has resolved an authored `@Invariant` or `@Reachable` getter, the native specification carries its property reference and getter identity. The canonical compilation identity includes a digest of the getter's Swift syntax, including token boundaries and parse shape, and excluding comments, whitespace trivia and source coordinates. The native program keeps the property entry and omits the lowered expression for that getter. Export uses the resolved predicate in `CheckedModel`, and the generated Swift machine reads the authored getter.
+
+The checked model's claim dependencies supply the inputs whose enabledness the getter reads. For an invariant, its state and configuration requirements also determine which queries a value, snapshot or machine can answer. If the declaration check could not resolve the claim, for example because a sibling type is unavailable, the native parser still constructs and lowers its expression to determine dependencies. Generation exposes the machine query in that case. Compiler-generated assertions retain lowered expressions describing the point inside the step where the machine evaluates them.
+
+The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
 
 The macro and the source driver use the same normalized methods and lowering result. The driver keeps the parsed specification and lowered module for inspection. The native compiler has no direct TLA+ parser or syntax dependency.
 
