@@ -14,7 +14,7 @@ package enum ModelSourceCompiler {
         Gate.modelAttribute(in: declaration)
     }
 
-    static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
+    package static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
         if declaration.is(EnumDeclSyntax.self) || isStructModel(declaration),
            let attribute = modelAttribute(in: declaration),
            let flag = attribute.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "refinementTarget" }) {
