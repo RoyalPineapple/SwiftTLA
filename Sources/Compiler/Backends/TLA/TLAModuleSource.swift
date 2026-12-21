@@ -206,12 +206,6 @@ package struct TLAModuleSource: Sendable, Hashable {
         return ExprSyntax.reference(spelling)?.as(GeneralIdentifierExprSyntax.self)?.name
     }
 
-    /// The name, when SANY reads it as the name of a module.
-    static func syntaxModuleName(_ spelling: String) -> String? {
-        let header = Parser.parse(source: "---- MODULE \(spelling) ----\n====\n")
-        return !header.hasError && header.module.header.name.text == spelling ? spelling : nil
-    }
-
     enum NameList: String {
         case imports = "EXTENDS"
         case constants = "CONSTANTS"

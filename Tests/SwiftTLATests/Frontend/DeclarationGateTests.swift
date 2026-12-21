@@ -121,3 +121,15 @@ extension DeclarationGateTests {
         #expect(declaration.diagnostics.map(\.message) == module.diagnostics.map(\.message))
     }
 }
+
+extension DeclarationGateTests {
+    @Test(arguments: ["@TLAName(\"bad-name\")", "@TLAName(name)", "@TLAName(\"One\") @TLAName(\"Two\")"])
+    func invalidNamesFailEvenWhenAFieldTypeIsUnknown(_ attribute: String) throws {
+        let source = "\(attribute) @TLAModel struct Signal { private(set) var color: Color = .red }"
+        let declaration = try read(source)
+        let issue = try #require(declaration.diagnostics.first)
+        #expect(issue.message.contains("Give the model one TLA+ module name"))
+        #expect(declaration.unresolved.isEmpty)
+        #expect(Gate.check(source: source, file: "Signal.swift").diagnostics.map(\.message) == [issue.message])
+    }
+}

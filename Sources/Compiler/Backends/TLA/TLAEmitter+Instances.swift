@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.Gate
 import TLAPlusParser
 import TLAPlusSyntax
 import TLAPlusSyntaxBuilder
@@ -60,7 +61,7 @@ extension TLAModuleSource.Section {
     static func instance(_ alias: String, of module: String,
                          bindings: [(String, TLAExpressionSource)]) throws -> Self {
         let names = bindings.compactMap { TLAModuleSource.syntaxIdentifier($0.0) }
-        guard TLAModuleSource.syntaxIdentifier(alias) != nil, TLAModuleSource.syntaxModuleName(module) != nil,
+        guard TLAModuleSource.syntaxIdentifier(alias) != nil, Gate.validModuleName(module),
               names.count == bindings.count else {
             throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
                 path: "instance.\(alias)",

@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.Gate
 import Testing
 import struct SwiftTLAExport.ExportedConfiguration
 import TLAPlusParser
@@ -79,7 +80,7 @@ struct TypedFormalAssemblyTests {
           arguments: ["WF_", "SF_", "DOMAIN", "MODULE", "WITH", "BOOLEAN"])
     func keepsContextualModuleNamesTyped(name: String) throws {
         let module = TLAModuleSource(name: name, extends: [], body: [])
-        #expect(TLAModuleSource.syntaxModuleName(name) == name)
+        #expect(Gate.validModuleName(name))
         #expect(module.text == "---- MODULE \(name) ----\n====\n")
         let parsedModule = Parser.parse(source: module.text)
         #expect(!parsedModule.hasError && parsedModule.module.header.name.text == name)
@@ -104,7 +105,7 @@ struct TypedFormalAssemblyTests {
           arguments: ["WF_entry", "SF_Library", "External-Name"])
     func retainsOpaqueModuleSpelling(name: String) throws {
         let module = TLAModuleSource(name: name, extends: [], body: [])
-        #expect(TLAModuleSource.syntaxModuleName(name) == nil)
+        #expect(!Gate.validModuleName(name))
         #expect(module.text == "---- MODULE \(name) ----\n====\n")
 
         let imports = TLAModuleSource.nameSection(.imports, ["Naturals", name])

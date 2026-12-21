@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.Gate
 import Foundation
 import SwiftTLAMacros
 @testable import SwiftTLACompiler
@@ -122,7 +123,7 @@ struct ModuleFrameAssemblyTests {
         #expect(mixed.text.utf8.elementsEqual(expected.utf8))
 
         let rawName = TLAModuleSource(name: "WF_Host", extends: ["TLC"], body: [])
-        #expect(TLAModuleSource.syntaxModuleName("WF_Host") == nil)
+        #expect(!Gate.validModuleName("WF_Host"))
         #expect(rawName.text == "---- MODULE WF_Host ----\nEXTENDS TLC\n====\n")
     }
 

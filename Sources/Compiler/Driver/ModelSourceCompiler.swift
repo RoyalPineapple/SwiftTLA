@@ -92,17 +92,18 @@ package enum ModelSourceCompiler {
         invariantLocation: ((Syntax) -> String?)? = nil,
         checked: Gate.DeclarationResult? = nil
     ) throws -> ParsedModel {
-        guard let typeName = declaration.as(StructDeclSyntax.self)?.name.text else { throw ModelMacroError.invalidHost }
-
-        let arguments = modelAttribute(in: declaration)?.arguments?.as(LabeledExprListSyntax.self)
-        if let named = arguments?.first(where: { $0.label?.text == "named" }) {
-            throw SourceParseDiagnostic(message: "Write `@TLAName(\"Name\") @TLAModel` to give the module another TLA+ name.",
-                source: named)
+        guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
+        let typeName = structure.name.text
+        let moduleName: String
+        if let header = checked?.header {
+            moduleName = header.tla ?? header.swift
+        } else {
+            do {
+                let header = try Gate.modelHeader(structure)
+                moduleName = header.tla ?? header.swift
+            } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
         }
-        let moduleNames = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
-            .filter { SourceDeclarationTypes.attributeName($0) == "TLAName" }
         if let model = try StructModelSyntax.read(declaration, checked: checked) {
-            let moduleName = try structModuleName(moduleNames, defaultName: typeName)
             return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
         }
@@ -117,19 +118,6 @@ package enum ModelSourceCompiler {
             throw SourceParseDiagnostic(message: Gate.modelHostMessage, source: source,
                 expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Use the generated Machine or Actor to execute it.")
         }
-    }
-
-    /// The module name: the one `@TLAName("Name")` on the struct gives, or else the struct's own name.
-    private static func structModuleName(_ attributes: [AttributeSyntax], defaultName: String) throws -> String {
-        guard let attribute = attributes.first else { return defaultName }
-        guard attributes.count == 1, let arguments = attribute.arguments?.as(LabeledExprListSyntax.self),
-              arguments.count == 1, let argument = arguments.first, argument.label == nil,
-              let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-              TLAModuleSource.syntaxModuleName(name) != nil else {
-            throw SourceParseDiagnostic(message: "Give the model one TLA+ module name with one `@TLAName(\"Name\")`: "
-                + "a string literal that is a valid TLA+ module name.", source: attribute)
-        }
-        return name
     }
 
     /// Reads an authored struct's members and supplies the generated State, Configuration and Action
