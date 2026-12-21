@@ -5,7 +5,7 @@
 ## First session
 
 1. Read [AGENTS.md](../AGENTS.md), [Compiler.md](Compiler.md) and [the compiler invariants](../Sources/Compiler/README.md). Check the running jobs below before starting another build. Leave the existing worktrees intact.
-2. Fetch the handoff branches. The compiler branch descends from the head of [draft #554](https://github.com/RoyalPineapple/SwiftTLA/pull/554) at handoff, `36383956`. The primary [composition branch](https://github.com/RoyalPineapple/SwiftTLA/tree/codex/store-fixes) is `origin/codex/store-fixes`, verified at `0747bbdb`. It shares `0968582b` with this compiler snapshot. The coordinator is publishing a separate recovery copy with designs, benchmarks and `Documentation/LinkedHandoff/README.md` on `codex/linked-handoff`. Use the source branches for integration.
+2. Fetch the handoff branches. The compiler branch descends from the head of [draft #554](https://github.com/RoyalPineapple/SwiftTLA/pull/554) at handoff, `36383956`. The primary [composition branch](https://github.com/RoyalPineapple/SwiftTLA/tree/codex/store-fixes) is `origin/codex/store-fixes`, with code at `0747bbdb` and the [composition handoff](https://github.com/RoyalPineapple/SwiftTLA/blob/ea5946187b24f0fb85133691224388f654026029/Documentation/CompositionHandoff.md) at `ea594618`. It shares `0968582b` with this compiler snapshot. The [coordination handoff](https://github.com/RoyalPineapple/SwiftTLA/blob/a14d8f7afea942700f84b297c4ad43e18ea00c9b/Documentation/LinkedHandoff/README.md) at `a14d8f7a` on `codex/linked-handoff` includes design notes and benchmarks on the same composition code. Use the source branches for integration.
 3. Check the last compiler and configured-writer logs. Resolve the first failing diagnostic on the corresponding branch. Use a fresh worktree for integration and keep its commit stable while testing. Record the SHA, filter, log and result together.
 
 ```sh
@@ -71,7 +71,7 @@ These paths refer to temporary logs on the original Mac. The commands below allo
 | `e6e4f2fb` | Static validation, construct ledger (121 rows), documentation (14 examples), seeds (167) and strict source lint passed. 33 regenerated engine files changed only on digest lines. | `gate547-static-handoff.log`, `gate547-turnref2.log` |
 | `e6e4f2fb` | Engine `--check` passed. Two clean generations agreed with the committed files and each other. | `gate547-handoffcheck.log` |
 | `1e374573` | Focused upstream-enabled build was running in `gate-views` at handoff, before the generated digest commit. Run 17 failed on an untyped procedure stack in `OrderedCallModel`. The new stack fix passed isolated generation. Inspect run 18 for the package result. | `gate547-checkUpstream18.log` |
-| `0747bbdb` | Composition owner started run 56 after the configured-writer errors in run 55. This is a separate branch. | `swifttla-root/integration56.log` |
+| `0747bbdb` | Composition reported fixed-point, static and strict source lint passes on its branch. Run 56 was compiling after the configured-writer errors in run 55. Root release and isolated child timings remain open. | `swifttla-root/integration56.log` |
 | `0968582b` | Earlier integrated selection passed 499 tests including pinned TLC, with 66 warnings and 6 known issues. | `integration-test47.log` |
 | `61e59eb2` | Earlier eight-case generated TLA+ comparison was exact on all eight. This does not qualify subsequent lowering changes. | `gate547-tlc5.log` |
 
