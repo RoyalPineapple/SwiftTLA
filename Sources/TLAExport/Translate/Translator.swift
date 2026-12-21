@@ -38,41 +38,61 @@ final class Translator {
     /// A recursive call cannot inline its own body after an assignment. Pass the fields
     /// it reads explicitly so every recursive call sees the state at the original call.
     private struct RecursiveHelper {
+        let target: Int
         let rule: Model.Helper.Recursion
         let fields: [(id: Int, name: TLAName)]
         let auxiliary: TLAName?
     }
     private var recursive: [Int: RecursiveHelper] = [:]
 
+    /// Declare both sides of an alternating call before translating either body.
+    /// The definedness and failure operators follow the same call graph.
+    private func prepare(_ index: Int, target: Int, rule: Model.Helper.Recursion) -> [TLADeclaration] {
+        let paired = index != target
+        let fields = reads[index].sorted().map { (id: $0, name: fresh("current_" + names.fields[$0].text)) }
+        let auxiliary: TLAName? = switch rule {
+        case .lookup: fresh("visited")
+        case .doubling: fresh("remaining")
+        default: nil
+        }
+        recursive[index] = RecursiveHelper(target: target, rule: rule, fields: fields, auxiliary: auxiliary)
+        let arity = names.helperParameters[index].count + fields.count + (auxiliary == nil ? 0 : 1)
+        var declarations: [TLADeclaration] = [.recursive(names.helpers[index], arity: arity)]
+        helperTraps[index] = true
+        if paired { declarations.append(.recursive(names.helpersDefined[index], arity: arity)) }
+        if reportingFailures {
+            let report = fresh(names.helpers[index].text + "_failure")
+            helperFailures[index] = report
+            if paired { declarations.append(.recursive(report, arity: arity)) }
+        }
+        return declarations
+    }
+
     func helper(_ index: Int) throws(ExportDefect) -> [TLADeclaration] {
         let helper = model.helpers[index]
         var parameters = names.helperParameters[index]
         var scope = Scope(parameters: parameters.map { .name($0) })
         var declarations: [TLADeclaration] = []
-        if let rule = helper.recursion(at: index, helper: { model.helpers[$0] }) {
-            let fields = reads[index].sorted().map { (id: $0, name: fresh("current_" + names.fields[$0].text)) }
-            let auxiliary: TLAName? = switch rule {
-            case .lookup: fresh("visited")
-            case .doubling: fresh("remaining")
-            default: nil
+        let edge = helper.recursiveEdge(at: index, helper: { model.helpers[$0] })
+        let paired = edge.map { $0.target != index } ?? false
+        if let edge, recursive[index] == nil {
+            declarations += prepare(index, target: edge.target, rule: edge.rule)
+            if paired {
+                declarations += prepare(edge.target, target: index, rule: edge.rule)
             }
-            recursive[index] = RecursiveHelper(rule: rule, fields: fields, auxiliary: auxiliary)
+        }
+        if let entry = recursive[index] {
             scope.caller = index
-            for field in fields {
+            for field in entry.fields {
                 scope.assigned[field.id] = .name(field.name)
                 parameters.append(field.name)
             }
-            if let auxiliary { parameters.append(auxiliary) }
-            declarations.append(.recursive(names.helpers[index], arity: parameters.count))
-            helperTraps[index] = true
-            // The recursive call can report an earlier failure, including a zero
-            // divisor in a suffix. Its operator must be known before reading the body.
-            if reportingFailures { helperFailures[index] = fresh(names.helpers[index].text + "_failure") }
+            if let auxiliary = entry.auxiliary { parameters.append(auxiliary) }
         }
         let value = try expression(helper.value, scope)
         declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))
         if let defined = value.defined {
-            if recursive[index] != nil { declarations.append(.recursive(names.helpersDefined[index], arity: parameters.count)) }
+            if recursive[index] != nil && !paired { declarations.append(.recursive(names.helpersDefined[index], arity: parameters.count)) }
             declarations.append(.define(names.helpersDefined[index], parameters: parameters, as: defined))
             if reportingFailures, let failure = defined.failure {
                 switch failure {
@@ -80,7 +100,7 @@ final class Translator {
                     let report = helperFailures[index] ?? fresh(names.helpers[index].text + "_failure")
                     if !failure.complete { partialReports.insert(index) }
                     helperFailures[index] = report
-                    if recursive[index] != nil { declarations.append(.recursive(report, arity: parameters.count)) }
+                    if recursive[index] != nil && !paired { declarations.append(.recursive(report, arity: parameters.count)) }
                     declarations.append(.define(report, parameters: parameters, as: failure.value))
                 case .unordered, .alternatives: unorderedHelpers.insert(index)
                 }
@@ -104,9 +124,9 @@ final class Translator {
         next += helper.fields.map { scope.assigned[$0.id] ?? .name(names.fields[$0.id]) }
         var conditions = parts.map(\.defined)
         var progress: TLA?
-        if scope.caller == index {
+        if let caller = scope.caller, let origin = recursive[caller], origin.target == index {
             let current = scope.parameters
-            switch helper.rule {
+            switch origin.rule {
             case .subtree: break
             case .subtracting(let position):
                 modules.insert(.finiteSets)

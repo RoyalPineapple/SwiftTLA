@@ -4,6 +4,28 @@ import SwiftTLAGateCore
 import Testing
 
 struct LibraryTargetTests {
+    @Test func aLocalReceiverHidesOnlyTheCallsInItsScope() throws {
+        let source = """
+            @TLALibrary enum Bucket {
+                static func contains(_ n: Int) -> Bool { n == 7 }
+            }
+            @TLAModel struct Number {
+                private(set) var value = 0
+                func stored(_ Bucket: Set<Int>) -> Bool { Bucket.contains(value) }
+                @Action mutating func test() throws {
+                    let Bucket: Set<Int> = [0]
+                    try #when(Bucket.contains(value))
+                    value = 7
+                }
+                @Invariant var realCall: Bool { Bucket.contains(value) }
+            }
+            """
+        let output = try GateTests.model(source).exported().tla
+        #expect(output.contains("realCall == Bucket_contains(value)"))
+        #expect(output.contains("value \\in Bucket"))
+        #expect(output.components(separatedBy: "Bucket_contains(").count == 3)
+    }
+
     @Test(arguments: ["WF_Math", "SF_Math"])
     func escapesOnlySynthesizedLibraryNames(_ name: String) throws {
         let source = """

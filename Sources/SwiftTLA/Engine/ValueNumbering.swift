@@ -1667,6 +1667,13 @@ package struct ValueNumbering {
         public typealias SystemModel = ValueNumbering
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

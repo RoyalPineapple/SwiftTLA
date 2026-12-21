@@ -1357,6 +1357,13 @@ package struct InitializationCertificate {
         public typealias SystemModel = InitializationCertificate
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(position: _model.position, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

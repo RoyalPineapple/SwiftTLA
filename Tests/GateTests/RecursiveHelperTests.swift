@@ -4,6 +4,28 @@ import SwiftTLAGateCore
 import Testing
 
 struct RecursiveHelperTests {
+    @Test func alternatingCallsNeedTheSameProgressMeasure() throws {
+        let text = """
+            @TLAModel struct Alternating {
+                private(set) var value = 2
+                static func even(_ n: Int) -> Bool { n == 0 ? true : odd(n - 1) }
+                static func odd(_ n: Int) -> Bool { n == 0 ? false : even(n - 1) }
+                @Invariant var consistent: Bool { Self.even(value) != Self.odd(value) }
+            }
+            """
+        let tla = try export(text).tla
+        for name in ["even", "odd"] {
+            #expect(tla.contains("RECURSIVE \(name)(_)"))
+            #expect(tla.contains("IF n > 0 THEN \(name)(n - 1) ELSE Assert(FALSE"))
+        }
+        for change in ["even(n)", "even(n + 1)", "even(n - 2)"] {
+            let mutant = text.replacingOccurrences(of: "even(n - 1)", with: change)
+            #expect(Gate.check(source: mutant, file: "Helpers.swift").diagnostics.contains { $0.message.contains("calls itself") })
+        }
+        let shifted = text.replacingOccurrences(of: "n == 0 ? false", with: "n == 1 ? false")
+        #expect(Gate.check(source: shifted, file: "Helpers.swift").diagnostics.contains { $0.message.contains("calls itself") })
+    }
+
     private func export(_ text: String) throws -> ExportedModule {
         let result = Gate.check(source: text, file: "Helpers.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")

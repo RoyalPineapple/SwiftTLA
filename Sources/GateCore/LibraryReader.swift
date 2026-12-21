@@ -72,9 +72,34 @@ struct LibraryReader {
             path.append(member.declName.baseName.text)
             receiver = prefix
         }
-        guard let root = receiver.as(DeclReferenceExprSyntax.self) else { return nil }
+        guard let root = receiver.as(DeclReferenceExprSyntax.self), !isBound(root) else { return nil }
         path.append(root.baseName.text)
         return path.reversed().joined(separator: ".")
+    }
+
+    /// Only a type can qualify a library call. Resolve shadowing at the use,
+    /// including when another statement really calls this library method.
+    private static func isBound(_ root: DeclReferenceExprSyntax) -> Bool {
+        let name = root.baseName.text
+        var context = root.parent
+        while let scope = context {
+            if let items = scope.as(CodeBlockItemListSyntax.self) {
+                for item in items.prefix(while: { $0.endPosition <= root.position }) {
+                    if let variable = item.item.as(VariableDeclSyntax.self), variable.bindings.contains(where: {
+                        $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
+                    }) { return true }
+                }
+            }
+            if let closure = scope.as(ClosureExprSyntax.self), case .simpleInput(let parameters) = closure.signature?.parameterClause,
+               parameters.contains(where: { $0.name.text == name }) { return true }
+            let signature = scope.as(FunctionDeclSyntax.self)?.signature ?? scope.as(InitializerDeclSyntax.self)?.signature
+            if signature?.parameterClause.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == name }) == true {
+                return true
+            }
+            if scope.is(StructDeclSyntax.self) || scope.is(EnumDeclSyntax.self) { break }
+            context = scope.parent
+        }
+        return false
     }
 
     private final class Calls: SyntaxVisitor {

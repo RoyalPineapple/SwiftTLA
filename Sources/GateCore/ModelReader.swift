@@ -807,22 +807,13 @@ struct ModelReader {
                 checked.append((helpers.count, Syntax(generated.node)))
                 helpers.append(generated.helper)
             }
-            // A bounded direct call is allowed. A cycle through another helper is not.
             for (index, node) in checked {
-                var seen: Set<Int> = []
-                var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
-                if helpers[index]?.recursion(at: index, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
-                    reached.removeAll { $0 == index }
-                }
-                while let next = reached.popLast() {
-                    if next == index {
-                        let name = helpers[index]?.name.swift ?? node.trimmedDescription
-                        refusals.append(
-                            expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
-                        break
-                    }
-                    if seen.insert(next).inserted, helpers.indices.contains(next), let other = helpers[next] { reached += other.value.calledHelpers }
-                }
+                guard let helper = helpers[index], helper.hasUnboundedCycle(at: index, helper: {
+                    helpers.indices.contains($0) ? helpers[$0] : nil
+                }) else { continue }
+                let name = helper.name.swift
+                refusals.append(
+                    expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
             }
             checked.removeAll()
         }
@@ -894,7 +885,7 @@ struct ModelReader {
             claim.readsArrival = true
             claim.recordsEvaluations = mark == Vocabulary.assumption && fields.isEmpty && steps.isEmpty && processFunction == nil
             if mark != Vocabulary.assumption { claim.selectedActions = steps }
-            let condition = try HelperReader(expressions: claim).value(of: body, &scope, giving: .bool, at: variable)
+            let condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: claim, scope: &scope)
             let roles: [String: Model.Claim.Role] = [
                 Vocabulary.invariant: .invariant, Vocabulary.reachable: .reachable,
                 Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
@@ -902,6 +893,7 @@ struct ModelReader {
             guard let role = roles[mark] else { return }
             // An assumption is about the constants and settings: it is asked once, before any state.
             if role == .assumption {
+                checkHelpers()
                 guard fixed(condition) else {
                     throw expressions.refuse(body,
                         "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
@@ -997,12 +989,16 @@ struct ModelReader {
                 }
                 let parameters = try domains(function.signature.parameterClause.parameters)
                 let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty, actionScope: scope)
-                let read = try actionReader.read(body.statements, &scope, action: true)
+                let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+                let read = try LocalFunctions.withDeclarations(in: body.statements, name: name,
+                    reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
+                    try actionReader.read(body.statements, &inner, action: true, skipping: skip)
+                }
                 // A standalone action runs on a copy whenever it can refuse after a write.
                 // A holder can also invoke another member directly, across its output handlers.
                 if !owned.isEmpty, let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
-                    .init(name: Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions)), parameters: parameters,
+                    .init(name: name, parameters: parameters,
                         fairness: fairness.kind, body: reset + read, span: expressions.span(function), fairnessProjection: fairness.projection))
             } catch { refusals.append(error) }
         }

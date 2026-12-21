@@ -202,3 +202,32 @@ private extension Expr {
         return .split(lower: lower, upper: upper)
     }
 }
+
+extension Model.Helper {
+    /// A pair may alternate while both calls move the same integer toward the
+    /// same constant. A step on just one edge does not establish this rule.
+    package func recursiveEdge(at index: Int, helper: (Int) -> Model.Helper?) -> (target: Int, rule: Recursion)? {
+        if let direct = recursion(at: index, helper: helper) { return (index, direct) }
+        let calls = value.calledHelpers
+        guard calls.count == 1, let other = calls.first, other != index, let peer = helper(other),
+            peer.value.calledHelpers == [index], parameters.map(\.type) == peer.parameters.map(\.type),
+            let rule = recursion(at: other, helper: helper),
+            case .step(let position, let ascending, let bound) = rule, case .int(let limit) = bound.kind,
+            case .step(position, ascending, let otherBound) = peer.recursion(at: index, helper: helper),
+            case .int(limit) = otherBound.kind else { return nil }
+        return (other, rule)
+    }
+
+    package func hasUnboundedCycle(at index: Int, helper: (Int) -> Model.Helper?) -> Bool {
+        var seen: Set<Int> = []
+        var pending = Array(value.calledHelpers)
+        if let edge = recursiveEdge(at: index, helper: helper) {
+            pending.removeAll { $0 == edge.target }
+        }
+        while let next = pending.popLast() {
+            if next == index { return true }
+            if seen.insert(next).inserted, let other = helper(next) { pending += other.value.calledHelpers }
+        }
+        return false
+    }
+}

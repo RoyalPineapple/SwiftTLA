@@ -1,6 +1,8 @@
+import Foundation
+import enum SwiftTLAGateCore.Gate
 import SharedTypeFixtures
 import Testing
-import UpstreamParity
+@testable import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -18,13 +20,53 @@ struct LibraryDeclarationTests {
         #expect(machine.state.count == 1)
     }
 
-    private static func configuredLibraryModels() throws -> (original: CompiledModel, changedLink: CompiledModel) {
-        let source = testSourceFile("LibraryDeclarationFixtures.swift")
-        let original = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
-            linked: TLAStandardLibrary.linked + [CounterLibrary.self])
-        let changedLink = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
-            linked: TLAStandardLibrary.linked + [FirstLibraryNamespace.CounterLibrary.self])
-        return (original, changedLink)
+    /// Reuse the Swift bodies supplied by the macro plugin, including an alternate
+    /// linked type with the same Swift name for the wrong-body control.
+    private struct LinkedModel {
+        let compiled: CompiledModel
+        let result: Gate.Result
+        let name: String
+
+        init(_ name: String, counter: any TLALinked.Type = CounterLibrary.self) throws {
+            let file = testSourceFile("LibraryDeclarationFixtures.swift")
+            let plugin = testSourceFile("../LibraryFixturePlugin/Plugin.swift")
+            let linked: [any TLALinked.Type] = [counter, NestedOuterLibrary.self, NestedInnerLibrary.self]
+            self.name = name
+            compiled = try CompiledModel(contentsOf: file, declarationNamed: name, linked: TLAStandardLibrary.linked + linked)
+            result = try Self.check(source: String(contentsOf: file, encoding: .utf8), linked: linked,
+                plugin: String(contentsOf: plugin, encoding: .utf8))
+        }
+
+        static func check(source: String, linked: [any TLALinked.Type], plugin: String? = nil) throws -> Gate.Result {
+            var files: [(file: String, source: String)] = []
+            var seen: Set<ObjectIdentifier> = []
+            for library in linked where seen.insert(ObjectIdentifier(library)).inserted {
+                guard case .librarySource(let body) = library.tlaLinkage else {
+                    throw TestProbeError.missingLibrarySource
+                }
+                files.append(("Library\(files.count).swift", "@TLALibrary " + body))
+            }
+            var libraries = ["SharedTypeFixtures": files]
+            if let plugin { libraries["LibraryFixturePlugin"] = [("Plugin.swift", plugin)] }
+            let input = plugin == nil && !files.isEmpty ? "import SharedTypeFixtures\n" + source : source
+            return Gate.check(sources: [("Model.swift", input)], libraries: libraries)
+        }
+
+        func bundle(_ configuration: ConfiguredLibraryModel.Configuration) throws -> TLAModuleBundle {
+            let scenario = CheckRequest<ConfiguredLibraryModel.Machine>("configuration", configuration: configuration,
+                checking: [], deadlock: nil)
+            return try CheckedGraphSpecification(result: result, identity: compiled.validatedIdentity(for: scenario),
+                scenario: scenario).tlaBundle
+        }
+
+        func bundle(parameters: TLAStateProjection? = nil) throws -> TLAModuleBundle {
+            try CheckedGraphSpecification(result: result, declaration: name, selection: [], deadlock: false,
+                validation: (name, compiled.program.identity), settings: parameters).tlaBundle
+        }
+    }
+
+    private static func configuredLibraryModels() throws -> (original: LinkedModel, changedLink: LinkedModel) {
+        try (LinkedModel("ConfiguredLibraryModel"), LinkedModel("ConfiguredLibraryModel", counter: FirstLibraryNamespace.CounterLibrary.self))
     }
 
     @Test("The source compiler and installed macro bind a configuration to the same linked declaration")
@@ -32,29 +74,31 @@ struct LibraryDeclarationTests {
         typealias Model = ConfiguredLibraryModel
         let (original, changedLink) = try Self.configuredLibraryModels()
         let configuration = Model.Configuration(amount: 3)
-        #expect(Model.Configuration.modelCompilationIdentity == original.program.identity.value)
-        #expect(changedLink.program.identity != original.program.identity)
+        #expect(Model.Configuration.modelCompilationIdentity == original.compiled.program.identity.value)
+        #expect(changedLink.compiled.program.identity != original.compiled.program.identity)
 
         var machine = try Model.Machine.makeMachine(configuration: configuration)
         #expect(machine.state.count == 0)
         try machine.send(.advance)
         #expect(machine.state.count == 4)
-        let selected = try original.render(configuration: configuration).tlaBundle
-        #expect(selected == (try original.render(configuration: configuration.formalParameters()).tlaBundle))
+        let selected = try original.bundle(configuration)
+        #expect(selected == (try original.bundle(parameters: configuration.formalParameters())))
         try selected.validateDeclaredClosure()
-        #expect(selected.imports.map(\.name) == ["CounterLibrary"])
+        #expect(selected.imports.isEmpty)
+        #expect(selected.tla.contains("CounterLibrary_advance(value) == CounterLibrary_plusOne(value)"))
+        #expect(selected.tla.contains("CounterLibrary_plusOne(value) == value + 1"))
 
         do {
-            _ = try changedLink.render(configuration: configuration)
+            _ = try changedLink.bundle(configuration)
             Issue.record("The configuration accepted a different library behind the same Swift model name")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .compilationIdentityMismatch)
             #expect(diagnostic.path == "configuration")
         }
-        let explicitlyRebound = try changedLink.render(configuration: configuration.formalParameters()).tlaBundle
+        let explicitlyRebound = try changedLink.bundle(parameters: configuration.formalParameters())
         try explicitlyRebound.validateDeclaredClosure()
-        #expect(explicitlyRebound.imports != selected.imports)
-        #expect(explicitlyRebound.imports.contains { $0.name == "CounterLibrary" && $0.tla.contains("101") })
+        #expect(explicitlyRebound.tla != selected.tla)
+        #expect(explicitlyRebound.tla.contains("CounterLibrary_advance(value) == value + 101"))
     }
 
     @Test("TLC follows the configured checked call and distinguishes a different linked body",
@@ -62,8 +106,8 @@ struct LibraryDeclarationTests {
     func configuredCheckedCallUsesLinkedBody() throws {
         let (original, changedLink) = try Self.configuredLibraryModels()
         let configuration = ConfiguredLibraryModel.Configuration(amount: 3)
-        let selected = try original.render(configuration: configuration).tlaBundle
-        let rebound = try changedLink.render(configuration: configuration.formalParameters()).tlaBundle
+        let selected = try original.bundle(configuration)
+        let rebound = try changedLink.bundle(parameters: configuration.formalParameters())
         let name = "ConfiguredLibraryProbe"
 
         func check(_ bundle: TLAModuleBundle, expected: Int, id: String) throws -> (outcome: TLCExecutionOutcome, output: String) {
@@ -96,42 +140,31 @@ struct LibraryDeclarationTests {
     }
 
     private enum TestProbeError: Error {
-        case missingCompilerDependencies
+        case missingCompilerDependencies, missingLibrarySource
     }
 
-    private static func nestedLibraryModel() throws -> CompiledModel {
-        let source = testSourceFile("LibraryDeclarationFixtures.swift")
-        return try CompiledModel(contentsOf: source, declarationNamed: "NestedLibraryModel",
-            linked: [NestedOuterLibrary.self, NestedInnerLibrary.self])
-    }
-
-    @Test("the nested library instance precedes its direct and transitive consumers")
+    @Test("The nested library definitions precede their direct and transitive consumers")
     func nestedLibraryInstancePrecedesConsumers() throws {
         var machine = try NestedLibraryModel.Machine.makeMachine()
         #expect(!machine.state.flag)
         try machine.send(.advance)
         #expect(machine.state.flag)
 
-        let bundle = try Self.nestedLibraryModel().render().tlaBundle
+        let bundle = try LinkedModel("NestedLibraryModel").bundle()
         try bundle.validateDeclaredClosure()
-        let library = try #require(bundle.imports.first { $0.name == "NestedOuterLibrary" })
-        #expect(bundle.imports.map(\.name) == ["NestedInnerLibrary", "NestedOuterLibrary"])
-        #expect(bundle.tla.contains("\nNestedOuterLibrary == INSTANCE NestedOuterLibrary\n"))
-        #expect(bundle.tla.contains("NestedOuterLibrary!outer(flag)"))
-        let lines = Array(library.tla.split(separator: "\n"))
-        let instance = try #require(lines.firstIndex { $0 == "NestedInnerLibrary == INSTANCE NestedInnerLibrary" })
-        let direct = try #require(lines.firstIndex { $0.hasPrefix("invert(") })
-        let transitive = try #require(lines.firstIndex { $0.hasPrefix("outer(") })
-        #expect(lines[direct].contains("NestedInnerLibrary!inner("))
-        #expect(lines[transitive].split(separator: " == ", maxSplits: 1).last?.contains("invert(") == true)
-        #expect(instance < direct)
-        #expect(direct < transitive)
+        #expect(bundle.imports.isEmpty)
+        let lines = Array(bundle.tla.split(separator: "\n"))
+        let inner = try #require(lines.firstIndex { $0 == "NestedInnerLibrary_inner(value) == ~value" })
+        let direct = try #require(lines.firstIndex { $0 == "NestedOuterLibrary_invert(value) == NestedInnerLibrary_inner(value)" })
+        let transitive = try #require(lines.firstIndex { $0 == "NestedOuterLibrary_outer(value) == NestedOuterLibrary_invert(value)" })
+        let action = try #require(lines.firstIndex { $0.contains("flag' = NestedOuterLibrary_outer(flag)") })
+        #expect(inner < direct && direct < transitive && transitive < action)
     }
 
     @Test("TLC reaches exactly the two Boolean states through the nested library",
           .enabled(if: pinnedTLCIsInstalled))
     func nestedLibraryInstanceRunsInTLC() throws {
-        let rendered = try Self.nestedLibraryModel().render()
+        let rendered = try LinkedModel("NestedLibraryModel").bundle()
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "nested-library-instance")
         #expect(distinct == 2, "\(stdout)")
     }
@@ -148,16 +181,22 @@ struct LibraryDeclarationTests {
             """
     }
 
+    private static func counterBundle(_ source: String, linked: [any TLALinked.Type]) throws -> TLAModuleBundle {
+        let compiled = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: linked)
+        let result = try LinkedModel.check(source: source, linked: linked)
+        return try CheckedGraphSpecification(result: result, declaration: "LibraryCounter",
+            validation: ("Counter", compiled.program.identity)).tlaBundle
+    }
+
     @Test("the imported library reaches just the definitions used by the typed call")
     func exportsOnlyReachedLibraryDefinitions() throws {
         let source = Self.source()
-        let linked = TLAStandardLibrary.linked + [CounterLibrary.self]
-        let model = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: linked)
-        let bundle = try model.render().tlaBundle
-        let library = try #require(bundle.imports.first { $0.name == "CounterLibrary" })
-        #expect(library.tla.contains("plusOne("))
-        #expect(library.tla.contains("advance("))
-        #expect(!library.tla.contains("unused("))
+        let bundle = try Self.counterBundle(source, linked: [CounterLibrary.self])
+        #expect(bundle.tla.contains("CounterLibrary_plusOne("))
+        #expect(bundle.tla.contains("CounterLibrary_advance("))
+        #expect(!bundle.tla.contains("unused("))
+        let missing = try LinkedModel.check(source: source, linked: [])
+        #expect(!missing.diagnostics.isEmpty)
         do {
             _ = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter")
             Issue.record("Expected an unlinked library call to fail")
@@ -227,11 +266,9 @@ struct LibraryDeclarationTests {
 
     @Test("A reached linked namespace retains the declaration after a deep unused helper")
     func readsCompleteLinkedLibrarySource() throws {
-        let model = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter",
-            linked: TLAStandardLibrary.linked + [DeepLinkedLibrary.self])
-        let library = try #require(try model.render().tlaBundle.imports.first { $0.name == "CounterLibrary" })
-        #expect(library.tla.contains("advance("))
-        #expect(!library.tla.contains("padding("))
+        let bundle = try Self.counterBundle(Self.source(), linked: [DeepLinkedLibrary.self])
+        #expect(bundle.tla.contains("CounterLibrary_advance("))
+        #expect(!bundle.tla.contains("padding("))
     }
 
     @Test("A reached linked source must parse completely, including text after its namespace")
@@ -269,12 +306,12 @@ struct LibraryDeclarationTests {
         let libraries: [(any TLALinked.Type, Int, Int)] = [(Self.first, 101, 202), (Self.second, 202, 101)]
         for (type, expectedIncrement, otherIncrement) in libraries {
             func bundle(_ linked: [any TLALinked.Type]) throws -> TLAModuleBundle {
-                try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter", linked: linked).render().tlaBundle
+                try Self.counterBundle(Self.source(), linked: linked)
             }
             let once = try bundle([type])
             let twice = try bundle([type, type])
             #expect(once == twice)
-            let library = try #require(once.imports.first { $0.name == "CounterLibrary" })
+            let library = once.root
             #expect(library.tla.contains("advance("))
             #expect(library.tla.contains("\(expectedIncrement)"))
             #expect(!library.tla.contains("\(otherIncrement)"))
@@ -290,7 +327,9 @@ struct LibraryDeclarationTests {
         for source in cases {
             let plain = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [])
             let linked = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.first, Self.second])
-            #expect(try plain.render().tlaBundle == linked.render().tlaBundle)
+            let without = try Self.counterBundle(source, linked: [])
+            let withLinks = try Self.counterBundle(source, linked: [Self.first, Self.second])
+            #expect(without == withLinks)
             #expect(try plain.nativeMembers().map(\.description) == linked.nativeMembers().map(\.description))
         }
     }

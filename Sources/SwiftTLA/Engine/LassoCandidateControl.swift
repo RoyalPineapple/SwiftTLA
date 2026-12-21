@@ -1368,6 +1368,13 @@ package struct LassoCandidateControl {
         public typealias SystemModel = LassoCandidateControl
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(phase: _model.phase, component: _model.component, root: _model.root, initial: _model.initial, required: _model.required, cyclesAnswered: _model.cyclesAnswered, prefixesAnswered: _model.prefixesAnswered, producedCandidate: _model.producedCandidate, candidateCount: _model.candidateCount, cycleFound: _model.cycleFound, prefixFound: _model.prefixFound, continuationFound: _model.continuationFound, continuationAnswered: _model.continuationAnswered, successfulAnswers: _model.successfulAnswers)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

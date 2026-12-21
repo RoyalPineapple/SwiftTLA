@@ -50,7 +50,8 @@ extension Model {
         }
         for (index, helper) in helpers.enumerated() {
             try check(helper.value, parameters: helper.parameters.map(\.type))
-            try require(!reaches(index, from: index), "\(helper.name.swift) calls itself")
+            let cycle = helper.hasUnboundedCycle(at: index) { helpers.indices.contains($0) ? helpers[$0] : nil }
+            try require(!cycle, "\(helper.name.swift) calls itself")
         }
         try require(nextFairness != .weakEach && nextFairness != .strongEach, "Next has no parameters")
         for group in fairnessGroups {
@@ -306,20 +307,6 @@ extension Model {
             let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
             try require(declared == collection.type.element, "bound variable \(variable.index) does not match \(collection.type)")
         }
-    }
-
-    /// Whether a call to `target` can be reached from the body of helper `start`.
-    private func reaches(_ target: Int, from start: Int) -> Bool {
-        var seen: Set<Int> = []
-        var pending = Array(helpers[start].value.calledHelpers)
-        if helpers[start].recursion(at: start, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
-            pending.removeAll { $0 == start }
-        }
-        while let next = pending.popLast() {
-            if next == target { return true }
-            if seen.insert(next).inserted, helpers.indices.contains(next) { pending += helpers[next].value.calledHelpers }
-        }
-        return false
     }
 
     private func require(_ holds: Bool, _ message: @autoclosure () -> String) throws(Expr.Malformed) {
