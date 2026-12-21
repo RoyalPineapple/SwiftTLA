@@ -498,10 +498,17 @@ struct ExprReader {
 
     private func standardCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr? {
         let at = span(call)
+        func isSet(_ base: ExprSyntax) -> Bool {
+            if base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set" { return true }
+            guard let member = base.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "Set",
+                member.declName.argumentNames == nil, let owner = member.base?.as(DeclReferenceExprSyntax.self),
+                owner.baseName.text == "Swift", scope.reference("Swift", at: at) == nil else { return false }
+            return modelName != "Swift" && enums["Swift"] == nil && records["Swift"] == nil && aliases["Swift"] == nil
+        }
         // A specialization supplies the type of an empty collection or unqualified enum cases.
         func setElement(_ base: ExprSyntax) throws(Refusal) -> ModelType? {
             guard let generic = base.as(GenericSpecializationExprSyntax.self),
-                generic.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set", generic.genericArgumentClause.arguments.count == 1,
+                isSet(generic.expression), generic.genericArgumentClause.arguments.count == 1,
                 case .type(let type)? = generic.genericArgumentClause.arguments.first?.argument else { return nil }
             return try TypeReader(expressions: self).read(type)
         }
@@ -509,7 +516,7 @@ struct ExprReader {
             let base = access.base, call.arguments.count == 1, let argument = call.arguments.first,
             argument.label?.text == "subsetsOf", call.trailingClosure == nil {
             let element = try setElement(base)
-            if element != nil || base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set" {
+            if element != nil || isSet(base) {
                 let domain = try collection(argument.expression, &scope, element: element)
                 if let element, domain.type != .set(element) { throw refuse(argument, "Give the values of the set's element type.") }
                 return try apply(.powerSet, [domain], call, at)
@@ -526,7 +533,7 @@ struct ExprReader {
             }
         }
         // `Set(1...3)` and `Set(array)` take the members, ignoring order.
-        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Set", call.trailingClosure == nil,
+        if isSet(call.calledExpression), call.trailingClosure == nil,
             call.arguments.count == 1, let only = call.arguments.first, only.label == nil {
             if let result = try mappedSet(only.expression, &scope) { return result }
             var wanted: ModelType?
