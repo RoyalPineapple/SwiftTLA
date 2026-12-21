@@ -15,12 +15,12 @@ workers_issue_defined == \A id \in 0..1 : id \in DOMAIN workers.position
 
 workers_finish(id) ==
     /\ workers.position[id] = "finish"
-    /\ LET ticket == workers.ticket[id] IN LET ticket2 == ticket IN workers' = [[workers EXCEPT !.done = workers.done \union {ticket2}] EXCEPT !.position = id :> "finished" @@ [workers EXCEPT !.done = workers.done \union {ticket2}].position]
+    /\ LET ticket == workers.ticket[id] IN LET ticket2 == ticket IN workers' = [[workers EXCEPT !.done = workers.done \union {ticket2}] EXCEPT !.position = id :> "Done" @@ [workers EXCEPT !.done = workers.done \union {ticket2}].position]
 
 workers_finish_defined == \A id \in 0..1 : id \in DOMAIN workers.position /\ (workers.position[id] = "finish" => id \in DOMAIN workers.ticket /\ workers.ticket[id] /= None)
 
 Terminating ==
-    /\ \A id4 \in 0..1 : workers.position[id4] = "finished"
+    /\ \A id4 \in 0..1 : workers.position[id4] = "Done"
     /\ UNCHANGED workers
 
 Next ==
@@ -30,5 +30,5 @@ Next ==
 
 Spec == Init /\ [][Next]_workers /\ (\A id \in 0..1 : SF_workers(workers_issue(id) \/ workers_finish(id)))
 
-TypeOK == workers.done \in SUBSET Int /\ (\A key \in DOMAIN workers.position : key \in Int /\ workers.position[key] \in {"issue", "finish", "finished"}) /\ (\A key2 \in DOMAIN workers.ticket : key2 \in Int /\ workers.ticket[key2] \in Int \union {None})
+TypeOK == workers.done \in SUBSET Int /\ (\A key \in DOMAIN workers.position : key \in Int /\ workers.position[key] \in {"issue", "finish", "Done"}) /\ (\A key2 \in DOMAIN workers.ticket : key2 \in Int /\ workers.ticket[key2] \in Int \union {None})
 ====

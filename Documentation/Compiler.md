@@ -132,8 +132,8 @@ procedure or process to which it belongs. Both readers use this enumeration
 for shorthand cases and qualified cases such as `Position.start`, including
 comparisons through `self.position`. The Swift case keeps its authored name,
 and the formal location uses the checked label, which accounts for
-`@TLAName` and name collisions. The terminal case `.finished` is a distinct
-location even when a step has that formal label.
+`@TLAName` and name collisions. The terminal case `.finished` always exports
+as `"Done"`. A step whose formal label is `Done` is refused.
 A suspended procedure keeps both its Swift name and its formal name from
 `@TLAName`. Its frame records where the caller resumes, even when every
 turn in the procedure is implicit. The [linked procedure test](../Tests/SwiftTLATests/Frontend/FramedLinkedProcedureTests.swift)

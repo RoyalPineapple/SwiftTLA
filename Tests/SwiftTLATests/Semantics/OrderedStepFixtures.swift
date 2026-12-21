@@ -193,7 +193,7 @@ struct ChosenAssertionModel {
         }
     }
 
-    private func check(_ expected: Int) {
+    private mutating func check(_ expected: Int) {
         assert(value == expected)
     }
 }

@@ -186,10 +186,10 @@ struct ProcessTurnContractTests {
                      ELSE /\ \#(safe)
                           /\ ENABLED \#(action)
                ELSE \#(safe)
-            /\ IF position = "settle" \/ position = "finished" THEN
+            /\ IF position = "settle" \/ position = "Done" THEN
                   /\ debit = \#(integer(7))
                   /\ credit = \#(integer(42))
-                  /\ settled = (IF position = "finished" THEN \#(integer(1)) ELSE \#(integer(0)))
+                  /\ settled = (IF position = "Done" THEN \#(integer(1)) ELSE \#(integer(0)))
                ELSE TRUE
         ExpectedStates == TLCGet("stats").distinct = 8
         ====

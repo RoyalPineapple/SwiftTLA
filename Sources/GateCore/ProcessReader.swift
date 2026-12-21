@@ -246,7 +246,11 @@ struct ProcessReader {
         }
         let casesBySite = try positionLabels(labels, sites: sites, procedures: procedures)
         var cases = zip(labels, casesBySite).map { ModelType.Enumeration.Case(name: $0.swift, text: $1) }
-        cases.append(.init(name: "finished", text: Model.Process.terminalLabel("finished", among: cases.map(\.text))))
+        if let taken = cases.firstIndex(where: { $0.text == Model.Process.finished }) {
+            throw expressions.refuse(sites[taken].step.name,
+                "`\(Model.Process.finished)` is the position of a finished process; give this step another formal label.")
+        }
+        cases.append(.init(name: "finished", text: Model.Process.finished))
         var waitingStorageName: String?
         if sites.contains(where: { $0.linked != nil }) {
             var storage = "waiting"

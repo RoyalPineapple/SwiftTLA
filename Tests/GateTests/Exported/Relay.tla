@@ -37,12 +37,12 @@ count ==
 
 report ==
     /\ position = "report"
-    /\ LET total3 == total IN LET total2 == total3 IN reported' = total2 /\ position' = "finished" /\ UNCHANGED <<sent, received, message, total>>
+    /\ LET total3 == total IN LET total2 == total3 IN reported' = total2 /\ position' = "Done" /\ UNCHANGED <<sent, received, message, total>>
 
 report_defined == position = "report" => total /= None
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -62,7 +62,7 @@ TypeOK ==
     /\ sent \in Int
     /\ received \in Seq(Int)
     /\ reported \in Int \union {None}
-    /\ position \in {"next", "deliver", "count", "report", "finished"}
+    /\ position \in {"next", "deliver", "count", "report", "Done"}
     /\ message \in Int \union {None}
     /\ total \in Int \union {None}
 ====

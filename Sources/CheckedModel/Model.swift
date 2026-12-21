@@ -263,6 +263,9 @@ public struct Model: Hashable, Sendable {
     public let processes: [Process]
 
     public struct Process: Hashable, Sendable {
+        /// The formal name of the position where the process has returned. No step takes it.
+        package static let finished = "Done"
+
         /// The terminal is a separate position even if a step uses its conventional spelling.
         package static func terminalLabel(_ preferred: String, among steps: [String]) -> String {
             var terminal = preferred

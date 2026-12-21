@@ -17,11 +17,11 @@ tick ==
 ring ==
     /\ position = "ring"
     /\ rung' = TRUE
-    /\ position' = "finished"
+    /\ position' = "Done"
     /\ UNCHANGED left
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -38,5 +38,5 @@ ringsAtLast == <>rung
 TypeOK ==
     /\ left \in Int
     /\ rung \in BOOLEAN
-    /\ position \in {"tick", "ring", "finished"}
+    /\ position \in {"tick", "ring", "Done"}
 ====

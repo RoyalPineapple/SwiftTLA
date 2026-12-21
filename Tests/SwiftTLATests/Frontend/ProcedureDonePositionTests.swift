@@ -29,8 +29,8 @@ struct ProcedureDonePositionTests {
 
         try check(position: .begin, value: 0, action: .begin, depth: 0)
         try machine.step(.begin)
-        try check(position: .update, value: 1, action: .procedure_Measure_Done, depth: 1)
-        try machine.step(.procedure_Measure_Done)
+        try check(position: .update, value: 1, action: .procedure_Measure_done, depth: 1)
+        try machine.step(.procedure_Measure_done)
         try check(position: .finish, value: 2, action: .finish, depth: 0)
         try machine.step(.finish)
         try check(position: .finished, value: 3, action: .Terminating, depth: 0)
