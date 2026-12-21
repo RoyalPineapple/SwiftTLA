@@ -1,0 +1,10 @@
+{
+  "module": "SeatsUnavailable",
+  "variables": {
+    "free": "free",
+    "holder": "holder"
+  },
+  "actions": {
+    "take": "take"
+  }
+}

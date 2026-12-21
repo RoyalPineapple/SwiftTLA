@@ -1,9 +1,11 @@
 ---- MODULE SeatsAmbiguous ----
-EXTENDS FiniteSets, Integers
+EXTENDS Integers
 
 CONSTANT None
 
 VARIABLES free, holder
+
+SwiftMin(s) == CHOOSE x \in s : \A y \in s : x <= y
 
 vars == <<free, holder>>
 
@@ -13,14 +15,16 @@ Init ==
 
 take ==
     /\ holder = None
-    /\ holder' = (CHOOSE each \in free : each >= 1)
+    /\ holder' = SwiftMin({each \in free : each >= 1})
     /\ UNCHANGED free
 
-take_defined == holder = None => Cardinality({each \in free : each >= 1}) = 1
+take_defined == holder = None => {each \in free : each >= 1} /= {}
 
 Next == take
 
 Spec == Init /\ [][Next]_vars
+
+choseFirst == holder = None \/ holder = 1
 
 TypeOK ==
     /\ free \in SUBSET Int

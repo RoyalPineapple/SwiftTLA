@@ -1,0 +1,9 @@
+{
+  "module": "SmallestSequence",
+  "variables": {
+    "selected": "selected"
+  },
+  "actions": {
+    "pick": "pick"
+  }
+}
