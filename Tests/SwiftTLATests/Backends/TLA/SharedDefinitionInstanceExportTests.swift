@@ -1,128 +1,125 @@
-import SwiftTLACompilerSupport
+import SwiftTLACheckedModel
 import Testing
-@testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 
-/// The expected text in this suite is written by hand from the models declared here.
 struct SharedDefinitionInstanceExportTests {
-    private static let pick = FormalOperatorDefinition(name: "Pick", parameters: [.value("input", typeName: nil)],
-        body: .variable("input"))
-
-    private func call(_ name: String, _ argument: StateExpr) -> StateExpr {
-        .operatorApplication(.reference(name, arity: 1), [.value(argument)])
-    }
-
-    /// One action that calls `name` once with an integer and once with a Boolean.
-    private func program(named module: String, calling name: String,
-        definitions: [FormalOperatorDefinition]) throws -> IRProgram {
-        let spec = TLASpec(name: module,
-            variables: [.init(name: "count", initial: .int(0)), .init(name: "flag", initial: .bool(false))],
-            actions: [.init(name: "advance", body: .and(
-                .assign(.named("count"), call(name, .variable("count"))),
-                .assign(.named("flag"), call(name, .variable("flag")))))],
-            invariants: [], formalOperatorDefinitions: definitions)
-        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-    }
-
-    @Test("a definition used at two types is exported once under the author's name")
-    func exportsOneDefinitionForEqualInstances() throws {
-        let program = try program(named: "Shared", calling: "Pick", definitions: [Self.pick])
-        // The generated machine keeps one function for each type.
-        #expect(program.functions.count == 2)
-        let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("\nRECURSIVE Pick(_)\nPick(input) == input\n"))
-        #expect(source.contains("\nadvance == (count' = Pick(count) /\\ flag' = Pick(flag))\n"))
-        #expect(!source.contains("resolvedFunction"))
-    }
-
-    @Test("instances that call instances of another definition are merged together")
-    func mergesDefinitionsThatCallEachOther() throws {
-        let twice = FormalOperatorDefinition(name: "Twice", parameters: [.value("x", typeName: nil)],
-            body: call("Pick", call("Pick", .variable("x"))))
-        let program = try program(named: "Nested", calling: "Twice", definitions: [Self.pick, twice])
-        #expect(program.functions.count == 4)
-        let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("\nRECURSIVE Twice(_), Pick(_)\nTwice(x) == Pick(Pick(x))\nPick(input) == input\n"))
-        #expect(source.contains("\nadvance == (count' = Twice(count) /\\ flag' = Twice(flag))\n"))
-        #expect(!source.contains("resolvedFunction"))
-    }
-
-    @Test("instances whose text depends on the type keep one definition each under the suffixed name")
-    func keepsInstancesWithDifferentText() throws {
-        // The least member of a set of integers and of a set of strings are found with different orders.
-        let least = FormalOperatorDefinition(name: "Least", parameters: [.value("members", typeName: nil)],
-            body: .choose(.variable("members"), "member", .bool(true)))
-        let spec = TLASpec(name: "Ordered",
-            variables: [.init(name: "count", initial: .int(0)), .init(name: "word", initial: .string("a"))],
-            actions: [.init(name: "advance", body: .and(
-                .assign(.named("count"), call("Least", .setLiteral([.int(1), .int(2)]))),
-                .assign(.named("word"), call("Least", .setLiteral([.value(.string("a")), .value(.string("b"))])))))],
-            invariants: [], formalOperatorDefinitions: [least])
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-        let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("\nRECURSIVE Least(_), Least_1(_)\n"))
-        #expect(source.contains(": member <= __Ordered_choiceOther1)))\n"))
-        #expect(source.contains(": __SwiftTLAStringLE(member, __Ordered_choiceOther1))))\n"))
-        let integerCall = "__SwiftTLACheckedCall0([site |-> 0, operands |-> <<>>, value |-> {1, 2}])"
-        let integerWrite = "(LET __SwiftTLACheckedCall0Result == \(integerCall) IN IF __SwiftTLACheckedCall0Result.site = 0 "
-            + "THEN (count' = __SwiftTLACheckedCall0Result.value) ELSE FALSE)"
-        #expect(source.contains("\nadvance == (\(integerWrite) /\\ word' = Least_1({\"a\", \"b\"}))\n"))
-        #expect(source.contains("\n__SwiftTLAChoiceFailure0 == ~((\(integerCall).site # 1))\n"))
-        #expect(source.split(separator: "\n").contains {
-            $0.hasPrefix("    __SwiftTLACheckedCall0Fn0(")
-                && $0.contains("value |-> (CHOOSE member \\in __SwiftTLACheckedCall0Cell2 : "
-                    + "\\A __SwiftTLACheckedCall0Cell3 \\in __SwiftTLACheckedCall0Cell2 : member <= __SwiftTLACheckedCall0Cell3)")
-        })
-        #expect(!source.contains("resolvedFunction"))
-    }
-
-    @Test("a model with an algorithm writes the shared definition once")
-    func sharesDefinitionBesideAnAlgorithm() throws {
-        let count = Var<Int>("count")
-        let flag = Var<Bool>("flag")
-        let spec = TLASpec("SharedSteps") {
-            Variable(count, 0)
-            Variable(flag, false)
-            FormalDefinition("Same", parameters: [.value("input", typeName: nil)], body: StateExpr.variable("input"))
-            Algorithm("SharedSteps") {
-                Do(TestControlLabel.advance) {
-                    Assign(count, to: FormalCall(as: Int.self, "Same", count))
-                    Assign(flag, to: FormalCall(as: Bool.self, "Same", flag))
+    @Test("a generic identity is specialized at each of its two argument types")
+    func identityAtTwoTypes() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Shared {
+                private(set) var count = 0
+                private(set) var flag = false
+                private static func Pick<T>(_ input: T) -> T { input }
+                @Action mutating func advance() {
+                    count = Self.Pick(count)
+                    flag = Self.Pick(flag)
                 }
             }
-        }
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-        #expect(program.functions.count == 2)
-        let module = try program.renderModule()
-        #expect(module.renderedModuleSource.contains("\nRECURSIVE Same(_)\nSame(input) == input\n"))
-        #expect(!module.renderedModuleSource.contains("resolvedFunction"))
-        #expect(module.renderedModuleSource.contains("== Same(count) IN "))
-        #expect(module.renderedModuleSource.contains("== Same(flag) IN "))
+            """, declaration: "Shared")
+        #expect(turn.checked.helpers.map { $0.value.type } == [.int, .bool])
+        #expect(try turn.definition("Pick") == "input")
+        #expect(try turn.definition("Pick_2") == "input")
+        let advance = try turn.definition("advance")
+        #expect(advance.contains("count' = Pick(count)"))
+        #expect(advance.contains("flag' = Pick_2(flag)"))
+        #expect(!turn.bundle.tla.contains("resolvedFunction"))
     }
 
-    @Test("a function without a definition is called under the name of the instance that has one")
-    func omitsDefinitionOfMergedInstance() throws {
-        let compilation = try TLASpec(name: "Merged", variables: [.init(name: "count", initial: .int(0))],
-            actions: [], invariants: []).compile()
-        let one = IRExpr(operation: .value(.integer(1)), resultType: .int, children: [])
-        let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
-        let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
-        let third = IRExpr(operation: .call(.init(ordinal: 2)), resultType: .int, children: [])
-        var renderer = TLAEmitter(moduleName: "Merged", reservedNames: [],
-            layout: compilation.layout, bindings: .init(), operators: .init(), actions: compilation.semantics.behavior.actions, functions: [
-                .init(signature: .init(formals: []), resultType: .int, body: one, domainGuard: nil),
-                .init(signature: .init(formals: []), resultType: .int, body: one, domainGuard: nil),
-                .init(signature: .init(formals: []), resultType: .int,
-                    body: .init(operation: .add, resultType: .int, children: [first, second]), domainGuard: nil)
-            ])
-        renderer.functionNames = [.init(ordinal: 0): "One", .init(ordinal: 1): "One"]
-        renderer.functionsWithoutDefinition = [.init(ordinal: 1)]
-        #expect(try renderer.resolvedFunctionDefinitions() == [
-            "RECURSIVE One, __Merged_resolvedFunction2",
-            "One == 1",
-            "__Merged_resolvedFunction2 == (One + One)"
-        ])
-        #expect(try renderer.state(third) == "__Merged_resolvedFunction2")
+    @Test("nested specializations call the matching inner definitions")
+    func nestedInstances() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Nested {
+                private(set) var count = 0
+                private(set) var flag = false
+                private static func Pick<T>(_ input: T) -> T { input }
+                private static func Twice<T>(_ x: T) -> T { Pick(Pick(x)) }
+                @Action mutating func advance() {
+                    count = Self.Twice(count)
+                    flag = Self.Twice(flag)
+                }
+            }
+            """, declaration: "Nested")
+        #expect(turn.checked.helpers.map { $0.value.type } == [.int, .int, .int, .bool, .bool, .bool])
+        for name in ["Pick", "Pick_2", "Pick_3", "Pick_4"] {
+            #expect(try turn.definition(name) == "input")
+        }
+        #expect(try turn.definition("Twice") == "Pick_2(Pick(x))")
+        #expect(try turn.definition("Twice_2") == "Pick_4(Pick_3(x))")
+        let advance = try turn.definition("advance")
+        #expect(advance.contains("count' = Twice(count)"))
+        #expect(advance.contains("flag' = Twice_2(flag)"))
+        #expect(!turn.bundle.tla.contains("resolvedFunction"))
+    }
+
+    @Test("the least integer and least string use distinct orders and report empty choices")
+    func keepsInstancesWithDifferentText() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Ordered {
+                private(set) var count = 0
+                private(set) var word = "a"
+                private static func Least<T: Hashable>(_ members: Set<T>) -> T {
+                    #choose(from: members) { member in true }
+                }
+                @Action mutating func advance() {
+                    count = Self.Least(Set([1, 2]))
+                    word = Self.Least(Set(["a", "b"]))
+                }
+            }
+            """, declaration: "Ordered")
+        #expect(try turn.definition("Least") == #"SwiftMin({member \in members : TRUE})"#)
+        let string = try turn.definition("Least_2")
+        #expect(string.contains(#"{member2 \in members : TRUE}"#))
+        #expect(string.contains("CHOOSE ") && string.contains("\\A "))
+        #expect(string.contains("SwiftUTF8("))
+        #expect(!string.contains("SwiftMin("))
+        let advance = try turn.definition("advance")
+        #expect(advance.contains("count' = Least({1, 2})"))
+        #expect(advance.contains(#"word' = Least_2({"a", "b"})"#))
+        #expect(try turn.definition("Least_defined") == #"{member \in members : TRUE} /= {}"#)
+        #expect(try turn.definition("Least_2_defined") == #"{member2 \in members : TRUE} /= {}"#)
+        #expect(try turn.definition(turn.safety("advance")) == #"Least_defined({1, 2}) /\ Least_2_defined({"a", "b"})"#)
+        let failure = try turn.definition(turn.failure("advance"))
+        #expect(failure.contains("Least_defined({1, 2})"))
+        #expect(failure.contains("Least_failure") && failure.contains("Least_2_failure"))
+        #expect(turn.bundle.tla.contains(#"<<"noSatisfyingChoice", <<>>>>"#))
+        #expect(!turn.bundle.tla.contains("resolvedFunction"))
+    }
+
+    @Test("a process step uses the matching type at each call")
+    func sharesDefinitionBesideAnAlgorithm() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct SharedSteps {
+                private(set) var count = 0
+                private(set) var flag = false
+                private static func Same<T>(_ input: T) -> T { input }
+                @TLAName("SharedSteps") @Process private static func run() async throws { try await advance() }
+                @Step private mutating func advance() {
+                    count = Self.Same(count)
+                    flag = Self.Same(flag)
+                }
+            }
+            """, declaration: "SharedSteps")
+        #expect(turn.checked.helpers.map { $0.value.type } == [.int, .bool])
+        #expect(try turn.definition("Same") == "input")
+        #expect(try turn.definition("Same_2") == "input")
+        let advance = try turn.definition("advance")
+        #expect(advance.contains("count' = Same(count)"))
+        #expect(advance.contains("flag' = Same_2(flag)"))
+        #expect(!turn.bundle.tla.contains("resolvedFunction"))
+    }
+
+    @Test("calls to the same concrete helper share a single definition")
+    func repeatedCallsShareDefinition() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Shared {
+                private(set) var count = 0
+                private func One() -> Int { 1 }
+                private func Two() -> Int { One() + One() }
+                @Action mutating func advance() { count = Two() }
+            }
+            """, declaration: "Shared")
+        #expect(turn.checked.helpers.count == 2)
+        #expect(try turn.definition("One") == "1")
+        #expect(try turn.definition("Two") == "One + One")
+        #expect(try turn.definition("advance") == "count' = Two")
     }
 }
