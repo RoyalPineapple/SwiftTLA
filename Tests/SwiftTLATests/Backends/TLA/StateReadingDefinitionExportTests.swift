@@ -1,110 +1,94 @@
-import SwiftTLACompilerSupport
+import Foundation
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
-@testable import SwiftTLAModelExpansion
 
-/// The expected text in this suite is written by hand from the models declared here.
 struct StateReadingDefinitionExportTests {
-    private enum Shape {
-        /// Only an action calls the definition.
-        case action
-        /// The initializer of a later variable also calls the definition.
-        case initializer
-        /// An algorithm step calls the definition.
-        case algorithm
-    }
-
-    /// `Successor == count + 1` reads the state variable `count` and takes no argument.
-    private func program(_ shape: Shape) throws -> IRProgram {
-        let count = Var<Int>("count")
-        let limit = Var<Int>("limit")
-        let successor: Expr<Int> = FormalCall(as: Int.self, "Successor")
-        let spec = TLASpec("Totals") {
-            Variable(count, 1)
-            if shape == .initializer { Variable(limit, successor) } else { Variable(limit, 3) }
-            FormalDefinition("Successor", parameters: [], body: count + 1)
-            if shape == .algorithm {
-                Algorithm("Totals") { Do(TestControlLabel.advance) { Assign(count, to: successor) } }
-            } else {
-                SwiftTLA.Action("advance") { count.becomes(successor) }
+    @Test("An action or process step can read a state-dependent helper by name", arguments: [false, true])
+    func readsStateByName(process: Bool) throws {
+        let step = process ? """
+            @TLAName("Totals") @Process
+            private static func run() async throws { try await advance() }
+            @Step private mutating func advance() { count = Successor }
+            """ : "@Action mutating func advance() { count = Successor }"
+        let source = """
+            @TLAModel struct Totals {
+                private(set) var count = 1
+                private(set) var limit = 3
+                private var Successor: Int { count + 1 }
+                \(step)
             }
-        }
-        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+            """
+        let turn = try CheckedTurn(source: source, declaration: "Totals")
+        #expect(try turn.definition("Successor") == "count + 1")
+        let action = try turn.definition("advance")
+        #expect(action.contains("count' = Successor"))
+        #expect(action.contains("UNCHANGED limit"))
+        #expect(action.contains(#"position' = "finished""#) == process)
+        #expect(!turn.bundle.tla.contains("Successor("))
+        #expect(!turn.bundle.tla.contains("__Totals_state"))
+
+        let wide = try CheckedTurn(source: source.replacingOccurrences(of: "count = 1", with: "count = Int.max"),
+            declaration: "Totals")
+        try expectCheckedActionReadsCount(wide, argument: "count", call: "Successor")
     }
 
-    private func expectCheckedActionReadsCount(_ source: String) {
-        #expect(source.contains("\nLOCAL __SwiftTLACheckedCall0(__SwiftTLACheckedCall0State0) == "))
-        #expect(source.contains("[site |-> 0, operands |-> <<>>, value |-> __SwiftTLACheckedCall0State0]"))
-        #expect(source.contains("\nadvance == ((LET __SwiftTLACheckedCall0Result == __SwiftTLACheckedCall0(count)"
-            + " IN IF __SwiftTLACheckedCall0Result.site = 0 THEN (count' = __SwiftTLACheckedCall0Result.value)"
-            + " ELSE FALSE) /\\ UNCHANGED limit)\n"))
-        #expect(source.contains("\n__SwiftTLAOverflowOperands0 == __SwiftTLACheckedCall0(count).operands\n"))
+    private func expectCheckedActionReadsCount(_ turn: CheckedTurn, argument: String, call: String) throws {
+        let one = ConfiguredInt64.literal(1)
+        #expect(try turn.definition("Successor") == "__SwiftIntAdd(\(argument), \(one))")
+        #expect(try turn.definition("Successor_defined") == "__SwiftIntCanAdd(\(argument), \(one))")
+        #expect(try turn.definition("advance").contains("count' = \(call)"))
+        #expect(try turn.definition(turn.safety("advance")).contains("Successor_defined"))
+        let report = try turn.definition(turn.failure("advance"))
+        let name = try #require(report.split(separator: "(").first)
+        #expect(try turn.definition(String(name)) == "<<\"integerOverflow.addition\", <<\(argument), \(one)>>>>")
     }
 
-    @Test("a definition that only actions call reads the state by name")
-    func readsStateByName() throws {
-        let program = try program(.action)
-        #expect(program.functionsReadingStateByName == [ResolvedFunctionID(ordinal: 0)])
-        let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("\nRECURSIVE Successor\n"))
-        #expect(source.contains("\nSuccessor == (count + 1)\n"))
-        expectCheckedActionReadsCount(source)
-        #expect(!source.contains("Successor("))
-        #expect(!source.contains("__Totals_state"))
-    }
-
-    @Test("a definition that an initializer calls keeps the state it reads as a parameter")
+    @Test("The initializer passes the field it reads to the same helper as the action")
     func keepsStateParameterForInitializer() throws {
-        let program = try program(.initializer)
-        #expect(program.functionsReadingStateByName.isEmpty)
-        let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("\nRECURSIVE Successor(_)\n"))
-        #expect(source.contains("\nSuccessor(__Totals_state0) == (__Totals_state0 + 1)\n"))
-        #expect(source.contains("limit = Successor(count)"))
-        expectCheckedActionReadsCount(source)
+        let source = """
+            @TLAModel struct Totals {
+                private(set) var count: Int
+                private(set) var limit: Int
+                init() { count = 1; limit = Self.Successor(count) }
+                private static func Successor(_ before: Int) -> Int { before + 1 }
+                @Action mutating func advance() { count = Self.Successor(count) }
+            }
+            """
+        let turn = try CheckedTurn(source: source, declaration: "Totals")
+        #expect(turn.bundle.tla.contains("Successor(before) == before + 1\n"))
+        #expect(try turn.definition("Init").contains("limit = Successor(count)"))
+        #expect(try turn.definition("advance").contains("count' = Successor(count)"))
+        let wide = try CheckedTurn(source: source.replacingOccurrences(of: "count = 1", with: "count = 2147483648"),
+            declaration: "Totals")
+        try expectCheckedActionReadsCount(wide, argument: "before", call: "Successor(count)")
     }
 
-    @Test("a definition that only algorithm steps call reads the state by name")
-    func readsStateByNameBesideAnAlgorithm() throws {
-        let program = try program(.algorithm)
-        #expect(program.functionsReadingStateByName == [ResolvedFunctionID(ordinal: 0)])
-        let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("\nRECURSIVE Successor\n"))
-        #expect(source.contains("\nSuccessor == (count + 1)\n"))
-        #expect(!source.contains("__Totals_state"))
-    }
-
-    @Test("a call against substituted state names to a function that reads state by name is refused")
-    func refusesSubstitutedCall() throws {
-        let compilation = try TLASpec(name: "Mixed", variables: [
-            .init(name: "count", initial: .int(0)), .init(name: "limit", initial: .int(3))
-        ], actions: [], invariants: []).compile()
-        let countRead = IRExpr(operation: .stateVariable(.init(ordinal: 0)), resultType: .int, children: [])
-        let limitRead = IRExpr(operation: .stateVariable(.init(ordinal: 1)), resultType: .int, children: [])
-        let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
-        let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
-        var renderer = TLAEmitter(moduleName: "Mixed", reservedNames: [],
-            layout: compilation.layout, bindings: .init(), operators: .init(), actions: compilation.semantics.behavior.actions, functions: [
-                .init(signature: .init(formals: []), resultType: .int, body: second, domainGuard: nil),
-                .init(signature: .init(formals: []), resultType: .int,
-                    body: .init(operation: .add, resultType: .int, children: [countRead, first]),
-                    domainGuard: .init(operation: .lessThan, resultType: .bool, children: [countRead, limitRead]))
-            ])
-        renderer.functionNames = [.init(ordinal: 0): "Total"]
-        renderer.functionsReadingStateByName = [.init(ordinal: 0), .init(ordinal: 1)]
-        #expect(try renderer.resolvedFunctionDefinitions() == [
-            "RECURSIVE Total, __Mixed_resolvedFunction1",
-            "Total == __Mixed_resolvedFunction1",
-            "__Mixed_resolvedFunction1 == CASE (count < limit) -> ((count + Total))"
-        ])
-        #expect(try renderer.state(first) == "Total")
-        // `limit` is the only state that the substitution renames, and both functions read it.
-        #expect(throws: CompilationDiagnostic.self) {
-            try renderer.state(first, stateNames: [.init(ordinal: 1): "candidate"])
-        }
-        // A function that takes its state as parameters still accepts the substituted name.
-        renderer.functionsReadingStateByName = []
-        #expect(try renderer.state(first, stateNames: [.init(ordinal: 1): "candidate"]) == "Total(count, candidate)")
+    @Test("A helper cannot read the old limit after a preceding assignment substitutes a new one")
+    func refusesStaleSubstitutedCall() throws {
+        let source = """
+            @TLAModel struct Mixed {
+                private(set) var count = 0
+                private(set) var limit = 3
+                private var Total: Int { NextValue }
+                private var NextValue: Int { count < limit ? count + 1 : 0 }
+                @Action mutating func advance() {
+                    let candidate = limit + 1
+                    limit = candidate
+                    count = Total
+                }
+            }
+            """
+        let turn = try CheckedTurn(source: source, declaration: "Mixed")
+        #expect(try turn.definition("Total") == "NextValue")
+        #expect(try turn.definition("NextValue") == "IF count < limit THEN count + 1 ELSE 0")
+        #expect(try turn.definition("advance") ==
+            "LET candidate == limit + 1 IN count' = (IF count < candidate THEN count + 1 ELSE 0) /\\ limit' = candidate")
+        let invalid = source.replacingOccurrences(of: "count + 1 : 0", with: "count + Total : 0")
+        let result = Gate.check(source: invalid, file: "Mixed.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
     }
 }
