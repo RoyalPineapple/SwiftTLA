@@ -51,4 +51,37 @@ extension Gate {
     private static let fairArguments = "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`, "
         + "then optionally `on: \\Self.value`."
 
+    /// Both readers see the same header. A macro may already have stripped plain `throws`.
+    package static func processHeader(_ method: FunctionDeclSyntax) throws(FairError) -> (body: CodeBlockSyntax, strong: Bool) {
+        let effects = method.signature.effectSpecifiers
+        guard let body = method.body, effects?.asyncSpecifier != nil,
+              effects?.throwsClause.map({ $0.type == nil && $0.throwsSpecifier.tokenKind == .keyword(.throws) }) ?? true,
+              method.signature.returnClause == nil, method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+              method.genericParameterClause == nil, method.genericWhereClause == nil else {
+            throw FairError(message: "Declare one @Process on a static async method with no result.", source: method.signature)
+        }
+        let marker = method.attributes.attribute(Vocabulary.process)
+        let arguments = marker?.arguments?.as(LabeledExprListSyntax.self)
+        if let argument = arguments?.first(where: { $0.label?.text == "fairness" }) {
+            let strong = argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "strong"
+            let spelling = strong ? "@Fair(.strong) @Process" : "@Process"
+            throw FairError(message: "Use `\(spelling)` without a fairness argument.", source: argument)
+        }
+        // The process is named by its function, as an action is named by its method.
+        if let argument = arguments?.first {
+            throw FairError(message: "@Process takes no arguments. The process is named by its function; "
+                + "write `@TLAName(\"Name\") @Process` to give it another TLA+ name.", source: argument)
+        }
+        let mark = try fairMark(in: method.attributes)
+        if let mark {
+            guard !mark.each, mark.projection == nil else {
+                throw FairError(message: "A process is fair to each member. Use `@Fair(.strong)` for strong fairness. "
+                    + "`.each` and `on:` belong to actions.", source: mark.attribute)
+            }
+            guard mark.strong else {
+                throw FairError(message: "A process is fair already. Remove `@Fair` or use `@Fair(.strong)`.", source: mark.attribute)
+            }
+        }
+        return (body, mark != nil)
+    }
 }
