@@ -20,18 +20,24 @@ extension ExprReader {
             }
             return expression.as(DeclReferenceExprSyntax.self)?.baseName.text
         }
-        let form = "Give the fold an initial value and combine the two arguments with one binary operation."
+        func supported(_ expression: ExprSyntax, names: [String]) -> Bool {
+            let inputs = Set(names).subtracting(["_"])
+            if let result = argument(expression) { return inputs.contains(result) }
+            guard let binary = expression.as(InfixOperatorExprSyntax.self), binary.operator.is(BinaryOperatorExprSyntax.self) else {
+                return false
+            }
+            let operands = [binary.leftOperand, binary.rightOperand]
+            return operands.allSatisfy { argument($0) != nil || $0.is(IntegerLiteralExprSyntax.self) }
+                && Set(operands.compactMap(argument)) == inputs
+        }
+        let form = "Give the fold an initial value and return one argument or combine the two arguments with one binary operation."
         guard let initial = call.arguments.first, initial.label == nil, call.additionalTrailingClosures.isEmpty,
             call.arguments.count == (call.trailingClosure == nil ? 2 : 1), call.arguments.last?.label == nil,
             let closure = call.trailingClosure ?? call.arguments.last?.expression.as(ClosureExprSyntax.self),
             let names = Self.twoParameters(closure),
             closure.statements.count == 1, let statement = closure.statements.first,
             let expression = statement.item.as(ExprSyntax.self) ?? statement.item.as(ReturnStmtSyntax.self)?.expression,
-            let binary = expression.as(InfixOperatorExprSyntax.self),
-            binary.operator.is(BinaryOperatorExprSyntax.self),
-            let lhs = argument(binary.leftOperand),
-            let rhs = argument(binary.rightOperand),
-            Set([lhs, rhs]) == Set(names)
+            supported(expression, names: names)
         else { throw refuse(call, form) }
         let at = span(call)
         let seed = try read(initial.expression, &scope)

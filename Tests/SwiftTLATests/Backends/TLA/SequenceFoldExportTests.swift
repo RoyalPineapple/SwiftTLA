@@ -33,12 +33,6 @@ struct SequenceFoldExportTests {
         packageRoot().appendingPathComponent("Examples/Sources/UpstreamPorts/\(path)")
     }
 
-    static func configuration(_ entries: [(String, TLAValue)]) throws -> TLAStateProjection {
-        try TLAStateProjection(validating: entries.map { name, value in
-            .init(token: try #require(TLAStateProjection.Token(validating: name)), value: value)
-        })
-    }
-
     @Test("A fold binds the recursive result before combining it with the head")
     func sequenceFold() throws {
         let tla = try checkedModel(source: Self.model, declaration: "SequenceFoldModel").exported().tla
@@ -119,17 +113,18 @@ struct SequenceFoldExportTests {
 }
 
 extension SequenceFoldExportTests {
-    private func foldTurn<Fixture: CheckableModel>(_ fixture: Fixture.Type) throws -> CheckedTurn {
-        let name = String(describing: fixture)
+    private func foldTurn(
+        _ name: String, machine: some StateMachine.Type, settings: [String: String] = [:]
+    ) throws -> CheckedTurn {
         let file = "ArrayValueFixtures.swift"
         let declaration = try fixtureDeclaration(of: name, in: file)
         return try CheckedTurn(source: declaration.description, declaration: name, file: file,
-            identity: CompilationIdentity(value: Fixture.Machine._compilationIdentity))
+            identity: CompilationIdentity(value: machine._compilationIdentity), values: settings)
     }
 
     @Test("Both sum actions guard the first overflowing combination in their own traversal order")
     func checkedSumDirections() throws {
-        let turn = try foldTurn(SequenceDirectionMachine.self)
+        let turn = try foldTurn("SequenceDirectionMachine", machine: SequenceDirectionMachine.Machine.self)
         let module = turn.bundle.tla
         #expect(turn.bundle.usesConfiguredInt64)
         for (index, action, input) in [(2, "sumLeft", "SwiftReversed(values)"), (3, "sumRight", "values")] {
@@ -144,7 +139,7 @@ extension SequenceFoldExportTests {
 
     @Test("Pinned TLC checks the two orders at the Int64 boundary", .enabled(if: pinnedTLCIsInstalled))
     func reversedSequenceExchangesForwardAndBackwardFailure() throws {
-        let bundle = try foldTurn(SequenceDirectionMachine.self).bundle
+        let bundle = try foldTurn("SequenceDirectionMachine", machine: SequenceDirectionMachine.Machine.self).bundle
         try #require(bundle.usesConfiguredInt64)
         func number(_ value: Int) -> String { ConfiguredInt64.literal(value) }
         let definitions = """
@@ -163,7 +158,7 @@ extension SequenceFoldExportTests {
 
     @Test("The two folds guard different traversals before committing their result")
     func remainderGuards() throws {
-        let turn = try foldTurn(SequenceModuloDirectionMachine.self)
+        let turn = try foldTurn("SequenceModuloDirectionMachine", machine: SequenceModuloDirectionMachine.Machine.self)
         let left = try turn.safety("foldLeft")
         let right = try turn.safety("foldRight")
         #expect(left != "TRUE" && right != "TRUE" && left != right)
@@ -186,7 +181,7 @@ extension SequenceFoldExportTests {
             try machine.send(succeeds)
             #expect(machine.state.result == 0)
         }
-        let turn = try foldTurn(SequenceModuloDirectionMachine.self)
+        let turn = try foldTurn("SequenceModuloDirectionMachine", machine: SequenceModuloDirectionMachine.Machine.self)
         let leftSafe = try turn.safety("foldLeft")
         let rightSafe = try turn.safety("foldRight")
         let definitions = """
@@ -240,7 +235,7 @@ extension SequenceFoldExportTests {
         #expect(!machine.state.forward)
         #expect(machine.state.backward)
 
-        let turn = try foldTurn(FlagFoldMachine.self)
+        let turn = try foldTurn("FlagFoldMachine", machine: FlagFoldMachine.Machine.self)
         let name = try #require(TLAName("Directions"))
         let bundle = try turn.exported.comparisonBundle(checking: [name], checkDeadlock: false)
         let (count, output) = try pinnedTLCDistinctStates(bundle, id: "sequence-fold-directions")
@@ -249,10 +244,9 @@ extension SequenceFoldExportTests {
 }
 
 extension SequenceFoldExportTests {
-    private func checkedFold(input: [Int]) throws -> RenderedSpecification {
-        let configuration = try Self.configuration([("input", .tuple(input.map(TLAValue.int)))])
-        return try compiledFixture(CheckedSequenceFoldMachine.self, in: "ArrayValueFixtures.swift")
-            .render(configuration: configuration)
+    private func checkedFold(input: [Int]) throws -> CheckedTurn {
+        try foldTurn("CheckedSequenceFoldMachine", machine: CheckedSequenceFoldMachine.Machine.self,
+            settings: ["input": String(describing: input)])
     }
 
     @Test("Lowering rejects a fold with no accumulator parameter")
@@ -271,41 +265,46 @@ extension SequenceFoldExportTests {
         }
     }
 
-    @Test("Fallible fold assignments and lexical bindings use one returned cell")
+    @Test("A direct write and a local binding each use a single checked fold result")
     func checkedFoldUsesOneCell() throws {
-        let lambda = FormalLambda(parameters: ["item", "accumulated"],
-            body: .swiftRemainder(.variable("item"), .variable("accumulated")))
-        let fold = StateExpr.foldFunction(lambda, initial: .int(3), sequence: .variable("values"))
-        let rawAssignment = try canonicalTestSpec(
-            variables: [("values", .value(.tuple([.int(11), .int(8)]))), ("result", .value(.int(0)))],
-            actions: [("assignFold", .assign(.named("result"), fold), [])]
-        ).compile().productExport().tlaBundle.tla
-        let scheduled = try checkedFold(input: [11, 8]).tlaBundle.tla
-        for (action, module) in [("assignFold", rawAssignment), ("direct", scheduled), ("captured", scheduled)] {
-            let definition = try #require(module.split(whereSeparator: \.isNewline).first { $0.hasPrefix("\(action) == ") })
-            #expect(Self.occurrences(of: "[site |-> 0, operands", in: String(definition)) == 2)
-            #expect(!definition.contains("FoldRight("))
-            #expect(definition.contains(".site = 0"))
-            #expect(definition.contains(".value"))
+        let turn = try checkedFold(input: [11, 8])
+        for (index, action) in ["direct", "captured"].enumerated() {
+            let assignment = try turn.definition(action)
+            let fold = "SwiftSequenceFold\(index)"
+            #expect(Self.occurrences(of: "\(fold)(values, 3)", in: assignment) == 1)
+            let safe = try turn.definition(turn.safety(action))
+            #expect(safe.contains("\(fold)_defined(values, 3)"))
+            let failure = try turn.definition(turn.failure(action))
+            #expect(failure.contains("\(fold)_failure(values, 3)"))
+            let recursive = try turn.definition(fold + "_failure")
+            #expect(recursive.contains("\(fold)_failure(SubSeq(items, 2, Len(items)), seed)"))
+            #expect(recursive.contains("divisionByZero"))
         }
     }
 
     @Test("A fold evaluates its checked starting value even when the combination ignores it")
     func foldChecksUnusedStartingValue() throws {
-        let combination = FormalLambda(parameters: ["item", "accumulated"], body: .variable("item"))
-        let initial = StateExpr.add(.variable("base"), .int(1))
-        let fold = StateExpr.foldFunction(combination, initial: initial, sequence: .variable("values"))
-        let rendered = try canonicalTestSpec(
-            variables: [("base", .value(.int(Int.max))), ("values", .value(.tuple([.int(7)]))),
-                        ("result", .value(.int(0)))],
-            actions: [("assignFold", .assign(.named("result"), fold), [])]
-        ).compile().productExport()
-        let lines = rendered.tlaBundle.tla.split(whereSeparator: \.isNewline)
-        let assignment = try #require(lines.first { $0.hasPrefix("assignFold == ") })
-        #expect(assignment.contains("IF "))
-        #expect(assignment.contains("FoldRight(LAMBDA"))
-        #expect(lines.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0 == ") })
-        #expect(lines.contains("__SwiftTLAOverflowOperands0 == <<base, 1>>"))
+        let source = """
+            @TLAModel struct First {
+                private(set) var base = 9223372036854775807
+                private(set) var values = [7]
+                private(set) var result = 0
+                @Action mutating func assignFold() {
+                    result = values.foldRight(base + 1) { item, accumulated in item }
+                }
+            }
+            """
+        let model = try checkedModel(source: source, declaration: "First")
+        let exported = try model.exportedForComparison()
+        let action = try #require(exported.identifiers.actions.first { $0.value == "assignFold" }?.key)
+        let safety = try #require(exported.checks.actionSafety[action])
+        let report = try #require(exported.checks.actionFailure[action])
+        let lines = exported.tla.split(whereSeparator: \.isNewline)
+        #expect(lines.contains { $0.hasPrefix("assignFold == IF \(safety.text) THEN") })
+        #expect(lines.contains { $0.hasPrefix("\(safety.text) == __SwiftIntCanAdd(base, ") })
+        let failure = try #require(lines.first { $0.hasPrefix("\(report.text) ==") })
+        #expect(failure.contains("integerOverflow.addition"))
+        #expect(failure.contains("<<base, \(ConfiguredInt64.literal(1))>>"))
     }
 
     @Test("The intrinsic fold commits its right-to-left result or reports its reached remainder error",
@@ -317,38 +316,34 @@ extension SequenceFoldExportTests {
             #expect(success.state.result == 1) // 11 % (8 % 3)
         }
         // Input [11, 9] reaches `11 % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
-        let (count, output) = try pinnedTLCDistinctStates(checkedFold(input: [11, 8]), id: "checked-fold-success")
+        let (count, output) = try pinnedTLCDistinctStates(checkedFold(input: [11, 8]).bundle, id: "checked-fold-success")
         #expect(count == 2, "\(output)")
 
-        let failure = try checkedFold(input: [11, 9]).tlaBundle
-        let lines = failure.tla.split(whereSeparator: \.isNewline)
-        let predicates = lines.filter { $0.hasPrefix("__SwiftTLADivisionByZeroFailure") }
-        let divisors = lines.filter { $0.hasPrefix("__SwiftTLADivisionByZeroDivisor") }
-        try #require(predicates.count == 2 && divisors.count == 2)
-        let diagnostics = try (predicates + divisors).enumerated().map { index, definition in
-            let name = try #require(definition.split(separator: " ").first)
-            return index < predicates.count ? String(name) : "\(name) = 0"
+        for input in [[11, 9], [4, 11, 9]] {
+            let turn = try checkedFold(input: input)
+            let failure = turn.bundle
+            let diagnostics = try ["direct", "captured"].map { action in
+                let safe = try turn.safety(action)
+                let report = try turn.failure(action)
+                return "~\(safe) /\\ ~ENABLED \(action) /\\ \(report) = <<\"divisionByZero\", <<0>>>>"
+            }
+            let terminator = try #require(failure.tla.range(of: "\n====", options: .backwards))
+            let probe = """
+            \(failure.tla[..<terminator.lowerBound])
+            FoldFailure == \(diagnostics.joined(separator: " /\\ "))
+            ====
+            """
+            let dependencies: [TLAModuleBundle.ModuleDependency]
+            switch failure.provenance {
+            case .compiled(_, _, let edges), .external(let edges): dependencies = edges
+            }
+            let (outcome, diagnostic) = try pinnedTLCRun(
+                modules: failure.imports.map { ($0.name, $0.tla) } + [(failure.root.name, probe)],
+                root: failure.root.name, cfg: failure.cfg + "\nINVARIANT FoldFailure\n",
+                id: "checked-fold-failure-\(input.count)", dependencies: dependencies)
+            #expect(outcome == .completed, "\(diagnostic)")
+            #expect(diagnostic.contains("1 distinct states found"), "\(diagnostic)")
         }
-        // Check the emitted action and diagnostic definitions in their own module.
-        let terminator = try #require(failure.tla.range(of: "\n====\n", options: .backwards))
-        let probe = """
-        \(failure.tla[..<terminator.lowerBound])
-        FoldFailure == IF \(diagnostics.joined(separator: " /\\ "))
-                      THEN ~ENABLED (direct) /\\ ~ENABLED (captured) ELSE FALSE
-        ====
-        """
-        let config = failure.cfg.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("CONSTANT ") }
-            .map(String.init).joined(separator: "\n")
-        let dependencies: [TLAModuleBundle.ModuleDependency]
-        switch failure.provenance {
-        case .compiled(_, _, let edges), .external(let edges): dependencies = edges
-        }
-        let (outcome, diagnostic) = try pinnedTLCRun(
-            modules: failure.imports.map { ($0.name, $0.tla) } + [(failure.root.name, probe)],
-            root: failure.root.name, cfg: config + "\nINIT Init\nNEXT Next\nINVARIANT FoldFailure\nCHECK_DEADLOCK FALSE\n",
-            id: "checked-fold-failure", dependencies: dependencies)
-        #expect(outcome == .completed, "\(diagnostic)")
-        #expect(diagnostic.contains("1 distinct states found"), "\(diagnostic)")
     }
 }
 
