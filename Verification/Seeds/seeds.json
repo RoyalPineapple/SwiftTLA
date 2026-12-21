@@ -1055,8 +1055,8 @@
     "id": "checked-operator-callback-drops-state-capture",
     "construct": "ordered checked results from operator parameters that read state",
     "file": "Sources/TLAExport/Translate/Translator.swift",
-    "find": "case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))",
-    "replace": "case .field(let id): return plain(scope.parameters.first ?? scope.assigned[id.index] ?? .name(names.fields[id.index]))",
+    "find": "case .field(let id): return plain(scope.assigned[id.index] ?? current(id.index))",
+    "replace": "case .field(let id): return plain(scope.parameters.first ?? scope.assigned[id.index] ?? current(id.index))",
     "expect_layer": "tests",
     "expect_test": "OperatorParameterExportTests/stateReadingCallbackRetainsOverflowOperands",
     "why": "The callback multiplies by other from the current state. Replacing that capture with its first argument changes both the calculation and the overflow operands."
