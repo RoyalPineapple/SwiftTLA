@@ -1874,12 +1874,58 @@ struct ExplorationControl {
         public typealias SystemModel = ExplorationControl
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["admitInitial": "admitInitial", "discoverSuccessor": "discoverSuccessor", "exhaust": "exhaust", "exhaustAfterFailure": "exhaustAfterFailure", "finishAdmission": "finishAdmission", "finishSource": "finishSource", "initialEvaluationFailure": "initialEvaluationFailure", "initialOverBudget": "initialOverBudget", "initialReachability": "initialReachability", "initialViolation": "initialViolation", "noInitialStates": "noInitialStates", "recordEvaluationFailure": "recordEvaluationFailure", "startLayer": "startLayer", "successorEvaluationFailure": "successorEvaluationFailure", "successorOverBudget": "successorOverBudget", "successorReachability": "successorReachability", "successorViolation": "successorViolation", "takeSource": "takeSource"]
+        }
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)
         }
 
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 9 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.outcome) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.discovered) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.head) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.layerStart) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.layerEnd) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.level) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.visiting) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.failureRecorded) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(phase: _field0, outcome: _field1, discovered: _field2, head: _field3, layerStart: _field4, layerEnd: _field5, level: _field6, visiting: _field7, failureRecorded: _field8)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -2189,6 +2235,17 @@ struct ExplorationControl {
             let state = try State(phase: _field1(_snapshot), outcome: _field2(_snapshot), discovered: _field3(_snapshot), head: _field4(_snapshot), layerStart: _field5(_snapshot), layerEnd: _field6(_snapshot), level: _field7(_snapshot), visiting: _field8(_snapshot), failureRecorded: _field9(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("b66a3043771ef3715b3d825e111297f7be7920fb18674e574555c92fc01cc43d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1655,12 +1655,73 @@ package struct PostOrderClosure {
         public typealias SystemModel = PostOrderClosure
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "copy": "copy", "enter": "enter", "finish": "finish", "leave": "leave", "nextRoot": "nextRoot", "scan": "scan"]
+        }
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle, pc: _model.pc)
         }
 
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 14 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.discovered) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.onStack) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.cursor) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.foundBy) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.stack) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.depth) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.preorder) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.order) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.edges) else {
+                return nil
+            }
+            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.rootsRead) else {
+                return nil
+            }
+            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.candidate) else {
+                return nil
+            }
+            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.copied) else {
+                return nil
+            }
+            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.cycle) else {
+                return nil
+            }
+            guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: _execution.state.pc) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(discovered: _field0, onStack: _field1, cursor: _field2, foundBy: _field3, stack: _field4, depth: _field5, preorder: _field6, order: _field7, edges: _field8, rootsRead: _field9, candidate: _field10, copied: _field11, cycle: _field12, pc: _field13)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1904,6 +1965,17 @@ package struct PostOrderClosure {
             let state = try State(discovered: _field4(_snapshot), onStack: _field5(_snapshot), cursor: _field6(_snapshot), foundBy: _field7(_snapshot), stack: _field8(_snapshot), depth: _field9(_snapshot), preorder: _field10(_snapshot), order: _field11(_snapshot), edges: _field12(_snapshot), rootsRead: _field13(_snapshot), candidate: _field14(_snapshot), copied: _field15(_snapshot), cycle: _field16(_snapshot), pc: _field17(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("c6390f5e0f2793c439775e08b4f8b39bcc24c823eb1dc65eba8a5f4d44ba760a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

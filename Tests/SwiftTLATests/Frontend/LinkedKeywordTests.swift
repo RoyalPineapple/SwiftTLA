@@ -52,7 +52,8 @@ struct LinkedKeywordTests {
         #expect(!waiting.answered && waiting.recorded == 0)
 
         let delivered = try advance(served, checking: &context)
-        #expect(delivered.snapshot.queues.allSatisfy(\.isEmpty))
+        let drained = delivered.snapshot.queues.allSatisfy(\.isEmpty)
+        #expect(drained)
         let beforeResume = try delivered._systemModel()
         #expect(!beforeResume.answered && beforeResume.recorded == 0)
 

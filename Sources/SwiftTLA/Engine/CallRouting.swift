@@ -758,6 +758,11 @@ struct CallRouting {
         }
         public typealias SystemModel = CallRouting
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["askFirst": "askFirst", "askSecond": "askSecond", "deliver": "deliver", "replace": "replace", "serve": "serve"]
+        }
+
 
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
@@ -1348,6 +1353,17 @@ struct CallRouting {
         self.reply = reply
         self.winner = winner
         self.replaced = replaced
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("5d08610c031c3ca12636203a8ef280d0707ba9a506a8af0e6b5d145370ffd3ac", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

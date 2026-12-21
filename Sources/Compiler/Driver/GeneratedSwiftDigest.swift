@@ -4,7 +4,7 @@ import SwiftSyntax
 
 /// Identity of one authored type and the Swift emitted for it, with its supplied dependencies.
 package enum GeneratedSwiftDigest {
-    package static func hash(type: String, declaration: StructDeclSyntax, members: [DeclSyntax], dependencies: [String: String]) -> String {
+    package static func hash(type: String, declaration: some DeclSyntaxProtocol, members: [DeclSyntax], dependencies: [String: String]) -> String {
         var encoding = ""
         append("swifttla.generated-swift", to: &encoding)
         append("1", to: &encoding)

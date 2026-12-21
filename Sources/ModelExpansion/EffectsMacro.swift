@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
+import SwiftTLACompiler
 
 private struct InvalidRequirement: Error, CustomStringConvertible {
     let description: String
@@ -76,7 +77,7 @@ extension EffectsExpansion {
         let payloads = operations.filter { entry in operations.filter { $0.name == entry.name }.count == 1 }.map { entry in
             "\(access)func `\(entry.name)`(\(entry.parameters.map { "_: " + $0.type }.joined(separator: ", "))) {}"
         }
-        return [DeclSyntax(stringLiteral: """
+        let generated = DeclSyntax(stringLiteral: """
         nonisolated \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
             \(access)init() {}
             /// The family's effects, as a wire of a system names one: `.name`.
@@ -119,7 +120,16 @@ extension EffectsExpansion {
                 SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
             }
         }
-        """)]
+        """)
+        // The model macro does not see a sibling output enum. Bind the real
+        // declaration and its already generated encoding at the output site.
+        let digest = GeneratedSwiftDigest.hash(type: name, declaration: enumeration, members: [generated], dependencies: [:])
+        var requests = generated.cast(StructDeclSyntax.self)
+        let identity: DeclSyntax = """
+            \(raw: access)static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType { \(literal: digest) }
+            """
+        requests.memberBlock.members.append(MemberBlockItemSyntax(decl: identity))
+        return [DeclSyntax(requests)]
     }
 }
 

@@ -770,7 +770,7 @@ package struct LinkedPartition {
         public typealias SystemModel = LinkedPartition
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
-        public static var _inputNames: [Swift.String: Swift.String] {
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["classify": "classify", "finishRound": "finishRound"]
         }
         @_documentation(visibility: internal)
@@ -1065,13 +1065,14 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static var _swiftTLAGeneratedSwift: (digest: Swift.String, build: Swift.String, owned: [Any.Type])? {
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
         #if DEBUG
         let _build = "debug"
         #else
         let _build = "release"
         #endif
-        return ("8dbb3a97c481dcfdebcc3a9fc2723332b4046cf0479932b3e7d82874de1191c7", _build, [])
+        return ("7b6fcfc6523e0198f65d6f9a59305f08fbe52999345f8e242fb7881ca7bb72a6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

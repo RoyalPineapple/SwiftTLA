@@ -119,6 +119,40 @@ label rule applies to the PlusCal builder. Before an operation that can trap,
 TLAExport records the condition under which it is safe, including the guards
 that determine whether execution reaches it.
 
+### Running a sequential process
+
+A sequential run dispatches from the same checked position as an ordinary
+step. The gate examines the resolved statements, including the bodies of
+mutating helpers, to decide when the runner can change the stored value in
+place. A choice needs separate successors. A guard that can refuse after a
+write needs a working copy. When the macro cannot resolve a body, the runner
+keeps the copy.
+
+## What the checker can reuse
+
+Swift generation records the inputs that can reach each linked service. A
+forwarded request follows its resolved binding to the same physical inbox.
+Two producers sending `reserve` and `remove` to one inventory share that
+inventory's state. Two independent inventories can share an analysis while
+keeping distinct positions. Unknown input sets require the full domain.
+A known empty set still permits the service's internal steps.
+
+The generated identity covers the model declaration, the Swift emitted for
+it, and the shared types and libraries the model uses. In a composition it
+also covers the plugin's Swift helpers because handlers can call them.
+Diagnostic file paths and line numbers stay available for reports without
+changing that identity. The runtime includes the qualified model name, build
+mode, integer width and identities of directly owned members. A linked
+child contributes its validated behavior through its wiring. A change to
+the child's private code first requires rechecking that child.
+
+The checker decides whether a stored result covers the requested settings,
+starts, inputs and observations. If the identity is missing, a projection
+cannot be restored, or the behavior cannot be validated, it must obtain fresh
+evidence. The generator never explores a model to compute its identity. For
+a returning action, the checker receives its reply from the same call that
+produced the successor.
+
 ## Modules
 
 | Module | Holds | Who imports it |
