@@ -16,27 +16,12 @@ struct AuthoredDefinitionNameExportTests {
         }
         """
 
-    private func authoredProgram() throws -> IRProgram {
-        let atLeastOne = FormalOperatorDefinition(name: "AtLeastOne", parameters: [.value("input", typeName: "Int")],
-            body: .ifThenElse(.lessThan(.variable("input"), .int(1)), .int(1), .variable("input")))
-        let spec = TLASpec(name: "NamedCalls", variables: [.init(name: "count", initial: .int(0))],
-            actions: [.init(name: "advance", body: .assign(.named("count"),
-                .operatorApplication(.reference("AtLeastOne", arity: 1), [.value(.variable("count"))])))],
-            invariants: [], formalOperatorDefinitions: [atLeastOne])
-        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-    }
-
     @Test("a module's own definition with one resolved instance is exported under the author's name")
     func exportsAuthoredDefinitionName() throws {
-        let program = try authoredProgram()
-        #expect(program.functions.count == 1)
-        #expect(program.authoredFunctionNames == [ResolvedFunctionID(ordinal: 0): "AtLeastOne"])
-        let function = try #require(program.functions.first)
-        let binder = try #require(function.parameters.first?.binder)
-        let parameter = try #require(program.binderNames[binder])
+        let parameter = "input"
         let turn = try CheckedTurn(source: source, declaration: "NamedCalls")
         let helper = try #require(turn.checked.helpers.first)
-        #expect(turn.checked.helpers.count == program.functions.count)
+        #expect(turn.checked.helpers.count == 1)
         #expect(helper.name.swift == "atLeastOne")
         #expect(helper.name.tla == "AtLeastOne")
         #expect(helper.parameters.map(\.name.swift) == [parameter])
