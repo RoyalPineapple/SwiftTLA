@@ -1698,7 +1698,10 @@ extension SwiftEmitter {
         let procedure = procedureTurn(of: action.id)
         let processMember = model.surface.authoredStruct?.process?.hasParameter == true
             ? action.bindings.first.map { binder($0.binder) } : nil
-        let arguments = try labels.enumerated().map { index, label in
+        let checked = model.surface.authoredStruct?.process.flatMap { process in
+            process.turns.contains(where: { $0.name == name }) ? process.checked : nil
+        }
+        let arguments = checked != nil ? "" : try labels.enumerated().map { index, label in
             let value: String
             if let procedure {
                 guard procedure.context.arguments.indices.contains(index) else {
@@ -1727,6 +1730,11 @@ extension SwiftEmitter {
         // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
         let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectCall.root }
         if let effects { kept[effects.id] = "_effects" }
+        if let locals = model.surface.authoredStruct?.process?.checked?.plan?.locals {
+            for field in program.layout.variables where locals.contains(where: { $0.storageName == field.declaration.name }) {
+                kept[field.id] = "state." + variable(field.id)
+            }
+        }
         // A turn runs only where its process stands at it. Its result selects the continuation that ProcessFlow resolved
         // from the author's process body, which the formal step uses too.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
@@ -1738,47 +1746,55 @@ extension SwiftEmitter {
                 let key = try processKey(of: action, counter: counter.id)
                 let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
-                guard let paths = process.destinations[process.turns[index].action] else {
-                    throw unsupported("a process turn without resolved continuations")
+                if let checked {
+                    let step = try checkedTurn(process.turns[index], process: checked, member: processMember,
+                        key: key, here: here, kept: &kept)
+                    entry += "\n" + step.entry
+                    call = step.call
+                    destination = step.destination
+                } else {
+                    guard let paths = process.destinations[process.turns[index].action] else {
+                        throw unsupported("a process turn without resolved continuations")
+                    }
+                    let next: String
+                    switch process.turns[index].result {
+                    case .unit:
+                        next = try processDestination(paths.completed)
+                    case .boolean:
+                        entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType = false"
+                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                        next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
+                    case .progressUnit:
+                        entry += "\nvar _turn = SwiftTLA.Progress<Void>.pending"
+                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                        next = "{ () -> _ControlLocation in if case .pending = _turn { return \(here) }; "
+                            + "return \(try processDestination(paths.completed)) }()"
+                    case .progressBoolean:
+                        entry += "\nvar _turn = SwiftTLA.Progress<SwiftTLA.TLAValue.BooleanLiteralType>.pending"
+                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                        next = "{ () -> _ControlLocation in guard case .completed(let _value) = _turn else { return \(here) }; "
+                            + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
+                    case .value:
+                        // The value waits in the state for the next turn.
+                        call = "_ = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                        next = try processDestination(paths.completed)
+                    case .optionalValue:
+                        entry += "\nvar _turn = false"
+                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments))) != nil"
+                        next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
+                    case .optionalBoolean:
+                        entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType? = nil"
+                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                        next = "{ () -> _ControlLocation in guard let _value = _turn else { "
+                            + "return \(try processDestination(paths.onNil)) }; "
+                            + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
+                    case .progressValue:
+                        entry += "\nvar _turn = false"
+                        call = "_turn = try SwiftTLA._completed($0.`\(name)`(\(arguments)))"
+                        next = "_turn ? \(try processDestination(paths.completed)) : \(here)"
+                    }
+                    destination = "let _to: _ControlLocation = \(next)"
                 }
-                let next: String
-                switch process.turns[index].result {
-                case .unit:
-                    next = try processDestination(paths.completed)
-                case .boolean:
-                    entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType = false"
-                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
-                case .progressUnit:
-                    entry += "\nvar _turn = SwiftTLA.Progress<Void>.pending"
-                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "{ () -> _ControlLocation in if case .pending = _turn { return \(here) }; "
-                        + "return \(try processDestination(paths.completed)) }()"
-                case .progressBoolean:
-                    entry += "\nvar _turn = SwiftTLA.Progress<SwiftTLA.TLAValue.BooleanLiteralType>.pending"
-                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "{ () -> _ControlLocation in guard case .completed(let _value) = _turn else { return \(here) }; "
-                        + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
-                case .value:
-                    // The value waits in the state for the next turn.
-                    call = "_ = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = try processDestination(paths.completed)
-                case .optionalValue:
-                    entry += "\nvar _turn = false"
-                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments))) != nil"
-                    next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
-                case .optionalBoolean:
-                    entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType? = nil"
-                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "{ () -> _ControlLocation in guard let _value = _turn else { "
-                        + "return \(try processDestination(paths.onNil)) }; "
-                        + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
-                case .progressValue:
-                    entry += "\nvar _turn = false"
-                    call = "_turn = try SwiftTLA._completed($0.`\(name)`(\(arguments)))"
-                    next = "_turn ? \(try processDestination(paths.completed)) : \(here)"
-                }
-                destination = "let _to: _ControlLocation = \(next)"
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
                 // The procedure stack and the parameter slots follow the location the turn leads to.
                 if let calls = process.procedures {

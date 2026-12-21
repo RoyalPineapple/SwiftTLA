@@ -21,7 +21,7 @@ import SwiftTLACompilerSupport
 struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
     /// The declaration with every plain `try` and `throws` of its methods blanked.
     let declaration: Declaration
-    /// The names of the methods written with `throws`.
+    /// The names of the methods written with `throws` or awaited with `try`.
     let throwingMethods: Set<String>
     private let authored: Declaration
 
@@ -128,6 +128,15 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
 
         override func visit(_ node: TryExprSyntax) -> ExprSyntax {
             guard insideMethod, node.questionOrExclamationMark == nil else { return super.visit(node) }
+            // The async overload a procedure awaits must accept the author's
+            // `try await` even if the underlying synchronous method cannot throw.
+            if let awaited = node.expression.as(AwaitExprSyntax.self),
+               let method = awaited.expression.as(FunctionCallExprSyntax.self)?.calledExpression {
+                if let name = method.as(DeclReferenceExprSyntax.self)?.baseName
+                    ?? method.as(MemberAccessExprSyntax.self)?.declName.baseName {
+                    throwing.insert(name.text)
+                }
+            }
             var expression = visit(node.expression)
             expression.leadingTrivia = Self.blank(node.tryKeyword.description) + expression.leadingTrivia
             changed = true

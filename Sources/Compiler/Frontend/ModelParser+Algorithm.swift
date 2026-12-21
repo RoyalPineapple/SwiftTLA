@@ -358,6 +358,18 @@ extension ParserSession {
             }
             block.position += 1
             block.statement = statement
+            if let processReturn, let condition = statement.item.as(GuardStmtSyntax.self) {
+                var remaining: [CodeBlockItemSyntax] = []
+                while let item = block.iterator.next() { remaining.append(item) }
+                guard block.helperName == nil, parents.allSatisfy({ $0.helperName == nil && $0.isAtEnd }),
+                      let test = parseSwiftIfConditions(condition.conditions, scope: block.scope, primitives: helpers?.primitives),
+                      let yes = parseAlgorithmStatements(CodeBlockItemListSyntax(remaining), scope: block.scope,
+                          helpers: helpers, processReturn: processReturn),
+                      let no = parseAlgorithmStatements(condition.body.statements, scope: block.scope,
+                          helpers: helpers, processReturn: processReturn) else { return fail(block) }
+                block.parsed.append(test.branch(yes, otherwise: no))
+                continue
+            }
             if let processReturn, let returned = statement.item.as(ReturnStmtSyntax.self) {
                 guard block.helperName == nil, block.isAtEnd,
                       parents.allSatisfy({ $0.helperName == nil && $0.isAtEnd }),
