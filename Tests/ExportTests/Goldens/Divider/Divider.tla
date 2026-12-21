@@ -26,9 +26,9 @@ Next == \E by \in -2..2 : divide(by)
 
 Spec == Init /\ [][Next]_vars
 
-truncates_defined == 2 /= 0 /\ (SwiftDiv(-7, 2) = -3 => 2 /= 0 /\ (SwiftRem(-7, 2) = -1 => -2 /= 0 /\ (SwiftDiv(7, -2) = -3 => -2 /= 0)))
+truncates_defined == 2 /= 0 /\ (SwiftDiv(-7, 2) = -3 => 2 /= 0 /\ (SwiftRem(-7, 2) = -1 => -2 /= 0 /\ (SwiftDiv(7, -2) = -3 => -2 /= 0))) /\ count = count
 
-truncates == SwiftDiv(-7, 2) = -3 /\ (SwiftRem(-7, 2) = -1 /\ (SwiftDiv(7, -2) = -3 /\ (SwiftRem(7, -2) = 1 /\ TRUE)))
+truncates == SwiftDiv(-7, 2) = -3 /\ (SwiftRem(-7, 2) = -1 /\ (SwiftDiv(7, -2) = -3 /\ (SwiftRem(7, -2) = 1 /\ TRUE))) /\ count = count
 
 TypeOK ==
     /\ count \in Int
