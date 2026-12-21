@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -110,5 +111,70 @@ extension EnabledActionTests {
             """, file: "Mapping.swift")
         #expect(result.diagnostics.contains { $0.message.contains("must stay fixed") })
         #expect(!result.models.contains { $0.name.swift == "Source" })
+    }
+}
+
+extension EnabledActionTests {
+    @Test func renamedViewsRetainDirectAndTransitiveEnabledness() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Frontend/EnabledStateViewTests.swift")
+        let checked = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let model = try #require(checked.models.first { $0.name.swift == "EnabledStateViewFixture" })
+        let action = try #require(model.actions.firstIndex { $0.name.swift == "consume" })
+        let direct = try #require(model.helpers.firstIndex { $0.name.swift == "directReady" })
+        let indirect = try #require(model.helpers.firstIndex { $0.name.swift == "indirectReady" })
+        #expect(model.helpers[direct].isStateView && model.helpers[indirect].isStateView)
+        #expect(model.helpers[direct].name.tla == "DirectEnabled")
+        #expect(model.helpers[indirect].name.tla == "IndirectEnabled")
+        let queries = Model.helperQueries(model.helpers)
+        #expect(queries[direct] == [action])
+        #expect(queries[indirect] == [action])
+
+        let exported = try model.exported()
+        let tla = exported.tla
+        let consume = try #require(tla.range(of: "consume =="))
+        let directView = try #require(tla.range(of: "DirectEnabled == ENABLED consume"))
+        let canConsume = try #require(tla.range(of: "canConsume == ENABLED consume"))
+        let canProceed = try #require(tla.range(of: "canProceed == canConsume"))
+        let indirectView = try #require(tla.range(of: "IndirectEnabled == canProceed"))
+        #expect(consume.lowerBound < directView.lowerBound)
+        #expect(consume.lowerBound < canConsume.lowerBound)
+        #expect(canConsume.lowerBound < canProceed.lowerBound)
+        #expect(canProceed.lowerBound < indirectView.lowerBound)
+
+        #expect(!exported.configuration.contains("VIEW "))
+        #expect(Set(exported.checks.views.map(\.text)) == ["DirectEnabled", "IndirectEnabled"])
+        for view in exported.checks.views {
+            let selected = try exported.checks.selecting([], checkDeadlock: false, view: view)
+            let views = selected.split(separator: "\n").filter { $0.hasPrefix("VIEW ") }.map(String.init)
+            #expect(views == ["VIEW \(view.text)"])
+        }
+    }
+
+    @Test(arguments: ["finish", "Finish"])
+    func aStateViewCannotSelectAnInternalTurn(_ label: String) throws {
+        let source = """
+            @TLAModel struct ProcessView {
+                private(set) var ready = false
+                @Action mutating func reset() { ready = false }
+                @Process private static func run() async throws { try await finish() }
+                @TLAName("Finish") @Step private mutating func finish() { ready = true }
+                @TLAName("Projected") @StateView var observed: Bool { isEnabled(.action(.reset)) }
+            }
+            """
+        let control = Gate.check(source: source, file: "ProcessView.swift")
+        try #require(control.diagnostics.isEmpty, "\(control.diagnostics)")
+        let model = try #require(control.models.first)
+        let turn = try #require(model.processes.first?.plan?.turns.first)
+        #expect(turn.name == "finish" && turn.sourceLabel == "Finish")
+        let exported = try model.exported()
+        #expect(exported.tla.contains("Projected == ENABLED reset"))
+
+        let mutant = source.replacingOccurrences(of: ".action(.reset)", with: ".action(.\(label))")
+        let checked = Gate.check(source: mutant, file: "ProcessView.swift")
+        #expect(checked.models.isEmpty)
+        let error = try #require(checked.diagnostics.first { $0.message == "Select a generated Action case of this model." })
+        #expect(String(decoding: Array(mutant.utf8)[error.span.utf8], as: UTF8.self) == ".\(label)")
     }
 }
