@@ -18,6 +18,6 @@ struct ReplyEnablednessGateTests {
         #expect(control.models.count == 1)
         let cyclic = Gate.check(source: source(returning: result), file: "ReplyCycle.swift")
         #expect(cyclic.models.isEmpty)
-        #expect(cyclic.diagnostics.contains { $0.message.contains("cycle in enabledness queries") })
+        #expect(cyclic.diagnostics.contains { $0.message == "Actions cannot ask whether each other is enabled in a cycle." })
     }
 }
