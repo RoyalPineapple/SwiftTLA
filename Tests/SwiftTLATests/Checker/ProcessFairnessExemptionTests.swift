@@ -8,6 +8,8 @@ import SwiftTLAMacros
 @testable import SwiftTLACompiler
 
 struct ProcessFairnessExemptionTests {
+    private let fixture = "ProcessFairnessExemptionFixtures.swift"
+
     @Test("An external input cannot discharge the weak fairness of a single process")
     func soloProgress() throws {
         let machine = try SoloWorker.Machine.makeMachine()
@@ -18,8 +20,8 @@ struct ProcessFairnessExemptionTests {
         #expect(!conditions[0].matches(.post))
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.temporalResults[.finishes]?.status == .satisfied)
-        let model = try compiledFixture(SoloWorker.self, in: "ProcessFairnessExemptionFixtures.swift")
-        let obligations = try model.render().tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        let model = try CheckedTurn(machine: SoloWorker.Machine.self, in: fixture)
+        let obligations = model.bundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
         try #require(obligations.count == 1)
         #expect(obligations[0].contains("finish"))
         #expect(!obligations[0].contains("(Next)"))
@@ -35,8 +37,8 @@ struct ProcessFairnessExemptionTests {
         #expect(!conditions[0].matches(.waitForInput))
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.temporalResults[.finishes]?.status == .violated)
-        let model = try compiledFixture(StrongWorker.self, in: "ProcessFairnessExemptionFixtures.swift")
-        let obligations = try model.render().tlaBundle.tla.split(separator: "\n").filter { $0.contains("SF_") }
+        let model = try CheckedTurn(machine: StrongWorker.Machine.self, in: fixture)
+        let obligations = model.bundle.tla.split(separator: "\n").filter { $0.contains("SF_") }
         try #require(obligations.count == 1)
         #expect(obligations[0].contains("finish"))
         #expect(!obligations[0].contains("waitForInput"))
@@ -113,23 +115,32 @@ struct ProcessFairnessExemptionTests {
         }
         #expect(strict.initialStates == relaxed.initialStates)
         #expect(edges(strict) == edges(relaxed))
-        let compiler = try compiledFixture(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")
-        let strictRender = try compiler.render(validation: scenarios[0])
-        let relaxedRender = try compiler.render(validation: scenarios[1])
+        let strictRender = try checkedScenario(scenarios[0], in: fixture)
+        let relaxedRender = try checkedScenario(scenarios[1], in: fixture)
         #expect(strictRender.tlaBundle.tla == relaxedRender.tlaBundle.tla)
-        #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec"))
-        #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile0"))
-        #expect(relaxedRender.tlaBundle.tla.contains("SwiftTLAProfile0 =="))
+        #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec\n"))
+        #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION mayWait\n"))
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(
-            in: syntaxSpecification(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")))
+            in: syntaxSpecification(ScenarioFairnessSelectionModel.self, in: fixture)))
         let profile = try #require(program.behavior.fairnessProfiles.first)
-        let module = try program.renderModule().renderedModuleSource
-        let variables = program.layout.variables.map(\.formalName)
-        let frame = variables.count == 1 ? variables[0] : "<<\(variables.joined(separator: ", "))>>"
-        for name in ["Spec", profile.operatorName] {
-            let prefix = "\(name) ==\n  /\\ Init\n  /\\ [][Next]_\(frame)\n"
-            try #require(module.components(separatedBy: prefix).count == 2)
+        #expect(profile.name == "mayWait")
+        let module = strictRender.tlaBundle.tla
+        #expect(module.contains("vars == <<entered, position>>\n"))
+        for (name, steps) in [("Spec", #"ncs(member) \/ cs(member)"#), (profile.name, "cs(member)")] {
+            let rule = "\(name) == Init /\\ [][Next]_vars /\\ (\\A member \\in {0} : WF_vars(\(steps)))\n"
+            #expect(module.components(separatedBy: rule).count == 2)
         }
+
+        // After entering once, the process alternates between the same two positions.
+        let machine = try #require(try scenarios[0].initialMachines().first)
+        let promise = try #require(try machine.fairnessConditions().first)
+        let entry = try #require(try machine.successors().first)
+        let cycle = try #require(try entry.machine.successors().first).machine
+        let first = try #require(try cycle.successors().first)
+        let second = try #require(try first.machine.successors().first)
+        #expect(first.action != second.action)
+        #expect(promise.matches(first.action) && promise.matches(second.action))
+        #expect(second.machine.snapshot == cycle.snapshot)
     }
 
     @Test("A profile omitting all process turns removes the obligation without removing edges")
@@ -144,15 +155,14 @@ struct ProcessFairnessExemptionTests {
         let expected = try active.successors()
         #expect(actual.map(\.action) == expected.map(\.action))
         #expect(actual.map { $0.machine.snapshot } == expected.map { $0.machine.snapshot })
-        let compiler = try compiledFixture(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")
-        let unfiltered = try compiler.render()
-        let filtered = try compiler.render(validation: run)
+        let strict = try #require(try ScenarioFairnessSelectionModel.scenarios().first { $0.name == "strict" })
+        let unfiltered = try checkedScenario(strict, in: fixture)
+        let filtered = try checkedScenario(run, in: fixture)
         #expect(filtered.actions == unfiltered.actions)
         #expect(filtered.tlaBundle.root.tla == unfiltered.tlaBundle.root.tla)
-        #expect(filtered.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile1"))
-        let definition = try #require(filtered.tlaBundle.root.tla.range(of: "\nSwiftTLAProfile1 ==\n"))
-        let rules = filtered.tlaBundle.root.tla[definition.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
-            .prefix(while: { !$0.isEmpty })
+        #expect(filtered.tlaBundle.cfg.contains("SPECIFICATION noTurns\n"))
+        let rules = filtered.tlaBundle.tla.split(separator: "\n").filter { $0.hasPrefix("noTurns == ") }
+        #expect(rules == ["noTurns == Init /\\ [][Next]_vars"])
         #expect(!rules.contains { $0.contains("WF_") || $0.contains("SF_") })
     }
 
@@ -165,9 +175,10 @@ struct ProcessFairnessExemptionTests {
         let second = try #require(first.machine.successors().first)
         #expect(conditions[0].matches(first.action))
         #expect(conditions[0].matches(second.action))
-        let rendered = try compiledFixture(ProcessFairnessGroupModel.self, in: "ProcessFairnessExemptionFixtures.swift").render()
-        let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
-        #expect(obligations.count == 1)
+        let rendered = try CheckedTurn(machine: ProcessFairnessGroupModel.Machine.self, in: fixture)
+        let obligations = rendered.bundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        try #require(obligations.count == 1)
+        #expect(obligations[0].contains("WF_vars(first(member) \\/ second(member))"))
         #expect(obligations[0].contains("first"))
         #expect(obligations[0].contains("second"))
         #expect(obligations[0].contains("\\/"))
@@ -185,10 +196,11 @@ struct ProcessFairnessExemptionTests {
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
         #expect(try machine.fairnessConditions().count == 1)
-        let rendered = try compiledFixture(ProcessFairnessExemptionModel.self, in: "ProcessFairnessExemptionFixtures.swift").render()
-        let fairness = rendered.tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }.joined()
-        #expect(fairness.contains("WF_<<entered, pc>>"))
-        #expect(fairness.contains("cs(process)"))
-        #expect(!fairness.contains("ncs__0"))
+        let rendered = try CheckedTurn(machine: ProcessFairnessExemptionModel.Machine.self, in: fixture)
+        #expect(rendered.bundle.tla.contains("vars == <<entered, position>>"))
+        let fairness = rendered.bundle.tla.split(separator: "\n").filter { $0.contains("WF_") }.joined()
+        #expect(fairness.contains("WF_vars(cs(member))"))
+        #expect(fairness.contains("cs(member)"))
+        #expect(!fairness.contains("ncs("))
     }
 }

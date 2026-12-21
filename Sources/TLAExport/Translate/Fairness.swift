@@ -1,9 +1,43 @@
 import SwiftTLACheckedModel
 
 extension Translator {
+    struct Promise {
+        let kind: TLA.FairnessKind
+        let frame: TLA
+        var step: TLA
+        let bindings: [(TLAName, TLA)]
+
+        var formula: TLA {
+            var rule = TLA.fairness(kind, frame: frame, step)
+            for (name, domain) in bindings.reversed() { rule = .quantified(.forAll, name, in: domain, rule) }
+            return rule
+        }
+    }
+
+    /// A process owes one turn at any eligible step. Keep the same copy and
+    /// family member across all alternatives, even if a binder was renamed.
+    private func obligations(_ promises: [Promise?], excluding excluded: Set<Int>) throws(ExportDefect) -> [TLA] {
+        var active = promises
+        for index in excluded { active[index] = nil }
+        for process in model.processes {
+            let retained = process.steps.filter { active[$0] != nil }
+            guard let first = retained.first, var group = active[first] else { continue }
+            let arguments = group.bindings.map { TLA.name($0.0) }
+            for index in retained.dropFirst() {
+                guard active[index]?.kind == group.kind, names.parameters[index].count == arguments.count else {
+                    throw ExportDefect("Steps of \(process.name.swift) disagree on process fairness")
+                }
+                group.step = .infix(.or, group.step, .call(names.actions[index], arguments))
+                active[index] = nil
+            }
+            active[first] = group
+        }
+        return active.compactMap { $0?.formula }
+    }
+
     /// Profiles change only the fairness obligations. All profiles use the same Init and Next.
     func specifications(
-        variables: TLAName, steps: [TLA], promises: [[TLA]], into declarations: inout [TLADeclaration], checks: inout ExportedConfiguration
+        variables: TLAName, steps: [TLA], promises: [Promise?], into declarations: inout [TLADeclaration], checks: inout ExportedConfiguration
     ) throws(ExportDefect) {
         var common: [TLA] = []
         if model.nextFairness != .none {
@@ -56,7 +90,7 @@ extension Translator {
         }
 
         for (specification, excluded) in [(names.specification, Set<Int>())] + profiles {
-            var fairness = promises.indices.filter { !excluded.contains($0) }.flatMap { promises[$0] } + common
+            var fairness = try obligations(promises, excluding: excluded) + common
             for (group, name, parameter) in each {
                 let retained = group.actions.filter { !excluded.contains($0) }
                 guard !retained.isEmpty else { continue }
