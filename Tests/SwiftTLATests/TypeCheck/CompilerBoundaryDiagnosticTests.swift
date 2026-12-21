@@ -100,7 +100,7 @@ struct CompilerBoundaryDiagnosticTests {
         let duplicate = try #require(source.range(of: "count: 2"))
         let offset = source[..<duplicate.lowerBound].utf8.count
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             Issue.record("A repeated State.initial argument compiled")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message == "Name each initial State field once.")
@@ -120,7 +120,7 @@ struct CompilerBoundaryDiagnosticTests {
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let rawType = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "TLAValue" })
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseForExpansion(model).model
             Issue.record("A raw formal value must not become generated Swift state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.sourceOffset == rawType.positionAfterSkippingLeadingTrivia.utf8Offset)
@@ -140,7 +140,7 @@ struct CompilerBoundaryDiagnosticTests {
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         if declaresHashable {
-            let program = try ModelSourceCompiler.parseAndVerify(model).program
+            let program = try ModelSourceCompiler.parseForExpansion(model).model.program
             let field = try #require(program.layout.variables.first { $0.declaration.name == "message" })
             #expect(program.variableTypes[field.id] == .named("Message"))
             return
@@ -149,7 +149,7 @@ struct CompilerBoundaryDiagnosticTests {
             .filter { $0.text == "Message" }.dropFirst().first)
 
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseForExpansion(model).model
             Issue.record("An enum with payloads and no Hashable must not become generated state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.sourceOffset == fieldType.positionAfterSkippingLeadingTrivia.utf8Offset)
@@ -171,7 +171,7 @@ struct CompilerBoundaryDiagnosticTests {
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
 
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseForExpansion(model).model
             Issue.record("A recursive struct must not become generated state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.actual.contains("recursive Swift record"))
@@ -192,7 +192,7 @@ struct CompilerBoundaryDiagnosticTests {
             .first { $0.text == "items" })
 
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseForExpansion(model).model
             Issue.record("An empty collection without element type must not become generated state")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.sourceSpan.location == .utf8Offset(
@@ -242,7 +242,7 @@ struct CompilerBoundaryDiagnosticTests {
                 .filter { $0.text == tokenName }.dropFirst(occurrence).first)
 
             do {
-                _ = try ModelSourceCompiler.parseAndVerify(model)
+                _ = try ModelSourceCompiler.parseForExpansion(model).model
                 Issue.record("Unsupported enum declaration must fail")
             } catch let error as ModelMacroError {
                 let diagnostic = modelMacroDiagnostic(error, in: model)
@@ -315,7 +315,7 @@ struct CompilerBoundaryDiagnosticTests {
         let count = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "count" })
 
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             Issue.record("A Boolean initializer must not satisfy an integer state declaration")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.contains("variables.count"))
@@ -342,7 +342,7 @@ struct CompilerBoundaryDiagnosticTests {
             .last { $0.bindings.first?.pattern.trimmedDescription == "second" })
 
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             Issue.record("Overlapping symmetry domains must fail")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .invalidSymmetryDeclaration)

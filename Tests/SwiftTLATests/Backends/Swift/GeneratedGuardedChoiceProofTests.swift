@@ -15,7 +15,7 @@ struct GeneratedGuardedChoiceProofTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "GeneratedGuardedChoiceProofModel" })
-        let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
+        let compiled = try ModelSourceCompiler.parseForExpansion(declaration).model
         let action = try #require(compiled.program.behavior.actions.first)
         guard compiled.program.behavior.actions.count == 1,
               case .and(.guard_, .existsAction(let candidate, let domain, let body)) = action.body,

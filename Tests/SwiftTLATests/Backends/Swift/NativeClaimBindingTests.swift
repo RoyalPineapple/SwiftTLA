@@ -20,7 +20,7 @@ struct NativeClaimBindingTests {
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: declaration)
         try #require(checked.model != nil, "\(checked.unresolved)")
-        let model = try ModelSourceCompiler.parseAndVerify(declaration, checked: checked)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked).model
         func generated(_ surface: GeneratedSurface) throws -> String {
             var emitter = SwiftEmitter(model: try MacroCompilation(program: model.program, surface: surface))
             return try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")

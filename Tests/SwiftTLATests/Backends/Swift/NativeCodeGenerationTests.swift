@@ -48,7 +48,7 @@ struct NativeCodeGenerationTests {
         let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         let swiftMembers = try SwiftBackend.members(for: model)
         let module = try checkedModel(source: file.description, declaration: declaration.name.text, file: fixture.path).exported()
         let machineDeclaration = try #require(swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
@@ -114,7 +114,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         let emitter = SwiftEmitter(model: model)
         let type = CompiledValueType.named("Value")
         #expect(try emitter.crossOrdering(type, type) == emitter.ordering(type))
@@ -167,7 +167,7 @@ struct NativeCodeGenerationTests {
             }
             """)
             let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let model = try ModelSourceCompiler.parseAndVerify(declaration)
+            let model = try ModelSourceCompiler.parseForExpansion(declaration).model
             let authored = try #require(model.program.behavior.actions.first?.bindings.first?.binder)
             let authoredName = try #require(model.program.binderNames[authored])
             #expect(authoredName == expected)
@@ -520,7 +520,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("func enabledActions()"))
@@ -543,7 +543,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let generated = members.map(\.description).joined(separator: "\n")
@@ -617,7 +617,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
@@ -687,7 +687,7 @@ extension NativeCodeGenerationTests {
     @Test("Nested source updates preserve scoped variables through parentheses")
     func nestedSourceUpdates() throws {
         let declaration = try Self.nestedSourceDeclaration()
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         #expect(model.program.behavior.actions.contains { $0.declaration.name == "advance" })
     }
 
@@ -700,12 +700,12 @@ extension NativeCodeGenerationTests {
         let declaration = try Self.nestedSourceDeclaration()
         let identity = try await withCheckedThrowingContinuation { continuation in
             let thread = Thread {
-                continuation.resume(with: Result { try ModelSourceCompiler.parseAndVerify(declaration).program.identity })
+                continuation.resume(with: Result { try ModelSourceCompiler.parseForExpansion(declaration).model.program.identity })
             }
             thread.stackSize = 448 * 1024
             thread.start()
         }
-        #expect(identity == (try ModelSourceCompiler.parseAndVerify(declaration).program.identity))
+        #expect(identity == (try ModelSourceCompiler.parseForExpansion(declaration).model.program.identity))
     }
 
     static func nestedSourceDeclaration() throws -> StructDeclSyntax {

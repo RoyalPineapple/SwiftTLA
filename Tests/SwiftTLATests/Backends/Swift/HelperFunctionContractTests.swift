@@ -102,7 +102,7 @@ struct HelperFunctionContractTests {
         """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             return nil
         } catch let diagnostic as SourceParseDiagnostic {
             return diagnostic

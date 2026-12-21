@@ -64,7 +64,7 @@ struct LanguageExecutionBoundaryTests {
             """
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseForExpansion(model).model
             Issue.record("Compiled an arbitrary async call inside a turn")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message == "A procedure awaits only the model's synchronous steps and other procedures.")

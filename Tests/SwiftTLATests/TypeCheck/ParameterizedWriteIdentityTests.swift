@@ -38,7 +38,7 @@ import Testing
         let name = "ParameterizedWrites"
         let file = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
         let source = try declaration(name, in: file)
-        let compilation = try ModelSourceCompiler.parseAndVerify(source)
+        let compilation = try ModelSourceCompiler.parseForExpansion(source).model
         let x = try field("x", in: compilation.program)
         let y = try field("y", in: compilation.program)
         let expectedStarts = ["advance": 1, "distinct": 0, "overflow": 1, "disabled": 1]

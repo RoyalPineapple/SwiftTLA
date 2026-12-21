@@ -15,7 +15,7 @@ struct GeneratedSkipFrameTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "GeneratedSkipFrameModel" })
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         let actions = model.program.behavior.actions
         let action = try #require(actions.first)
         #expect(actions.count == 1)

@@ -22,7 +22,7 @@ struct TypedActionParameterTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
-        let surface = try ModelSourceCompiler.parseAndVerify(declaration).surface
+        let surface = try ModelSourceCompiler.parseForExpansion(declaration).model.surface
         let sourceBinding = try #require(step.bindings.first)
         for members in [[2, 10], [-2, -1], [Int.min, 0], [Int.max, 0],
                         [-2_000_000_000, 0], [1_000_000_000_000_000_000, 0]] {
@@ -57,7 +57,7 @@ struct TypedActionParameterTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
-        let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
+        let compiled = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: compiled)
         _ = try emitter.machineMembers()
         let api = try #require(compiled.api.actions.first)

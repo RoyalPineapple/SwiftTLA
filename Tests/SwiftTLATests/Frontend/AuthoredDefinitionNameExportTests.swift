@@ -44,7 +44,7 @@ struct AuthoredDefinitionNameExportTests {
             """)
         let declaration = try #require(file.statements.last?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: declaration)
-        let model = try #require(try StructModelSyntax.read(declaration, checked: checked))
+        let model = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked).authored
         let helper = try #require(try model.namedHelpers().helpers.first)
         #expect(checked.model?.helpers.first?.name.tla == "count_function")
         #expect(try model.helperName(helper.declaration) == "count_function")

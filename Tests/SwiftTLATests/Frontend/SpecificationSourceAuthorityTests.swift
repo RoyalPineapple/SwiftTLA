@@ -20,7 +20,7 @@ struct SpecificationSourceAuthorityTests {
         private(set) var links: Links = [.first: .second, .second: .first]
         @Action mutating func stay() throws { try #when(true) }
         """)
-        let verified = try ModelSourceCompiler.parseAndVerify(model)
+        let verified = try ModelSourceCompiler.parseForExpansion(model).model
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "values" })
         #expect(verified.program.variableTypes[variable.id] == .dictionary(.named("Key"), .int))
         let links = try #require(verified.program.layout.variables.first { $0.declaration.name == "links" })
@@ -61,7 +61,7 @@ struct SpecificationSourceAuthorityTests {
             value = selected
         }
         """)
-        let verified = try ModelSourceCompiler.parseAndVerify(model)
+        let verified = try ModelSourceCompiler.parseForExpansion(model).model
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(verified.program.variableTypes[variable.id] == .oneOf(.int, .bool))
     }
@@ -137,7 +137,7 @@ struct SpecificationSourceAuthorityTests {
         }
         \(step)
         """)
-        let program = try ModelSourceCompiler.parseAndVerify(model).program
+        let program = try ModelSourceCompiler.parseForExpansion(model).model.program
         let variable = try #require(program.layout.variables.first { $0.declaration.name == "selected" })
         #expect(variable.formalName == "stored")
         #expect(program.variableTypes[variable.id] == .int)
@@ -158,7 +158,7 @@ struct SpecificationSourceAuthorityTests {
         }
         @Action mutating func stay() throws { try #when(true) }
         """#)
-        let program = try ModelSourceCompiler.parseAndVerify(model).program
+        let program = try ModelSourceCompiler.parseForExpansion(model).model.program
         let invariant = try #require(program.behavior.invariants.first)
         // The local keeps the array's shape, so its count is a sequence length wherever the local binding puts it.
         var pending = [invariant.predicate.expression]
@@ -274,7 +274,7 @@ struct SpecificationSourceAuthorityTests {
             let domain = try #require(enums.first?.finiteValues)
             #expect(domain.count == count)
             #expect(enums.first?.cases.map(\.name) == ["first", "second"])
-            if count > 0 { _ = try ModelSourceCompiler.parseAndVerify(declaration) }
+            if count > 0 { _ = try ModelSourceCompiler.parseForExpansion(declaration).model }
         }
     }
 

@@ -43,7 +43,7 @@ struct DependentInitializationOutputProofTests {
             let result = Gate.check(source: source, file: "DependentInitializationOutputProofFixtures.swift")
             try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
             let export = try #require(result.models.first).exportedForComparison()
-            let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
+            let compiled = try ModelSourceCompiler.parseForExpansion(declaration).model
             let assembled = try CheckedTurn(source: source, declaration: "DependentInitializationOutputProofModel",
                 file: "DependentInitializationOutputProofFixtures.swift", identity: compiled.program.identity)
             #expect(assembled.bundle.tla == export.tla)
@@ -96,7 +96,7 @@ struct DependentInitializationOutputProofTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
-        _ = try ModelSourceCompiler.parseAndVerify(declaration)
+        _ = try ModelSourceCompiler.parseForExpansion(declaration).model
 
         let authoredSource = try String(contentsOf: fixture, encoding: .utf8)
         let namedSource = authoredSource
@@ -108,7 +108,7 @@ struct DependentInitializationOutputProofTests {
         let namedDeclaration = try #require(Parser.parse(source: namedSource).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
-        let named = try ModelSourceCompiler.parseAndVerify(namedDeclaration)
+        let named = try ModelSourceCompiler.parseForExpansion(namedDeclaration).model
         let namedSeed = try #require(named.program.layout.variables.first {
             $0.declaration.name == "seed"
         })
@@ -126,7 +126,7 @@ struct DependentInitializationOutputProofTests {
         let mathematicalDeclaration = try #require(Parser.parse(source: mathematicalSource)
             .statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "DependentInitializationOutputProofModel" })
-        let mathematical = try ModelSourceCompiler.parseAndVerify(mathematicalDeclaration)
+        let mathematical = try ModelSourceCompiler.parseForExpansion(mathematicalDeclaration).model
         let mathematicalSeed = try #require(mathematical.program.layout.variables.first {
             $0.declaration.name == "seed"
         })
@@ -156,7 +156,7 @@ struct DependentInitializationOutputProofTests {
         """
         let assumptionOnlyDeclaration = try #require(Parser.parse(source: assumptionOnlySource)
             .statements.first?.item.as(StructDeclSyntax.self))
-        let assumptionOnly = try ModelSourceCompiler.parseAndVerify(assumptionOnlyDeclaration)
+        let assumptionOnly = try ModelSourceCompiler.parseForExpansion(assumptionOnlyDeclaration).model
         #expect(assumptionOnly.program.layout.variables.isEmpty)
         #expect(assumptionOnly.program.behavior.initializations.isEmpty)
         var assumptionOnlyEmitter = SwiftEmitter(model: assumptionOnly)

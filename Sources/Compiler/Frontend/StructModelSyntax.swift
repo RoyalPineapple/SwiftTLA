@@ -264,18 +264,11 @@ package struct StructModelSyntax {
         })
     }
 
-    package static func read(
+    /// The driver has already normalized throwing methods and model words.
+    static func read(
         _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult
     ) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
-        // Every reader of a model reads it without `throws` and `try`, and with its model words as calls, whichever
-        // entry it came through.
-        try ModelWordSyntax.rejectOldSpellings(in: model)
-        if let throwing = ThrowingActionSyntax(model) {
-            var read = try read(throwing.declaration, checked: checked)
-            read?.throwingMethods = throwing.throwingMethods
-            return read
-        }
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
         guard let header = checked.header else {

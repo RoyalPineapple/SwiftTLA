@@ -40,7 +40,7 @@ struct DuplicateSuccessorDeduplicationTests {
         let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "DuplicateUnionSuccessorModel" })
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         let source = try SwiftBackend.members(for: model).map(\.description).joined(separator: "\n")
         // A struct model's step runs the author's method, so its successor visitor calls `_authoredStep`.
         let visitor = try #require(source.components(separatedBy: "private static func _visitSuccessors").dropFirst().first {
