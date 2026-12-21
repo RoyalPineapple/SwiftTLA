@@ -5,12 +5,31 @@
 /// Unlike value numbering this graph may have cycles. Each round reads only the last
 /// completed partition. Blocks are named by their first concrete state in discovery order.
 package struct LinkedPartition {
+    package struct Continuation: Hashable, Sendable, FormalCollectionElement {
+        package let label: Int
+        package let block: Int
+
+        package static func expression(`label` _field0: some SwiftTLA.TypedExpression<Int>, `block` _field1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
+            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "label", value: _field0.stateExpr), .init(name: "block", value: _field1.stateExpr)])))
+        }
+    }
+
+    package struct Signature: Hashable, Sendable, FormalCollectionElement {
+        package let block: Int
+        package let successors: Set<Continuation>
+
+        package static func expression(`block` _field0: some SwiftTLA.TypedExpression<Int>, `successors` _field1: some SwiftTLA.TypedExpression<Set<Continuation>>) -> SwiftTLA.Expr<Self> {
+            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "block", value: _field0.stateExpr), .init(name: "successors", value: _field1.stateExpr)])))
+        }
+    }
+
     package let observations: [Int]
     package let offsets: [Int]
     package let labels: [Int]
     package let targets: [Int]
     private(set) package var blocks: [Int]
     private(set) package var next: [Int] = []
+    private(set) package var representatives: [Signature: Int] = [:]
     private(set) package var done = false
 
     init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int]) {
@@ -32,19 +51,21 @@ package struct LinkedPartition {
             }
     }
 
-    func continuations(_ state: Int) -> Set<Int> {
+    func continuations(_ state: Int) -> Set<Continuation> {
         Set((offsets[state]..<offsets[state + 1]).map { edge in
-            labels[edge] * observations.count + blocks[targets[edge]]
+            Continuation(label: labels[edge], block: blocks[targets[edge]])
         })
     }
 
     mutating func classify() throws {
         try SwiftTLA._when(!done && next.count < blocks.count)
         let state = next.count
-        let matches = (0..<state + 1).filter { earlier in
-            blocks[earlier] == blocks[state] && continuations(earlier) == continuations(state)
+        let signature = Signature(block: blocks[state], successors: continuations(state))
+        let first = representatives[signature, default: state]
+        if first == state {
+            representatives.updateValue(state, forKey: signature)
         }
-        next.append(matches[0])
+        next.append(first)
     }
 
     mutating func finishRound() throws {
@@ -52,6 +73,7 @@ package struct LinkedPartition {
         done = blocks == next
         blocks = next
         next = []
+        representatives = [:]
     }
 
     var stable: Bool {
@@ -65,6 +87,7 @@ package struct LinkedPartition {
     package struct State {
         package var blocks: [Int]
         package var next: [Int] = []
+        package var representatives: [Signature: Int] = [:]
         package var done = false
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = LinkedPartition(_swiftTLALoading: self, configuration: configuration)
@@ -79,20 +102,21 @@ package struct LinkedPartition {
             return _all
         }
 
-        public init(blocks: [Int], next: [Int] = [], done: SwiftTLA.TLAValue.BooleanLiteralType = false) {
+        public init(blocks: [Int], next: [Int] = [], representatives: [Signature: Int] = [:], done: SwiftTLA.TLAValue.BooleanLiteralType = false) {
             self.blocks = blocks
             self.next = next
+            self.representatives = representatives
             self.done = done
         }
 
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.blocks: .init(swiftName: "blocks", formalName: "blocks"), \State.next: .init(swiftName: "next", formalName: "next"), \State.done: .init(swiftName: "done", formalName: "done")]
+            [\State.blocks: .init(swiftName: "blocks", formalName: "blocks"), \State.next: .init(swiftName: "next", formalName: "next"), \State.representatives: .init(swiftName: "representatives", formalName: "representatives"), \State.done: .init(swiftName: "done", formalName: "done")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.blocks: "blocks", \State.next: "next", \State.done: "done"]
+            [\State.blocks: "blocks", \State.next: "next", \State.representatives: "representatives", \State.done: "done"]
         }
     }
 
@@ -147,7 +171,7 @@ package struct LinkedPartition {
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
         fileprivate static var _configurationIdentity: String {
-            "ff45f7680fdcd14cc9a3d68ca3d450af7fc56a7e31563c9b8da3caed6e328965"
+            "9c2393129a61c66efe0c3ab63c5491d60c7269ed298f43aa3075e120372458ee"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`observations`: .init(swiftName: "observations", formalName: "observations"),
@@ -182,13 +206,13 @@ package struct LinkedPartition {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.stable: .init(file: "LinkedPartition.swift", line: 60, column: 5, endLine: 64, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
+            [.stable: .init(file: "LinkedPartition.swift", line: 74, column: 5, endLine: 78, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "LinkedPartition"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "ff45f7680fdcd14cc9a3d68ca3d450af7fc56a7e31563c9b8da3caed6e328965"
+            "9c2393129a61c66efe0c3ab63c5491d60c7269ed298f43aa3075e120372458ee"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -198,6 +222,7 @@ package struct LinkedPartition {
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "blocks")!, value: try LinkedPartition.Machine._nativeFormalValue0(state.blocks)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "next")!, value: try LinkedPartition.Machine._nativeFormalValue0(state.next)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "representatives")!, value: try LinkedPartition.Machine._nativeFormalValue4(state.representatives)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "done")!, value: SwiftTLA.TLAValue.bool(state.done))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
@@ -282,22 +307,24 @@ package struct LinkedPartition {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "blocks")!, SwiftTLA._nativeFormalProjectionToken(validating: "next")!, SwiftTLA._nativeFormalProjectionToken(validating: "done")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "blocks")!, SwiftTLA._nativeFormalProjectionToken(validating: "next")!, SwiftTLA._nativeFormalProjectionToken(validating: "representatives")!, SwiftTLA._nativeFormalProjectionToken(validating: "done")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.blocks)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.next)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(snapshot.state.done))])
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue4(snapshot.state.representatives)),
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(snapshot.state.done))])
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.blocks, LinkedPartition.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.done, LinkedPartition.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.next, LinkedPartition.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.blocks, LinkedPartition.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.done, LinkedPartition.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.next, LinkedPartition.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.representatives, LinkedPartition.Machine._nativeFormalVisit13)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["classify": .init(file: "LinkedPartition.swift", line: 44, column: 5, endLine: 51, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                "finishRound": .init(file: "LinkedPartition.swift", line: 53, column: 5, endLine: 58, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
+            ["classify": .init(file: "LinkedPartition.swift", line: 55, column: 5, endLine: 64, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                "finishRound": .init(file: "LinkedPartition.swift", line: 66, column: 5, endLine: 72, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -329,12 +356,22 @@ package struct LinkedPartition {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LinkedPartition.Machine._nativeFormalValue0(_value_blocks_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LinkedPartition.Machine._nativeFormalValue0(_value_next_1))])
                     }
                     evaluatingInitializerOrdinal = 2
-                    let _value_done_2: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    let _value_representatives_2: [Signature: SwiftTLA.TLAValue.IntegerLiteralType] = [Signature: SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.done == _value_done_2 else {
+                    let _initialValueOrder2 = LinkedPartition.Machine._nativePrecedes3
+                    guard _selectedInitial == nil || !(_initialValueOrder2(_selectedInitial!.representatives, _value_representatives_2) || _initialValueOrder2(_value_representatives_2, _selectedInitial!.representatives)) else {
                         return
                     }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(blocks: _value_blocks_0, next: _value_next_1, done: _value_done_2)))
+                    evaluatingInitialBindings = { [_value_blocks_0, _value_next_1, _value_representatives_2] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LinkedPartition.Machine._nativeFormalValue0(_value_blocks_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LinkedPartition.Machine._nativeFormalValue0(_value_next_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LinkedPartition.Machine._nativeFormalValue4(_value_representatives_2))])
+                    }
+                    evaluatingInitializerOrdinal = 3
+                    let _value_done_3: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    evaluatingInitializerOrdinal = nil
+                    guard _selectedInitial == nil || _selectedInitial!.done == _value_done_3 else {
+                        return
+                    }
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(blocks: _value_blocks_0, next: _value_next_1, representatives: _value_representatives_2, done: _value_done_3)))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -388,7 +425,7 @@ package struct LinkedPartition {
                     try SwiftTLA._authoredStep($0.`classify`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(blocks: _next.blocks, next: _next.next, done: _next.done))
+                let candidate = Snapshot(state: State(blocks: _next.blocks, next: _next.next, representatives: _next.representatives, done: _next.done))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -413,7 +450,7 @@ package struct LinkedPartition {
                     try SwiftTLA._authoredStep($0.`finishRound`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(blocks: _next.blocks, next: _next.next, done: _next.done))
+                let candidate = Snapshot(state: State(blocks: _next.blocks, next: _next.next, representatives: _next.representatives, done: _next.done))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -733,12 +770,43 @@ package struct LinkedPartition {
         public typealias SystemModel = LinkedPartition
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public static var _inputNames: [Swift.String: Swift.String] {
+            ["classify": "classify", "finishRound": "finishRound"]
+        }
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(blocks: _model.blocks, next: _model.next, done: _model.done)
+            State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, done: _model.done)
         }
 
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 4 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.blocks) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.next) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.representatives) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.done) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(blocks: _field0, next: _field1, representatives: _field2, done: _field3)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -771,7 +839,7 @@ package struct LinkedPartition {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: LinkedPartition) throws -> Self {
-            Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, done: _model.done)), configuration: configuration)
+            Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, done: _model.done)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LinkedPartition, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LinkedPartition {
@@ -782,14 +850,167 @@ package struct LinkedPartition {
                     SwiftTLA._nativeFormalInt(element)
                 })
         }
-        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalValue1(_ value: Continuation) throws -> SwiftTLA.TLAValue {
+            return SwiftTLA.TLAValue.record(TLARecord([.init("label", SwiftTLA._nativeFormalInt(value.`label`)), .init("block", SwiftTLA._nativeFormalInt(value.`block`))]))
+        }
+        private static func _nativeFormalValue2(_ value: Set<Continuation>) throws -> SwiftTLA.TLAValue {
+            return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
+                try LinkedPartition.Machine._nativeFormalValue1(element)
+            }
+        }
+        private static func _nativeFormalValue3(_ value: Signature) throws -> SwiftTLA.TLAValue {
+            return SwiftTLA.TLAValue.record(TLARecord([.init("block", SwiftTLA._nativeFormalInt(value.`block`)), .init("successors", try LinkedPartition.Machine._nativeFormalValue2(value.`successors`))]))
+        }
+        private static func _nativeFormalValue4(_ value: [Signature: SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+            return SwiftTLA.TLAValue.function(try value.reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
+                let key = try LinkedPartition.Machine._nativeFormalValue3(entry.key)
+                let value = SwiftTLA._nativeFormalInt(entry.value)
+                guard result.updateValue(value, forKey: key) == nil else {
+                    throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
+                }
+                })
+        }
+        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, LinkedPartition.Machine._nativeFormalVisit1)
+        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, LinkedPartition.Machine._nativeFormalVisit5)
         }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
+        }
+        private static let _nativeFormalRecord8: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["block", "successors"])
+        private static let _nativeFormalRecord9: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["label", "block"])
+        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Continuation, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.record(LinkedPartition.Machine._nativeFormalRecord9) { ordinal, child in
+                switch ordinal {
+                case 0:
+                    try LinkedPartition.Machine._nativeFormalVisit5(value.`label`, &child)
+                case 1:
+                    try LinkedPartition.Machine._nativeFormalVisit5(value.`block`, &child)
+                default:
+                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                }
+            }
+        }
+        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<Continuation>, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.members(value, LinkedPartition.Machine._nativeFormalVisit10)
+        }
+        private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Signature, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.record(LinkedPartition.Machine._nativeFormalRecord8) { ordinal, child in
+                switch ordinal {
+                case 0:
+                    try LinkedPartition.Machine._nativeFormalVisit5(value.`block`, &child)
+                case 1:
+                    try LinkedPartition.Machine._nativeFormalVisit11(value.`successors`, &child)
+                default:
+                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                }
+            }
+        }
+        private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Signature: SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.function(value, key: LinkedPartition.Machine._nativeFormalVisit12, value: LinkedPartition.Machine._nativeFormalVisit5)
+        }
+        private static func _nativePrecedes0(_ lhs: Continuation, _ rhs: Continuation) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: Continuation, rhs: Continuation) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    do {
+                        let precedes = { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SwiftTLA._nativeLess(lhs, rhs)
+                        };
+                        if precedes(lhs.`block`, rhs.`block`) {
+                            return true
+                        };
+                        if precedes(rhs.`block`, lhs.`block`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SwiftTLA._nativeLess(lhs, rhs)
+                        };
+                        if precedes(lhs.`label`, rhs.`label`) {
+                            return true
+                        };
+                        if precedes(rhs.`label`, lhs.`label`) {
+                            return false
+                        }
+                    }
+                    return false
+                })(lhs, rhs)
+        }
+        private static func _nativePrecedes1(_ lhs: Set<Continuation>, _ rhs: Set<Continuation>) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: Set<Continuation>, rhs: Set<Continuation>) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    for (a, b) in zip(lhs.sorted(by: LinkedPartition.Machine._nativePrecedes0), rhs.sorted(by: LinkedPartition.Machine._nativePrecedes0)) {
+                        do {
+                            let precedes = LinkedPartition.Machine._nativePrecedes0;
+                            if precedes(a, b) {
+                                return true
+                            };
+                            if precedes(b, a) {
+                                return false
+                            }
+                        }
+                    };
+                    return lhs.count < rhs.count
+                })(lhs, rhs)
+        }
+        private static func _nativePrecedes2(_ lhs: Signature, _ rhs: Signature) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: Signature, rhs: Signature) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    do {
+                        let precedes = { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SwiftTLA._nativeLess(lhs, rhs)
+                        };
+                        if precedes(lhs.`block`, rhs.`block`) {
+                            return true
+                        };
+                        if precedes(rhs.`block`, lhs.`block`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = LinkedPartition.Machine._nativePrecedes1;
+                        if precedes(lhs.`successors`, rhs.`successors`) {
+                            return true
+                        };
+                        if precedes(rhs.`successors`, lhs.`successors`) {
+                            return false
+                        }
+                    }
+                    return false
+                })(lhs, rhs)
+        }
+        private static func _nativePrecedes3(_ lhs: [Signature: SwiftTLA.TLAValue.IntegerLiteralType], _ rhs: [Signature: SwiftTLA.TLAValue.IntegerLiteralType]) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: [Signature: SwiftTLA.TLAValue.IntegerLiteralType], rhs: [Signature: SwiftTLA.TLAValue.IntegerLiteralType]) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    let a = lhs.sorted {
+                        (LinkedPartition.Machine._nativePrecedes2)($0.key, $1.key)
+                    }
+                    let b = rhs.sorted {
+                        (LinkedPartition.Machine._nativePrecedes2)($0.key, $1.key)
+                    }
+                    for (x, y) in zip(a, b) {
+                        do {
+                            let precedes = LinkedPartition.Machine._nativePrecedes2;
+                            if precedes(x.key, y.key) {
+                                return true
+                            };
+                            if precedes(y.key, x.key) {
+                                return false
+                            }
+                        }
+                        do {
+                            let precedes = { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                return SwiftTLA._nativeLess(lhs, rhs)
+                            };
+                            if precedes(x.value, y.value) {
+                                return true
+                            };
+                            if precedes(y.value, x.value) {
+                                return false
+                            }
+                        }
+                    }
+                    return lhs.count < rhs.count
+                })(lhs, rhs)
         }
     }
 
@@ -821,25 +1042,36 @@ package struct LinkedPartition {
         return _all
     }
 
-    init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int], blocks: [Int], next: [Int], done: SwiftTLA.TLAValue.BooleanLiteralType) {
+    init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int], blocks: [Int], next: [Int], representatives: [Signature: Int], done: SwiftTLA.TLAValue.BooleanLiteralType) {
         self.observations = observations
         self.offsets = offsets
         self.labels = labels
         self.targets = targets
         self.blocks = blocks
         self.next = next
+        self.representatives = representatives
         self.done = done
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, observations _field0: (()) throws -> [Int], offsets _field1: (()) throws -> [Int], labels _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], blocks _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], done _field6: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+        _ _carry: (_Source) -> _Storage, observations _field0: (()) throws -> [Int], offsets _field1: (()) throws -> [Int], labels _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], blocks _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], representatives _field6: @escaping (_Source) throws -> [Signature: Int], done _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(observations: _field0(()), offsets: _field1(()), labels: _field2(()), targets: _field3(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(blocks: _field4(_snapshot), next: _field5(_snapshot), done: _field6(_snapshot))
+            let state = try State(blocks: _field4(_snapshot), next: _field5(_snapshot), representatives: _field6(_snapshot), done: _field7(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (digest: Swift.String, build: Swift.String, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("8dbb3a97c481dcfdebcc3a9fc2723332b4046cf0479932b3e7d82874de1191c7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -856,12 +1088,12 @@ package struct LinkedPartition {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:ac726ca05aa13b40")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:9c60754233014ec9")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LinkedPartition", "ac726ca05aa13b40")
+        ("LinkedPartition", "9c60754233014ec9")
     }
 
     func _swiftTLAChecks_classify() throws {
@@ -878,6 +1110,118 @@ extension LinkedPartition.Configuration {
     package var stepBound: Int { (observations.count + 2) * (observations.count + 1) }
 }
 
+extension LinkedPartition.Continuation: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`label`, rhs.`label`) && SwiftTLA._formalValuesEqual(lhs.`block`, rhs.`block`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0xd4ee42a9fb67ee00, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`block`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`label`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0xd4ee42a9fb67ee00)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`label` {
+        return "label"
+    }
+    if keyPath == \Self.`block` {
+        return "block"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(label: Self._formalRecordDefault(for: \Self.`label`), block: Self._formalRecordDefault(for: \Self.`block`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "label", shape: Self._formalRecordShape(for: \Self.`label`)), .init(name: "block", shape: Self._formalRecordShape(for: \Self.`block`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("label", self.`label`.tlaValue), .init("block", self.`block`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 2,
+    record.fields[0].name.utf8.elementsEqual("block".utf8),
+    record.fields[1].name.utf8.elementsEqual("label".utf8),
+    let raw0 = record.value(named: "label"), let value0 = Self._formalRecordValue(raw0, for: \Self.`label`),
+    let raw1 = record.value(named: "block"), let value1 = Self._formalRecordValue(raw1, for: \Self.`block`) else {
+        return nil
+    }
+        self.init(label: value0, block: value1)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`label` == rhs.`label` && lhs.`block` == rhs.`block`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`label`)
+    hasher.combine(`block`)
+    }
+}
+
+extension LinkedPartition.Signature: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`block`, rhs.`block`) && SwiftTLA._formalValuesEqual(lhs.`successors`, rhs.`successors`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0xbc4c1f64b03b6b8b, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`block`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`successors`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0xbc4c1f64b03b6b8b)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`block` {
+        return "block"
+    }
+    if keyPath == \Self.`successors` {
+        return "successors"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(block: Self._formalRecordDefault(for: \Self.`block`), successors: Self._formalRecordDefault(for: \Self.`successors`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "block", shape: Self._formalRecordShape(for: \Self.`block`)), .init(name: "successors", shape: Self._formalRecordShape(for: \Self.`successors`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("block", self.`block`.tlaValue), .init("successors", self.`successors`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 2,
+    record.fields[0].name.utf8.elementsEqual("block".utf8),
+    record.fields[1].name.utf8.elementsEqual("successors".utf8),
+    let raw0 = record.value(named: "block"), let value0 = Self._formalRecordValue(raw0, for: \Self.`block`),
+    let raw1 = record.value(named: "successors"), let value1 = Self._formalRecordValue(raw1, for: \Self.`successors`) else {
+        return nil
+    }
+        self.init(block: value0, successors: value1)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`block` == rhs.`block` && lhs.`successors` == rhs.`successors`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`block`)
+    hasher.combine(`successors`)
+    }
+}
+
 extension LinkedPartition.State: SwiftTLA._AuthoredModelState {
 }
 
@@ -891,6 +1235,7 @@ extension LinkedPartition {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
         self.`blocks` = _swiftTLAState.`blocks`
         self.`next` = _swiftTLAState.`next`
+        self.`representatives` = _swiftTLAState.`representatives`
         self.`done` = _swiftTLAState.`done`
         self.`observations` = _swiftTLAConfiguration.`observations`
         self.`offsets` = _swiftTLAConfiguration.`offsets`

@@ -140,11 +140,14 @@ struct LinkedPartitionTests {
                 #expect(after.next.count == before.next.count + 1)
                 #expect(Array(after.next.dropLast()) == before.next)
                 #expect(after.blocks == before.blocks)
+                #expect(after.representatives.count == Set(after.next).count)
+                #expect(Set(after.representatives.values) == Set(after.next))
                 #expect(!after.done)
             case .finishRound:
                 #expect(before.next.count == graph.count)
                 #expect(after.blocks == before.next)
                 #expect(after.next.isEmpty)
+                #expect(after.representatives.isEmpty)
                 #expect(Self.refines(after.blocks, before.blocks))
                 let grew = Set(after.blocks).count > Set(before.blocks).count
                 if grew {
@@ -206,6 +209,33 @@ struct LinkedPartitionTests {
         let noMerging = Array(0..<delayed.count)
         #expect(delayed.isBisimulation(noMerging))
         #expect(!Self.samePartition(noMerging, try Self.greatestBisimulation(delayed)))
+    }
+
+    @Test("Independent Inventory scopes merge different pairs, while a shared service distinguishes all three")
+    func inventoryScopes() throws {
+        // Available, exhausted with bit zero, exhausted with bit one. Each reply can lead
+        // to either exhausted state. The operation and its answer together form a label.
+        func reply(_ label: Int) -> [Edge] { [Edge(label, 1), Edge(label, 2)] }
+        let reserve = [reply(0), reply(1), reply(0)]
+        let remove = [reply(2), reply(3), reply(3)]
+        let both = reserve.indices.map { reserve[$0] + remove[$0] }
+        try check(Graph(observations: [0, 0, 0], edges: reserve), expected: [0, 1, 0])
+        try check(Graph(observations: [0, 0, 0], edges: remove), expected: [0, 1, 1])
+        try check(Graph(observations: [0, 0, 0], edges: both), expected: [0, 1, 2])
+    }
+
+    @Test("Classification keeps the first representative across reordered and duplicate edges")
+    func repeatedSignatures() throws {
+        let graph = Graph(observations: [0, 0, 0, 0, 4], edges: [
+            [Edge(0, 2), Edge(1, 3), Edge(0, 2)],
+            [Edge(1, 3), Edge(0, 2)],
+            [Edge(1, 3), Edge(0, 4)],
+            [],
+            []
+        ])
+        try check(graph, expected: [0, 0, 2, 3, 4])
+        let result = try LinkedPartition.run(graph.configuration)
+        #expect(result.blocks == [0, 0, 2, 3, 4])
     }
 
     @Test("Every directed two-state graph with one label and either observation relation has its greatest bisimulation")
