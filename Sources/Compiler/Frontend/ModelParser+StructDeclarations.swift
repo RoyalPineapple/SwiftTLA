@@ -1,4 +1,5 @@
 import SwiftTLA
+import struct SwiftTLACheckedModel.Name
 import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftBasicFormat
@@ -57,7 +58,9 @@ extension ParserSession {
     }
 
     /// Registers each authored State field as a variable and declares it in the source scope.
-    func registerAuthoredFields(into components: inout TLASpec) {
+    func registerAuthoredFields(into components: inout TLASpec, reserving actions: Set<String>) {
+        let fields = authoredStateFields.map { ($0.field.tlaName ?? $0.field.name, $0.field.tlaName != nil) }
+        let spellings = Name.fieldSpellings(fields, reserving: actions)
         defer { initializingStateField = nil }
         for (index, entry) in authoredStateFields.enumerated() {
             initializingStateField = index
@@ -72,7 +75,8 @@ extension ParserSession {
                 continue
             }
             let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
-            components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName,
+            let spelling = spellings[index] == field.name ? field.tlaName : spellings[index]
+            components.variables.append(.init(name: field.name, initialization: initialization, tlaName: spelling,
                 displayLabel: field.displayLabel, generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
                 resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
             declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)

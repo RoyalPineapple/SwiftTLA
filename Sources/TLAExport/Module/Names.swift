@@ -137,7 +137,7 @@ struct Names {
         guard let header = TLAName(module: spelling) else { throw ExportDefect("`\(spelling)` is not a TLA+ module name") }
         module = header
         constants = try names(model.constants.map(\.name))
-        var wantedFields = try Self.declarations(model.fields.map(\.name), role: .field)
+        let wantedFields = try Self.declarations(model.fields.map(\.name), role: .field)
         settings = try Self.declarations(model.settings.map(\.name), role: .setting,
             reserving: Set(model.fields.compactMap(\.name.tla)))
         keys = try Self.declarations(model.keyParameters.map { Name($0) }, role: .setting)
@@ -223,19 +223,8 @@ struct Names {
         modelValueSymbols = symbols
         modelValues = tokens.compactMap { symbols[$0] }
         authored += modelValues
-        // A renamed action may have the Swift name of a field. Give the field a fresh
-        // spelling only when its author left the TLA+ name open. Reserve every field
-        // up front so the new name cannot displace another one later in the list.
-        let explicit = wantedFields.indices.filter { model.fields[$0].name.tla != nil }
-        let reserved = Set(authored + explicit.map { wantedFields[$0] })
-        var occupied = reserved.union(wantedFields)
-        for index in wantedFields.indices where model.fields[index].name.tla == nil && reserved.contains(wantedFields[index]) {
-            let base = wantedFields[index].text
-            var suffix = 2
-            while !occupied.insert(TLAName("\(base)\(suffix)")!).inserted { suffix += 1 }
-            wantedFields[index] = TLAName("\(base)\(suffix)")!
-        }
-        fields = wantedFields
+        let fieldNames = zip(wantedFields, model.fields).map { ($0.text, $1.name.tla != nil) }
+        fields = Name.fieldSpellings(fieldNames, reserving: Set(authored.map(\.text))).map { TLAName($0)! }
         authored += fields
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
         declared = Set(authored.map(\.text))

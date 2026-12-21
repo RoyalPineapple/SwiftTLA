@@ -49,6 +49,19 @@ public struct Name: Hashable, Sendable {
         return String(name.dropFirst().dropLast())
     }
 
+    /// Keep explicit names fixed. An implicit field that collides with an operator
+    /// moves past every reserved name, including fields declared later.
+    package static func fieldSpellings(_ fields: [(spelling: String, explicit: Bool)], reserving names: Set<String>) -> [String] {
+        let reserved = names.union(fields.compactMap { $0.explicit ? $0.spelling : nil })
+        var taken = reserved.union(fields.map(\.spelling))
+        return fields.map { base, explicit in
+            guard !explicit, reserved.contains(base) else { return base }
+            var suffix = 2
+            while !taken.insert("\(base)\(suffix)").inserted { suffix += 1 }
+            return "\(base)\(suffix)"
+        }
+    }
+
     /// An optional report label. Several declarations can share one.
     public let displayLabel: String?
 

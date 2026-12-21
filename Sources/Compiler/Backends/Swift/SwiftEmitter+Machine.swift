@@ -394,7 +394,7 @@ extension SwiftEmitter {
             guard Self._isInput(action) else { return false }
             return try actionCandidates().contains(action)
         }
-        """
+        """ + "\n"
     }
 
     private mutating func machineBody() throws -> [DeclSyntax] {
@@ -536,8 +536,7 @@ extension SwiftEmitter {
         return try outputDeclarations() + nativeDeclarations("""
         @_documentation(visibility: internal)
         public var _liveState: State { state }
-        \(inputAdmission)
-        @_documentation(visibility: internal)
+        \(inputAdmission)@_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws

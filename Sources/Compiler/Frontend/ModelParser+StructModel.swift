@@ -122,7 +122,7 @@ extension ParserSession {
         for constant in model.constants {
             parseLocalDeclaration(constant, into: &components)
         }
-        registerAuthoredFields(into: &components)
+        registerAuthoredFields(into: &components, reserving: Set(model.actions.compactMap { $0.input?.name.tla }))
         // The family validator reports an invalid parameter type at its declaration.
         if let parameter = model.process?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
             sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
