@@ -6,7 +6,8 @@ extension ExportedModule {
     /// Two paths can reach the same target. TLC needs the file once and both dependency edges.
     package func comparisonBundle(
         checking names: Set<TLAName>, checkDeadlock: Bool,
-        behavior: ExportedConfiguration.Behavior = .specification, symmetry: TLAName? = nil, identity: CompilationIdentity? = nil
+        behavior: ExportedConfiguration.Behavior = .specification, symmetry: TLAName? = nil,
+        view: TLAName? = nil, profile: TLAName? = nil, identity: CompilationIdentity? = nil
     ) throws -> TLAModuleBundle {
         var modules: [String: TLAModuleFile] = [:]
         var edges: [TLAModuleBundle.ModuleDependency] = []
@@ -24,7 +25,7 @@ extension ExportedModule {
             }
         }
         let configuration = try checks.selecting(names, checkDeadlock: checkDeadlock, behavior: behavior,
-            symmetry: symmetry, search: .firstViolation)
+            symmetry: symmetry, view: view, profile: profile, search: .firstViolation)
         try visit(self)
         let root = identifiers.module.text
         let provenance: TLAModuleBundle.Provenance

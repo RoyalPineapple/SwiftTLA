@@ -35,7 +35,13 @@ package struct PositionProjection: Sendable, Equatable {
                 if case .generated(_, CompilerControlSymbol.done.rawValue) = $0.owner { return true }
                 return false
             }), !steps.contains(done.formalName),
-            Set(layout.controlLocations.map(\.formalName)) == Set(steps + [done.formalName]) else { throw failure }
+            Set(layout.controlLocations.map(\.formalName)) == Set(names.actions.keys.map(\.text) + [done.formalName]) else { throw failure }
+            // Independent actions share the state but can never be process positions.
+            let sites = layout.controlLocations.filter {
+                if case .generated = $0.owner { return false }
+                return true
+            }
+            guard Set(sites.map(\.formalName)) == Set(steps) else { throw failure }
             values[end.text] = done.formalName
         } else {
             guard !family, steps.count == 1 else { throw failure }

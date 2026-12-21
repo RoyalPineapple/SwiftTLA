@@ -11,8 +11,8 @@ struct ParameterizedRefinementCheckingTests {
             let bundle = try renderCorpusValidation(scenario).tlaBundle
             let abstract = try #require(bundle.imports.first { $0.name == "ParameterizedAbstractCounter" })
             #expect(bundle.cfg.contains("CONSTANT limit = \(index + 1)"))
-            #expect(abstract.tla.contains("CONSTANTS Limit"))
-            #expect(bundle.tla.contains("INSTANCE ParameterizedAbstractCounter WITH Limit <- ((limit + 1)), abstractValue <- (count)"))
+            #expect(abstract.tla.contains("CONSTANT Limit"))
+            #expect(bundle.tla.contains("INSTANCE ParameterizedAbstractCounter WITH Limit <- limit + 1, abstractValue <- count"))
         }
     }
 
@@ -30,7 +30,7 @@ struct ParameterizedRefinementCheckingTests {
 
     @Test("both configured refinements keep the no-failure probe state-level and graph-free")
     func checksInitialFailureProbeForBothLimits() throws {
-        for scenario in try ParameterizedRefinementCounter.scenarios() {
+        for (index, scenario) in try ParameterizedRefinementCounter.scenarios().enumerated() {
             let rendered = try renderCorpusValidation(scenario)
             let probe = try #require(try rendered.initialEvaluationFailureBundle())
             let initName = probe.root.name + "__ProbeInit"
@@ -38,6 +38,7 @@ struct ParameterizedRefinementCheckingTests {
             let stateName = probe.root.name + "__ProbeState"
             #expect(probe.tla.contains(#"\#(initName) == FALSE /\ Init"#))
             #expect(probe.tla.contains("\(nextName) == FALSE /\\ \(stateName)' = \(stateName)"))
+            #expect(probe.cfg.contains("CONSTANT limit = \(index + 1)"))
             #expect(probe.cfg.contains("INIT \(initName)"))
             #expect(probe.tla.contains("ASSUME ~__SwiftTLAAnyInitialEvaluationFailure"))
         }

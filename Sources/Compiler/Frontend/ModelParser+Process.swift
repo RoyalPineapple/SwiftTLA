@@ -146,7 +146,7 @@ extension ParserSession {
                     completed: destination(paths.completed, owner: owner, from: action),
                     onTrue: destination(paths.onTrue, owner: owner, from: action),
                     onFalse: destination(paths.onFalse, owner: owner, from: action),
-                    onNil: paths.onNil.flatMap { try destination($0, owner: owner, from: action) })
+                    testsBoolean: paths.onNil != nil, onNil: paths.onNil.flatMap { try destination($0, owner: owner, from: action) })
             }
         }
     }
@@ -247,7 +247,7 @@ extension ParserSession {
     }
 
     /// The calls one step makes, each once. A step whose paths reach one call in more than one branch repeats it.
-    private static func procedureCallStatements(in statements: [AlgorithmStatementModel]) -> [(target: String, arguments: [StateExpr])] {
+    static func procedureCallStatements(in statements: [AlgorithmStatementModel]) -> [(target: String, arguments: [StateExpr])] {
         var seen: Set<String> = []
         var result: [(target: String, arguments: [StateExpr])] = []
         func walk(_ statements: [AlgorithmStatementModel]) {
@@ -284,7 +284,9 @@ extension ParserSession {
         helpers: StructActionHelpers, captures: StructHelperCaptures
     ) throws -> [AlgorithmStepModel] {
         guard let body = process.function.body else { return [] }
-        let immediateBooleanResults = ProcessFlow.immediateBooleanResultSteps(in: body.statements)
+        let flow = try ProcessFlow(body.statements)
+        let immediateBooleanResults = flow.immediateBooleanResultSteps
+        let boundResults = flow.boundResults
         var turns: [String: ProcessFlow.Step] = [:]
         for action in actions {
             let inputs = try StructModelSyntax.parameters(of: action.function)
@@ -305,7 +307,7 @@ extension ParserSession {
                 }
                 forwarded = nil
             } else {
-                forwarded = try processResult(of: action, in: entry, process: process)
+                forwarded = try processResult(of: action, in: entry, process: process, boundResults: boundResults)
                 if owner != nil, forwarded != nil {
                     throw SourceParseDiagnostic(message: "An awaited procedure result may control the next turn. Use a procedure parameter for data.",
                         source: action.function)
@@ -350,7 +352,7 @@ extension ParserSession {
             }
             recordProcessTurn(action, procedure: owner)
         }
-        let steps = try ProcessFlow.lower(body.statements, processParameter: process.parameter?.name, steps: turns,
+        let steps = try flow.lower(processParameter: process.parameter?.name, steps: turns,
             procedures: procedures, procedureParameters: parameters, returnsFromProcedure: owner != nil)
         try validateProcessResults(steps, forwarded: turns.values.compactMap(\.forwarded), process: process)
         return steps
@@ -388,16 +390,11 @@ extension ParserSession {
                 return immediateBooleanReturn(payload, scope: local, paths: paths, onNil: onNil)
             }
             if let save {
-                if payload.is(NilLiteralExprSyntax.self) || payload.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "none" {
-                    return save(nil)
-                }
                 let expression: ExprSyntax
-                if let call = payload.as(FunctionCallExprSyntax.self),
-                   call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "some",
-                   let argument = call.arguments.first {
-                    expression = argument.expression
-                } else {
-                    expression = payload
+                switch Gate.OptionalValue(payload) {
+                case .absent: return save(nil)
+                case .present(let value): expression = value
+                case nil: expression = payload
                 }
                 guard let value = decodeTypedFacadeValue(expression, scope: local) else { return nil }
                 return save(value)
@@ -444,21 +441,19 @@ extension ParserSession {
            let element = group.elements.first, element.label == nil {
             return immediateBooleanReturn(element.expression, scope: scope, paths: paths, onNil: onNil)
         }
-        if syntax.is(NilLiteralExprSyntax.self) { return onNil }
-        if let member = syntax.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil,
-           member.declName.baseName.text == "none" { return onNil }
+        if let constructor = Gate.OptionalValue(syntax) {
+            switch constructor {
+            case .absent: return onNil
+            case .present(let payload):
+                guard let value = decodeTypedFacadeValue(payload, scope: scope, expectedType: .bool) else { return nil }
+                return [.ifElse(value, paths.onTrue, paths.onFalse)]
+            }
+        }
         if let conditional = Self.swiftConditional(syntax),
            let test = decodeTypedFacadeValue(conditional.condition, scope: scope, expectedType: .bool),
            let yes = immediateBooleanReturn(conditional.then, scope: scope, paths: paths, onNil: onNil),
            let no = immediateBooleanReturn(conditional.else, scope: scope, paths: paths, onNil: onNil) {
             return [.ifElse(test, yes, no)]
-        }
-        if let call = syntax.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           member.base == nil, member.declName.argumentNames == nil, member.declName.baseName.text == "some",
-           call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-           call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-           let value = decodeTypedFacadeValue(argument.expression, scope: scope, expectedType: .bool) {
-            return [.ifElse(value, paths.onTrue, paths.onFalse)]
         }
         if let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: .bool), Self.producesBoolean(value) {
             return [.ifElse(value, paths.onTrue, paths.onFalse)]

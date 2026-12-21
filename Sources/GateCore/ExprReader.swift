@@ -47,6 +47,16 @@ struct ExprReader {
 
     // Keep nested constructors off the much larger stack frames for the other expression forms.
     private func bare(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
+        if case .optional(let wrapped) = expecting, let constructor = Gate.OptionalValue(node) {
+            let at = span(node)
+            switch constructor {
+            case .absent:
+                return try malformed(node) { () throws(Expr.Malformed) in try .none(wrapped, at: at) }
+            case .present(let payload):
+                let value = try read(payload, &scope, expecting: wrapped)
+                return try apply(.optionalSome, [value], node, at)
+            }
+        }
         if let call = node.as(FunctionCallExprSyntax.self) { return try self.call(call, &scope, expecting: expecting) }
         if node.is(SwitchExprSyntax.self) || node.is(IfExprSyntax.self) {
             return try HelperReader(expressions: self).conditional(node, &scope, expecting)

@@ -151,34 +151,6 @@ package struct StructModelSyntax {
         return facts
     }
 
-    /// The initializer the generated machine builds the author's struct with: it stores one state the machine holds and
-    /// runs nothing of the author's. The author's `init` sets where the model starts; a state the machine already holds
-    /// needs none of it, and running it again for every step would also run each of its failures again.
-    ///
-    /// It lives in an extension, so the struct keeps the memberwise initializer Swift gives it. It takes `State` and
-    /// `Configuration` whole: they hold each field with the author's own type. Where the process stands comes as its own
-    /// parameter. Its type can be private to the struct, and then the initializer is too.
-    package var loadingInitializer: String? {
-        guard hasMachine, let fields = try? AuthoredStateField.read(members: stateFields, ownerName: typeName,
-            source: Syntax(model), initialType: Self.stateTypeName) else { return nil }
-        var parameters = ["_swiftTLALoading _swiftTLAState: \(Self.stateTypeName)"]
-        var assignments = fields.map { "self.`\($0.name)` = _swiftTLAState.`\($0.name)`" }
-        if !configurationFields.isEmpty {
-            parameters.append("configuration _swiftTLAConfiguration: \(Self.configurationTypeName)")
-            assignments += configurationFields.compactMap {
-                $0.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier
-            }.map { "self.`\($0.sourceIdentifierName)` = _swiftTLAConfiguration.`\($0.sourceIdentifierName)`" }
-        }
-        // A process whose machine keeps no position, a loop of one turn, stands where it starts.
-        if let process {
-            let type = process.parameter.map { "[\($0.type.trimmedDescription): Position]" } ?? "Position"
-            parameters.append("position _swiftTLALoadedPosition: \(type)? = nil")
-            assignments.append("if let _swiftTLALoadedPosition { self._swiftTLAPosition = _swiftTLALoadedPosition }")
-        }
-        let access = process == nil ? "" : "private "
-        return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
-    }
-
     /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
     private func claimProperties(_ role: CheckingProperty.Role) -> [String: String] {
         Dictionary(claimNames(role).map { ($0.formalName, $0.swiftName) }) { first, _ in first }
@@ -258,29 +230,11 @@ package struct StructModelSyntax {
     /// The parser adds where the calls stand at each of them.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
         guard let process else { return nil }
-        let immediate: Set<String>
-        if let checked = checkedProcess, let plan = checked.plan {
-            immediate = Set(plan.turns.indices.compactMap { index in
-                plan.immediateDecision(plan.turns[index]) == nil ? nil : checked.positions.cases[index].name
-            })
-        } else {
-            immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
-        }
         let turns = processTurns.map { turn, action -> GeneratedSurface.ProcessTurn in
-            let result: GeneratedSurface.ProcessTurnKind
-            switch turn.resultKind {
-            case .unit: result = .unit
-            case .boolean: result = .boolean
-            case .progressUnit: result = .progressUnit
-            case .progressBoolean: result = .progressBoolean
-            case .value: result = .value
-            case .optional: result = immediate.contains(turn.swiftName) ? .optionalBoolean : .optionalValue
-            case .progressValue: result = .progressValue
-            }
             let labels = turn.function.signature.parameterClause.parameters.map {
                 $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text
             }
-            return .init(name: turn.function.name.text, result: result, action: action, labels: labels,
+            return .init(name: turn.function.name.text, result: turn.resultKind, action: action, labels: labels,
                 payload: turn.payloadType?.trimmedDescription)
         }
         let parameter = process.function.signature.parameterClause.parameters.first
@@ -364,14 +318,6 @@ package struct StructModelSyntax {
             functions += function(Self.processDomainFunctionName, parameter)
         }
         return functions
-    }
-
-    /// The steps whose `Bool?` result the process function or a procedure tests at once. Each step has one name, so one
-    /// set serves the process function and every procedure.
-    static func immediateBooleanResultSteps(process: FunctionDeclSyntax, procedures: [FunctionDeclSyntax]) -> Set<String> {
-        ([process] + procedures).compactMap(\.body).reduce(into: []) {
-            $0.formUnion(ProcessFlow.immediateBooleanResultSteps(in: $1.statements))
-        }
     }
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
