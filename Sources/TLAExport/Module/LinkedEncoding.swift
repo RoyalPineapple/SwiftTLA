@@ -56,8 +56,9 @@ package struct LinkedEncoding: Sendable {
     let model: Model
     private let records: [Int: [(state: TLA, block: Int)]]
 
-    package init?(model: Model, rows: [String: [Row]]) {
-        guard model.settings.isEmpty, model.pools.isEmpty, model.processes.isEmpty, model.temporals.isEmpty,
+    /// Without an explicit selection of state checks the full temporal search remains concrete.
+    package init?(model: Model, rows: [String: [Row]], stateChecksOnly: Bool = false) {
+        guard model.settings.isEmpty, model.pools.isEmpty, stateChecksOnly || model.temporals.isEmpty,
               model.refinements.isEmpty, model.symmetries.isEmpty, !rows.isEmpty else { return nil }
         var result: [Int: [(state: TLA, block: Int)]] = [:]
         for (role, entries) in rows {

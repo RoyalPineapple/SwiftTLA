@@ -470,6 +470,16 @@ extension Model {
         }
         if !checks.assumptionsOnly { checks.invariants.append(names.typeInvariant) }
         checks.properties = names.temporals + names.refinements + actionProperties
+        if linked != nil && !names.temporals.isEmpty {
+            // The linked plan covers every state claim. A temporal run always uses the concrete module.
+            let excluded = Set(names.temporals)
+            checks.properties.removeAll { excluded.contains($0) }
+            let obligations = checks.definedness
+            checks.invariants.removeAll { excluded.contains(obligations[$0] ?? $0) }
+            checks.definedness = obligations.filter { !excluded.contains($0.value) }
+            for name in excluded { checks.claims.removeValue(forKey: name) }
+            checks.temporalPartitions = [:]
+        }
         let module: TLAModule
         do {
             module = try TLAModule(name: names.module, extending: extending, declarations, wordDefinitions: translate.words?.definitionSyntax() ?? [])
