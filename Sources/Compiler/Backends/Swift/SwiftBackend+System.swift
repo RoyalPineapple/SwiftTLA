@@ -358,7 +358,7 @@ extension SwiftBackend {
         }
         let start = configured
             ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
-                + (system.own == nil ? "" : ", _state: try _models._ownState(as: \(typeName).\(ownMachineName).self)")
+                + (system.own == nil ? "" : ", _state: try _models._ownMachine(as: \(typeName).\(ownMachineName).self).state")
                 + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
             : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
         let loads = configured ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
@@ -424,7 +424,7 @@ extension SwiftBackend {
         }
         let stores = boxes.enumerated().map { position, member in
             copies.contains(member.handle)
-                ? "try _models.storedCopies(\(position), as: \(member.machine).self, _model.\(name(storage(member.handle))))"
+                ? "try _models.storedCopies(\(position), as: \(member.machine).self, _model.\(name(storage(member.handle))), bindings: _bindings)"
                 : "try _models.stored(\(position), as: \(member.machine).self, _model"
                 + (member.handle == ownRole ? ")" : ".\(name(storage(member.handle))))")
         }

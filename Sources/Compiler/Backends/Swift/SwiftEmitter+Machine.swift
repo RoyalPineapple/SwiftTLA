@@ -308,6 +308,20 @@ extension SwiftEmitter {
         for api in model.api.actions where !turns.contains(api.compiledAction) {
             let name = api.swiftIdentifier
             let bindings = api.bindings.filter(\.isPublic)
+            if let method = authoredMethod(of: api.compiledAction), returnsValue(method.name) {
+                let parameters = try bindings.enumerated().map { position, binding in
+                    let type = try swiftType(program.bindingTypes[binding.binder]!)
+                    let label = method.labels[position].map { "`\($0)`" } ?? "_"
+                    return "\(label) _a\(position): \(type)"
+                }
+                let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
+                let payload = arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")"
+                calls.append("""
+                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Action {
+                    .\(name)\(payload)
+                }
+                """)
+            }
             guard !bindings.isEmpty else {
                 entries.append("public var \(name): SwiftTLA.SystemAction<Action> { .init(Action.\(name)) }")
                 continue
@@ -1835,6 +1849,9 @@ extension SwiftEmitter {
             let visit = hasReplies && !returns ? "{ try visit($0, nil) }" : "visit"
             if let method = authoredMethod(of: action.id)?.name, let type = model.surface.authoredStruct?.actions[method]?.resultType {
                 resultTypes.append("public typealias _LinkedResult_\(method) = \(type)")
+                if let present = model.surface.authoredStruct?.actions[method]?.presentType {
+                    resultTypes.append("public typealias _LinkedPresent_\(method) = \(present)")
+                }
                 resultTypes.append("public static var _LinkedOperation_\(method): String { \(String(reflecting: formalName)) }")
                 replyCases.append("if case .\(api.swiftIdentifier) = action { return true }")
             }

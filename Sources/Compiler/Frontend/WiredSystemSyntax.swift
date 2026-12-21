@@ -501,7 +501,24 @@ package enum WiredSystemSyntax {
         let many = "Hold many copies of one model in a dictionary keyed by the ids the app makes, starting empty: "
             + "`@Owned private(set) var \(name): [MemberID<Device>: Device] = [:]`."
         if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
-            return try copies(variable, binding: binding, dictionary: dictionary, name: name, many: many)
+            var result = try copies(variable, binding: binding, dictionary: dictionary, name: name, many: many)
+            var previous: [String: String]?
+            for construction in Gate.linkedConstructors(in: system, copies: name) {
+                var links: [String: String] = [:]
+                var references: [System.Binding] = []
+                for argument in construction.arguments {
+                    guard let link = Gate.LinkedBinding(argument), links.updateValue(link.target, forKey: link.label) == nil else {
+                        throw SourceParseDiagnostic(message: "Supply each required link once with a direct \\Self.$member path.", source: argument)
+                    }
+                    references.append(.init(label: link.label, target: link.target, site: Syntax(link.path)))
+                }
+                if let previous, previous != links {
+                    throw SourceParseDiagnostic(message: "Use the same service bindings each time you insert into \(name).", source: construction)
+                }
+                previous = links
+                result.bindings = references
+            }
+            return result
         }
         if binding.typeAnnotation?.type.is(ArrayTypeSyntax.self) == true || binding.initializer.map({
             $0.value.is(DictionaryExprSyntax.self) || $0.value.is(ArrayExprSyntax.self)
@@ -534,12 +551,10 @@ package enum WiredSystemSyntax {
                     + "of its configuration fields.", source: argument)
             }
             if let path = argument.expression.as(KeyPathExprSyntax.self) {
-                guard path.root?.trimmedDescription == "Self", path.components.count == 1,
-                      let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
-                      property.declName.baseName.text.hasPrefix("$"), !links.contains(where: { $0.label == label }) else {
+                guard let link = Gate.LinkedBinding(argument), !links.contains(where: { $0.label == label }) else {
                     throw SourceParseDiagnostic(message: "Supply '\(label)' once with a direct \\Self.$member path.", source: path)
                 }
-                links.append(.init(label: label, target: String(property.declName.baseName.text.dropFirst()), site: Syntax(path)))
+                links.append(.init(label: label, target: link.target, site: Syntax(path)))
                 return nil
             }
             return .init(label: label, value: try configurationValue(argument.expression, member: name))

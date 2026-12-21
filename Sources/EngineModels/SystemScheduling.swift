@@ -78,7 +78,9 @@ struct SystemScheduling {
 
     /// A caller may disappear while its service still has a request in flight.
     /// Retirement consumes the result without waking a replacement at the same ID.
-    enum ReturnRoute: String, CaseIterable, Sendable { case resume, retire, invalid }
+    enum ReturnRoute: String, CaseIterable, Sendable {
+        case resume, retire, invalid
+    }
 
     static func returnRoute(retired: Bool, operationMatches: Bool, recipientMatches: Bool) -> ReturnRoute {
         !operationMatches ? .invalid : (retired ? .retire : (recipientMatches ? .resume : .invalid))

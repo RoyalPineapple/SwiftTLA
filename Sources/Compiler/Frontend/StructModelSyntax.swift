@@ -83,7 +83,9 @@ package struct StructModelSyntax {
                 domains: action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
-                }, resultType: action.actionReturn))
+                }, resultType: action.actionReturn, presentType: action.function.signature.returnClause.flatMap {
+                    (try? Gate.underlyingType(of: $0.type, in: model))?.as(OptionalTypeSyntax.self)?.wrappedType.trimmedDescription
+                }))
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, process: process?.checked,

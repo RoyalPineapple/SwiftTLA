@@ -288,7 +288,8 @@ extension SystemSpecification {
                 for position in queues.indices {
                     for slot in queues[position].indices {
                         let address = queues[position][slot].address
-                        if let hop = address?.hops.first, hop.role == members[inbox.linkedMember].role, hop.copy == number {
+                        if let hop = address?.hops.first, SystemScheduling.retiresCaller(
+                            sameRole: hop.role == members[inbox.linkedMember].role, sameCopy: hop.copy == number) {
                             queues[position][slot].address?.retired = true
                         }
                     }
@@ -308,7 +309,7 @@ extension SystemSpecification {
                         !pending.retired && pending.process == caller.process && pending.family == caller.family
                             && pending.hops.map(\.role) == caller.path && pending.hops.map(\.copy) == caller.hops.map(\.copy)
                     }
-                    guard !collisions.contains(true) else { throw SystemMachineError.memberMismatch }
+                    guard SystemScheduling.admitsCaller(collisions: collisions) else { throw SystemMachineError.memberMismatch }
                 }
                 let position = SystemScheduling.appendIndex(queued: queues[index].count)
                 request.copyNumber = nil
@@ -686,9 +687,9 @@ public struct SystemModels: Sendable {
 
     /// The configured owner loads its own state and its members together, without rerunning its initializer.
     @_documentation(visibility: internal)
-    public func _ownState<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine.State {
+    public func _ownMachine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
         guard let owner = members.first else { throw SystemMachineError.memberMismatch }
-        return try owner.machine(as: Machine.self).state
+        return try owner.machine(as: Machine.self)
     }
 
     /// Only the system loader can turn a linked door back into member storage.
@@ -722,13 +723,14 @@ extension SystemModels {
     /// The dictionary member at `index` at the state that `models` holds: each copy stored back into its machine, and a
     /// copy that was not there before into a machine of the model's first start.
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
-        _ index: Int, as type: Machine.Type, _ doors: LinkedCopies<Machine.SystemModel>
+        _ index: Int, as type: Machine.Type, _ doors: LinkedCopies<Machine.SystemModel>, bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
-        try storedCopies(index, as: type, doors.models)
+        try storedCopies(index, as: type, doors.models, bindings: bindings)
     }
 
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
-        _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel]
+        _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel],
+        bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self).map { ($0.number, $0.machine) })
@@ -740,7 +742,9 @@ extension SystemModels {
             } else if let fresh {
                 template = fresh
             } else {
-                guard let start = try Machine.initialMachines().first else { throw SystemMachineError.memberMismatch }
+                let names = Set(bindings.filter { $0.box == index }.map(\.requirement))
+                let starts = try SystemLinkReference.$supplied.withValue(names) { try Machine.initialMachines() }
+                guard let start = starts.first else { throw SystemMachineError.memberMismatch }
                 template = try start._systemStep().member
                 fresh = template
             }
@@ -939,9 +943,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         let template = try? Machine.initialMachines().first
         let fieldOrder = (try? template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) }) ?? []
         initial = { _ in
-            guard !(Machine.self is any ScheduledSystem.Type) else {
+            let boundClient = !SystemLinkReference.supplied.isEmpty
+                && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
+            guard !(Machine.self is any ScheduledSystem.Type) || boundClient else {
                 throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
             }
+            if !SystemLinkReference.supplied.isEmpty { _ = try Machine.initialMachines() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in
