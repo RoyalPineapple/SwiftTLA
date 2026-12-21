@@ -35,7 +35,7 @@ struct SystemRefinementTests {
             Issue.record("Only the mapping that forgets the posted flag should fail")
             return
         }
-        #expect(from.queues.allSatisfy(\.isEmpty))
+        #expect(from.queues.map(\.count) == [0])
         #expect(to.queues.map(\.count) == [1])
     }
 }

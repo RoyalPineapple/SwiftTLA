@@ -34,6 +34,14 @@ extension ParserSession {
             return try lowerProcessTurns(flow, actions: source.turns, processType: nil, procedures: calls,
                 parameters: procedure.parameters, owner: source.name, helpers: helpers, captures: captures)
         }
+        if population != nil {
+            for step in procedureSteps.joined() {
+                if let field = conflictingProcessResult(in: step.statements) {
+                    throw SourceParseDiagnostic(message: "A procedure in another process could change the saved result in '\(field)'.",
+                        source: process.function)
+                }
+            }
+        }
         let declarations = zip(procedures, procedureSteps).map { procedure, steps -> AlgorithmComponentModel in
             .procedure(.init(name: procedure.source.name, parameters: procedure.slots, components: steps.map(AlgorithmComponentModel.step)))
         }
@@ -282,17 +290,28 @@ extension ParserSession {
             let label = AlgorithmLabelModel(name: action.formalName)
             turns[action.swiftName] = ProcessFlow.Step(label: label,
                 parameterLabels: inputs.map { $0.syntax.firstName.text == "_" ? nil : $0.syntax.firstName.sourceIdentifierName },
-                parameterTypes: types, kind: action.resultKind, forwarded: forwarded) { [self] _, arguments, paths in
-                var scope = sourceScope
-                for (index, argument) in arguments.enumerated() {
-                    scope = scope.extending(binding: inputs[index].name, to: argument, shape: types[index])
-                }
+                parameterTypes: types, kind: action.resultKind, forwarded: forwarded) { [self] call, arguments, paths in
                 // The generated machine calls the author's method with the value an earlier turn returned. That value
                 // waits in the field the lowering reads here; record it so the machine reads the same field.
                 let handed = arguments.map { argument in
                     ProcessResultStorage(expression: argument).map { GeneratedSurface.HandedValue(field: $0.root, indexed: $0.indexed) }
                 }
                 if owner == nil, handed.contains(where: { $0 != nil }) { processHandedValues[action.swiftName] = handed }
+                // Swift passes a value to the next turn. A completing consumer may overwrite the field
+                // carrying it, so bind the argument before the first write, even if it is read again later.
+                var scope = sourceScope
+                var incoming: [(String, StateExpr)] = []
+                for (index, argument) in arguments.enumerated() {
+                    let value: StateExpr
+                    if owner == nil, handed[index] != nil, !action.resultKind.mayPend {
+                        let name = structuralBinderName(.statement, of: call, ordinal: index)
+                        incoming.append((name, argument))
+                        value = .variable(name)
+                    } else {
+                        value = argument
+                    }
+                    scope = scope.extending(binding: inputs[index].name, to: value, shape: types[index])
+                }
                 if let owner { procedureStepArguments["procedure.\(owner).\(action.formalName)"] = arguments }
                 let formal = owner.map { "procedure.\($0).\(action.formalName)" } ?? action.formalName
                 processContinuations[formal] = paths
@@ -301,7 +320,9 @@ extension ParserSession {
                     throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                         source: action.function)
                 }
-                return statements
+                return incoming.reversed().reduce(statements) { body, input in
+                    [.letBinding(variable: .local(input.0), value: input.1, body)]
+                }
             }
             recordProcessTurn(action, procedure: owner)
         }

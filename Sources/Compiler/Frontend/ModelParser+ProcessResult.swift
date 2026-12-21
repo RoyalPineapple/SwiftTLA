@@ -70,6 +70,13 @@ extension ParserSession {
         throw SourceParseDiagnostic(message: "Return `.pending` or `.completed(value)` from this progress step.", source: expression)
     }
 
+    /// Unlike the next turn, an independent action can run between the producer and consumer.
+    func conflictingProcessResult(in statements: [AlgorithmStatementModel]) -> String? {
+        let saved = Set(processHandedValues.values.flatMap { $0.compactMap { $0?.field } })
+        guard !saved.isEmpty else { return nil }
+        return ProcessResultStorage.writes(in: statements).first { saved.contains($0.root) }?.root
+    }
+
     func validateProcessResults(
         _ steps: [AlgorithmStepModel],
         forwarded: [ProcessFlow.Value],

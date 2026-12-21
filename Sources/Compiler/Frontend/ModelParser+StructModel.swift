@@ -153,6 +153,11 @@ extension ParserSession {
         }
         for action in model.actions where !action.isProcessTurn {
             guard let step = parseActionMethod(action, model: model.typeName, helpers: helpers, into: &components) else { continue }
+            if let field = conflictingProcessResult(in: step.model.statements) {
+                components.diagnostics.append(.init(message: "This action can change the saved process result in '\(field)' "
+                    + "before the next step reads it. Return a field that the action leaves unchanged.", source: action.function))
+                continue
+            }
             if let conflict = captures.reorderedRead(in: step.model.statements) {
                 components.diagnostics.append(.init(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after "
                     + "this action may have written it. Pass the current field as a helper argument.", source: action.function))
