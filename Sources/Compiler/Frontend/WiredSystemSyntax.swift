@@ -320,7 +320,9 @@ package enum WiredSystemSyntax {
             let copyForm = "@Outputs(of: \\Self.\(handle)) mutating func name(_ output: Output, "
                 + "from id: MemberID<\(member.typeName)>)"
             guard parameters.count == (member.isCopies ? 2 : 1),
-                  !member.isCopies || parameters.last.map({ $0.firstName.text == "from" && StructModelSyntax.isMemberID($0.type) }) == true,
+                  !member.isCopies || parameters.last.map({
+                      $0.firstName.text == "from" && Gate.memberIDArgument(in: $0.type)?.trimmedDescription == member.typeName
+                  }) == true,
                   function.signature.effectSpecifiers?.asyncSpecifier == nil,
                   function.signature.returnClause == nil,
                   function.modifiers.contains(where: { $0.name.text == "mutating" }) else {
@@ -650,10 +652,7 @@ package enum WiredSystemSyntax {
     private static func copies(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, dictionary: DictionaryTypeSyntax,
                                name: String, many: String) throws -> System.Member {
         let model = dictionary.value.trimmedDescription
-        guard StructModelSyntax.isMemberID(dictionary.key),
-              let argument = dictionary.key.as(IdentifierTypeSyntax.self)?.genericArgumentClause?.arguments.first
-                ?? dictionary.key.as(MemberTypeSyntax.self)?.genericArgumentClause?.arguments.first,
-              argument.argument.as(TypeSyntax.self)?.trimmedDescription == model,
+        guard Gate.memberIDArgument(in: dictionary.key)?.trimmedDescription == model,
               let value = binding.initializer?.value.as(DictionaryExprSyntax.self),
               value.content.is(TokenSyntax.self) else {
             throw SourceParseDiagnostic(message: many, source: variable)

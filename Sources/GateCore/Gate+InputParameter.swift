@@ -1,6 +1,23 @@
 import SwiftSyntax
 
 extension Gate {
+    /// The copy key and the action or output parameter must name the same member type.
+    package static func memberIDArgument(in type: TypeSyntax) -> TypeSyntax? {
+        let arguments: GenericArgumentClauseSyntax?
+        if let named = type.as(IdentifierTypeSyntax.self), named.name.text == "MemberID" {
+            arguments = named.genericArgumentClause
+        } else if let qualified = type.as(MemberTypeSyntax.self), qualified.name.text == "MemberID",
+                  let module = qualified.baseType.as(IdentifierTypeSyntax.self),
+                  module.name.text == "SwiftTLA", module.genericArgumentClause == nil {
+            arguments = qualified.genericArgumentClause
+        } else {
+            return nil
+        }
+        guard let arguments, arguments.arguments.count == 1,
+              case .type(let model)? = arguments.arguments.first?.argument else { return nil }
+        return model
+    }
+
     /// The machine's action payload and the argument label at a Swift call
     /// are distinct. An unlabeled input still has a named payload.
     package struct InputParameter: Sendable {
@@ -9,6 +26,7 @@ extension Gate {
         package let callLabel: String?
         package private(set) var syntax: FunctionParameterSyntax
         package var type: TypeSyntax { syntax.type }
+        package var isMemberID: Bool { Gate.memberIDArgument(in: type) != nil }
         var mark: AttributeSyntax? { syntax.attributes.first?.as(AttributeSyntax.self) }
         package var domain: ExprSyntax? { mark?.argumentList?.first?.expression }
 

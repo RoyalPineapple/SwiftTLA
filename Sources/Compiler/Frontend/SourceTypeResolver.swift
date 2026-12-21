@@ -1,4 +1,5 @@
 import struct SwiftTLACheckedModel.Name
+import enum SwiftTLAGateCore.Gate
 import SwiftTLACompilerSupport
 import SwiftTLA
 import SwiftSyntax
@@ -253,7 +254,7 @@ package final class SourceTypeResolver {
             }
         case "MemberID":
             // The key of one copy of a member: equality only, like a type parameter. Its values are model values.
-            guard let model = arguments?.arguments.first?.argument.as(TypeSyntax.self), arguments?.arguments.count == 1 else {
+            guard let model = Gate.memberIDArgument(in: type) else {
                 throw CompiledValueType.diagnostic("types.MemberID", "MemberID takes the member's model type: MemberID<Device>")
             }
             let parameter = CompiledValueType.memberIDParameter(model: model.trimmedDescription)

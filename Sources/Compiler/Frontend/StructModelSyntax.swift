@@ -13,12 +13,6 @@ import enum SwiftTLAGateCore.InPlaceStepSyntax
 package struct StructModelSyntax {
     package typealias Parameter = Gate.InputParameter
 
-    /// Whether `type` is `MemberID<Model>`, the key of a dictionary member.
-    package static func isMemberID(_ type: TypeSyntax) -> Bool {
-        let spelling = type.trimmedDescription
-        return spelling.hasPrefix("MemberID<") || spelling.hasPrefix("SwiftTLA.MemberID<")
-    }
-
     package struct ActionMethod {
         let function: FunctionDeclSyntax
         let formalName: String
@@ -549,8 +543,4 @@ extension AccessorBlockSyntax {
         guard case .accessors(let list) = accessors else { return false }
         return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
     }
-}
-
-extension Gate.InputParameter {
-    var isMemberID: Bool { StructModelSyntax.isMemberID(type) }
 }

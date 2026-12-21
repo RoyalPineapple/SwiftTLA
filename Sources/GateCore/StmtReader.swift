@@ -450,6 +450,13 @@ struct TypeReader {
     }
 
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let model = Gate.memberIDArgument(in: node)?.as(IdentifierTypeSyntax.self), model.genericArgumentClause == nil {
+            let root = node.is(MemberTypeSyntax.self) ? "SwiftTLA" : "MemberID"
+            if expressions.enums[root] == nil, expressions.records[root] == nil, expressions.aliases[root] == nil,
+               expressions.modelName != root {
+                return .identifier(model.name.text)
+            }
+        }
         if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA",
             qualified.name.text == "FormalDictionary", expressions.enums["SwiftTLA"] == nil, expressions.records["SwiftTLA"] == nil,
             expressions.aliases["SwiftTLA"] == nil, expressions.modelName != "SwiftTLA" {
@@ -520,10 +527,6 @@ struct TypeReader {
             case ("TotalMap", _): return try totalMap(named.genericArgumentClause, at: node)
             case ("OneOf", _): return try oneOf(named.genericArgumentClause, at: node)
             case ("Array", .type(let element)?): return .array(try read(element))
-            // The key of one copy of a member: `MemberID<Light>`.
-            case ("MemberID", .type(let model)?):
-                guard let named = model.as(IdentifierTypeSyntax.self), named.genericArgumentClause == nil else { break }
-                return .identifier(named.name.text)
             default: break
             }
             if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }
