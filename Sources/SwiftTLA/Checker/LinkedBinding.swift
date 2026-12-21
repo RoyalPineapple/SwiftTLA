@@ -63,9 +63,9 @@ extension LinkedSearch {
 extension LinkedArchive {
     /// Rebuild typed representatives from this revision's starts and one recorded
     /// incoming edge per key. A cached row never supplies an executable queue.
-    func rebind(starts initial: [SystemMemberState], keys: [TLAStateProjection], children: LinkedSearch) throws -> [SystemMemberState] {
+    func rebind(node: LinkedNode, keys: [TLAStateProjection], children: LinkedSearch) throws -> [SystemMemberState] {
         var bound: [Int: SystemMemberState] = [:]
-        for state in initial {
+        for state in node.starts {
             let key = try children.project(state)
             let value = try children.archiveKey(key)
             guard let index = starts.first(where: { keys[$0] == value }) else { throw LinkedPlanError.invalid }
@@ -83,7 +83,7 @@ extension LinkedArchive {
                             work: &work, limit: rows.count, refused: &refused) { label, next in
                 let key = try children.project(next)
                 let value = try children.archiveKey(key)
-                let effects = try label.outputs.map(Effect.init)
+                let effects = try node.visible(label.outputs).map(Effect.init)
                 for edge in edges where edge.move == label.move && edge.outputs == effects && keys[edge.target] == value {
                     bound[edge.target] = key
                 }

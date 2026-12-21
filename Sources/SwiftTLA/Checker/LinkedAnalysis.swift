@@ -132,7 +132,9 @@ extension LinkedGraph {
             row.observation.reached.formIntersection(node.selection)
             row.edges = try outgoing[source].map { edge in
                 guard let target = ids[edge.target] else { throw LinkedPlanError.invalid }
-                return Edge(label: edge.label, target: target)
+                let original = edge.label
+                let label = LinkedInteraction(role: original.role, copy: original.copy, move: original.move, outputs: node.visible(original.outputs))
+                return Edge(label: label, target: target)
             }
             local.rows.append(row)
         }

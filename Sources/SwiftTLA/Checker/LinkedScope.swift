@@ -47,6 +47,7 @@ struct LinkedScope {
         let configuration: [LinkedArchive.Field]
         let selection: [Int]
         let operations: [String]?
+        let discarded: [String]
         let copies: Bool
         let bounds: [String: Int]
         let starts: [Data]
@@ -80,7 +81,7 @@ struct LinkedScope {
         }
         let identity = Identity(implementation: digest, configuration: try fields(settings),
                                 selection: node.selection.sorted(), operations: node.route?.operations?.sorted(),
-                                copies: node.copies, bounds: MemberIDPools.current.bounds,
+                                discarded: node.discarded.sorted(), copies: node.copies, bounds: MemberIDPools.current.bounds,
                                 starts: Set(starts).sorted { $0.lexicographicallyPrecedes($1) },
                                 children: try children.dependencies())
         key = try encoder.encode(identity)
@@ -100,7 +101,7 @@ struct LinkedScope {
         let projections = try archive.projectedKeys()
         let keys: [SystemMemberState]
         if first is any LinkedProvider {
-            keys = try archive.rebind(starts: node.starts, keys: projections, children: children)
+            keys = try archive.rebind(node: node, keys: projections, children: children)
         } else {
             keys = try restoreKeys(first, projections)
         }

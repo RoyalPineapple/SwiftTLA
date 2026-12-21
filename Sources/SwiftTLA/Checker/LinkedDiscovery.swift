@@ -221,6 +221,7 @@ private struct LeafGroups {
     private struct Scope: Hashable {
         let selection: Set<Int>
         let operations: Set<String>?
+        let discarded: Set<String>
     }
 
     private var ids: [Key: Int] = [:]
@@ -248,7 +249,7 @@ private struct LeafGroups {
                 batches.append([])
                 scopes.append([:])
             }
-            let scope = Scope(selection: node.selection, operations: route.operations)
+            let scope = Scope(selection: node.selection, operations: route.operations, discarded: node.discarded)
             let id = scopes[batch][scope] ?? batches[batch].count
             if id == batches[batch].count {
                 scopes[batch][scope] = id

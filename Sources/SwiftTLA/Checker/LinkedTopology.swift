@@ -99,9 +99,20 @@ struct LinkedNode: Sendable {
     let copies: Bool
     /// Positions in the member's Property.allCases, independent of the enclosing declaration.
     var selection: Set<Int>
+    var discarded: Set<String> = []
     var children: [LinkedNode]
     var reason: String?
     let observations: @Sendable (SystemMemberState, Set<Int>) throws -> LinkedObservation
+
+    /// Only output cases the actual owner discards before any enqueue or passthrough
+    /// are invisible. Preserve addressed calls, retirement and ordered return batches.
+    func visible(_ outputs: [TransitionEffectObservation]) -> [TransitionEffectObservation] {
+        guard !discarded.isEmpty else { return outputs }
+        return outputs.filter { effect in
+            effect.address != nil || effect.retirement != nil || LinkedDoorSend.isDoorMessage(effect)
+                || effect.baseName.hasPrefix("_return_") || !discarded.contains(effect.baseName)
+        }
+    }
 
     func observe(_ state: SystemMemberState) throws -> LinkedObservation {
         try observations(state, selection)
@@ -160,9 +171,12 @@ extension SystemMachine: LinkedProvider {
             }
             guard member.isLinked || !children.isEmpty else { continue }
             let route = routes.first { $0.role == member.role }
+            let discarded = (route?.dropped ?? []).filter { effect in
+                !Spec.passthroughs.contains { $0.member == index && $0.effect == effect }
+            }
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty ? "no compatible starts" : nil)
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
-                                    selection: selections, children: children, reason: reason) { original, positions in
+                                    selection: selections, discarded: discarded, children: children, reason: reason) { original, positions in
                 let selected = Set(positions.map { member.properties[$0] })
                 var state = original
                 if member.isCopies, let base = original.base {
