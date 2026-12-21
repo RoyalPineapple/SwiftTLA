@@ -21,6 +21,15 @@ package enum DeclarationNames {
         "UNION", "USE", "VARIABLE", "VARIABLES", "WF_", "WITH", "WITNESS"
     ]
 
+    // A directive ends the preceding CFG list of names or constant bindings.
+    // These words remain legal as model values on the right of a binding.
+    // ConfigurationValueExportTests checks this set against TLAPlusParser.
+    package static let tlcDirectives: Set<String> = [
+        "CONSTANT", "CONSTANTS", "CONSTRAINT", "CONSTRAINTS", "ACTION_CONSTRAINT", "ACTION_CONSTRAINTS",
+        "INVARIANT", "INVARIANTS", "INIT", "NEXT", "VIEW", "SYMMETRY", "SPECIFICATION", "PROPERTY", "PROPERTIES",
+        "ALIAS", "POSTCONDITION", "POSTCONDITIONS", "_PERIODIC", "_RL_REWARD", "_POSSIBLE", "CHECK_DEADLOCK"
+    ]
+
     // Reserve these in allocations without restricting source names or raw values.
     package static let tlaPredefinedIdentifierNames: Set<String> = ["TRUE", "FALSE", "BOOLEAN", "STRING"]
 

@@ -11,6 +11,7 @@ extension Names {
         let standard = DeclarationNames.integers.union(DeclarationNames.sequences)
             .union(DeclarationNames.finiteSets).union(DeclarationNames.tlaPredefinedIdentifierNames)
         var reserved = standard.union(explicit)
+        if role == .setting || role == .property { reserved.formUnion(DeclarationNames.tlcDirectives) }
         if role != .action {
             reserved.formUnion(["Init", "Next", "Spec"])
             if role != .field { reserved.insert("vars") }
