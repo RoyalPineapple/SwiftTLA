@@ -184,10 +184,4 @@ package struct SpecTypeHeader {
     package let actions: String?
     package let configuration: String?
     package let effects: String?
-
-    static func metatype(_ expr: ExprSyntax?) -> String? {
-        guard let member = expr?.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self"
-        else { return nil }
-        return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-    }
 }

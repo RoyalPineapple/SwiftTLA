@@ -168,6 +168,40 @@ extension DeclarationGateTests {
 }
 
 extension DeclarationGateTests {
+    @Test func outputRegistrationIsCheckedBeforeLookingForSiblings() throws {
+        for (argument, message) in [
+            ("Log.self, outputs: Other.self", "Register one @Outputs declaration."),
+            ("Log()", "Use an explicit @Outputs declaration metatype, as in outputs: CameraOutputs.self.")
+        ] {
+            let source = """
+                struct Earlier {}
+                @TLAModel(outputs: \(argument)) struct Recorder {
+                    private(set) var value = 0
+                    @Action mutating func record() { value = 1 }
+                }
+                """
+            let result = try read(source)
+            #expect(result.diagnostics.map(\.message) == [message])
+            #expect(result.unresolved.isEmpty)
+            let module = Gate.check(source: source, file: "Recorder.swift")
+            #expect(module.diagnostics.map(\.message) == [message])
+            #expect(module.models.isEmpty)
+        }
+    }
+
+    @Test func explicitNilDoesNotRegisterAnOutputQueue() throws {
+        let source = """
+            @TLAModel(outputs: nil) struct Recorder {
+                private(set) var value = 0
+                @Action mutating func record() { value = 1 }
+            }
+            """
+        let declaration = try #require(try read(source).model)
+        #expect(declaration.fields.map { $0.name.swift } == ["value"])
+        let module = try #require(Gate.check(source: source, file: "Recorder.swift").models.first)
+        #expect(try declaration.exported() == module.exported())
+    }
+
     @Test func aSiblingOutputEnumIsResolvedAfterTheProcessPlan() throws {
         let source = """
             @TLAModel(outputs: VisitOut.self)
@@ -187,6 +221,14 @@ extension DeclarationGateTests {
         let declaration = try read(source)
         #expect(declaration.model == nil)
         #expect(!declaration.unresolved.isEmpty)
+        let prefixed = try read("// 🚲\nstruct Other {}\n" + source)
+        #expect(prefixed.unresolved.first?.node.trimmedDescription == "outputs")
+        let changed = Gate.check(sources: [
+            (file: "Output.swift", source: "@Outputs enum VisitOut: Hashable, Sendable { case departed }"),
+            (file: "Visit.swift", source: source)
+        ])
+        #expect(changed.models.isEmpty)
+        #expect(!changed.diagnostics.isEmpty)
         let plan = try #require(declaration.process?.plan)
         #expect(plan.turns.count == 2)
         let missing = Gate.check(source: source, file: "Visit.swift")

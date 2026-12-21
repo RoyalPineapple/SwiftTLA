@@ -86,7 +86,7 @@ extension Gate {
                 member.decl.as(FunctionDeclSyntax.self)?.attributes.has(Vocabulary.action) == true
             }
             hasMachine = action || process != nil || !state.isEmpty
-                || Gate.modelAttribute(in: declaration)?.argumentList?.contains(where: { $0.label?.text == "outputs" }) == true
+                || checked.header?.output != nil
         }
     }
 }

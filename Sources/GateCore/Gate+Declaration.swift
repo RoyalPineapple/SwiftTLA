@@ -8,7 +8,7 @@ extension Gate {
     /// An attached macro receives one declaration. Swift does not supply the declarations of
     /// adjacent types, sibling models, output enums or imported libraries to that callback.
     package struct DeclarationResult: Sendable {
-        package let header: Name?
+        package let header: ModelHeader?
         package let model: Model?
         package let process: Model.Process?
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
@@ -25,26 +25,26 @@ extension Gate {
     }
 
     private static func read(declaration: StructDeclSyntax, nestedInModel: Bool) -> DeclarationResult {
-        let name: Name
-        do { name = try modelHeader(declaration) } catch {
+        let header: ModelHeader
+        do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
             return .init(header: nil, model: nil, process: nil, awaited: [:], diagnostics: [issue], unresolved: [])
         }
         let (issues, awaited) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
-            return .init(header: name, model: nil, process: nil, awaited: awaited, diagnostics: issues, unresolved: [])
+            return .init(header: header, model: nil, process: nil, awaited: awaited, diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         var reader = ModelReader(file: declaration.name.text)
-        let result = reader.read(folded, named: name)
+        let result = reader.read(folded, header: header)
         let unresolved = reader.refusals.map { refusal in
             let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
             let position = AbsolutePosition(utf8Offset: start)
             let node = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
             return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
         }
-        return .init(header: name, model: result?.model, process: reader.resolvedProcess, awaited: awaited,
+        return .init(header: header, model: result?.model, process: reader.resolvedProcess, awaited: awaited,
             diagnostics: [], unresolved: unresolved)
     }
 

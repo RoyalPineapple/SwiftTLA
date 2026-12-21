@@ -17,11 +17,57 @@ extension Gate {
         }
     }
 
+    package struct ModelHeader: Sendable {
+        package let name: Name
+        package let output: OutputDeclaration?
+    }
+
+    package struct OutputDeclaration: Sendable {
+        package let name: String
+        package let syntax: LabeledExprSyntax
+        private let offset: Int
+
+        fileprivate init(name: String, syntax: LabeledExprSyntax, model: StructDeclSyntax) {
+            self.name = name
+            self.syntax = syntax
+            offset = syntax.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        }
+
+        // The macro folds a detached declaration. The module reader keeps file positions.
+        func span(in declaration: StructDeclSyntax, file: String) -> SourceSpan {
+            let start = declaration.position.utf8Offset + offset
+            return SourceSpan(file: file, utf8: start..<(start + syntax.trimmedLength.utf8Length))
+        }
+    }
+
+    package static func outputDeclaration(
+        in model: StructDeclSyntax, names: Set<String> = builtInModels
+    ) throws(HeaderError) -> OutputDeclaration? {
+        let arguments = modelAttribute(in: model, names: names)?.argumentList
+        let outputs = arguments?.filter { $0.label?.text == "outputs" } ?? []
+        guard let argument = outputs.first else { return nil }
+        guard outputs.count == 1 else {
+            throw HeaderError(message: "Register one @Outputs declaration.", source: argument)
+        }
+        if argument.expression.is(NilLiteralExprSyntax.self) { return nil }
+        guard let member = argument.expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self",
+              let name = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text else {
+            throw HeaderError(message: "Use an explicit @Outputs declaration metatype, as in outputs: CameraOutputs.self.",
+                source: argument)
+        }
+        return OutputDeclaration(name: name, syntax: argument, model: model)
+    }
+
     /// The module name and placement of transition marks are knowable even
     /// when a sibling type prevents the macro from reading the body.
     package static func modelHeader(
         _ model: StructDeclSyntax, names: Set<String> = builtInModels
-    ) throws(HeaderError) -> Name {
+    ) throws(HeaderError) -> ModelHeader {
+        let name = try moduleName(model, names: names)
+        return try ModelHeader(name: name, output: outputDeclaration(in: model, names: names))
+    }
+
+    private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {
         if let argument = modelAttribute(in: model, names: names)?.argumentList?.first(where: { $0.label?.text == "named" }) {
             throw HeaderError(message: "Write `@TLAName(\"Name\") @TLAModel` to give the module another TLA+ name.", source: Syntax(argument))
         }

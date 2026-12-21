@@ -320,7 +320,7 @@ package struct StructModelSyntax {
     /// A struct model has an action, a process, an assumption, a constraint, a stored property or outputs. A struct
     /// holding member models marked `@Owned` or `@Linked` is a model with members, read by `WiredSystemSyntax`.
     static func recognizes(_ model: StructDeclSyntax) -> Bool {
-        (try? effectDeclaration(in: model)) != nil || model.memberBlock.members.contains { member in
+        (try? Gate.outputDeclaration(in: model)) != nil || model.memberBlock.members.contains { member in
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 return actionAttribute(function) != nil || attribute(named: "Process", in: function.attributes) != nil
             }
@@ -354,7 +354,12 @@ package struct StructModelSyntax {
         let nextFairness = try modelFairness(model)
         let procedures = try procedureMethods(in: model, process: process)
         try validateFairnessMarks(in: model, process: process, procedures: procedures)
-        let effects = try effectDeclaration(in: model)
+        let effects: Gate.OutputDeclaration?
+        if let header = checked?.header {
+            effects = header.output
+        } else {
+            do { effects = try Gate.outputDeclaration(in: model) } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
+        }
         // A step of the process requests outputs like an action. The process function and its procedures only order the
         // steps, so a request there belongs to no step.
         if effects != nil, let process,
@@ -463,21 +468,6 @@ package struct StructModelSyntax {
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
-    }
-
-    private static func effectDeclaration(in model: StructDeclSyntax) throws -> (name: String, syntax: LabeledExprSyntax)? {
-        let arguments = ModelSourceCompiler.modelAttribute(in: model)?.arguments?.as(LabeledExprListSyntax.self)
-        let effects = arguments?.filter { $0.label?.text == "outputs" } ?? []
-        guard let argument = effects.first else { return nil }
-        guard effects.count == 1 else {
-            throw SourceParseDiagnostic(message: "Register one @Outputs declaration.", source: argument)
-        }
-        if argument.expression.is(NilLiteralExprSyntax.self) { return nil }
-        guard let name = SpecTypeHeader.metatype(argument.expression) else {
-            throw SourceParseDiagnostic(message: "Use an explicit @Outputs declaration metatype, as in outputs: CameraOutputs.self.",
-                source: argument)
-        }
-        return (name, argument)
     }
 
     /// An `init` takes each configuration input by name and sets each state property it does not declare a value for:

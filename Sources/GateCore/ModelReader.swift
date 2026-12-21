@@ -39,7 +39,8 @@ struct ModelReader {
         let member: Member
     }
 
-    mutating func read(_ declaration: StructDeclSyntax, named name: Name) -> Read? {
+    mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
+        let name = header.name
         resolvedProcess = nil
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A struct may contain an enum and an enum may carry a struct declared later.
@@ -835,18 +836,17 @@ struct ModelReader {
         var reset: [Stmt] = []
         // An attached macro cannot see a sibling output enum. Preserve the refusal for the
         // module check, but still resolve the process plan needed for the async overloads.
-        func readOutputs(_ argument: LabeledExprSyntax) {
-            guard let access = argument.expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "self",
-                let name = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
-                let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
-                refusals.append(expressions.refuse(argument, "Name an @Outputs enum with outputs: Output.self."))
+        func readOutputs(_ output: Gate.OutputDeclaration) {
+            let name = output.name
+            let at = output.span(in: declaration, file: file)
+            guard let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
+                refusals.append(Refusal(message: "Name an @Outputs enum with outputs: Output.self.", span: at))
                 return
             }
             guard let resolved = expressions.enums[name] else {
-                refusals.append(problems[family.id] ?? expressions.refuse(argument, "Check the output declaration."))
+                refusals.append(problems[family.id] ?? Refusal(message: "Check the output declaration.", span: at))
                 return
             }
-            let at = expressions.span(argument)
             do {
                 let empty = try Expr.arrayLiteral([], of: .enumeration(resolved.type), at: at)
                 var name = "requestedEffects"
@@ -855,12 +855,10 @@ struct ModelReader {
                 fields.append(.init(name: Name("$effects", tla: name), type: empty.type, start: .value(empty), span: at))
                 scope.declare(field: "$effects", empty.type)
             } catch {
-                refusals.append(expressions.refuse(argument, error.description))
+                refusals.append(Refusal(message: error.description, span: at))
             }
         }
-        if let argument = Gate.modelAttribute(in: declaration, names: modelNames)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
-            readOutputs(argument)
-        }
+        if let output = header.output { readOutputs(output) }
 
         var symmetries: [Model.Symmetry] = []
         var groups: [VariableDeclSyntax] = []

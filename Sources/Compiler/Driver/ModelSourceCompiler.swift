@@ -98,11 +98,11 @@ package enum ModelSourceCompiler {
         let typeName = structure.name.text
         let moduleName: String
         if let header = checked?.header {
-            moduleName = header.tla ?? header.swift
+            moduleName = header.name.tla ?? header.name.swift
         } else {
             do {
                 let header = try Gate.modelHeader(structure)
-                moduleName = header.tla ?? header.swift
+                moduleName = header.name.tla ?? header.name.swift
             } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
         }
         if var model = try StructModelSyntax.read(declaration, checked: checked) {
