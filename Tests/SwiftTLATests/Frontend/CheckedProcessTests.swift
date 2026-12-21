@@ -2,6 +2,20 @@ import Testing
 @testable import SwiftTLA
 
 @Suite struct CheckedProcessTests {
+    @Test func aSystemAndALiveMachineNumberTurnsInAwaitOrder() throws {
+        let start = try CheckedStepOrder.Machine.makeMachine()
+        #expect(try start._systemInsideSteps(2).isEmpty)
+        let first = try #require(try start._systemInsideSteps(1).first)
+        #expect(first.action == .first)
+        #expect(first.member.state.value == 1)
+        #expect(try start._liveInsideOutcomes(1).map { $0.machine.snapshot } == [first.member.snapshot])
+        #expect(try first.member._systemInsideSteps(1).isEmpty)
+        let second = try #require(try first.member._systemInsideSteps(2).first)
+        #expect(second.action == .second)
+        #expect(second.member.state.value == 2)
+        #expect(try first.member._liveInsideOutcomes(2).map { $0.machine.snapshot } == [second.member.snapshot])
+    }
+
     @Test func aPendingTurnWithoutACounterPublishesEachWriteOnce() throws {
         var machine = try CheckedProgressLoop.Machine.makeMachine()
         for value in [1, 2] {

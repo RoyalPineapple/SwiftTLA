@@ -11,14 +11,14 @@ extension ParserSession {
         population: (domain: StateExpr, element: CompiledValueType)?,
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
-        let turns = model.processTurns
+        let turns = model.actions.filter(\.isProcessTurn) + model.procedures.flatMap(\.turns)
         let names = Dictionary(uniqueKeysWithValues: model.procedures.map { ($0.function.name.text, $0.name) })
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
-            let name = process.positions.cases[index].name
-            guard let found = turns.first(where: { $0.turn.function.name.text == name }) else {
+            let name = plan.turns[index].method.swift
+            guard let found = turns.first(where: { $0.function.name.text == name }) else {
                 throw SourceParseDiagnostic(message: "Missing the checked step '\(name)'.", source: model.model)
             }
-            return found.turn
+            return found
         }
         let locals = plan.locals
         for local in locals {
@@ -50,8 +50,8 @@ extension ParserSession {
         return try plan.turns.enumerated().map { index, call in
             let action = try turn(index)
             let owner = call.frame.flatMap { names[$0.procedure] }
-            recordProcessTurn(action, procedure: owner)
-            let label = AlgorithmLabelModel(name: action.formalName)
+            declarationLocations.actions[call.action, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
+            let label = AlgorithmLabelModel(name: call.sourceLabel)
             let bindings = CheckedCall(process: process, plan: plan, source: action.function, index: index, names: names)
             let completed = try bindings.move(call.completed)
             let other = try call.otherwise.map(bindings.move) ?? completed

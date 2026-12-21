@@ -29,10 +29,7 @@ extension ParserSession {
         // Give each instance one obligation over its turns. An unrelated input cannot
         // satisfy it, even when the process has no ID and shares the model with actions.
         if let fair = plan.turns.first(where: { $0.fairness != .none })?.fairness {
-            let names = Set(zip(checked.positions.cases, plan.turns).compactMap { position, turn in
-                turn.fairness == fair ? position.name : nil
-            })
-            let eligible = model.processTurns.compactMap { names.contains($0.turn.function.name.text) ? $0.action : nil }
+            let eligible = plan.turns.compactMap { $0.fairness == fair ? $0.action : nil }
             let strong = fair == .strong || fair == .strongEach
             components.fairness.append(fairnessGroup(eligible, strong: strong, each: checked.family != nil))
         }
@@ -54,11 +51,6 @@ extension ParserSession {
         }
     }
 
-    func recordProcessTurn(_ action: StructModelSyntax.ActionMethod, procedure: String?) {
-        let name = procedure.map { "procedure.\($0).\(action.formalName)" } ?? action.formalName
-        declarationLocations.actions[name, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
     struct TurnPaths {
         let pending: [AlgorithmStatementModel]
         let completed: [AlgorithmStatementModel]
@@ -73,7 +65,7 @@ extension ParserSession {
     ) throws -> [AlgorithmStatementModel] {
         algorithmParseFailure = nil
         algorithmSourceDiagnostic = nil
-        let kind = action.resultKind
+        let kind = action.turnResult.kind
         func result(_ payload: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
             if let onNil = paths.onNil {
                 return immediateBooleanReturn(payload, scope: local, paths: paths, onNil: onNil)

@@ -549,7 +549,11 @@ struct ProcessReader {
             let label = shape.labels[index]
             let source = label.tla ?? label.swift
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
-            turns.append(.init(sourceLabel: source, fairness: fairness, frame: frame, bindings: bindings,
+            let labels = step.signature.parameterClause.parameters.map {
+                $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text
+            }
+            turns.append(.init(method: label, labels: labels, resultKind: site.result.signature.kind,
+                payload: site.result.signature.payload?.trimmedDescription, fairness: fairness, frame: frame, bindings: bindings,
                 result: site.local.map { kept($0).field }, conditional: site.kept?.conditional == true,
                 completed: completed, otherwise: otherwise, absent: absent))
             guard let body else { continue }

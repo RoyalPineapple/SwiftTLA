@@ -16,12 +16,8 @@ extension SwiftEmitter {
     }
 
     func checkedAction(at index: Int, in process: SwiftTLACheckedModel.Model.Process) throws -> String {
-        guard process.steps.indices.contains(index) else { throw unsupported("a process turn outside the checked plan") }
-        let name = process.positions.cases[index].name
-        guard let to = model.surface.authoredStruct?.process?.turns.first(where: { $0.name == name }) else {
-            throw unsupported("a process destination without a turn")
-        }
-        return to.action
+        guard process.turns.indices.contains(index) else { throw unsupported("a process turn outside the checked plan") }
+        return process.turns[index].action
     }
 
     /// One family member indexes every per-process field. A position can
@@ -39,12 +35,10 @@ extension SwiftEmitter {
     /// step to its position. Call the original method once for each choice and
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
-        _ turn: GeneratedSurface.ProcessTurn, process: SwiftTLACheckedModel.Model.Process,
+        _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process: SwiftTLACheckedModel.Model.Process,
         binding: BinderID?, here: String, kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
-        guard let plan = process.plan, let index = process.positions.cases.firstIndex(where: { $0.name == turn.name }),
-              plan.turns.indices.contains(index) else { throw unsupported("a process turn with no checked call") }
-        let call = plan.turns[index]
+        guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
         var written: Set<FieldID> = []
         var slots: [FieldID: VariableID] = [:]
         let locals = plan.locals
@@ -120,19 +114,20 @@ extension SwiftEmitter {
             bound[id] = argument
             return argument
         }
-        let arguments = Array(values.suffix(turn.labels.count))
-        let inputs = zip(turn.labels, arguments).map { label, value in label.map { "\($0): \(value)" } ?? value }
-        let invoke = "$0.`\(turn.name)`(\(inputs.joined(separator: ", ")))"
+        guard values.count >= call.labels.count else { throw unsupported("a process turn missing a checked argument") }
+        let arguments = values.suffix(call.labels.count)
+        let inputs = zip(call.labels, arguments).map { label, value in label.map { "\($0): \(value)" } ?? value }
+        let invoke = "$0.`\(call.name)`(\(inputs.joined(separator: ", ")))"
         let saved = call.result.flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let entry: String, method: String, result: String, progresses: Bool
-        switch turn.result {
+        switch call.resultKind {
         case .unit:
             entry = ""
             method = "try SwiftTLA._authoredStep(\(invoke))"
             result = ""
             progresses = false
         case .progressUnit, .progressBoolean, .progressValue:
-            entry = "var _turn = SwiftTLA.Progress<\(turn.payload ?? "Void")>.pending"
+            entry = "var _turn = SwiftTLA.Progress<\(call.payload ?? "Void")>.pending"
             method = "_turn = try SwiftTLA._authoredResult(\(invoke))"
             result = "_value"
             progresses = true
@@ -144,7 +139,7 @@ extension SwiftEmitter {
                 progresses = false
                 break
             }
-            guard let payload = turn.payload else { throw unsupported("a process step without a payload") }
+            guard let payload = call.payload else { throw unsupported("a process step without a payload") }
             entry = "var _turn: (\(payload))?"
             method = "_turn = .some(try SwiftTLA._authoredResult(\(invoke)))"
             result = "SwiftTLA._handedValue(_turn)"

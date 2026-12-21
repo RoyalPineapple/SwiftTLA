@@ -114,7 +114,7 @@ package struct StructModelSyntax {
                 }))
         }
         var facts = GeneratedSurface.AuthoredStruct(
-            actions: Dictionary(methods) { first, _ in first }, process: processFacts,
+            actions: Dictionary(methods) { first, _ in first }, process: checkedProcess,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
@@ -187,42 +187,10 @@ package struct StructModelSyntax {
         }
     }
 
-    var procedureTurns: [(turn: ActionMethod, action: String)] {
-        let inlined = checkedProcess?.plan?.storesFrames == false
-        return procedures.flatMap { procedure in
-            procedure.turns.map { ($0, inlined ? $0.formalName : procedure.actionName($0)) }
-        }
-    }
-
-    /// The same action names identify the turns for execution and fairness, including procedure calls.
-    var processTurns: [(turn: ActionMethod, action: String)] {
-        actions.filter(\.isProcessTurn).map { ($0, $0.formalName) } + procedureTurns
-    }
-
-    /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
-    private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
-        guard let process else { return nil }
-        let turns = processTurns.map { turn, action -> GeneratedSurface.ProcessTurn in
-            let labels = turn.function.signature.parameterClause.parameters.map {
-                $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text
-            }
-            return .init(name: turn.function.name.text, result: turn.resultKind, action: action, labels: labels,
-                payload: turn.payloadType?.trimmedDescription)
-        }
-        let parameter = process.function.signature.parameterClause.parameters.first
-        return .init(name: process.function.name.text, hasParameter: parameter != nil,
-            label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
-            memberDomain: process.parameter?.domain == nil ? nil : Self.processDomainFunctionName, turns: turns,
-            checked: checkedProcess)
-    }
-
     /// The method that returns the values of parameter `parameter` of the author's method `method`.
     static func domainFunctionName(method: String, parameter: Int) -> String {
         "_swiftTLADomain_\(method.filter { $0 != "`" })_\(parameter)"
     }
-
-    /// The method that returns the values of a process family's identifier.
-    static let processDomainFunctionName = "_swiftTLAProcessDomain"
 
     /// For each parameter with `@In(values)`, of an `@Action` method or of the process function, two methods of the
     /// author's struct that evaluate the author's own expression on the struct the machine loads the state into, so a key
@@ -287,7 +255,7 @@ package struct StructModelSyntax {
             }
         }
         if let parameter = process?.parameter {
-            functions += function(Self.processDomainFunctionName, parameter)
+            functions += function(GeneratedSurface.AuthoredStruct.processDomainFunctionName, parameter)
         }
         return functions
     }
@@ -557,8 +525,9 @@ package struct StructModelSyntax {
 
     /// The action enum and the dispatch table share the same case names and labels.
     var actionCases: [ActionMethod] {
-        actions + procedureTurns.map { turn, name in
-            ActionMethod(function: turn.function, formalName: name,
+        actions + procedures.flatMap(\.turns).map { turn in
+            let name = checkedProcess?.plan?.turns.first { $0.name == turn.swiftName }?.action ?? turn.formalName
+            return ActionMethod(function: turn.function, formalName: name,
                 swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
                 parameters: turn.parameters, fairness: nil, fairnessProjection: nil)
         }
