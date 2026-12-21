@@ -44,13 +44,13 @@ extension SystemMachine where Spec: _OwnedSystemLoading {
 extension SystemMachine where Spec: _SystemInvariantQueries {
     /// Evaluate only the selected invariant at the current, settled snapshot.
     public func satisfies(_ invariant: Spec._Invariant) throws -> Bool {
-        try violatedInvariants(checking: [Spec._property(invariant)], atLevel: 0).isEmpty
+        try violatedInvariants(checking: [Spec._property(invariant)], atLevel: 1).isEmpty
     }
 }
 
 extension SystemMachine where Spec: _SystemInvariantAggregate {
     /// Evaluate the parent and every owned role in the checker's normal order.
     public var satisfiesAll: Bool {
-        get throws { try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 0).isEmpty }
+        get throws { try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty }
     }
 }

@@ -17,8 +17,31 @@ struct ConstantStateClaimsTests {
             target
             Invariant("NeverHolds") { target.call("Never", value.stateExpr) }
         }
-        let rendered = try source.compile().productExport().tlaBundle.tla
-        #expect(rendered.contains("NeverHolds == (Predicates!Never(value)) /\\ (value = value)"))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+        #expect(program.behavior.invariants.count == 1)
+
+        let checked = try CheckedTurn(source: """
+            @TLALibrary enum Predicates {
+                static func Never(_ ignored: Int) -> Bool { false }
+                static func Positive(_ input: Int) -> Bool { input > 0 }
+            }
+            @TLAModel struct IgnoredStateArgument {
+                private(set) var value = 0
+                @Action mutating func stay() {}
+                @Invariant var NeverHolds: Bool { Predicates.Never(value) }
+                func wrapped(_ input: Int) -> Bool { Predicates.Never(input) }
+                @Invariant var forwarded: Bool { wrapped(value) }
+                @Invariant var unusedLocal: Bool {
+                    let local = value
+                    return false
+                }
+                @Invariant var usesValue: Bool { Predicates.Positive(value) }
+            }
+            """, declaration: "IgnoredStateArgument")
+        #expect(try checked.definition("NeverHolds") == "Predicates_Never(value) /\\ value = value")
+        #expect(try checked.definition("forwarded") == "wrapped(value) /\\ value = value")
+        #expect(try checked.definition("unusedLocal").hasSuffix("/\\ value = value"))
+        #expect(try checked.definition("usesValue") == "Predicates_Positive(value)")
     }
 
     @Test("constant claims retain their outcomes and initial-state witnesses")
@@ -42,12 +65,13 @@ struct ConstantStateClaimsTests {
                 #expect(rendered.tlaBundle.tla.contains("\(goal)_unreached == ~\(goal)"))
                 #expect(rendered.tlaBundle.cfg.contains("INVARIANT \(goal)_unreached"))
             }
-            let backend = try compiledFixture(ConstantStateClaims.self,
-                in: "../../Sources/UpstreamParity/ValidationModels/ConstantStateClaims.swift").render(validation: scenario)
-            for predicate in ["trueInvariant == (TRUE)", "falseInvariant == (FALSE)",
-                              "initialWitness == (~(TRUE))", "absentWitness == (~(FALSE))",
-                              "configuredWitness == (~(enabled))"] {
-                #expect(backend.tlaBundle.tla.contains(predicate + " /\\ (value = value)"))
+            let goals = ["initialWitness", "absentWitness", "configuredWitness"]
+            for goal in goals {
+                let selected = try rendered.tlaBundle(checking: [goal], checkDeadlock: false)
+                #expect(selected.cfg.contains("INVARIANT \(goal)_unreached"))
+                for other in goals where other != goal {
+                    #expect(!selected.cfg.contains("INVARIANT \(other)_unreached"))
+                }
             }
         }
     }
