@@ -80,11 +80,35 @@ Within these passes, `IRExpr` carries expressions from lowering through type che
 
 `IREvaluator` interprets IR expressions. Lowering uses it to evaluate closed expressions. The generated machine supplies the transitions explored by the native checker.
 
-## How a process is written to TLA+
+## How a process runs and exports
 
-The gate turns each awaited step into an action. A position field records which step can run next. Each member of a process family has its own position. The process also keeps values it needs after an `await`.
+Gate reads the process once per compilation and records its control flow in
+`Model.Process.Plan`. A named `@Step` takes its own turn. An uninterrupted
+region of ordinary Swift statements takes one inferred turn. A branch, a
+return or the end of a loop adds no empty turn. Each process instance has its
+own position and storage for the values it needs after suspension.
 
-Export walks a step in execution order. If a method assigns `x += 1` and then `y = x`, both new fields receive the previous value of `x` plus one. Before an operation that can trap, Export records the condition under which it is safe. A guard also determines whether the method reaches that operation.
+Swift generation calls the authored step or emits one synchronous method for
+an inferred region. A candidate executes that method once. The live machine
+and the checker both use that execution. A refused candidate publishes no
+state or effects. The async declaration lets Swift check the author's types.
+The scheduler never runs it as a second task.
+
+A linked request commits with the statements before its `await`. The process
+waits while the service handles the request. Delivery checks the return
+address, the waiting flag and the current position. It stores the typed
+answer and enables the continuation. Only the next scheduled turn can use
+that answer to change the caller's business state. In the
+[Inventory example](../Tests/TestingTests/DirectedCallsFixtures.swift), a
+failed reservation sets `answered` to true and `reserved` to false together.
+
+TLAExport follows the same checked order. Starting at `count = 3`, a turn
+that runs `count += 1`, `observed = count`, then `count += observed` publishes
+`count = 8` and `observed = 4`. No observer sees `count = 4` between those
+writes. This holds for named and inferred Swift turns. The separate PlusCal
+label rule applies to the PlusCal builder. Before an operation that can trap,
+TLAExport records the condition under which it is safe, including the guards
+that determine whether execution reaches it.
 
 ## Modules
 
