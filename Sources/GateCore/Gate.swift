@@ -91,41 +91,51 @@ public enum Gate {
             files[tree.id] = file
             macros.registerMacros(in: tree)
         }
-        for (file, tree) in trees {
-            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
-            var world = ClosedWorld(file: file, hasModel: structs.contains { modelAttribute(in: $0, names: macros.names) != nil })
-            world.modelNames = macros.names
-            let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
-            world.libraries = imports.intersection(external.keys)
-            imported[file] = world.libraries.sorted().flatMap { external[$0] ?? [] }
-            world.scan(tree)
-            diagnostics += world.refusals.map { Diagnostic($0, locations[file]!) }
-        }
-        guard diagnostics.isEmpty else { return Result(declarations: [], diagnostics: diagnostics) }
         // A model is read after the models it holds, so it can carry their reading in. Models
         // are reported in the order written.
         var waiting: [(file: String, declaration: StructDeclSyntax, record: Record)] = []
         // The unqualified names in a nested model are visible only inside its owner.
         var owners: [SyntaxIdentifier: SyntaxIdentifier] = [:]
         var scopes: [SyntaxIdentifier?: [String: SyntaxIdentifier]] = [:]
-        func collect(_ declaration: StructDeclSyntax, file: String, enclosing: [String] = []) {
-            waiting.append((file, declaration, Record(declaration, file: file, enclosing: enclosing)))
-            scopes[owners[declaration.id], default: [:]][declaration.name.text] = declaration.id
-            for item in declaration.memberBlock.members {
-                guard let child = item.decl.as(StructDeclSyntax.self), modelAttribute(in: child, names: macros.names) != nil else { continue }
-                owners[child.id] = declaration.id
-                collect(child, file: file, enclosing: enclosing + [declaration.name.text])
+        var modelIDs: Set<SyntaxIdentifier> = []
+        func collect(_ item: DeclSyntax, file: String, enclosing: [String] = [], owner: SyntaxIdentifier? = nil) {
+            let name: String
+            let members: MemberBlockItemListSyntax
+            if let declaration = item.as(StructDeclSyntax.self), modelAttribute(in: declaration, names: macros.names) != nil {
+                modelIDs.insert(item.id)
+                waiting.append((file, declaration, Record(declaration, file: file, enclosing: enclosing)))
+                name = declaration.name.text
+                members = declaration.memberBlock.members
+            } else if let space = item.as(EnumDeclSyntax.self), space.attributes.isEmpty,
+                space.genericParameterClause == nil, space.inheritanceClause == nil,
+                space.memberBlock.members.allSatisfy({ $0.decl.is(EnumDeclSyntax.self) || $0.decl.is(StructDeclSyntax.self) }) {
+                // A namespace only qualifies names. It is not a model that can write a child's fields.
+                name = space.name.text
+                members = space.memberBlock.members
+            } else { return }
+            owners[item.id] = owner
+            scopes[owner, default: [:]][name] = item.id
+            for child in members {
+                collect(child.decl, file: file, enclosing: enclosing + [name], owner: item.id)
             }
         }
         for (file, tree) in trees {
+            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            let start = waiting.count
             for item in tree.statements {
-                guard let declaration = item.item.as(StructDeclSyntax.self),
-                      modelAttribute(in: declaration, names: macros.names) != nil else { continue }
-                collect(declaration, file: file)
+                if let declaration = item.item.as(DeclSyntax.self) { collect(declaration, file: file) }
             }
+            var world = ClosedWorld(file: file, hasModel: waiting.count > start)
+            world.modelNames = macros.names
+            let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
+            world.libraries = imports.intersection(external.keys)
+            imported[file] = world.libraries.sorted().flatMap { external[$0] ?? [] }
+            world.scan(tree, models: modelIDs)
+            diagnostics += world.refusals.map { Diagnostic($0, locations[file]!) }
         }
+        guard diagnostics.isEmpty else { return Result(declarations: [], diagnostics: diagnostics) }
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
@@ -162,7 +172,8 @@ public enum Gate {
                     diagnostics.append(Diagnostic(refusal, locations[file]!))
                     continue
                 }
-                let issues = authoringDiagnostics(in: declaration, nestedInModel: owners[declaration.id] != nil, modelNames: macros.names)
+                let nested = owners[declaration.id].map(modelIDs.contains) ?? false
+                let issues = authoringDiagnostics(in: declaration, nestedInModel: nested, modelNames: macros.names)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]!))

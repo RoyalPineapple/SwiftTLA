@@ -241,10 +241,13 @@ public protocol CheckableModel {
     associatedtype Machine: StateMachine
     @_documentation(visibility: internal)
     static var _swiftTLAGateRecorded: Bool { get }
+    @_documentation(visibility: internal)
+    static var _swiftTLADeclaration: (name: String, digest: String)? { get }
 }
 
 extension CheckableModel {
     public static var _swiftTLAGateRecorded: Bool { false }
+    public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
 }
 
 /// The plugin extends this type with a property named for the model's module. An

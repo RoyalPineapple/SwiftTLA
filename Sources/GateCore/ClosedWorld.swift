@@ -64,7 +64,7 @@ struct ClosedWorld {
         }
     }
 
-    mutating func scan(_ tree: SourceFileSyntax) {
+    mutating func scan(_ tree: SourceFileSyntax, models: Set<SyntaxIdentifier> = []) {
         let all = Declarations(viewMode: .sourceAccurate)
         all.modelNames = modelNames
         all.walk(tree)
@@ -76,10 +76,8 @@ struct ClosedWorld {
                 refuse(mark, Gate.modelHostMessage)
                 continue
             }
-            let parent = model.parent?.parent?.parent
-            if let outer = parent?.parent?.as(StructDeclSyntax.self), Gate.modelAttribute(in: outer, names: modelNames) != nil { continue }
-            if parent?.id != tree.id {
-                refuse(mark, "Declare the model at file scope, outside conditional compilation, so the gate can check it.")
+            if !models.contains(model.id) {
+                refuse(mark, "Declare the model at file scope, in another model or in a plain enum namespace, outside conditional compilation.")
             }
         }
         for item in tree.statements { scan(item.item, inExtension: false) }

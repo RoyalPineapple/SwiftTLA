@@ -5,6 +5,7 @@ extension Gate {
     /// Ignore formatting and comments. Keep token boundaries and the enclosing Swift names.
     package struct Record: Sendable {
         package let name: String
+        package let digest: String
         package let key: String
 
         package init(_ model: StructDeclSyntax, file: String, enclosing: [String]) {
@@ -18,7 +19,8 @@ extension Gate {
                 }
                 checksum &*= 0x0000_0100_0000_01b3
             }
-            key = "\(filename):\(name):\(String(checksum, radix: 16))"
+            digest = String(checksum, radix: 16)
+            key = "\(filename):\(name):\(digest)"
         }
     }
 }
