@@ -636,6 +636,12 @@ struct ModelReader {
                     statements.mutations[name] = try MutatingHelper(function, expressions: expressions)
                     continue
                 }
+                if function.genericParameterClause != nil || function.signature.parameterClause.parameters.contains(where: {
+                    $0.type.is(FunctionTypeSyntax.self)
+                }) {
+                    try scope.specializations.declare(function, owner: owners[function.id], reader: expressions)
+                    continue
+                }
                 guard let body = function.body,
                     let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
                     function.genericParameterClause == nil
@@ -796,14 +802,7 @@ struct ModelReader {
                 if scope.library == nil { reader.selectedActions = steps }
                 let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
                 let name = Name(declared.name, tla: tla ?? qualified)
-                let local = try LocalFunctions(in: body, from: helpers.count, expressions: reader)
-                scope.localFunctions = local.declarations
-                scope.capturedParameters = scope.parameters.count
-                defer { scope.localFunctions = []; scope.capturedParameters = 0 }
-                try local.read(with: reader, in: &scope, parent: name, helpers: &helpers)
-                checked += local.declarations.map { ($0.id.index, Syntax($0.node)) }
-                let read = try HelperReader(expressions: reader).value(of: body, &scope, giving: declared.result, at: node,
-                    skipping: local.declarations.count)
+                let read = try LocalFunctions.value(of: body, at: node, name: name, result: declared.result, reader: reader, scope: &scope)
                 let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
                 helpers[index] = .init(name: name, parameters: parameters,
                     value: read, span: expressions.span(node),
@@ -811,23 +810,31 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
-        // A bounded direct call is allowed. A cycle through another helper is not.
-        for (index, node) in checked {
-            var seen: Set<Int> = []
-            var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
-            if helpers[index]?.recursion(at: index, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
-                reached.removeAll { $0 == index }
+        func checkHelpers() {
+            for generated in scope.specializations.generated.dropFirst(helpers.count - scope.helpers.count) {
+                checked.append((helpers.count, Syntax(generated.node)))
+                helpers.append(generated.helper)
             }
-            while let next = reached.popLast() {
-                if next == index {
-                    let name = helpers[index]?.name.swift ?? node.trimmedDescription
-                    refusals.append(
-                        expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
-                    break
+            // A bounded direct call is allowed. A cycle through another helper is not.
+            for (index, node) in checked {
+                var seen: Set<Int> = []
+                var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
+                if helpers[index]?.recursion(at: index, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
+                    reached.removeAll { $0 == index }
                 }
-                if seen.insert(next).inserted, helpers.indices.contains(next), let other = helpers[next] { reached += other.value.calledHelpers }
+                while let next = reached.popLast() {
+                    if next == index {
+                        let name = helpers[index]?.name.swift ?? node.trimmedDescription
+                        refusals.append(
+                            expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
+                        break
+                    }
+                    if seen.insert(next).inserted, helpers.indices.contains(next), let other = helpers[next] { reached += other.value.calledHelpers }
+                }
             }
+            checked.removeAll()
         }
+        checkHelpers()
 
         if let shape = process?.shape, case .members(let members)? = shape.family?.domain, !fixed(members) {
             refusals.append(expressions.refuse(shape.process.signature.parameterClause,
@@ -999,6 +1006,7 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        checkHelpers()
         if actions.count == steps.count, Model.actionOrder(actions, queries: Model.helperQueries(helpers.compactMap { $0 })) == nil {
             refusals.append(expressions.refuse(declaration.name, "Actions cannot ask whether each other is enabled in a cycle."))
             return nil
@@ -1215,6 +1223,12 @@ struct ModelReader {
                 throw Refusal(message: "Exclude only actions covered by fairness for each participant.", span: group.span)
             }
         } catch { refusals.append(error) }
+        checkHelpers()
+        for name in scope.specializations.templates.keys.sorted() where scope.specializations.counts[name] == nil {
+            if let unused = scope.specializations.templates[name] {
+                refusals.append(expressions.refuse(unused.name, "Call `\(name)` with concrete arguments so its body can be checked."))
+            }
+        }
         guard refusals.isEmpty else { return nil }
         do {
             let name = Name(declaration.name.text, tla: try ModelReader.rename(declaration.attributes, expressions))

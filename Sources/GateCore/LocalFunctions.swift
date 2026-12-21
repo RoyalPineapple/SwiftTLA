@@ -48,22 +48,40 @@ struct LocalFunctions {
         }
     }
 
-    func read(
-        with reader: ExprReader, in scope: inout Scope, parent: Name, helpers: inout [Model.Helper?]
-    ) throws(Refusal) {
+    func read(with reader: ExprReader, in scope: inout Scope, parent: Name) throws(Refusal) {
+        for item in declarations {
+            scope.specializations.generated.append(.init(node: item.node))
+        }
         let captures = scope.parameters
         defer { scope.parameters = captures }
         for item in declarations {
             scope.parameters = item.parameters + captures
-            let value = try HelperReader(expressions: reader).value(of: item.body, &scope, giving: item.function.result, at: item.node)
             var seen: Set<String> = []
             let parameters = scope.parameters.map { parameter in
                 var name = parameter.name
                 while !seen.insert(name).inserted { name += "_captured" }
                 return Model.Helper.Parameter(name: Name(name), type: parameter.type)
             }
+            let value = try scope.reserving(parameters.map { $0.name.swift }) { (inner: inout Scope) throws(Refusal) in
+                try HelperReader(expressions: reader).value(of: item.body, &inner, giving: item.function.result, at: item.node)
+            }
             let name = Name(parent.swift + "." + item.function.name, tla: (parent.tla ?? parent.swift) + "_" + item.function.name)
-            helpers.append(.init(name: name, parameters: parameters, value: value, span: reader.span(item.node)))
+            let helper = Model.Helper(name: name, parameters: parameters, value: value, span: reader.span(item.node))
+            scope.specializations.generated[item.id.index - scope.helpers.count].helper = helper
         }
+    }
+
+    /// A named helper and a concrete instance of a generic helper share the same lexical rules.
+    static func value(
+        of body: CodeBlockItemListSyntax, at node: some SyntaxProtocol, name: Name, result: ModelType,
+        reader: ExprReader, scope: inout Scope
+    ) throws(Refusal) -> Expr {
+        let local = try LocalFunctions(in: body, from: scope.nextHelper, expressions: reader)
+        let saved = (scope.localFunctions, scope.capturedParameters)
+        scope.localFunctions = local.declarations
+        scope.capturedParameters = scope.parameters.count
+        defer { (scope.localFunctions, scope.capturedParameters) = saved }
+        try local.read(with: reader, in: &scope, parent: name)
+        return try HelperReader(expressions: reader).value(of: body, &scope, giving: result, at: node, skipping: local.declarations.count)
     }
 }
