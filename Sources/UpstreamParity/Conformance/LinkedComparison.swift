@@ -1,0 +1,64 @@
+import SwiftTLA
+import SwiftTLACheckedModel
+import SwiftTLAExport
+
+extension SwiftTLACheckedModel.Model {
+    /// The comparison driver supplies both the checked declaration and its generated
+    /// machine. The ordinary source-only export remains the concrete reference.
+    package func comparisonExport<Spec: SystemSpecification>(
+        for machine: SystemMachine<Spec>.Type
+    ) throws -> ExportedModule where Spec.Configuration == EmptyModelConfiguration {
+        guard name.swift == Spec.name, settings.isEmpty, pools.isEmpty, processes.isEmpty,
+              temporals.isEmpty, refinements.isEmpty, symmetries.isEmpty else { return try exported() }
+        typealias M = SystemMachine<Spec>
+        let request = CheckRequest<M>(name.swift, checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(), failures: []) })
+        let plan = try request.linkedSearch(initial: request.initialMachines(), maximumStates: 1_000_000)
+        var rows: [String: [LinkedEncoding.Row]] = [:]
+        guard let tables = try? plan.comparisonRows() else { return try exported() }
+        for (role, values) in tables {
+            guard let field = fields.first(where: { $0.name.swift == "$" + role }),
+                  case .record(let record) = field.type else { return try exported() }
+            for (projection, block) in values {
+                guard case .record(let parts) = LinkedEncoding.Scalar(.record(projection), as: .record(record)) else {
+                    return try exported()
+                }
+                rows[role, default: []].append(.init(values: parts, block: block))
+            }
+        }
+        return try exported(linked: LinkedEncoding(model: self, rows: rows))
+    }
+}
+
+private extension LinkedEncoding.Scalar {
+    init?(_ value: TLAValue, as type: ModelType) {
+        switch (value, type) {
+        case (.int(let number), .int): self = .int(number)
+        case (.bool(let flag), .bool): self = .bool(flag)
+        case (.record(let record), .record(let schema)):
+            var parts: [Self] = []
+            for field in schema.fields {
+                guard let raw = record.value(named: field.name), let part = Self(raw, as: field.type) else { return nil }
+                parts.append(part)
+            }
+            self = .record(parts)
+        case (.tuple(let items), .array(let element)):
+            let values = items.compactMap { Self($0, as: element) }
+            guard values.count == items.count else { return nil }
+            self = .sequence(values)
+        case (.record(let message), .enumeration(let schema)):
+            guard message.fields.count == 1, let tag = message.fields.first,
+                  let item = schema.cases.first(where: { $0.name == tag.name }) else { return nil }
+            let values: [TLAValue]
+            switch tag.value {
+            case .tuple(let arguments): values = arguments
+            case .record(let payload): values = item.fields.compactMap { payload.value(named: $0.name) }
+            default: return nil
+            }
+            let parts = zip(values, item.fields).compactMap { Self($0.0, as: $0.1.type) }
+            guard values.count == item.fields.count, parts.count == values.count else { return nil }
+            self = .message(tag.name, parts)
+        default: return nil
+        }
+    }
+}

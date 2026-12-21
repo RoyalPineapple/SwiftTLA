@@ -1,0 +1,151 @@
+@testable import SwiftTLA
+import SwiftTLATesting
+import Testing
+
+struct RetiredCallerTests {
+    private typealias Machine = RetiredCallerStore.Machine
+
+    // Inspect the actual physical queues, not a reconstruction of what a request may have produced.
+    private func messages(_ machine: Machine, replies: Bool) -> [TransitionEffectObservation] {
+        machine.snapshot.queues.flatMap { queue in
+            queue.filter { message in
+                message.address?.operation == "reserve" && (message.baseName == "_return_reserve") == replies
+            }
+        }
+    }
+
+    private func caller(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Machine {
+        let copy = try #require(machine.snapshot.members.flatMap(\.copies).first { $0.number == id.number })
+        return try #require(copy.machine as? Checkout.Machine)
+    }
+
+    private func inventory(_ machine: Machine) throws -> Inventory.Machine {
+        try #require(machine.snapshot.members.compactMap { $0.base as? Inventory.Machine }.first)
+    }
+
+    private func take(_ action: Machine.Action, on machine: inout Machine, recording turns: inout [RecordedTurn]) throws {
+        let before = machine.snapshot
+        try machine.step(action)
+        turns.append(try #require(machine._recordedTurn(action, from: before, to: machine.snapshot)))
+    }
+
+    private func takeInside(_ machine: inout Machine, recording turns: inout [RecordedTurn],
+                            matching matches: (Machine) throws -> Bool) throws {
+        var context = CheckingContext(registers: Machine.CheckingRegisters())
+        let alternatives = try (1...machine.layout.count).flatMap {
+            try machine.insideStep($0, checking: &context)
+        }.filter { try matches($0.machine) }
+        let step = try #require(alternatives.first)
+        #expect(alternatives.count == 1)
+        try take(step.action, on: &machine, recording: &turns)
+        #expect(machine.snapshot == step.machine.snapshot)
+    }
+
+    // Serve the original call on either side of removal. Its accepted service effect must survive,
+    // but its return cannot change the waiting slot belonging to a later copy with the same id.
+    @Test("An old result is retired when its caller ID is reused", arguments: [false, true])
+    func retiredResult(servedBeforeRemoval: Bool) throws {
+        let id = MemberID<Checkout>(number: 1)
+        let start = try #require(Machine.initialMachines(copies: ["buyers": 1]).first)
+        var machine = start
+        var turns = [try #require(start._recordedTurn(nil, from: nil, to: start.snapshot))]
+        try take(.add(id: id), on: &machine, recording: &turns)
+        try takeInside(&machine, recording: &turns) { self.messages($0, replies: false).count == 1 }
+        let sent = try #require(messages(machine, replies: false).first?.address)
+        #expect(sent.copy == id.number)
+        #expect(!sent.retired)
+
+        if servedBeforeRemoval {
+            try takeInside(&machine, recording: &turns) { self.messages($0, replies: true).count == 1 }
+            #expect(try inventory(machine).state.available == false)
+            #expect(messages(machine, replies: true).first?.address == sent)
+        }
+
+        try take(.remove(id: id), on: &machine, recording: &turns)
+        #expect(machine.snapshot.members.flatMap(\.copies).isEmpty)
+        let surviving = try #require(messages(machine, replies: servedBeforeRemoval).first?.address)
+        #expect(surviving.retired)
+        #expect(surviving.copy == id.number)
+        #expect(surviving.hops == sent.hops)
+
+        try take(.replace(id: id), on: &machine, recording: &turns)
+        let replacement = try caller(machine, id: id)
+        #expect(try !replacement._systemModel().answered)
+        #expect(try !replacement._systemModel().reserved)
+        try takeInside(&machine, recording: &turns) {
+            self.messages($0, replies: false).contains { $0.address?.retired == false }
+        }
+        let waiting = try caller(machine, id: id).snapshot
+        let live = try #require(messages(machine, replies: false).first { $0.address?.retired == false }?.address)
+        #expect(live.hops == sent.hops)
+        #expect(live.site == sent.site)
+        #expect(!live.retired)
+
+        if !servedBeforeRemoval {
+            try takeInside(&machine, recording: &turns) {
+                self.messages($0, replies: true).first?.address?.retired == true
+            }
+            #expect(try inventory(machine).state.available == false)
+        }
+        let oldReply = try #require(messages(machine, replies: true).first)
+        #expect(oldReply.address?.retired == true)
+        #expect(try oldReply.value(as: Bool.self))
+        #expect(messages(machine, replies: false).first?.address == live)
+
+        try takeInside(&machine, recording: &turns) {
+            self.messages($0, replies: true).isEmpty && self.messages($0, replies: false).first?.address == live
+        }
+        #expect(try caller(machine, id: id).snapshot == waiting)
+        #expect(try !caller(machine, id: id)._systemModel().answered)
+        #expect(try inventory(machine).state.available == false)
+
+        // The replacement is still awaiting its own request and receives the service's negative answer.
+        try takeInside(&machine, recording: &turns) {
+            self.messages($0, replies: true).first?.address == live
+        }
+        let newReply = try #require(messages(machine, replies: true).first)
+        #expect(try !newReply.value(as: Bool.self))
+        try takeInside(&machine, recording: &turns) { self.messages($0, replies: true).isEmpty }
+        #expect(try !caller(machine, id: id)._systemModel().answered)
+        try takeInside(&machine, recording: &turns) { try self.caller($0, id: id)._systemModel().answered }
+        #expect(try caller(machine, id: id)._systemModel().answered)
+        #expect(try !caller(machine, id: id)._systemModel().reserved)
+        #expect(try machine.isIdle)
+
+        // Replay the complete hand-selected interleaving against the concrete bounded machine.
+        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
+                                      turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
+        var verified = replay.start
+        try replay.run(&verified)
+        #expect(verified.snapshot == machine.snapshot)
+        let staleTurn = try #require(turns.firstIndex { turn in
+            turn.events.delivered.contains { $0.address?.retired == true && $0.effect == "_return_reserve" }
+        })
+        let original = turns[staleTurn]
+        var changed = original.events
+        let staleMessage = try #require(changed.delivered.firstIndex { $0.address?.retired == true })
+        changed.delivered[staleMessage].address?.retired = false
+        turns[staleTurn] = RecordedTurn(events: changed, call: original.call, state: original.state,
+                                        configuration: original.configuration)
+        let corrupt = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
+                                       turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
+        var wrong = corrupt.start
+        #expect(throws: CounterexampleReplayError.self) { try corrupt.run(&wrong) }
+    }
+
+    @Test("The bounded check can remove and reinsert the same ID")
+    func boundedLifecycle() async throws {
+        let checked = try await #check(RetiredCallerStore.self, copies: [\.$buyers: 1])
+        let concrete = try await #check(RetiredCallerStore.self, copies: [\.$buyers: 1], maximumStates: 200)
+        #expect(checked.claims["reinserted"] == .reached)
+        #expect(concrete.claims == checked.claims)
+        let witness = try #require(checked.witnesses["reinserted"])
+        let start = try #require(Machine.initialMachines(copies: ["buyers": 1]).first)
+        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
+                                      turns: witness.steps.compactMap(\.turn), cycleStart: nil,
+                                      property: Machine.Property.reinserted)
+        var replayed = replay.start
+        try replay.run(&replayed)
+        #expect(try replayed._systemModel().phase == 3)
+    }
+}

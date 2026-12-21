@@ -53,6 +53,8 @@ package struct GeneratedSurface: Sendable {
             /// For each parameter with `@In(values)`, the name of the methods of the author's struct the macro declares for
             /// the values and their membership (`StructModelSyntax.domainFunctions`); `nil` for a parameter without one.
             package var domains: [String?] = []
+            package var resultType: String?
+            package var presentType: String?
         }
 
         /// Actions and turns that can refuse only before their first write and never make a choice.

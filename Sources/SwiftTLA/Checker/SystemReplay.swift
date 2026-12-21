@@ -72,6 +72,9 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
         }
         if let formula = try start.temporalProperties(checking: [property])[property] {
             guard try violates(formula, on: path) else { throw CounterexampleReplayError.findingMismatch(step: last) }
+        } else if Machine.reachabilityProperties.contains(property) {
+            guard cycleStart == nil, try machine.matchedReachabilityProperties(checking: [property]).contains(property)
+            else { throw CounterexampleReplayError.findingMismatch(step: last) }
         } else {
             guard cycleStart == nil,
                   try machine.violatedInvariants(checking: [property], atLevel: turns.count).contains(property) else {

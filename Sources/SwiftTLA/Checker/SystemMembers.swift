@@ -30,6 +30,10 @@ public protocol SystemMemberMachine: StateMachine {
     /// The action `action` as a wire's delivery names it: its formal name and values.
     @_documentation(visibility: internal)
     static func _systemFormalCall(for action: Action) throws -> FormalActionCall
+    /// Deliver only to a checked wait slot of this particular machine.
+    func _systemReceiving(_ response: TransitionEffectObservation, address: LinkedReturnAddress) throws -> Self
+    static var _hasReplies: Bool { get }
+    static func _hasReply(_ action: Action) -> Bool
     /// The machine after a step without the requests the step made, and those requests, in order.
     @_documentation(visibility: internal)
     func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation])
@@ -85,6 +89,12 @@ extension SystemMemberMachine {
 
     /// The action `action` as a wire's delivery names it. A model whose actions a holding model cannot name has none.
     @_documentation(visibility: internal)
+    public func _systemReceiving(_: TransitionEffectObservation, address _: LinkedReturnAddress) throws -> Self {
+        throw SystemMachineError.memberMismatch
+    }
+    public static var _hasReplies: Bool { false }
+    public static func _hasReply(_: Action) -> Bool { false }
+
     public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
         throw LinkedDoorError.cannotSend(String(describing: Self.self))
     }
@@ -179,6 +189,9 @@ public protocol SystemSpecification: Sendable {
     static func output(_ request: TransitionEffectObservation) throws -> Output
     static var members: [SystemMember<Self>] { get }
     /// Source information used only when explaining a counterexample.
+    static var _bindings: [SystemLinkReference] { get }
+    static var _requirements: [String] { get }
+    static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
@@ -211,6 +224,10 @@ public protocol SystemSpecification: Sendable {
 }
 
 extension SystemSpecification {
+    public static var _bindings: [SystemLinkReference] { [] }
+    public static var _requirements: [String] { [] }
+    public static var _links: [SystemLink] { [] }
+
     /// A model without own actions moves no checks.
     public static func movedChecks(of _: OwnAction) -> [MovedCheck] { [] }
 
@@ -241,25 +258,59 @@ extension SystemSpecification {
     /// passed-through requests, under their public names, as the step's outputs. A request no line carries is an
     /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
     /// passed-through effects of a wired member (`_EveryEffect`).
-    static func route(_ requests: [SystemBoxRequest], onto queues: [[TransitionEffectObservation]], wires: [SystemWire<Self>])
+    static func route(_ requests: [SystemBoxRequest], onto queues: [[TransitionEffectObservation]], wires: [SystemWire<Self>],
+                      previous: [SystemWire<Self>]) throws
         -> (queues: [[TransitionEffectObservation]], outputs: [TransitionEffectObservation]) {
         var queues = queues, outputs: [TransitionEffectObservation] = []
         let passthroughs = Self.passthroughs
         for made in requests {
             var request = made.request
+            var sender = made.box
+            if LinkedDoorSend.isDoorMessage(request) {
+                if let binding = _bindings.first(where: {
+                    $0.box == made.box && request.baseName == LinkedDoorSend.effectName($0.requirement)
+                }) {
+                    request = request.renamed(LinkedDoorSend.effectName(binding.target))
+                    let hop = LinkedReturnAddress.Hop(role: members[made.box].role,
+                                                      requirement: binding.requirement, copy: request.copyNumber)
+                    request.address?.hops.insert(hop, at: 0)
+                    request.copyNumber = nil
+                    sender = members.firstIndex { $0.role == "self" } ?? members.count
+                }
+                if _requirements.contains(where: { request.baseName == LinkedDoorSend.effectName($0) }) {
+                    outputs.append(request)
+                    continue
+                }
+            }
             let effect = request.baseName
             if let number = request.copyNumber, request.arguments.isEmpty, LinkedDoorSend.isDoorMessage(request),
-               let inbox = wires.first(where: { $0.carried == effect && $0.copyNumber == number }) {
+               let inbox = previous.first(where: { $0.carried == effect && $0.copyNumber == number }) {
+                for position in queues.indices {
+                    for slot in queues[position].indices {
+                        let address = queues[position][slot].address
+                        if let hop = address?.hops.first, SystemScheduling.retiresCaller(
+                            sameRole: hop.role == members[inbox.linkedMember].role, sameCopy: hop.copy == number) {
+                            queues[position][slot].address?.retired = true
+                        }
+                    }
+                }
                 for index in wires.indices where wires[index].linkedMember == inbox.linkedMember && wires[index].copyNumber == number {
                     queues[index].removeAll()
                 }
                 continue
             }
             let destination = SystemScheduling.requestRoute(
-                wireMatches: wires.map { $0.sender == made.box && $0.copyNumber == request.copyNumber && $0.carries(effect) },
+                wireMatches: wires.map { $0.sender == sender && $0.copyNumber == request.copyNumber && $0.carries(effect) },
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
             if destination > 0 {
                 let index = destination - 1
+                if let caller = request.address, !caller.retired {
+                    let collisions = queues.joined().compactMap(\.address).map { pending in
+                        !pending.retired && pending.process == caller.process && pending.family == caller.family
+                            && pending.hops.map(\.role) == caller.path && pending.hops.map(\.copy) == caller.hops.map(\.copy)
+                    }
+                    guard SystemScheduling.admitsCaller(collisions: collisions) else { throw SystemMachineError.memberMismatch }
+                }
                 let position = SystemScheduling.appendIndex(queued: queues[index].count)
                 request.copyNumber = nil
                 queues[index].insert(request, at: position - 1)
@@ -371,7 +422,9 @@ extension SystemSpecification {
     private static func settled(_ step: SystemBoxStep, from states: [SystemMemberState],
                                 _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>]) throws -> [SystemBoxStep] {
         var requests = step.requests
-        guard let index = requests.firstIndex(where: { request in handlers.contains { $0.sender == request.box } }),
+        guard let index = requests.firstIndex(where: { request in
+            !LinkedDoorSend.isDoorMessage(request.request) && handlers.contains { $0.sender == request.box }
+        }),
               let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return [step] }
         let request = requests.remove(at: index).request
         guard !handler.dropped.contains(String(request.baseName)) else {
@@ -452,6 +505,7 @@ public enum SystemRequestMarks {
 public enum SystemMachineError: Error, Equatable, Sendable {
     /// A member's state is not of the member's model. A system always stores each member's own machine.
     case memberMismatch
+    case unresolvedLink(String)
     /// An own action called an action inside a wired member that made a request. Only a member's own actions, called
     /// directly, request as the member.
     case requestInsideWiredMember
@@ -631,6 +685,21 @@ public struct SystemModels: Sendable {
         return try members[index].machine(as: Machine.self)._systemModel()
     }
 
+    /// The configured owner loads its own state and its members together, without rerunning its initializer.
+    @_documentation(visibility: internal)
+    public func _ownMachine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
+        guard let owner = members.first else { throw SystemMachineError.memberMismatch }
+        return try owner.machine(as: Machine.self)
+    }
+
+    /// Only the system loader can turn a linked door back into member storage.
+    @_documentation(visibility: internal)
+    public func stored<Member: SystemMemberModel & Sendable>(
+        _ index: Int, as machine: Member.Machine.Type, _ door: LinkedDoor<Member>
+    ) throws -> SystemMemberState {
+        try stored(index, as: machine, door.member)
+    }
+
     /// The box at `index`, whose machine is `Machine`, at the state that `model` holds.
     public func stored<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type, _ model: Machine.SystemModel) throws
         -> SystemMemberState {
@@ -654,13 +723,14 @@ extension SystemModels {
     /// The dictionary member at `index` at the state that `models` holds: each copy stored back into its machine, and a
     /// copy that was not there before into a machine of the model's first start.
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
-        _ index: Int, as type: Machine.Type, _ doors: LinkedCopies<Machine.SystemModel>
+        _ index: Int, as type: Machine.Type, _ doors: LinkedCopies<Machine.SystemModel>, bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
-        try storedCopies(index, as: type, doors.models)
+        try storedCopies(index, as: type, doors.models, bindings: bindings)
     }
 
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
-        _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel]
+        _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel],
+        bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self).map { ($0.number, $0.machine) })
@@ -672,7 +742,9 @@ extension SystemModels {
             } else if let fresh {
                 template = fresh
             } else {
-                guard let start = try Machine.initialMachines().first else { throw SystemMachineError.memberMismatch }
+                let names = Set(bindings.filter { $0.box == index }.map(\.requirement))
+                let starts = try SystemLinkReference.$supplied.withValue(names) { try Machine.initialMachines() }
+                guard let start = starts.first else { throw SystemMachineError.memberMismatch }
                 template = try start._systemStep().member
                 fresh = template
             }
@@ -820,6 +892,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         -> [(member: SystemMemberState, outputs: [TransitionEffectObservation])]
     /// Whether the member is a dictionary of copies of one model, keyed by `MemberID`.
     let isCopies: Bool
+    /// Starts of a new, addressed machine, before the owning dictionary stores it.
+    let copyStarts: (@Sendable () throws -> [SystemMemberState])?
     /// The dictionary members inside the box, at any depth, by name and the model of their copies: itself, for copies.
     let copyRoles: [(role: String, model: ObjectIdentifier)]
 
@@ -835,6 +909,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         isCopies = true
+        copyStarts = { try Machine.initialMachines().map { SystemMemberState($0) } }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
         isLinked = linked
         insideStepCount = Machine._systemInsideStepCount
@@ -868,9 +943,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         let template = try? Machine.initialMachines().first
         let fieldOrder = (try? template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) }) ?? []
         initial = { _ in
-            guard !(Machine.self is any ScheduledSystem.Type) else {
+            let boundClient = !SystemLinkReference.supplied.isEmpty
+                && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
+            guard !(Machine.self is any ScheduledSystem.Type) || boundClient else {
                 throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
             }
+            if !SystemLinkReference.supplied.isEmpty { _ = try Machine.initialMachines() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in
@@ -1042,6 +1120,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
         isCopies = false
+        copyStarts = nil
         copyRoles = Machine._systemCopyRoles
         linkedRunners = Machine._systemLinkedRunners
         answerSteps = Machine._systemAnswerSteps
@@ -1213,7 +1292,44 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     func receiverSteps(_ members: [SystemMemberState], configuration: SystemConfiguration, front: TransitionEffectObservation?) throws
         -> [SystemBoxStep] {
         guard let front else { return [] }
-        return try deliver(members, configuration, front)
+        if carried == nil, let address = front.address {
+            let role = Spec.members[sender].role
+            let matches = address.hops.first.map { hop in
+                Spec._bindings.contains { binding in
+                    Spec.members[binding.box].role == hop.role && binding.target == role && binding.requirement == hop.requirement
+                }
+            } ?? (address.service == role)
+            switch SystemScheduling.returnRoute(retired: address.retired, operationMatches: front.baseName == "_return_" + address.operation,
+                                                recipientMatches: matches) {
+            case .invalid: throw SystemMachineError.memberMismatch
+            case .retire: return [SystemBoxStep(members: [], requests: [])]
+            case .resume:
+                return [try SystemMachine<Spec>.returnStep(front, to: address, from: role, members: members, configuration: configuration)]
+            }
+        }
+        let results = try deliver(members, configuration, front)
+        guard let address = front.address else { return results }
+        return try results.map { result in
+            var requests = result.requests
+            guard let last = requests.popLast(), last.request.baseName == "_return_" + address.operation else {
+                throw SystemMachineError.memberMismatch
+            }
+            var answer = last.request
+            answer.address = address
+            requests.append(SystemBoxRequest(box: last.box, request: answer))
+            return SystemBoxStep(members: result.members, requests: requests)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public init(returningFrom sender: Int, capacity: Int, delivery: Spec.Action) {
+        self.sender = sender
+        carried = nil
+        dropped = []
+        linkedMember = sender
+        self.capacity = capacity
+        self.delivery = delivery
+        deliver = { _, _, _ in throw SystemMachineError.memberMismatch }
     }
 
     /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`

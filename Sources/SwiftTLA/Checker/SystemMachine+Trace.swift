@@ -25,10 +25,11 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
         public let receiver: String
         public let effect: String
         public let arguments: [TLAValue]
+        public internal(set) var address: LinkedReturnAddress?
 
         static func output(_ request: TransitionEffectObservation, from sender: String) throws -> Self {
-            try .init(sender: sender, receiver: "self", effect: request.baseName,
-                      arguments: request.arguments.map { try $0.formalValue })
+            try .init(sender: sender, receiver: request.address?.caller ?? "self", effect: request.baseName,
+                      arguments: request.arguments.map { try $0.formalValue }, address: request.address)
         }
 
         package var label: String {
@@ -46,7 +47,7 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
             func path(_ name: String) -> String { name == "self" ? role : role + "." + name }
             func nested(_ message: Message) -> Message {
                 .init(sender: path(message.sender), receiver: path(message.receiver),
-                      effect: message.effect, arguments: message.arguments)
+                      effect: message.effect, arguments: message.arguments, address: message.address)
             }
             return Self(moves: moves.map {
                 .init(kind: $0.kind == .parent ? .member : $0.kind, path: path($0.path),
@@ -85,8 +86,8 @@ extension SystemWire {
             // LinkedDoor puts the action name before its checked arguments.
             guard let action = request.arguments.first, action.label == "action",
                   case .string(let name) = try action.formalValue else { throw TransitionEffectError.invalidRequest }
-            return try .init(sender: "self", receiver: receiverRole(in: members), effect: name,
-                             arguments: request.arguments.dropFirst().map { try $0.formalValue })
+            return try .init(sender: request.address?.caller ?? "self", receiver: receiverRole(in: members), effect: name,
+                             arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address)
         }
         return try .output(request, from: senderRole(in: members))
     }
@@ -125,6 +126,10 @@ extension SystemMachine {
             var retained = old.flatMap { before?.queues[$0][...] } ?? []
             if action == wire.delivery { _ = retained.popFirst() }
             let waiting = after.queues[index]
+            // Retirement changes the address in place without sending a second request.
+            for index in retained.indices where index - retained.startIndex < waiting.count {
+                if waiting[index - retained.startIndex].address?.retired == true { retained[index].address?.retired = true }
+            }
             if !waiting.starts(with: retained) {
                 guard wire.copyNumber != nil else { throw SystemMachineError.memberMismatch }
                 retained = []

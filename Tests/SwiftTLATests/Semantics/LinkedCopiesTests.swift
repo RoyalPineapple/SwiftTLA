@@ -65,6 +65,7 @@ extension LinkedCopiesTests {
         try machine.step(.light(id: first))
         #expect(machine.snapshot.queues.map(\.count) == [1, 2])
         #expect(try machine._liveState.waiting)
+        #expect(try machine._liveState.$lamps[second]?.member.lit == true)
         #expect(try machine.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 0) == [.NoUnacceptedMessage])
         try machine.step(.replace(id: second))
         #expect(machine.snapshot.queues.map(\.count) == [1, 0])

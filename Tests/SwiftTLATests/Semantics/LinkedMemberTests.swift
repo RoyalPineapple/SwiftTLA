@@ -25,7 +25,7 @@ struct LinkedMemberTests {
         // One step: the press, with the bell's output taken by the doorbell inside it. The ring waits at the door.
         #expect(committed == 1)
         #expect(peer.snapshot.queues.map(\.count) == [0, 1])
-        #expect(look(try peer._liveState.$chime.heard) == 0)
+        #expect(try peer._liveState.$chime.member.heard == 0)
 
         var child = try OwnedDoorbell.Machine.makeMachine()
         let outputs = try child.send(.press)
@@ -40,7 +40,7 @@ struct LinkedMemberTests {
     func valueSendDrains() throws {
         var machine = try LinkedDoorbell.Machine.makeMachine()
         #expect(try machine.send(.press) == [.chimed(count: 1)])
-        #expect(look(try machine._liveState.$chime.heard) == 1)
+        #expect(try machine._liveState.confirmed == 1)
     }
 
     @Test("The check takes a second press while the first ring is still in flight")
@@ -89,7 +89,7 @@ struct LinkedMemberTests {
         try await actor.send(.press)
         try await actor.settle()
         #expect(heard.withLock { $0 } == [1, 2])
-        #expect(look(try await actor.model.$chime.heard) == 2)
+        #expect(try await actor.model.confirmed == 2)
         #expect(try await actor.model.bell.rings == 2)
     }
 
@@ -112,7 +112,7 @@ struct LinkedMemberTests {
         try await actor.settle()
         #expect(taken == 2)
         #expect(heard.withLock { $0 } == [1, 2])
-        #expect(look(try await actor.model.$chime.heard) == 2)
+        #expect(try await actor.model.confirmed == 2)
     }
 
     private static func door(_ own: String) -> String {
@@ -141,7 +141,7 @@ struct LinkedMemberTests {
                 case .ring: try $chime.send(.hear)
                 }
             }
-            @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings + 10 }
+            @Invariant var withinLimit: Bool { bell.rings <= pokes + 10 }
         \(own)
         }
         """
@@ -156,7 +156,7 @@ struct LinkedMemberTests {
         }
     }
 
-    @Test("The model's own code reaches a child directly; a claim reads a peer", arguments: [
+    @Test("The model's own code reaches an owned child directly", arguments: [
         "@Action mutating func poke() throws { pokes += 1; try bell.press() }",
         "@Action mutating func poke() throws { try #when(bell.rings < 2); pokes += 1 }",
     ])
@@ -176,6 +176,16 @@ struct LinkedMemberTests {
     func ownCodeCannotTouchPeers(own: String) {
         let message = diagnostic(own)
         #expect(message?.contains("'chime' is @Linked") == true, "\(message ?? "compiled")")
+    }
+
+    @Test("Claims and helpers cannot read through a linked door", arguments: [
+        "@Invariant var leak: Bool { look($chime.heard) > 0 }",
+        "@Invariant var leak: Bool { $chime.heard > 0 }",
+        "func leak() -> Int { _chime.heard }",
+        "var leak: Int { self.$chime.heard }",
+    ])
+    func privateReads(_ source: String) {
+        #expect(diagnostic(source)?.contains("@Linked") == true)
     }
 
     @Test("A member is @Owned or @Linked, not both")

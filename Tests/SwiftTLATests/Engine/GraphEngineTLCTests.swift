@@ -80,6 +80,15 @@ struct GraphEngineTLCTests {
         try compareEngineWithTLC(scenario, declaration: "SystemScheduling", id: "engine-system-scheduling-fifo")
     }
 
+    @Test("TLC distinguishes a refused continuation from a matching first interaction", .enabled(if: pinnedTLCIsInstalled))
+    func linkedPartition() throws {
+        typealias Model = SwiftTLAEngineModels.LinkedPartition
+        let scenario = CheckRequest<Model.Machine>("delayedRefusal", configuration: .init(
+            observations: [0, 0, 0, 0, 0], offsets: [0, 1, 2, 3, 3, 4], labels: [0, 0, 0, 0], targets: [2, 3, 3, 2]),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "LinkedPartition", id: "engine-linked-partition")
+    }
+
     @Test("TLC agrees on the first minimum witness across shorter, equal and later candidates", .enabled(if: pinnedTLCIsInstalled))
     func witnessSelection() throws {
         typealias Model = SwiftTLAEngineModels.WitnessSelection

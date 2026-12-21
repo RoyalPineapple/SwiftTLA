@@ -3427,9 +3427,224 @@
           "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift"
         ],
         "remaining": "Retain fixtures as regression evidence while publishing a narrower language inventory. Explicitly decide each former public legacy call before counting it."
+      },
+      {
+        "id": "L08",
+        "family": "Linkage",
+        "placement": "@Owned complete member specification and synchronous composition",
+        "entryDisposition": "supported",
+        "entryRule": "A declared owned instance contributes its full specification, including state, inputs, checked processes and child claims, to the enclosing check. Calls and inline output handlers retain their existing atomic boundary and refusal rolls back the whole attempted turn.",
+        "sources": [
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#read",
+          "Sources/GateCore/MemberReader.swift#carry"
+        ],
+        "relatedConstructs": [
+          "I5ae"
+        ],
+        "testLeads": [
+          "Tests/TestingTests/LinkedOwnershipTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift"
+        ],
+        "currentNote": "Motivation: Store incorporates Checkout and Warehouse in one check. Example: @Owned private(set) var checkout = Checkout(inventory: \\Self.$inventory). Boundary: an owned constructor is an actual separate member; it cannot alias a linked role. IndependentInventoryStore compares two distinct service constructors.",
+        "remaining": "UNQUALIFIED on the integrated revision. Exercise both authored outputs and refusal mid-turn, check all child claims and compare the generated machine's committed transitions with configured TLC."
+      },
+      {
+        "id": "L09",
+        "family": "Linkage",
+        "placement": "@Linked constructors, required links, forwarding and configuration",
+        "entryDisposition": "supported",
+        "entryRule": "A constructor in the declaration or authored initializer creates an instance. A typed declaration without a constructor requires a compatible immutable projected key-path binding at each use. Follow forwarded requirements to the actual constructor; no new state, queue, handler or forwarding turn is introduced. Settings remain ordinary typed configuration.",
+        "sources": [
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#member",
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#initializedMembers",
+          "Sources/ModelExpansion/ModelInitializers.swift#modelInitializers",
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#SystemLinkReference"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/TestingTests/InjectedLinksTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/DirectedCallExportTests.swift"
+        ],
+        "currentNote": "Motivation: two Store clients share one stock position; a ChimeShop forwards its dependency without a forwarding delivery. Example: @Linked var inventory: Inventory, with Checkout(inventory: \\Self.$inventory) at its owner. MeterOwner initializes a configured service alongside owner state. InjectedLinksFixtures.swift retains ordinary SwiftUI @Binding beside the real @Linked macro.",
+        "remaining": "UNQUALIFIED. Compile the actual client, exercise constructor and forwarding routes in public dispatch and ordinary #check, and compare configured TLA+ graph labels and queues. Exercise unbound roots, cycles, wrong root or model type, and reconstruction of configuration and bindings from snapshots."
+      },
+      {
+        "id": "L10",
+        "family": "Linkage",
+        "placement": "Invalid required-link declarations and binding expressions",
+        "entryDisposition": "rejected",
+        "entryRule": "A missing, ambiguous, cyclic or mismatched binding cannot start a checked machine. Reject a capacity on a required link, a second construction, a non-linked target, or a key path whose declaring root is not the enclosing model.",
+        "sources": [
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#member",
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#keyPathMember"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/InjectedLinksTests.swift"
+        ],
+        "currentNote": "Motivation: an unbound Checkout must not silently acquire a private Inventory. Boundary: Checkout() and Checkout(inventory: \\Other.$inventory) are rejected when the requirement has no constructor. @Linked(capacity: 2) var inventory: Inventory is a rejected requirement; set capacity at the actual owner.",
+        "remaining": "UNQUALIFIED. Compare attached-macro and gate diagnostics at the declaration and offending expression, including double construction, cycle, mismatched type and computed paths. No formal graph exists for a rejected composition."
+      },
+      {
+        "id": "L11",
+        "family": "Linkage",
+        "placement": "Strict message-only linked I/O, including claims",
+        "entryDisposition": "supported",
+        "entryRule": "The declaring parent sends a typed Void action through the projected door and observes an ordinary output only in its declared handler. A checked process can instead await a typed result. Claims can use delivered values in local state; whole private state remains checked within the linked member itself.",
+        "sources": [
+          "Sources/Macros/Macros.swift#Linked",
+          "Sources/GateCore/MemberReader.swift#send",
+          "Sources/SwiftTLA/Checker/LinkedDoor.swift#send"
+        ],
+        "relatedConstructs": [
+          "I5ae"
+        ],
+        "testLeads": [
+          "Tests/GateTests/LinkedMemberExportTests.swift",
+          "Tests/TestingTests/InjectedLinksTests.swift",
+          "Tests/TestingTests/LinkedOwnershipTests.swift"
+        ],
+        "currentNote": "Motivation: a doorbell observes count via CountReply rather than reading a chime's state. Example: try $service.send(.ring), paired at the declaring owner with @Outputs(of: \\Self.$chime). Check a member-local count invariant within its own declaration.",
+        "remaining": "UNQUALIFIED. Test generated public sends and receives, including false guards, delivery delays and refusal, in configured concrete reference and native graphs."
+      },
+      {
+        "id": "L12",
+        "family": "Linkage",
+        "placement": "Reading the private state of a linked member",
+        "entryDisposition": "rejected",
+        "entryRule": "A linked member is accessed through checked typed I/O. Direct field reads, look(...) of a projected private field, and reads from claims or initializers cannot synthesize observations that bypass a delivery.",
+        "sources": [
+          "Sources/Macros/Macros.swift#Linked",
+          "Sources/GateCore/ModelReader.swift#readClaim"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/GateTests/LinkedMemberExportTests.swift"
+        ],
+        "currentNote": "Motivation: a confirmation cannot precede receipt of the actual chime message. Boundary: look($chime.heard), self.$chime.heard, and ($chime).heard are rejected. Express observable claims with confirmation recorded by the real handler.",
+        "remaining": "UNQUALIFIED. Gate mutation test leads cover several claim spellings. Check attached macro and initializer diagnostics and migrate remaining observations; no formal graph is produced for these rejected expressions."
+      },
+      {
+        "id": "L13",
+        "family": "Linkage",
+        "placement": "Typed directed return from @Action through a checked process suspension",
+        "entryDisposition": "supported",
+        "entryRule": "An accepted synchronous result action evaluates its typed result at the actual return point. Awaiting it in a process sends the argument values and real caller address, suspends the caller, serves the request, and delivers the result to that caller's checked waiting slot. Resume on a separate scheduled turn. The result is not broadcast or handled as an ordinary output.",
+        "sources": [
+          "Sources/CheckedModel/ProcessPlan.swift#Call",
+          "Sources/GateCore/LinkedDelivery.swift#request",
+          "Sources/GateCore/LinkedDelivery.swift#dispatch",
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#returning"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/DirectedCallExportTests.swift"
+        ],
+        "currentNote": "Motivation: last-unit Inventory must answer the actual Checkout or Warehouse requester. Example: reserved = try await inventory.reserve(); answered = true in an instance process and let accepted = try await inventory.reserve(); try await finish(accepted: accepted) in a static process. Both clients can win but both cannot win the same unit. MeterOwner exercises Int arguments and result, retained sample and repeated calls. Boundary: false is a successfully delivered result; a guard refusal or blocked queue delivers no synthesized false.",
+        "remaining": "UNQUALIFIED. Compare complete generated concrete, reduced and configured TLC graphs with caller identities present, including two identical requests, both winner orders, repeated awaits, reversed responses, false, refused and trapped actions, queue admission, caller removal and ID reuse."
+      },
+      {
+        "id": "L14",
+        "family": "Linkage",
+        "placement": "Invalid directed-return invocations",
+        "entryDisposition": "rejected",
+        "entryRule": "Reject an unawaited linked value call, a one-way send to a result action, incorrect arguments, wrong result types, missing returns, and suspension inside an atomic action or step. A standalone public door send has no process return recipient.",
+        "sources": [
+          "Sources/CheckedModel/Model.swift#Action",
+          "Sources/GateCore/LinkedDelivery.swift#request",
+          "Sources/SwiftTLA/Checker/LinkedDoor.swift#send"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift"
+        ],
+        "currentNote": "Motivation: a false or unused reservation result must not accidentally complete a different process. Boundary: reserved = try inventory.reserve() and try $inventory.send(.reserve) are rejected; the direct LinkedDoor send also requires a caller for a result action.",
+        "remaining": "UNQUALIFIED. Verify source diagnostics at the call or return with actual attached macro clients, wrong result type, incomplete alternatives, awaiting a Void operation and unsupported async calls in atomic actions. Verify the public door error separately."
+      },
+      {
+        "id": "L15",
+        "family": "Linkage",
+        "placement": "An action emits ordinary outputs and a directed return",
+        "entryDisposition": "supported",
+        "entryRule": "After an accepted invocation, ordinary events enter the service's actual outbox in authored order and the directed return follows. Deliver each separately, ordinary outputs to the declaring parent handler and the result to the original waiting slot. Queue capacity applies to the whole accepted batch; rejected admission commits no action writes or effects.",
+        "sources": [
+          "Sources/GateCore/LinkedDelivery.swift#ordinary",
+          "Sources/GateCore/LinkedDelivery.swift#reply",
+          "Sources/GateCore/LinkedDelivery.swift#enqueue",
+          "Sources/GateCore/LinkedDelivery.swift#authoredOutput"
+        ],
+        "relatedConstructs": [
+          "I5ae"
+        ],
+        "testLeads": [
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/LinkedMemberExportTests.swift"
+        ],
+        "currentNote": "Motivation: the configured Meter service publishes a measurement to its owner while returning the value to its client. Example: outputs.measured(value: result); return result. A repeated request expects both values, two owner events, and the final total. Boundary: an ordinary event is never a directed result or a substitute for one.",
+        "remaining": "UNQUALIFIED. Run typed event plus result through actual client and actor, compare ordered complete edge labels with configured formal execution, and exercise an outbox full on entry, an intrinsically overfull batch, and spontaneous ordinary outputs."
+      },
+      {
+        "id": "L16",
+        "family": "Linkage",
+        "placement": "Default finite linked reduction, concrete witness replay and declared ownership",
+        "entryDisposition": "conditional",
+        "entryRule": "Whole checked composition discovers actual owners, producers and consumers before local exploration. An eligible finite validated strong relation may reduce its private state while preserving all labeled requests, replies and internal transitions. Shared instances retain one position, one pair of queues and actual caller addresses; unsupported checks use the concrete graph within the same resource budget.",
+        "sources": [
+          "Sources/SwiftTLA/Checker/LinkedDiscovery.swift#LinkedSearch",
+          "Sources/SwiftTLA/Checker/LinkedRelation.swift#defect",
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#validateRoutes"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/TestingTests/LinkedOwnershipTests.swift",
+          "Tests/TestingTests/LinkedOwnershipEvidenceTests.swift",
+          "Tests/TestingTests/LinkedReductionTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift"
+        ],
+        "currentNote": "Motivation: hide unused service detail without losing transport behavior. Examples: ThreeLevels contracts nested chime and relay roles; SharedStock has two producers with one stock position and SeparateStock declares distinct positions. Boundary: stale descendant, omitted producer, cloned stock, redirected reply, excess capacity or tampered directed recipient invalidates the affected evidence.",
+        "remaining": "UNQUALIFIED. Record independently matched full labeled starts and transitions, per-level/root costs, concrete fallback, both caller orders, concrete public replay, and configured formal parity on the integrated revision. The test sources are leads, not executed observations."
       }
     ],
     "entryMacros": [
+      {
+        "file": "Sources/Macros/Macros.swift",
+        "line": 135,
+        "signature": "public macro Owned() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"OwnedMacro\")",
+        "cases": [
+          "L08",
+          "L09",
+          "L10"
+        ]
+      },
+      {
+        "file": "Sources/Macros/Macros.swift",
+        "line": 149,
+        "signature": "public macro Linked(capacity: Int = 1) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"LinkedMacro\")",
+        "cases": [
+          "L09",
+          "L10",
+          "L11",
+          "L12",
+          "L13",
+          "L14",
+          "L15",
+          "L16"
+        ]
+      },
+      {
+        "file": "Sources/Macros/Macros.swift",
+        "line": 158,
+        "signature": "public macro Outputs<Root, Member>(of member: KeyPath<Root, Member>) = #externalMacro(module: \"SwiftTLAModelPlugin\",",
+        "cases": [
+          "L08",
+          "L11",
+          "L15"
+        ]
+      },
       {
         "file": "Sources/Declarations/Declarations.swift",
         "line": 7,

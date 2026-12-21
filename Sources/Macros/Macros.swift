@@ -137,15 +137,15 @@ public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Owne
 /// Marks a stored property of a model as a member that runs on its own, reached only through its front door:
 /// `@Linked var chime = Chime()`. The property's getter is locked, so the model's own code cannot call the member or
 /// read it. `$chime.send(.hear)` sends it an action: it waits on the member's wire, and the member takes it later.
-/// The model takes the member's outputs in an `@Outputs(of: \Self.chime)` method, also later. A claim reads the member
-/// with `look($chime.heard)`. The check takes every input at every state, so it covers every order of these steps;
+/// Handle replies in `@Outputs(of: \Self.$chime)`. Claims can use the replies received so far.
+/// Check private state in the member itself. The checker explores every delivery order and
 /// delivery is weakly fair, kept by the actor's round-robin scheduler.
 ///
 /// The member has two queues, each holding one message: its inbox (what `$chime.send` sends) and its outbox (its
 /// outputs on their way to the `@Outputs` method). A step that would overfill one is held back until there is room.
 /// `@Linked(capacity: 2) var chime = Chime()` lets each hold two.
 @attached(accessor, names: named(init), named(get))
-@attached(peer, names: prefixed(_), prefixed(_swiftTLASender_), prefixed(`$`))
+@attached(peer, names: prefixed(_), prefixed(`$`))
 public macro Linked(capacity: Int = 1) = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
 
 /// Marks the method that takes every output of a member: `@Outputs(of: \Self.bell) mutating func bellSaid(_ output:

@@ -558,6 +558,29 @@ public enum MachineValidator {
         }
     }
 
+    /// Keep concrete states in the frontier. A verified strong equivalence changes only
+    /// the visited key, with the same arrival checks as an ordinary exhaustive run.
+    static func linkedSearch<Machine: StateMachine>(
+        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int
+    ) -> ReachabilityGraph<Machine>.Search {
+        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+            var admitted = 0
+            do {
+                return try runWithIdentity(initialMachines: initial, initialFailure: nil, maximumStates: maximumStates,
+                    checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+                    fairness: fairness, identity: { machine, _ in
+                        guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
+                        return try plan.key(snapshot)
+                    }, usesView: false, emit: { event, _, _ in
+                        if case .state = event { admitted += 1 }
+                        try emit(event)
+                    })
+            } catch is LinkedPlanError {
+                throw LinkedProjectionFailure(admitted: admitted)
+            }
+        }
+    }
+
     private static func runWithIdentity<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialMachines: [Machine],
         initialFailure: NativeMachineEvaluationError? = nil,

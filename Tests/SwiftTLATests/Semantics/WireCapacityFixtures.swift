@@ -43,7 +43,7 @@ struct WireCapacityOne {
         }
     }
 
-    @Invariant var noThreeWaiting: Bool { look($sender.pushes) < 3 || receiver.deliveries > 0 }
+    @Invariant var noThreeWaiting: Bool { pendingDeliveries.filter { $0 == .senderOutput }.count < 3 || receiver.deliveries > 0 }
 }
 
 @TLAModel
@@ -62,7 +62,7 @@ struct WireCapacityTwo {
         }
     }
 
-    @Invariant var noThreeWaiting: Bool { look($sender.pushes) < 3 || receiver.deliveries > 0 }
+    @Invariant var noThreeWaiting: Bool { pendingDeliveries.filter { $0 == .senderOutput }.count < 3 || receiver.deliveries > 0 }
 }
 
 @TLAModel
@@ -81,5 +81,5 @@ struct WireCapacityThree {
         }
     }
 
-    @Invariant var noThreeWaiting: Bool { look($sender.pushes) < 3 || receiver.deliveries > 0 }
+    @Invariant var noThreeWaiting: Bool { pendingDeliveries.filter { $0 == .senderOutput }.count < 3 || receiver.deliveries > 0 }
 }

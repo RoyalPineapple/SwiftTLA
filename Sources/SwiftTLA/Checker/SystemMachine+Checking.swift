@@ -42,7 +42,17 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
     private static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
-        let starts = try Spec.members.map { try $0.initial(configuration) }
+        let required = Set(Spec._requirements)
+        guard required == SystemLinkReference.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        let targets = required.union(Spec._links.map(\.role))
+        let starts = try Spec.members.enumerated().map { index, member in
+            let bindings = Spec._bindings.filter { $0.box == index }
+            let names = Set(bindings.map(\.requirement))
+            guard bindings.count == names.count, bindings.allSatisfy({ targets.contains($0.target) }) else {
+                throw SystemMachineError.unresolvedLink(member.role)
+            }
+            return try SystemLinkReference.$supplied.withValue(names) { try member.initial(configuration) }
+        }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.filter { $0.bind == nil }.count)
         var carried = SystemConfiguration(value: configuration)
@@ -76,6 +86,7 @@ extension SystemMachine {
     private struct Transition: Hashable {
         let action: Action
         let snapshot: SystemSnapshot
+        let outputs: [TransitionEffectObservation]
     }
 
     /// Visits each distinct transition once, of every action or of the selected ones. False from `visit` stops.
@@ -84,7 +95,7 @@ extension SystemMachine {
                             _ visit: (Step) throws -> Bool) throws -> Bool {
         var seen: Set<Transition> = [], found = false
         for step in try steps(checking: &context) where selected(step.action) {
-            guard seen.insert(Transition(action: step.action, snapshot: step.machine.snapshot)).inserted else { continue }
+            guard seen.insert(Transition(action: step.action, snapshot: step.machine.snapshot, outputs: step.outputs)).inserted else { continue }
             found = true
             if try !visit(step) { return true }
         }
@@ -463,7 +474,7 @@ extension SystemMachine: SystemMemberMachine {
                 var members = snapshot.members
                 for box in settled.members { members[box.box] = box.member }
                 let wires = Self.wires(for: members)
-                let routed = Spec.route(settled.requests, onto: aligned(snapshot.queues, to: wires), wires: wires)
+                let routed = try Spec.route(settled.requests, onto: aligned(snapshot.queues, to: wires), wires: wires, previous: self.wires)
                 guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: wires.map(\.capacity)) else { continue }
                 results.append((Self(members: members, queues: routed.queues, configuration: snapshot.configuration),
                     routed.outputs))

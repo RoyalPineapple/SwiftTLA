@@ -213,7 +213,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             for box in settled.members { members[box.box] = box.member }
             let wires = Self.wires(for: members)
             let queues = aligned(queues, to: wires)
-            let routed = Spec.route(settled.requests, onto: queues, wires: wires)
+            let routed = try Spec.route(settled.requests, onto: queues, wires: wires, previous: self.wires)
             guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
                                           capacities: wires.map(\.capacity)) else {
                 context._recordQueueCapacityRejection()

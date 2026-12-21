@@ -15,6 +15,14 @@ extension SwiftEmitter {
         }
     }
 
+    private var hasReplies: Bool {
+        model.surface.authoredStruct?.actions.values.contains(where: { $0.resultType != nil }) == true
+    }
+
+    private func returnsValue(_ name: String) -> Bool {
+        model.surface.authoredStruct?.actions[name]?.resultType != nil
+    }
+
     private var checksArrivalEvaluation: Bool {
         !program.behavior.actions.isEmpty && (program.behavior.constraint != nil
             || program.behavior.actionConstraint != nil || !program.behavior.invariants.isEmpty)
@@ -300,6 +308,20 @@ extension SwiftEmitter {
         for api in model.api.actions where !turns.contains(api.compiledAction) {
             let name = api.swiftIdentifier
             let bindings = api.bindings.filter(\.isPublic)
+            if let method = authoredMethod(of: api.compiledAction), returnsValue(method.name) {
+                let parameters = try bindings.enumerated().map { position, binding in
+                    let type = try swiftType(program.bindingTypes[binding.binder]!)
+                    let label = method.labels[position].map { "`\($0)`" } ?? "_"
+                    return "\(label) _a\(position): \(type)"
+                }
+                let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
+                let payload = arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")"
+                calls.append("""
+                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Action {
+                    .\(name)\(payload)
+                }
+                """)
+            }
             guard !bindings.isEmpty else {
                 entries.append("public var \(name): SwiftTLA.SystemAction<Action> { .init(Action.\(name)) }")
                 continue
@@ -1358,7 +1380,7 @@ extension SwiftEmitter {
             let visit = "_visitSuccessors\(action.id.ordinal)(from: state\(extra)\(configurationArguments), model: _loaded, checking: &context)"
             let step = """
                 var enabled = false
-                let failures = try \(visit) { _ in enabled = true }
+                let failures = try \(visit) { \(authoredMethod(of: action.id).map { returnsValue($0.name) } == true ? "_, _" : "_") in enabled = true }
                 if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
                 if enabled { return true }
                 """
@@ -1658,6 +1680,11 @@ extension SwiftEmitter {
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
+        let reply = returnsValue(name)
+        if reply {
+            entry = "var _reply: SwiftTLA.TransitionEffectObservation?"
+            call = "_reply = try SwiftTLA._linkedResult($0.`\(name)`(\(arguments)), operation: \(String(reflecting: action.renderedName)))"
+        }
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = model.surface.authoredStruct?.process {
             let slot = "state." + variable(counter.id)
@@ -1699,6 +1726,9 @@ extension SwiftEmitter {
             return ", \(variable(field.id)): \(value)"
         }.joined()
         let successor = "Snapshot(state: State(\(fields))\(hidden))"
+        let key = reply ? "SwiftTLA._LinkedCandidate(snapshot: candidate, reply: _reply)" : "candidate"
+        let keyType = reply ? "SwiftTLA._LinkedCandidate<Snapshot>" : "Snapshot"
+        let visited = reply ? "candidate, _reply" : "candidate"
         let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
         // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
         let asks = program.behavior.enabledActionDependencies[action.id]?.isEmpty == false
@@ -1707,16 +1737,16 @@ extension SwiftEmitter {
         return """
         \(entry)
         let _model = try _loaded.get()
-        var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+        var emitted = SwiftTLA._nativeCandidateSet(\(keyType).self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
         \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
             \(destination)
             let candidate = \(successor)
-            let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+            let retained = SwiftTLA._nativeInsertCandidate(&emitted, \(key))
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-            if retained { try visit(candidate) }
+            if retained { try visit(\(visited)) }
         }\(effects == nil ? "" : ")")
         \(opening.map { _ in "}" }.joined(separator: "\n"))
         return []
@@ -1731,11 +1761,12 @@ extension SwiftEmitter {
             throw unsupported("action '\(action.renderedName)' without an authored method")
         }
         // The author's step reads the struct its caller loaded once for the state.
+        let reply = authoredMethod(of: action.id).map { returnsValue($0.name) } == true ? ", SwiftTLA.TransitionEffectObservation?" : ""
         let start = "from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), model _loaded: \(loadedModelType)"
         return DeclSyntax(stringLiteral: """
         private static func _visitSuccessors\(action.id.ordinal)(\(start),
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot\(reply)) throws -> Void) throws -> [NativeMachineEvaluationError] {
             \(body)
         }
         """)
@@ -1764,6 +1795,8 @@ extension SwiftEmitter {
         expressionFragments = fragments
         defer { expressionFragments = nil }
         var visitorCases: [String] = []
+        var replyCases: [String] = []
+        var resultTypes: [String] = []
         var formalCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
@@ -1812,10 +1845,20 @@ extension SwiftEmitter {
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
             let visitorArguments = invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", ")
             let visitorStart = "_execution\(visitorArguments)\(configurationArguments), model: _loaded"
+            let returns = authoredMethod(of: action.id).map { returnsValue($0.name) } == true
+            let visit = hasReplies && !returns ? "{ try visit($0, nil) }" : "visit"
+            if let method = authoredMethod(of: action.id)?.name, let type = model.surface.authoredStruct?.actions[method]?.resultType {
+                resultTypes.append("public typealias _LinkedResult_\(method) = \(type)")
+                if let present = model.surface.authoredStruct?.actions[method]?.presentType {
+                    resultTypes.append("public typealias _LinkedPresent_\(method) = \(present)")
+                }
+                resultTypes.append("public static var _LinkedOperation_\(method): String { \(String(reflecting: formalName)) }")
+                replyCases.append("if case .\(api.swiftIdentifier) = action { return true }")
+            }
             visitorCases.append("""
             case \(label):
                 \(visitorValidations.joined(separator: "\n"))
-                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context, visit)
+                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context, \(visit))
             """)
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
@@ -1839,6 +1882,30 @@ extension SwiftEmitter {
             try Self._formalCall(for: action)
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        """ : ""
+        let bridge = hasReplies ? """
+            try _visitOutcomes(for: action, \(walkedModel)checking: &context) { snapshot, _ in try visit(snapshot) }
+        }
+        \(resultTypes.joined(separator: "\n"))
+        public static var _hasReplies: Bool { true }
+        public static func _hasReply(_ action: Action) -> Bool {
+            \(replyCases.joined(separator: "\n"))
+            return false
+        }
+        public func _systemSteps(for action: Action) throws
+            -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            var results: [(Self, [SwiftTLA.TransitionEffectObservation])] = []
+            var context: CheckingContext<CheckingRegisters>? = CheckingContext(registers: try initialCheckingRegisters())
+            let failures = try _visitOutcomes(for: action, \(freshModel)checking: &context) { snapshot, reply in
+                let step = try Self(execution: snapshot\(configurationArguments))._systemStep()
+                results.append((step.member, step.requests + (reply.map { [$0] } ?? [])))
+            }
+            if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
+            return results
+        }
+        private func _visitOutcomes(for action: Action, \(routedModel)checking context: inout CheckingContext<CheckingRegisters>?,
+                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws
+            -> [NativeMachineEvaluationError] {
         """ : ""
         let declarations = try fragments.declarations("""
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1879,7 +1946,7 @@ extension SwiftEmitter {
         \(loadedModelFunction)
         private func _visitSuccessors(for action: Action, \(routedModel)checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            switch action {
+            \(bridge.isEmpty ? "" : bridge + "\n            ")switch action {
                 \(visitorCases.joined(separator: "\n"))
             }
         }

@@ -61,7 +61,7 @@ extension ModelExpansion {
 
     static func serviceInterfaces(_ system: WiredSystemSyntax.System, in host: StructDeclSyntax) -> [DeclSyntax] {
         let services = Set(Gate.linkedAwaits(in: host.memberBlock).compactMap { $0.receiver?.sourceIdentifierName })
-        return system.members.compactMap { member in
+        return (system.members + system.requirements).compactMap { member in
             guard member.isLinked, services.contains(member.handle) else { return nil }
             return "private typealias _SwiftTLAService_\(raw: member.handle) = \(raw: member.typeName)._LinkedOperations"
         }

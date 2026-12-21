@@ -25,9 +25,16 @@ struct LinkedMemberExportTests {
         return try #require(result.models.first { $0.name.swift == name })
     }
 
+    @Test(arguments: ["$chime.heard", "self.$chime.heard", "look($chime.heard)", "($chime).heard"])
+    func privateReads(_ read: String) throws {
+        let result = try Self.read(replacing: "confirmed == deliveries", with: "\(read) == deliveries")
+        #expect(!result.diagnostics.isEmpty)
+        #expect(!result.models.contains { $0.name.swift == "LinkedDoorbell" })
+    }
+
     @Test func queuesAreVariables() throws {
         let tla = try Self.model("LinkedDoorbell").exported().tla
-        #expect(tla.contains("VARIABLES bell, chime, chime_inbox, chime_outbox\n"))
+        #expect(tla.contains("VARIABLES bell, chime, chime_inbox, chime_outbox, confirmed, deliveries\n"))
         #expect(tla.contains("Spec == Init /\\ [][Next]_vars /\\ WF_vars(chime_receive) /\\ WF_vars(chimeSaid)"))
         #expect(tla.contains("NoQueueOverfill == Len(chime_inbox) <= 1 /\\ Len(chime_outbox) <= 1"))
         #expect(try Self.model("RoomyLinkedDoorbell").exported().tla.contains("Len(chime_inbox) <= 2 /\\ Len(chime_outbox) <= 2"))
@@ -68,7 +75,7 @@ struct LinkedMemberExportTests {
 extension CheckedOutputTLCTests {
     @Test func linkedMessagesWaitInFlight() throws {
         func state(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
-            "bell=[rings|->\(rings)],chime=[heard|->\(heard)],chime_inbox=\(door),chime_outbox=\(answer)"
+            "bell=[rings|->\(rings)],chime=[accepted|->\(heard),heard|->\(heard)],chime_inbox=\(door),chime_outbox=\(answer),confirmed=\(heard - (answer == "<<>>" ? 0 : 1)),deliveries=\(heard - (answer == "<<>>" ? 0 : 1))"
         }
         let doorbell = try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8)
         #expect(doorbell == Self.doorbell(state, prefix: ""))
@@ -78,7 +85,7 @@ extension CheckedOutputTLCTests {
         #expect(try roomy == composed("RoomyLinkedDoorbell", roomy))
         // Held by a house, the doorbell's steps that move the chime's messages are the house's.
         func held(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
-            "door=[bell|->[rings|->\(rings)],chime|->[heard|->\(heard)],chime_inbox|->\(door),chime_outbox|->\(answer)]"
+            "door=[bell|->[rings|->\(rings)],chime|->[accepted|->\(heard),heard|->\(heard)],chime_inbox|->\(door),chime_outbox|->\(answer),confirmed|->\(heard - (answer == "<<>>" ? 0 : 1)),deliveries|->\(heard - (answer == "<<>>" ? 0 : 1))]"
         }
         #expect(try graph(LinkedMemberExportTests.model("LinkedDoorbellHouse"), count: 8) == Self.doorbell(held, prefix: "door_"))
         print("Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two, eight held")
