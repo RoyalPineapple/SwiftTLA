@@ -121,7 +121,7 @@ struct StoreNativeGraphTests {
                 var replay = source
                 try replay.step(step.action)
                 try #require(replay.snapshot == step.machine.snapshot)
-                let turn = try #require(replay._recordedTurn(step.action, from: source.snapshot, to: replay.snapshot))
+                let turn = try #require(try replay._recordedTurn(step.action, from: source.snapshot, to: replay.snapshot))
                 var target = phase
                 let event = try target.label(turn.events, from: before, to: observe(replay._systemModel()))
                 let line = "\(phase.state) -\(event)-> \(target.state)"
