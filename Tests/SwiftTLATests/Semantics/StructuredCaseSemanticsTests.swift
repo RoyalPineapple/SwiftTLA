@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLAExport
 import Testing
 import UpstreamParity
 @testable import SwiftTLACompiler
@@ -164,9 +165,19 @@ struct StructuredCaseSemanticsTests {
     @Test("Pinned TLC accepts first-match CASE and rejects the same-typed value swap",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredTLCRetainsCaseOrder(swapped: Bool) throws {
-        let compiled = try program(swapped: swapped)
-        let rendered = try compiled.render(validation: nil)
-        let bundle = try rendered.tlaBundle(checking: ["AuthoredOutcome"], checkDeadlock: false)
+        let name = swapped ? "OrderedCaseSwapped" : "OrderedCaseOriginal"
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct \(name) {
+                private(set) var result = 0
+                @Action mutating func choose() throws {
+                    try #when(result == 0)
+                    result = result == 0 ? \(swapped ? 19 : 7) : result == 0 ? \(swapped ? 7 : 19) : 1 / result
+                }
+                @Invariant var AuthoredOutcome: Bool { result == 0 || result == 7 }
+            }
+            """, declaration: name)
+        let outcome = try #require(TLAName("AuthoredOutcome"))
+        let bundle = try turn.exported.comparisonBundle(checking: [outcome], checkDeadlock: false)
         let result = try pinnedTLCRun(bundle: bundle, id: swapped ? "case-values-swapped" : "case-first-match")
         if swapped {
             try #require(result.outcome == .safetyViolation, "\(result.output)")
@@ -182,18 +193,21 @@ struct StructuredCaseSemanticsTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: 0...2)
     func configuredTLCRejectsAnUnmatchedCase(start: Int) throws {
         let selected: Int? = [nil, 7, 19][start]
-        let result = StateExpr.variable("result")
-        let value = StateExpr.firstMatch(
-            (when: .equal(result, .int(1)), then: .int(7)),
-            (when: .equal(result, .int(2)), then: .int(19)))
-        let choose = NamedAction(name: "choose", body: .and(.guard_(.lessThan(result, .int(3))), .assign(.named("result"), value)))
-        let atStart = StateExpr.equal(result, .int(start))
-        let outcome = selected.map { StateExpr.or(atStart, .equal(result, .int($0))) } ?? atStart
-        let spec = TLASpec(name: "CaseWithoutOther", variables: [.init(name: "result", initial: .int(start))], actions: [choose],
-            invariants: [.init(name: "AuthoredOutcome", body: outcome)])
-        let rendered = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver()).render(validation: nil)
-        let bundle = try rendered.tlaBundle(checking: ["AuthoredOutcome"], checkDeadlock: false)
-        let run = try pinnedTLCRun(bundle: bundle, id: "case-without-other-\(start)")
+        // A Swift conditional always has a fallback. Use an independent TLA+ module
+        // for the case where every arm misses and there is no OTHER.
+        let allowed = selected.map { " \\/ result = \($0)" } ?? ""
+        let source = """
+            ---- MODULE CaseWithoutOther ----
+            EXTENDS Integers
+            VARIABLE result
+            Init == result = \(start)
+            Next == result < 3 /\\ result' = (CASE result = 1 -> 7 [] result = 2 -> 19)
+            AuthoredOutcome == result = \(start)\(allowed)
+            ====
+            """
+        let cfg = "INIT Init\nNEXT Next\nINVARIANT AuthoredOutcome\nCHECK_DEADLOCK FALSE\n"
+        let run = try pinnedTLCRun(modules: [("CaseWithoutOther", source)], root: "CaseWithoutOther",
+            cfg: cfg, id: "case-without-other-\(start)")
         let unmatched = "CASE with no conditions true."
         if selected == nil {
             // A violated invariant would mean that TLC found a successor. TLC must stop on the expression instead.
@@ -214,21 +228,27 @@ struct StructuredCaseSemanticsTests {
         return IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
     }
 
-    private func modelName(swapped: Bool) -> String {
-        swapped ? "OrderedCaseSwapped" : "OrderedCaseOriginal"
+    @Test("The evaluator distinguishes an unmatched CASE from each selected result", arguments: 0...2)
+    func unmatchedCase(start: Int) throws {
+        let input = StateExpr.variable("input")
+        let value = StateExpr.firstMatch(
+            (when: .equal(input, .int(1)), then: .int(7)),
+            (when: .equal(input, .int(2)), then: .int(19)))
+        let values = [("input", TLAValue.int(start))]
+        if start == 0 {
+            #expect(throws: EvalError.noMatchingCase) { try compiledValue(value, values: values) }
+        } else {
+            #expect(try compiledValue(value, values: values) == .int(start == 1 ? 7 : 19))
+        }
     }
 
-    private func program(swapped: Bool) throws -> IRProgram {
-        let name = modelName(swapped: swapped)
-        let result = StateExpr.variable("result")
-        let entry = StateExpr.equal(result, .int(0))
+    @Test("The evaluator takes the first of two matching arms and skips division by zero", arguments: [false, true])
+    func overlappingCase(swapped: Bool) throws {
+        let entry = StateExpr.equal(.variable("input"), .int(0))
         let value = StateExpr.firstMatch(
             (when: entry, then: .int(swapped ? 19 : 7)),
             (when: entry, then: .int(swapped ? 7 : 19)),
             (when: .bool(true), then: .integerDivide(.int(1), .int(0))))
-        let choose = NamedAction(name: "choose", body: .and(.guard_(entry), .assign(.named("result"), value)))
-        let spec = TLASpec(name: name, variables: [.init(name: "result", initial: .int(0))], actions: [choose],
-            invariants: [.init(name: "AuthoredOutcome", body: .or(entry, .equal(result, .int(7))))])
-        return try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
+        #expect(try compiledValue(value, values: [("input", .int(0))]) == .int(swapped ? 19 : 7))
     }
 }

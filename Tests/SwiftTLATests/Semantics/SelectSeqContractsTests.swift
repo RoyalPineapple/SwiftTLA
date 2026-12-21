@@ -8,19 +8,6 @@ struct SelectSeqContractsTests {
     private let selectedAtLeastTwo = StateExpr.sequenceSelect(
         .tupleLiteral([.int(3), .int(2), .int(2), .int(1)]), "item", .greaterOrEqual(.variable("item"), .int(2)))
 
-    private func compilation(for expression: StateExpr) throws -> LoweredModule {
-        try TLASpec(
-            name: "SelectSeqContracts",
-            variables: [NamedVar(
-                name: "result",
-                initialization: .expression(expression),
-                origin: .compiler
-            )],
-            actions: [],
-            invariants: []
-        ).compile()
-    }
-
     @Test("typed selection preserves empty order and duplicate occurrences")
     func typedSelectionPreservesSequenceOccurrences() throws {
         let empty = StateExpr.sequenceSelect(.tupleLiteral([]), "item", .equal(.variable("item"), .int(1)))
@@ -72,8 +59,11 @@ struct SelectSeqContractsTests {
             #expect(error == .expected(.sequence, actual: [.integer(1)]))
         }
 
-        let rendered = try compilation(for: selectedAtLeastTwo).productExport().tlaBundle.tla
-        #expect(rendered.contains("SelectSeq(<<3, 2, 2, 1>>, LAMBDA "))
-        #expect(rendered.contains(" >= 2"))
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct SelectSeqContracts {
+                private(set) var result = [3, 2, 2, 1].filter { item in item >= 2 }
+            }
+            """, declaration: "SelectSeqContracts")
+        #expect(try turn.definition("Init") == "result = SelectSeq(<<3, 2, 2, 1>>, LAMBDA item : item >= 2)")
     }
 }
