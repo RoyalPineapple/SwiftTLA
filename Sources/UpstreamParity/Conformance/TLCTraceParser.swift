@@ -278,6 +278,7 @@ package struct TLCTraceParser: Sendable {
             }
             return actual.utf8.elementsEqual(expected.utf8)
         case .orderedTuple(let values):
+            if let nilMarker = raw as? ProcessSlot.AmbiguousNil { return values.isEmpty || values == [nilMarker.present] }
             if values.isEmpty, let object = raw as? [String: Any], object.isEmpty { return true }
             guard let array = raw as? [Any], array.count == values.count else { return false }
             if decodesConfiguredInt64, array.first as? String == ConfiguredInteger.tag { return false }
