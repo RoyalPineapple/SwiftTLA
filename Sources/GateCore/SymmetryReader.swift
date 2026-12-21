@@ -19,7 +19,7 @@ extension ExprReader {
             case .setting:
                 guard family.cases.contains(where: \.isModelValue) else { throw refuse(node, form) }
             case .apply(.arrayElements, let parts) where nodes.count == 1:
-                guard case .allCases = parts[0].kind, family.cases.allSatisfy(\.isModelValue) else { throw refuse(node, form) }
+                guard case .allCases = parts[0].kind, !family.tagged else { throw refuse(node, form) }
             default: throw refuse(node, form)
             }
             domains.append(domain)

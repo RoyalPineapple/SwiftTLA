@@ -167,8 +167,8 @@ extension Model {
                 switch domain.kind {
                 case .setting: break
                 case .apply(.arrayElements, let values) where values.count == 1:
-                    guard case .allCases = values[0].kind, family.cases.allSatisfy(\.isModelValue) else {
-                        throw Expr.Malformed(description: "Expected all cases of a model value enum")
+                    guard case .allCases = values[0].kind, !family.tagged else {
+                        throw Expr.Malformed(description: "Expected all cases of a payload-free enum")
                     }
                 default: throw Expr.Malformed(description: "A symmetry cannot depend on the current state")
                 }

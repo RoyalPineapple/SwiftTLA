@@ -79,6 +79,9 @@ extension Model {
         for (index, symmetry) in symmetries.enumerated() {
             var permutations: TLA?
             for domain in symmetry.domains {
+                // Permutations can be defined for a primitive set, but TLC only
+                // reduces a state graph by permutations of model values.
+                if !permutesModelValues(domain) { checks.primitiveSymmetries.insert(names.symmetries[index]) }
                 let set = try translate.fixed(domain, &assumed)
                 let group = TLA.call(TLAName("Permutations")!, [set])
                 permutations = permutations.map { .infix(.union, $0, group) } ?? group
@@ -587,6 +590,21 @@ extension Expr {
         case .setLiteral(let elements): elements.allSatisfy(\.isConfigurationValue)
         case .apply(.intNegate, let operands): operands[0].isConfigurationValue
         default: false
+        }
+    }
+}
+
+extension Model {
+    private func permutesModelValues(_ domain: Expr) -> Bool {
+        guard case .set(.enumeration(let family)) = domain.type else { return false }
+        if family.cases.allSatisfy(\.isModelValue) { return true }
+        // Some enums also contain a string sentinel. A supplied setting
+        // can still select just the cases encoded as model values.
+        guard case .setting(let id) = domain.kind, let supplied = settings[id.index].value,
+            case .setLiteral(let members) = supplied.kind else { return false }
+        return members.allSatisfy { member in
+            guard case .enumCase(let index, _) = member.kind else { return false }
+            return family.cases[index].isModelValue
         }
     }
 }

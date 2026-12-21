@@ -17,6 +17,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         case unknownProfile(TLAName)
         case unknownView(TLAName)
         case unknownSymmetry(TLAName)
+        case primitiveSymmetry(TLAName)
         case symmetryWithLiveness
         case multipleWitnesses
         case witnessWithDeadlockCheck
@@ -34,6 +35,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package internal(set) var profiles: [TLAName] = []
     package internal(set) var views: [TLAName] = []
     package let symmetries: [TLAName]
+    var primitiveSymmetries: Set<TLAName> = []
     package let checksDeadlock: Bool
     package internal(set) var hasUnboundedInitialDomain = false
     package internal(set) var assumptionsOnly = false
@@ -94,6 +96,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         }
         if let symmetry {
             guard symmetries.contains(symmetry) else { throw .unknownSymmetry(symmetry) }
+            guard !primitiveSymmetries.contains(symmetry) else { throw .primitiveSymmetry(symmetry) }
             for name in names {
                 switch claims[name] {
                 case .temporal, .refinement(_, .specification): throw .symmetryWithLiveness
