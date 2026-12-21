@@ -276,6 +276,7 @@ extension SwiftEmitter {
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
         \(ownedProjection(fields: fields))
+        \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
         \(formalCall)
         \(try systemActionsSource())
         @_documentation(visibility: internal)

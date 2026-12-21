@@ -230,6 +230,7 @@ package enum ModelSourceCompiler {
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
+        surface.reachedLibrarySources = facts.reachedLibrarySources
         surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in

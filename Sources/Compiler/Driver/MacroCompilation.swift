@@ -9,6 +9,7 @@ import struct SwiftTLACheckedModel.Model
 /// It is computed from the parse in one place (`ModelSourceCompiler.surface`); nothing is read from syntax after that.
 package struct GeneratedSurface: Sendable {
     package var typeName: String
+    package var reachedLibrarySources: [String: String]?
     /// The model is an enum namespace whose generated machine is the nested `Machine`.
     package var namespace = false
     package var hasPublicActionDeclarations = false

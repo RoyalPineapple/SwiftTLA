@@ -240,8 +240,9 @@ extension ModelExpansion {
                     return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
                 })
                 guard let own = system.own else {
-                    return try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
+                    let members = try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                         own: nil, sites: sites) + modelInitializers(host, system: system)
+                    return identified(members, model: host, system: system, dependencies: [:])
                 }
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
@@ -289,7 +290,10 @@ extension ModelExpansion {
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
-            return try surface + emit(compiled) + authoring
+            let members = try surface + emit(compiled) + authoring
+            guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.reachedLibrarySources,
+                  checked?.model != nil || system != nil || !dependencies.isEmpty else { return members }
+            return identified(members, model: source, system: system, dependencies: dependencies)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return []
