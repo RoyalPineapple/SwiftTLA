@@ -1,5 +1,6 @@
 import Testing
 import SwiftTLA
+import SwiftTLAExport
 
 struct SelectedInitialStateTests {
     @Test("a finite set initializes every generated state and remains explicit in TLA")
@@ -17,21 +18,22 @@ struct SelectedInitialStateTests {
         // A model without steps is checked on its starts. A start has no next step to wait for, so it is no deadlock.
         #expect(!FiniteSetInitialStateModel.Machine.checksDeadlock)
         #expect(graph.safetyViolations.isEmpty)
-        let bundle = try compiledFixture(FiniteSetInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").render().tlaBundle
+        let bundle = try CheckedTurn(FiniteSetInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").exported
+        #expect(!bundle.checks.checksDeadlock)
         #expect(bundle.tla.contains("value \\in {1, 2, 3}"))
         // The export of a model without steps: no next step, and no deadlock check.
         #expect(bundle.tla.split(separator: "\n").contains("Next == FALSE"), "\(bundle.tla)")
-        #expect(bundle.cfg.split(separator: "\n").contains("CHECK_DEADLOCK FALSE"), "\(bundle.cfg)")
+        #expect(bundle.configuration.split(separator: "\n").contains("CHECK_DEADLOCK FALSE"), "\(bundle.configuration)")
     }
 
     @Test("Closed integer initialization retains a symbolic domain in TLA export")
     func exportsClosedIntegerDomain() throws {
-        let tla = try compiledFixture(SelectedInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").render().tlaBundle.tla
-        // Init's conjunct; TypeOK states the same variable's type earlier in the module.
+        let tla = try CheckedTurn(SelectedInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").exported.tla
+        // Init gives the domain. TypeOK checks the type in every state.
         let lines = tla.split(separator: "\n")
         let initial = try #require(lines.firstIndex { $0.hasPrefix("Init ==") }, "\(tla)")
         let domainLine = lines[initial...].first { $0.contains("value \\in") }
-        #expect(domainLine == "  /\\ value \\in 0..100000")
+        #expect(domainLine == "    /\\ value \\in 0..100000")
         #expect(lines.contains("    /\\ value \\in Int"), "\(tla)")
     }
 

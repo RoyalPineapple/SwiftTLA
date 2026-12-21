@@ -47,7 +47,12 @@ extension ExprReader {
         var reader = self
         reader.readsInitialChoices = true
         let choices: Expr
-        if let arrays = try reader.unboundedArrays(node, &scope, initial: true, element: element) {
+        if let access = node.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "all",
+            access.declName.argumentNames == nil, let owner = access.base?.as(DeclReferenceExprSyntax.self),
+            owner.baseName.text == "Int", scope.reference("Int", at: span(node)) == nil,
+            modelName != "Int", enums["Int"] == nil, records["Int"] == nil, aliases["Int"] == nil {
+            choices = try apply(.integerDomain, [], node, span(node))
+        } else if let arrays = try reader.unboundedArrays(node, &scope, initial: true, element: element) {
             choices = arrays
         } else {
             choices = try reader.read(node, &scope, expecting: element.map(ModelType.set))

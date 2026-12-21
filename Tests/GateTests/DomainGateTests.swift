@@ -11,6 +11,20 @@ struct DomainGateTests {
         return try #require(result.models.first)
     }
 
+    @Test func mathematicalIntegersCanBeWrittenButNotEnumerated() throws {
+        let model = try checked("""
+            @TLAModel struct Mathematical {
+                private(set) var value: Int = #anyOf(Int.all)
+            }
+            """)
+        let exported = try model.exported()
+        #expect(exported.tla.contains("value \\in Int"))
+        #expect(exported.configuration.contains("unbounded"))
+        #expect(throws: ExportedConfiguration.SelectionError.unboundedInitialDomain) {
+            _ = try exported.checks.selecting([], checkDeadlock: false)
+        }
+    }
+
     @Test func nestedMapChoicesPreserveFixedKeysAndTheDeclaredElementType() throws {
         let source = """
             @TLAModel struct Grid {
