@@ -906,6 +906,10 @@ package struct PublicActionVerdict {
         public typealias SystemModel = PublicActionVerdict
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "inspect": "inspect"]
+        }
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -915,6 +919,39 @@ package struct PublicActionVerdict {
             SwiftTLA._buildAuthoredModel {
                 SystemModel(_swiftTLALoading: state)
             }
+        }
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try SwiftTLA.TLAStateProjection(validating: [])
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 6 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.expectedKind) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.observedKind) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.payloadMatches) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.snapshotUnchanged) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.evaluated) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.verdict) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(expectedKind: _field0, observedKind: _field1, payloadMatches: _field2, snapshotUnchanged: _field3, evaluated: _field4, verdict: _field5)))
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
         }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
@@ -1127,6 +1164,17 @@ package struct PublicActionVerdict {
             let state = try State(expectedKind: _field0(_snapshot), observedKind: _field1(_snapshot), payloadMatches: _field2(_snapshot), snapshotUnchanged: _field3(_snapshot), evaluated: _field4(_snapshot), verdict: _field5(_snapshot))
             return Machine._machineForRefinement(state)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("72289dae37961eca36dd5d73012c45e1d9092f3fe32f9aea807fef4166b3ac4a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

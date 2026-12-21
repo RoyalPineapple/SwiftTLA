@@ -1419,12 +1419,73 @@ package struct ReplayControl {
         public typealias SystemModel = ReplayControl
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["answerBranch": "answerBranch", "answerConfiguration": "answerConfiguration", "answerDispatch": "answerDispatch", "answerShape": "answerShape", "answerSnapshot": "answerSnapshot"]
+        }
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)
         }
 
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 14 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.verdict) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.step) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.dispatched) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.matched) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.shapesAccepted) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.branchesAccepted) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.configurationsAccepted) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.observedAction) else {
+                return nil
+            }
+            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.observedBranchEvidence) else {
+                return nil
+            }
+            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.observedBranchMatch) else {
+                return nil
+            }
+            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.observedDispatch) else {
+                return nil
+            }
+            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.observedConfiguration) else {
+                return nil
+            }
+            guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: _execution.state.observedSnapshot) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(phase: _field0, verdict: _field1, step: _field2, dispatched: _field3, matched: _field4, shapesAccepted: _field5, branchesAccepted: _field6, configurationsAccepted: _field7, observedAction: _field8, observedBranchEvidence: _field9, observedBranchMatch: _field10, observedDispatch: _field11, observedConfiguration: _field12, observedSnapshot: _field13)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1798,6 +1859,17 @@ package struct ReplayControl {
             let state = try State(phase: _field1(_snapshot), verdict: _field2(_snapshot), step: _field3(_snapshot), dispatched: _field4(_snapshot), matched: _field5(_snapshot), shapesAccepted: _field6(_snapshot), branchesAccepted: _field7(_snapshot), configurationsAccepted: _field8(_snapshot), observedAction: _field9(_snapshot), observedBranchEvidence: _field10(_snapshot), observedBranchMatch: _field11(_snapshot), observedDispatch: _field12(_snapshot), observedConfiguration: _field13(_snapshot), observedSnapshot: _field14(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("110c2c3d0e3bedeccc42df2348c2f4781bdad8796b63dda0f6fe6d403997f037", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

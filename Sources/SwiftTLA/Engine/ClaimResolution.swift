@@ -653,6 +653,10 @@ struct ClaimResolution {
         public typealias SystemModel = ClaimResolution
         public typealias SystemEffects = ReviewDecisionRequests
         @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["resolve": "resolve", "start": "start"]
+        }
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -662,6 +666,30 @@ struct ClaimResolution {
             SwiftTLA._buildAuthoredModel {
                 SystemModel(_swiftTLALoading: state)
             }
+        }
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try SwiftTLA.TLAStateProjection(validating: [])
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 4 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.stopOnViolation) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.stopOnReachability) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.pending) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(stopOnViolation: _field0, stopOnReachability: _field1, pending: _field2), _value__swiftTLA_effects_3: []))
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
         }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
@@ -789,6 +817,17 @@ struct ClaimResolution {
 
     private func _swiftTLADomain_resolve_1(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
         ([false, true]).contains(_swiftTLAValue)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("0f4737634cf7f7c0b1716fa4ecbb311ab3ffe9a6ddea65711a2ee94421172922", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -719,6 +719,11 @@ struct ClaimReview {
         }
         public typealias SystemModel = ClaimReview
         public typealias SystemEffects = ReviewRequestRequests
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["begin": "begin", "observedGoal": "observedGoal", "probed": "probed", "safety": "safety"]
+        }
+
 
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
@@ -1523,6 +1528,17 @@ struct ClaimReview {
 
     private func _swiftTLADomain_safety_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
         ([false, true]).contains(_swiftTLAValue)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("b62391e11879030084defa532492112086398da32b75070ff31fcc34812d7e5e", _build, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
