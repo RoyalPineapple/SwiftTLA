@@ -85,10 +85,15 @@ package struct GeneratedSurface: Sendable {
         var linkedReturns: [String: String] = [:]
         /// The service's resolved formal operation name, including any @TLAName.
         var linkedOperations: [String: String] = [:]
-        /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
-        package var invariants: [String: String] = [:]
-        var queries: [String: Query] = [:]
-        package var reachable: [String: String] = [:]
+        /// One getter serves both the checker and any visible value queries. A
+        /// missing input set means the declaration needs a sibling to resolve it.
+        struct Claim: Sendable {
+            let getter: String
+            let enabledInputs: Set<String>?
+            let query: Query?
+        }
+        var invariants: [String: Claim] = [:]
+        var reachable: [String: Claim] = [:]
         /// The Swift name of each `@Invariant`, `@Reachable` and `@Temporal` claim, by formal name, whether or not the
         /// machine reads the claim from the struct. `#check` selects claims and names them in its report by it.
         package var claimSwiftNames: [String: String] = [:]
@@ -166,9 +171,18 @@ package final class MacroCompilation: Sendable {
         for action in api.actions {
             ids.formUnion(program.behavior.enabledActionDependencies[action.compiledAction] ?? [])
         }
-        for invariant in program.behavior.invariants + program.behavior.reachabilityProperties {
-            ids.formUnion(invariant.predicate.enabledActions)
+        var enabled: Set<String> = []
+        for property in program.behavior.invariants + program.behavior.reachabilityProperties {
+            let key = program.layout.stateProperties[property.id.ordinal].declaration.name
+            let owner = surface.authoredStruct
+            if let inputs = (owner?.invariants[key] ?? owner?.reachable[key])?.enabledInputs {
+                enabled.formUnion(inputs)
+            } else {
+                // Generated assertions and bodies with unresolved siblings still use native lowering.
+                ids.formUnion(property.predicate.enabledActions)
+            }
         }
+        for input in inputActions where enabled.contains(input.method.name) { ids.insert(input.action.compiledAction) }
         for predicate in program.behavior.temporalProperties.flatMap({ $0.expression.predicates }) {
             ids.formUnion(predicate.enabledActions)
         }

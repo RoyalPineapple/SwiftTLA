@@ -2137,13 +2137,12 @@ extension SwiftEmitter {
                 """)
                 call = "_assertion\(ordinal)(in: _execution\(arguments))"
             } else {
-                guard let propertyName = model.surface.authoredStruct?.invariants[layout.declaration.name] else {
+                guard let claim = model.surface.authoredStruct?.invariants[layout.declaration.name] else {
                     throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
                 }
-                let getter = "_model.`\(propertyName)`"
-                let query = model.surface.authoredStruct?.queries[layout.declaration.name]
+                let getter = "_model.`\(claim.getter)`"
                 let value: String
-                if !model.surface.isOwnPart, let query, query.context != .machine {
+                if !model.surface.isOwnPart, let query = claim.query, query.context != .machine {
                     declarations += try fragments.declarations("""
                     fileprivate static func _readInvariant\(ordinal)(_ _model: \(model.surface.typeName)) -> \(nativeBoolType) {
                         return \(getter)
@@ -2151,8 +2150,8 @@ extension SwiftEmitter {
                     """)
                     value = "Self._readInvariant\(ordinal)(_model)"
                 } else {
-                    value = authoredModelValue(getter, needsEnabledness: !invariant.predicate.enabledActions.isEmpty,
-                        configurationArguments: arguments)
+                    let needsInputs = !(claim.enabledInputs?.isEmpty ?? invariant.predicate.enabledActions.isEmpty)
+                    value = authoredModelValue(getter, needsEnabledness: needsInputs, configurationArguments: arguments)
                 }
                 declarations += try fragments.declarations("""
                 private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
@@ -2177,12 +2176,12 @@ extension SwiftEmitter {
         var reachabilityChecks: [String] = []
         for property in program.behavior.reachabilityProperties {
             let layout = program.layout.stateProperties[property.id.ordinal]
-            guard let propertyName = model.surface.authoredStruct?.reachable[layout.declaration.name] else {
+            guard let claim = model.surface.authoredStruct?.reachable[layout.declaration.name] else {
                 throw unsupported("the checked reachable claim \(property.name) has no Swift property")
             }
             let ordinal = property.id.ordinal
-            let value = authoredModelValue("_model.`\(propertyName)`", needsEnabledness: !property.predicate.enabledActions.isEmpty,
-                configurationArguments: arguments)
+            let needsInputs = !(claim.enabledInputs?.isEmpty ?? property.predicate.enabledActions.isEmpty)
+            let value = authoredModelValue("_model.`\(claim.getter)`", needsEnabledness: needsInputs, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             private static func _reachable\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName)\(configurationParameters))
                 throws -> \(nativeBoolType) {

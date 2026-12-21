@@ -40,4 +40,46 @@ struct NativeClaimBindingTests {
         missing.authoredStruct?.assumptions = []
         #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
     }
+
+    @Test func authoredClaimsRetainTheirOwnNamesAndTransitiveInputDependencies() throws {
+        let file = Parser.parse(source: """
+            @TLAModel struct Counter {
+                private(set) var value = 0
+
+                @TLAName("Advance") @Action mutating func add() throws {
+                    try #when(value < 2)
+                    value += 1
+                }
+
+                private var addAvailable: Bool { isEnabled(.action(.add)) }
+                private func canProgress() -> Bool { addAvailable }
+
+                @TLAName("PrivateClaim") @Invariant private var hidden: Bool { canProgress() }
+                @TLAName("PublicGoal") @Reachable public var goal: Bool { canProgress() }
+                @TLAName("PublicClaim") @Invariant public var nonnegative: Bool { value >= 0 }
+            }
+            """)
+        let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
+        let authored = try #require(model.surface.authoredStruct)
+        #expect(model.surface.actionCases["Advance"]?.name == "add")
+        #expect(Set(authored.invariants.keys) == ["PrivateClaim", "PublicClaim"])
+        #expect(Set(authored.reachable.keys) == ["PublicGoal"])
+
+        let hidden = try #require(authored.invariants["PrivateClaim"])
+        #expect(hidden.getter == "hidden")
+        #expect(hidden.enabledInputs == Set(["add"]))
+        #expect(hidden.query == nil)
+
+        let goal = try #require(authored.reachable["PublicGoal"])
+        #expect(goal.getter == "goal")
+        #expect(goal.enabledInputs == Set(["add"]))
+        #expect(goal.query == nil)
+
+        let nonnegative = try #require(authored.invariants["PublicClaim"])
+        #expect(nonnegative.getter == "nonnegative")
+        #expect(nonnegative.enabledInputs == Set<String>())
+        #expect(nonnegative.query?.context == .value)
+        #expect(nonnegative.query?.access == "public ")
+    }
 }

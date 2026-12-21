@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLACompilerSupport
+import struct SwiftTLACheckedModel.Model
 
 extension GeneratedSurface.AuthoredStruct {
     struct Query: Sendable {
@@ -10,25 +11,16 @@ extension GeneratedSurface.AuthoredStruct {
     }
 }
 
-extension StructModelSyntax {
-    /// Preserve the source member's visibility independently of its formal spelling.
-    /// Without a complete checked body only the complete machine can answer.
-    var invariantQueries: [String: GeneratedSurface.AuthoredStruct.Query] {
-        let claims = checkedModel?.claimDependencies ?? []
-        var result: [String: GeneratedSurface.AuthoredStruct.Query] = [:]
-        for property in properties where property.role == .invariant {
-            guard let declaration = property.declaration.as(VariableDeclSyntax.self) else { continue }
-            guard let visibility = InvariantQueries.access(declaration.modifiers) else { continue }
-            let requirement = property.claimIndex.map { claims[$0].requirements }
-            let context: GeneratedSurface.AuthoredStruct.Query.Context
-            if let requirement, !requirement.needsMachine, !requirement.needsMembers {
-                context = requirement.needsSnapshot ? .snapshot : .value
-            } else {
-                context = .machine
-            }
-            result[property.name] = .init(context: context, access: visibility)
+extension StructModelSyntax.CheckingProperty {
+    /// Visibility controls the public selector. Private getters still have
+    /// checked inputs and are evaluated when the checker selects their claim.
+    func query(requirements: Model.ClaimRequirements?) -> GeneratedSurface.AuthoredStruct.Query? {
+        guard role == .invariant, let property = declaration.as(VariableDeclSyntax.self),
+              let access = InvariantQueries.access(property.modifiers) else { return nil }
+        guard let requirements, !requirements.needsMachine, !requirements.needsMembers else {
+            return .init(context: .machine, access: access)
         }
-        return result
+        return .init(context: requirements.needsSnapshot ? .snapshot : .value, access: access)
     }
 }
 
@@ -100,9 +92,9 @@ extension SwiftEmitter {
         let entries = program.behavior.invariants.compactMap { invariant -> Entry? in
             let ordinal = invariant.id.ordinal
             let key = program.layout.stateProperties[ordinal].declaration.name
-            guard let getter = authored.invariants[key], let query = authored.queries[key],
+            guard let claim = authored.invariants[key], let query = claim.query,
                   let property = propertyCases[invariant.id] else { return nil }
-            return Entry(ordinal: ordinal, getter: getter, property: property, query: query)
+            return Entry(ordinal: ordinal, getter: claim.getter, property: property, query: query)
         }
         guard !entries.isEmpty else { return output }
         let owner = model.surface.typeName

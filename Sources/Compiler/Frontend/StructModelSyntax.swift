@@ -84,11 +84,21 @@ package struct StructModelSyntax {
                 }, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
         }
         var facts = GeneratedSurface.AuthoredStruct(
-            actions: Dictionary(methods) { first, _ in first }, process: process?.checked,
-            invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
+            actions: Dictionary(methods) { first, _ in first }, process: process?.checked)
+        let dependencies = checkedModel?.claimDependencies
+        for property in properties where property.role == .invariant || property.role == .reachable {
+            let checked = property.claimIndex.flatMap { dependencies?[$0] }
+            let name = checked?.name ?? property.check.name
+            let key = name.tla ?? name.unescapedSwift
+            let inputs = checkedModel.flatMap { model in
+                checked.map { Set($0.inputs.enabled.map { model.actions[$0.index].name.unescapedSwift }) }
+            }
+            let claim = GeneratedSurface.AuthoredStruct.Claim(getter: name.unescapedSwift, enabledInputs: inputs,
+                query: property.query(requirements: checked?.requirements))
+            if property.role == .invariant { facts.invariants[key] = claim } else { facts.reachable[key] = claim }
+        }
         facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.linkedOperations = process?.linkedOperations ?? [:]
-        facts.queries = invariantQueries
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
         facts.constraints = claimNames(.constraint)
@@ -110,8 +120,8 @@ package struct StructModelSyntax {
             }
         }
         facts.fairnessGroups = claimProperties(.fairness)
-        facts.claimSwiftNames = facts.invariants
-        facts.claimSwiftNames.merge(facts.reachable) { first, _ in first }
+        facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
+        facts.claimSwiftNames.merge(facts.reachable.mapValues(\.getter)) { first, _ in first }
         facts.claimSwiftNames.merge(claimProperties(.temporal)) { first, _ in first }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
         facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
