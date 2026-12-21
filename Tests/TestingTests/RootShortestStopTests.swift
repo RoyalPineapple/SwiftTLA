@@ -61,7 +61,7 @@ struct RootShortestStopTests {
 
         // The recorded choice identifies one live outcome of the same process action.
         let replay = try witness.replay(from: root) { machine, action in
-            let outcomes = try machine._liveInputOutcomes(action)
+            let outcomes = try machine.turnOutcomes(action, inputOnly: false)
             let matching = try outcomes.filter {
                 try $0.machine._recordedTurn(action, from: machine.snapshot, to: $0.machine.snapshot) == turn
             }

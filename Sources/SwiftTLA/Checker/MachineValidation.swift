@@ -992,7 +992,7 @@ public enum MachineValidator {
                 // An arrival violation has one more edge than a stop on a
                 // source of this level. No subsequent arrival can outrank it.
                 if checkingShorterStops {
-                    let stopped = try hasNoMove(machine, level: context.currentLevel)
+                    let stopped = try stopsWithoutMove(machine, level: context.currentLevel)
                     expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
                     successorCalls += 1
                     if stopped {
@@ -1250,7 +1250,7 @@ public enum MachineValidator {
     }
 
     /// A failed evaluation is not evidence that no move exists.
-    private static func hasNoMove<Machine: StateMachine>(_ machine: Machine, level: Int) throws -> Bool {
+    private static func stopsWithoutMove<Machine: StateMachine>(_ machine: Machine, level: Int) throws -> Bool {
         var moved = false
         let end = Result {
             var context = CheckingContext(registers: try machine.initialCheckingRegisters(),
