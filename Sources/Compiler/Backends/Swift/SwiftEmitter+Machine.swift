@@ -815,19 +815,13 @@ extension SwiftEmitter {
         var storedTypes: Set<CompiledValueType> = []
         var stored: [CompiledValueType] = []
         var pending: [CompiledValueType] = []
-        var programs = [program]
-        var visitedPrograms: Set<CompilationIdentity> = []
-        while let source = programs.popLast() {
-            guard visitedPrograms.insert(source.identity).inserted else { continue }
-            let api = try GeneratedMachineAPI(layout: source.layout, actions: source.behavior.actions)
-            pending += api.variables.compactMap { source.variableTypes[$0.id] }
-            pending += source.layout.parameters.compactMap { source.bindingTypes[$0.binder] }
-            pending += source.checkingRegisterTypes.values
-            stored += source.variableTypes.values
-            for action in api.actions {
-                pending += action.bindings.compactMap { $0.isPublic ? source.bindingTypes[$0.binder] : nil }
-            }
-            programs += source.refinements.map(\.abstract)
+        let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
+        pending += api.variables.compactMap { program.variableTypes[$0.id] }
+        pending += program.layout.parameters.compactMap { program.bindingTypes[$0.binder] }
+        pending += program.checkingRegisterTypes.values
+        stored += program.variableTypes.values
+        for action in api.actions {
+            pending += action.bindings.compactMap { $0.isPublic ? program.bindingTypes[$0.binder] : nil }
         }
         while let type = pending.popLast() {
             guard publicTypes.insert(type).inserted else { continue }
@@ -2226,13 +2220,9 @@ extension SwiftEmitter {
             declarations += try fragments.declarations(declaration)
             temporalProperties.append(check)
         }
-        let unsupportedRefinements = program.refinements.map {
-            "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[$0.id]!)) { "
-                + "throw ExplorationError.unsupportedRefinement(\(String(reflecting: $0.name))) }"
-        }.joined(separator: "\n")
         let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
-        let propertyBody = unsupportedRefinements + "\n" + (temporalProperties.isEmpty ? "return [:]" :
-            "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result")
+        let propertyBody = temporalProperties.isEmpty ? "return [:]" :
+            "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result"
         declarations += try fragments.declarations("""
         public func temporalProperties(\(checking)) throws -> [Property: \(conditionType)] {
             \(propertyBody)

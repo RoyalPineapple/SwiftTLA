@@ -192,9 +192,6 @@ package final class MacroCompilation: Sendable {
         for predicate in program.behavior.temporalProperties.flatMap({ $0.expression.predicates }) {
             ids.formUnion(predicate.enabledActions)
         }
-        for mapping in program.refinements.flatMap({ $0.variableMappings }) {
-            ids.formUnion(mapping.query.enabledActions)
-        }
         for mapping in program.generatedRefinements.flatMap({ $0.parameters + $0.state }) {
             ids.formUnion(mapping.value.enabledActions)
         }

@@ -166,23 +166,6 @@ struct CanonicalSpecificationEncoder {
             ])
         }
         list("moduleInstances", moduleInstances) { $0 }
-        let refinements = spec.refinements.map { refinement in
-            let target: String
-            switch refinement.operator {
-            case .spec: target = "spec"
-            case .liveSpec: target = "liveSpec"
-            case .liveSpecEquals: target = "liveSpecEquals"
-            }
-            return node("refinement", [
-                refinement.name,
-                refinement.instance.namespace,
-                target,
-                canonicalList(refinement.mappings.map {
-                    node("refinement-mapping", [$0.target, canonicalExpression($0.source)])
-                })
-            ])
-        }
-        list("refinements", refinements) { $0 }
         let generatedInstances = spec.generatedModelInstances.map { instance in
             node("generated-instance", [instance.name, instance.targetModelType,
                 canonicalList(instance.fieldBindings.map {

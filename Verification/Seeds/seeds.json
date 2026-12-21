@@ -358,7 +358,7 @@
     "find": "guard let target = targets[type] else {\n                throw expressions.refuse(\n                    annotation, \"`\\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.\")\n            }",
     "replace": "let target: Model\n            if let found = targets[type] { target = found }\n            else {\n                target = try! Model(name: Name(type), span: expressions.span(annotation),\n                    constants: [], fields: [], locals: [], actions: [], claims: [])\n            }",
     "expect_layer": "tests",
-    "expect_test": "RefinementDeclarationTests/rendersLinkedTarget",
+    "expect_test": "RefinementExportTests/refusesLibraryTarget",
     "why": "Inventing a target with no behavior hides the fact that a library supplies no model to refine. The checked reader must reject it at the type annotation."
   },
   {

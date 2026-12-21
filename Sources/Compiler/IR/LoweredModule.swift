@@ -2,46 +2,6 @@ import Foundation
 import Crypto
 import SwiftTLA
 
-/// The target comes from the abstract schema. Only the concrete query is rewritten.
-package struct BoundRefinementVariable: Sendable {
-    package let target: CompiledVariableLayout
-    package private(set) var query: CompiledStateQuery
-
-    fileprivate init(target: CompiledVariableLayout, query: CompiledStateQuery) {
-        self.target = target
-        self.query = query
-    }
-
-    func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
-        try .init(target: target, query: query.map(transform))
-    }
-}
-
-struct CompiledRefinement: Sendable {
-    let id: PropertyID
-    private(set) var name: String
-    let instance: ModuleInstanceID
-    let `operator`: RefinementDecl.Operator
-    let abstract: LoweredModule
-    let variableMappings: [BoundRefinementVariable]
-
-    init(id: PropertyID, name: String, instance: ModuleInstanceID, operator: RefinementDecl.Operator,
-         abstract: LoweredModule, bind: (CompiledVariableLayout) throws -> CompiledStateQuery) rethrows {
-        self.id = id
-        self.name = name
-        self.instance = instance
-        self.operator = `operator`
-        self.abstract = abstract
-        variableMappings = try abstract.layout.variables.map { try .init(target: $0, query: bind($0)) }
-    }
-
-    func named(_ name: String) -> Self {
-        var result = self
-        result.name = name
-        return result
-    }
-}
-
 package struct CompiledGeneratedModelBinding: Sendable {
     package let fieldName: String
     package let value: CompiledStateQuery
@@ -140,7 +100,6 @@ struct CompiledModule: Sendable {
     var layout: DeclTable
     var bindings: CompiledBindingTable
     let semantics: CompiledSemantics
-    let refinements: [CompiledRefinement]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
     let requiredStandardModules: Set<StandardModule>
     let definitionsBeforeInstances: [Int]
@@ -222,7 +181,6 @@ public struct LoweredModule: Sendable {
     package var layout: DeclTable { module.layout }
     package var semantics: CompiledSemantics { module.semantics }
     var bindings: CompiledBindingTable { module.bindings }
-    var refinements: [CompiledRefinement] { module.refinements }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { module.generatedRefinements }
     let module: CompiledModule
     let imports: [CompiledModule]

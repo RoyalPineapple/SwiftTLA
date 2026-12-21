@@ -56,9 +56,6 @@ private final class Specializer {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
                 definitionName: $0.definitionName, expression: try root($0.expression))
         }
-        let refinements = try checked.refinements.map { refinement in
-            try refinement.mapQueries { _, expression in try root(expression) }
-        }
         let generatedRefinements = try checked.generatedRefinements.map { refinement in
             try refinement.map(root)
         }
@@ -79,7 +76,7 @@ private final class Specializer {
         return IRProgram.Storage(identity: inputs.identity, moduleMetadata: inputs.moduleMetadata,
             moduleImports: inputs.moduleImports, formalModuleReplacements: replacements,
             requiredStandardModules: inputs.requiredStandardModules, layout: inputs.layout,
-            expressionOutlining: outlines, behavior: behavior, refinements: refinements,
+            expressionOutlining: outlines, behavior: behavior,
             generatedRefinements: generatedRefinements, enums: types.enums,
             projections: projectionChecks.filter { $0.value != .rejected }, checkedProjectionRoutes: checkedProjectionRoutes,
             variableTypes: checked.variableTypes,

@@ -40,7 +40,6 @@ package struct CompiledEnums: Sendable {
 
 /// Resolved declaration types and domains shared by compiler checking scopes.
 package final class CompiledTypeInputs: Sendable {
-    let refinements: [CompiledRefinementProgram]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
     let identity: CompilationIdentity
     let moduleMetadata: CompiledModuleMetadata
@@ -59,9 +58,6 @@ package final class CompiledTypeInputs: Sendable {
         types: CompiledTypeContext,
         resolveSourceType: (String) throws -> CompiledValueType
     ) throws {
-        refinements = try compilation.refinements.map {
-            try .init(source: $0, types: types, resolveSourceType: resolveSourceType)
-        }
         generatedRefinements = compilation.generatedRefinements
         identity = compilation.identity
         moduleMetadata = compilation.moduleMetadata
@@ -286,7 +282,6 @@ package struct CompiledTypeContext: Sendable {
 package struct CheckedIR: Sendable {
     let behavior: CompiledBehavior
     let formalModuleReplacements: [CompiledFormalModuleReplacement]
-    let refinements: [CompiledRefinementProgram]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
     let variableTypes: [VariableID: CompiledValueType]
     let bindingTypes: [BinderID: CompiledValueType]

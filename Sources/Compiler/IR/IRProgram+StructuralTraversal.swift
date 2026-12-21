@@ -2,7 +2,6 @@
 protocol CompiledDeclarations {
     var behavior: CompiledBehavior { get }
     var formalModuleReplacements: [CompiledFormalModuleReplacement] { get }
-    var refinements: [CompiledRefinementProgram] { get }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { get }
 }
 
@@ -18,12 +17,6 @@ extension CompiledDeclarations {
         }
         for replacement in formalModuleReplacements {
             try visit(replacement.expression, .init(), .replacement)
-        }
-        for refinement in refinements {
-            let scope = IRStructuralScope(.refinement(refinement.name))
-            for mapping in refinement.variableMappings {
-                try visit(mapping.query.expression, scope, .refinementMapping)
-            }
         }
         for refinement in generatedRefinements {
             let scope = IRStructuralScope(.refinement(refinement.instanceName))

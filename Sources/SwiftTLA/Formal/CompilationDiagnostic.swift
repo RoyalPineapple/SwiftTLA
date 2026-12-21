@@ -66,15 +66,9 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case invalidFormalModuleArgument
         case duplicateFormalModuleArgument
         case duplicateFormalModuleSymbol
-        case invalidRefinementName
         case duplicateRefinement
         case unresolvedRefinementInstance
-        case unresolvedRefinementTarget
         case duplicateRefinementMapping
-        case incompleteRefinementMapping
-        case unknownRefinementMappingTarget
-        case invalidRefinementParameterMapping
-        case unsupportedRefinementTarget
         case stateDependentRefinementParameter
         case invalidFormalModuleParameter
         case duplicateFormalModuleParameter

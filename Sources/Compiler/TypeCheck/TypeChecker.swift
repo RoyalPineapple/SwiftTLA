@@ -524,19 +524,6 @@ package struct TypeChecker: Sendable {
                 return try checkOperand(source, expected: expected)
             }
         }
-        let refinements = try inputs.refinements.map { refinement in
-            try refinement.mapQueries { variable, expression in
-                do {
-                    guard let expected = refinement.abstract.variableTypes[variable.id] else {
-                        throw CompiledValueType.diagnostic("refinement", "missing abstract target type")
-                    }
-                    return try checkOperand(expression, expected: expected)
-                } catch let diagnostic as CompilationDiagnostic {
-                    throw Self.contextualDiagnostic("refinements.\(refinement.name).mappings.\(variable.declaration.name)",
-                        causedBy: diagnostic)
-                }
-            }
-        }
         let generatedRefinements = try inputs.generatedRefinements.map { refinement in
             try refinement.mapBindings { binding in
                 try binding.map { expression in try checkOperand(expression, expected: binding.expectedType ?? .unknown) }
@@ -573,7 +560,7 @@ package struct TypeChecker: Sendable {
                 definitionName: $0.definitionName, expression: try checkOperand($0.expression, expected: .unknown))
         }
         return CheckedIR(behavior: behavior, formalModuleReplacements: replacements,
-            refinements: refinements, generatedRefinements: generatedRefinements, variableTypes: variables, bindingTypes: bindingTypes)
+            generatedRefinements: generatedRefinements, variableTypes: variables, bindingTypes: bindingTypes)
     }
 
     private mutating func boundNode<Node>(_ binder: BinderID, source: IRExpr, isDomain: Bool,

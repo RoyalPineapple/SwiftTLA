@@ -99,7 +99,7 @@ struct CompiledModuleInstanceLayout: Hashable, Sendable {
 package struct DeclTable: Hashable, Sendable {
     package private(set) var specificationName = "Spec"
     package var properties: [CompiledPropertyLayout] {
-        stateProperties + temporalProperties + refinementProperties + generatedRefinementProperties
+        stateProperties + temporalProperties + generatedRefinementProperties
     }
 
     package func propertyDisplayName(_ id: PropertyID) -> String? {
@@ -114,7 +114,6 @@ package struct DeclTable: Hashable, Sendable {
     private(set) var hasEmptyPreferredStart = false
     private(set) var stateProperties: [CompiledPropertyLayout]
     private(set) var temporalProperties: [CompiledPropertyLayout]
-    private(set) var refinementProperties: [CompiledPropertyLayout]
     private(set) var generatedRefinementProperties: [CompiledPropertyLayout]
     let procedures: [CompiledProcedureLayout]
     package let controlLocations: [CompiledControlLocation]
@@ -167,14 +166,8 @@ package struct DeclTable: Hashable, Sendable {
             )
         }
         let temporalPropertyCount = temporalProperties.count
-        refinementProperties = spec.refinements.enumerated().map { ordinal, refinement in
-            .init(id: .init(ordinal: statePropertyCount + temporalPropertyCount + ordinal),
-                declaration: .init(kind: .refinement, name: refinement.name, sourceOffset: nil),
-                reference: refinement.reference)
-        }
-        let formalRefinementCount = refinementProperties.count
         generatedRefinementProperties = spec.generatedRefinements.enumerated().map { ordinal, refinement in
-            .init(id: .init(ordinal: statePropertyCount + temporalPropertyCount + formalRefinementCount + ordinal),
+            .init(id: .init(ordinal: statePropertyCount + temporalPropertyCount + ordinal),
                 declaration: .init(kind: .refinement, name: refinement.name, sourceOffset: nil),
                 reference: refinement.reference)
         }
@@ -232,7 +225,6 @@ package struct DeclTable: Hashable, Sendable {
         }
         stateProperties = stateProperties.map(resolve)
         temporalProperties = temporalProperties.map(resolve)
-        refinementProperties = refinementProperties.map(resolve)
         generatedRefinementProperties = generatedRefinementProperties.map(resolve)
     }
 

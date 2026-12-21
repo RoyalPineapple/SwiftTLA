@@ -293,7 +293,7 @@ struct Lowerer {
             guard let id = layout.moduleInstanceID(named: instance.name) else {
                 throw diagnostic(path: "moduleInstances[\(offset)].declaration")
             }
-            let arguments = try spec.instanceArguments(for: instance).enumerated().map { argumentOffset, argument in
+            let arguments = try instance.arguments.enumerated().map { argumentOffset, argument in
                 CompiledModuleArgument(
                     parameter: argument.parameter,
                     value: try lower(

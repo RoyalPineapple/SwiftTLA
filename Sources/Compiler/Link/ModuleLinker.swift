@@ -269,7 +269,7 @@ package struct ModuleLinker: Sendable {
         )
       }
       for instance in module.moduleInstances {
-        let arguments = module.instanceArguments(for: instance).map(\.parameter)
+        let arguments = instance.arguments.map(\.parameter)
         if let duplicate = Self.firstDuplicate(in: arguments) {
           throw diagnostic(
             .duplicateFormalModuleArgument,
@@ -336,7 +336,7 @@ package struct ModuleLinker: Sendable {
       }
       for instance in module.moduleInstances {
         links.append(Link(from: node, toModule: instance.module.name, label: [instance.name, instance.module.name],
-          kind: .namedInstance(namespace: instance.name, arguments: module.instanceArguments(for: instance))))
+          kind: .namedInstance(namespace: instance.name, arguments: instance.arguments)))
         targets.append(number(instance.module))
       }
       successors.append(targets)

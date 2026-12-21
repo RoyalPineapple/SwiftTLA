@@ -341,7 +341,6 @@ public struct TLASpec: Sendable {
   package var importConfigurations: [FormalModuleConfiguration]
   /// Named source-level TLA+ `INSTANCE` declarations.
   package var moduleInstances: [FormalModuleInstance]
-  package var refinements: [RefinementDecl]
   package var generatedModelInstances: [any GeneratedModelInstanceSource] = []
   package var generatedRefinements: [any GeneratedModelRefinementSource] = []
   package var symmetrySets: [SymmetrySet]
@@ -369,7 +368,7 @@ public struct TLASpec: Sendable {
     recursiveFuncs: [RecursiveFunc] = [],
     formalOperatorDefinitions: [FormalOperatorDefinition] = [], imports: [TLASpec] = [],
     importConfigurations: [FormalModuleConfiguration] = [],
-    moduleInstances: [FormalModuleInstance] = [], refinements: [RefinementDecl] = [], symmetrySets: [SymmetrySet] = [],
+    moduleInstances: [FormalModuleInstance] = [], symmetrySets: [SymmetrySet] = [],
     sourceAlgorithms: [Algorithm] = []
   ) {
     self.name = name
@@ -390,7 +389,6 @@ public struct TLASpec: Sendable {
     self.imports = imports
     self.importConfigurations = importConfigurations
     self.moduleInstances = moduleInstances
-    self.refinements = refinements
     self.symmetrySets = symmetrySets
     self.sourceAlgorithms = sourceAlgorithms
     self.algorithmPhase = sourceAlgorithms.isEmpty ? .lowered : .source
@@ -611,78 +609,6 @@ public func FormalDefinition<First: TLAValueType, Second: TLAValueType>(
     dependencies: dependsOn
   ))
 }
-/// A named refinement of this specification by a module-instance specification.
-package struct RefinementDecl: SpecComponent, ModelProperty, Equatable {
-  package enum Operator: Sendable, Equatable {
-    case spec
-    case liveSpec
-    case liveSpecEquals
-
-    package init?(sourceName: String) {
-      switch sourceName {
-      case "spec": self = .spec
-      case "liveSpec": self = .liveSpec
-      case "liveSpecEquals": self = .liveSpecEquals
-      default: return nil
-      }
-    }
-  }
-
-  package let name: String
-  package let instance: FormalModuleInstanceReference
-  package let reference: PropertyReference
-  package let `operator`: Operator
-  package let mappings: [RefinementMapping]
-
-  package init(
-    name: String,
-    instance: FormalModuleInstanceReference,
-    operator: Operator,
-    mappings: [RefinementMapping],
-    reference: PropertyReference? = nil
-  ) {
-    self.name = name
-    self.instance = instance
-    self.reference = reference ?? .init(name: name)
-    self.operator = `operator`
-    self.mappings = mappings
-  }
-
-  package static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.name == rhs.name && lhs.instance == rhs.instance
-      && lhs.operator == rhs.operator && lhs.mappings == rhs.mappings
-  }
-}
-
-/// One explicit source expression for an abstract module variable or parameter.
-package struct RefinementMapping: Sendable, Equatable {
-  package let target: String
-  package let source: StateExpr
-
-  package init<Value>(_ target: Var<Value>, from source: some StateExprConvertible) {
-    self.target = target.name
-    self.source = source.stateExpr
-  }
-
-  package init(_ target: FormalModuleParameter, from source: some StateExprConvertible) {
-    self.target = target.name
-    self.source = source.stateExpr
-  }
-
-  package init(target: String, source: StateExpr) {
-    self.target = target
-    self.source = source
-  }
-}
-
-extension TLASpec {
-  package func instanceArguments(for instance: FormalModuleInstance) -> [ModuleArgument] {
-    guard let refinement = refinements.first(where: { $0.instance.resolves(instance) }) else {
-      return instance.arguments
-    }
-    return refinement.mappings.map { .init($0.target, expression: $0.source) }
-  }
-}
 package struct ModelPredicateClause: Sendable, Equatable {
   package let body: PredicateBody<StateExpr>
   package let sourceOffset: Int?
@@ -762,7 +688,6 @@ package enum SpecBuilder {
   package static func buildExpression(_ expr: ExtendsDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ImportDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalModuleInstance) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: RefinementDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelInstance<Model>) -> [SpecComponent] { [expr] }
   package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelRefinement<Model>) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ConstraintDecl) -> [SpecComponent] { [expr] }

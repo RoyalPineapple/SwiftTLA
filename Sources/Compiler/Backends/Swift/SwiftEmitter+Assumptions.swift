@@ -5,7 +5,7 @@ extension SwiftEmitter {
     mutating func assumptionMembers() throws -> [DeclSyntax] {
         guard program.layout.variables.isEmpty, program.behavior.actions.isEmpty,
               program.behavior.invariants.isEmpty, program.behavior.reachabilityProperties.isEmpty,
-              program.behavior.temporalProperties.isEmpty, program.refinements.isEmpty,
+              program.behavior.temporalProperties.isEmpty,
               program.generatedRefinements.isEmpty,
               program.behavior.constraints.isEmpty, program.behavior.fairness.isEmpty,
               !program.behavior.assumptions.isEmpty else {

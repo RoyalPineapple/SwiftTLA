@@ -261,10 +261,6 @@ extension SwiftEmitter {
         defer { expressionFragments = nil }
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
-        // A refinement of a builder module has no machine for its abstract side.
-        let unsupported = program.refinements.map { refinement in
-            "if checking.contains(.\(propertyCases[refinement.id]!)) { throw ExplorationError.unsupportedRefinement(\(String(reflecting: propertyCases[refinement.id]!))) }"
-        }
         for (index, refinement) in program.generatedRefinements.enumerated() {
             let target = refinement.targetModelType
             let property = propertyCases[refinement.id]!
@@ -321,15 +317,15 @@ extension SwiftEmitter {
         }
         let failureType = "RefinementFailure<Snapshot, Action>"
         let body = checks.isEmpty
-            ? unsupported.joined(separator: "\n") + "\nreturn [:]"
+            ? "return [:]"
             : "var failures: [Property: \(failureType)] = [:]\n"
-                + (checks + unsupported).joined(separator: "\n") + "\nreturn failures"
+                + checks.joined(separator: "\n") + "\nreturn failures"
         let set = swiftCollectionName("Set")
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         declarations += try fragments.declarations("""
         public static var refinementProperties: [Property] {
-            [\((program.refinements.map(\.id) + program.generatedRefinements.map(\.id)).map {
-                ".\(propertyCases[$0]!)"
+            [\(program.generatedRefinements.map {
+                ".\(propertyCases[$0.id]!)"
             }.joined(separator: ", "))]
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, \(checking)) throws -> [Property: \(failureType)] {

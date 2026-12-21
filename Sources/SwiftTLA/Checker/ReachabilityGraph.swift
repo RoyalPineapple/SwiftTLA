@@ -461,7 +461,6 @@ public enum ExplorationError: Error, Equatable, Sendable {
     case traceTargetNotReachable
     /// Zero identifies the starting snapshot. Subsequent indices identify action destinations.
     case replayMismatch(step: Int)
-    case unsupportedRefinement(String)
     case refinementUnavailable(NativeRefinementUnavailableReason)
     case undeclaredReachabilityProperty(String)
     case unsupportedValidationProperty(String)

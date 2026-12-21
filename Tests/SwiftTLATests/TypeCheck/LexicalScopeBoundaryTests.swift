@@ -44,7 +44,7 @@ struct LexicalScopeBoundaryTests {
         _ = try IRProgram(sealing: specialize(checked, inputs: inputs))
         let redirected = CheckedIR(behavior: checked.behavior.replacing(original, with: foreign),
             formalModuleReplacements: checked.formalModuleReplacements,
-            refinements: checked.refinements, generatedRefinements: checked.generatedRefinements,
+            generatedRefinements: checked.generatedRefinements,
             variableTypes: checked.variableTypes, bindingTypes: checked.bindingTypes)
         #expect(throws: CompilationDiagnostic.self) {
             _ = try IRProgram(sealing: specialize(redirected, inputs: inputs))
@@ -157,7 +157,7 @@ struct LexicalScopeBoundaryTests {
         semantics.behavior = semantics.behavior.replacing(original, with: foreign)
         let module = lowered.module
         let redirected = CompiledModule(metadata: module.metadata, layout: module.layout, bindings: module.bindings,
-            semantics: semantics, refinements: module.refinements, generatedRefinements: module.generatedRefinements,
+            semantics: semantics, generatedRefinements: module.generatedRefinements,
             requiredStandardModules: module.requiredStandardModules,
             definitionsBeforeInstances: module.definitionsBeforeInstances,
             definitionsAfterInstances: module.definitionsAfterInstances, foldedInitializations: module.foldedInitializations)

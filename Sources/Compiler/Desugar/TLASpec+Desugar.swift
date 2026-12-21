@@ -122,7 +122,6 @@ extension TLASpec {
       imports: imports,
       importConfigurations: importConfigurations,
       moduleInstances: moduleInstances,
-      refinements: refinements,
       symmetrySets: symmetrySets,
       sourceAlgorithms: sourceAlgorithms
     )
