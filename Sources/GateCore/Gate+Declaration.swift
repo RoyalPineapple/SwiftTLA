@@ -8,6 +8,7 @@ extension Gate {
     /// adjacent types, sibling models, output enums or imported libraries to that callback.
     package struct DeclarationResult {
         package let model: Model?
+        package let process: Model.Process?
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
@@ -17,7 +18,7 @@ extension Gate {
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
     package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
         let issues = authoringDiagnostics(in: declaration, nestedInModel: nestedInModel)
-        guard issues.isEmpty else { return .init(model: nil, diagnostics: issues, unresolved: []) }
+        guard issues.isEmpty else { return .init(model: nil, process: nil, diagnostics: issues, unresolved: []) }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         var reader = ModelReader(file: declaration.name.text)
@@ -28,7 +29,7 @@ extension Gate {
             let node = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
             return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
         }
-        return .init(model: result?.model, diagnostics: [], unresolved: unresolved)
+        return .init(model: result?.model, process: reader.resolvedProcess, diagnostics: [], unresolved: unresolved)
     }
 
     private struct BodyIssue: DiagnosticMessage {
