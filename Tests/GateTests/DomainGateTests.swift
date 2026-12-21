@@ -11,6 +11,54 @@ struct DomainGateTests {
         return try #require(result.models.first)
     }
 
+    @Test func aQualifiedParameterDomainBindsTheSameWayOnActionsAndProcesses() throws {
+        let model = try checked(#"""
+            @TLAModel struct Work {
+                private(set) var value = 0
+                let members: Set<Int>
+                @Action mutating func record(@SwiftTLA.In(\Self.members) by amount: Int) { value = amount }
+                @Process private static func run(@SwiftTLA.In(\Work.members) id: Int) async throws {
+                    try await set(id)
+                }
+                @Step private mutating func set(_ id: Int) { value = id }
+            }
+            """#)
+        let action = try #require(model.actions.first { $0.name.swift == "record" }?.parameters.first)
+        let family = try #require(model.processes.first?.family)
+        #expect(action.name.swift == "amount")
+        #expect(family.name.swift == "id")
+        for parameter in [action, family] {
+            guard case .members(let values) = parameter.domain, case .setting(let member) = values.kind else {
+                Issue.record("Expected the configured members")
+                return
+            }
+            #expect(model.settings[member.index].name.swift == "members")
+        }
+    }
+
+    @Test(arguments: [
+        ("@In(0...1) @In(3...4) value: Int", "A parameter takes one attribute"),
+        ("@In(0...1) value: Int = 0", "Name each parameter"),
+        ("@In(0...1) value: Int...", "Name each parameter"),
+        (#"@In(\Other.members) value: Int"#, "Name a property of this model")
+    ])
+    func invalidInputsAreRefusedOnActionsAndProcesses(input: String, reason: String) {
+        for method in ["@Action mutating func select(\(input)) { count = value }",
+                       "@Process private static func run(\(input)) async throws { try await put(value) }\n"
+                        + "@Step private mutating func put(_ member: Int) { count = member }"] {
+            let source = """
+                @TLAModel struct Work {
+                    private(set) var count = 0
+                    let members: Set<Int>
+                    \(method)
+                }
+                """
+            let result = Gate.check(source: source, file: "Work.swift")
+            #expect(result.models.isEmpty)
+            #expect(result.diagnostics.contains { $0.message.contains(reason) }, "\(result.diagnostics)")
+        }
+    }
+
     @Test func mathematicalIntegersCanBeWrittenButNotEnumerated() throws {
         let model = try checked("""
             @TLAModel struct Mathematical {

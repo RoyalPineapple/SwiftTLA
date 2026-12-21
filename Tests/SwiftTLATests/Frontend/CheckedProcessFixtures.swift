@@ -323,3 +323,17 @@ import SwiftTLAMacros
         return .completed()
     }
 }
+
+@TLAModel struct CheckedInputLabels {
+    private(set) var total = 0
+
+    @Action mutating func set(@SwiftTLA.In(1...2) to value: Int) { total = value }
+
+    @Process private static func run(@SwiftTLA.In(1...2) id: Int) async throws {
+        let amount = try await sample(id)
+        try await put(7, plus: amount)
+    }
+
+    @Step private func sample(_ id: Int) -> Int { id }
+    @Step private mutating func put(_ amount: Int, plus other: Int) { total = amount + other }
+}

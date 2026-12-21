@@ -15,10 +15,8 @@ extension ExprReader {
         }
         let kind: Model.Fairness = mark.each ? (mark.strong ? .strongEach : .weakEach) : (mark.strong ? .strong : .weak)
         guard let written = mark.projection else { return (kind, nil) }
-        guard let scope = actionScope, let path = written.as(KeyPathExprSyntax.self),
-            path.root == nil || path.root?.trimmedDescription == "Self" || path.root?.trimmedDescription == modelName,
-            path.components.count == 1, let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
-            let value = scope.member(property.declName.baseName.text, at: span(written))
+        guard let scope = actionScope, let property = Gate.modelPropertyName(in: written, model: modelName),
+            let value = scope.member(property.text, at: span(written))
         else { throw refuse(written, "Use a key path to a property of the model for action fairness.") }
         return (kind, value)
     }

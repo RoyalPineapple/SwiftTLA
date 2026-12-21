@@ -259,14 +259,15 @@ struct ModelReader {
 
         var steps: [FunctionDeclSyntax] = []
         /// `@In` parameters: each with the values it can take. Leaves them in scope.
-        func domains(_ list: FunctionParameterListSyntax) throws(Refusal) -> [Model.Parameter] {
+        func domains(_ method: FunctionDeclSyntax) throws(Refusal) -> [Model.Parameter] {
             var parameters: [Model.Parameter] = []
             scope.parameters = []
-            for parameter in list {
-                let name = (parameter.secondName ?? parameter.firstName).text
-                let type = try types.read(parameter.type)
+            for input in header.parameters(of: method, in: declaration) {
+                let parameter = input.syntax
+                let name = input.name
+                let type = try types.read(input.type)
                 let domain: Model.Domain
-                if let mark = parameter.attributes.attribute(Vocabulary.domain) {
+                if let mark = input.mark {
                     let members = try expressions.declaredDomain(mark, of: name, type: type, scope: &scope)
                     domain = .members(members)
                 } else if type == .bool {
@@ -740,7 +741,7 @@ struct ModelReader {
         if let function = processFunction, let body = function.body, let signature = header.process {
             do throws(Refusal) {
                 let parameters = function.signature.parameterClause.parameters
-                let family = try domains(parameters).first
+                let family = try domains(function).first
                 if case .members(let members)? = family?.domain, !members.readFields.isEmpty {
                     throw expressions.refuse(parameters, "A process family's members come from constants and settings, not state.")
                 }
@@ -930,7 +931,7 @@ struct ModelReader {
                 throw expressions.refuse(
                     function.name, "A temporal claim with values is `@Temporal func name(@In(values) x: T) -> TemporalProperty`.")
             }
-            let parameters = try domains(function.signature.parameterClause.parameters)
+            let parameters = try domains(function)
             let label = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
             temporals.append(
                 .init(name: label, parameters: parameters, shape: try shape(body.statements, function.name),
@@ -987,7 +988,7 @@ struct ModelReader {
                 guard function.signature.returnClause == nil, function.signature.effectSpecifiers?.asyncSpecifier == nil else {
                     throw expressions.refuse(function.signature, "An action returns nothing and is not `async`.")
                 }
-                let parameters = try domains(function.signature.parameterClause.parameters)
+                let parameters = try domains(function)
                 let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty, actionScope: scope)
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
                 let read = try LocalFunctions.withDeclarations(in: body.statements, name: name,
@@ -1251,7 +1252,7 @@ struct ModelReader {
                 promises.append(try expressions.fairnessGroup(variable, actions: actions, &scope))
             }
             for function in fairnessFunctions {
-                let parameters = try domains(function.signature.parameterClause.parameters)
+                let parameters = try domains(function)
                 guard parameters.count == 1, let parameter = parameters.first, let body = function.body,
                     function.attributes.unknown(besides: [Vocabulary.fairness, Vocabulary.rename]).isEmpty else {
                     throw expressions.refuse(function, "A fairness method takes one participant.")

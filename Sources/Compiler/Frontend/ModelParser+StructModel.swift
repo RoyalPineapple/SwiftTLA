@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension ModelParser {
     /// Reads state and configuration from the authored struct. Its `@Action` methods declare independent steps and
@@ -168,7 +169,7 @@ extension ParserSession {
             }
             guard var condition else { continue }
             if let written = action.fairnessProjection {
-                guard let property = Self.modelPropertyName(in: written, model: model.typeName),
+                guard let property = Gate.modelPropertyName(in: written, model: model.typeName),
                       let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: property)),
                           scope: sourceScope) else {
                     components.diagnostics.append(.init(message: "Name the value fairness looks at with a key path to a "
@@ -316,7 +317,7 @@ extension ParserSession {
         throws(SourceParseDiagnostic) -> (domain: StateExpr, element: CompiledValueType) {
         let type = try? sourceTypeResolver.resolve(parameter.type)
         if let written = parameter.domain {
-            let syntax = Self.modelPropertyName(in: written, model: model).map {
+            let syntax = Gate.modelPropertyName(in: written, model: model).map {
                 ExprSyntax(DeclReferenceExprSyntax(baseName: $0))
             } ?? written
             guard let choice = choiceDomain(syntax, scope: sourceScope), choice.element == type else {
@@ -371,14 +372,6 @@ extension ParserSession {
         declarationLocations.actions[action.formalName, default: []].append(
             action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
         return step
-    }
-
-    /// The property a key path `\Self.name` or `\Model.name` names.
-    static func modelPropertyName(in expression: ExprSyntax, model: String) -> TokenSyntax? {
-        guard let path = expression.as(KeyPathExprSyntax.self), path.components.count == 1,
-              let root = path.root?.as(IdentifierTypeSyntax.self), ["Self", model].contains(root.name.text),
-              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
-        return property.declName.baseName.trimmed
     }
 }
 

@@ -10,9 +10,11 @@ extension ExprReader {
         }
         // `@In(\Self.name)` names a property of the model; it reads the same as `@In(name)`.
         var values = only.expression
-        if let path = values.as(KeyPathExprSyntax.self), path.components.count == 1,
-            let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) {
-            values = ExprSyntax(DeclReferenceExprSyntax(baseName: property.declName.baseName))
+        if values.is(KeyPathExprSyntax.self) {
+            guard let property = Gate.modelPropertyName(in: values, model: modelName) else {
+                throw refuse(values, "Name a property of this model, as in `@In(\\Self.values)`.")
+            }
+            values = ExprSyntax(DeclReferenceExprSyntax(baseName: property))
         }
         var members = try self.read(values, &scope, expecting: .set(type))
         if case .range = members.type { members = try self.apply(.rangeMembers, [members], only, members.span) }

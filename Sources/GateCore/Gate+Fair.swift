@@ -63,7 +63,7 @@ extension Gate {
 
     /// Process marks are checked even when an unknown sibling keeps the body unresolved.
     /// The authoring pass requires a process or procedure to await every `@Step`.
-    static func processHeader(in model: StructDeclSyntax) throws(HeaderError) -> ProcessHeader? {
+    static func processHeader(in model: StructDeclSyntax, inputs: inout Inputs) throws(HeaderError) -> ProcessHeader? {
         var header: ProcessHeader?
         for member in model.memberBlock.members {
             guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
@@ -81,7 +81,9 @@ extension Gate {
                         + "@TLAModel struct.", source: fair)
                 }
             }
-            guard let method = member.decl.as(FunctionDeclSyntax.self), attributes.has(Vocabulary.process) else { continue }
+            guard let method = member.decl.as(FunctionDeclSyntax.self) else { continue }
+            try inputs.record(method, in: model)
+            guard attributes.has(Vocabulary.process) else { continue }
             guard header == nil else { throw HeaderError(message: "A model has one `@Process`.", source: method.name) }
             header = try processHeader(method)
         }
