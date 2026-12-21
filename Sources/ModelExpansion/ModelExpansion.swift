@@ -294,14 +294,15 @@ extension ModelExpansion {
     static func structModelDeclarations(_ declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
         // A model with members declares the types of its own part: the struct without its members.
         let view: any DeclGroupSyntax
-        if WiredSystemSyntax.recognizes(declaration) {
+        let ownPart = WiredSystemSyntax.recognizes(declaration)
+        if ownPart {
             guard let own = try WiredSystemSyntax.read(declaration)?.own else { return [] }
             view = own.view
         } else {
             view = declaration
         }
         let checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
-        let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, checked: checked)
+        let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, ownPart: ownPart, checked: checked)
         return structModelDeclarations(declarations, for: compiled)
     }
 
