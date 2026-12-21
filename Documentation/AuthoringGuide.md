@@ -183,20 +183,32 @@ try foo.send(.book(seat: 2))   // throws if the action is not enabled
 
 ## Processes
 
-A process is the work a model does on its own. Each suspension point gives other enabled work a chance to run.
+An `@Action` is an input. An `@Process` describes work the machine schedules itself. Use a private mutating instance method to write state directly. The machine commits a synchronous region as one turn, including branches and calls to ordinary synchronous helpers.
 
-- Use `@Process private static func run() async throws` for control flow, or `@Process private mutating func run() async throws` for a process that also writes state.
-- An awaited `@Step` names a synchronous turn. A process can also write state directly. Consecutive synchronous writes in a resumed region commit together.
-- A linked request waits for its own typed result. See [shared services](CheckingMachinesTogether.md#sharing-a-service).
+```swift
+@TLAModel
+struct Reservation {
+    private(set) var reserved = false
+    private(set) var answered = false
+
+    @Process private mutating func buy() async throws {
+        reserved = true
+        answered = true
+    }
+
+    @Invariant var atomicAnswer: Bool { reserved == answered }
+}
+```
+
+Both writes become visible together. A private synchronous `@Step` gives you a named boundary for reuse, position checks, `@TLAName` or `@Unfair`. Each awaited named step runs in its own turn. Other work can run between turns. Use `@Process private static func run() async throws` when the process only orders named steps.
+
+- Only the process and its async procedures can await a named step. A linked action that returns a value is a separate kind of await. Its request and the preceding synchronous work commit together. Delivery stores the answer. The next turn runs the statements that use it.
 - Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
 - A procedure is a private `async` instance method. Await it in one place.
 - The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
-- Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
-
-**Export only.** The standalone `swifttla-export` tool accepts three more forms. The current Swift macro cannot generate a runnable machine for these yet.
-
+- The machine tracks progress and schedules internal turns. Call the machine’s public inputs from your app.
 - Use `if let` or `guard let` to unwrap an awaited step’s optional value.
 - Use `for i in 0..<3` to run the same steps in order. The bounds can be integer literals or static integer constants. Each iteration must await a step.
 - To pass a procedure’s last step result to the caller, write `return try await read()`. Each branch can return a different awaited step. The return takes no extra turn.
@@ -232,20 +244,18 @@ A step that waits:
 
 ### Where sync and async go
 
-A synchronous turn runs atomically. An await marks a point where the machine can suspend.
+An `await` can suspend a process. A synchronous helper runs in its caller’s turn.
 
 | What | Sync or async | Why |
 | --- | --- | --- |
 | `@Action` | sync, `mutating throws` | One call from outside is one atomic step |
-| Process step | sync, `@Step private mutating` | Each awaited step is one atomic step |
-| `@Process` function | Private, static or mutating, `async throws` | Orders turns and suspends at awaits |
+| Named process step | sync, `@Step private` | Each awaited step runs in one turn |
+| `@Process` function | `private mutating` or `private static`, `async throws` | Schedules synchronous regions and explicit steps |
 | Procedure | `async`, private | A small process inside a process. It awaits several steps, so other work can run between them. A process calls it with `try await` |
 | Helper | sync, private | Not a step. Its code becomes part of the step that calls it, so nothing can run in the middle. A step calls it with no `await` |
 | Claims | sync, computed properties | Read one state and change nothing |
 
-The quick test is `await`. Called with `await`, it’s a step or a procedure, and other things can happen right there. Called without, it’s a helper, and it runs inside the current step.
-
-So you never need `await` inside an action or a step, and you never write state inside a process function.
+Keep actions and named steps synchronous. Put waits in a process or one of its async procedures.
 
 ### Steps and processes, step by step
 
@@ -257,7 +267,7 @@ Actions and steps are both synchronous, atomic, mutating methods. The only diffe
 | Runs when | The outside world sends it: your app, or the checker at any moment | Its process is at its `await`, and its `#when` conditions pass |
 | Fairness (the promise that it eventually runs) | The caller must keep it | The runtime keeps it |
 
-A process takes its own internal turns and may await a value returned by a linked service. An input to the process’s own model still arrives from outside.
+A process can request a value from a linked member with `try await inventory.reserve()`. See [sharing a service](CheckingMachinesTogether.md#sharing-a-service). It cannot await an action of its own model. Use a helper for work that belongs to the current turn.
 
 Example: a device that answers pairing requests.
 

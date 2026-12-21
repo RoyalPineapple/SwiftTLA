@@ -9,17 +9,19 @@ package struct Move {
     /// What a reference of the member's is in the holder.
     package var field: (FieldID, SourceSpan) -> Expr
     package var constant: (ConstantID, SourceSpan) -> Expr
+    package var setting: (SettingID, SourceSpan) -> Expr
     package var parameter: (ParameterID, SourceSpan) -> Expr
     package var local: (LocalID) -> LocalID
     package var helper: (HelperID) -> HelperID
 
     package init(
         field: @escaping (FieldID, SourceSpan) -> Expr, constant: @escaping (ConstantID, SourceSpan) -> Expr,
-        parameter: @escaping (ParameterID, SourceSpan) -> Expr, local: @escaping (LocalID) -> LocalID,
+        setting: @escaping (SettingID, SourceSpan) -> Expr, parameter: @escaping (ParameterID, SourceSpan) -> Expr, local: @escaping (LocalID) -> LocalID,
         helper: @escaping (HelperID) -> HelperID
     ) {
         self.field = field
         self.constant = constant
+        self.setting = setting
         self.parameter = parameter
         self.local = local
         self.helper = helper

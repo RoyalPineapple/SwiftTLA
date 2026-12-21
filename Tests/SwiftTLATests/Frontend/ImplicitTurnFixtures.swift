@@ -39,3 +39,48 @@ import SwiftTLAMacros
         try #when(balance > 1)
     }
 }
+
+@TLAModel struct ImplicitJoin {
+    private(set) var first = false
+    private(set) var second = false
+
+    @Process private mutating func run() async throws {
+        let go = try await decide()
+        if go {
+            try await named()
+            first = true
+        }
+        second = true
+    }
+
+    @Step private func decide() -> Bool { true }
+    @Step private func named() {}
+    @Invariant var joined: Bool { first == second }
+}
+
+@TLAModel struct ImplicitGuard {
+    private(set) var count = 0
+
+    @Process private mutating func run() async throws {
+        let accepted = try await decide()
+        count = 1
+        guard accepted else { return }
+        count = 2
+    }
+
+    @Step private func decide() -> Bool { true }
+}
+
+@TLAModel struct ImplicitShadow {
+    private(set) var saved = 99
+    private(set) var observed = 0
+
+    @Process private mutating func run() async throws {
+        let saved = 7
+        observed = saved
+        try await named()
+        observed = saved + 1
+    }
+
+    @Step private func named() {}
+}

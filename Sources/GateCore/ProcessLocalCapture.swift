@@ -7,10 +7,11 @@ extension ProcessReader {
     /// Use the same result field and handoff used by a named step.
     func captureLocals(in sites: inout [Site], order: [Int], state: Scope) throws(Refusal) {
         let siteUses = sites.map(uses)
+        let lexical = ProcessLexicalBindings(in: declaration)
         for index in order {
             guard let items = sites[index].region else { continue }
             let source = items.map { expressions.span($0).utf8 }
-            let later = order.filter { $0 != index }.flatMap { siteUses[$0] }.filter { token in
+            let later = (order.filter { $0 != index }.flatMap { siteUses[$0] } + controlUses(sites[index])).filter { token in
                 !source.contains { $0.contains(token.positionAfterSkippingLeadingTrivia.utf8Offset) }
             }
             var carried: [(Kept, PatternBindingSyntax)] = []
@@ -19,60 +20,90 @@ extension ProcessReader {
                 for binding in variable.bindings {
                     guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else { continue }
                     let kept = Kept(identifier: pattern.identifier, conditional: false, node: Syntax(pattern), capturedLocal: true)
-                    guard later.contains(where: { $0.text == kept.name && kept.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset) })
-                    else { continue }
+                    guard later.contains(where: { lexical.resolves($0, to: kept) }) else { continue }
                     guard variable.bindingSpecifier.tokenKind == .keyword(.let), binding.initializer != nil else {
                         throw expressions.refuse(binding, "A value kept across a process suspension must be an immutable local.")
                     }
                     carried.append((kept, binding))
                 }
             }
-            guard let first = carried.first else { continue }
-            guard carried.count == 1, sites[index].linked == nil, sites[index].kept == nil else {
-                throw expressions.refuse(first.1, "This process region keeps several values across a suspension. Give them one typed value.")
+            guard !carried.isEmpty else { continue }
+            guard sites[index].linked != nil || sites[index].result.given == nil else {
+                throw expressions.refuse(carried[0].1, "A region that can finish early must keep its values after the suspension.")
             }
-            let (kept, binding) = first
             var scope = state
             for prior in order {
-                guard let other = sites[prior].kept, let type = sites[prior].linked?.returnType ?? sites[prior].result.given,
-                      other.visible.contains(binding.positionAfterSkippingLeadingTrivia.utf8Offset) else { continue }
-                _ = scope.bind(other.name, type, at: expressions.span(other.node))
+                let at = carried[0].1.positionAfterSkippingLeadingTrivia.utf8Offset
+                if let other = sites[prior].kept, let type = sites[prior].linked?.returnType ?? sites[prior].result.given,
+                   other.visible.contains(at) {
+                    let payload: ModelType
+                    if other.conditional, case .optional(let wrapped) = type { payload = wrapped } else { payload = type }
+                    _ = scope.bind(other.name, payload, at: expressions.span(other.node))
+                }
+                for capture in sites[prior].captures where capture.kept.visible.contains(at) {
+                    _ = scope.bind(capture.kept.name, capture.type, at: expressions.span(capture.kept.node))
+                }
             }
-            // Infer the type from the same expression reader used for the turn.
-            // Earlier immutable locals in that turn have ordinary Swift scope.
-            var inferred: ModelType?
-            for statement in items {
-                if let variable = statement.item.as(VariableDeclSyntax.self) {
+            let statements = StmtReader(expressions: expressions)
+            var resolved: [(Kept, ModelType, TypeSyntax)] = []
+            for item in items {
+                if let variable = item.item.as(VariableDeclSyntax.self) {
+                    _ = try statements.statement(item, &scope)
                     for declaration in variable.bindings {
-                        guard let name = declaration.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                              let value = declaration.initializer?.value else { continue }
-                        let expected = try declaration.typeAnnotation.map { annotation throws(Refusal) in
-                            try TypeReader(expressions: expressions).read(annotation.type)
-                        }
-                        let read = try expressions.read(value, &scope, expecting: expected)
-                        _ = scope.bind(name, read.type, at: expressions.span(declaration))
-                        if declaration.id == binding.id { inferred = read.type; break }
+                        guard let (kept, binding) = carried.first(where: { $0.1.id == declaration.id }),
+                              let checked = scope.reference(kept.name, at: expressions.span(binding)) else { continue }
+                        let type = binding.typeAnnotation?.type ?? SwiftProcessType.syntax(checked.type)
+                        resolved.append((kept, checked.type, type))
                     }
                 }
-                if inferred != nil { break }
+                if resolved.count == carried.count { break }
             }
-            guard let inferred, !inferred.isOptional else {
-                throw expressions.refuse(binding, "Use a supported nonoptional type for this value kept across the suspension.")
+            guard resolved.count == carried.count else {
+                throw expressions.refuse(carried[0].1, "This process local has no resolved type.")
             }
-            let type = binding.typeAnnotation?.type ?? SwiftProcessType.syntax(inferred)
-            let reference = DeclReferenceExprSyntax(baseName: kept.identifier.trimmed)
+            let shape = Self.capturedPayload(resolved)
             let returned = ReturnStmtSyntax(returnKeyword: .keyword(.return, leadingTrivia: .newline, trailingTrivia: .space),
-                expression: ExprSyntax(reference))
+                expression: shape.expression)
             let body = items + [CodeBlockItemSyntax(item: .stmt(StmtSyntax(returned)))]
-            sites[index].step.signature.returnClause = ReturnClauseSyntax(type: type)
+            sites[index].step.signature.returnClause = ReturnClauseSyntax(type: shape.type)
             sites[index].step.body?.statements = CodeBlockItemListSyntax(body)
-            sites[index].result = try result(of: sites[index].step)
+            let signature: Gate.StepResult
+            do { signature = try .read(sites[index].step, in: declaration) } catch {
+                throw expressions.refuse(error.source, error.message)
+            }
+            sites[index].result = .init(signature: signature, given: shape.modelType)
             sites[index].region = body
-            sites[index].kept = kept
+            sites[index].captures = zip(resolved, shape.paths).map { pair, path in
+                Capture(kept: pair.0, type: pair.1, syntax: pair.2, path: path)
+            }
+
         }
     }
 
-    private func uses(_ site: Site) -> [TokenSyntax] {
+    private static func capturedPayload(
+        _ values: [(Kept, ModelType, TypeSyntax)]
+    ) -> (type: TypeSyntax, modelType: ModelType, expression: ExprSyntax, paths: [[Int]]) {
+        let first = values[0]
+        let reference = ExprSyntax(DeclReferenceExprSyntax(baseName: first.0.identifier.trimmed))
+        guard values.count > 1 else { return (first.2, first.1, reference, [[]]) }
+        let tail = capturedPayload(Array(values.dropFirst()))
+        let type = SwiftProcessType.generic("Pair", [first.2, tail.type], module: "SwiftTLA")
+        let callee = MemberAccessExprSyntax(base: ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier("SwiftTLA"))),
+            declName: DeclReferenceExprSyntax(baseName: .identifier("Pair")))
+        let arguments = LabeledExprListSyntax([
+            LabeledExprSyntax(label: .identifier("first"), colon: .colonToken(trailingTrivia: .space), expression: reference,
+                trailingComma: .commaToken(trailingTrivia: .space)),
+            LabeledExprSyntax(label: .identifier("second"), colon: .colonToken(trailingTrivia: .space), expression: tail.expression)
+        ])
+        let expression = ExprSyntax(FunctionCallExprSyntax(calledExpression: ExprSyntax(callee),
+            leftParen: .leftParenToken(), arguments: arguments, rightParen: .rightParenToken()))
+        let modelType = ModelType.record(.init(tuple: "Pair", fields: [
+            .init(name: "first", type: first.1), .init(name: "second", type: tail.modelType)
+        ]))
+        return (type, modelType, expression, [[0]] + tail.paths.map { [1] + $0 })
+    }
+
+    private func controlUses(_ site: Site) -> [TokenSyntax] {
         func tests(_ next: Next) -> [TokenSyntax] {
             switch next {
             case .test(let token, let yes, let no): [token] + tests(yes) + tests(no)
@@ -80,11 +111,13 @@ extension ProcessReader {
             case .site, .finished, .loop, .advance: []
             }
         }
-        let control: [TokenSyntax]
         switch site.exit {
-        case .plain(let next): control = tests(next)
-        case .decision(let yes, let no): control = tests(yes) + tests(no)
+        case .plain(let next): return tests(next)
+        case .decision(let yes, let no): return tests(yes) + tests(no)
         }
+    }
+
+    private func uses(_ site: Site) -> [TokenSyntax] {
         let nodes = (site.region ?? []).map(Syntax.init) + (site.linked.map { [Syntax($0.source.invocation.call)] } ?? [])
         let references = nodes.flatMap { node in
             node.tokens(viewMode: .sourceAccurate).filter { token in
@@ -92,7 +125,37 @@ extension ProcessReader {
                 return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
             }
         }
-        return references + control + site.calls.flatMap { $0 }.flatMap(\.references)
+        return references + controlUses(site) + site.calls.flatMap { $0 }.flatMap(\.references)
+    }
+}
+
+/// A later reference to a same-spelled, inner declaration does not make an
+/// outer binding live. Resolve each occurrence to the declaration whose
+/// lexical scope contains it and whose declaration is innermost/latest.
+final class ProcessLexicalBindings: SyntaxVisitor {
+    private var bindings: [Gate.ProcessBinding] = []
+
+    init(in declaration: StructDeclSyntax) {
+        super.init(viewMode: .sourceAccurate)
+        walk(declaration)
+    }
+
+    override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
+        bindings.append(.init(identifier: node.identifier, conditional: false, node: Syntax(node)))
+        return .visitChildren
+    }
+
+    private func innermost(_ token: TokenSyntax) -> Gate.ProcessBinding? {
+        let location = token.positionAfterSkippingLeadingTrivia.utf8Offset
+        return bindings.filter { $0.name == token.text && $0.visible.contains(location) }.max {
+            $0.visible.lowerBound < $1.visible.lowerBound
+        }
+    }
+
+    func isLocal(_ token: TokenSyntax) -> Bool { innermost(token) != nil }
+
+    func resolves(_ token: TokenSyntax, to binding: Gate.ProcessBinding) -> Bool {
+        innermost(token)?.identifier.id == binding.identifier.id
     }
 }
 
@@ -131,11 +194,14 @@ private enum SwiftProcessType {
         return type
     }
 
-    private static func generic(_ name: String, _ types: [TypeSyntax]) -> TypeSyntax {
+    static func generic(_ name: String, _ types: [TypeSyntax], module: String? = nil) -> TypeSyntax {
         let arguments = types.enumerated().map { index, type in
             GenericArgumentSyntax(argument: .type(type), trailingComma: index + 1 == types.count ? nil : .commaToken(trailingTrivia: .space))
         }
-        return TypeSyntax(IdentifierTypeSyntax(name: .identifier(name),
-            genericArgumentClause: GenericArgumentClauseSyntax(arguments: GenericArgumentListSyntax(arguments))))
+        let clause = GenericArgumentClauseSyntax(arguments: GenericArgumentListSyntax(arguments))
+        if let module {
+            return TypeSyntax(MemberTypeSyntax(baseType: named(module), name: .identifier(name), genericArgumentClause: clause))
+        }
+        return TypeSyntax(IdentifierTypeSyntax(name: .identifier(name), genericArgumentClause: clause))
     }
 }

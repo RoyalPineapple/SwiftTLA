@@ -82,10 +82,11 @@ extension ProcessControl {
         case .site(let site):
             // An inferred synchronous region is work, but cannot make an
             // otherwise suspension-free loop valid.
-            if sites[site].region != nil, sites[site].linked == nil, case .plain(let following) = sites[site].exit {
-                return reachesLoop(index, from: following)
+            guard sites[site].region != nil, sites[site].linked == nil else { return false }
+            switch sites[site].exit {
+            case .plain(let following): return reachesLoop(index, from: following)
+            case .decision(let yes, let no): return reachesLoop(index, from: yes) || reachesLoop(index, from: no)
             }
-            return false
         case .finished: return false
         }
     }
@@ -114,9 +115,8 @@ extension ProcessControl {
               !Gate.AwaitedCalls(in: item).foundAwait else { return false }
         if let guarded = item.item.as(GuardStmtSyntax.self),
            let last = guarded.body.statements.last?.item.as(ReturnStmtSyntax.self), last.expression == nil { return true }
-        return !item.tokens(viewMode: .sourceAccurate).contains {
-            $0.tokenKind == .keyword(.return) || $0.tokenKind == .keyword(.break)
-        }
+        guard !item.item.is(ReturnStmtSyntax.self) else { return false }
+        return !item.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.break) }
     }
 
     private mutating func statement(
@@ -197,7 +197,13 @@ extension ProcessControl {
             switch only.condition {
             case .expression(let test):
                 if let name = test.as(DeclReferenceExprSyntax.self)?.baseName {
+                    if state.field(name.text) != nil, !ProcessLexicalBindings(in: reader.declaration).isLocal(name) {
+                        throw expressions.refuse(test, "A branch that contains an await tests a Bool kept by the process, not changing model state.")
+                    }
                     return .test(name, yes, no)
+                }
+                guard Gate.AwaitedCall(test) != nil else {
+                    throw expressions.refuse(test, "A branch that contains an await tests a Bool kept by the process, or an awaited result.")
                 }
                 return try wait(test, kept: nil, exit: exit)
             case .optionalBinding(let binding):

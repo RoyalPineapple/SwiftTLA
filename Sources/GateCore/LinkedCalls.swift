@@ -29,6 +29,21 @@ struct LinkedCalls {
         .init(name: "LinkedReturnAddress", cases: routes.enumerated().map { $0.element.addressCase(index: $0.offset) }, effects: true)
     }
 
+    /// The removal operation stays visible even when the member's write is
+    /// carried through a containing record. A forwarded requirement can thus
+    /// retire its old recipients at the ancestor that owns the actual queue.
+    static func removals(_ value: Expr, path: String) -> [(path: String, key: Expr)] {
+        switch value.kind {
+        case .apply(.dictRemoving, let parts):
+            guard parts.count == 2, case .identifier = parts[1].type else { return [] }
+            return [(path, parts[1])]
+        case .recordWith(let record, let property, let part):
+            guard case .record(let type) = record.type else { return [] }
+            return removals(part, path: path + "." + type.fields[property].name)
+        default: return []
+        }
+    }
+
     /// A process field after containment. Paths are through the original checked records.
     struct Storage {
         let field: FieldID
@@ -153,6 +168,7 @@ struct LinkedCalls {
                 let parameters = [copy, key].compactMap { $0 }
                 let move = Move(field: { .field($0, scope.fields[$0.index].type, at: $1) },
                     constant: { .constant($0, scope.constants[$0.index].type, at: $1) },
+                    setting: { .setting($0, scope.settings[$0.index].type, at: $1) },
                     parameter: { id, _ in parameters[id.index] }, local: { $0 }, helper: { $0 })
                 let yes = completed.map { $0.movingExpressions(move) }
                 let continuation: [Stmt]

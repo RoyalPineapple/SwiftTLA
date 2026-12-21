@@ -236,16 +236,16 @@ public struct Expr: Hashable, Sendable {
 // In this file because it rebuilds nodes with the private initializer: a moved node keeps the
 // kind and type it was checked with. `Move` is in Expr+Moved.swift.
 extension Expr {
-    /// This expression as the holder reads it. A setting has no translation: a member made with
-    /// values is refused before its code is moved.
+    /// This expression as the holder reads it, including immutable configured values.
     package func moved(_ move: Move) -> Expr {
         func m(_ expr: Expr) -> Expr { expr.moved(move) }
         let kind: Kind
         switch self.kind {
         case .field(let id): return move.field(id, span)
         case .constant(let id): return move.constant(id, span)
+        case .setting(let id): return move.setting(id, span)
         case .parameter(let id): return move.parameter(id, span)
-        case .bool, .int, .string, .keyValue, .none, .allCases, .setting: kind = self.kind
+        case .bool, .int, .string, .keyValue, .none, .allCases: kind = self.kind
         case .local(let id): kind = .local(move.local(id))
         case .enumCase(let index, let parts): kind = .enumCase(index, parts.map(m))
         case .isCase(let base, let index): kind = .isCase(m(base), index)
