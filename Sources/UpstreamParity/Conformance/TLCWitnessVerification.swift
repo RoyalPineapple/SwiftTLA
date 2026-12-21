@@ -26,7 +26,8 @@ package enum TLCWitnessVerification {
             throw ValidationEvidenceComparisonError.invalidEvidence("sampled TLC process outcome")
         }
         let trace = try Data(contentsOf: root.appendingPathComponent("counterexample.json"))
-        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replaySampledCounterexample(
+        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64,
+                position: rendered.positionProjection).replaySampledCounterexample(
             trace, initialMachines: scenario.initialMachines(), renderedActions: rendered.actions,
             maximumDepth: maximumDepth, checkingDeadlock: false)
         let stdout = try String(contentsOf: root.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
@@ -105,7 +106,8 @@ package enum TLCWitnessVerification {
         guard let trace = try? Data(contentsOf: traceURL), !trace.isEmpty else {
             throw ValidationEvidenceComparisonError.invalidEvidence("missing TLC counterexample")
         }
-        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replayCounterexample(
+        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64,
+                position: rendered.positionProjection).replayCounterexample(
             trace, initialMachines: scenario.initialMachines(), renderedActions: rendered.actions,
             maximumStates: report.maximumStates, checkingDeadlock: exitStatus == 11, globalFreeze: scenario.checking.globalFreeze)
 

@@ -10,6 +10,18 @@ import Testing
         #expect(values.allSatisfy { [10, 11, 20, 21].starts(with: $0) })
     }
 
+    @Test func eachMemberAdvancesItsOwnRangeCounter() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedFamilyRounds.Machine.initialMachines(), maximumStates: 10)
+        let totals = Set(graph.transitions.keys.map { $0.state.totals })
+        #expect(graph.transitions.count == 9)
+        for first in [0, 1, 3] {
+            for second in [0, 1, 3] { #expect(totals.contains([0: first, 1: second])) }
+        }
+        let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
+        #expect(terminal.count == 1)
+        #expect(terminal.keys.first?.state.totals == [0: 3, 1: 3])
+    }
+
     @Test func anEmptyRangeStartsFinished() throws {
         #expect(CheckedEmptyRange().position == .finished)
         let start = try #require(CheckedEmptyRange.Machine.initialMachines().first)

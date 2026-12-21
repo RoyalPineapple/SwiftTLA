@@ -34,10 +34,20 @@ struct ConstantStateClaimsTests {
             #expect(try graph.trace(to: witness).count == 1)
             #expect(graph.reachabilityResults[.absentWitness] == .unreachable)
             let rendered = try renderCorpusValidation(scenario)
+            for predicate in ["trueInvariant == TRUE", "falseInvariant == FALSE", "initialWitness == TRUE",
+                              "absentWitness == FALSE", "configuredWitness == enabled"] {
+                #expect(rendered.tlaBundle.tla.contains(predicate + " /\\ value = value"))
+            }
+            for goal in ["initialWitness", "absentWitness", "configuredWitness"] {
+                #expect(rendered.tlaBundle.tla.contains("\(goal)_unreached == ~\(goal)"))
+                #expect(rendered.tlaBundle.cfg.contains("INVARIANT \(goal)_unreached"))
+            }
+            let backend = try compiledFixture(ConstantStateClaims.self,
+                in: "../../Sources/UpstreamParity/ValidationModels/ConstantStateClaims.swift").render(validation: scenario)
             for predicate in ["trueInvariant == (TRUE)", "falseInvariant == (FALSE)",
                               "initialWitness == (~(TRUE))", "absentWitness == (~(FALSE))",
                               "configuredWitness == (~(enabled))"] {
-                #expect(rendered.tlaBundle.tla.contains(predicate + " /\\ (value = value)"))
+                #expect(backend.tlaBundle.tla.contains(predicate + " /\\ (value = value)"))
             }
         }
     }

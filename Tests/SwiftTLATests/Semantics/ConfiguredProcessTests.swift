@@ -62,7 +62,10 @@ struct ConfiguredProcessTests {
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: false)
             let tla = try renderCorpusValidation(scenario).tlaBundle.tla
             #expect(tla.contains("\\A"))
-            #expect(tla.contains("(\\A process \\in nodes : WF_<<selected, pc>>(visit(process)))"))
+            #expect(tla.contains("(\\A member \\in nodes : WF_vars(visit(member)))"))
+            let backend = try compiledFixture(WeaklyFairConfiguredProcessMachine.self,
+                in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: scenario)
+            #expect(backend.tlaBundle.tla.contains("(\\A process \\in nodes : WF_<<selected, pc>>(visit(process)))"))
         }
     }
 
@@ -71,7 +74,10 @@ struct ConfiguredProcessTests {
         for scenario in try StronglyFairConfiguredProcessMachine.scenarios() {
             try checkFairness(try #require(scenario.initialMachines().first),
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: true)
-            #expect(try renderCorpusValidation(scenario).tlaBundle.tla.contains("(\\A process \\in nodes : SF_<<selected, pc>>(visit(process)))"))
+            #expect(try renderCorpusValidation(scenario).tlaBundle.tla.contains("(\\A member \\in nodes : SF_vars(visit(member)))"))
+            let backend = try compiledFixture(StronglyFairConfiguredProcessMachine.self,
+                in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: scenario)
+            #expect(backend.tlaBundle.tla.contains("(\\A process \\in nodes : SF_<<selected, pc>>(visit(process)))"))
         }
     }
 
