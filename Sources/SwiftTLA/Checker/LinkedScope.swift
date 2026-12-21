@@ -2,7 +2,7 @@ import Foundation
 
 /// A checker may persist evidence. Executing a generated machine never requires a store.
 package protocol LinkedReductionStore: Sendable {
-    func resolve(keys: [Data], accept: (Int, Data) throws -> Bool, build: ([Int]) throws -> [Int: Data]) throws
+    func resolveBatch(keys: [Data?], accept: ([(Int, Data)]) throws -> Set<Int>, build: ([Int]) throws -> [Int: Data]) throws
         -> [(handle: String?, loaded: Bool, bytes: Int)]
     func digest(_ behavior: Data) -> String
 }
@@ -42,7 +42,7 @@ extension SystemMemberState {
 /// A cache entry describes a local machine, independently of the caller path.
 /// The generated digest covers code executed here. Validated children contribute
 /// only what can be observed through their actual interfaces.
-struct LinkedScope {
+struct LinkedScope: Sendable {
     private struct Identity: Encodable {
         let version = 4
         let implementation: String

@@ -108,12 +108,15 @@ package struct LinkedSearch: Sendable {
 
     /// Intern closed leaf problems before doing any work. The queue, address and current
     /// position stay at the declaration. A composite still executes its own scheduler.
-    init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = 64, storage: (any LinkedReductionStore)? = nil) throws {
+    init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = 64, storage: (any LinkedReductionStore)? = nil,
+         workers: Int = LinkedPreparation.defaultWorkers, observe: (@Sendable (LinkedPreparation.Event) -> Void)? = nil) throws {
         var groups = LeafGroups()
         if reason == nil { try groups.collect(nodes) }
+        let team = LinkedPreparation(workers: workers, observe: observe)
         var leaves: [Analysis] = []
-        for batch in groups.batches {
-            leaves += try Analysis.prepare(batch, children: LinkedSearch(), limit: limit, storage: storage)
+        for start in stride(from: 0, to: groups.batches.count, by: team.workers) {
+            let wave = Array(groups.batches[start...].prefix(team.workers))
+            leaves += try Analysis.prepare(wave, children: LinkedSearch(), limit: limit, storage: storage, team: team)
         }
         try self.init(nodes, reason: reason, limit: limit, byPath: groups.byPath, leaves: leaves, storage: storage)
     }
@@ -345,7 +348,8 @@ extension CheckRequest {
     }
 
     package func linkedSearch(initial: [Machine], maximumStates: Int, recovery: Bool = false,
-                              storage: (any LinkedReductionStore)? = nil) throws -> LinkedSearch {
+                              storage: (any LinkedReductionStore)? = nil, workers: Int = LinkedPreparation.defaultWorkers,
+                              observe: (@Sendable (LinkedPreparation.Event) -> Void)? = nil) throws -> LinkedSearch {
         guard let provider = initial.first as? any LinkedProvider else { return try LinkedSearch() }
         let safety = Set(Machine.invariantProperties + Machine.reachabilityProperties)
         let reason: String?
@@ -365,7 +369,7 @@ extension CheckRequest {
         guard let first = snapshots.first else { return try LinkedSearch() }
         return try MemberIDPools.$current.withValue(first.configuration.pools) {
             let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
-            return try LinkedSearch(nodes, reason: reason, limit: min(64, maximumStates), storage: storage)
+            return try LinkedSearch(nodes, reason: reason, limit: min(64, maximumStates), storage: storage, workers: workers, observe: observe)
         }
     }
 }

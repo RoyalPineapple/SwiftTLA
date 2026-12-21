@@ -1,4 +1,4 @@
-struct LinkedMaterial {
+struct LinkedMaterial: Sendable {
     let graph: LinkedGraph
     let keys: [SystemMemberState]
 }

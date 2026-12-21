@@ -1,0 +1,76 @@
+import Dispatch
+import Foundation
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
+
+/// One bounded team per check. Workers never submit work and then wait for it.
+/// A wave owns at most one open graph per worker. The second pass shares those
+/// graphs by value and publishes its results in input order.
+package struct LinkedPreparation: Sendable {
+    package enum Event: Sendable {
+        case discovery(String, Bool)
+        case partition(String, Bool)
+    }
+
+    package static let defaultWorkers = max(1, min(8, ProcessInfo.processInfo.activeProcessorCount - 1))
+    let workers: Int
+    let observe: (@Sendable (Event) -> Void)?
+
+    init(workers: Int = 1, observe: (@Sendable (Event) -> Void)? = nil) {
+        self.workers = min(8, max(1, workers))
+        self.observe = observe
+    }
+
+    private struct Jobs<Value: Sendable>: Sendable {
+        var next = 0
+        var results: [Result<Value, any Error>?]
+    }
+
+    /// The caller checks cancellation at the join before any publication. A worker
+    /// that sees cancellation stops dispatching other jobs from this wave.
+    func map<Input: Sendable, Output: Sendable>(
+        _ inputs: [Input], _ work: @Sendable (Input) throws -> Output
+    ) throws -> [Output] {
+        try Task.checkCancellation()
+        let width = min(workers, inputs.count)
+        guard width > 1 else {
+            return try inputs.map {
+                try Task.checkCancellation()
+                return try work($0)
+            }
+        }
+        let pools = MemberIDPools.current
+        let initial = Jobs<Output>(results: Array(repeating: nil, count: inputs.count))
+        #if canImport(os)
+        let jobs = OSAllocatedUnfairLock(initialState: initial)
+        #else
+        let jobs = Mutex(initial)
+        #endif
+        DispatchQueue.concurrentPerform(iterations: width) { _ in
+            MemberIDPools.$current.withValue(pools) {
+                while let index = jobs.withLock({ state -> Int? in
+                    guard state.next < inputs.count else { return nil }
+                    defer { state.next += 1 }
+                    return state.next
+                }) {
+                    let result = Result {
+                        try Task.checkCancellation()
+                        return try work(inputs[index])
+                    }
+                    jobs.withLock { state in
+                        state.results[index] = result
+                        if case .failure(let error) = result, error is CancellationError { state.next = inputs.count }
+                    }
+                }
+            }
+        }
+        try Task.checkCancellation()
+        return try jobs.withLock { $0.results }.map {
+            guard let result = $0 else { throw CancellationError() }
+            return try result.get()
+        }
+    }
+}
