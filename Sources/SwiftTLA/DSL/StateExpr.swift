@@ -294,10 +294,6 @@ public indirect enum StateExpr: Hashable, Sendable {
     case typeParameterValues(String)
     case variable(String)
     case parameter(ParameterReference)
-    case checkingRegister(CheckingRegisterReference)
-    case setCheckingRegister(CheckingRegisterReference, StateExpr)
-    case checkingLevel
-    case checkingDiameter
     case processLocalFamily(String)
     case currentProcess
     case programCounter

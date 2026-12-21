@@ -108,7 +108,6 @@ package struct DeclTable: Hashable, Sendable {
     }
 
     package let parameters: [CompiledParameterLayout]
-    package let checkingRegisters: [CompiledCheckingRegisterLayout]
     package private(set) var variables: [CompiledVariableLayout]
     // A selected empty State has no field on which to store its preference.
     private(set) var hasEmptyPreferredStart = false
@@ -122,10 +121,6 @@ package struct DeclTable: Hashable, Sendable {
     /// Each table is one pass over its source array, and renaming keeps the order. So a table and its source array
     /// agree by position, which is how the lowerer pairs a declaration with the identity given to it here.
     init(source spec: TLASpec) {
-        checkingRegisters = spec.checkingRegisters.enumerated().map {
-            .init(id: CheckingRegisterID(ordinal: $0.offset), reference: $0.element.reference,
-                swiftType: $0.element.swiftType)
-        }
         parameters = spec.parameters.enumerated().map {
             .init(binder: BinderID(ordinal: $0.offset), reference: $0.element.reference,
                 swiftType: $0.element.swiftType)

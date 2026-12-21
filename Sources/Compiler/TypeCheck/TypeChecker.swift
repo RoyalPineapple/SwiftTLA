@@ -348,20 +348,6 @@ package struct TypeChecker: Sendable {
 
     package mutating func checkProgram() throws -> CheckedIR {
         try inputs.requireBindersInScope()
-        var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
-        for register in inputs.layout.checkingRegisters {
-            guard let type = inputs.checkingRegisterTypes[register.id], type.resolved,
-                  let initial = inputs.semantics.behavior.checkingRegisterInitializations[register.id] else {
-                throw CompiledValueType.unresolvedDiagnostic(inputs.checkingRegisterTypes[register.id] ?? .unknown,
-                    at: "checkingRegisters.\(register.reference.name)")
-            }
-            do {
-                checkingRegisterInitializations[register.id] = try checkOperand(initial, expected: type)
-            } catch let diagnostic as CompilationDiagnostic {
-                throw Self.contextualDiagnostic("checkingRegisters.\(register.reference.name).initialization",
-                    causedBy: diagnostic, sourceSpan: register.reference.sourceSpan)
-            }
-        }
         var parameterDomains: [BinderID: IRExpr] = [:]
         for parameter in inputs.layout.parameters {
             guard let type = bindings[parameter.binder], type.resolved else {
@@ -511,7 +497,6 @@ package struct TypeChecker: Sendable {
         let behavior = CompiledBehavior(
             checkDeadlock: inputs.semantics.behavior.checkDeadlock,
             parameterDomains: parameterDomains,
-            checkingRegisterInitializations: checkingRegisterInitializations,
             namedViews: try inputs.semantics.behavior.namedViews.map { ($0.name, try checkView($0.expression, at: "views.\($0.name)")) },
             initializations: initializations,
             actions: actions,
@@ -998,7 +983,7 @@ package struct TypeChecker: Sendable {
             if case .checked(let result) = check { return checkedOccurrence(expression, annotation: result) }
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
         case .sequenceSelect, .foldFunction, .setSum, .enabledAction, .randomSubset, .randomElement, .nextState, .stutteringStep,
-             .setCheckingRegister, .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral,
+             .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral,
              .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead,
              .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide,
              .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
@@ -1562,16 +1547,10 @@ package struct TypeChecker: Sendable {
                             .discard,
                             .retainOperand(0), .check(lhs, expected: .bool),
                         ])
-                    case .nextState, .stutteringStep, .setCheckingRegister, .printReturning, .printT:
+                    case .nextState, .stutteringStep, .printReturning, .printT:
                         let contexts: [CompiledValueType]
                         let returnsBool: Bool
                         switch expression.operation {
-                        case .setCheckingRegister(let id):
-                            guard let type = inputs.checkingRegisterTypes[id] else {
-                                throw CompiledValueType.diagnostic("setCheckingRegister", "register has no declared type")
-                            }
-                            contexts = [type]
-                            returnsBool = true
                         case .stutteringStep: contexts = [.unknown, .bool]; returnsBool = true
                         case .printT: contexts = [.unknown]; returnsBool = true
                         case .printReturning: contexts = [.unknown, expected]; returnsBool = false
@@ -2884,13 +2863,6 @@ package struct TypeChecker: Sendable {
     private mutating func inferResolved(_ expression: IRExpr, expected: CompiledValueType = .unknown) throws -> CheckedType {
         let result: CompiledValueType
         switch expression.operation {
-        case .checkingRegister(let id):
-            guard let type = inputs.checkingRegisterTypes[id] else {
-                throw CompiledValueType.diagnostic("checkingRegister", "register has no declared type")
-            }
-            return try checkedType(type, expected: expected)
-        case .checkingLevel: return try checkedType(.int, expected: expected)
-        case .checkingDiameter: return try checkedType(.int, expected: expected)
         case .integerSet: return try checkedType(.set(.int), expected: expected)
         case .stringSet: return try checkedType(.set(.string), expected: expected)
         case .typeParameterValues(let name): return try checkedType(.set(.parameter(name)), expected: expected)

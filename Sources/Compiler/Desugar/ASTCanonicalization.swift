@@ -64,16 +64,15 @@ func alphaKey(_ action: ActionExpr) -> String {
     alphaKey(action, bindingNames: [])
 }
 
-func alphaKey(_ action: ActionExpr, bindingNames: [String], preservingEvaluation: Bool = false) -> String {
+func alphaKey(_ action: ActionExpr, bindingNames: [String]) -> String {
     var next = 0
     var environment: [String: String] = [:]
     for name in bindingNames {
         let (_, extended) = fresh(name, environment: environment, next: &next)
         environment = extended
     }
-    let preservesWriteArms = hasScheduledWriteAndFork(action)
-    if preservingEvaluation || preservesWriteArms {
-        return actionKey(action, environment: environment, next: &next, preservingForks: preservesWriteArms)
+    if hasScheduledWriteAndFork(action) {
+        return actionKey(action, environment: environment, next: &next, preservingForks: true)
     }
     let branches = ActionNormalization.branches(of: action) { semanticStateBranches($0).map(ActionExpr.guard_) }
     let keys = branches.map {
@@ -489,11 +488,6 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
             case .typeParameterValues(let name): parts.append("typeParameterValues(\(name))")
             case .variable(let name): parts.append("var(\(environment[name] ?? name))")
             case .parameter(let reference): parts.append("parameter(\(reference.name))")
-            case .checkingRegister(let reference): parts.append("checkingRegister(\(reference.name))")
-            case .checkingLevel: parts.append("checkingLevel")
-            case .checkingDiameter: parts.append("checkingDiameter")
-            case .setCheckingRegister(let reference, let value):
-                schedule([value], environment: environment) { "setCheckingRegister(\(reference.name),\($0[0]))" }
             case .processLocalFamily(let name): parts.append("processLocalFamily(\(environment[name] ?? name))")
             case .currentProcess: parts.append("currentProcess")
             case .programCounter: parts.append("programCounter")

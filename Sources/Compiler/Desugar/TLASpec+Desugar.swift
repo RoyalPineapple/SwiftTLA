@@ -127,7 +127,6 @@ extension TLASpec {
     lowered.checkedActionInputs = checkedActionInputs
     lowered.actionConstraints = actionConstraints
     lowered.parameters = parameters
-    lowered.checkingRegisters = checkingRegisters
     lowered.stateViews = stateViews
     lowered.generatedRefinements = generatedRefinements
     lowered.fairnessProfiles = fairnessProfiles

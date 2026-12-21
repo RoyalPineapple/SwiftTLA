@@ -8,19 +8,6 @@ package struct BinderID: Hashable, Sendable {
     package init(ordinal: Int) { self.ordinal = ordinal }
 }
 
-package struct CheckingRegisterID: Hashable, Sendable {
-    package let ordinal: Int
-    package init(ordinal: Int) { self.ordinal = ordinal }
-}
-
-package struct CompiledCheckingRegisterLayout: Hashable, Sendable {
-    package let id: CheckingRegisterID
-    package let reference: CheckingRegisterReference
-    package let swiftType: String
-    package init(id: CheckingRegisterID, reference: CheckingRegisterReference, swiftType: String) { self.id = id; self.reference = reference; self.swiftType = swiftType }
-
-}
-
 package struct CompiledParameterLayout: Hashable, Sendable {
     package let binder: BinderID
     package let reference: ParameterReference

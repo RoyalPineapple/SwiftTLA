@@ -146,7 +146,6 @@ package final class ParserSession {
             case recursiveOperator(String)
             /// A closure parameter of a helper function: an operator parameter of its definition.
             case operatorParameter(String, arity: Int)
-            case checkingScope
         }
 
         private struct Binding: Sendable {
@@ -174,12 +173,6 @@ package final class ParserSession {
 
         private init(bindings: [Binding]) {
             self.bindings = bindings
-        }
-
-        func isCheckingScope(_ reference: DeclReferenceExprSyntax) -> Bool {
-            guard let binding = bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true }),
-                  case .checkingScope = binding.meaning else { return false }
-            return true
         }
 
         func value(for reference: DeclReferenceExprSyntax) -> StateExpr? {
@@ -1053,7 +1046,6 @@ package final class ParserSession {
         scope: TypedFacadeScope,
         expectedEnumType: String? = nil
     ) -> StateExpr? {
-        if let checking = decodeCheckingExpression(expression, scope: scope) { return checking }
         if let domain = builtinDomain(expression, scope: scope) { return domain.value }
         // Resolve the complete owner before a local enum named Int can claim Swift.Int.min or .max.
         if let integer = decodeSwiftIntegerBound(expression, scope: scope) { return .value(.int(integer)) }
@@ -2009,7 +2001,6 @@ package final class ParserSession {
             default: break
             }
         }
-        if let checking = decodeCheckingExpression(expression, scope: scope) { return checking }
         if let enabled = decodeStepEnabledness(expression, scope: scope) { return enabled }
         if let array = expression.as(ArrayExprSyntax.self) {
             // Plain Swift: `[Outcome.prepared, .aborted]` takes its element type from the first element, as Swift does.
@@ -2505,11 +2496,6 @@ package final class ParserSession {
         if let field = authoredField(expression, scope: scope) { return field.1 }
         if effectObservation(expression, scope: scope) != nil { return .bool }
         if let domain = builtinDomain(expression, scope: scope) { return domain.type }
-        if let checking = decodeCheckingExpression(expression, scope: scope) {
-            if case .checkingLevel = checking { return .int }
-            if case .checkingDiameter = checking { return .int }
-            return .bool
-        }
         if decodeStepEnabledness(expression, scope: scope) != nil { return .bool }
         let expression = unparenthesized(expression)
         if decodesHelperBody, let payload = oneOfPayloadValueType(expression, scope: scope) { return payload }

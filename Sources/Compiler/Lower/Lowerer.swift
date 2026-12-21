@@ -164,20 +164,6 @@ struct Lowerer {
     }
 
     mutating func lower() throws -> CompiledSemantics {
-        guard spec.checkingRegisters.allSatisfy({ !$0.reference.name.isEmpty }),
-              Set(spec.checkingRegisters.map(\.reference)).count == spec.checkingRegisters.count,
-              Set(spec.checkingRegisters.map { $0.reference.name }).count == spec.checkingRegisters.count else {
-            throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "checkingRegisters",
-                expected: "distinct register declarations and nonempty source names",
-                actual: "duplicate or unnamed register declaration",
-                nextSafeAction: "Give every checking register a distinct, nonempty name.")
-        }
-        var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
-        if !spec.checkingRegisters.isEmpty { requiredStandardModules.insert(.tlc) }
-        for (declaration, register) in zip(spec.checkingRegisters, layout.checkingRegisters) {
-            checkingRegisterInitializations[register.id] = try lower(declaration.initial,
-                at: "checkingRegisters.\(declaration.reference.name).initial", scope: rootScope)
-        }
         guard spec.parameters.allSatisfy({ !$0.reference.name.isEmpty }),
               Set(spec.parameters.map(\.reference)).count == spec.parameters.count,
               Set(spec.parameters.map { $0.reference.name }).count == spec.parameters.count else {
@@ -429,7 +415,6 @@ struct Lowerer {
             behavior: .init(
                 checkDeadlock: spec.checkDeadlock,
                 parameterDomains: parameterDomains,
-                checkingRegisterInitializations: checkingRegisterInitializations,
                 namedViews: namedViews,
                 initializations: orderedInitializations,
                 actions: actions,
@@ -859,32 +844,6 @@ struct Lowerer {
                     }
                     lowered.append(.init(expression: .boundValue(parameter.binder), operatorReferences: [],
                         bindingReferences: [parameter.binder]))
-                    }()
-                case .checkingRegister(let reference), .setCheckingRegister(let reference, _):
-                    try { () throws in
-                    guard let register = layout.checkingRegisters.first(where: { $0.reference == reference }) else {
-                        throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
-                            expected: "a checking register owned by this model",
-                            actual: "foreign or undeclared register '\(reference.name)'",
-                            nextSafeAction: "Refer to a checking register attached to this model.")
-                    }
-                    requiredStandardModules.insert(.tlc)
-                    if case .setCheckingRegister(_, let value) = expression {
-                        scheduleUnary(value, at: path, scope: scope,
-                            operation: .setCheckingRegister(register.id), on: &tasks)
-                    } else {
-                        lowered.append(.init(expression: .init(operation: .checkingRegister(register.id), children: []), operatorReferences: []))
-                    }
-                    }()
-                case .checkingLevel:
-                    try { () throws in
-                    requiredStandardModules.insert(.tlc)
-                    lowered.append(.init(expression: .init(operation: .checkingLevel, children: []), operatorReferences: []))
-                    }()
-                case .checkingDiameter:
-                    try { () throws in
-                    requiredStandardModules.insert(.tlc)
-                    lowered.append(.init(expression: .init(operation: .checkingDiameter, children: []), operatorReferences: []))
                     }()
                 case .controlLocation(let reference):
                     try { () throws in

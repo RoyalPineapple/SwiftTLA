@@ -45,10 +45,8 @@ extension SwiftEmitter {
                 ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[$0.id]!)
             return "let \(variable($0.id)): \(type)"
         }.joined(separator: "\n")
-        let registers = program.layout.checkingRegisters
         let arrivalEvaluation = if checksArrivalEvaluation {
             """
-            \(registers.isEmpty ? "" : "public static var _recordsArrivalCheckingRegisters: \(nativeBoolType) { true }")
             public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
                 var probe: CheckingContext<CheckingRegisters>? = context
                 defer { context = probe! }
@@ -56,13 +54,6 @@ extension SwiftEmitter {
             }
             """
         } else { "" }
-        let registerNames = GeneratedMachineAPI.generatedIdentifiers(registers.map { $0.reference.name }, fallback: "register")
-        let registerFields = try zip(registers, registerNames).map { register, name in
-            "public var \(name): \(try swiftType(program.checkingRegisterTypes[register.id]!))"
-        }.joined(separator: "\n")
-        let registerInitializers = try zip(registers, registerNames).map { register, name in
-            "\(name): \(try expression(program.behavior.checkingRegisterInitializations[register.id]!))"
-        }.joined(separator: ", ")
         let configurationComparison: String
         if program.layout.parameters.isEmpty {
             configurationComparison = "true"
@@ -77,10 +68,9 @@ extension SwiftEmitter {
         }
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
-            \(registerFields)
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
-            return CheckingRegisters(\(registerInitializers))
+            return CheckingRegisters()
         }
         public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
@@ -818,7 +808,6 @@ extension SwiftEmitter {
         let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
         pending += api.variables.compactMap { program.variableTypes[$0.id] }
         pending += program.layout.parameters.compactMap { program.bindingTypes[$0.binder] }
-        pending += program.checkingRegisterTypes.values
         stored += program.variableTypes.values
         for action in api.actions {
             pending += action.bindings.compactMap { $0.isPublic ? program.bindingTypes[$0.binder] : nil }

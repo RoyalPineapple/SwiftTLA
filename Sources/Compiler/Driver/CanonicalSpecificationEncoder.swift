@@ -5,7 +5,6 @@ import SwiftTLA
 /// Encodes the lowered declaration plan with unambiguous field boundaries.
 struct CanonicalSpecificationEncoder {
     private var output = ""
-    private var preservesActionEvaluation = false
 
     mutating func encode(_ spec: TLASpec) -> String {
         specification(spec)
@@ -24,7 +23,6 @@ struct CanonicalSpecificationEncoder {
     }
 
     private mutating func specification(_ spec: TLASpec) {
-        preservesActionEvaluation = !spec.checkingRegisters.isEmpty
         field("spec.name", spec.name)
         let layout = DeclTable(source: spec)
         field("declarationLayout", layout.canonicalEncoding(
@@ -34,12 +32,6 @@ struct CanonicalSpecificationEncoder {
             node("constant", [$0.name, canonicalValue($0.value)])
         }
         list("constants", constants) { $0 }
-        if !spec.checkingRegisters.isEmpty {
-            let registers = spec.checkingRegisters.map {
-                node("checkingRegister", [$0.reference.name, $0.swiftType, canonicalExpression($0.initial)])
-            }
-            list("checkingRegisters", registers) { $0 }
-        }
         if !spec.parameters.isEmpty {
             let parameters = spec.parameters.map {
                 // A parameter with no domain encodes `given`: its value is always supplied.
@@ -213,7 +205,7 @@ struct CanonicalSpecificationEncoder {
     }
 
     private func canonicalActionExpression(_ expression: ActionExpr) -> String {
-        node("action", [alphaKey(expression, bindingNames: [], preservingEvaluation: preservesActionEvaluation)])
+        node("action", [alphaKey(expression, bindingNames: [])])
     }
 
     private func canonicalTemporal(_ expression: TemporalCondition<StateExpr>) -> String {

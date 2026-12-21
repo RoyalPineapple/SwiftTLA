@@ -116,7 +116,6 @@ package struct IRProgram: Sendable {
         /// Only the specializer plans these routes. No later pass can change one.
         let checkedProjectionRoutes: CheckedProjectionRoutes
         let variableTypes: [VariableID: CompiledValueType]
-        let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
         let bindingTypes: [BinderID: CompiledValueType]
         let binderNames: [BinderID: String]
         let functions: [ResolvedFunction]
@@ -148,7 +147,6 @@ package struct IRProgram: Sendable {
     package var projections: [ResolvedProjectionPair: ResolvedReadProjection] { storage.projections }
     var checkedProjectionRoutes: CheckedProjectionRoutes { storage.checkedProjectionRoutes }
     package var variableTypes: [VariableID: CompiledValueType] { storage.variableTypes }
-    package var checkingRegisterTypes: [CheckingRegisterID: CompiledValueType] { storage.checkingRegisterTypes }
     package var bindingTypes: [BinderID: CompiledValueType] { storage.bindingTypes }
     package var binderNames: [BinderID: String] { storage.binderNames }
     package var functions: [ResolvedFunction] { storage.functions }
@@ -179,7 +177,7 @@ package struct IRProgram: Sendable {
     func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
         _ = try containsExpression(in: [domain], followingCalls: true) { expression in
             switch expression.operation {
-            case .stateVariable, .enabledAction, .controlLocation, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter:
+            case .stateVariable, .enabledAction, .controlLocation:
                 throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                     path: path, expected: "an immutable domain independent of machine state",
                     actual: expression.operation.diagnosticName,
@@ -190,13 +188,6 @@ package struct IRProgram: Sendable {
     }
 
     private func validateDomains() throws {
-        for register in layout.checkingRegisters {
-            guard let initial = behavior.checkingRegisterInitializations[register.id] else {
-                throw Self.incompleteResolution("checkingRegisters.\(register.reference.name)", "missing resolved initializer")
-            }
-            try requireImmutableDomain(initial,
-                path: "checkingRegisters.\(register.reference.name).initial at \(register.reference.sourceSpan)")
-        }
         // A parameter without a domain has no entry: its value is always given.
         for parameter in layout.parameters {
             guard let domain = behavior.parameterDomains[parameter.binder] else { continue }
@@ -284,9 +275,6 @@ extension IRProgram {
             throw Self.incompleteResolution("expression.variable[\(id.ordinal)]", "no state declaration for the read")
         case .boundValue(let id) where binderNames[id] == nil:
             throw Self.incompleteResolution("expression.binder[\(id.ordinal)]", "no declaration for the resolved binder")
-        case .checkingRegister(let id) where checkingRegisterTypes[id] == nil,
-             .setCheckingRegister(let id) where checkingRegisterTypes[id] == nil:
-            throw Self.incompleteResolution("expression.checkingRegister[\(id.ordinal)]", "no checking register for the operation")
         case .controlLocation(let id) where !locations.contains(id), .value(.controlLocation(let id)) where !locations.contains(id):
             throw Self.incompleteResolution("expression.controlLocation[\(id.ordinal)]", "no resolved control location")
         case .enabledAction(let id) where !behavior.actions.indices.contains(id.ordinal):

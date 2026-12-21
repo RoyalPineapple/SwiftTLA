@@ -49,7 +49,6 @@ package final class CompiledTypeInputs: Sendable {
     let semantics: CompiledSemantics
     let bindings: CompiledBindingTable
     package let variableTypes: [VariableID: CompiledValueType]
-    package let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
     package let bindingTypes: [BinderID: CompiledValueType]
     package let types: CompiledTypeContext
 
@@ -67,10 +66,6 @@ package final class CompiledTypeInputs: Sendable {
         semantics = compilation.semantics
         bindings = compilation.bindings
         self.types = types
-        checkingRegisterTypes = try Dictionary(uniqueKeysWithValues: layout.checkingRegisters.map {
-            ($0.id, try resolveSourceType($0.swiftType))
-        })
-
         variableTypes = try Dictionary(uniqueKeysWithValues: layout.variables.map { variable in
             (variable.id, try variable.resolvedValueType
                 ?? variable.generatedSwiftType.map(resolveSourceType) ?? .unknown)

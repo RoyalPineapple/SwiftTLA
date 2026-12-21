@@ -1105,10 +1105,8 @@ enum AlgorithmLowerer {
         func rewritten(_ expression: StateExpr, localRoots: Set<String>) -> StateExpr {
             switch expression {
             case .typeParameterValues, .typedEmptySet: return expression
-            case .sourceIssue, .value, .integerSet, .stringSet, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .programCounter, .procedureStack, .controlLocation:
+            case .sourceIssue, .value, .integerSet, .stringSet, .parameter, .programCounter, .procedureStack, .controlLocation:
                 return expression
-            case .setCheckingRegister(let reference, let value):
-                return .setCheckingRegister(reference, rewritten(value, localRoots: localRoots))
             case .currentProcess:
                 return .variable(processBinding.rawValue)
             case .variable(let name):

@@ -4,7 +4,6 @@ package struct CompiledBehavior: Sendable {
     package let checkDeadlock: Bool
     /// The domain of each parameter that states one with `@In`. A parameter without one is always given.
     package let parameterDomains: [BinderID: IRExpr]
-    package let checkingRegisterInitializations: [CheckingRegisterID: IRExpr]
     package var namedViews: [(name: String, expression: IRExpr)] = []
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
     package private(set) var actions: CompiledActionCatalog
@@ -20,10 +19,6 @@ package struct CompiledBehavior: Sendable {
     package let constraints: [CompiledClause]
     package let actionConstraints: [CompiledClause]
     package let assumptions: [CompiledClause]
-
-    mutating func outlineGuards() {
-        actions.outlineGuards(checkingRegisters: !checkingRegisterInitializations.isEmpty)
-    }
 
     mutating func resolveActionNames(reserving names: Set<String>, preservingDirectNext: Bool) {
         actions.resolveNames(reserving: names, preservingDirectNext: preservingDirectNext)
@@ -51,9 +46,6 @@ package struct CompiledBehavior: Sendable {
     ) rethrows -> Self {
         let root = IRStructuralScope()
         let parameterDomains = try mode.mapValues(parameterDomains) { try expression($0, root, .domain) }
-        let registerInitializations = try mode.mapValues(checkingRegisterInitializations) {
-            try expression($0, root, .initializer)
-        }
         let views = try mode.map(namedViews) { view in
             let value = try expression(view.expression, root, .view)
             return (view.name, value)
@@ -106,7 +98,7 @@ package struct CompiledBehavior: Sendable {
         let assumptions = try mode.map(assumptions) { try $0.map { try expression($0, root, .condition) } }
         return mode.assemble(self) {
             .init(checkDeadlock: checkDeadlock, parameterDomains: parameterDomains,
-                checkingRegisterInitializations: registerInitializations, namedViews: views,
+                namedViews: views,
                 initializations: initializations, actions: actions,
                 enabledActionIndices: enabledActionIndices, enabledActionDependencies: enabledActionDependencies,
                 invariants: invariants, reachabilityProperties: reachability, temporalProperties: temporals,

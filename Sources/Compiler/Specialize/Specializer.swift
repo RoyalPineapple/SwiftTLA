@@ -50,8 +50,7 @@ private final class Specializer {
     }
 
     func resolve() throws -> IRProgram.Storage {
-        var behavior = try checked.behavior.map(root)
-        behavior.outlineGuards()
+        let behavior = try checked.behavior.map(root)
         let replacements = try checked.formalModuleReplacements.map {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
                 definitionName: $0.definitionName, expression: try root($0.expression))
@@ -80,7 +79,7 @@ private final class Specializer {
             generatedRefinements: generatedRefinements, enums: types.enums,
             projections: projectionChecks.filter { $0.value != .rejected }, checkedProjectionRoutes: checkedProjectionRoutes,
             variableTypes: checked.variableTypes,
-            checkingRegisterTypes: inputs.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
+            bindingTypes: checked.bindingTypes, binderNames: binderNames,
             functions: resolvedFunctions)
     }
 

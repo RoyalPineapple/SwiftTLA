@@ -1344,7 +1344,6 @@ struct CompilerPipelineCanonicalizationTests {
         try #require(reorderedInitials.map(\.variable) != source.initializations.map(\.variable))
         let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
             parameterDomains: source.parameterDomains,
-            checkingRegisterInitializations: source.checkingRegisterInitializations,
             initializations: reorderedInitials,
             actions: source.actions,
             enabledActionIndices: source.enabledActionIndices,
@@ -1360,7 +1359,7 @@ struct CompilerPipelineCanonicalizationTests {
             behavior: reordered, generatedRefinements: program.generatedRefinements, enums: program.enums,
             projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
             variableTypes: program.variableTypes,
-            checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
+            bindingTypes: program.bindingTypes,
             binderNames: program.binderNames, functions: program.functions)
     }
 

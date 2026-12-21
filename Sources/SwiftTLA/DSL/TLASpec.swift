@@ -312,7 +312,6 @@ public struct TLASpec: Sendable {
   package var variables: [NamedVar]
   package var constants: [ConstantDecl]
   package var parameters: [ModelParameterDeclaration] = []
-  package var checkingRegisters: [CheckingRegisterDeclaration] = []
   package var stateViews: [StateView] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.

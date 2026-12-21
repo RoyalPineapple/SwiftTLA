@@ -450,9 +450,6 @@ package final class SpecificationScope {
 
     package init() {}
 
-    public var checkingLevel: Expr<Int> { Expr(.checkingLevel) }
-    public var checkingDiameter: Expr<Int> { Expr(.checkingDiameter) }
-
     public func parameter<Value: TLAValueType, Domain: FormalSetValue>(
         tlaName: String? = nil, as: Value.Type, in domain: some TypedExpression<Domain>, label: String? = nil, _name: String = "",
         _sourceOffset: Int? = nil, _sourceLength: Int = 0
