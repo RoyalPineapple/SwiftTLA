@@ -201,43 +201,7 @@ struct CheckedGraphSpecification: GraphSpecification {
             }
             var calls: [[TLAValue]] = [[]]
             for parameter in action.parameters {
-                let values: [TLAValue]
-                switch (parameter.domain, parameter.type) {
-                case (.wholeType, .bool): values = [.bool(false), .bool(true)]
-                case (.wholeType, .enumeration(let family)) where !family.tagged && !family.isUnion:
-                    values = family.cases.map(\.formalValue)
-                case (.members(let members), _):
-                    switch members.kind {
-                    case .setLiteral(let members):
-                        values = try Set(members.map { item -> TLAValue in
-                            switch item.kind {
-                            case .int(let n): return .int(n)
-                            case .bool(let b): return .bool(b)
-                            case .string(let s): return .string(s)
-                            case .enumCase(let index, _) where item.isWrittenOut:
-                                if case .enumeration(let family) = item.type { return family.cases[index].formalValue }
-                                fallthrough
-                            default: throw EvidenceFormatError.invalidField(record: name, field: "literal action domain")
-                            }
-                        }).sorted()
-                    case .setting(let id):
-                        let setting = model.settings[id.index]
-                        guard let key = TLAStateProjection.Token(validating: setting.name.swift),
-                              case .set(let domain) = settings?.value(for: key) else {
-                            throw EvidenceFormatError.invalidField(record: name, field: "configured action domain")
-                        }
-                        values = domain.sorted()
-                    case .apply(.rangeMembers, let ranges):
-                        guard case .apply(let op, let limits) = ranges[0].kind, op == .closedRange || op == .halfOpenRange,
-                              case .int(let lower) = limits[0].kind, case .int(let upper) = limits[1].kind,
-                              lower <= upper, lower >= Int32.min, upper <= Int32.max else {
-                            throw EvidenceFormatError.invalidField(record: name, field: "finite integer action domain")
-                        }
-                        values = (lower..<(op == .closedRange ? upper + 1 : upper)).map(TLAValue.int)
-                    default: throw EvidenceFormatError.invalidField(record: name, field: "finite action domain")
-                    }
-                default: throw EvidenceFormatError.invalidField(record: name, field: "finite action domain")
-                }
+                let values = try model.actionValues(parameter, settings: settings)
                 calls = calls.flatMap { arguments in values.map { arguments + [$0] } }
             }
             return calls.map { arguments in

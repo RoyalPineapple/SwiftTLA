@@ -44,3 +44,38 @@ struct ComparisonOptionTests {
         }
     }
 }
+
+extension ComparisonOptionTests {
+    @Test func actionsUseTheMembersOfNamedRangesAndArrays() throws {
+        let source = """
+            @TLAModel struct Input {
+                private static let ballots = 1...2
+                private static let words = ["go", "go", "wait"]
+                private(set) var chosen = 0
+                @Action mutating func vote(@In(Self.ballots) number: Int, @In(Self.words) word: String) {
+                    if word == "go" { chosen = number }
+                }
+            }
+            """
+        let run = try CheckedGraphSpecification(source: source, file: "Input.swift", declaration: "Input")
+        #expect(run.actions.map(\.arguments) == [
+            [.int(1), .string("go")], [.int(1), .string("wait")],
+            [.int(2), .string("go")], [.int(2), .string("wait")]
+        ])
+    }
+}
+
+extension ComparisonOptionTests {
+    @Test func aComputedPopulationCannotLoseAllItsActionLabels() {
+        let source = """
+            @TLAModel struct Filtered {
+                private static let numbers = [1, 2, 3]
+                private(set) var chosen = 0
+                @Action mutating func choose(@In(Self.numbers.map { n in n + 1 }) number: Int) { chosen = number }
+            }
+            """
+        #expect(throws: EvidenceFormatError.invalidField(record: "number", field: "finite action domain")) {
+            try CheckedGraphSpecification(source: source, file: "Filtered.swift", declaration: "Filtered")
+        }
+    }
+}
