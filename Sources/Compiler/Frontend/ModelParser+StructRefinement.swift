@@ -64,9 +64,9 @@ extension ParserSession {
         }
         // A refinement is named by its property. `@TLAName("Name")` gives it another name in TLA+.
         if let leftover = StructModelSyntax.writtenName(in: attribute, owner: "claim", by: "property") { throw leftover }
-        let name = try StructModelSyntax.formalName(in: property.attributes, swiftName: identifier.sourceIdentifierName)
+        let names = try StructModelSyntax.spellings(in: property.attributes, acceptsLabel: true)
+        let name = names.formal ?? identifier.sourceIdentifierName
         let behavior = try StructModelSyntax.refinementBehavior(attribute)
-        let displayLabel = try StructModelSyntax.propertyDisplayLabel(in: property.attributes)
         let instance = "RefinementTarget_" + identifier.sourceIdentifierName
         let configPath = "generatedModelInstances.\(instance)"
         let statePath = "generatedRefinements.\(name)"
@@ -74,7 +74,7 @@ extension ParserSession {
         components.generatedModelInstances.append(ParsedGeneratedModelInstance(
             name: instance, targetModelType: result.trimmedDescription + ".Machine", fieldBindings: []))
         components.generatedRefinements.append(ParsedGeneratedModelRefinement(name: name,
-            reference: .init(name: name, displayLabel: displayLabel),
+            reference: .init(name: name, displayLabel: names.label),
             instanceName: instance, behavior: behavior, fieldMappings: mappings, destination: .model))
         for path in [configPath, statePath] {
             declarationLocations.properties[path, default: []].append(property.positionAfterSkippingLeadingTrivia.utf8Offset)

@@ -30,20 +30,17 @@ extension StructModelSyntax {
         }
         return try ModelHelperFunctions.read(functions, startingAt: references)
     }
-}
 
-extension ParserSession {
-    static func structHelperName(_ function: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> String {
-        let attributes = function.attributes.compactMap { $0.as(AttributeSyntax.self) }
-            .filter { SourceDeclarationTypes.attributeName($0) == "TLAName" }
-        guard let attribute = attributes.first else { return function.name.sourceIdentifierName }
-        guard attributes.count == 1, let arguments = attribute.arguments?.as(LabeledExprListSyntax.self),
-              arguments.count == 1, let argument = arguments.first, argument.label == nil,
-              let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty else {
-            throw SourceParseDiagnostic(message: "Give the helper one formal operator name with @TLAName(\"Name\").",
-                source: attribute)
+    /// Overloads and properties may force the gate to allocate a distinct
+    /// formal name. The method token identifies its helper across syntax trees.
+    func helperName(_ method: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> String {
+        let start = method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        if let checked = checkedModel?.helpers.first(where: {
+            $0.name.swift == method.name.text && $0.span.utf8.lowerBound == start
+        }) {
+            return checked.name.tla ?? method.name.sourceIdentifierName
         }
-        return name
+        return try Self.spellings(in: method.attributes, acceptsLabel: false).formal ?? method.name.sourceIdentifierName
     }
 }
 

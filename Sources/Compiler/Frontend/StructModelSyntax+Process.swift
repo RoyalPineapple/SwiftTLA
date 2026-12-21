@@ -28,7 +28,8 @@ extension StructModelSyntax {
                 try primitives.validate(.init(primitive: .progress, qualified: result.qualified), at: written)
             }
             let turn = checked?.turns.first { $0.method.swift == method.name.text }
-            let name = try turn?.sourceLabel ?? ParserSession.structHelperName(method)
+            let name = try turn?.sourceLabel ?? StructModelSyntax.spellings(in: method.attributes, acceptsLabel: false).formal
+                ?? method.name.sourceIdentifierName
             return ActionMethod(function: method, formalName: name,
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
                 fairness: nil, fairnessProjection: nil, isProcessTurn: true,

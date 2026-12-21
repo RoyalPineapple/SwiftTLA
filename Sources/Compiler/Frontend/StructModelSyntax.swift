@@ -585,7 +585,7 @@ package struct StructModelSyntax {
         if let checked {
             formalName = checked.tla ?? Name.unescaped(checked.swift)
         } else {
-            formalName = try Self.formalName(in: function.attributes, swiftName: function.name.sourceIdentifierName)
+            formalName = try Self.spellings(in: function.attributes, acceptsLabel: false).formal ?? function.name.sourceIdentifierName
         }
         var fairness: String?
         var fairnessProjection: ExprSyntax?
@@ -663,7 +663,8 @@ package struct StructModelSyntax {
                 parameters = []
             }
             let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) ?? []
-            var name = identifier.sourceIdentifierName
+            let names = try Self.spellings(in: attributes, acceptsLabel: declaration.is(VariableDeclSyntax.self) || role == .temporal)
+            let name = names.formal ?? identifier.sourceIdentifierName
             switch role {
             case .invariant, .reachable, .temporal, .stateView, .symmetry, .actionConstraint, .fairness:
                 // A claim is named by its property. `@TLAName("Name")` gives it another name in TLA+.
@@ -671,16 +672,13 @@ package struct StructModelSyntax {
                 guard arguments.isEmpty else {
                     throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
                 }
-                name = try Self.formalName(in: attributes, swiftName: name)
             case .assumption, .constraint:
                 guard arguments.isEmpty else {
                     throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
                 }
             }
-            let displayLabel = [.invariant, .reachable, .temporal].contains(role)
-                ? try Self.propertyDisplayLabel(in: attributes) : nil
             property = CheckingProperty(role: role, declaration: declaration, parameters: parameters, name: name,
-                displayLabel: displayLabel, resultType: resultType, body: body)
+                displayLabel: names.label, resultType: resultType, body: body)
         }
         return property
     }
@@ -700,20 +698,16 @@ package struct StructModelSyntax {
         return true
     }
 
-    /// The formal name of a claim or an action: the one `@TLAName("Name")` gives, or else its Swift name.
-    /// `@TLAName(label:)` is a report label, not a name, so it is not read here.
+    static func spellings(
+        in attributes: AttributeListSyntax, acceptsLabel: Bool
+    ) throws(SourceParseDiagnostic) -> (formal: String?, label: String?) {
+        do { return try Gate.spellings(attributes, acceptsLabel: acceptsLabel) } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
+        }
+    }
+
     static func formalName(in attributes: AttributeListSyntax, swiftName: String) throws(SourceParseDiagnostic) -> String {
-        let names = attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { name in
-            SourceDeclarationTypes.attributeName(name) == "TLAName"
-                && name.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil
-        }
-        guard let name = names.first else { return swiftName }
-        guard names.count == 1, let arguments = name.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
-              let text = arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-              !text.isEmpty else {
-            throw SourceParseDiagnostic(message: "Give one formal name with one @TLAName(\"Name\").", source: name)
-        }
-        return text
+        try spellings(in: attributes, acceptsLabel: true).formal ?? swiftName
     }
 
     /// A name written in the mark, as in `@Invariant("Safe")`, is the old spelling. The message shows the new one.
@@ -723,22 +717,6 @@ package struct StructModelSyntax {
         let written = String(reflecting: literal.representedLiteralValue ?? "X")
         return SourceParseDiagnostic(message: "Name the \(owner) by its \(declaration). Write `@TLAName(\(written))` to give it "
             + "another name in TLA+.", source: attribute)
-    }
-
-    static func propertyDisplayLabel(in attributes: AttributeListSyntax) throws(SourceParseDiagnostic) -> String? {
-        let labels = attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { label in
-            SourceDeclarationTypes.attributeName(label) == "TLAName"
-                && label.arguments?.as(LabeledExprListSyntax.self)?.first?.label?.text == "label"
-        }
-        guard let label = labels.first else { return nil }
-        guard labels.count == 1, let arguments = label.arguments?.as(LabeledExprListSyntax.self),
-              arguments.count == 1,
-              let text = arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-              !text.isEmpty else {
-            throw SourceParseDiagnostic(message: "A property label requires one nonempty string literal without interpolation.",
-                source: label)
-        }
-        return text
     }
 }
 

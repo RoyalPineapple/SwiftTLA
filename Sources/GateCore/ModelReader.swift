@@ -932,7 +932,7 @@ struct ModelReader {
                     function.name, "A temporal claim with values is `@Temporal func name(@In(values) x: T) -> TemporalProperty`.")
             }
             let parameters = try domains(function)
-            let label = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+            let label = try ModelReader.propertyName(function.name.text, function.attributes, expressions)
             temporals.append(
                 .init(name: label, parameters: parameters, shape: try shape(body.statements, function.name),
                     span: expressions.span(function)))
@@ -1340,30 +1340,11 @@ struct ModelReader {
         return Name(swift, tla: names.formal, displayLabel: names.label)
     }
 
-    /// A report label may appear alongside a formal name in either order. Only
-    /// the formal name participates in TLA+ declarations and check selection.
     private static func spellings(
         _ attributes: AttributeListSyntax, _ expressions: ExprReader, acceptsLabel: Bool
     ) throws(Refusal) -> (formal: String?, label: String?) {
-        var formal: String?
-        var label: String?
-        for attribute in attributes {
-            guard let mark = attribute.as(AttributeSyntax.self), attributeName(mark) == Vocabulary.rename else { continue }
-            let argument = mark.argumentList?.first
-            let text = argument?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
-            if argument?.label?.text == "label" {
-                guard acceptsLabel else { throw expressions.refuse(mark, "A display label belongs on a property.") }
-                guard label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
-                    throw expressions.refuse(mark, "A property label requires one nonempty string literal without interpolation.")
-                }
-                label = text
-            } else {
-                guard formal == nil, argument?.label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
-                    throw expressions.refuse(mark, "Give one formal name with one @TLAName(\"Name\").")
-                }
-                formal = text
-            }
+        do { return try Gate.spellings(attributes, acceptsLabel: acceptsLabel) } catch {
+            throw expressions.refuse(error.source, error.message)
         }
-        return (formal, label)
     }
 }
