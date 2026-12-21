@@ -10,6 +10,8 @@ extension Gate {
         package let header: Name?
         package let model: Model?
         package let process: Model.Process?
+        /// Direct calls for Swift signatures, including when a sibling type is not in scope.
+        package let awaited: [String: Set<String>]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
@@ -21,10 +23,12 @@ extension Gate {
         let name: Name
         do { name = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
-            return .init(header: nil, model: nil, process: nil, diagnostics: [issue], unresolved: [])
+            return .init(header: nil, model: nil, process: nil, awaited: [:], diagnostics: [issue], unresolved: [])
         }
-        let issues = authoringDiagnostics(in: declaration, nestedInModel: nestedInModel)
-        guard issues.isEmpty else { return .init(header: name, model: nil, process: nil, diagnostics: issues, unresolved: []) }
+        let (issues, awaited) = authoring(in: declaration, nestedInModel: nestedInModel)
+        guard issues.isEmpty else {
+            return .init(header: name, model: nil, process: nil, awaited: awaited, diagnostics: issues, unresolved: [])
+        }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         var reader = ModelReader(file: declaration.name.text)
@@ -35,7 +39,8 @@ extension Gate {
             let node = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
             return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
         }
-        return .init(header: name, model: result?.model, process: reader.resolvedProcess, diagnostics: [], unresolved: unresolved)
+        return .init(header: name, model: result?.model, process: reader.resolvedProcess, awaited: awaited,
+            diagnostics: [], unresolved: unresolved)
     }
 
     private struct BodyIssue: DiagnosticMessage {

@@ -36,7 +36,7 @@ extension StructModelSyntax {
                 return Self.attribute(named: name, in: function.attributes) != nil
             }
             let awaited = function.map { turns.contains($0.name.sourceIdentifierName) } ?? false
-            let isStep = awaited && !marked("Action") && !marked("Process") && !(function.map(isProcedure) ?? false)
+            let isStep = awaited && !marked("Action") && !marked("Process") && function?.signature.effectSpecifiers?.asyncSpecifier == nil
             if let fair = attribute(named: "Fair", in: attributes) {
                 if isStep {
                     throw SourceParseDiagnostic(message: "Only @Unfair is accepted on a step. Use @Fair(.strong) on the process "
