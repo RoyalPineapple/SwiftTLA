@@ -199,12 +199,17 @@ extension Model.Process {
         package let locals: [Local]
         package let turns: [Turn]
         package var waiting: FieldID? { turns.compactMap(\.call).first?.waiting }
+        package let waitingStorageName: String?
         package var storesFrames: Bool { turns.contains { $0.frame != nil } }
         /// Existing per-member fields that also hold the result of a turn.
         package let forwarded: [FieldID: String]
-        package init(entry: Int?, canOmitPosition: Bool, locals: [Local], turns: [Turn], forwarded: [FieldID: String] = [:]) {
+        package init(
+            entry: Int?, canOmitPosition: Bool, locals: [Local], turns: [Turn], forwarded: [FieldID: String] = [:],
+            waitingStorageName: String? = nil
+        ) {
             self.canOmitPosition = canOmitPosition
             self.forwarded = forwarded
+            self.waitingStorageName = waitingStorageName
             self.entry = entry
             self.locals = locals
             self.turns = turns

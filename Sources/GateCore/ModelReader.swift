@@ -805,12 +805,12 @@ struct ModelReader {
                         storage: .carried))
                     scope.declare(field: "process.\(local.storage)", type)
                 }
-                if shape.sites.contains(where: { $0.linked != nil }) {
+                if let waitingStorageName = shape.waitingStorageName {
                     let type = processes.waitingType(shape)
                     let start = try processes.startWaiting(shape, &scope)
-                    fields.append(.init(name: Name("process.waiting", tla: "process_waiting"), type: type, start: start,
-                        span: at, storage: .carried))
-                    scope.declare(field: "process.waiting", type)
+                    let name = "process." + String(waitingStorageName.dropFirst("process_".count))
+                    fields.append(.init(name: Name(name, tla: waitingStorageName), type: type, start: start, span: at, storage: .carried))
+                    scope.declare(field: name, type)
                 }
             } catch { refusals.append(error) }
         } else if let procedure = procedureFunctions.values.min(by: {
