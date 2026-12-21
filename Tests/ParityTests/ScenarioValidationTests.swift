@@ -97,12 +97,14 @@ private func exhaustSafety<Scenario: ModelValidationScenario>(
     let cfg = try #require(rendered.tlaBundle.root.cfg)
     if id == "boulanger" {
         let constraints = cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTRAINT ") }
-        try #require(constraints == ["CONSTRAINT StateConstraint"])
+        try #require(constraints == ["CONSTRAINT withinTicketBound"])
     }
     let views = cfg.split(separator: "\n").filter { $0.hasPrefix("VIEW ") }.map(String.init)
-    let expectedViews = budget.view.map { ["VIEW " + $0] } ?? []
+    let expectedViews = budget.view == nil ? [] : ["VIEW ledgerAndMessages"]
     try #require(views == expectedViews)
-    if let view = budget.view {
+    if budget.view != nil {
+        let view = try #require(scenario.selectedViewName)
+        try #require(view == "ledgerAndMessages")
         // NanoBlockchain projects the ledger and messages. The name alone cannot identify that projection.
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("\(view) == ") }
         try #require(definitions.map(String.init) == ["\(view) == [ledgers |-> distributedLedger, received |-> received]"])

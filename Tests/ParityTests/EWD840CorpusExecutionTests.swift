@@ -1,6 +1,9 @@
 import PortTestScope
 import PortRegistry
 import UpstreamPorts
+import Foundation
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 import SwiftTLA
 import UpstreamParity
@@ -156,13 +159,16 @@ struct EWD840CorpusExecutionTests {
     func refinementExportsGeneratedAbstractModel() throws {
         let scenario = try #require(EWD840Checks.scenarios.map(\.request).first { $0.name == "EWD840" })
         let rendered = try renderCorpusValidation(scenario)
-        let abstractConfiguration = SyncTerminationDetectionModel.Machine.Configuration(nodeCount: 3)
-        let abstract = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: abstractConfiguration)
+        let file = projectURL("Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty && result.models.count == 1)
+        let abstract = try #require(result.models.first).exported()
         #expect(rendered.checkNames.contains("TDSpec"))
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY TDSpec"))
-        #expect(rendered.tlaBundle.imports.first { $0.name == abstract.tlaBundle.root.name }?.tla
-            == abstract.tlaBundle.root.tla)
-        #expect(rendered.tlaBundle.root.tla.contains("TDSpec == RefinementTarget_terminationReference!Spec"))
+        #expect(rendered.tlaBundle.imports.first { $0.name == "SyncTerminationDetectionModel" }?.tla == abstract.tla)
+        #expect(rendered.tlaBundle.root.tla.contains(
+            "TDSpec_target == INSTANCE SyncTerminationDetectionModel WITH N <- N, active <- active, terminationDetected <- terminationDetected"))
+        #expect(rendered.tlaBundle.root.tla.contains("TDSpec == TDSpec_target!Spec"))
     }
 
     @Test("EWD840's configured domain supplies all four-node initial functions")
