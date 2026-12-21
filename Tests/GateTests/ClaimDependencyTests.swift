@@ -114,6 +114,33 @@ struct ClaimDependencyTests {
         #expect(!parent.requirements.needsSnapshot)
     }
 
+    @Test func quantifyingLiveCopiesDoesNotReadTheirPositions() throws {
+        let model = try checked("""
+            @TLAModel struct Worker {
+                private(set) var jobs = 0
+                @Process private static func run() async throws { try await work() }
+                @Step private mutating func work() { jobs += 1 }
+                @Invariant var valid: Bool { jobs >= 0 }
+                @Invariant var complete: Bool { position != .finished || jobs == 1 }
+            }
+            @TLAModel struct Shift {
+                @Owned private(set) var workers: [MemberID<Worker>: Worker] = [:]
+                @Action mutating func hire(_ id: MemberID<Worker>) throws {
+                    try #when(workers[id] == nil)
+                    workers[id] = Worker()
+                }
+            }
+            """)
+        let claims = model.claimDependencies
+        let valid = try #require(claims.first { $0.name.swift == "workers.valid" })
+        let complete = try #require(claims.first { $0.name.swift == "workers.complete" })
+        #expect(valid.inputs.keySets == [.init(field: FieldID(0), path: [])])
+        #expect(valid.inputs.members.contains(.init(field: FieldID(0), path: [0])))
+        #expect(!valid.requirements.needsSnapshot)
+        #expect(complete.inputs.positions == [.init(field: FieldID(0), path: [1])])
+        #expect(complete.requirements.needsSnapshot)
+    }
+
     @Test func observedOutputAndLinkedQueuesAreNotUserState() throws {
         let sender = try checked("""
             @Outputs enum Notice { case sent }
