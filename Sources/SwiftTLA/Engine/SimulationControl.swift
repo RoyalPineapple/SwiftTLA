@@ -2593,7 +2593,7 @@ struct SimulationControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("SimulationControl")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("SimulationControl.swift:SimulationControl:1c7286d3534a6d04")
     }
 
     func _swiftTLAChecks_admitInitial() throws {

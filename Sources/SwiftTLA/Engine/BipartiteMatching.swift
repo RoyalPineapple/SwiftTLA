@@ -1653,7 +1653,7 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching.swift:BipartiteMatching:5d6928d2c9807d88")
     }
 
     func _swiftTLAChecks_nextLeft() throws {

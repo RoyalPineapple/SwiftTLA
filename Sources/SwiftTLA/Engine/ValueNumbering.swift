@@ -1755,7 +1755,7 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:6975804abe3600c")
     }
 
     func _swiftTLAChecks_admit() throws {

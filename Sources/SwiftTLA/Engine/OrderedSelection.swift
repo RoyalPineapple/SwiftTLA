@@ -813,7 +813,7 @@ package struct OrderedSelection {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("OrderedSelection")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("OrderedSelection.swift:OrderedSelection:70864e2844912178")
     }
 
     func _swiftTLAChecks_scan() throws {

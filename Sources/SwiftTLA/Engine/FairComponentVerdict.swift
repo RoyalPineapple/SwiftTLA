@@ -1353,7 +1353,7 @@ package struct FairComponentVerdict {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairComponentVerdict")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairComponentVerdict.swift:FairComponentVerdict:68d9d6555f718033")
     }
 
     func _swiftTLAChecks_checkStrong() throws {

@@ -1134,7 +1134,7 @@ package struct ChoiceEnumeration {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ChoiceEnumeration")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ChoiceEnumeration.swift:ChoiceEnumeration:13179eeb8d17a58a")
     }
 
     func _swiftTLAChecks_ask() throws {

@@ -1319,7 +1319,7 @@ package struct FiniteDomainOperations {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations.swift:FiniteDomainOperations:f40c18b0bf3c9bca")
     }
 
     func _swiftTLAChecks_begin() throws {

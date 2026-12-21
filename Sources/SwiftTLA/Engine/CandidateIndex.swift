@@ -1372,7 +1372,7 @@ package struct CandidateIndex {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("CandidateIndex")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("CandidateIndex.swift:CandidateIndex:f0d6967149326fa0")
     }
 
     func _swiftTLAChecks_begin() throws {
