@@ -31,7 +31,7 @@ struct ActionConstraintCheckingTests {
     func rendersFormalActionConstraint() throws {
         let model = try compiledFixture(ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift")
         #expect(model.specification.description.actionConstraint == "ActionConstraint")
-        let bundle = try model.render().tlaBundle
+        let bundle = try CheckedTurn(machine: ActionConstrainedCounter.Machine.self, in: "ActionConstraintCheckingFixtures.swift").bundle
         #expect(bundle.root.tla.contains("ActionConstraint =="))
         #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
     }

@@ -27,7 +27,9 @@ struct DecisiveCounter {
 
     @Invariant var belowThree: Bool { value < 3 }
     @Temporal var nonnegative: TemporalProperty { .always(value >= 0) }
+}
 
+extension DecisiveCounter {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
@@ -55,7 +57,9 @@ struct DecisiveConstraintCounter {
     @Constraint var withinBoundary: Bool { value < 2 }
 
     @Invariant var belowTwo: Bool { value < 2 }
+}
 
+extension DecisiveConstraintCounter {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [.init("boundary", label: "Boundary", checking: Set(Machine.Property.allCases), expectingViolations: [.belowTwo])]
     }

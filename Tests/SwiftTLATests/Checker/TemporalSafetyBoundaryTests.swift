@@ -31,8 +31,7 @@ struct TemporalSafetyBoundaryTests {
             }
         }
         let scenario = CheckRequest<Machine>("temporalSafetyBoundary", checking: properties, deadlock: nil)
-        let source = try compiledFixture(TemporalSafetyAtBoundary.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
-        let rendered = try source.render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let comparison = try NativeValidationRunner.check(scenario: scenario, rendered: rendered, maximumStates: 5)
         let expected: [String: ValidationVerdict] = ["BoundedState": .violated, "BoundedStep": .violated]
         try #require(comparison.report.properties == expected)
@@ -63,8 +62,10 @@ struct TemporalSafetyBoundaryTests {
     @Test("Pinned TLC checks state and action invariance on the excluded arrival", .enabled(if: pinnedTLCIsInstalled),
           arguments: ["BoundedState", "BoundedStep"])
     func configuredTLCBoundarySafety(property: String) throws {
-        let source = try compiledFixture(TemporalSafetyAtBoundary.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
-        let bundle = try source.render().tlaBundle(checking: [property], checkDeadlock: false)
+        typealias Machine = TemporalSafetyAtBoundary.Machine
+        let scenario = CheckRequest<Machine>("temporalSafetyBoundary", checking: [.BoundedState, .BoundedStep], deadlock: nil)
+        let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
+        let bundle = try rendered.tlaBundle(checking: [property], checkDeadlock: false)
         let result = try pinnedTLCRun(bundle: bundle, id: "temporal-safety-constraint-boundary-\(property)")
         try #require(result.outcome == .safetyViolation, "\(result.output)")
         try #require(result.output.contains(property + " is violated"), "\(result.output)")
