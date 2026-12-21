@@ -1,16 +1,17 @@
 @testable import SwiftTLACompiler
 @testable import SwiftTLA
 import Testing
+@testable import UpstreamParity
 
 @Suite(.serialized) struct ModuleCompositionTests {
   private func renderedCounter(
     named name: String = "Test", action: String = "advance", bound: Int = 3, fair: Bool = false, declarations: String = ""
-  ) throws -> RenderedSpecification {
-    try CompiledModel(source: """
+  ) throws -> any GraphSpecification {
+    try CheckedGraphSpecification(source: """
       \(fair ? "@Fair" : "")
       @TLAName("\(name)") @TLAModel
       struct Counter {
-        var x = 0
+        private(set) var x = 0
 
         @Action mutating func \(action)() throws {
           try #when(x < \(bound))
@@ -18,7 +19,7 @@ import Testing
         }
         \(declarations)
       }
-      """, declarationNamed: "Counter").render()
+      """, file: "Counter.swift", declaration: "Counter")
   }
 
   @Test func constantsAndAssume() throws {
@@ -45,7 +46,7 @@ import Testing
       @TLAName("TypeOK") @Invariant var typeOK: Bool { x >= 0 }
       @Constraint var admitted: Bool { x <= 2 }
       """).tlaBundle.cfg
-    #expect(cfg.contains("CONSTRAINT StateConstraint"))
+    #expect(cfg.contains("CONSTRAINT admitted"))
     #expect(!cfg.contains("CONSTRAINT ("))
     #expect(!cfg.contains("WF_"))
   }
@@ -61,16 +62,21 @@ import Testing
   }
 
   @Test func invariantOutput() throws {
-    let bundle = try renderedCounter(action: "inc", declarations: #"@TLAName("Safety") @Invariant var safety: Bool { x >= 0 }"#).tlaBundle
-    #expect(bundle.tla.split(separator: "\n").contains(
-      #"Safety == __Test_Int64GreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
+    let safety = #"@TLAName("Safety") @Invariant var safety: Bool { x >= 0 }"#
+    let bundle = try renderedCounter(action: "inc", declarations: safety).tlaBundle
+    #expect(bundle.tla.split(separator: "\n").contains("Safety == x >= 0"))
     #expect(bundle.cfg.contains("INVARIANT Safety"))
+    let wide = try renderedCounter(action: "inc", bound: Int(Int32.max) + 1, declarations: safety).tlaBundle
+    #expect(wide.tla.split(separator: "\n").contains(
+      #"Safety == __SwiftIntGreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
+    #expect(wide.cfg.contains("INVARIANT Safety"))
   }
 
   @Test func definitionsOutput() throws {
     let x = Var<Int>("x")
     let spec = TLASpec("Test") {
-      FormalDefinition("Min", parameters: [.value("m"), .value("n")], body: .ifThenElse(.lessThan(.variable("m"), .variable("n")), .variable("m"), .variable("n")))
+      FormalDefinition("Min", parameters: [.value("m"), .value("n")],
+        body: .ifThenElse(.lessThan(.variable("m"), .variable("n")), .variable("m"), .variable("n")))
       Variable(x, 0)
       Action("inc") { x.becomes(x + 1).when(x < 3) }
       Invariant("Smallest") {
