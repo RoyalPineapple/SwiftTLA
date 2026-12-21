@@ -232,10 +232,10 @@ struct CompilerPipelineCanonicalizationTests {
         }
 
         let compilation = try spec.compile()
-        let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        guard case .forAll(let first) = invariant.predicate.expression.operation,
-              case .forAll(let second) = invariant.predicate.expression.children[1].operation,
-              case .forAll(let third) = invariant.predicate.expression.children[1].children[1].operation else {
+        let invariant = try #require(compilation.semantics.behavior.invariants.first?.loweredQuery)
+        guard case .forAll(let first) = invariant.expression.operation,
+              case .forAll(let second) = invariant.expression.children[1].operation,
+              case .forAll(let third) = invariant.expression.children[1].children[1].operation else {
             Issue.record("Expected nested compiled quantifiers")
             return
         }

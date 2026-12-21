@@ -65,11 +65,13 @@ struct ParameterResolutionTests {
         let binding = try #require(compilation.layout.parameters.first)
         #expect(binding.reference == reference)
         #expect(binding.swiftType == "Int")
-        #expect(compilation.semantics.behavior.invariants[0].predicate.expression.children[0].operation == .boundValue(binding.binder))
+        let lowered = try #require(compilation.semantics.behavior.invariants[0].loweredQuery)
+        #expect(lowered.expression.children[0].operation == .boundValue(binding.binder))
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         #expect(program.bindingTypes[binding.binder] == .int)
         #expect(program.behavior.parameterDomains[binding.binder]?.resultType == .set(.int))
-        #expect(program.behavior.invariants[0].predicate.expression.children[0].operation == .boundValue(binding.binder))
+        let typed = try #require(program.behavior.invariants[0].loweredQuery)
+        #expect(typed.expression.children[0].operation == .boundValue(binding.binder))
     }
 
     @Test("a same-named foreign parameter cannot bind to this model")

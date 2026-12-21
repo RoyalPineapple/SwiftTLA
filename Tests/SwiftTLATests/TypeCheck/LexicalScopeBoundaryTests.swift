@@ -69,7 +69,7 @@ struct LexicalScopeBoundaryTests {
         var storage = try specialized(TLASpec(name: "SiblingOperand", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: [.init(name: "Local", body: .and(local("first"), local("second")))]))
         _ = try IRProgram(sealing: storage)
-        let root = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let root = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         guard root.children.count == 2, case .letValue(let first, _) = root.children[0].operation,
               case .letValue(let second, _) = root.children[1].operation, first != second else {
             Issue.record("Expected two sibling operands with their own binders")
@@ -89,7 +89,7 @@ struct LexicalScopeBoundaryTests {
         var storage = try specialized(TLASpec(name: "CapturedArgument", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: [.init(name: "Ordered", body: body)]))
         _ = try IRProgram(sealing: storage)
-        let lower = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let lower = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         guard case .letValue(let binder, _) = lower.operation, let withoutLower = lower.children.last else {
             Issue.record("Expected the declaration of the captured value")
             return

@@ -19,7 +19,7 @@ struct SpecializedProgramBoundaryTests {
             """, declaration: "SealedRead")
         #expect(try checked.definition("ReadsCount") == "count = 2")
         #expect(original.behavior.invariants.first?.name == "ReadsCount")
-        let expression = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let expression = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         let read = try #require(expression.children.first)
         guard case .stateVariable(let valid) = read.operation else {
             Issue.record("Expected the emitted predicate to have a checked state read")
@@ -55,7 +55,7 @@ struct SpecializedProgramBoundaryTests {
             actions: [], invariants: [.init(name: "Ordered", body: written)])
         let storage = try specialized(try model.compile())
         let original = try IRProgram(sealing: storage)
-        let lower = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let lower = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         let upper = try #require(lower.children.last)
         let call = try #require(upper.children.last)
         guard case .letValue = lower.operation, case .letValue = upper.operation, case .call(let id) = call.operation else {
@@ -97,7 +97,7 @@ struct SpecializedProgramBoundaryTests {
 
         let reversed = replacingArguments(Array(arguments.formals) + Array(arguments.lexicalCaptures.reversed()))
         let changed = try IRProgram(sealing: reversed)
-        let changedRoot = try #require(reversed.behavior.invariants.first?.predicate.expression)
+        let changedRoot = try #require(reversed.behavior.invariants.first?.loweredQuery).expression
         #expect(try evaluator.evaluate(changedRoot) == .boolean(false))
         let changedCall = try #require(changedRoot.children.last?.children.last)
         let changedArguments = try changed[id].signature.arguments(changedCall.children, for: id)
