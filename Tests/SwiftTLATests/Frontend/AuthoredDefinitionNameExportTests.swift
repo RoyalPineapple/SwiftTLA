@@ -1,11 +1,21 @@
+import Foundation
+import enum SwiftTLAGateCore.Gate
+@testable import UpstreamParity
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
 /// The expected text in this suite is written by hand from the models declared here.
 struct AuthoredDefinitionNameExportTests {
+    private let source = """
+        @TLAModel struct NamedCalls {
+            private(set) var count = 0
+            @TLAName("AtLeastOne") private func atLeastOne(_ input: Int) -> Int { input < 1 ? 1 : input }
+            @Action mutating func advance() { count = atLeastOne(count) }
+        }
+        """
+
     private func authoredProgram() throws -> IRProgram {
         let atLeastOne = FormalOperatorDefinition(name: "AtLeastOne", parameters: [.value("input", typeName: "Int")],
             body: .ifThenElse(.lessThan(.variable("input"), .int(1)), .int(1), .variable("input")))
@@ -24,50 +34,59 @@ struct AuthoredDefinitionNameExportTests {
         let function = try #require(program.functions.first)
         let binder = try #require(function.parameters.first?.binder)
         let parameter = try #require(program.binderNames[binder])
-        let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("RECURSIVE AtLeastOne(_)"))
-        #expect(source.contains("AtLeastOne(\(parameter)) == (IF (\(parameter) < 1) THEN 1 ELSE \(parameter))"))
-        #expect(source.contains("advance == count' = AtLeastOne(count)"))
-        #expect(!source.contains("__NamedCalls_resolvedFunction"))
+        let turn = try CheckedTurn(source: source, declaration: "NamedCalls")
+        let helper = try #require(turn.checked.helpers.first)
+        #expect(turn.checked.helpers.count == program.functions.count)
+        #expect(helper.name.swift == "atLeastOne")
+        #expect(helper.name.tla == "AtLeastOne")
+        #expect(helper.parameters.map(\.name.swift) == [parameter])
+        #expect(turn.bundle.tla.contains("AtLeastOne(\(parameter)) == IF \(parameter) < 1 THEN 1 ELSE \(parameter)"))
+        #expect(try turn.definition("advance") == "count' = AtLeastOne(count)")
+        #expect(!turn.bundle.tla.contains("__NamedCalls_resolvedFunction"))
     }
 
     @Test("naming a definition leaves the checked names of the export unchanged")
     func keepsCheckedNames() throws {
-        let module = try authoredProgram().renderModule()
-        // The specification above declares one action and no property.
-        #expect(module.renderedActions == [RenderedAction(sourceName: "advance", arguments: [], renderedName: "advance")])
-        #expect(module.symbolicActions.isEmpty)
-        #expect(module.configuration.invariants.isEmpty)
-        #expect(module.configuration.reachabilityProperties.isEmpty)
-        #expect(module.configuration.properties.isEmpty)
-        #expect(module.configuration.refinements.isEmpty)
-        #expect(module.renderedModuleSource.contains("VARIABLES count\n"))
+        let result = Gate.check(source: source, file: "NamedCalls.swift")
+        let model = try CheckedGraphSpecification(result: result, declaration: "NamedCalls")
+        #expect(model.actions == [RenderedAction(sourceName: "advance", arguments: [], renderedName: "advance")])
+        #expect(model.checkNames.isEmpty)
+        #expect(model.invariantNames.isEmpty)
+        #expect(model.reachabilityNames.isEmpty)
+        #expect(model.temporalNames.isEmpty)
+        #expect(model.refinementNames.isEmpty)
+        #expect(model.tlaBundle.tla.contains("VARIABLE count\n"))
     }
 
-    @Test("a function without an authored name keeps its generated name beside a named one")
+    @Test("A generated name beside an authored name keeps its recursive state and guard captures")
     func mixesAuthoredAndGeneratedNames() throws {
-        let compilation = try TLASpec(name: "Mixed", variables: [
-            .init(name: "count", initial: .int(0)), .init(name: "limit", initial: .int(3))
-        ], actions: [], invariants: []).compile()
-        let countRead = IRExpr(operation: .stateVariable(.init(ordinal: 0)), resultType: .int, children: [])
-        let limitRead = IRExpr(operation: .stateVariable(.init(ordinal: 1)), resultType: .int, children: [])
-        let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
-        let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
-        var renderer = TLAEmitter(moduleName: "Mixed", reservedNames: [],
-            layout: compilation.layout, bindings: .init(), operators: .init(), actions: compilation.semantics.behavior.actions, functions: [
-                .init(signature: .init(formals: []), resultType: .int, body: second, domainGuard: nil),
-                .init(signature: .init(formals: []), resultType: .int,
-                    body: .init(operation: .add, resultType: .int, children: [countRead, first]),
-                    domainGuard: .init(operation: .lessThan, resultType: .bool, children: [countRead, limitRead]))
-            ])
-        renderer.functionNames = [.init(ordinal: 0): "Total"]
-        // The definition and every call of function 0 use the authored name; function 1 does not.
-        #expect(try renderer.resolvedFunctionDefinitions() == [
-            "RECURSIVE Total(_, _), __Mixed_resolvedFunction1(_, _)",
-            "Total(__Mixed_state0, __Mixed_state1) == __Mixed_resolvedFunction1(__Mixed_state0, __Mixed_state1)",
-            "__Mixed_resolvedFunction1(__Mixed_state0, __Mixed_state1) == CASE (__Mixed_state0 < __Mixed_state1) -> ((__Mixed_state0 + Total(__Mixed_state0, __Mixed_state1)))"
-        ])
-        #expect(try renderer.state(first) == "Total(count, limit)")
-        #expect(try renderer.state(second) == "__Mixed_resolvedFunction1(count, limit)")
+        let mixed = """
+            @TLAModel struct Mixed {
+                private(set) var count = 0
+                private(set) var limit = 3
+                @TLAName("Total") private func total(_ n: Int) -> Int { running(n) }
+                private func running(_ n: Int) -> Int {
+                    if n == 0 || count >= limit { 0 } else { count + running(n - 1) }
+                }
+                @TLAName("running") @Action mutating func update() { count = total(2) }
+                @Action mutating func direct() { count = running(2) }
+            }
+            """
+        let turn = try CheckedTurn(source: mixed, declaration: "Mixed")
+        #expect(turn.bundle.tla.contains("RECURSIVE running_(_, _, _)"))
+        #expect(try turn.definition("Total") == "running_(n, count, limit)")
+        #expect(try turn.definition("Total_defined") == "running__defined(n, count, limit)")
+        let recursive = try turn.definition("running_")
+        #expect(recursive.contains("current_count >= current_limit2"))
+        #expect(recursive.contains("current_count + (IF n > 0 THEN running_(n - 1, current_count, current_limit2)"))
+        #expect(try turn.definition("running").contains("count' = Total(2)"))
+        #expect(try turn.definition("direct").contains("count' = running_(2, count, limit)"))
+
+        // A mutually recursive pair with no progress was expressible in the old
+        // raw IR. The gate must refuse that cycle before generating either name.
+        let cycle = mixed.replacingOccurrences(of: "running(n - 1)", with: "total(n)")
+        let rejected = Gate.check(source: cycle, file: "Mixed.swift")
+        #expect(rejected.models.isEmpty)
+        #expect(rejected.diagnostics.contains { $0.message.contains("calls itself") })
     }
 }
