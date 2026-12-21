@@ -100,28 +100,14 @@ struct ProcessReader {
         if let first = idle.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
             throw expressions.refuse(first.name, "The process never awaits `\(first.name.text)`, so it never runs.")
         }
-        // Reading order: the order a run meets the steps, with a procedure's steps where it is
-        // awaited, and the way a test takes when true first.
-        var order: [Int] = []
-        var waiting = [entry]
-        while let next = waiting.popLast() {
-            let target = flow.resolve(next).first
-            if case .test(_, let yes, let no) = target {
-                waiting += [no, yes]
-                continue
-            }
-            if case .advance(let range) = target {
-                waiting.append(flow.ranges[range].after)
-                continue
-            }
-            guard case .site(let index) = target, !order.contains(index) else { continue }
-            order.append(index)
-            switch flow.sites[index].exit {
-            case .plain(let after): waiting.append(after)
-            case .decision(let yes, let no): waiting += [no, yes]
-            }
+        // The backwards read visits the else arm first, including inside a
+        // procedure. Reversing it puts both arms before the step they rejoin.
+        // An empty leading range can skip the first written await.
+        var order = Array(flow.sites.indices.reversed())
+        if case .site(let first) = flow.resolve(entry).first, order.first != first {
+            order.removeAll { $0 == first }
+            order.insert(first, at: 0)
         }
-        order += flow.sites.indices.filter { !order.contains($0) }
         var renumbered: [Int: Int] = [:]
         for (new, old) in order.enumerated() { renumbered[old] = new }
         func moved(_ next: Next) -> Next {
@@ -784,8 +770,8 @@ struct ProcessControl {
         let expression = last?.item.as(ExpressionStmtSyntax.self)?.expression ?? last?.item.as(ExprSyntax.self)
         let end: ProcessReader.Next
         if let branch = expression?.as(IfExprSyntax.self), case .codeBlock(let other)? = branch.elseBody {
-            let yes = try returningBody(branch.body)
             let no = try returningBody(other)
+            let yes = try returningBody(branch.body)
             end = try condition(branch.conditions, yes: yes, no: no)
         } else if let returning, let value = last?.item.as(ReturnStmtSyntax.self)?.expression ?? (items.isEmpty ? expression : nil),
                   Gate.AwaitedCall(value) != nil {

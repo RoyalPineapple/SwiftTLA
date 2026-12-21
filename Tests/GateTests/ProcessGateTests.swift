@@ -53,6 +53,13 @@ import Testing
         #expect(saved.processes.first?.plan?.turns.first?.absent == nil)
     }
 
+    @Test func bothProcedureReturnsPrecedeTheCallersNextStep() throws {
+        let path = Self.folder.appendingPathComponent("Models/Alternatives.swift")
+        let source = try String(contentsOf: path, encoding: .utf8)
+        let model = try #require(Gate.check(source: source, file: path.lastPathComponent).models.first)
+        #expect(model.actions.map(\.name.swift) == ["first", "small", "large", "record"])
+    }
+
     @Test func aProcedureHandsItsLastStepToTheCaller() throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/Selection.swift"), encoding: .utf8)
         let model = try #require(Gate.check(source: source, file: "Selection.swift").models.first)
