@@ -655,14 +655,8 @@ package struct StructModelSyntax {
         var property: CheckingProperty?
         for entry in attributes {
             guard let attribute = entry.as(AttributeSyntax.self) else { continue }
-            guard let kind = SourceDeclarationTypes.attributeName(attribute) else {
-                if let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.sourceIdentifierName,
-                   CheckingProperty.Role(rawValue: name) != nil {
-                    throw SourceParseDiagnostic(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
-                }
-                continue
-            }
-            guard let role = CheckingProperty.Role(rawValue: kind) else { continue }
+            guard let kind = SourceDeclarationTypes.attributeName(attribute),
+                  let role = CheckingProperty.Role(rawValue: kind) else { continue }
             guard property == nil else {
                 throw SourceParseDiagnostic(message: "Give each checking property only one role.", source: attribute)
             }

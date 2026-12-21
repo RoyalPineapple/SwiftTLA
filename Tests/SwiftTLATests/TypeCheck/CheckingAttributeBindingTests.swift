@@ -1,4 +1,5 @@
 import SwiftTLAExport
+import enum SwiftTLAGateCore.Gate
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -28,12 +29,15 @@ struct CheckingAttributeBindingTests {
     func rejectsForeignCheckingOwnersBeforeInterpretingTheProperty(_ name: String) throws {
         let source = """
         @TLAModel struct ForeignCheckingAttributeControl {
-            var value: Int = 0
+            private(set) var value: Int = 0
             @CompilerFixtures.\(name) var atMostZero: Bool { value == 0 }
             @Action mutating func advance() { value = 1 }
         }
         """
         let reason = "Use @\(name) or @SwiftTLAMacros.\(name)."
+        let result = Gate.check(source: source, file: "ForeignCheckingAttributeControl.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.map(\.message) == [reason])
         do {
             _ = try CompiledModel(source: source, declarationNamed: "ForeignCheckingAttributeControl")
             Issue.record("An unrecognized owner silently dropped the checking declaration")
