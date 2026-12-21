@@ -24,9 +24,9 @@ package struct CompiledBehavior: Sendable {
     package private(set) var temporalProperties: [CompiledTemporal<CompiledStateQuery>]
     package let fairness: [CompiledFairnessCondition]
     package let fairnessProfiles: [CompiledFairnessProfile]
-    package let constraint: CompiledStateQuery?
-    package let actionConstraint: CompiledStateQuery?
-    package let assume: CompiledStateQuery?
+    package let constraints: [CompiledClause]
+    package let actionConstraints: [CompiledClause]
+    package let assumptions: [CompiledClause]
 
     mutating func outlineGuards() {
         actions.outlineGuards(checkingRegisters: !checkingRegisterInitializations.isEmpty)
@@ -119,16 +119,17 @@ package struct CompiledBehavior: Sendable {
                 .init(name: profile.name, operatorName: profile.operatorName, excludedActions: profile.excludedActions, fairness: conditions)
             }
         }
-        let constraint = try constraint.map { try $0.map { try expression($0, root, .condition) } }
-        let actionConstraint = try actionConstraint.map { try $0.map { try expression($0, root, .condition) } }
-        let assume = try assume.map { try $0.map { try expression($0, root, .condition) } }
+        let constraints = try mode.map(constraints) { try $0.map { try expression($0, root, .condition) } }
+        let actionConstraints = try mode.map(actionConstraints) { try $0.map { try expression($0, root, .condition) } }
+        let assumptions = try mode.map(assumptions) { try $0.map { try expression($0, root, .condition) } }
         return mode.assemble(self) {
             .init(checkDeadlock: checkDeadlock, parameterDomains: parameterDomains,
                 checkingRegisterInitializations: registerInitializations, namedViews: views,
                 validationScenarios: scenarios, initializations: initializations, actions: actions,
                 enabledActionIndices: enabledActionIndices, enabledActionDependencies: enabledActionDependencies,
                 invariants: invariants, reachabilityProperties: reachability, temporalProperties: temporals,
-                fairness: fairness, fairnessProfiles: profiles, constraint: constraint, actionConstraint: actionConstraint, assume: assume)
+                fairness: fairness, fairnessProfiles: profiles, constraints: constraints,
+                actionConstraints: actionConstraints, assumptions: assumptions)
         }
     }
 

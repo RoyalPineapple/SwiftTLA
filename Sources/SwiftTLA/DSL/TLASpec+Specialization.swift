@@ -32,8 +32,9 @@ extension TLASpec {
             return condition
         }
         specialized.fairness = self.fairness.map(fairness)
-        specialized.assumptions = assumptions.map { .init(state($0.expression), sourceOffset: $0.sourceOffset) }
-        specialized.constraints = constraints.map { .init(state($0.expression), sourceOffset: $0.sourceOffset) }
+        specialized.assumptions = assumptions.map { $0.mapExpression(state) }
+        specialized.constraints = constraints.map { $0.mapExpression(state) }
+        specialized.actionConstraints = actionConstraints.map { $0.mapExpression(state) }
         specialized.recursiveFuncs = recursiveFuncs.map { $0.substitutingVariables(parameters) }
         specialized.formalOperatorDefinitions = formalOperatorDefinitions.map { $0.substitutingVariables(parameters) }
         specialized.importConfigurations = importConfigurations.map { configuration in

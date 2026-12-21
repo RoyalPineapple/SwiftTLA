@@ -562,20 +562,26 @@ extension IRExpr {
 package struct CompiledStateQuery: Sendable {
     package let expression: IRExpr
     package let enabledActions: Set<ActionID>
-    package let clauseSourceOffsets: [Int?]
-
-    package init(expression: IRExpr, enabledActions: Set<ActionID>,
-        clauseSourceOffsets: [Int?] = []) {
+    package init(expression: IRExpr, enabledActions: Set<ActionID>) {
         self.expression = expression
         self.enabledActions = enabledActions
-        self.clauseSourceOffsets = clauseSourceOffsets
     }
 
     package func map(
         _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledStateQuery {
-        .init(expression: try transform(expression), enabledActions: enabledActions,
-            clauseSourceOffsets: clauseSourceOffsets)
+        .init(expression: try transform(expression), enabledActions: enabledActions)
+    }
+}
+
+/// Keep clauses in source order. The compiler can diagnose each clause without
+/// first joining the expressions and later taking the conjunction apart.
+package struct CompiledClause: Sendable {
+    package let sourceOffset: Int?
+    package let loweredQuery: CompiledStateQuery?
+
+    package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> CompiledClause {
+        .init(sourceOffset: sourceOffset, loweredQuery: try loweredQuery?.map(transform))
     }
 }
 

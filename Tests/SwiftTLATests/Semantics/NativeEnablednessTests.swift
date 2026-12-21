@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import SwiftTLAExport
 import Testing
 import UpstreamParity
@@ -43,6 +44,52 @@ struct NativeEnablednessTests {
         let rendered = try guardedTurn()
         #expect(try rendered.definition("blocked").contains("IF count > 0 THEN ENABLED divide ELSE FALSE"))
         #expect(try rendered.definition("guardedStay").contains("IF count = 0 THEN TRUE ELSE ENABLED divide"))
+    }
+
+    @Test("A state constraint alone queries a renamed input through a renamed state view")
+    func constraintOnlyEnabledness() throws {
+        typealias Machine = ConstraintOnlyEnabledness.Machine
+        var machine = try Machine.makeMachine()
+        #expect(machine.state.ticket == 2)
+        #expect(try machine.satisfiesStateConstraint())
+        #expect(try machine.successors(for: .inspect(requested: 2)).count == 1)
+        #expect(try machine.successors(for: .inspect(requested: 1)).isEmpty)
+
+        try machine.send(.switchTicket)
+        #expect(machine.state.ticket == 1)
+        #expect(try machine.successors(for: .inspect(requested: 2)).isEmpty)
+        #expect(try machine.successors(for: .inspect(requested: 1)).count == 1)
+        #expect(try !machine.satisfiesStateConstraint())
+
+        let turn = try CheckedTurn(machine: Machine.self, in: "EnablednessFixtures.swift")
+        let model = turn.checked
+        let dependencies = try #require(model.claimDependencies.first)
+        #expect(model.claims.count == 1)
+        #expect(dependencies.name.tla == "Admitted")
+        #expect(dependencies.role == .constraint)
+        #expect(dependencies.requirements.needsMachine)
+
+        let action = try #require(model.actions.firstIndex { $0.name.swift == "inspect" })
+        let field = try #require(model.fields.firstIndex { $0.name.swift == "ticket" })
+        let view = try #require(model.helpers.firstIndex { $0.name.swift == "canInspect" })
+        let helper = try #require(model.helpers.firstIndex { $0.name.swift == "mayProceed" })
+        let input = SwiftTLACheckedModel.ActionID(action)
+        #expect(model.actions[action].name.tla == "InspectTicket")
+        #expect(model.helpers[view].isStateView)
+        #expect(model.helpers[view].name.tla == "SelectedTicketEnabled")
+        #expect(dependencies.inputs.enabled == [input])
+        #expect(dependencies.inputs.fields == [SwiftTLACheckedModel.FieldID(field)])
+        let origin = try #require(dependencies.origins[.enabled(input)])
+        #expect(origin.via == [
+            .helper(SwiftTLACheckedModel.HelperID(helper)),
+            .helper(SwiftTLACheckedModel.HelperID(view)),
+        ])
+
+        let module = try model.exported()
+        #expect(module.tla.contains("SelectedTicketEnabled == IF 2 \\in 1..2 THEN ENABLED InspectTicket(2) ELSE FALSE"))
+        #expect(module.tla.contains("mayProceed == SelectedTicketEnabled"))
+        #expect(module.tla.contains("Admitted == mayProceed"))
+        #expect(module.configuration.contains("CONSTRAINT Admitted\n"))
     }
 
     @Test("The exporter skips a division on the unused side of a guard")

@@ -351,38 +351,6 @@ struct Lowerer {
         }
         operators.formalDefinitionIDs = allFormalOperators.map(\.id)
         operators.recursiveFunctionIDs = allRecursiveFunctions.map(\.id)
-        func conjoin(_ expressions: [IRExpr]) -> IRExpr? {
-            expressions.reduce(nil) { partial, expression in
-                partial.map { .init(operation: .and, children: [$0, expression]) } ?? expression
-            }
-        }
-        func lowerClause(_ clause: ModelPredicateClause, at path: String) throws -> IRExpr {
-            do { return try lower(clause.expression, at: path, scope: rootScope) }
-            catch var diagnostic as CompilationDiagnostic {
-                if diagnostic.sourceOffset == nil { diagnostic.sourceOffset = clause.sourceOffset }
-                throw diagnostic
-            }
-        }
-        let assumptionClauses = try spec.assumptions.enumerated().map { index, clause in
-            let expression = try lowerClause(clause, at: "assume[\(index)]")
-            let requirements = expression.stateRequirements(operators: operators)
-            guard requirements.variables.isEmpty && !requirements.requiresCompleteState else {
-                var diagnostic = CompilationDiagnostic(
-                    code: .stateDependentAssumption,
-                    stage: .lowering,
-                    path: "assume[\(index)]",
-                    expected: "a state-independent module assumption",
-                    actual: requirements.requiresCompleteState
-                        ? "an assumption that evaluates action enabledness"
-                        : "an assumption that reads model state",
-                    nextSafeAction: "Express state rules as invariants or temporal properties."
-                )
-                diagnostic.sourceOffset = clause.sourceOffset
-                throw diagnostic
-            }
-            return expression
-        }
-        let assume = conjoin(assumptionClauses)
         let orderedInitializations = try orderedInitializations(
             initializations,
             operators: operators
@@ -413,28 +381,37 @@ struct Lowerer {
             }
             return property.map(predicate)
         }
-        let constraintClauses = try spec.constraints.enumerated().map { index, clause in
-            try lowerClause(clause, at: "constraint[\(index)]")
-        }
-        let constraint = conjoin(constraintClauses).map {
-            let query = predicate($0)
-            return CompiledStateQuery(expression: query.expression, enabledActions: query.enabledActions,
-                clauseSourceOffsets: spec.constraints.map(\.sourceOffset))
-        }
-        var transitionScope = rootScope
-        transitionScope.allowsNextState = true
-        let actionConstraintClauses = try spec.actionConstraints.enumerated().map { index, clause in
-            do { return try lower(clause.expression, at: "actionConstraint[\(index)]", scope: transitionScope) }
-            catch var diagnostic as CompilationDiagnostic {
-                if diagnostic.sourceOffset == nil { diagnostic.sourceOffset = clause.sourceOffset }
-                throw diagnostic
+        func clauses(_ values: [ModelPredicateClause], named name: String, in scope: BindingScope,
+                     fixed: Bool = false) throws -> [CompiledClause] {
+            try values.enumerated().map { index, clause in
+                guard case .expression(let body) = clause.body else {
+                    return CompiledClause(sourceOffset: clause.sourceOffset, loweredQuery: nil)
+                }
+                let path = "\(name)[\(index)]"
+                do {
+                    let expression = try lower(body, at: path, scope: scope)
+                    if fixed {
+                        let reads = expression.stateRequirements(operators: operators)
+                        guard reads.variables.isEmpty && !reads.requiresCompleteState else {
+                            throw CompilationDiagnostic(code: .stateDependentAssumption, stage: .lowering,
+                                path: path, expected: "a state-independent module assumption",
+                                actual: reads.requiresCompleteState ? "an assumption that evaluates action enabledness"
+                                    : "an assumption that reads model state",
+                                nextSafeAction: "Express state rules as invariants or temporal properties.")
+                        }
+                    }
+                    return CompiledClause(sourceOffset: clause.sourceOffset, loweredQuery: predicate(expression))
+                } catch var diagnostic as CompilationDiagnostic {
+                    if diagnostic.sourceOffset == nil { diagnostic.sourceOffset = clause.sourceOffset }
+                    throw diagnostic
+                }
             }
         }
-        let actionConstraint = conjoin(actionConstraintClauses).map {
-            let query = predicate($0)
-            return CompiledStateQuery(expression: query.expression, enabledActions: query.enabledActions,
-                clauseSourceOffsets: spec.actionConstraints.map(\.sourceOffset))
-        }
+        let assumptions = try clauses(spec.assumptions, named: "assume", in: rootScope, fixed: true)
+        let constraints = try clauses(spec.constraints, named: "constraint", in: rootScope)
+        var transitionScope = rootScope
+        transitionScope.allowsNextState = true
+        let actionConstraints = try clauses(spec.actionConstraints, named: "actionConstraint", in: transitionScope)
         let scenarios = try lowerValidationScenarios(spec)
         let viewNames = spec.stateViews.map(\.name)
         guard Set(viewNames).count == viewNames.count, viewNames.allSatisfy({ !$0.isEmpty }) else {
@@ -471,10 +448,7 @@ struct Lowerer {
                 temporalProperties: temporalProperties,
                 fairness: compiledFairness,
                 fairnessProfiles: fairnessProfiles,
-                constraint: constraint,
-                actionConstraint: actionConstraint,
-                assume: assume.map { .init(expression: $0, enabledActions: [],
-                    clauseSourceOffsets: spec.assumptions.map(\.sourceOffset)) }),
+                constraints: constraints, actionConstraints: actionConstraints, assumptions: assumptions),
             operators: operators,
             formalModuleReplacements: formalModuleReplacements,
             moduleInstances: moduleInstances

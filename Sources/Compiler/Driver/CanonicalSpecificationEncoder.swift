@@ -92,14 +92,14 @@ struct CanonicalSpecificationEncoder {
         }
         list("formalParameters", formalParameters) { $0 }
         list("actions", spec.actions, canonicalAction)
-        func statePredicate(_ property: NamedStatePredicate) -> String {
-            switch property.body {
+        func statePredicate(_ body: PredicateBody) -> String {
+            switch body {
             case .expression(let expression): canonicalExpression(expression)
             case .getter(let identity): node("getter", [identity])
             }
         }
         let invariants = spec.invariants.map {
-            node("invariant", [$0.name, statePredicate($0)])
+            node("invariant", [$0.name, statePredicate($0.body)])
         }
         list("invariants", invariants) { $0 }
         list("initialInvariantSelections", spec.initialInvariantSelections) { selected in
@@ -107,7 +107,7 @@ struct CanonicalSpecificationEncoder {
         }
         if !spec.reachabilityProperties.isEmpty {
             let reachability = spec.reachabilityProperties.map {
-                node("reachable", [$0.name, statePredicate($0)])
+                node("reachable", [$0.name, statePredicate($0.body)])
             }
             list("reachability", reachability) { $0 }
         }
@@ -122,20 +122,14 @@ struct CanonicalSpecificationEncoder {
         }
         list("temporal", temporalProperties) { $0 }
         list("fairness", spec.fairness, canonicalFairness)
-        let assumption = spec.assumptions.map(\.expression).reduce(nil as StateExpr?) { partial, expression in
-            partial.map { .and($0, expression) } ?? expression
+        func clauses(_ values: [ModelPredicateClause]) -> String {
+            canonicalOptional(values.isEmpty ? nil : canonicalList(values.map { statePredicate($0.body) }))
         }
-        field("assume", canonicalOptional(assumption.map(canonicalExpression)))
+        field("assume", clauses(spec.assumptions))
         field("checkDeadlock", node("bool", [String(spec.checkDeadlock)]))
         list("extendsModules", spec.extendsModules) { $0.rawValue }
-        let constraint = spec.constraints.map(\.expression).reduce(nil as StateExpr?) { partial, expression in
-            partial.map { .and($0, expression) } ?? expression
-        }
-        field("constraint", canonicalOptional(constraint.map(canonicalExpression)))
-        let actionConstraint = spec.actionConstraints.map(\.expression).reduce(nil as StateExpr?) { partial, expression in
-            partial.map { .and($0, expression) } ?? expression
-        }
-        field("actionConstraint", canonicalOptional(actionConstraint.map(canonicalExpression)))
+        field("constraint", clauses(spec.constraints))
+        field("actionConstraint", clauses(spec.actionConstraints))
         let recursiveFunctions = spec.recursiveFuncs.map {
             node("recursive-function", [$0.name, canonicalList($0.params), canonicalExpression($0.body)])
         }

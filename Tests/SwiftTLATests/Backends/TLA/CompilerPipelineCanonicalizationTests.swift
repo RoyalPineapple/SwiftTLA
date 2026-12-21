@@ -1352,8 +1352,8 @@ struct CompilerPipelineCanonicalizationTests {
             enabledActionDependencies: source.enabledActionDependencies,
             invariants: source.invariants, reachabilityProperties: source.reachabilityProperties,
             temporalProperties: source.temporalProperties, fairness: source.fairness,
-            fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
-            actionConstraint: source.actionConstraint, assume: source.assume)
+            fairnessProfiles: source.fairnessProfiles, constraints: source.constraints,
+            actionConstraints: source.actionConstraints, assumptions: source.assumptions)
         return IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
             moduleImports: program.moduleImports,
             formalModuleReplacements: program.formalModuleReplacements,

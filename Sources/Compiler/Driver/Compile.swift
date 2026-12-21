@@ -197,8 +197,8 @@ extension TLASpec {
             reachabilityProperties: layout.stateProperties.filter { $0.declaration.kind == .reachability }.map(\.declaration.name),
             temporalProperties: layout.temporalProperties.map(\.declaration.name),
             refinements: (layout.refinementProperties + layout.generatedRefinementProperties).map(\.declaration.name),
-            stateConstraint: semantics.behavior.constraint.map { _ in "StateConstraint" },
-            actionConstraint: semantics.behavior.actionConstraint.map { _ in "ActionConstraint" },
+            stateConstraint: semantics.behavior.constraints.isEmpty ? nil : "StateConstraint",
+            actionConstraint: semantics.behavior.actionConstraints.isEmpty ? nil : "ActionConstraint",
             procedures: layout.procedures.map {
                 .init(
                     algorithm: $0.algorithm,
@@ -301,8 +301,8 @@ extension TLASpec {
         operatorReservations.formUnion(["Init", "Next", "Spec", "vars"])
         operatorReservations.formUnion(tlaPredefinedIdentifierNames)
         if hasAlgorithm { operatorReservations.insert("Terminating") }
-        if semantics.behavior.constraint != nil { operatorReservations.insert("StateConstraint") }
-        if semantics.behavior.actionConstraint != nil { operatorReservations.insert("ActionConstraint") }
+        if !semantics.behavior.constraints.isEmpty { operatorReservations.insert("StateConstraint") }
+        if !semantics.behavior.actionConstraints.isEmpty { operatorReservations.insert("ActionConstraint") }
         for view in semantics.behavior.validationViews { operatorReservations.insert("__SwiftTLAView\(view.index)") }
         operatorReservations.formUnion(knownModelValues)
         // A requested parameter name owns the TLA symbol. The model value keeps
@@ -323,8 +323,8 @@ extension TLASpec {
             .union(generatedModelInstances.map(\.name))
             .union(semantics.behavior.fairnessProfiles.map(\.operatorName))
         for view in semantics.behavior.validationViews { occupied.insert("__SwiftTLAView\(view.index)") }
-        if semantics.behavior.constraint != nil { occupied.insert("StateConstraint") }
-        if semantics.behavior.actionConstraint != nil { occupied.insert("ActionConstraint") }
+        if !semantics.behavior.constraints.isEmpty { occupied.insert("StateConstraint") }
+        if !semantics.behavior.actionConstraints.isEmpty { occupied.insert("ActionConstraint") }
         var propertyReservations = occupied
         if hasAlgorithm { propertyReservations.insert("Terminating") }
         layout.resolvePropertyNames(reserving: propertyReservations,

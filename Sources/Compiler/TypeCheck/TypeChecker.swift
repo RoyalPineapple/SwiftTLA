@@ -402,9 +402,6 @@ package struct TypeChecker: Sendable {
         var invariants: [CompiledStatePredicate] = []
         var reachabilityProperties: [CompiledStatePredicate] = []
         var temporalProperties: [CompiledTemporal<CompiledStateQuery>] = []
-        var constraint: CompiledStateQuery?
-        var actionConstraint: CompiledStateQuery?
-        var assume: CompiledStateQuery?
         let declarations = Dictionary(uniqueKeysWithValues: inputs.layout.variables.map { ($0.id, $0.declaration) })
         for initialization in inputs.semantics.behavior.initializations {
             guard let declaration = declarations[initialization.variable] else {
@@ -481,14 +478,14 @@ package struct TypeChecker: Sendable {
                 throw Self.contextualDiagnostic("temporalProperties.\(property.name)", causedBy: diagnostic)
             }
         }
-        constraint = try inputs.semantics.behavior.constraint.map {
-            try checkModelPredicate($0, named: "constraint")
+        let constraints = try inputs.semantics.behavior.constraints.enumerated().map { index, clause in
+            try checkModelClause(clause, named: "constraint", index: index)
         }
-        actionConstraint = try inputs.semantics.behavior.actionConstraint.map {
-            try checkModelPredicate($0, named: "actionConstraint")
+        let actionConstraints = try inputs.semantics.behavior.actionConstraints.enumerated().map { index, clause in
+            try checkModelClause(clause, named: "actionConstraint", index: index)
         }
-        assume = try inputs.semantics.behavior.assume.map {
-            try checkModelPredicate($0, named: "assume")
+        let assumptions = try inputs.semantics.behavior.assumptions.enumerated().map { index, clause in
+            try checkModelClause(clause, named: "assume", index: index)
         }
         for variable in inputs.layout.variables {
             guard let type = variables[variable.id], type.resolved else {
@@ -568,9 +565,9 @@ package struct TypeChecker: Sendable {
                         try condition.map { try checkOperand($0, expected: .unknown) }
                     })
             },
-            constraint: constraint,
-            actionConstraint: actionConstraint,
-            assume: assume)
+            constraints: constraints,
+            actionConstraints: actionConstraints,
+            assumptions: assumptions)
         let replacements = try inputs.semantics.formalModuleReplacements.map {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
                 definitionName: $0.definitionName, expression: try checkOperand($0.expression, expected: .unknown))
@@ -734,41 +731,17 @@ package struct TypeChecker: Sendable {
         }
     }
 
-    private mutating func checkModelPredicate(_ predicate: CompiledStateQuery,
-        named name: String) throws -> CompiledStateQuery {
-        let offsets = predicate.clauseSourceOffsets
-        guard !offsets.isEmpty else {
-            do { return try predicate.map { try checkOperand($0, expected: .bool) } }
-            catch let diagnostic as CompilationDiagnostic {
-                throw Self.contextualDiagnostic(name, causedBy: diagnostic)
+    private mutating func checkModelClause(
+        _ clause: CompiledClause, named name: String, index: Int
+    ) throws -> CompiledClause {
+        do {
+            return try clause.map { try checkOperand($0, expected: .bool) }
+        } catch let diagnostic as CompilationDiagnostic {
+            let sourceSpan = clause.sourceOffset.map {
+                CompilerSourceSpan(location: .utf8Offset($0), utf8Length: 0)
             }
+            throw Self.contextualDiagnostic("\(name)[\(index)]", causedBy: diagnostic, sourceSpan: sourceSpan)
         }
-        var clauses: [IRExpr] = []
-        var first = predicate.expression
-        for _ in 1..<offsets.count {
-            guard case .and = first.operation, first.children.count == 2 else {
-                throw CompiledValueType.diagnostic(name, "invalid predicate clause structure")
-            }
-            clauses.append(first.children[1])
-            first = first.children[0]
-        }
-        clauses.append(first)
-        var checked: [IRExpr] = []
-        for (index, clause) in clauses.reversed().enumerated() {
-            do { checked.append(try checkOperand(clause, expected: .bool)) }
-            catch let diagnostic as CompilationDiagnostic {
-                let sourceSpan = offsets[index].map {
-                    CompilerSourceSpan(location: .utf8Offset($0), utf8Length: 0)
-                }
-                throw Self.contextualDiagnostic("\(name)[\(index)]", causedBy: diagnostic,
-                    sourceSpan: sourceSpan)
-            }
-        }
-        let expression = checked.dropFirst().reduce(checked[0]) {
-            .init(operation: .and, resultType: .bool, children: [$0, $1])
-        }
-        // The Swift emitter counts the clauses: a struct model's machine reads one authored property for each.
-        return .init(expression: expression, enabledActions: predicate.enabledActions, clauseSourceOffsets: offsets)
     }
 
     private static func contextualDiagnostic(_ context: String, causedBy cause: CompilationDiagnostic,

@@ -101,6 +101,7 @@ package struct GeneratedSurface: Sendable {
         /// property has no entry.
         package var temporalLabels: [String: [String?]] = [:]
         /// The check calls each Swift declaration and reports its formal name in the same order.
+        var constraintInputs: Set<String> = []
         package var constraints: [(formalName: String, swiftName: String)] = []
         package var actionConstraints: [(formalName: String, swiftName: String)] = []
         package var assumptions: [String] = []
@@ -167,11 +168,11 @@ package final class MacroCompilation: Sendable {
 
     /// Actions whose enabledness is read by a compiled native consumer.
     var nativeEnabledActionIDs: Set<ActionID> {
-        var ids = program.behavior.constraint?.enabledActions ?? []
+        var ids = Set(program.behavior.constraints.compactMap(\.loweredQuery).flatMap(\.enabledActions))
         for action in api.actions {
             ids.formUnion(program.behavior.enabledActionDependencies[action.compiledAction] ?? [])
         }
-        var enabled: Set<String> = []
+        var enabled = surface.authoredStruct?.constraintInputs ?? []
         for property in program.behavior.invariants + program.behavior.reachabilityProperties {
             let key = program.layout.stateProperties[property.id.ordinal].declaration.name
             let owner = surface.authoredStruct

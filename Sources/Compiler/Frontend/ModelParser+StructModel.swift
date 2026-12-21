@@ -233,6 +233,34 @@ extension ParserSession {
     ) throws(SourceParseDiagnostic) {
         let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
         let name = property.name
+        func predicateBody() throws(SourceParseDiagnostic) -> PredicateBody {
+            if property.claimIndex != nil, model.checkedModel != nil, model.hasMachine || property.role != .assumption {
+                return .getter(identity: GeneratedSwiftDigest.hash(type: property.check.name.unescapedSwift,
+                    declaration: property.body, members: [], dependencies: [:]))
+            }
+            // The declaration may still need a sibling. A stateless assumption
+            // also needs its expression to capture printed values in order.
+            recordsEvaluations = property.role == .assumption && !model.hasMachine
+            defer { recordsEvaluations = false }
+            guard property.role == .actionConstraint else {
+                return .expression(try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
+                    source: Syntax(property.declaration)))
+            }
+            var scope = sourceScope
+            for field in authoredStateFields {
+                let reference = DeclReferenceExprSyntax(baseName: .identifier(field.field.name))
+                guard let value = sourceScope.value(for: reference) else { continue }
+                scope = scope.extending(binding: NextStateReads.boundName(field.field.name), to: .nextState(value), shape: field.type)
+            }
+            let reads = NextStateReads(fields: Set(authoredStateFields.map(\.field.name)))
+            let body = reads.rewrite(property.body).cast(CodeBlockItemListSyntax.self)
+            if let leftover = NextStateReads.otherUse(in: body) {
+                throw SourceParseDiagnostic(message: "In an @ActionConstraint, read the state after the step only through "
+                    + "its stored properties, as `next.name`.", source: leftover)
+            }
+            return .expression(try parsePredicateBody(body, named: name, kind: property.role.rawValue,
+                source: Syntax(property.declaration), scope: scope))
+        }
         switch property.role {
         case .stateView:
             guard let type = try? sourceTypeResolver.resolve(property.resultType),
@@ -301,45 +329,13 @@ extension ParserSession {
             components.temporalProperties.append(.init(name: name, expr: condition, bindings: bindings, reference: reference))
             declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .actionConstraint:
-            // `self.x` and `x` read the state before the step, `next.x` the state after it: `x` and `x'` in TLA+.
-            // Each `next.x` reads through a local bound to `x'`, so every place that reads a local reads it.
-            var scope = sourceScope
-            for field in authoredStateFields {
-                let reference = DeclReferenceExprSyntax(baseName: .identifier(field.field.name))
-                guard let value = sourceScope.value(for: reference) else { continue }
-                scope = scope.extending(binding: NextStateReads.boundName(field.field.name), to: .nextState(value), shape: field.type)
-            }
-            let reads = NextStateReads(fields: Set(authoredStateFields.map(\.field.name)))
-            let body = reads.rewrite(property.body).cast(CodeBlockItemListSyntax.self)
-            if let leftover = NextStateReads.otherUse(in: body) {
-                throw SourceParseDiagnostic(message: "In an @ActionConstraint, read the state after the step only through "
-                    + "its stored properties, as `next.name`.", source: leftover)
-            }
-            let predicate = try parsePredicateBody(body, named: name, kind: property.role.rawValue,
-                source: Syntax(property.declaration), scope: scope)
-            components.actionConstraints.append(.init(predicate, sourceOffset: offset))
-        case .assumption, .constraint:
-            recordsEvaluations = property.role == .assumption && !model.hasMachine
-            defer { recordsEvaluations = false }
-            let body = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
-                source: Syntax(property.declaration))
-            if property.role == .assumption {
-                components.assumptions.append(.init(body, sourceOffset: offset))
-            } else {
-                components.constraints.append(.init(body, sourceOffset: offset))
-            }
+            components.actionConstraints.append(.init(body: try predicateBody(), sourceOffset: offset))
+        case .assumption:
+            components.assumptions.append(.init(body: try predicateBody(), sourceOffset: offset))
+        case .constraint:
+            components.constraints.append(.init(body: try predicateBody(), sourceOffset: offset))
         case .invariant, .reachable:
-            let body: NamedStatePredicate.Body
-            if property.claimIndex != nil, model.checkedModel != nil {
-                let identity = GeneratedSwiftDigest.hash(type: property.check.name.unescapedSwift,
-                    declaration: property.body, members: [], dependencies: [:])
-                body = .getter(identity: identity)
-            } else {
-                // A single-declaration macro may still need a sibling to resolve a claim.
-                body = .expression(try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
-                    source: Syntax(property.declaration)))
-            }
-            let predicate = NamedStatePredicate(name: name, body: body,
+            let predicate = NamedStatePredicate(name: name, body: try predicateBody(),
                 reference: PropertyReference(name: name, displayLabel: property.displayLabel))
             if property.role == .reachable {
                 components.reachabilityProperties.append(predicate)

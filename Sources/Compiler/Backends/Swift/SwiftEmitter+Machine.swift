@@ -24,8 +24,8 @@ extension SwiftEmitter {
     }
 
     private var checksArrivalEvaluation: Bool {
-        !program.behavior.actions.isEmpty && (program.behavior.constraint != nil
-            || program.behavior.actionConstraint != nil || !program.behavior.invariants.isEmpty)
+        !program.behavior.actions.isEmpty && (!program.behavior.constraints.isEmpty
+            || !program.behavior.actionConstraints.isEmpty || !program.behavior.invariants.isEmpty)
     }
 
     private mutating func machineStateDeclarations(
@@ -2081,8 +2081,8 @@ extension SwiftEmitter {
         }
         let constraints = model.surface.authoredStruct?.constraints ?? []
         let transitions = model.surface.authoredStruct?.actionConstraints ?? []
-        guard constraints.count == (program.behavior.constraint?.clauseSourceOffsets.count ?? 0),
-              transitions.count == (program.behavior.actionConstraint?.clauseSourceOffsets.count ?? 0) else {
+        guard constraints.count == program.behavior.constraints.count,
+              transitions.count == program.behavior.actionConstraints.count else {
             throw unsupported("the checked constraints do not match the model's declarations")
         }
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(!transitions.isEmpty) }")
@@ -2090,9 +2090,11 @@ extension SwiftEmitter {
             let list = clauses.map { String(reflecting: $0.formalName) }.joined(separator: ", ")
             declarations += try fragments.declarations("public static var \(property): [\(nativeStringType)] { [\(list)] }")
         }
-        if let constraint = program.behavior.constraint {
+        if !constraints.isEmpty {
             let read = constraints.map { "_model.`\($0.swiftName)`" }.joined(separator: " && ")
-            let body = authoredModelRead(read, needsEnabledness: !constraint.enabledActions.isEmpty, configurationArguments: arguments)
+            let needsInputs = model.surface.authoredStruct?.constraintInputs.isEmpty == false
+                || program.behavior.constraints.contains { $0.loweredQuery?.enabledActions.isEmpty == false }
+            let body = authoredModelRead(read, needsEnabledness: needsInputs, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             private static func _constraintHolds(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
@@ -2235,12 +2237,12 @@ extension SwiftEmitter {
                 captureList: captureList)
         }
         let assumptions = model.surface.authoredStruct?.assumptions ?? []
-        guard assumptions.count == (program.behavior.assume?.clauseSourceOffsets.count ?? 0) else {
+        guard assumptions.count == program.behavior.assumptions.count else {
             throw unsupported("the checked assumptions do not match the model's declarations")
         }
-        if let assume = program.behavior.assume {
+        if !assumptions.isEmpty {
             let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
-            let body = authoredModelRead(read, needsEnabledness: !assume.enabledActions.isEmpty, configurationArguments: arguments)
+            let body = authoredModelRead(read, needsEnabledness: false, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(body)

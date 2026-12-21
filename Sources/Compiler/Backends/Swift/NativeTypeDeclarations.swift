@@ -124,7 +124,8 @@ package struct NativeTypeDeclarations: Sendable {
             })
             pending.append(contentsOf: program.behavior.invariants.compactMap { $0.loweredQuery?.expression })
             pending.append(contentsOf: program.behavior.reachabilityProperties.compactMap { $0.loweredQuery?.expression })
-            pending.append(contentsOf: [program.behavior.constraint, program.behavior.actionConstraint, program.behavior.assume].compactMap { $0?.expression })
+            let clauses = program.behavior.constraints + program.behavior.actionConstraints + program.behavior.assumptions
+            pending.append(contentsOf: clauses.compactMap { $0.loweredQuery?.expression })
             var actions = program.behavior.actions.map(\.body)
             while let action = actions.popLast() {
                 switch action {
