@@ -220,8 +220,10 @@ package enum ModelSourceCompiler {
         let parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)
-            // The own part of a model with members may hold no state: its steps change only its members.
-            if !ownPart, parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
+            // A stateless service can answer inputs or emit outputs. The own part
+            // of a system can also act solely on its members.
+            if !ownPart, parsed.variables.isEmpty, read.authored.actions.isEmpty,
+               parsed.sourceAlgorithms.isEmpty, parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
             let resolver = read.sourceTypeResolver

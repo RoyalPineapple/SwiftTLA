@@ -437,7 +437,7 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
     package var description: String {
         switch self {
         case .invalidHost: "A model declaration must be a struct."
-        case .emptyState: "Declare at least one state property, or use @Assumption for an assumption-only model."
+        case .emptyState: "Declare a state property or an @Action, or use @Assumption for an assumption-only model."
         case .dynamicFiniteDomain(let typeName): "Enum \(typeName).finiteValues must be an array of its declared cases or synthesized allCases; dynamic or computed domains are not supported"
         case .unsupportedEnumEncoding(let typeName):
             "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, "
