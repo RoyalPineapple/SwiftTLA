@@ -69,6 +69,26 @@ import Testing
         #expect(done.state.observed == 2)
     }
 
+    @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
+        var machine = try CheckedFramedRead.Machine.makeMachine()
+        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))
+        try machine.step(.sample)
+        let entered = try machine.formalProjection(of: machine.snapshot)
+        #expect(entered.value(for: stack) == .tuple([.record([
+            "procedure": .string("replace"), "pc": .string("record"), "parameter0": .int(0)
+        ])]))
+        #expect(entered.value(for: slot) == .int(9))
+        let write = try #require(try machine.enabledActions().first)
+        try machine.step(write)
+        let returned = try machine.formalProjection(of: machine.snapshot)
+        #expect(returned.value(for: stack) == .tuple([]))
+        #expect(returned.value(for: slot) == .int(0))
+        try machine.step(.record)
+        #expect(machine.state.value == 9)
+        #expect(machine.state.observed == 2)
+    }
+
     @Test func aDecisionUsedAfterTheBranchKeepsItsValue() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedKeptDecision.Machine.initialMachines(), maximumStates: 10)
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }

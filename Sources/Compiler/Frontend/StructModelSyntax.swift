@@ -83,7 +83,7 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
-    let resolvedProcess: SwiftTLACheckedModel.Model.Process?
+    let checkedProcess: SwiftTLACheckedModel.Model.Process?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
@@ -201,21 +201,17 @@ package struct StructModelSyntax {
         }
     }
 
-    /// A void call between two ordinary steps has an observable stack frame.
-    /// A procedure at the entry has no calling step to create a frame. The
-    /// checked plan already identifies its first step and its return site.
-    var checkedProcess: SwiftTLACheckedModel.Model.Process? {
-        guard let own = resolvedProcess, let plan = own.plan else { return nil }
-        if !procedures.isEmpty, procedures.allSatisfy({ $0.function.signature.returnClause == nil }),
-           !plan.locals.contains(where: { $0.start != nil }), let entry = plan.entry,
-           actions.contains(where: { $0.isProcessTurn && $0.function.name.text == own.positions.cases[entry].name }) {
-            return nil
-        }
-        return own
+    /// Keep observable PlusCal frames for ordinary void calls. Entry calls,
+    /// ranges and procedures with results already use the gate's inlined sites.
+    var storesProcedureFrames: Bool {
+        guard !procedures.isEmpty, let plan = checkedProcess?.plan, let entry = plan.entry,
+              plan.turns[entry].frame == nil, !plan.locals.contains(where: { $0.start != nil }),
+              procedures.allSatisfy({ $0.function.signature.returnClause == nil }) else { return false }
+        return true
     }
 
     var procedureTurns: [(turn: ActionMethod, action: String)] {
-        let inlined = checkedProcess != nil
+        let inlined = checkedProcess != nil && !storesProcedureFrames
         return procedures.flatMap { procedure in
             procedure.turns.map { ($0, inlined ? $0.formalName : procedure.actionName($0)) }
         }
@@ -478,7 +474,7 @@ package struct StructModelSyntax {
             initialDomains[name] = try primitives.anyOfArgument(in: initial)
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
-            derived: derived, process: process, checkedModel: checked?.model, resolvedProcess: checked?.process,
+            derived: derived, process: process, checkedModel: checked?.model, checkedProcess: checked?.process,
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
@@ -644,7 +640,7 @@ package struct StructModelSyntax {
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
                 procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil,
-                checked: resolvedProcess)
+                checked: checkedProcess)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

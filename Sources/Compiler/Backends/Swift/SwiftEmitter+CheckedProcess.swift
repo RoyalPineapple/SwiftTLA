@@ -71,8 +71,12 @@ extension SwiftEmitter {
                     if case .apply(.dictSetting, let operands) = value.kind { value = operands[2] }
                     if field != process.position { return try write(field, read(value)) }
                     guard case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
-                    let to = index == process.steps.count ? nil : process.positions.cases[index].text
-                    return "_to = \(try processDestination(to))"
+                    if index == process.steps.count { return "_to = \(try processDestination(nil))" }
+                    let name = process.positions.cases[index].name
+                    guard let to = model.surface.authoredStruct?.process?.turns.first(where: { $0.name == name }) else {
+                        throw unsupported("a process destination without a turn")
+                    }
+                    return "_to = \(try processDestination(to.action))"
                 case .branch(let test, let yes, let no, _):
                     return "if \(try read(test)) {\n\(try move(yes))\n} else {\n\(try move(no))\n}"
                 default: throw unsupported("a process continuation")

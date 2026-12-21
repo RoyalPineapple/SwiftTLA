@@ -1,4 +1,5 @@
 import Foundation
+import SharedTypeFixtures
 import Testing
 import SwiftTLA
 @testable import SwiftTLACompiler
@@ -216,18 +217,20 @@ struct ProcessTurnContractTests {
     @Test("A procedure using the source entry as its result slot must not overwrite a peer's result")
     func rejectSharedResultSlot() throws {
         let source = try String(contentsOf: testSourceFile("ProcessTurnFixtures.swift"), encoding: .utf8)
+        // The linked library is visible to the driver, but the isolated declaration
+        // does not resolve its process. No checked plan provides private result storage.
         let procedure = source.replacingOccurrences(of: "try await record(id, value: contribution)",
             with: "try await record(id, value: contribution)\n        try await finish()")
             .replacingOccurrences(of: "    @Step private mutating func reserve", with: """
                 private func finish() async throws { try await check() }
-                @Step private func check() {}
+                @Step private func check() throws { try #when(NestedInnerLibrary.inner(false)) }
                 @Step private mutating func reserve
             """)
         let changed = procedure.replacingOccurrences(of: "saved[id] = count", with: "saved[1] = count")
         try #require(procedure != changed)
-        _ = try CompiledModel(source: procedure, declarationNamed: "InterleavedTurns")
+        _ = try CompiledModel(source: procedure, declarationNamed: "InterleavedTurns", linked: [NestedInnerLibrary.self])
         do {
-            _ = try CompiledModel(source: changed, declarationNamed: "InterleavedTurns")
+            _ = try CompiledModel(source: changed, declarationNamed: "InterleavedTurns", linked: [NestedInnerLibrary.self])
             Issue.record("A process may not overwrite another process's saved result")
         } catch {
             #expect(String(describing: error).contains("outside its own process slot"))
