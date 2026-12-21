@@ -259,6 +259,27 @@ package struct ComponentPruning {
         package var accepted: Bool = false
         package var fairCount: Int = 0
         package var rejectedCount: Int = 0
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ComponentPruning(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ComponentPruning(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .partition, requested: Int, budget: [Int] = [], pending: [Int] = [], position: [Int] = [], partitionCounts: [Int] = [], lastVerdict: Verdict = .unfair, lastRemaining: Int = 0, reductionPending: Bool = false, classified: Int = 0, accepted: Bool = false, fairCount: Int = 0, rejectedCount: Int = 0) {
             self.phase = phase
@@ -458,6 +479,27 @@ package struct ComponentPruning {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1058,21 +1100,33 @@ package struct ComponentPruning {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`framesAreConsistent`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ComponentPruning,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`framesAreConsistent`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`classificationMatchesObservation`
         }
         private static func _invariant1(in state: Snapshot, model _model: ComponentPruning,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`classificationMatchesObservation`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`classificationsConsumeNodes`
         }
         private static func _invariant2(in state: Snapshot, model _model: ComponentPruning,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`classificationsConsumeNodes`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedHasNoPendingComponents`
         }
         private static func _invariant3(in state: Snapshot, model _model: ComponentPruning,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedHasNoPendingComponents`
+            return Self._readInvariant3(_model)
         }
         public static var invariantProperties: [Property] {
             [.framesAreConsistent, .classificationMatchesObservation, .classificationsConsumeNodes, .finishedHasNoPendingComponents]
@@ -1140,6 +1194,14 @@ package struct ComponentPruning {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1324,6 +1386,58 @@ package struct ComponentPruning {
                 return 2
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `framesAreConsistent`: Self {
+            Self(.framesAreConsistent, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `classificationMatchesObservation`: Self {
+            Self(.classificationMatchesObservation, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `classificationsConsumeNodes`: Self {
+            Self(.classificationsConsumeNodes, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `finishedHasNoPendingComponents`: Self {
+            Self(.finishedHasNoPendingComponents, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        return _all
     }
 
     init(nodeCount: Int, phase: Phase, requested: Int, budget: [Int], pending: [Int], position: [Int], partitionCounts: [Int], lastVerdict: Verdict, lastRemaining: Int, reductionPending: Bool, classified: Int, accepted: Bool, fairCount: Int, rejectedCount: Int) {

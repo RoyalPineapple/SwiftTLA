@@ -76,6 +76,7 @@ package struct GeneratedSurface: Sendable {
         package var process: SwiftTLACheckedModel.Model.Process?
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
         package var invariants: [String: String] = [:]
+        var queries: [String: Query] = [:]
         package var reachable: [String: String] = [:]
         /// The Swift name of each `@Invariant`, `@Reachable` and `@Temporal` claim, by formal name, whether or not the
         /// machine reads the claim from the struct. `#check` selects claims and names them in its report by it.
@@ -567,6 +568,8 @@ package enum SwiftBackend {
         if compilation.hasPublicActionDeclarations {
             declarations.append("typealias Expect = \(raw: compilation.machineName).Expect")
         }
+        let queries = emitter.queries.owner
+        if !queries.isEmpty { declarations += try nativeDeclarations(queries) }
         return [DeclSyntax(machine)] + declarations
     }
 }

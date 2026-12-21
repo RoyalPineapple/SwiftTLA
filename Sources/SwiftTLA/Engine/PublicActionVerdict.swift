@@ -177,6 +177,24 @@ package struct PublicActionVerdict {
         var snapshotUnchanged: Bool = false
         var evaluated: Bool = false
         package var verdict: Verdict = .pending
+        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = PublicActionVerdict(_swiftTLALoading: self)
+            return invariant._read(_value)
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = PublicActionVerdict(_swiftTLALoading: self)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(expectedKind: Kind = .state, observedKind: Kind = .state, payloadMatches: Bool = false, snapshotUnchanged: Bool = false, evaluated: Bool = false, verdict: Verdict = .pending) {
             self.expectedKind = expectedKind
@@ -315,6 +333,26 @@ package struct PublicActionVerdict {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self)
+            return invariant._read(_value)
+            }
+            var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+                get throws {
+                    let _value = try Machine._authoredModel(self)
+                    var _all = true
+                    if !Machine._readInvariant0(_value) {
+                        _all = false
+                    }
+                    if !Machine._readInvariant1(_value) {
+                        _all = false
+                    }
+                    if !Machine._readInvariant2(_value) {
+                        _all = false
+                    }
+                    return _all
+                }
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot) {
@@ -770,17 +808,26 @@ package struct PublicActionVerdict {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`evaluatedInteractionHasAVerdict`
+        }
         private static func _invariant0(in state: Snapshot, model _model: PublicActionVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`evaluatedInteractionHasAVerdict`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`invalidStartIsSeparate`
         }
         private static func _invariant1(in state: Snapshot, model _model: PublicActionVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`invalidStartIsSeparate`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`passedRequiresCorrectResultAndRollback`
         }
         private static func _invariant2(in state: Snapshot, model _model: PublicActionVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`passedRequiresCorrectResultAndRollback`
+            return Self._readInvariant2(_model)
         }
         public static var invariantProperties: [Property] {
             [.evaluatedInteractionHasAVerdict, .invalidStartIsSeparate, .passedRequiresCorrectResultAndRollback]
@@ -841,6 +888,14 @@ package struct PublicActionVerdict {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1006,6 +1061,50 @@ package struct PublicActionVerdict {
                 return 3
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `evaluatedInteractionHasAVerdict`: Self {
+            Self(.evaluatedInteractionHasAVerdict, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `invalidStartIsSeparate`: Self {
+            Self(.invalidStartIsSeparate, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `passedRequiresCorrectResultAndRollback`: Self {
+            Self(.passedRequiresCorrectResultAndRollback, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(

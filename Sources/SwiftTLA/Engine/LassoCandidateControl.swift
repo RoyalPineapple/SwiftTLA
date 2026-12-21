@@ -281,6 +281,33 @@ package struct LassoCandidateControl {
         package var continuationFound: Bool = false
         package var continuationAnswered: Bool = false
         package var successfulAnswers: Int = 0
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = LassoCandidateControl(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = LassoCandidateControl(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .advanceRoot, component: Int = 0, root: Int = 0, initial: Int = 0, required: Int = 0, cyclesAnswered: Int = 0, prefixesAnswered: Int = 0, producedCandidate: Bool = false, candidateCount: Int = 0, cycleFound: Bool = false, prefixFound: Bool = false, continuationFound: Bool = false, continuationAnswered: Bool = false, successfulAnswers: Int = 0) {
             self.phase = phase
@@ -508,6 +535,33 @@ package struct LassoCandidateControl {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1178,29 +1232,47 @@ package struct LassoCandidateControl {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`rootRequestsAreInOrder`
+        }
         private static func _invariant0(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`rootRequestsAreInOrder`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`prefixRequestsAreInOrder`
         }
         private static func _invariant1(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`prefixRequestsAreInOrder`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`candidatesMatchSearchAnswers`
         }
         private static func _invariant2(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`candidatesMatchSearchAnswers`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyCandidateHasAPrefix`
         }
         private static func _invariant3(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyCandidateHasAPrefix`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`eligibilityHonorsRequirements`
         }
         private static func _invariant4(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`eligibilityHonorsRequirements`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedAnsweredEveryRoot`
         }
         private static func _invariant5(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedAnsweredEveryRoot`
+            return Self._readInvariant5(_model)
         }
         public static var invariantProperties: [Property] {
             [.rootRequestsAreInOrder, .prefixRequestsAreInOrder, .candidatesMatchSearchAnswers, .everyCandidateHasAPrefix, .eligibilityHonorsRequirements, .finishedAnsweredEveryRoot]
@@ -1274,6 +1346,14 @@ package struct LassoCandidateControl {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1469,6 +1549,74 @@ package struct LassoCandidateControl {
                 return 6
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `rootRequestsAreInOrder`: Self {
+            Self(.rootRequestsAreInOrder, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `prefixRequestsAreInOrder`: Self {
+            Self(.prefixRequestsAreInOrder, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `candidatesMatchSearchAnswers`: Self {
+            Self(.candidatesMatchSearchAnswers, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `everyCandidateHasAPrefix`: Self {
+            Self(.everyCandidateHasAPrefix, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `eligibilityHonorsRequirements`: Self {
+            Self(.eligibilityHonorsRequirements, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `finishedAnsweredEveryRoot`: Self {
+            Self(.finishedAnsweredEveryRoot, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(

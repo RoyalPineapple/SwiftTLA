@@ -303,6 +303,42 @@ package struct ReplayControl {
         package var observedDispatch: Bool = false
         package var observedConfiguration: Bool = false
         package var observedSnapshot: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ReplayControl(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ReplayControl(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .shape, verdict: Verdict = .pending, step: Int = 0, dispatched: Int = 0, matched: Int = 0, shapesAccepted: Int = 0, branchesAccepted: Int = 0, configurationsAccepted: Int = 0, observedAction: Bool = false, observedBranchEvidence: Bool = false, observedBranchMatch: Bool = false, observedDispatch: Bool = false, observedConfiguration: Bool = false, observedSnapshot: Bool = false) {
             self.phase = phase
@@ -531,6 +567,42 @@ package struct ReplayControl {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1182,41 +1254,68 @@ package struct ReplayControl {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorCountsMatchedPrefix`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorCountsMatchedPrefix`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`dispatchFollowsPrecedingMatches`
         }
         private static func _invariant1(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`dispatchFollowsPrecedingMatches`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`arrivalChecksFollowDispatch`
         }
         private static func _invariant2(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`arrivalChecksFollowDispatch`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`acceptedChecksFollowTraceOrder`
         }
         private static func _invariant3(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`acceptedChecksFollowTraceOrder`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`failureReasonsMatchObservations`
         }
         private static func _invariant4(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`failureReasonsMatchObservations`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`approvalsRequireMatchingObservations`
         }
         private static func _invariant5(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`approvalsRequireMatchingObservations`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`successMatchesWholeTrace`
         }
         private static func _invariant6(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`successMatchesWholeTrace`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`branchFailurePrecedesDispatch`
         }
         private static func _invariant7(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`branchFailurePrecedesDispatch`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`doneHasVerdict`
         }
         private static func _invariant8(in state: Snapshot, model _model: ReplayControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`doneHasVerdict`
+            return Self._readInvariant8(_model)
         }
         public static var invariantProperties: [Property] {
             [.cursorCountsMatchedPrefix, .dispatchFollowsPrecedingMatches, .arrivalChecksFollowDispatch, .acceptedChecksFollowTraceOrder, .failureReasonsMatchObservations, .approvalsRequireMatchingObservations, .successMatchesWholeTrace, .branchFailurePrecedesDispatch, .doneHasVerdict]
@@ -1299,6 +1398,14 @@ package struct ReplayControl {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1581,6 +1688,98 @@ package struct ReplayControl {
                 return 6
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorCountsMatchedPrefix`: Self {
+            Self(.cursorCountsMatchedPrefix, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `dispatchFollowsPrecedingMatches`: Self {
+            Self(.dispatchFollowsPrecedingMatches, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `arrivalChecksFollowDispatch`: Self {
+            Self(.arrivalChecksFollowDispatch, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `acceptedChecksFollowTraceOrder`: Self {
+            Self(.acceptedChecksFollowTraceOrder, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `failureReasonsMatchObservations`: Self {
+            Self(.failureReasonsMatchObservations, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `approvalsRequireMatchingObservations`: Self {
+            Self(.approvalsRequireMatchingObservations, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `successMatchesWholeTrace`: Self {
+            Self(.successMatchesWholeTrace, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `branchFailurePrecedesDispatch`: Self {
+            Self(.branchFailurePrecedesDispatch, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `doneHasVerdict`: Self {
+            Self(.doneHasVerdict, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(

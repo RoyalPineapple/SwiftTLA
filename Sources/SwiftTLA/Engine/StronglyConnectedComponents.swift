@@ -464,6 +464,54 @@ package struct StronglyConnectedComponents {
         package var current: Int = 0
         package var candidate: Int = 0
         package var pc: Location = .nextRoot
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = StronglyConnectedComponents(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = StronglyConnectedComponents(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant9(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant10(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant11(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant12(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int = 0, discovered: Int = 0, components: Int = 0, root: Int = 0, current: Int = 0, candidate: Int = 0, pc: Location = .nextRoot) {
             self.index = index
@@ -712,6 +760,54 @@ package struct StronglyConnectedComponents {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant9(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant10(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant11(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant12(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1529,57 +1625,96 @@ package struct StronglyConnectedComponents {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorsStayInRange`
+        }
         private static func _invariant0(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`indicesNumberTheDiscoveredStates`
         }
         private static func _invariant1(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`indicesNumberTheDiscoveredStates`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`statesBeforeTheRootAreDiscovered`
         }
         private static func _invariant2(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`statesBeforeTheRootAreDiscovered`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`stackHoldsExactlyTheOpenStates`
         }
         private static func _invariant3(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`stackHoldsExactlyTheOpenStates`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`lowlinkNamesAStateOfTheSameComponent`
         }
         private static func _invariant4(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`lowlinkNamesAStateOfTheSameComponent`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`searchPathFollowsReadEdges`
         }
         private static func _invariant5(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`searchPathFollowsReadEdges`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`readEdgesBoundTheLowlink`
         }
         private static func _invariant6(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`readEdgesBoundTheLowlink`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`componentsFinishInDepthFirstOrder`
         }
         private static func _invariant7(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`componentsFinishInDepthFirstOrder`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`discoveryFollowsRootAndEdgeOrder`
         }
         private static func _invariant8(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`discoveryFollowsRootAndEdgeOrder`
+            return Self._readInvariant8(_model)
+        }
+        fileprivate static func _readInvariant9(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`componentNumbersAreDense`
         }
         private static func _invariant9(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`componentNumbersAreDense`
+            return Self._readInvariant9(_model)
+        }
+        fileprivate static func _readInvariant10(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedEdgesLeadToEarlierComponents`
         }
         private static func _invariant10(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedEdgesLeadToEarlierComponents`
+            return Self._readInvariant10(_model)
+        }
+        fileprivate static func _readInvariant11(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedComponentsAreStronglyConnected`
         }
         private static func _invariant11(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedComponentsAreStronglyConnected`
+            return Self._readInvariant11(_model)
+        }
+        fileprivate static func _readInvariant12(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedRunPutsEveryStateInAComponent`
         }
         private static func _invariant12(in state: Snapshot, model _model: StronglyConnectedComponents,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunPutsEveryStateInAComponent`
+            return Self._readInvariant12(_model)
         }
         public static var invariantProperties: [Property] {
             [.cursorsStayInRange, .indicesNumberTheDiscoveredStates, .statesBeforeTheRootAreDiscovered, .stackHoldsExactlyTheOpenStates, .lowlinkNamesAStateOfTheSameComponent, .searchPathFollowsReadEdges, .readEdgesBoundTheLowlink, .componentsFinishInDepthFirstOrder, .discoveryFollowsRootAndEdgeOrder, .componentNumbersAreDense, .edgesLeaveAFinishedComponentOnlyForEarlierOnes, .finishedComponentsAreStronglyConnected, .finishedRunPutsEveryStateInAComponent]
@@ -1674,6 +1809,14 @@ package struct StronglyConnectedComponents {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1815,6 +1958,130 @@ package struct StronglyConnectedComponents {
                 return 6
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `indicesNumberTheDiscoveredStates`: Self {
+            Self(.indicesNumberTheDiscoveredStates, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `statesBeforeTheRootAreDiscovered`: Self {
+            Self(.statesBeforeTheRootAreDiscovered, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `stackHoldsExactlyTheOpenStates`: Self {
+            Self(.stackHoldsExactlyTheOpenStates, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `lowlinkNamesAStateOfTheSameComponent`: Self {
+            Self(.lowlinkNamesAStateOfTheSameComponent, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `searchPathFollowsReadEdges`: Self {
+            Self(.searchPathFollowsReadEdges, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `readEdgesBoundTheLowlink`: Self {
+            Self(.readEdgesBoundTheLowlink, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `componentsFinishInDepthFirstOrder`: Self {
+            Self(.componentsFinishInDepthFirstOrder, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `discoveryFollowsRootAndEdgeOrder`: Self {
+            Self(.discoveryFollowsRootAndEdgeOrder, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+        static var `componentNumbersAreDense`: Self {
+            Self(.componentNumbersAreDense, read: {
+                    Machine._readInvariant9($0)
+                })
+        }
+        static var `finishedEdgesLeadToEarlierComponents`: Self {
+            Self(.edgesLeaveAFinishedComponentOnlyForEarlierOnes, read: {
+                    Machine._readInvariant10($0)
+                })
+        }
+        static var `finishedComponentsAreStronglyConnected`: Self {
+            Self(.finishedComponentsAreStronglyConnected, read: {
+                    Machine._readInvariant11($0)
+                })
+        }
+        static var `finishedRunPutsEveryStateInAComponent`: Self {
+            Self(.finishedRunPutsEveryStateInAComponent, read: {
+                    Machine._readInvariant12($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant9(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant10(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant11(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant12(_value) {
+            _all = false
+        }
+        return _all
     }
 
     init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int, pc: Location) {
