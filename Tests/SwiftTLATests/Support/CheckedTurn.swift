@@ -27,7 +27,7 @@ struct CheckedTurn {
         try self.init(machine: Fixture.Machine.self, in: file)
     }
 
-    init(machine: some StateMachine.Type, in file: String) throws {
+    init<Machine: StateMachine>(machine: Machine.Type, in file: String) throws {
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
         try self.init(source: source, declaration: machine._modelDeclarationName, file: file,
             identity: CompilationIdentity(value: machine._compilationIdentity))

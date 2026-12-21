@@ -240,7 +240,7 @@ extension SequenceFoldExportTests {
         #expect(!machine.state.forward)
         #expect(machine.state.backward)
 
-        let turn = try foldTurn(FlagFoldMachine.self)
+        let turn = try CheckedTurn(machine: FlagFoldMachine.Machine.self, in: "ArrayValueFixtures.swift")
         let name = try #require(TLAName("Directions"))
         let bundle = try turn.exported.comparisonBundle(checking: [name], checkDeadlock: false)
         let (count, output) = try pinnedTLCDistinctStates(bundle, id: "sequence-fold-directions")
