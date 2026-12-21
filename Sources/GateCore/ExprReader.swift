@@ -16,6 +16,8 @@ struct ExprReader {
     var declarationFiles: [SyntaxIdentifier: String] = [:]
     /// The enums that can be named: the model's own and the file's.
     var enums: [String: EnumReader.Declared] = [:]
+    /// A shared type with more than one visible declaration needs a diagnostic at its use.
+    var ambiguousTypes: [String: [String]] = [:]
     /// The structs of stored properties that can be named.
     var records: [String: ModelType.Record] = [:]
     /// `typealias Name = Type` inside the model: another name for a type the subset has.
@@ -303,7 +305,8 @@ struct ExprReader {
             if name == "max" { return .int(Int.max, at: span(access)) }
             if name == "min" { return .int(Int.min, at: span(access)) }
         }
-        if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text] {
+        if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text],
+            scope.reference(owner.baseName.text, at: span(owner)) == nil {
             if name == "all", found.isFiniteDomain { return .allCases(found.type, at: span(access)) }
             if name == "allCases" {
                 guard found.isCaseIterable else { throw refuse(access, "`\(found.type.name)` is not `CaseIterable`.") }
@@ -500,7 +503,8 @@ struct ExprReader {
                 case .enumeration(let family) = try TypeReader(expressions: self).oneOf(generic.genericArgumentClause, at: generic) {
                 return try construct(family, name, call, &scope)
             }
-            if let owner = member.base?.as(DeclReferenceExprSyntax.self), let family = enums[owner.baseName.text] {
+            if let owner = member.base?.as(DeclReferenceExprSyntax.self), let family = enums[owner.baseName.text],
+                scope.reference(owner.baseName.text, at: span(owner)) == nil {
                 return try construct(family.type, name, call, &scope)
             }
         }
