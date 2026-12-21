@@ -19,8 +19,6 @@ extension CompiledFormalModuleReplacement {
 package enum TLCStart: Equatable, Sendable {
     case specification(String)
     case initialAndNext(initial: String, next: String)
-    /// The declarations already hold the behaviour directive, as an upstream reference configuration does.
-    case declared
 
     init(behavior: ModelBehavior, specificationName: String) {
         switch behavior {
@@ -33,13 +31,11 @@ package enum TLCStart: Equatable, Sendable {
         switch self {
         case .specification(let name): ["SPECIFICATION \(name)"]
         case .initialAndNext(let initial, let next): ["INIT \(initial)", "NEXT \(next)"]
-        case .declared: []
         }
     }
 }
 
 /// TLC directives retained separately so validation can select checks without reparsing output.
-/// This is the one writer of `.cfg` text.
 package struct TLCConfiguration: Equatable, Sendable {
     package let behavior: ModelBehavior
     package let specificationName: String
@@ -230,7 +226,6 @@ package struct TLCConfiguration: Equatable, Sendable {
             for directive in start.directives() { lines.append(try Self.checkedDirective(directive)) }
             lines.append("CHECK_DEADLOCK \(checkDeadlock ? "TRUE" : "FALSE")")
         }
-        // Reference declarations come from the reference tool. Keep their spacing and order.
         for declaration in declarations { lines.append(try declaration.directive()) }
         if !assumptionsOnly {
             for name in intrinsicInvariants + invariants + reachabilityProperties { try append("INVARIANT", name: name) }

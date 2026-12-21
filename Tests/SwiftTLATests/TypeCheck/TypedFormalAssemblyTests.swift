@@ -1,4 +1,5 @@
 import Testing
+import struct SwiftTLAExport.ExportedConfiguration
 import TLAPlusParser
 import TLAPlusSyntax
 @testable import SwiftTLA
@@ -141,12 +142,12 @@ struct TypedFormalAssemblyTests {
 
     @Test("External CFG directives retain trivia between typed directives")
     func mergesReferenceDirectivesWithGeneratedSelection() throws {
-        let configuration = TLCConfiguration(start: .declared,
-            declarations: [.external("INIT Start\r\nNEXT Move"), .external(""),
-                .external("\\* keep  spacing"), .constant("Alias", .constant("NEXT")),
-                .replacement("Nat", module: "ZSequences", target: "Bound")],
-            checkDeadlock: false, invariants: ["Safe"], properties: [], symmetry: [])
-        let rendered = try configuration.render(usesSymmetryReduction: false)
+        let bindings = try [
+            TLCDeclaration.constant("Alias", .constant("NEXT")),
+            .replacement("Nat", module: "ZSequences", target: "Bound")
+        ].map { try $0.directive() }.joined(separator: "\n")
+        let rendered = try ExportedConfiguration.reference(declarations: "INIT Start\r\nNEXT Move\n\n\\* keep  spacing\n" + bindings,
+            checkDeadlock: false, invariants: ["Safe"], properties: [])
         let expected = "CHECK_DEADLOCK FALSE\nINIT Start\r\nNEXT Move\n\n\\* keep  spacing\n"
             + "CONSTANT Alias = NEXT\nCONSTANT Nat <- [ZSequences]Bound\nINVARIANT Safe\n"
         #expect(rendered.utf8.elementsEqual(expected.utf8))

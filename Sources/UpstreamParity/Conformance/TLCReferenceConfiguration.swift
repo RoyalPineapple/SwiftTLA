@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAExport
 import TLAPlusParser
 import TLAPlusSyntax
 
@@ -97,9 +97,8 @@ extension GraphSpecification {
     checking names: Set<String>, checkDeadlock: Bool, declarations: String, in reference: TLAModuleBundle
   ) throws -> TLAModuleBundle {
     let selected = try referenceChecks(names, checkDeadlock: checkDeadlock)
-    let configuration = TLCConfiguration(start: .declared,
-      declarations: declarations.split(separator: "\n").map { .external(String($0)) }, checkDeadlock: checkDeadlock,
-      invariants: selected.invariants, properties: selected.properties, symmetry: [])
-    return reference.replacingConfiguration(try configuration.render(usesSymmetryReduction: false))
+    let configuration = try ExportedConfiguration.reference(declarations: declarations, checkDeadlock: checkDeadlock,
+      invariants: selected.invariants, properties: selected.properties)
+    return reference.replacingConfiguration(configuration)
   }
 }

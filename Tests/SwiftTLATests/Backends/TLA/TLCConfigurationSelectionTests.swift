@@ -179,29 +179,7 @@ struct TLCConfigurationSelectionTests {
         """)
     }
 
-    @Test("configuring a reference retains its verbatim directive bytes")
-    func preservesReferenceConfigurationBytes() throws {
-        let configuration = TLCConfiguration(start: .declared,
-            declarations: [.external("INIT Start\nNEXT Move"), .external(""),
-                .external("\\* keep  spacing"), .external("CONSTRAINT Bound"),
-                .external("INVARIANT First\nINVARIANT WF_legacy")],
-            checkDeadlock: true, invariants: ["Last"],
-            properties: ["Progress"], symmetry: [], postcondition: "Complete")
-        #expect(try configuration.render(usesSymmetryReduction: false) == #"""
-        CHECK_DEADLOCK TRUE
-        INIT Start
-        NEXT Move
-
-        \* keep  spacing
-        CONSTRAINT Bound
-        INVARIANT First
-        INVARIANT WF_legacy
-        INVARIANT Last
-        PROPERTY Progress
-        POSTCONDITION Complete
-
-        """#)
-
+    @Test func emptyAssumptionConfigurationHasNoDirectives() throws {
         let empty = TLCConfiguration(assumptionsOnly: true, declarations: [], checkDeadlock: false,
             invariants: [], properties: [], symmetry: [])
         #expect(try empty.render(usesSymmetryReduction: false).isEmpty)
