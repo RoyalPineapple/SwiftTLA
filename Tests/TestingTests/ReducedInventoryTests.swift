@@ -10,10 +10,8 @@ struct ReducedInventoryTests {
 
     @Test("An ordinary safety and reachability check merges unused inventory detail at its one owner")
     func automaticReduction() async throws {
-        let report = try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
-                                      \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins)
-        let full = try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
-                                    \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins, maximumStates: 200)
+        let report = try await reportForReducedInventoryStore()
+        let full = try await reportForReducedInventoryStoreConcrete()
         let roles = try #require(report.linkedRoles)
         #expect(roles.map(\.name) == ["inventory"])
         let role = try #require(roles.first)
@@ -137,9 +135,8 @@ struct ReducedInventoryTests {
 
     @Test("A setting that makes the debug value affect the next reserve prevents merging")
     func observableDebug() async throws {
-        let report = try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins)
-        let full = try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins,
-                                    maximumStates: 200)
+        let report = try await reportForObservableInventoryStore()
+        let full = try await reportForObservableInventoryStoreConcrete()
         let roles = try #require(report.linkedRoles)
         #expect(roles.map(\.name) == ["inventory"])
         let role = try #require(roles.first)
@@ -164,4 +161,20 @@ struct ReducedInventoryTests {
         })
         try start.verify(witness.steps.compactMap(\.turn), property: property)
     }
+}
+
+private func reportForReducedInventoryStore() async throws -> SwiftTLATesting.CheckReport {
+    try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
+                                      \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins)
+}
+private func reportForReducedInventoryStoreConcrete() async throws -> SwiftTLATesting.CheckReport {
+    try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
+                                    \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins, maximumStates: 200)
+}
+private func reportForObservableInventoryStore() async throws -> SwiftTLATesting.CheckReport {
+    try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins)
+}
+private func reportForObservableInventoryStoreConcrete() async throws -> SwiftTLATesting.CheckReport {
+    try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins,
+                                    maximumStates: 200)
 }
