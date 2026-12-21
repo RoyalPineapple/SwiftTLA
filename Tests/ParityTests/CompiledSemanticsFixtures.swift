@@ -4,32 +4,6 @@ import Foundation
 @testable import SwiftTLA
 import Testing
 
-func renderedStateExpression(
-  _ expression: StateExpr,
-  variables: [String] = ["x", "a", "b"],
-  strings: [String] = ["s"]
-) throws -> String {
-  // A second step compares the definition with itself, so the export writes it whatever its type.
-  let rendered = StateExpr.operatorApplication(.reference("Rendered", arity: 0), [])
-  return try TLASpec(
-    name: "StateExpressionRendering",
-    variables: variables.map { NamedVar(name: $0, initial: .int(0)) } + strings.map { NamedVar(name: $0, initial: .string("")) },
-    actions: [NamedAction(name: "Tick", body: .guard_(.bool(true))),
-              NamedAction(name: "UsesRendered", body: .guard_(.equal(rendered, rendered)))],
-    invariants: [],
-    formalOperatorDefinitions: [FormalOperatorDefinition(name: "Rendered", parameters: [], body: expression)]
-  ).compile().productExport().tlaBundle.tla
-}
-
-func renderedActionExpression(_ expression: ActionExpr) throws -> String {
-  try TLASpec(
-    name: "ActionExpressionRendering",
-    variables: [NamedVar(name: "x", initial: .int(0))],
-    actions: [NamedAction(name: "Rendered", body: expression)],
-    invariants: []
-  ).compile().productExport().tlaBundle.tla
-}
-
 enum PartialFunctionKey: Int, CaseIterable, FiniteTLAValueDomain {
   case one = 1
 
