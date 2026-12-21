@@ -1,5 +1,7 @@
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 
 @Suite("Formal operators")
@@ -35,7 +37,16 @@ struct FormalOperatorTests {
       formalOperatorDefinitions: [initialState]
     )
 
-    #expect(try spec.compile().productExport().tlaBundle.tla.contains("InitialState == 0"))
+    #expect(try renderedInitialValue(named: "counter", in: spec.compile()) == .int(0))
+    let turn = try CheckedTurn(source: """
+      @TLAModel struct NullaryFormal {
+          private static func InitialState() -> Int { 0 }
+          private(set) var counter: Int
+          init() { counter = Self.InitialState() }
+      }
+      """, declaration: "NullaryFormal")
+    #expect(try turn.definition("InitialState") == "0")
+    #expect(try turn.definition("Init") == "counter = InitialState")
   }
 
   @Test("a formal lambda is applied by the evaluator, not by Swift")
@@ -223,7 +234,6 @@ struct FormalOperatorTests {
     )
 
     let compilation = try spec.compile()
-    let rendered = try compilation.productExport().tlaBundle.root.tla
     let operation = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let formalName = try #require(compilation.bindings.operatorName(operation))
     #expect(compilation.bindings.sourceOperators[name] == operation)
@@ -244,7 +254,26 @@ struct FormalOperatorTests {
       #expect(formalParameterName == expected)
     }
     #expect(!["Len", "Spec"].contains(formalName))
-    #expect(rendered.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
+
+    // The exported first-order helper calls its specialized closure twice.
+    let turn = try CheckedTurn(source: """
+      @TLAModel struct FormalTransition {
+          private(set) var counter = 0
+          private static func \(name)(_ \(parameterName): (Int) -> Int, _ initial: Int) -> Int {
+              \(parameterName)(\(parameterName)(initial))
+          }
+          @Action mutating func advance() { counter = Self.\(name)({ value in value + 1 }, counter) }
+          @Invariant var bounded: Bool { counter <= 2 }
+          @Constraint var valid: Bool { counter <= 2 }
+      }
+      """, declaration: "FormalTransition")
+    let stem = ["WF_step": "_WF_step", "SF_step": "_SF_step", "_1": "v_1"][name] ?? name
+    let helper = ["Len", "Spec", "TRUE", "FALSE", "BOOLEAN", "STRING"].contains(name) ? name + "__2" : stem
+    let callback = stem + "_" + parameterName
+    #expect(try turn.definition("advance") == "counter' = \(helper)(counter)")
+    #expect(try turn.definition(helper) == "\(callback)(\(callback)(initial))")
+    #expect(try turn.definition(callback) == "argument0 + 1")
+    #expect(try turn.definition("Spec") == #"Init /\ [][Next]_counter"#)
   }
 
   @Test("imported and instance-qualified formal calls retain exported operator names",
@@ -307,7 +336,6 @@ struct FormalOperatorTests {
       )
 
       let compilation = try consumer.compile()
-      let bundle = try compilation.productExport().tlaBundle
       let operation = try #require(compilation.bindings.sourceOperators[reference])
       let formalName = try #require(compilation.bindings.operatorName(operation))
       let exportedName = try #require(formalName.split(separator: "!").last)
@@ -318,16 +346,36 @@ struct FormalOperatorTests {
       }
       #expect(!compilation.moduleMetadata.modelValueNames.contains(formalName),
         "An imported operator alias must stay distinct from the caller's model value")
-      #expect(bundle.root.tla.contains("CONSTANTS Spec_1"))
       #expect(compilation.bindings.operatorNames.values.filter { $0 == formalName }.count == 1,
         "An imported operator alias must not be captured by a distinct local declaration")
-      if qualified {
-        // Nothing calls the instance by name, so the export writes neither its INSTANCE line nor its module.
-        #expect(bundle.imports.isEmpty)
-      } else {
-        #expect(try #require(bundle.imports.first).tla.contains("\(exportedName)("))
-      }
     }
-  }
 
+    // A linked Swift library contributes its referenced helpers directly to the consumer.
+    let source = """
+      @TLALibrary enum FormalLibrary {
+          static func \(name)(_ operation: (Int) -> Int, _ initial: Int) -> Int { operation(operation(initial)) }
+      }
+      """
+    let client = """
+      import Operations
+      @TLAModel struct FormalConsumer {
+          enum Token: CaseIterable { case Spec_1 }
+          private(set) var counter = 0
+          private(set) var value = Token.Spec_1
+          @Action mutating func advance() { counter = FormalLibrary.\(name)({ value in value + 1 }, counter) }
+          @Constraint var valid: Bool { counter <= 2 }
+          @Invariant var keepsModelValue: Bool { value == Token.Spec_1 }
+      }
+      """
+    let result = Gate.check(sources: [("Consumer.swift", client)], libraries: ["Operations": [("Library.swift", source)]])
+    try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+    let module = try #require(result.models.first).exported()
+    let helper = "FormalLibrary_" + name
+    #expect(module.imports.isEmpty)
+    #expect(module.tla.contains("CONSTANT Spec_1"))
+    #expect(module.tla.contains("keepsModelValue == value = Spec_1"))
+    #expect(module.tla.contains("counter' = \(helper)(counter)"))
+    #expect(module.tla.contains("\(helper)(initial) == \(helper)_operation(\(helper)_operation(initial))"))
+    #expect(module.tla.contains("\(helper)_operation(argument0) == argument0 + 1"))
+  }
 }
