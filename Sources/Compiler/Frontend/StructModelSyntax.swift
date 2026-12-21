@@ -108,6 +108,7 @@ package struct StructModelSyntax {
         facts.linkedOperations = process?.linkedOperations ?? [:]
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
+        facts.needsReplyContext = checkedModel == nil && actions.contains { $0.input?.result != nil }
         facts.constraints = claimNames(.constraint)
         facts.actionConstraints = claimNames(.actionConstraint)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)

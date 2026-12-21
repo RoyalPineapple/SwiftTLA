@@ -1718,6 +1718,7 @@ extension SwiftEmitter {
         let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
         // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
         let asks = program.behavior.enabledActionDependencies[action.id]?.isEmpty == false
+            || (reply && model.surface.authoredStruct?.needsReplyContext == true)
         let opening = asks ? ["try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
             + "try Self(execution: state\(configurationArguments)).isEnabled(_action) }) {"] : []
         return """

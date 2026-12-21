@@ -8,7 +8,7 @@ extension Expr {
 
 extension Model.Action {
     var inputs: [Expr] {
-        body.flatMap(\.expressions) + parameters.compactMap {
+        body.flatMap(\.expressions) + [result].compactMap { $0 } + parameters.compactMap {
             if case .members(let values) = $0.domain { return values }
             return nil
         }
@@ -29,13 +29,18 @@ extension Model {
         helperDependencies(helpers, direct: \.queriedActions)
     }
 
-    /// An action must be defined before a query about it. A cycle has no first query to answer.
-    package static func actionOrder(_ actions: [Action], queries: [Set<Int>]) -> [Int]? {
-        let dependencies = actions.map { action in
+    /// Includes queries in a returned value, even when the action has no writes.
+    package static func actionQueries(_ actions: [Action], queries: [Set<Int>]) -> [Set<Int>] {
+        actions.map { action in
             action.calledHelpers.reduce(into: action.queriedActions) { result, helper in
                 if queries.indices.contains(helper) { result.formUnion(queries[helper]) }
             }
         }
+    }
+
+    /// An action must be defined before a query about it. A cycle has no first query to answer.
+    package static func actionOrder(_ actions: [Action], queries: [Set<Int>]) -> [Int]? {
+        let dependencies = actionQueries(actions, queries: queries)
         var waiting = Set(actions.indices)
         var order: [Int] = []
         while !waiting.isEmpty {

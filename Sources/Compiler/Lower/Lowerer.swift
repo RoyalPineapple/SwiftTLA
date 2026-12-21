@@ -669,8 +669,17 @@ struct Lowerer {
         // Actions are numbered from one in declaration order. The generated machines order the numbers so
         // that each action comes after the actions its ENABLED tests read, and close each action's reads.
         let numbers = Dictionary(actions.enumerated().map { ($1.id, $0 + 1) }) { first, _ in first }
-        let dependencies = actions.map { action in
-            action.bindings.reduce(into: action.body.enabledActionDependencies(operators: operators)) {
+        let dependencies = try actions.map { action -> [Int] in
+            if let inputs = spec.checkedActionInputs[action.declaration.name] {
+                return try inputs.map { name in
+                    guard let entry = actionDeclarations.entry(named: name), let number = numbers[entry.id] else {
+                        throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "actions.\(action.declaration.name)",
+                            expected: "a checked action input", actual: name, nextSafeAction: "Use a declared action.")
+                    }
+                    return number
+                }.sorted()
+            }
+            return action.bindings.reduce(into: action.body.enabledActionDependencies(operators: operators)) {
                 $0.formUnion($1.domain.stateRequirements(operators: operators).enabledActions)
             }.compactMap { numbers[$0] }.sorted()
         }

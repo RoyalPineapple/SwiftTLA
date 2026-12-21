@@ -92,6 +92,12 @@ struct CanonicalSpecificationEncoder {
         }
         list("formalParameters", formalParameters) { $0 }
         list("actions", spec.actions, canonicalAction)
+        if !spec.checkedActionInputs.isEmpty {
+            let queries = spec.checkedActionInputs.keys.sorted().map { name in
+                node("inputs", [name, canonicalList(spec.checkedActionInputs[name, default: []].sorted())])
+            }
+            list("checkedActionInputs", queries) { $0 }
+        }
         func statePredicate(_ body: PredicateBody<StateExpr>) -> String {
             switch body {
             case .expression(let expression): canonicalExpression(expression)

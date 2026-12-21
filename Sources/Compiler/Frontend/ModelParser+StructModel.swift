@@ -62,6 +62,28 @@ extension ModelParser {
     }
 }
 
+private extension SwiftTLACheckedModel.Model {
+    /// Explicit inputs precede deliveries and internal turns. Queries resolve
+    /// only against those inputs, even when a procedure reuses a step method.
+    func nativeActionInputs(of declaration: StructModelSyntax) -> [String: Set<String>] {
+        let names = actions.prefix(declaration.actions.compactMap(\.input).count).map {
+            $0.name.tla ?? $0.name.unescapedSwift
+        }
+        let dependencies = Self.actionQueries(actions, queries: Self.helperQueries(helpers))
+        var result: [String: Set<String>] = [:]
+        func register(_ name: String, _ index: Int) {
+            result[name] = Set(dependencies[index].map { names[$0] })
+        }
+        for index in names.indices { register(names[index], index) }
+        if let process = declaration.process {
+            for (turn, index) in zip(process.plan.turns, process.checked.steps) {
+                register(turn.action, index)
+            }
+        }
+        return result
+    }
+}
+
 extension ParserSession {
     func preferredStart(_ fields: [AuthoredStateField]) throws -> [(field: String, value: StateExpr)] {
         try fields.map { field in
@@ -150,6 +172,9 @@ extension ParserSession {
             }
         }
         let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))
+        if let checked = model.checkedModel {
+            components.checkedActionInputs = checked.nativeActionInputs(of: model)
+        }
         let captures: StructHelperCaptures?
         do {
             let definitions = try helperDefinitions(namedHelpers, modelScope: sourceScope)

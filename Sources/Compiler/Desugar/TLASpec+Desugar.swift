@@ -126,6 +126,7 @@ extension TLASpec {
       symmetrySets: symmetrySets,
       sourceAlgorithms: sourceAlgorithms
     )
+    lowered.checkedActionInputs = checkedActionInputs
     lowered.actionConstraints = actionConstraints
     lowered.parameters = parameters
     lowered.checkingRegisters = checkingRegisters

@@ -75,6 +75,8 @@ package struct GeneratedSurface: Sendable {
         package var defaultsChoose = false
         /// The struct has generic parameters, where Swift allows no static stored property.
         package var isGeneric = false
+        /// A sibling-dependent declaration cannot rule out queries in a returned value.
+        var needsReplyContext = false
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.

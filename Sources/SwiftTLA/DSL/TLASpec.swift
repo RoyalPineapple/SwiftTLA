@@ -348,6 +348,9 @@ public struct TLASpec: Sendable {
   /// The authored Algorithm declaration that the compiler lowers to actions over the program counter.
   package var sourceAlgorithms: [Algorithm]
   package var outputCases: [CompiledValueType]?
+  /// Resolved input references for each authored method. Absence means its
+  /// declaration still requires sibling information. An empty set is complete.
+  package var checkedActionInputs: [String: Set<String>] = [:]
   package var sourceAtomicSteps: [AtomicStep] = []
   package var algorithmPhase: AlgorithmPhase
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.
