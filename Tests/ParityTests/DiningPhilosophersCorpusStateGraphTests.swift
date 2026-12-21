@@ -17,11 +17,13 @@ struct DiningPhilosophersCorpusStateGraphTests {
         #expect(graph.temporalResults[.NobodyStarves]?.status == .satisfied)
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.cfg.contains("NobodyStarves"))
-        let fairness = try #require(rendered.tlaBundle.tla.split(separator: "\n").first { $0.contains("WF_<<") })
-        let frame = try #require(fairness.firstMatch(of: #/WF_<<([^>]+)>>/#))
-        #expect(frame.output.1.split(separator: ", ").sorted() == ["forks", "pc", "philosopher"])
-        #expect(fairness.contains(#"\A process \in 1..NP: "#))
-        #expect(fairness.contains(#"(Loop(process) \/ Think(process) \/ Eat(process))"#))
+        let tla = rendered.tlaBundle.tla
+        #expect(tla.contains("vars == <<forks, philosopher, position>>"))
+        #expect(tla.contains("seats == [lowerBound |-> 1, upperBound |-> NP]"))
+        let spec = try #require(tla.split(separator: "\n").first { $0.hasPrefix("Spec == ") })
+        for step in ["Loop", "Think", "Eat"] {
+            #expect(spec.contains("\\A process \\in seats.lowerBound..seats.upperBound : WF_vars(\(step)(process))"))
+        }
     }
 
     @Test("every Dining Philosophers graph edge replays through application dispatch")

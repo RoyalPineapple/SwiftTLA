@@ -9,7 +9,8 @@ import UpstreamParity
 @Suite(PublishedPortsScope())
 struct LoopInvarianceCorpusCheckingTests {
     private func weakNextFrame(in module: String) throws -> [String] {
-        let clause = try #require(module.firstMatch(of: #/WF_<<([^>]+)>>\(Next\)/#))
+        try #require(module.contains("WF_vars(Next)"))
+        let clause = try #require(module.firstMatch(of: #/vars == <<([^>]+)>>/#))
         return clause.1.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.sorted()
     }
 
@@ -131,7 +132,7 @@ struct LoopInvarianceCorpusCheckingTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["PCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
-        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["U", "pc", "seq", "seq0"])
+        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["U", "position", "seq", "seq0"])
     }
 
     @Test("MCBinarySearch preserves positive sorted inputs and every selected property")
@@ -154,7 +155,7 @@ struct LoopInvarianceCorpusCheckingTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["resultCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
-        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["high", "low", "pc", "result", "seq", "val"])
+        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["high", "low", "position", "result", "seq", "val"])
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY Termination"))
     }
 }

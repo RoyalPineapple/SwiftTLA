@@ -27,7 +27,7 @@ struct AsyncTerminationDetectionCorpusExecutionTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK", "Safe", "Quiescence", "Live"])
         #expect(rendered.tlaBundle.cfg.contains("N = 4"))
-        #expect(rendered.tlaBundle.cfg.contains("CONSTRAINT StateConstraint"))
+        #expect(rendered.tlaBundle.cfg.contains("CONSTRAINT boundedPendingMessages"))
     }
 
     @Test("termination uses its updated activity to choose whether detection occurs")

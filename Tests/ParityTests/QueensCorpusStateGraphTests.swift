@@ -82,7 +82,8 @@ struct QueensCorpusStateGraphTests {
         #expect(exhaustive.checks.properties["Invariant"] == .satisfied)
         #expect(rendered.checkNames == ["TypeInvariant", "Invariant", "NoSolutions"])
         #expect(!rendered.checksDeadlock)
-        #expect(rendered.tlaBundle.tla.contains("WF_<<todo, sols>>(Next)"))
+        #expect(rendered.tlaBundle.tla.contains("vars == <<todo, sols>>"))
+        #expect(rendered.tlaBundle.tla.contains("WF_vars(Next)"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT N = 4"))
     }

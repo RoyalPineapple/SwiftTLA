@@ -28,7 +28,9 @@ struct MovingCatCorpusStateGraphTests {
             #expect(rendered.tlaBundle.cfg.contains("CONSTANT Number_Of_Boxes = \(scenario.configuration.boxCount)"))
             #expect(rendered.checkNames == (scenario.name == "APCat" ? ["TypeOK"] : ["TypeOK", "Victory"]))
             #expect(rendered.actions.map(\.sourceName) == ["Next"])
-            #expect(rendered.tlaBundle.tla.contains("WF_(cat_box)(Next)"))
+            #expect(rendered.tlaBundle.tla.contains("Next2 == Next"))
+            #expect(rendered.tlaBundle.tla.contains("moveCat == WF_cat_box(Next2)"))
+            #expect(rendered.tlaBundle.tla.contains("Spec == Init /\\ [][Next2]_vars /\\ moveCat"))
         }
     }
 }
