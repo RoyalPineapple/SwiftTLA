@@ -37,7 +37,9 @@ Add these dependencies and the build plugin to your test target. Use your own ta
 )
 ```
 
-If your model lives in a separate target, put `SwiftTLA`, `SwiftTLAMacros` and the plugin there. Keep `SwiftTLATesting` in the test target.
+If your model lives in a separate target, put `SwiftTLA`, `SwiftTLAMacros` and the plugin there. Keep `SwiftTLATesting` in the test target. Only targets that declare models need the plugin.
+
+For a command-line executable that uses top-level statements, name its entry file `main.swift`. You can also use an `@main` type. The plugin adds a generated Swift file to the build, so the executable now has more than one source file.
 
 At build time, `SwiftTLAGate` checks all Swift files in the target. It writes the TLA+ files to the build folder. If it finds an unsupported operation, the build stops at the source line.
 
