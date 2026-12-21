@@ -66,9 +66,21 @@ struct LinkedMemberExportTests {
         #expect(messages.contains("`$chime` has outputs: take them in an `@Outputs(of: \\Self.$chime)` method."), "\(messages)")
     }
 
-    @Test func roomIsAPositiveNumber() throws {
-        let messages = try Self.read(replacing: "@Linked(capacity: 2)", with: "@Linked(capacity: 0)").diagnostics.map(\.message)
+    @Test func separatedDigitsGiveTheActualQueueCapacity() throws {
+        let result = try Self.read(replacing: "@Linked(capacity: 2)", with: "@Linked(capacity: 1_0)")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "RoomyLinkedDoorbell" })
+        let tla = try model.exported().tla
+        #expect(tla.contains("NoQueueOverfill == Len(chime_outbox) <= 10 /\\ Len(chime_inbox) <= 10"))
+    }
+
+    @Test(arguments: ["@Linked(capacity: 0)", "@Linked(capacity: 0_0)", "@Linked(capacity: -2)",
+                      "@Linked(capacity: 1.5)", "@Linked(capacity: 1 + 1)", "@Linked(size: 2)"])
+    func roomIsAPositiveNumber(_ mark: String) throws {
+        let result = try Self.read(replacing: "@Linked(capacity: 2)", with: mark)
+        let messages = result.diagnostics.map(\.message)
         #expect(messages.contains("Write `@Linked(capacity: n)` with a positive number."), "\(messages)")
+        #expect(!result.models.contains { $0.name.swift == "RoomyLinkedDoorbell" })
     }
 }
 
