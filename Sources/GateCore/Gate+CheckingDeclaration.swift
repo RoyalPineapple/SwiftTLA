@@ -73,6 +73,9 @@ extension Gate {
             guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
             if let variable = member.decl.as(VariableDeclSyntax.self), let mark = try MemberRole(variable) {
                 members.roles[index] = mark
+                if let field = StoredProperty(member) {
+                    members.heldNames.insert(field.name)
+                }
                 if mark.isLinked, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
                     members.linkedNames.insert(name)
                 }

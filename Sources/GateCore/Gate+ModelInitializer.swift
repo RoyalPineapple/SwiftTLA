@@ -33,10 +33,6 @@ extension Gate {
             }
             let properties = members.compactMap(StoredProperty.init)
             let settings = Set(properties.filter(\.setting).map(\.name))
-            let held = Set(members.enumerated().compactMap { index, item -> String? in
-                guard wiring.roles[index] != nil else { return nil }
-                return StoredProperty(item)?.name
-            })
             var remaining = settings
             for parameter in initializer.signature.parameterClause.parameters {
                 let name = Name.unescaped((parameter.secondName ?? parameter.firstName).text)
@@ -71,7 +67,7 @@ extension Gate {
                         throw HeaderError(message: "`\(key)` takes the parameter of the same name, unchanged.", source: assignment.value)
                     }
                 } else {
-                    if wiring.isSystem, !held.contains(key) || !assignment.value.is(FunctionCallExprSyntax.self) {
+                    if wiring.isSystem, !wiring.heldNames.contains(key) || !assignment.value.is(FunctionCallExprSyntax.self) {
                         throw HeaderError(message: "The init of a model with members sets each configuration field from the parameter "
                             + "of its name (`self.count = count`) and builds members (`scc = SCC(count: count)`), and does nothing else.",
                             source: item)

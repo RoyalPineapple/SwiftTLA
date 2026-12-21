@@ -51,6 +51,7 @@ extension Gate {
 
     struct MemberDeclarations: Sendable {
         var roles: [Int: MemberRole] = [:]
+        var heldNames: Set<String> = []
         var linkedNames: Set<String> = []
         var hasHandlers = false
         var isSystem: Bool { hasHandlers || !roles.isEmpty }
