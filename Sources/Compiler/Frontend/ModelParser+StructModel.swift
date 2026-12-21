@@ -358,8 +358,11 @@ extension ParserSession {
                 components.diagnostics.append(error)
                 return nil
             }
-            bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
-            bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
+            // Keep the authored argument label, but resolve a shadowed state field and its parameter separately.
+            let binder = components.variables.contains { $0.name == parameter.name }
+                ? structuralBinderName(.statement, of: parameter.syntax) : parameter.name
+            bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
+            bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(binder), shape: element)
         }
         guard let statements = parseAlgorithmStatements(action.body, scope: bodyScope,
             helpers: helpers) else {
