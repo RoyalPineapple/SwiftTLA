@@ -21,9 +21,14 @@ extension StructModelSyntax {
 }
 
 extension ParserSession {
-    func registerFairness(
-        _ property: StructModelSyntax.CheckingProperty, model: StructModelSyntax, into components: inout TLASpec, offset: Int
-    ) throws(SourceParseDiagnostic) {
+    enum ParsedFairness {
+        case profile(FairnessProfileDecl)
+        case conditions([FairnessCondition])
+    }
+
+    func readFairness(
+        _ property: StructModelSyntax.CheckingProperty, model: StructModelSyntax
+    ) throws(SourceParseDiagnostic) -> ParsedFairness {
         guard let rule = property.check.fairness, let call = Gate.FairnessSelection.call(in: property.body) else {
             throw SourceParseDiagnostic(message: "Write one .weak or .strong fairness rule.", source: property.body)
         }
@@ -49,13 +54,13 @@ extension ParserSession {
         let strong = rule.strong
         switch rule.target {
         case .excluding:
-            components.fairnessProfiles.append(.init(name: property.name, excludedLabels: names.map { .init(name: $0) }))
-            declarationLocations.properties["fairnessProfiles.\(property.name)", default: []].append(offset)
+            return .profile(.init(name: property.name, excludedLabels: names.map { .init(name: $0) }))
         case .group:
-            components.fairness.append(fairnessGroup(names, strong: strong, each: !property.parameters.isEmpty))
+            return .conditions([fairnessGroup(names, strong: strong, each: !property.parameters.isEmpty)])
         case .projection(let on, let preserving):
             let args = Array(call.arguments)
             let scopes = try projectionScopes(for: property, model: model)
+            var conditions: [FairnessCondition] = []
             for scope in scopes {
                 let base: FairnessCondition
                 if let preserving {
@@ -72,11 +77,12 @@ extension ParserSession {
                     guard let projection = decodeTypedFacadeValue(args[on].expression, scope: scope) else {
                         throw SourceParseDiagnostic(message: "Write the state expression whose changes count as progress.", source: args[on])
                     }
-                    components.fairness.append(.projected(base, projection))
+                    conditions.append(.projected(base, projection))
                 } else {
-                    components.fairness.append(base)
+                    conditions.append(base)
                 }
             }
+            return .conditions(conditions)
         }
     }
 
