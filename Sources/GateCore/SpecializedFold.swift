@@ -17,7 +17,8 @@ extension ExprReader {
     /// The caller reverses a left fold's sequence. Each suffix then gives the accumulator
     /// immediately before its head was visited, and the closure receives that value first.
     func foldBody(
-        _ array: ModelType, seed result: ModelType, closure: ClosureExprSyntax, id: HelperID, left: Bool, scope: inout Scope
+        _ array: ModelType, seed result: ModelType, closure: ClosureExprSyntax, id: HelperID, left: Bool,
+        captures: [ModelType] = [], scope: inout Scope
     ) throws(Refusal) -> Expr {
         guard let element = array.element, let names = Self.twoParameters(closure) else {
             throw refuse(closure, "Give the fold two distinct closure parameters.")
@@ -30,13 +31,14 @@ extension ExprReader {
         let empty = try apply(.equal, [count, .int(0, at: at)], body, at)
         let head = try apply(.arraySubscript, [values, .int(0, at: at)], body, at)
         let tail = try apply(.arrayDroppingFirst, [values], body, at)
-        let suffix = Expr.call(id, [tail, seed], result: result, at: at)
+        let environment = captures.enumerated().map { Expr.parameter(ParameterID($0.offset + 2), $0.element, at: at) }
+        let suffix = Expr.call(id, [tail, seed] + environment, result: result, at: at)
         let first = scope.locals.count
         let step = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
             let item = inner.bind(names[left ? 1 : 0], element, at: span(closure))
             let accumulated = inner.bind(names[left ? 0 : 1], result, at: span(closure))
             let value = try HelperReader(expressions: self).value(of: closure.statements, &inner, giving: result, at: closure)
-            guard !value.usesCaller(before: first) else {
+            guard !value.usesCaller(before: first, captures: captures.count) else {
                 throw refuse(closure, "Use only the fold arguments and model members in this closure.")
             }
             return .binding(item, value: head, body: .binding(accumulated, value: suffix, body: value, at: at), at: at)
@@ -71,11 +73,11 @@ extension ExprReader {
 
 private extension Expr {
     /// A specialized closure is independent of the calling expression's binders.
-    func usesCaller(before first: Int) -> Bool {
+    func usesCaller(before first: Int, captures: Int) -> Bool {
         switch kind {
-        case .parameter: return true
+        case .parameter(let id): return !(2..<(2 + captures)).contains(id.index)
         case .local(let local): return local.index < first
-        default: return children.contains { $0.usesCaller(before: first) }
+        default: return children.contains { $0.usesCaller(before: first, captures: captures) }
         }
     }
 }

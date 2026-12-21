@@ -47,22 +47,26 @@ extension ExprReader {
     ) throws(Refusal) -> Expr {
         let parameters = function.signature.parameterClause.parameters
         let labels = parameters.map { $0.firstName.text == "_" ? nil : $0.firstName.text }
+        let trailing = call.trailingClosure
+        let ordinary = trailing == nil ? labels[...] : labels.dropLast()
         guard let body = function.body?.statements, let resultSyntax = function.signature.returnClause?.type,
-            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, call.arguments.map({ $0.label?.text }) == labels else {
+            call.additionalTrailingClosures.isEmpty, call.arguments.map({ $0.label?.text }).elementsEqual(ordinary),
+            trailing == nil || parameters.last?.type.is(FunctionTypeSyntax.self) == true else {
             throw refuse(call, "Pass each argument of `\(name)` with its declared label.")
         }
+        let arguments = call.arguments.map(\.expression) + (trailing.map { [ExprSyntax($0)] } ?? [])
         let generics = Set(function.genericParameterClause?.parameters.map { $0.name.text } ?? [])
         var bindings: [String: ModelType] = [:]
         var inputs: [(name: String, type: ModelType)] = []
         var values: [Expr] = []
         var functions: [(String, FunctionTypeSyntax, ExprSyntax)] = []
-        for (parameter, argument) in zip(parameters, call.arguments) {
+        for (parameter, argument) in zip(parameters, arguments) {
             let label = (parameter.secondName ?? parameter.firstName).text
             if let signature = parameter.type.as(FunctionTypeSyntax.self) {
-                functions.append((label, signature, argument.expression))
+                functions.append((label, signature, argument))
                 continue
             }
-            let value = try read(argument.expression, &scope)
+            let value = try read(argument, &scope)
             try infer(parameter.type, from: value.type, generics: generics, bindings: &bindings)
             inputs.append((label, value.type))
             values.append(value)

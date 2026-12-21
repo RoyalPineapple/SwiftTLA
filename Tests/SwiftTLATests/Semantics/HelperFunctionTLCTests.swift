@@ -1,6 +1,6 @@
 import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+import UpstreamParity
 import Testing
 
 /// The pinned TLC, run on the export of a model whose guard, step and invariants call helper functions, finds
@@ -15,8 +15,7 @@ struct HelperFunctionTLCTests {
         let scenario = CheckRequest<Machine>("Warehouse", checking: Set(Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try compiledFixture(HelperFunctionWarehouse.self, in: "HelperFunctionFixtures.swift")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "HelperFunctionFixtures.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "helper-function-warehouse")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
@@ -26,7 +25,7 @@ struct HelperFunctionTLCTests {
     func localArraySubscripts() throws {
         typealias Machine = HelperArrayLocals.Machine
         let scenario = CheckRequest<Machine>("helperArrayLocals", checking: Set(Machine.Property.allCases), deadlock: nil)
-        let rendered = try compiledFixture(HelperArrayLocals.self, in: "HelperFunctionFixtures.swift").render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "HelperFunctionFixtures.swift")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: "helper-local-array-subscripts",
             rendered: rendered, maximumStates: 10, in: directory)
