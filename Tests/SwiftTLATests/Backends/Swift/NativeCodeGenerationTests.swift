@@ -219,7 +219,7 @@ struct NativeCodeGenerationTests {
         }
         let compilation = try specification.compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let predicate = try #require(program.behavior.invariants.first).predicate.expression
+        let predicate = try #require(program.behavior.invariants.first?.loweredQuery).expression
         let constructor = try #require(predicate.children.first)
         guard case .recordLiteral(let fields) = constructor.operation else {
             Issue.record("Expected resolved record construction")
@@ -233,20 +233,20 @@ struct NativeCodeGenerationTests {
             .init(key: .string("a"), value: .integer(2)),
             .init(key: .string(field), value: .integer(0))
         ]))])
-        let read = try #require(program.behavior.invariants.first { $0.name == "Read" })
-        let access = try #require(read.predicate.expression.children.first)
+        let read = try #require(program.behavior.invariants.first { $0.name == "Read" }?.loweredQuery)
+        let access = try #require(read.expression.children.first)
         #expect(access.operation == .recordAccess(field))
         #expect(access.resultType == .int)
         try access.operation.apply(to: &values, operandCount: 1)
         #expect(values == [.integer(0)])
         let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
         if field == "z" {
-            let empty = try #require(program.behavior.invariants.first { $0.name == "Empty" })
-            #expect(try evaluator.evaluate(empty.predicate.expression) == .boolean(true))
+            let empty = try #require(program.behavior.invariants.first { $0.name == "Empty" }?.loweredQuery)
+            #expect(try evaluator.evaluate(empty.expression) == .boolean(true))
         }
         if field == "WF_z" {
-            let strict = try #require(program.behavior.invariants.first { $0.name == "StrictRead" })
-            #expect(throws: EvalError.divisionByZero) { try evaluator.evaluate(strict.predicate.expression) }
+            let strict = try #require(program.behavior.invariants.first { $0.name == "StrictRead" }?.loweredQuery)
+            #expect(throws: EvalError.divisionByZero) { try evaluator.evaluate(strict.expression) }
         }
 
         let swift = field == "_" ? "`_`" : field
@@ -325,7 +325,7 @@ struct NativeCodeGenerationTests {
             .init(name: "Valid", body: .equal(.assertView(.int(1), .integer), .int(1)))
         ])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let predicate = try #require(program.behavior.invariants.first).predicate.expression
+        let predicate = try #require(program.behavior.invariants.first?.loweredQuery).expression
         let view = try #require(predicate.children.first)
         #expect(view.operation == .assertView(.integer))
         #expect(view.resultType == .int)
@@ -383,13 +383,15 @@ struct NativeCodeGenerationTests {
         let ready = try #require(compilation.semantics.behavior.actions.testActionID(named: "ready"))
         let advance = try #require(compilation.semantics.behavior.actions.testActionID(named: "advance"))
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        #expect(invariant.predicate.enabledActions == [ready, advance])
+        let lowered = try #require(invariant.loweredQuery)
+        #expect(lowered.enabledActions == [ready, advance])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let resolved = try #require(program.behavior.invariants.first)
         #expect(resolved.id == invariant.id)
         #expect(resolved.name == "CanAdvance")
-        #expect(resolved.predicate.enabledActions == invariant.predicate.enabledActions)
-        #expect(resolved.predicate.expression.resultType == .bool)
+        let typed = try #require(resolved.loweredQuery)
+        #expect(typed.enabledActions == lowered.enabledActions)
+        #expect(typed.expression.resultType == .bool)
         #expect(compilation.semantics.behavior.constraint?.enabledActions == [ready])
         #expect(program.behavior.constraint?.enabledActions == [ready])
         let temporal = try #require(program.behavior.temporalProperties.first)
@@ -676,7 +678,7 @@ extension NativeCodeGenerationTests {
         let compilation = try TLASpec(name: "NestedPredicates", variables: [], actions: [],
             invariants: [.init(name: "Nested", body: predicate)]).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let expression = try #require(program.behavior.invariants.first).predicate.expression
+        let expression = try #require(program.behavior.invariants.first?.loweredQuery).expression
         #expect(expression.operation == .and)
         let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "NestedPredicates"))
         var emitter = SwiftEmitter(model: model)

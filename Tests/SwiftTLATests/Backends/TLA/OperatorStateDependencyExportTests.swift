@@ -79,7 +79,9 @@ struct OperatorStateDependencyExportTests {
 
         let compilation = try spec.compile()
         let invariants = compilation.semantics.behavior.invariants
-        let actual = invariants.map { $0.predicate.expression.stateRequirements(operators: compilation.semantics.operators) }
+        let actual = try invariants.map {
+            try #require($0.loweredQuery).expression.stateRequirements(operators: compilation.semantics.operators)
+        }
         #expect(actual.map { !$0.variables.isEmpty } == [true, true, false, true])
         let source = """
             @TLAModel struct OperatorStateDependency {

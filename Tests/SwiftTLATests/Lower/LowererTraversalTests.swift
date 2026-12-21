@@ -94,9 +94,9 @@ struct LowererTraversalTests {
             actions: [],
             invariants: [.init(name: "Identity", body: expression)]
         ).compile()
-        let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        guard case .letIn(let operations) = invariant.predicate.expression.operation,
-              case .operatorApplication(.reference(let reference, _), let arguments) = invariant.predicate.expression.children[0].operation,
+        let invariant = try #require(compilation.semantics.behavior.invariants.first?.loweredQuery)
+        guard case .letIn(let operations) = invariant.expression.operation,
+              case .operatorApplication(.reference(let reference, _), let arguments) = invariant.expression.children[0].operation,
         operations.count == 1,
         let id = operations.first,
         let operation = compilation.semantics.operators[id],
