@@ -404,7 +404,7 @@ package struct LiveExecution {
         public typealias Action = LiveExecution.Action
         public typealias Configuration = LiveExecution.Configuration
         fileprivate static var _configurationIdentity: String {
-            "68047595894a62007c09a8b4a5ded4e14a42097a7c64d0cad7ef0c58249cdda6"
+            "51cc94db7e8f83a20b246aa047490abc28f7c1d44892ba0d711225d98473bd9d"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`stepLimit`: .init(swiftName: "stepLimit", formalName: "stepLimit")]
@@ -469,7 +469,7 @@ package struct LiveExecution {
             "LiveExecution"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "68047595894a62007c09a8b4a5ded4e14a42097a7c64d0cad7ef0c58249cdda6"
+            "51cc94db7e8f83a20b246aa047490abc28f7c1d44892ba0d711225d98473bd9d"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1429,7 +1429,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("80e89ade43a8ac77764fa21eb872a4181a2cf7499a4ac8adb3f0319fbadeb0c4", _build, [])
+        return ("6631efeec1a0c2e288fe713b49c95788452fdb7a6120341dd8f8a71848ccd62c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

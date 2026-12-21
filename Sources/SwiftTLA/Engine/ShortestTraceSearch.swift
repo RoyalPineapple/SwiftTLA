@@ -644,7 +644,7 @@ package struct ShortestTraceSearch {
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "749f8519282baf6519fd1877f2fbe2210537126821c31a21b0c93548ec7dbdfc"
+            "0f7538b6464487c29f2443d670598dca73972fcf824e7565388e71f3cbac7313"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`stateCount`: .init(swiftName: "stateCount", formalName: "stateCount"),
@@ -757,7 +757,7 @@ package struct ShortestTraceSearch {
             "ShortestTraceSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "749f8519282baf6519fd1877f2fbe2210537126821c31a21b0c93548ec7dbdfc"
+            "0f7538b6464487c29f2443d670598dca73972fcf824e7565388e71f3cbac7313"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2479,7 +2479,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("e45dac69eb1f25993c01bc3e66df9eb7e16b3a42aba4b72219ed3b137e505f0e", _build, [])
+        return ("5cc1be633bab504a84f3495260c01f86b2b9ff2a7ade3891ee356008a256a993", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

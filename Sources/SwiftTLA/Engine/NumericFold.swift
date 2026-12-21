@@ -316,7 +316,7 @@ package struct NumericFold {
         public typealias Action = NumericFold.Action
         public typealias Configuration = NumericFold.Configuration
         fileprivate static var _configurationIdentity: String {
-            "09df629a1120bce6e08f8fb988c2ee7f0fb7a8985c329c2121b200c869b61a32"
+            "1af10df0b79412e852ab63601c7d366655a6d07b320c8bdacab7977e37e843a7"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`operands`: .init(swiftName: "operands", formalName: "operands"),
@@ -380,7 +380,7 @@ package struct NumericFold {
             "NumericFold"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "09df629a1120bce6e08f8fb988c2ee7f0fb7a8985c329c2121b200c869b61a32"
+            "1af10df0b79412e852ab63601c7d366655a6d07b320c8bdacab7977e37e843a7"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1340,7 +1340,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("01b84c8201de1b60888d199e6de4110f552dc40f003ea1171908502f3c3748c6", _build, [])
+        return ("10871f1647a06780bf576842c227d7a1e9b755a80e0a438c274124c063c50e9e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

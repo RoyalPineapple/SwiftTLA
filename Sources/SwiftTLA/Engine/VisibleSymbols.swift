@@ -557,7 +557,7 @@ package struct VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "b055459cfcb2bd26db09faf01ce741a159cfc1ffed0da89d176c6fc1fc20a833"
+            "bb08e50cc3c7738bb14a89f3797b720cfcb9e5ef8d78a0bd19ed0cd1328e98c0"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -633,7 +633,7 @@ package struct VisibleSymbols {
             "VisibleSymbols"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b055459cfcb2bd26db09faf01ce741a159cfc1ffed0da89d176c6fc1fc20a833"
+            "bb08e50cc3c7738bb14a89f3797b720cfcb9e5ef8d78a0bd19ed0cd1328e98c0"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2063,7 +2063,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("8367b2476986df81c701c6efc1ca5ee1d4b43572e233ebaca873fe6d23f1d87b", _build, [])
+        return ("6c25910befd408854bcc776ab7c1b9554c5d2713e92e6945b4a4ac0bc2efdd06", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

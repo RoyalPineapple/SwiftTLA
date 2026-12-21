@@ -460,7 +460,7 @@ struct ExplorationControl {
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "d6832a8b5814e2e1c4ac7bfd07c504365e9a1e957e8c915315361e6e93695baa"
+            "3854bbba8a24794e54385041fd8331a1d445e4c094e7fe5330c4a2fe7a4e28a1"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget")]
@@ -545,7 +545,7 @@ struct ExplorationControl {
             "ExplorationControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "d6832a8b5814e2e1c4ac7bfd07c504365e9a1e957e8c915315361e6e93695baa"
+            "3854bbba8a24794e54385041fd8331a1d445e4c094e7fe5330c4a2fe7a4e28a1"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2245,7 +2245,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("b66a3043771ef3715b3d825e111297f7be7920fb18674e574555c92fc01cc43d", _build, [])
+        return ("43d87673b3226313836436511cb7ed33ad07606dec7f33053e60dbdce72bea82", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -413,7 +413,7 @@ package struct FairComponentVerdict {
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
         fileprivate static var _configurationIdentity: String {
-            "4c1d11caecb27b304aafe2f0c491f045ea0da5b02bd75764c0f0acef0c4b0e67"
+            "218768afa1f43cf12eee8daeb2f792cd2cc3799d592cd609ac286c581782f0d4"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -485,7 +485,7 @@ package struct FairComponentVerdict {
             "FairComponentVerdict"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "4c1d11caecb27b304aafe2f0c491f045ea0da5b02bd75764c0f0acef0c4b0e67"
+            "218768afa1f43cf12eee8daeb2f792cd2cc3799d592cd609ac286c581782f0d4"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1532,7 +1532,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f709b9eb8da8020456131c5c4a31cf0a7852b5776632b68085afa70f3aa3b9f9", _build, [])
+        return ("1488cfa8da49f27bab364eeff308c9a3397510ec738f972d822ba524279ada9f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

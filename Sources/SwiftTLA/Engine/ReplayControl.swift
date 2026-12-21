@@ -424,7 +424,7 @@ package struct ReplayControl {
         public typealias Action = ReplayControl.Action
         public typealias Configuration = ReplayControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "f35052a41d3e45fdb194ffef027ad15bb55abb8720b05169f5d44c8ef72a9e2f"
+            "5ceb0fb54b5300458759219515cacd1c7520f097c2f5dd72c980a82b987fee7d"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount")]
@@ -499,7 +499,7 @@ package struct ReplayControl {
             "ReplayControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "f35052a41d3e45fdb194ffef027ad15bb55abb8720b05169f5d44c8ef72a9e2f"
+            "5ceb0fb54b5300458759219515cacd1c7520f097c2f5dd72c980a82b987fee7d"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1869,7 +1869,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("110c2c3d0e3bedeccc42df2348c2f4781bdad8796b63dda0f6fe6d403997f037", _build, [])
+        return ("f5e2c373f63d722b7fb7f0f36064e7a9a9eee0f29a956223384be3b8307fa840", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

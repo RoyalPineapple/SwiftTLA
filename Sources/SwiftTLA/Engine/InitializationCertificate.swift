@@ -421,7 +421,7 @@ package struct InitializationCertificate {
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration
         fileprivate static var _configurationIdentity: String {
-            "5a7d4b2fa3ee6ee00fcf1d68d0bf0477c3dbb3b33e618f32bec5af4d90cc294a"
+            "1a03d2f4894404ddefdbace9b2306c34a5c8cbf3437e9bde57d373911417ab1f"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -488,7 +488,7 @@ package struct InitializationCertificate {
             "InitializationCertificate"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "5a7d4b2fa3ee6ee00fcf1d68d0bf0477c3dbb3b33e618f32bec5af4d90cc294a"
+            "1a03d2f4894404ddefdbace9b2306c34a5c8cbf3437e9bde57d373911417ab1f"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1627,7 +1627,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("fa02155222a09e16632248d2df345a7d7e5229d529e7b7e46ca3edec8f9c6a91", _build, [])
+        return ("e7b440c31b8670fdb6182c5f665f9c6010392b75177fa79ce746000fff4b977e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

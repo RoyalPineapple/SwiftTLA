@@ -422,7 +422,7 @@ package struct FiniteDomainOperations {
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
         fileprivate static var _configurationIdentity: String {
-            "86e0b753573c0b3809ebb841a876fad86178ed25c6a883404cce021cf2a2f707"
+            "8e90dec1b371b7dd47695eeff73ab4dfb98a7d1a2ca37597aa0e982da376412f"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`dimensions`: .init(swiftName: "dimensions", formalName: "dimensions"),
@@ -490,7 +490,7 @@ package struct FiniteDomainOperations {
             "FiniteDomainOperations"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "86e0b753573c0b3809ebb841a876fad86178ed25c6a883404cce021cf2a2f707"
+            "8e90dec1b371b7dd47695eeff73ab4dfb98a7d1a2ca37597aa0e982da376412f"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1535,7 +1535,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("778c1c19c0cc580459f9a5033a9af9fb37b6333b43a2ea2f07d256dcc849d1dc", _build, [])
+        return ("99bdbe7b5b6665279bc38902b6c4a439b12941428863cedbd4ec6a0778d534b3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

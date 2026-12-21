@@ -347,7 +347,7 @@ package struct OutcomeDispatch {
         public typealias Action = OutcomeDispatch.Action
         public typealias Configuration = OutcomeDispatch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "88d395b1a4a6932d405e6d19b2f8c3cb5adffb1b5de93ddfbb4b6202bd6dbe17"
+            "5944665fc7f0ef4b0f5f3d992ff32a1b566353eff60a4fa2d124f16a2e736bb4"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`alternatives`: .init(swiftName: "alternatives", formalName: "alternatives")]
@@ -407,7 +407,7 @@ package struct OutcomeDispatch {
             "OutcomeDispatch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "88d395b1a4a6932d405e6d19b2f8c3cb5adffb1b5de93ddfbb4b6202bd6dbe17"
+            "5944665fc7f0ef4b0f5f3d992ff32a1b566353eff60a4fa2d124f16a2e736bb4"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1398,7 +1398,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("6aa7790822f2642518d2384a4b2eb6b5542d82d97957d76b6d8a3aeec6ea74b6", _build, [])
+        return ("b1fcd1f315e4f9686f5deba30bcaa145cc596ec7dd3b3802181b4004c1e7ab5c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

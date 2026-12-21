@@ -186,7 +186,7 @@ struct LevelCompletion {
             "LevelCompletion"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "f867e54d3a367390cbf2631af5e33c681f7d5b2bc99607eea9bd1caf5845f4a4"
+            "f1cfab43763debc7c122aebb36426cccbfdc128e6a2e228cf7fbcedb8a59ffbe"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1169,7 +1169,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("882bbc3b59ca5c9b018d7b49c53c360139ca1059ba0ff88162e576ea1a17eba4", _build, [])
+        return ("cd576d12247db8bb0cfb0cc7d751e1f8030a5012a524a01f64813dc4712d4700", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

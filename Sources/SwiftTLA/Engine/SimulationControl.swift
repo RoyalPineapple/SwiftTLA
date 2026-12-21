@@ -792,7 +792,7 @@ struct SimulationControl {
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "66e0400b3fbfea803b89e4b27512131f6c5090d13bb7affd50323c5e8407d636"
+            "f4909191eb1515fe48622c809377637e161db615a84ddd2e5b6edd2b91edbb35"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount"),
@@ -939,7 +939,7 @@ struct SimulationControl {
             "SimulationControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "66e0400b3fbfea803b89e4b27512131f6c5090d13bb7affd50323c5e8407d636"
+            "f4909191eb1515fe48622c809377637e161db615a84ddd2e5b6edd2b91edbb35"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -3058,7 +3058,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("a187b61de7f4985f3af01f22edabfd0e8df21290f882d1cc13492811cacf53cf", _build, [])
+        return ("53452ce1c94fdf9f1090b86475b7f12ac9073311847695726457c9f280f2aed2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

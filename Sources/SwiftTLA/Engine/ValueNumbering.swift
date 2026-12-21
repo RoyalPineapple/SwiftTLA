@@ -531,7 +531,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "3d0abee1f1c10befac2e2c4d9a5a651233999249bf27cf59321f4331eaaaf13c"
+            "8844fe27b0000f8308d3a8f4b945c63e174fd8d00dee7a56822fe9f4c0611584"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -619,7 +619,7 @@ package struct ValueNumbering {
             "ValueNumbering"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3d0abee1f1c10befac2e2c4d9a5a651233999249bf27cf59321f4331eaaaf13c"
+            "8844fe27b0000f8308d3a8f4b945c63e174fd8d00dee7a56822fe9f4c0611584"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2023,7 +2023,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("9d436e4a6f73b17e21c4d7e5aa77259ece03ecd5eeb47e8a3dedc2997a6a25ac", _build, [])
+        return ("52157ceb9826a4404f58dcae837e973a2ac0a98057ba9b634101446fb5050868", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

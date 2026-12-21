@@ -594,7 +594,7 @@ package struct StronglyConnectedComponents {
         public typealias Action = StronglyConnectedComponents.Action
         public typealias Configuration = StronglyConnectedComponents.Configuration
         fileprivate static var _configurationIdentity: String {
-            "aae76ead240e4a355b6a37c7a7215d07af337f20b2603fcb463a33de3041c38c"
+            "a9281148333360fd76bf4370ab3ea2ee90c7a9f16c22d2a661ee5453c7d7daa8"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -693,7 +693,7 @@ package struct StronglyConnectedComponents {
             "StronglyConnectedComponents"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "aae76ead240e4a355b6a37c7a7215d07af337f20b2603fcb463a33de3041c38c"
+            "a9281148333360fd76bf4370ab3ea2ee90c7a9f16c22d2a661ee5453c7d7daa8"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2187,7 +2187,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("e47a246f7cbe966a3bda0476b880d03b257f037eca6e6c742ae47b028a1e7929", _build, [])
+        return ("3e021dfec0be85610c55e5e5ac57a31201249cb0656bcc53762ca50d68d704c2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

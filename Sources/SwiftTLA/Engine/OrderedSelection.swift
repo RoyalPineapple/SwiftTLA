@@ -186,7 +186,7 @@ package struct OrderedSelection {
         public typealias Action = OrderedSelection.Action
         public typealias Configuration = OrderedSelection.Configuration
         fileprivate static var _configurationIdentity: String {
-            "9a27f81db39d5af6fda1e92ec12dc1c456e414a877341da47472dc4e4d2b2d6d"
+            "c23b523f17917350c82b5161a01bc28779aebf6eaddcbcd4ce280f869d0b00ae"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`matches`: .init(swiftName: "matches", formalName: "matches")]
@@ -226,7 +226,7 @@ package struct OrderedSelection {
             "OrderedSelection"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "9a27f81db39d5af6fda1e92ec12dc1c456e414a877341da47472dc4e4d2b2d6d"
+            "c23b523f17917350c82b5161a01bc28779aebf6eaddcbcd4ce280f869d0b00ae"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -920,7 +920,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("7cf367b319f87f84669b4031a3a97731c4d86260b56056e952e8a4d06ad1bae9", _build, [])
+        return ("7076a6fae53b1d1240b5757187b27bf33acb0f82523cf65ade8d9e550c37a68d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

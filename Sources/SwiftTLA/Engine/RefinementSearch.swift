@@ -663,7 +663,7 @@ package struct RefinementSearch {
         public typealias Action = RefinementSearch.Action
         public typealias Configuration = RefinementSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "f531f9ec7e4968fee38fd743b17f1eea7552c7eb22f9c5fe34111dd4e0f08770"
+            "0ab9f92c47d84d63704ffa7a87ec45856895643b345fc38b674a7dc24ed24992"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`initialAllowed`: .init(swiftName: "initialAllowed", formalName: "initialAllowed"),
@@ -790,7 +790,7 @@ package struct RefinementSearch {
             "RefinementSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "f531f9ec7e4968fee38fd743b17f1eea7552c7eb22f9c5fe34111dd4e0f08770"
+            "0ab9f92c47d84d63704ffa7a87ec45856895643b345fc38b674a7dc24ed24992"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2326,7 +2326,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("8c68aa0921f78991dfff94c480b124e740c9cff2d7e572ced36f638ba024e5fe", _build, [])
+        return ("6e887712d071a6bde8f41e0441f727b0b96348ea50095e48c1b7b0998c7eba8f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

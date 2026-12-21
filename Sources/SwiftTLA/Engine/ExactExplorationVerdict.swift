@@ -268,7 +268,7 @@ package struct ExactExplorationVerdict {
         public typealias Action = ExactExplorationVerdict.Action
         public typealias Configuration = ExactExplorationVerdict.Configuration
         fileprivate static var _configurationIdentity: String {
-            "7fda29a9779ee5a9aac823a82fb829f34460a4a3da6f56285b57346980fb3476"
+            "0b7ade9a29f51f4a2c8ae1d677ec8bcace8cb0099a666e91a8dcc1085ea26423"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`projected`: .init(swiftName: "projected", formalName: "projected"),
@@ -329,7 +329,7 @@ package struct ExactExplorationVerdict {
             "ExactExplorationVerdict"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "7fda29a9779ee5a9aac823a82fb829f34460a4a3da6f56285b57346980fb3476"
+            "0b7ade9a29f51f4a2c8ae1d677ec8bcace8cb0099a666e91a8dcc1085ea26423"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1110,7 +1110,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3a7a1e30e7a7d8136e01d39281ee5a67f4f7b1547cc0544a24d5b70fd0435104", _build, [])
+        return ("f1fa964a37c651ed978d59e03cbf635d2bf419912e47aca8b397ee9f593a7d16", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

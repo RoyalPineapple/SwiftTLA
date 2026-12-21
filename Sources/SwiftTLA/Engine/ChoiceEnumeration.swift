@@ -326,7 +326,7 @@ package struct ChoiceEnumeration {
         public typealias Action = ChoiceEnumeration.Action
         public typealias Configuration = ChoiceEnumeration.Configuration
         fileprivate static var _configurationIdentity: String {
-            "5e5776fd364f3b744967edb2c5884d893279dac235381fabcb208a45fb8939ce"
+            "cd874e030b30b3a851b6e41769c428e0d9ca01601de973ea81e92d119ae38917"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`offered`: .init(swiftName: "offered", formalName: "offered"),
@@ -378,7 +378,7 @@ package struct ChoiceEnumeration {
             "ChoiceEnumeration"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "5e5776fd364f3b744967edb2c5884d893279dac235381fabcb208a45fb8939ce"
+            "cd874e030b30b3a851b6e41769c428e0d9ca01601de973ea81e92d119ae38917"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1289,7 +1289,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("91248f629e7adb93803048148238073f6aa174b89c53a1781e69aade21c19913", _build, [])
+        return ("99b9149af0f7140dbdf0bd54f6c53d08cff136ee9ca719b0f15f64379909f196", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

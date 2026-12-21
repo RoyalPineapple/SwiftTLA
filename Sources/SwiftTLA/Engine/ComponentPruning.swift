@@ -362,7 +362,7 @@ package struct ComponentPruning {
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
         fileprivate static var _configurationIdentity: String {
-            "ba7d26ea3d0f2cc578191b1aca763f1695e4f2877040ef6605a847cdb4f8756a"
+            "7e7103dcc99fde27e04a4a79c47a94c1cdd330f03f7fa9777f0329d7c5c6ba21"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount")]
@@ -412,7 +412,7 @@ package struct ComponentPruning {
             "ComponentPruning"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "ba7d26ea3d0f2cc578191b1aca763f1695e4f2877040ef6605a847cdb4f8756a"
+            "7e7103dcc99fde27e04a4a79c47a94c1cdd330f03f7fa9777f0329d7c5c6ba21"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1565,7 +1565,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("524d8b05c5f65adec8d9e79406040af725972fba153e9beefb69fa7ffca214d8", _build, [])
+        return ("62fa31f476216ff55bce97874f7ae70c47f07e60a2fe8d3b9553ee6ca31a2d0b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

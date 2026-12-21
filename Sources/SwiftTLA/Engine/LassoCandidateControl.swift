@@ -401,7 +401,7 @@ package struct LassoCandidateControl {
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "ab5341c02a2060da46a789cd48950646c52f789a0e01608401f464d0ed6195f7"
+            "49fc0e124184fe00c9b40fd5dcf3489ddd8dbd87a66fd4280d680895ccc9e139"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`componentSizes`: .init(swiftName: "componentSizes", formalName: "componentSizes"),
@@ -467,7 +467,7 @@ package struct LassoCandidateControl {
             "LassoCandidateControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "ab5341c02a2060da46a789cd48950646c52f789a0e01608401f464d0ed6195f7"
+            "49fc0e124184fe00c9b40fd5dcf3489ddd8dbd87a66fd4280d680895ccc9e139"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1706,7 +1706,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("79bc7d9bd9e48dc6dfb27d9add8478a5d5442acdd9575338aa4df5eb290f2e52", _build, [])
+        return ("bb833a8d3fcef33daeb378571be584b4303e60085d6946a27f7a2381b72f11dc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

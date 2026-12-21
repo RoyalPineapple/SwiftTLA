@@ -506,7 +506,7 @@ package struct PostOrderClosure {
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
         fileprivate static var _configurationIdentity: String {
-            "55f153b9ed034cee7e6228a8c815eb06cd69567373891d672ca915969ff9c633"
+            "5ab2ef4e56bb5646fef26987433dbe0034e61f1b9fb9408c90251cd1ad1137f2"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -582,7 +582,7 @@ package struct PostOrderClosure {
             "PostOrderClosure"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "55f153b9ed034cee7e6228a8c815eb06cd69567373891d672ca915969ff9c633"
+            "5ab2ef4e56bb5646fef26987433dbe0034e61f1b9fb9408c90251cd1ad1137f2"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1975,7 +1975,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("c6390f5e0f2793c439775e08b4f8b39bcc24c823eb1dc65eba8a5f4d44ba760a", _build, [])
+        return ("10240adb8913eff09c520f66463999ba73e7a5daa9d61e38ac42e1c8221b5781", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

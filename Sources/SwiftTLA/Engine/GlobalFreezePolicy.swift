@@ -197,7 +197,7 @@ package struct GlobalFreezePolicy {
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c48f9b65d862ab45cb81171784826c426ca7684f63d64c1ba45604f37a33a3ce"
+            "0eb25de5d990bf3ba7052c1f7f4594e21b925072fee8bca13443221e0c25b8bb"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`firstHits`: .init(swiftName: "firstHits", formalName: "firstHits"),
@@ -258,7 +258,7 @@ package struct GlobalFreezePolicy {
             "GlobalFreezePolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "c48f9b65d862ab45cb81171784826c426ca7684f63d64c1ba45604f37a33a3ce"
+            "0eb25de5d990bf3ba7052c1f7f4594e21b925072fee8bca13443221e0c25b8bb"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -988,7 +988,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("465b12030df418f985164b3bd94e0e6dab694afb720fc20093ee95dbe6160aea", _build, [])
+        return ("3d8eb2aae9157e924ecf2852a56c3added555cb265c92346725566c19e7ea065", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

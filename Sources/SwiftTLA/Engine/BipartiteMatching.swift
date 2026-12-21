@@ -479,7 +479,7 @@ struct BipartiteMatching {
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
         fileprivate static var _configurationIdentity: String {
-            "23260bd8e69adba3563f012f856bbaa1f20476aa29626b8c15752edaec035dbc"
+            "42ae88d4b0be630ef3147e646ed9feed36f50ecee20f4834927d7555d6c37fb0"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
@@ -550,7 +550,7 @@ struct BipartiteMatching {
             "BipartiteMatching"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "23260bd8e69adba3563f012f856bbaa1f20476aa29626b8c15752edaec035dbc"
+            "42ae88d4b0be630ef3147e646ed9feed36f50ecee20f4834927d7555d6c37fb0"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1871,7 +1871,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("c48c94dab8037bc12edcd447f1bab624b32bb9c4da661aa80ebfd5c8684ffc8c", _build, [])
+        return ("47a7573b840cc1db304800e80ae07d5a6a1b231125524de0a836945e17049ac0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
