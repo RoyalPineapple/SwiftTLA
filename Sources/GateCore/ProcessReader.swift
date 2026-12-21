@@ -167,6 +167,8 @@ struct ProcessReader {
         if first.flatMap({ sites[$0].frame }) != nil || !ranges.isEmpty ||
             procedures.values.contains(where: { $0.signature.returnClause != nil }) {
             for index in sites.indices { sites[index].frame = nil }
+        } else if !procedures.isEmpty {
+            try checkFrames(sites, procedures: procedures)
         }
         let labels = try sites.map { site throws(Refusal) in
             Name(site.step.name.text, tla: try ModelReader.rename(site.step.attributes, expressions))
@@ -302,6 +304,23 @@ struct ProcessReader {
             case (.wholeType, .enumeration(let declared)): try .apply(.arrayElements, [.allCases(declared, at: at)], at: at)
             case (.wholeType, _): try .setLiteral([.bool(false, at: at), .bool(true, at: at)], of: .bool, at: at)
             }
+        }
+    }
+
+    /// Each saved procedure needs its own turn and its own parameter slots.
+    /// The numbered slots start at zero, even in a nested procedure.
+    private func checkFrames(_ sites: [Site], procedures: [String: FunctionDeclSyntax]) throws(Refusal) {
+        let owners = Set(sites.compactMap { $0.frame?.procedure })
+        var hasParameters = false
+        for procedure in procedures.values.sorted(by: { $0.position < $1.position }) {
+            guard owners.contains(procedure.name.text) else {
+                throw expressions.refuse(procedure.name, "A stored procedure needs a step of its own to save its return position.")
+            }
+            guard !procedure.signature.parameterClause.parameters.isEmpty else { continue }
+            guard !hasParameters else {
+                throw expressions.refuse(procedure.name, "Two procedures name the parameter slot 'parameter0'.")
+            }
+            hasParameters = true
         }
     }
 
@@ -513,6 +532,19 @@ struct ProcessReader {
                 return values
             }
             if index == site.calls.count - 2, let caller = site.frame {
+                // A suspended call is recovered from the current turn and the
+                // member taking it. Its arguments must be fixed by those facts.
+                for (argument, value) in zip(arguments, values) {
+                    guard [.bool, .int, .string].contains(value.type) else {
+                        throw expressions.refuse(argument.parameter, "Use an Int, Bool or String procedure parameter without a domain.")
+                    }
+                    switch value.kind {
+                    case .parameter, .int, .bool, .string: break
+                    default:
+                        throw expressions.refuse(argument.actual,
+                            "Pass procedure '\(caller.procedure)' a literal, the process identifier or a parameter.")
+                    }
+                }
                 let resume: Int? = if case .site(let target) = caller.next { target } else { nil }
                 frame = .init(procedure: caller.procedure, arguments: values, resume: resume)
             }

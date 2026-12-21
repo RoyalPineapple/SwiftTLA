@@ -216,6 +216,19 @@ import Testing
         ("@Process private static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "@Step private mutating func b() { x = 2 }",
             "No process awaits the step `b`. Await it in the @Process function or a procedure, or remove @Step.", "@Step"),
+        ("@Process private static func run() async throws { try await begin(); try await p(1); try await q(2) }\n"
+            + "private func p(_ n: Int) async throws { try await a(n) }\n"
+            + "private func q(_ n: Int) async throws { try await b(n) }\n"
+            + "@Step private func begin() {}\n@Step private func a(_ n: Int) {}\n@Step private func b(_ n: Int) {}",
+            "Two procedures name the parameter slot 'parameter0'.", "q"),
+        ("@Process private static func run() async throws { let saved = try await begin(); try await p(saved) }\n"
+            + "private func p(_ n: Int) async throws { try await a(n) }\n"
+            + "@Step private func begin() -> Int { x }\n@Step private func a(_ n: Int) {}",
+            "Pass procedure 'p' a literal, the process identifier or a parameter.", "saved"),
+        ("@Process private static func run() async throws { try await begin(); try await p([1, 2]) }\n"
+            + "private func p(_ n: [Int]) async throws { try await a(n) }\n"
+            + "@Step private func begin() {}\n@Step private func a(_ n: [Int]) {}",
+            "Use an Int, Bool or String procedure parameter without a domain.", "_ n: [Int]"),
         ("@Process private static func run() async throws { try await p(); try await p() }\n"
             + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
             "`p` is awaited in one place in the process.", "p()"),
