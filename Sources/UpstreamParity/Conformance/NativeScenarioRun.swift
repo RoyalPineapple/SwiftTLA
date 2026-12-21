@@ -11,7 +11,7 @@ package enum NativeScenarioResult: Sendable {
     case exhausted(NativeModelRun)
     case counterexample(NativeCounterexampleRun)
 
-    package var rendered: RenderedSpecification {
+    package var rendered: any GraphSpecification {
         switch self {
         case .exhausted(let run): run.rendered
         case .counterexample(let run): run.rendered
