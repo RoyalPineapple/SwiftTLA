@@ -208,10 +208,13 @@ package enum ModelSourceCompiler {
             checkedModel = Gate.check(declaration: model).model
         }
         if let throwing = ThrowingActionSyntax(declaration) {
-            return try verifiedModel(throwing.declaration, linked: linked,
+            var result = try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
                 inPlaceSteps: inPlaceSteps, ownPart: ownPart, checkedModel: checkedModel, compile: compile)
+            // The async overloads a procedure awaits must accept the original `try await`.
+            result.authored.throwingMethods = throwing.throwingMethods
+            return result
         }
         // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
         // generated machines at run time; no pass combines a system into one formal model. Its own part is a model of

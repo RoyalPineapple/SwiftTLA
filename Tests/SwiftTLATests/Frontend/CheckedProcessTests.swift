@@ -39,4 +39,11 @@ import Testing
         #expect(done.state.value == 0)
         #expect(done.state.observed == 2)
     }
+
+    @Test func aDecisionUsedAfterTheBranchKeepsItsValue() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedKeptDecision.Machine.initialMachines(), maximumStates: 10)
+        let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
+        #expect(terminal.count == 1)
+        #expect(terminal.keys.first?.state.seen == [true, false])
+    }
 }

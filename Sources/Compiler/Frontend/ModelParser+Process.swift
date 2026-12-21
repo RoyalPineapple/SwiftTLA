@@ -16,7 +16,7 @@ extension ParserSession {
             steps = try checkedTurns(model, process: checked, plan: plan, population: population,
                 helpers: helpers, captures: captures, into: &components)
             // A run-to-completion loop can execute in place when only the position is hidden.
-            if plan.locals.isEmpty { try recordDestinations(process: steps, procedures: [], at: process.function.name) }
+            if plan.storedLocals.isEmpty { try recordDestinations(process: steps, procedures: [], at: process.function.name) }
             declarations = []
             startsFinished = plan.entry == nil
         } else {
@@ -418,6 +418,9 @@ extension ParserSession {
                       member.base == nil, member.declName.argumentNames == nil, member.declName.baseName.text == "completed",
                       call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
                 if kind == .progressUnit { return call.arguments.isEmpty ? paths.completed : nil }
+                if let onNil = paths.onNil, let argument = call.arguments.first {
+                    return immediateBooleanReturn(argument.expression, scope: local, paths: paths, onNil: onNil)
+                }
                 guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
                       let value = decodeTypedFacadeValue(argument.expression, scope: local) else { return nil }
                 if kind == .progressBoolean { return [.ifElse(value, paths.onTrue, paths.onFalse)] }

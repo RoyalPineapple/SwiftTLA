@@ -103,3 +103,45 @@ import SwiftTLAMacros
     }
     @Step private mutating func unreachable(_ input: Int) { value = input }
 }
+
+// The first result must remain available when a peer writes the same source entry.
+@TLAModel struct CheckedSharedSource {
+    static let people = Set(1...2)
+    private(set) var count = 0
+    private(set) var total = 0
+    private(set) var saved: [Int: Int] = [1: 0, 2: 0]
+
+    @Process private static func run(@In(people) id: Int) async throws {
+        let contribution = try await reserve(id)
+        try await record(id, value: contribution)
+    }
+
+    @Step private mutating func reserve(_ id: Int) -> Progress<Int> {
+        count += 1
+        saved[1] = count
+        return .completed(saved[id]!)
+    }
+
+    @Step private mutating func record(_ id: Int, value: Int) { total += value }
+}
+
+// Unlike a decision used only for control, this result is read again after a write.
+@TLAModel struct CheckedKeptDecision {
+    private(set) var flag = true
+    private(set) var seen: [Bool] = []
+
+    @Process private static func run() async throws {
+        while let left = try await choose() {
+            if left { try await clear() } else { try await set() }
+            try await record(left)
+        }
+    }
+
+    @Step private func choose() -> Bool? {
+        guard seen.count < 2 else { return nil }
+        return .some(flag)
+    }
+    @Step private mutating func clear() { flag = false }
+    @Step private mutating func set() { flag = true }
+    @Step private mutating func record(_ left: Bool) { seen.append(left) }
+}

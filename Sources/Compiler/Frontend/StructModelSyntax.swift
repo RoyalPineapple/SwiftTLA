@@ -236,20 +236,22 @@ package struct StructModelSyntax {
     /// Old procedures have observable stack frames. Returning procedures instead
     /// bind the caller's result in the checked process.
     var checkedProcess: SwiftTLACheckedModel.Model.Process? {
-        guard let process, procedures.allSatisfy({ $0.function.signature.returnClause != nil }),
-              let own = checkedModel?.processes.first(where: { $0.path.isEmpty && $0.plan != nil }) else { return nil }
-        // An optional Boolean tested immediately has three exits and no saved slot.
-        // Retain that compact layout for clients that compare formal snapshots.
-        let immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
-        if !immediate.isEmpty, own.plan?.locals.count == immediate.count { return nil }
-        return own
+        guard procedures.allSatisfy({ $0.function.signature.returnClause != nil }) else { return nil }
+        return checkedModel?.processes.first { $0.path.isEmpty && $0.plan != nil }
     }
 
     /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
     /// The parser adds where the calls stand at each of them.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
         guard let process else { return nil }
-        let immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
+        let immediate: Set<String>
+        if let checked = checkedProcess, let plan = checked.plan {
+            immediate = Set(plan.turns.indices.compactMap { index in
+                plan.immediateDecision(plan.turns[index]) == nil ? nil : checked.positions.cases[index].name
+            })
+        } else {
+            immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
+        }
         let turns = processTurns.map { turn, action -> GeneratedSurface.ProcessTurn in
             let result: GeneratedSurface.ProcessTurnKind
             switch turn.resultKind {
