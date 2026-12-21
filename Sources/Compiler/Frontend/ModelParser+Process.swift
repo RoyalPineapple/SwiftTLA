@@ -11,7 +11,8 @@ extension ParserSession {
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
-        let procedures = model.checkedProcess?.plan?.storesFrames != false ? try authoredProcessProcedures(model) : []
+        let procedures = model.checkedProcess?.plan?.storesFrames != false ? model.procedures : []
+        let slots = try procedures.map { try procedureSlots(for: $0, in: model.checkedProcess?.plan) }
         guard let checked = model.checkedProcess, let plan = checked.plan else {
             throw model.processDiagnostic ?? SourceParseDiagnostic(message: "The gate could not resolve this process.",
                 source: process.function)
@@ -19,14 +20,9 @@ extension ParserSession {
         let turns = try checkedTurns(model, process: checked, plan: plan, population: population,
             helpers: helpers, captures: captures, into: &components)
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
-        let blocks = procedures.map { procedure in
-            (procedure: procedure, steps: turns.compactMap { $0.owner == procedure.source.name ? $0.step : nil })
-        }
-        if !procedures.isEmpty {
-            try validateProcedureFrames(plan, procedures: procedures, at: process.function.name)
-        }
-        let declarations = blocks.map { procedure, steps -> AlgorithmComponentModel in
-            .procedure(.init(name: procedure.source.name, parameters: procedure.slots, components: steps.map(AlgorithmComponentModel.step)))
+        let declarations = zip(procedures, slots).map { procedure, parameters -> AlgorithmComponentModel in
+            let body = turns.compactMap { $0.owner == procedure.name ? AlgorithmComponentModel.step($0.step) : nil }
+            return .procedure(.init(name: procedure.name, parameters: parameters, components: body))
         }
         let startsFinished = plan.entry == nil
         let instructions = steps.map(AlgorithmComponentModel.step)
@@ -58,39 +54,6 @@ extension ParserSession {
         } else {
             components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, startsFinished: startsFinished,
                 components: declarations + instructions)))
-        }
-    }
-
-    /// The native snapshot can expose only frames whose arguments are fixed
-    /// by the current turn and the member taking it.
-    private func validateProcedureFrames(
-        _ plan: SwiftTLACheckedModel.Model.Process.Plan, procedures: [AuthoredProcessProcedure], at location: TokenSyntax
-    ) throws {
-        func unsupported(_ actual: String, _ action: String) -> SourceParseDiagnostic {
-            .init(message: "The machine cannot follow this process's procedure calls: \(actual).",
-                source: location, expected: "procedure calls whose frames and parameter slots the machine can follow",
-                actual: actual, nextSafeAction: action)
-        }
-        var slots: Set<String> = []
-        for slot in procedures.flatMap(\.slots) where !slots.insert(slot.root).inserted {
-            throw unsupported("two procedures name the parameter slot '\(slot.root)'",
-                "Give each procedure's parameters names no other procedure uses.")
-        }
-        let frames = plan.turns.compactMap(\.frame)
-        guard Set(frames.map(\.procedure)) == Set(procedures.map({ $0.source.function.name.text })) else {
-            throw unsupported("a procedure is never called from the process function",
-                "Call every procedure from the process function or another procedure it calls, or delete it.")
-        }
-        for frame in frames {
-            for argument in frame.arguments {
-                switch argument.kind {
-                case .parameter, .int, .bool, .string: continue
-                default:
-                    throw unsupported("the call of procedure '\(frame.procedure)' passes an argument that is neither a "
-                        + "literal, the process identifier nor a parameter",
-                        "Pass each procedure a literal, the process identifier or a parameter.")
-                }
-            }
         }
     }
 
