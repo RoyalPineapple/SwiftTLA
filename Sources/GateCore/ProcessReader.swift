@@ -57,7 +57,7 @@ struct ProcessReader {
     struct Site {
         let step: FunctionDeclSyntax, result: Result, kept: Kept?
         let calls: [[Argument]]
-        var frame: (procedure: String, next: Next)?
+        var frame: (procedure: Name, next: Next)?
         var exit: Exit
         var absent: Next?
         /// Which of the process's kept values this site sets.
@@ -239,7 +239,7 @@ struct ProcessReader {
     ) throws(Refusal) -> [String] {
         var result = labels.map { $0.tla ?? $0.swift }
         let owners = procedures.values.sorted { $0.position < $1.position }.map { $0.name.text }
-        let groups = Dictionary(grouping: sites.indices, by: { sites[$0].frame?.procedure })
+        let groups = Dictionary(grouping: sites.indices, by: { sites[$0].frame?.procedure.swift })
         let order = (groups[nil] ?? []) + owners.flatMap { groups[$0] ?? [] }
         for indices in groups.values {
             var used: Set<String> = []
@@ -317,10 +317,15 @@ struct ProcessReader {
     /// The numbered slots start at zero, even in a nested procedure.
     private func checkFrames(_ sites: [Site], procedures: [String: FunctionDeclSyntax]) throws(Refusal) {
         let owners = Set(sites.compactMap { $0.frame?.procedure })
+        var seen: Set<String> = []
         var hasParameters = false
         for procedure in procedures.values.sorted(by: { $0.position < $1.position }) {
-            guard owners.contains(procedure.name.text) else {
+            guard let owner = owners.first(where: { $0.swift == procedure.name.text }) else {
                 throw expressions.refuse(procedure.name, "A stored procedure needs a step of its own to save its return position.")
+            }
+            let formal = owner.tla ?? Name.unescaped(owner.swift)
+            guard seen.insert(formal).inserted else {
+                throw expressions.refuse(procedure.name, "Each stored procedure needs a distinct formal name.")
             }
             guard !procedure.signature.parameterClause.parameters.isEmpty else { continue }
             guard !hasParameters else {
@@ -342,7 +347,7 @@ struct ProcessReader {
         }
         guard caller == nil || resume != nil else {
             throw expressions.refuse(sites[index].step.name,
-                "A procedure needs a step after its call to '\(callee.procedure)' to return to.")
+                "A procedure needs a step after its call to '\(callee.procedure.swift)' to return to.")
         }
     }
 
@@ -617,11 +622,12 @@ struct ProcessReader {
                     case .parameter, .int, .bool, .string: break
                     default:
                         throw expressions.refuse(argument.actual,
-                            "Pass procedure '\(caller.procedure)' a literal, the process identifier or a parameter.")
+                            "Pass procedure '\(caller.procedure.swift)' a literal, the process identifier or a parameter.")
                     }
                 }
                 let resume: Int? = if case .site(let target) = caller.next { target } else { nil }
-                frame = .init(procedure: caller.procedure, arguments: values, resume: resume)
+                let formal = caller.procedure.tla ?? Name.unescaped(caller.procedure.swift)
+                frame = .init(procedure: formal, arguments: values, resume: resume)
             }
             passed = [:]
             for (argument, value) in zip(arguments, values) {
@@ -744,7 +750,7 @@ struct ProcessControl {
     var returning: (kept: ProcessReader.Kept?, exit: ProcessReader.Exit, type: ModelType)?
     /// Each active procedure introduces a fresh set of parameters.
     var calls: [[ProcessReader.Argument]] = []
-    var frame: (procedure: String, next: ProcessReader.Next)?
+    var frame: (procedure: Name, next: ProcessReader.Next)?
 
     init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax]) {
         self.reader = reader
@@ -809,6 +815,7 @@ struct ProcessControl {
         do { body = try Gate.awaitedBody(procedure, as: .procedure) } catch {
             throw expressions.refuse(error.source, error.message)
         }
+        let owner = Name(name, tla: try ModelReader.rename(procedure.attributes, expressions))
         let saved = (returnTo, returning, frame)
         calls.append(try reader.arguments(procedure, call))
         defer {
@@ -826,7 +833,7 @@ struct ProcessControl {
             throw expressions.refuse(call, "The procedure `\(name)` returns nothing. Await it on its own line.")
         }
         returnTo = next
-        frame = (name, next)
+        frame = (owner, next)
         return try sequence(Array(body.statements), then: next, breakTo: nil)
     }
 

@@ -46,12 +46,16 @@ extension Gate {
             // The token may be just the base of a subscript or call. Retain
             // the entire offending expression when it exists in the source.
             let end = start + refusal.span.utf8.count
-            var node = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
+            let token = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
+            var node = token
             while node.endPositionBeforeTrailingTrivia.utf8Offset < end, let parent = node.parent,
                   parent.positionAfterSkippingLeadingTrivia == position,
                   parent.endPositionBeforeTrailingTrivia.utf8Offset <= end {
                 node = parent
             }
+            // A labeled attribute argument starts with its label. Only an
+            // expression should grow the highlight beyond the first token.
+            if !node.is(ExprSyntax.self) { node = token }
             return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
         }
         return .init(header: header, model: result?.model, process: reader.resolvedProcess, awaited: awaited,

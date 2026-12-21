@@ -39,6 +39,7 @@ extension Model.Process {
         /// A suspended void procedure has one call site. The native snapshot may
         /// expose its parameters and return location even though its turns are inlined.
         package struct Frame: Hashable, Sendable {
+            /// The formal procedure name saved on the stack, including any `@TLAName`.
             package let procedure: String
             package let arguments: [Expr]
             package let resume: Int?
@@ -74,7 +75,7 @@ extension Model.Process {
             /// The step's formal label inside its procedure, before disambiguation.
             package var sourceLabel: String { method.tla ?? name }
             package var action: String {
-                frame.map { "procedure.\(Name.unescaped($0.procedure)).\(sourceLabel)" } ?? sourceLabel
+                frame.map { "procedure.\($0.procedure).\(sourceLabel)" } ?? sourceLabel
             }
             package let fairness: Model.Fairness
             package let frame: Frame?
