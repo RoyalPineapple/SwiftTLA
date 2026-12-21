@@ -16,7 +16,16 @@ extension ProcessExpansion {
         providingBodyFor declaration: some DeclSyntaxProtocol & WithOptionalCodeBlockSyntax,
         in context: some MacroExpansionContext
     ) throws -> [CodeBlockItemSyntax] {
-        guard let body = declaration.body else { return [] }
+        guard let original = declaration.body else { return [] }
+        // A body macro detaches these expressions from the enclosing model.
+        // Expand instance-process words just as in the generated synchronous turn.
+        let body: CodeBlockSyntax
+        if let function = declaration.as(FunctionDeclSyntax.self),
+           !function.modifiers.contains(where: { $0.name.text == "static" }) {
+            body = GeneratedProcessWords(viewMode: .sourceAccurate).visit(original)
+        } else {
+            body = original
+        }
         var seen = Set<String>()
         var parameters: [FunctionParameterSyntax] = []
         for call in Gate.linkedAwaits(in: body) {

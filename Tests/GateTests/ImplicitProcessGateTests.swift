@@ -315,3 +315,39 @@ extension ImplicitProcessGateTests {
         #expect(result.diagnostics.contains { $0.message.contains("A branch that contains an await tests a Bool kept by the process") })
     }
 }
+
+extension ImplicitProcessGateTests {
+    @Test func waitingStorageDoesNotCaptureAnAuthoredFieldOrLiveLocal() throws {
+        let source = """
+            @TLAModel struct Inventory {
+                private(set) var total = 0
+                @Action mutating func reserve(@In(1...4) count: Int) -> Int {
+                    total += count
+                    return count
+                }
+            }
+            @TLAModel struct Ticket {
+                @Linked var inventory = Inventory()
+                @TLAName("process_waiting") private(set) var recorded = 0
+                private(set) var process_waiting_ = 0
+                @Process private mutating func read() async throws {
+                    let waiting = 3
+                    let accepted = try await inventory.reserve(count: waiting)
+                    recorded = waiting
+                    process_waiting_ = accepted
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Ticket" })
+        let plan = try #require(model.processes.first?.plan)
+        let waiting = try #require(plan.waiting)
+        let name = try #require(plan.waitingStorageName)
+        #expect(name != "process_waiting")
+        #expect(name != "process_waiting_")
+        #expect(!plan.locals.map(\.storageName).contains(name))
+        #expect(model.fields[waiting.index].name.tla == name)
+        #expect(Set(model.fields.map(\.name.swift)).count == model.fields.count)
+    }
+}

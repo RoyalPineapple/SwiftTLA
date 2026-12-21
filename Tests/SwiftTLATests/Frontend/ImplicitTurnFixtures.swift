@@ -84,3 +84,26 @@ import SwiftTLAMacros
 
     @Step private func named() {}
 }
+
+@TLAModel struct ImplicitDecline {
+    private(set) var accepted = true
+    private(set) var score = 9
+    private(set) var answered = false
+
+    @Process private mutating func run() async throws {
+        let decision = try await decline()
+        accepted = decision
+        let amount = try await quote()
+        score = 1
+        score = amount
+        answered = true
+    }
+
+    @Step private func decline() -> Bool { false }
+    @Step private func quote() -> Int { 0 }
+    @TLAName("Consistent") @Invariant var consistent: Bool {
+        answered ? !accepted && score == 0 : score == 9
+    }
+
+    @TLAName("AlwaysPositive") @Invariant var alwaysPositive: Bool { score > 0 }
+}

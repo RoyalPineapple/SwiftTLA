@@ -45,19 +45,19 @@ struct ModelWordPlacementTests {
     @Test("a word in a place with no meaning is refused in plain English", arguments: [
         ("@Invariant var holds: Bool { (try? #when(ready > 0)) != nil }",
          "`#when` is part of a step, and a property is a claim or a value, which takes no step. "
-            + "Write it in an @Action, a @Step, or a helper func they call."),
+            + "Write it in an @Action, a @Step, an instance @Process, or a helper func they call."),
         ("@Temporal func eventually() -> TemporalProperty { _ = try? #oneOf([1]); return .always(true) }",
          "`#oneOf` is part of a step, and `eventually` is a claim (@Temporal), which takes no step. "
-            + "Write it in an @Action, a @Step, or a helper func they call."),
+            + "Write it in an @Action, a @Step, an instance @Process, or a helper func they call."),
         ("init() { try! #when(true) }",
          "An `init` sets where the model starts, and `#when` refuses a step. "
-            + "Write it in an @Action, a @Step, or a helper func they call."),
+            + "Write it in an @Action, a @Step, an instance @Process, or a helper func they call."),
         ("init() { ready = try! #oneOf([0, 1]) }",
          "An `init` sets where the model starts. Write `#anyOf(values)` for the values a state property starts from."),
         ("@Process private static func run() async throws { try #when(true) }",
-         "The process function and its procedures only order the steps. Write `#when` in a @Step they await."),
+         "A static process or an async procedure orders its steps. Write `#when` in an instance @Process or a step it awaits."),
         ("private func procedure() async throws { _ = try #oneOf([1]) }",
-         "The process function and its procedures only order the steps. Write `#oneOf` in a @Step they await."),
+         "A static process or an async procedure orders its steps. Write `#oneOf` in an instance @Process or a step it awaits."),
         ("mutating func step() { ready = #anyOf(0...1) }",
          "`#anyOf` gives the values a state property starts from, and a step chooses with `try #oneOf(values)`. "
             + "Write it as the value of a stored state property, `private(set) var ready = #anyOf(0...1)`, "
@@ -81,7 +81,7 @@ struct ModelWordPlacementTests {
             func free() throws { try #when(true) }
             """)
         #expect(messages == [
-            "`#when` is a model word. Write it in an @Action, a @Step, or a helper func they call."
+            "`#when` is a model word. Write it in an @Action, a @Step, an instance @Process, or a helper func they call."
         ])
     }
 

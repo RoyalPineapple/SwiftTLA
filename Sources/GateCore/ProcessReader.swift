@@ -112,6 +112,7 @@ struct ProcessReader {
         /// Kept in the fields right after `position`, in this order.
         let locals: [Local]
         let ranges: [Iteration]
+        let waitingStorageName: String?
     }
 
     /// Reads the order of the steps. `family` is the process's parameter, read by the caller.
@@ -155,9 +156,18 @@ struct ProcessReader {
             Iteration(name: range.name, lower: range.lower, last: range.last, span: range.span, visible: range.visible,
                 body: moved(range.body), after: moved(range.after))
         }
+        var occupied = storageReservations(in: state)
+        func allocateStorage(_ name: String) -> String {
+            var storage = name
+            while occupied.contains(storage) || occupied.contains("process_" + storage) || occupied.contains("process." + storage) {
+                storage += "_captured"
+            }
+            occupied.formUnion([storage, "process_" + storage, "process." + storage])
+            return storage
+        }
         var locals = ranges.map {
             Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible,
-                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))), storage: $0.name, capturedLocal: false)
+                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))), storage: allocateStorage($0.name), capturedLocal: false)
         }
         var bindings: [SyntaxIdentifier: Int] = [:]
         func allocate(_ kept: Kept, type: ModelType, syntax: TypeSyntax) throws(Refusal) -> Int {
@@ -179,14 +189,8 @@ struct ProcessReader {
             }
             let index = locals.count
             bindings[kept.node.id] = index
-            var storage = kept.name
-            if kept.capturedLocal {
-                while state.field(storage) != nil || storage == "position" || locals.contains(where: { $0.storage == storage }) {
-                    storage += "_captured"
-                }
-            }
             locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
-                visible: kept.visible, typeSyntax: typeSyntax, storage: storage, capturedLocal: kept.capturedLocal))
+                visible: kept.visible, typeSyntax: typeSyntax, storage: allocateStorage(kept.name), capturedLocal: kept.capturedLocal))
             return index
         }
         for old in order {
@@ -234,8 +238,26 @@ struct ProcessReader {
         let casesBySite = try positionLabels(labels, sites: sites, procedures: procedures)
         var cases = zip(labels, casesBySite).map { ModelType.Enumeration.Case(name: $0.swift, text: $1) }
         cases.append(.init(name: "finished", text: Gate.finishedLabel(among: cases.map(\.text))))
+        var waitingStorageName: String?
+        if sites.contains(where: { $0.linked != nil }) {
+            var storage = "waiting"
+            while occupied.contains("process_" + storage) || occupied.contains("process." + storage) { storage += "_" }
+            waitingStorageName = "process_" + storage
+        }
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, labels: labels, entry: first,
-            positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
+            positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges, waitingStorageName: waitingStorageName)
+    }
+
+    private func storageReservations(in state: Scope) -> Set<String> {
+        var reserved = Set(state.fields.map(\.name) + state.settings.map(\.name) + state.constants.map(\.name) + state.helpers.map(\.name))
+        reserved.insert("position")
+        for member in declaration.memberBlock.members {
+            if let named = member.decl.asProtocol(NamedDeclSyntax.self) { reserved.insert(named.name.text) }
+            guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes,
+                  let spelling = try? Gate.spellings(attributes, acceptsLabel: true), let formal = spelling.formal else { continue }
+            reserved.insert(formal)
+        }
+        return reserved
     }
 
     /// A declaration-only macro cannot see the service's result type. A
@@ -793,7 +815,7 @@ struct ProcessReader {
                 start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
         }
         let plan = Model.Process.Plan(entry: shape.entry, canOmitPosition: canOmitPosition(shape, turns: turns),
-            locals: locals, turns: turns)
+            locals: locals, turns: turns, waitingStorageName: shape.waitingStorageName)
         if let bodyIssue { return (.failure(bodyIssue), plan) }
         return (.success(actions), plan)
     }

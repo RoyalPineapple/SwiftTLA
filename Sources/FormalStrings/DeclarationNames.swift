@@ -53,6 +53,18 @@ package enum DeclarationNames {
         return "v\(name)"
     }
 
+    /// A direct refinement may export the target's behavior under the conventional
+    /// `Spec` name. Move the enclosing generated behavior aside, not the claim.
+    package static func behaviorOperatorName(
+        preservingRefinementSpec: Bool, reserving names: Set<String>, avoiding declarations: Set<String>
+    ) -> String {
+        guard preservingRefinementSpec, !names.contains("Spec") else { return "Spec" }
+        let taken = names.union(declarations)
+        var name = "SwiftTLABehavior"
+        while taken.contains(name) { name += "_" }
+        return name
+    }
+
     package static let tlc: Set<String> = ["Print", "PrintT", "Assert", "JavaTime", "TLCGet", "TLCSet",
                 "Permutations", "SortSeq", "RandomElement", "Any", "ToString", "TLCEval"]
     package static let integers: Set<String> = ["Int", "Nat"]

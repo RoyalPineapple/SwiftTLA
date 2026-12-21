@@ -205,12 +205,9 @@ package struct DeclTable: Hashable, Sendable {
     mutating func resolvePropertyNames(
         reserving names: Set<String>, actionDeclarations: [CompiledDeclaration], directBehavior: Bool = false
     ) {
-        if directBehavior, !names.contains("Spec"),
-           generatedRefinementProperties.contains(where: { $0.declaration.name == "Spec" }) {
-            let taken = names.union(declarations(including: actionDeclarations).map(\.name))
-            specificationName = "SwiftTLABehavior"
-            while taken.contains(specificationName) { specificationName += "_" }
-        }
+        specificationName = behaviorOperatorName(
+            preservingRefinementSpec: directBehavior && generatedRefinementProperties.contains(where: { $0.declaration.name == "Spec" }),
+            reserving: names, avoiding: Set(declarations(including: actionDeclarations).map(\.name)))
         let reserved = names.union(["Init", "Next", specificationName, "vars"]).union(tlcDirectiveNames)
         var used = reserved.union(properties.map(\.declaration.name))
         func resolve(_ property: CompiledPropertyLayout) -> CompiledPropertyLayout {

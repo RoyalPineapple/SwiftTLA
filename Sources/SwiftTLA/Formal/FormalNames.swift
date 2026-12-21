@@ -21,6 +21,12 @@ package func isTLARecordFieldName(_ name: String) -> Bool { DeclarationNames.isT
 
 package func tlaDeclarationStem(_ name: String) -> String { DeclarationNames.tlaDeclarationStem(name) }
 
+package func behaviorOperatorName(
+    preservingRefinementSpec: Bool, reserving names: Set<String>, avoiding declarations: Set<String>
+) -> String {
+    DeclarationNames.behaviorOperatorName(preservingRefinementSpec: preservingRefinementSpec, reserving: names, avoiding: declarations)
+}
+
 /// Names of the invariants the compiler generates for authored assertions. An algorithm assertion
 /// and an atomic step assertion (`Do { ... }`) are both checked by TLC as invariants of the generated module.
 package enum CompilerAssertionName {

@@ -70,14 +70,14 @@ extension ParserSession {
             components.variables.append(.init(name: local.storageName, initialization: .expression(initial),
                 generatedSwiftType: type.swiftType, resolvedValueType: type, origin: .compiler))
         }
-        if plan.waiting != nil {
+        if let waitingName = plan.waitingStorageName {
             var initial = StateExpr.value(.bool(false))
             var type = CompiledValueType.bool
             if let population {
                 initial = .functionLiteral(population.domain, "__process_member", initial)
                 type = .dictionary(population.element, type)
             }
-            components.variables.append(.init(name: GeneratedSurface.AuthoredStruct.processWaitingName,
+            components.variables.append(.init(name: waitingName,
                 initialization: .expression(initial), generatedSwiftType: type.swiftType, resolvedValueType: type, origin: .compiler))
         }
         return try plan.turns.enumerated().map { index, call in
@@ -156,7 +156,8 @@ extension ParserSession {
             }
             // The authored test is already in the body. The loop marker
             // sets the physical return address for a call back to this turn.
-            return (owner, .init(label: label, statements: body, loopCondition: call.callReturnsHere ? .value(.bool(true)) : nil))
+            return (owner, .init(label: label, statements: body, loopCondition: call.callReturnsHere ? .value(.bool(true)) : nil,
+                permitsRepeatedAssignments: call.isImplicit))
         }
     }
 }
@@ -170,7 +171,7 @@ private struct CheckedCall {
     let index: Int
 
     func target(_ field: FieldID) throws -> AlgorithmLValueModel {
-        let name = field == plan.waiting ? GeneratedSurface.AuthoredStruct.processWaitingName
+        let name = field == plan.waiting ? plan.waitingStorageName
             : plan.forwarded[field] ?? plan.locals.first(where: { $0.field == field })?.storageName
         guard let name else {
             throw unsupported

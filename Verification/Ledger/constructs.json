@@ -2736,13 +2736,17 @@
         ],
         "testLeads": [
           "Tests/GateTests/ImplicitProcessGateTests.swift",
+          "Tests/GateTests/ImplicitTurnTLCTests.swift",
+          "Tests/GateTests/DirectedStoreGraphTests.swift",
+          "Tests/TestingTests/StoreNativeGraphTests.swift",
+          "Tests/TestingTests/DirectedScheduleTests.swift",
           "Tests/SwiftTLATests/Frontend/ImplicitTurnTests.swift",
           "Tests/SwiftTLATests/Semantics/SequentialLoopControlTests.swift",
           "Tests/SwiftTLATests/Engine/AuthoredRunToCompletionTests.swift",
           "Tests/SwiftTLATests/Frontend/ProcessClientBoundaryTests.swift",
           "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift"
         ],
-        "remaining": "Actual hand-counted complete graph and a direct-call external client showing the current runtime-only boundary.",
+        "remaining": "Keep the direct-call external client alongside the complete graph checks as the process surface changes.",
         "currentNote": "The public macro makes an authored process entry unavailable. Independent async methods retain ordinary Swift availability."
       },
       {
