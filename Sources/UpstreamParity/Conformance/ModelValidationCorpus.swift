@@ -1,4 +1,5 @@
 import Foundation
+@_exported import ParityModels
 import SwiftTLA
 import SwiftTLACompiler
 
@@ -135,8 +136,10 @@ package struct CorpusRenderBatch {
 }
 
 /// The native registration and the source file select the same declaration independently.
-package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenario: Scenario,
-    rendered: RenderedSpecification? = nil, root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> RenderedSpecification {
+package func renderCorpusValidation<Scenario: ModelValidationScenario>(
+    _ scenario: Scenario, rendered: RenderedSpecification? = nil,
+    root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+) throws -> RenderedSpecification {
     if let rendered {
         guard let selection = rendered.compiledValidation, selection.name == scenario.name,
               selection.model.value == scenario.compilationIdentity,

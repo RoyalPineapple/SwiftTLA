@@ -1,4 +1,5 @@
 @testable import GateRecordFixtures
+import ParityModels
 import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLATesting
@@ -54,5 +55,15 @@ extension GateRecordTests {
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 1)
         #expect(report.gateNotice?.contains("No current SwiftTLAGate record for StaleCounter") == true)
+    }
+
+    @Test func everyComparisonFamilyCarriesItsOwnRecord() {
+        #expect(IndependentAtomicSteps._swiftTLAGateRecorded)
+        #expect(SymmetryConformanceScope2._swiftTLAGateRecorded)
+        #expect(UnfairTemporalMatrix._swiftTLAGateRecorded)
+        #expect(WeaklyFairTemporalMatrix._swiftTLAGateRecorded)
+        #expect(StronglyFairTemporalMatrix._swiftTLAGateRecorded)
+        #expect(OrderedOverflowModel._swiftTLAGateRecorded)
+        #expect(CheckedAdditionPrefixInitialModel._swiftTLAGateRecorded)
     }
 }

@@ -90,7 +90,7 @@ let package = Package(
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
-            "GateRecordFixtures",
+            "GateRecordFixtures", "ParityModels",
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -184,12 +184,16 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax")
         ], path: "Sources/Generate", swiftSettings: settings),
+        // The comparison tools use Foundation and their own graph equality. Keep them outside
+        // the model target so the plugin checks every declaration with the same Swift rules.
+        .target(name: "ParityModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            path: "Sources/UpstreamParity/ValidationModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(
             name: "UpstreamParity",
             dependencies: [
                 "SwiftTLAExport", "SwiftTLAGateCore", "SwiftTLACheckedModel",
                 "SwiftTLA",
-                "SwiftTLAMacros",
+                "ParityModels",
                 "SwiftTLACompilerSupport",
                 "SwiftTLACompiler",
                 crypto,
@@ -198,7 +202,7 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax")
             ],
-            swiftSettings: settings
+            path: "Sources/UpstreamParity/Conformance", swiftSettings: settings
         ),
         .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/PortChecker")
     ]

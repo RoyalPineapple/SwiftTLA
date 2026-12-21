@@ -1,4 +1,5 @@
 import Foundation
+import ParityModels
 import SwiftTLACompiler
 import SwiftTLA
 
