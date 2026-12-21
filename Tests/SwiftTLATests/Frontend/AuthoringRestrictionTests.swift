@@ -259,8 +259,9 @@ struct AuthoringRestrictionTests {
                 @Step private mutating func consume(_ n: Int) { value = n }
             }
             """
-        let found = try diagnostics(source).compactMap { $0.diagMessage as? Gate.AuthoringMessage }
-        #expect(found.map(\.rule) == [.unawaitedStep, .stepCall])
+        let found = try diagnostics(source)
+        #expect(found.compactMap { ($0.diagMessage as? Gate.AuthoringMessage)?.rule } == [.stepCall, .unawaitedStep])
+        #expect(found.map(\.node.trimmedDescription) == ["read()", "@Step"])
     }
 
     @Test("@Step marks a synchronous instance method that the model's process awaits", arguments: [
