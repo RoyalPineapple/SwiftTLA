@@ -60,12 +60,43 @@ Check a model in a Swift Testing test with `#check` from `SwiftTLATesting`.
 
 ## Topics
 
-### Macros
+### Models and methods
 
 - ``TLAModel(refinementTarget:outputs:)``
 - ``Action()``
 - ``Process()``
 - ``Step()``
-- ``Wiring()``
-- ``Child()``
-- ``Peer()``
+- ``Outputs()``
+- ``TLAName(_:)``
+
+### Inside a step
+
+- ``when(_:)``
+- ``oneOf(_:)``
+- ``anyOf(_:)``
+- ``choose(from:_:)``
+- ``In(_:)``
+
+### Members
+
+- ``Owned()``
+- ``Linked(capacity:)``
+- ``Outputs(of:)``
+
+### Fairness
+
+- ``Fair()``
+- ``Unfair()``
+- ``Fairness()``
+
+### Claims
+
+- ``Invariant()``
+- ``Reachable()``
+- ``Temporal()``
+- ``Assumption()``
+- ``Constraint()``
+- ``ActionConstraint()``
+- ``StateView()``
+- ``Symmetry()``
+- ``Refinement(behavior:)``
