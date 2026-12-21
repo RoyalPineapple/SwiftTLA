@@ -32,11 +32,12 @@ extension SwiftEmitter {
         var written: Set<FieldID> = []
         var slots: [FieldID: String] = [:]
         let locals = plan.storedLocals
-        for local in locals {
-            guard let field = program.layout.variables.first(where: { $0.declaration.name == local.storageName }) else {
+        let storage = plan.forwarded.merging(locals.map { ($0.field, $0.storageName) }) { name, _ in name }
+        for (id, name) in storage {
+            guard let field = program.layout.variables.first(where: { $0.declaration.name == name }) else {
                 throw unsupported("a missing process local")
             }
-            slots[local.field] = "state." + variable(field.id)
+            slots[id] = "state." + variable(field.id)
         }
         func slot(_ id: FieldID, before: Bool) throws -> String {
             guard let value = slots[id] else { throw unsupported("a process argument outside the saved locals") }
@@ -98,6 +99,7 @@ extension SwiftEmitter {
         let arguments = Array(values.suffix(turn.labels.count))
         let inputs = zip(turn.labels, arguments).map { label, value in label.map { "\($0): \(value)" } ?? value }
         let invoke = "$0.`\(turn.name)`(\(inputs.joined(separator: ", ")))"
+        let saved = call.result.flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let entry: String, method: String, result: String, progresses: Bool
         switch turn.result {
         case .unit:
@@ -111,6 +113,13 @@ extension SwiftEmitter {
             result = "_value"
             progresses = true
         default:
+            if saved == nil && call.otherwise == nil {
+                entry = ""
+                method = "_ = try SwiftTLA._authoredResult(\(invoke))"
+                result = ""
+                progresses = false
+                break
+            }
             guard let payload = turn.payload else { throw unsupported("a process step without a payload") }
             entry = "var _turn: (\(payload))?"
             method = "_turn = .some(try SwiftTLA._authoredResult(\(invoke)))"
@@ -125,7 +134,7 @@ extension SwiftEmitter {
             } else { \(try move(decision.absent)) }
             """
         } else {
-            if let field = call.result {
+            if let field = saved {
                 let stored = call.conditional ? "\(result).map { [$0] } ?? []" : "[\(result)]"
                 body += try write(field, stored) + "\n"
             }
@@ -137,7 +146,7 @@ extension SwiftEmitter {
             }
         }
         if progresses {
-            let pattern = call.result != nil || call.otherwise != nil ? ".completed(let _value)" : ".completed"
+            let pattern = saved != nil || call.otherwise != nil ? ".completed(let _value)" : ".completed"
             body = "if case \(pattern) = _turn {\n\(body)\n} else { _to = \(here) }"
         }
         var destination = "let _to: _ControlLocation\n"

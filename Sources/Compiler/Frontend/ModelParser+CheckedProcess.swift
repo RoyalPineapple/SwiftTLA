@@ -63,7 +63,9 @@ extension ParserSession {
                 scope = scope.extending(binding: input.name, to: value, shape: try sourceTypeResolver.resolve(input.type))
             }
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
-            if let field = call.result, decision == nil {
+            if let field = call.result, plan.forwarded[field] != nil {
+                save = { value in value == nil ? other : completed }
+            } else if let field = call.result, decision == nil {
                 let storage = try bindings.target(field)
                 save = { value in
                     let stored = AlgorithmStatementModel.set(target: storage, value: .tupleLiteral(value.map { [$0] } ?? []))
@@ -93,8 +95,10 @@ private struct CheckedCall {
     let names: [String: String]
 
     func target(_ field: FieldID) throws -> AlgorithmLValueModel {
-        guard let local = locals.first(where: { $0.field == field }) else { throw unsupported }
-        let root = AlgorithmLValueModel.root(local.storageName)
+        guard let name = process.plan?.forwarded[field] ?? locals.first(where: { $0.field == field })?.storageName else {
+            throw unsupported
+        }
+        let root = AlgorithmLValueModel.root(name)
         return process.family == nil ? root : .function(base: root, key: .currentProcess)
     }
 

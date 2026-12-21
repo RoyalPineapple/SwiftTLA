@@ -21,6 +21,8 @@ struct Scope {
     mutating func declare(constant name: String, _ type: ModelType) { constants.append((name, type)) }
     mutating func declare(field name: String, _ type: ModelType) { fields.append((name, type)) }
 
+    mutating func discardProcessFields(_ count: Int) { fields.removeLast(count) }
+
     mutating func declare(setting name: String, _ type: ModelType) { settings.append((name, type)) }
     mutating func declare(helper: Helper) { helpers.append(helper) }
 

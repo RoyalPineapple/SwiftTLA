@@ -1,0 +1,67 @@
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+
+@Suite struct ProcessSlotTests {
+    @Test(arguments: ["Bakery", "Boulanger"])
+    func keepsTheOriginalPerMemberFields(_ example: String) throws {
+        let directory = ProcessGateTests.folder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Examples/Sources/UpstreamPorts/Bakery")
+        let url = directory.appendingPathComponent(example + ".swift")
+        let result = Gate.check(source: try String(contentsOf: url, encoding: .utf8), file: url.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let plan = try #require(model.processes.first?.plan)
+        #expect(plan.locals.isEmpty)
+        #expect(Set(plan.forwarded.values) == ["maxima", "nextMembers"])
+        #expect(!model.fields.contains { $0.name.swift.hasPrefix("process.") })
+        _ = try model.exported()
+    }
+
+    private func checked(
+        writer: String = "values[id] = 3", between: String = "", consumer: String = "", extra: String = ""
+    ) throws -> Model {
+        let source = """
+        @TLAModel struct Transfer {
+            static let people: Set<Int> = Set(0...1)
+            private(set) var values = TotalMap(keys: 0...1, repeating: 0)
+            private(set) var seen = 0
+            @Process private static func run(@In(people) id: Int) async throws {
+                try await start(id)
+                let value = try await produce(id)
+                \(between)
+                try await consume(id, value)
+            }
+            @Step private mutating func start(_ id: Int) { \(writer) }
+            @Step private func produce(_ id: Int) -> Int { values[id] }
+            @Step private mutating func consume(_ id: Int, _ value: Int) -> Progress<Void> {
+                \(consumer)
+                seen = value
+                return .completed()
+            }
+            \(extra)
+        }
+        """
+        let result = Gate.check(source: source, file: "Transfer.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return try #require(result.models.first)
+    }
+
+    @Test func onlyAStableEntryCanStandInForTheReturnedValue() throws {
+        let stable = try checked()
+        #expect(stable.fields.map(\.name.swift) == ["values", "seen", "position"])
+        let models = try [
+            checked(writer: "values[1] = 3"),
+            checked(writer: "values = TotalMap(keys: 0...1, repeating: 3)"),
+            checked(consumer: "if values[id] == 3 { values[id] = 4; return .pending }"),
+            checked(between: "try await change(id)", extra: "@Step private mutating func change(_ id: Int) { values[id] = 4 }"),
+            checked(extra: "@Action mutating func interfere() { values[1] = 4 }")
+        ]
+        for model in models {
+            #expect(model.fields.last?.name.swift == "process.value")
+            #expect(model.processes.first?.plan?.forwarded.isEmpty == true)
+        }
+    }
+}

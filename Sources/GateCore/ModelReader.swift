@@ -1075,9 +1075,14 @@ struct ModelReader {
                 } catch { refusals.append(error) }
             }
         }
-        if let (shape, position) = process {
+        func readProcess() {
+            guard let (shape, position) = process else { return }
             do throws(Refusal) {
-                let (read, plan) = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
+                var (read, plan) = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
+                if shape.family != nil, steps.isEmpty, holding.owned.isEmpty, reset.isEmpty, refinements.isEmpty,
+                   case .success(let turns) = read {
+                    (read, plan) = scope.reuseProcessFields(plan, actions: turns, position: position, in: &fields)
+                }
                 let finished = try processes.finished(shape, position: position, &scope)
                 var own = Model.Process(name: shape.name, family: shape.family, position: position, positions: shape.positions,
                     steps: Array(actions.count..<(actions.count + plan.turns.count)), finished: finished, span: expressions.span(shape.process))
@@ -1087,6 +1092,8 @@ struct ModelReader {
                 processList.append(own)
             } catch { refusals.append(error) }
         }
+
+        readProcess()
 
         func receive(_ held: Held, _ queues: Held.Queues) throws(Refusal) -> Model.Action {
             let at = fields[held.field.index].span
