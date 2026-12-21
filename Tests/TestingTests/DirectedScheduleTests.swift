@@ -64,7 +64,7 @@ struct DirectedScheduleTests {
             }
             for step in steps {
                 edges.insert(Edge(start: current.snapshot, label: step.action, end: step.machine.snapshot))
-                let turn = try #require(step.machine._recordedTurn(step.action, from: current.snapshot, to: step.machine.snapshot))
+                let turn = try #require(try step.machine._recordedTurn(step.action, from: current.snapshot, to: step.machine.snapshot))
                 var requests = accepted, answers = returned, completions = resumed
                 var inbox = pending.filter { $0.receiver == "inventory" }
                 var outbox = pending.filter { $0.sender == "inventory" }
