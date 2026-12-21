@@ -46,3 +46,20 @@ struct FairProjection {
         .weak(.next, on: done, preserving: crashed)
     }
 }
+
+@TLAModel
+struct FairStep {
+    private(set) var value = 0
+
+    @Process private static func run(@In(1...2) id: Int) async throws {
+        try await begin(id)
+        try await end(id)
+    }
+
+    @Step private mutating func begin(_ id: Int) { value = id }
+    @Step private mutating func end(_ id: Int) { value = id + 2 }
+
+    @Fairness func progress(@In(1...2) id: Int) -> FairnessRule<Action> {
+        .strong(anyOf: [.begin(process: id), .end(process: id)])
+    }
+}
