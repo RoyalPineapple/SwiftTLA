@@ -1,4 +1,5 @@
 import Foundation
+import SwiftSyntax
 import SwiftTLA
 import Testing
 import UpstreamParity
@@ -22,7 +23,8 @@ struct SequenceFoldExportTests {
         """
 
     static let model = """
-        import SwiftTLA
+        import SwiftSyntax
+import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel
@@ -100,7 +102,8 @@ struct SequenceFoldExportTests {
     }
 
     static let refinement = """
-        import SwiftTLA
+        import SwiftSyntax
+import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel
@@ -187,6 +190,25 @@ extension SequenceFoldExportTests {
         }
     }
 
+    private func remainderTurn() throws -> CheckedTurn {
+        let name = String(describing: SequenceModuloDirectionMachine.self)
+        let file = "ArrayValueFixtures.swift"
+        let declaration = try fixtureDeclaration(of: name, in: file)
+        return try CheckedTurn(source: declaration.description, declaration: name, file: file,
+            identity: compiledFixture(SequenceModuloDirectionMachine.self, in: file).program.identity)
+    }
+
+    @Test("The two folds guard different traversals before committing their result")
+    func remainderGuards() throws {
+        let turn = try remainderTurn()
+        let left = try turn.safety("foldLeft")
+        let right = try turn.safety("foldRight")
+        #expect(left != "TRUE" && right != "TRUE" && left != right)
+        #expect(turn.bundle.tla.contains("foldLeft == IF \(left) THEN"))
+        #expect(turn.bundle.tla.contains("foldRight == IF \(right) THEN"))
+        #expect(turn.bundle.tla.contains("SwiftReversed(values)"))
+    }
+
     @Test("Stock TLC and Swift agree on which remainder fold reaches a zero accumulator",
           .enabled(if: pinnedTLCIsInstalled))
     func reversingRemainderFoldExchangesCommitAndRefusal() throws {
@@ -201,10 +223,9 @@ extension SequenceFoldExportTests {
             try machine.send(succeeds)
             #expect(machine.state.result == 0)
         }
-        let model = try compiledFixture(Model.self, in: "ArrayValueFixtures.swift")
-        let module = try model.program.renderModule()
-        let leftFailure = try #require(module.actionFailureOperators["foldLeft"])
-        let rightFailure = try #require(module.actionFailureOperators["foldRight"])
+        let turn = try remainderTurn()
+        let leftSafe = try turn.safety("foldLeft")
+        let rightSafe = try turn.safety("foldRight")
         let definitions = """
             ProbeInput == <<1, 2, 3>>
             ProbeForward == <<2, 3, 4>>
@@ -212,12 +233,12 @@ extension SequenceFoldExportTests {
             ProbeNext == IF values = ProbeInput THEN prepareForward \\/ prepareBackward
                          ELSE IF result = -1 THEN foldLeft \\/ foldRight ELSE FALSE
             Expected == IF values = ProbeForward THEN
-                              ENABLED foldLeft /\\ ~ENABLED foldRight /\\ ~\(leftFailure) /\\ \(rightFailure) /\\ result \\in {-1, 0}
+                              ENABLED foldLeft /\\ ~ENABLED foldRight /\\ \(leftSafe) /\\ ~\(rightSafe) /\\ result \\in {-1, 0}
                         ELSE IF values = ProbeBackward THEN
-                              ~ENABLED foldLeft /\\ ENABLED foldRight /\\ \(leftFailure) /\\ ~\(rightFailure) /\\ result \\in {-1, 0}
+                              ~ENABLED foldLeft /\\ ENABLED foldRight /\\ ~\(leftSafe) /\\ \(rightSafe) /\\ result \\in {-1, 0}
                         ELSE values = ProbeInput /\\ result = -1
             """
-        let outcome = try runDirectionProbe(model.render().tlaBundle, probe: "ReversedModuloFoldProbe", definitions: definitions)
+        let outcome = try runDirectionProbe(turn.bundle, probe: "ReversedModuloFoldProbe", definitions: definitions)
         #expect(outcome.outcome == .completed, "\(outcome.output)")
     }
 

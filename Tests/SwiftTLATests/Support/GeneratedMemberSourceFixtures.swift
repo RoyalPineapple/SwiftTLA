@@ -4,8 +4,7 @@ import SwiftSyntax
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
-/// The generated source of each named machine member of the model `model` declared in the fixture file `file`.
-func generatedMemberSources(of model: String, in file: String) throws -> [String: String] {
+func fixtureDeclaration(of model: String, in file: String) throws -> any DeclGroupSyntax {
     let fixture = testSourceFile(file)
     let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
     let matchingDeclarations: [any DeclGroupSyntax] = source.statements.compactMap { statement in
@@ -16,6 +15,12 @@ func generatedMemberSources(of model: String, in file: String) throws -> [String
     guard matchingDeclarations.count == 1, let declaration = matchingDeclarations.first else {
         throw CocoaError(.fileReadCorruptFile)
     }
+    return declaration
+}
+
+/// The generated source of each named machine member of the model `model` declared in the fixture file `file`.
+func generatedMemberSources(of model: String, in file: String) throws -> [String: String] {
+    let declaration = try fixtureDeclaration(of: model, in: file)
     var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
     var members: [String: String] = [:]
     for member in try emitter.machineMembers() {
