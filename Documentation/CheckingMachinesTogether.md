@@ -544,7 +544,12 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 
 ## Sharing a service
 
-Declare the service once and supply a reference to each client.
+Declare the service once and supply a reference to each client. The
+[Store example](../Tests/TestingTests/DirectedCallsFixtures.swift) contains
+both clients and the service. Put [the check](../Tests/TestingTests/DirectedCallsTests.swift)
+in a separate test file. Pass the file containing the models to
+`swifttla-export`. The exporter checks imports and rejects `import Testing`
+in model files.
 
 ```swift
 @Linked(capacity: 2) var inventory = Inventory()
@@ -552,8 +557,8 @@ Declare the service once and supply a reference to each client.
 @Owned private(set) var warehouse = Warehouse(inventory: \Self.$inventory)
 ```
 
-A client declares the requirement without an initializer. The service owns the
-stock and the queues. Passing the reference through another owner adds no
+A client declares the requirement without an initializer. Inventory owns the
+stock. Store holds one inbox and one outbox for its inventory. Passing the reference through another owner adds no
 delivery and copies no stock. Constructing two inventories creates two stores
 of stock.
 
