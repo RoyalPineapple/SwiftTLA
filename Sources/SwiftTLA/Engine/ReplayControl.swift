@@ -40,7 +40,7 @@ package struct ReplayControl {
     package enum Phase: String, CaseIterable, Sendable {
         case shape, branch, dispatch, configuration, snapshot, done
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .shape:
                 return 0
@@ -57,26 +57,26 @@ package struct ReplayControl {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.shape, .branch, .dispatch, .configuration, .snapshot, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -92,7 +92,7 @@ package struct ReplayControl {
     package enum Verdict: String, CaseIterable, Sendable {
         case pending, succeeded, malformed, branchMismatch, dispatchFailure, configurationMismatch, snapshotMismatch
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .pending:
                 return 0
@@ -111,26 +111,26 @@ package struct ReplayControl {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.pending, .succeeded, .malformed, .branchMismatch, .dispatchFailure, .configurationMismatch, .snapshotMismatch] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 

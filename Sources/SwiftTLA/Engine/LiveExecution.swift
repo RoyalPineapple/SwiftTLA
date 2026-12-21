@@ -37,7 +37,7 @@ package struct LiveExecution {
     package enum ActorAdmission: String, CaseIterable, Sendable {
         case admit, stopped, outOfDomain
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .admit:
                 return 0
@@ -48,26 +48,26 @@ package struct LiveExecution {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.admit, .stopped, .outOfDomain] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -82,7 +82,7 @@ package struct LiveExecution {
     package enum SessionAdmission: String, CaseIterable, Sendable {
         case admit, closed, reentrant
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .admit:
                 return 0
@@ -93,26 +93,26 @@ package struct LiveExecution {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.admit, .closed, .reentrant] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -127,7 +127,7 @@ package struct LiveExecution {
     package enum StepAdmission: String, CaseIterable, Sendable {
         case admit, cancelled, limit
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .admit:
                 return 0
@@ -138,26 +138,26 @@ package struct LiveExecution {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.admit, .cancelled, .limit] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -172,7 +172,7 @@ package struct LiveExecution {
     package enum Phase: String, CaseIterable, Sendable {
         case idle, running, stopped
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .idle:
                 return 0
@@ -183,26 +183,26 @@ package struct LiveExecution {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.idle, .running, .stopped] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 

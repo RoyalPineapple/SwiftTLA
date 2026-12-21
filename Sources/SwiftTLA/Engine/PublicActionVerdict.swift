@@ -32,7 +32,7 @@ package struct PublicActionVerdict {
     package enum Kind: String, CaseIterable, Sendable {
         case state, noSuccessor, ambiguous, evaluationFailure, unsupported, invalidStart
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .state:
                 return 0
@@ -49,26 +49,26 @@ package struct PublicActionVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.state, .noSuccessor, .ambiguous, .evaluationFailure, .unsupported, .invalidStart] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -83,7 +83,7 @@ package struct PublicActionVerdict {
     package enum Verdict: String, CaseIterable, Sendable {
         case pending, passed, failed, invalidStart
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .pending:
                 return 0
@@ -96,26 +96,26 @@ package struct PublicActionVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.pending, .passed, .failed, .invalidStart] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
