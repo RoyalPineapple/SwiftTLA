@@ -133,6 +133,9 @@ struct ExprReader {
             let name = reference.baseName.text
             try refuseDoorRead(name, in: scope, at: reference)
             guard let value = scope.reference(name, at: at) else {
+                if Name.unescaped(name) == "pendingDeliveries" {
+                    throw refuse(node, Self.pendingDeliveryForm)
+                }
                 throw refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
             }
             return value
@@ -298,6 +301,59 @@ struct ExprReader {
         return try malformed(call) { () throws(Expr.Malformed) in try .enumCase(family, index, values: values, at: span(call)) }
     }
 
+    private static let pendingDeliveryForm = "Read `pendingDeliveries.count` or `pendingDeliveries.isEmpty` in a claim of a model with its own wires."
+
+    private func pendingDeliveryReceiver(_ base: ExprSyntax, scope: Scope) -> Bool {
+        if let reference = base.as(DeclReferenceExprSyntax.self), Name.unescaped(reference.baseName.text) == "pendingDeliveries" {
+            return scope.reference(reference.baseName.text, at: span(base)) == nil
+        }
+        guard let member = base.as(MemberAccessExprSyntax.self), Name.unescaped(member.declName.baseName.text) == "pendingDeliveries",
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return false }
+        return scope.member(member.declName.baseName.text, at: span(base)) == nil
+    }
+
+    /// Count each actual queue, including each live copy's queue. No message
+    /// payload, linked state or synthetic Delivery value becomes a source value.
+    private func pendingDeliveryObservation(_ access: MemberAccessExprSyntax, scope: inout Scope) throws(Refusal) -> Expr {
+        let name = Name.unescaped(access.declName.baseName.text)
+        guard ["count", "isEmpty"].contains(name), let fields = scope.pendingDeliveryQueues, !fields.isEmpty else {
+            throw refuse(access, Self.pendingDeliveryForm)
+        }
+        let at = span(access)
+        var total: Expr?
+        for field in fields {
+            guard scope.fields.indices.contains(field.index) else {
+                throw refuse(access, "The checked wire is not in scope.")
+            }
+            let queue = Expr.field(field, scope.fields[field.index].type, at: at)
+            let length: Expr
+            switch queue.type {
+            case .array:
+                length = try apply(.arrayCount, [queue], access, at)
+            case .dictionary(let key, .array(_)):
+                // A map of counts over the same live keys, so equal-sized
+                // queues belonging to different copies contribute separately.
+                let keys = try apply(.dictKeys, [queue], access, at)
+                let id = scope.block { $0.bind("deliveryCopy", key, at: at) }
+                let list = try apply(.dictValue, [queue, .local(id, key, at: at)], access, at)
+                let count = try apply(.arrayCount, [list], access, at)
+                let counts = try malformed(access) { () throws(Expr.Malformed) in
+                    try .dictionaryFrom(id, over: keys, value: count, at: at)
+                }
+                length = try apply(.mapSum, [counts, keys], access, at)
+            default:
+                throw refuse(access, "The checked wire has no message queue.")
+            }
+            if let previous = total {
+                total = try apply(.intAdd, [previous, length], access, at)
+            } else {
+                total = length
+            }
+        }
+        guard let total else { throw refuse(access, Self.pendingDeliveryForm) }
+        return name == "count" ? total : try apply(.equal, [total, .int(0, at: at)], access, at)
+    }
+
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
@@ -324,6 +380,9 @@ struct ExprReader {
             }
             return try enumCase(declared, name, access)
         }
+        if pendingDeliveryReceiver(base, scope: scope) {
+            return try pendingDeliveryObservation(access, scope: &scope)
+        }
         if let owner = base.as(DeclReferenceExprSyntax.self), owner.baseName.text == "Int",
             scope.reference("Int", at: span(base)) == nil, enums["Int"] == nil, aliases["Int"] == nil, records["Int"] == nil {
             if name == "max" { return .int(Int.max, at: span(access)) }
@@ -340,7 +399,10 @@ struct ExprReader {
         }
         if let owner = base.as(DeclReferenceExprSyntax.self), ["self", "Self"].contains(owner.baseName.text) {
             try refuseDoorRead(name, in: scope, at: access)
-            guard let value = scope.member(name, at: span(access)) else { throw refuse(access, "`\(name)` is not a property of this model.") }
+            guard let value = scope.member(name, at: span(access)) else {
+                if Name.unescaped(name) == "pendingDeliveries" { throw refuse(access, Self.pendingDeliveryForm) }
+                throw refuse(access, "`\(name)` is not a property of this model.")
+            }
             return value
         }
         var value = try read(base, &scope)

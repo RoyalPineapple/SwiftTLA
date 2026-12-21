@@ -6,6 +6,8 @@ struct Scope {
     private(set) var fields: [(name: String, type: ModelType)] = []
     private(set) var settings: [(name: String, type: ModelType)] = []
     var positionDomain: Expr?
+    /// A claim's actual local physical wires, supplied by the resolved owner layout.
+    var pendingDeliveryQueues: [FieldID]?
     var library: String?
     var parameters: [(name: String, type: ModelType)] = []
     /// A helper as its callers see it. `labels` is `nil` for a computed property.
