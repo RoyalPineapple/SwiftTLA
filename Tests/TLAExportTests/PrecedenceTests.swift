@@ -47,6 +47,14 @@ import Testing
         }
     }
 
+    @Test func anEmptyRecordHasOnePossibleValue() {
+        let value = TLA.record([])
+        let domain = TLA.recordSet([])
+        #expect(value.text == "<<>>")
+        #expect(domain.text == "{<<>>}")
+        check(.infix(.isIn, value, domain), plain: nil, "empty record membership")
+    }
+
     @Test func primeAndApplication() {
         for infix in TLAInfixOperator.allCases {
             check(.infix(infix, .prime(Self.a), Self.b), plain: "a' \(infix.rawValue) b", "prime left of \(infix.rawValue)")
