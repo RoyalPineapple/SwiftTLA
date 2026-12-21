@@ -20,23 +20,30 @@ extension ParserSession {
             return found
         }
         let locals = plan.locals
+        var associatedResults: [Int: String] = [:]
         for local in locals {
             var initial: StateExpr
             var type: CompiledValueType
+            let linkedProducer = plan.turns.first { $0.call?.result == local.field }
+            let alias = linkedProducer.flatMap { model.process?.linkedReturns[$0.name] }
             if let lower = local.start {
                 initial = .value(.int(lower))
                 type = .int
             } else if let element = CompiledValueType.checkedStorage(local.type) {
                 initial = .tupleLiteral([])
                 type = .array(element)
+                if let alias, element == .parameter(alias) { associatedResults[local.field.index] = alias }
+            } else if let alias {
+                // The Swift type is owned by the service, and an external
+                // nominal declaration need not be visible to this macro.
+                associatedResults[local.field.index] = alias
+                initial = .tupleLiteral([])
+                type = .array(.parameter(alias))
             } else {
                 // A nominal payload still needs its Swift declaration for the old layout.
-                guard let producer = plan.turns.firstIndex(where: { ($0.call?.result ?? $0.result) == local.field }) else {
+                guard let producer = plan.turns.firstIndex(where: { $0.result == local.field }),
+                      let payload = try turn(producer).payloadType else {
                     throw SourceParseDiagnostic(message: "Missing the step that returns '\(local.name)'.", source: model.model)
-                }
-                let payload = try turn(producer).payloadType ?? plan.turns[producer].payload.map(TypeSyntax.init(stringLiteral:))
-                guard let payload else {
-                    throw SourceParseDiagnostic(message: "Missing the type of '\(local.name)'.", source: model.model)
                 }
                 let wrapped = payload.as(OptionalTypeSyntax.self)?.wrappedType ?? payload
                 initial = .tupleLiteral([])
@@ -75,10 +82,17 @@ extension ParserSession {
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
                 onFalse: other, onNil: call.call == nil ? call.absent.map(bindings.move) : nil, conditional: call.conditional)
             guard let arguments = try call.arguments(reading: bindings.expression) else { throw bindings.unsupported }
+            let associatedInputs = Dictionary(uniqueKeysWithValues: call.bindings.compactMap { statement -> (LocalID, String)? in
+                guard case .local(let local, let value, _) = statement, value.readFields.count == 1,
+                      let field = value.readFields.first, let alias = associatedResults[field] else { return nil }
+                return (local, alias)
+            })
             var scope = sourceScope
             for (input, value) in arguments {
                 let type: CompiledValueType
-                if let resolved = CompiledValueType.checkedStorage(input.type) {
+                if let associated = associatedInputs[input.binding] {
+                    type = .parameter(associated)
+                } else if let resolved = CompiledValueType.checkedStorage(input.type) {
                     type = resolved
                 } else {
                     // A nominal parameter still needs its Swift spelling in the old layout.
@@ -103,16 +117,11 @@ extension ParserSession {
             } else {
                 save = nil
             }
-            let opaqueResults = Set(model.process?.linkedReturns.values.map { $0 } ?? [])
-            let usesAssociatedResult = call.inputs.contains { input in
-                if case .key(let name) = input.type { return opaqueResults.contains(name) }
-                return false
-            }
             // The declaration macro cannot inspect another model's return
             // type. Its region is ordinary typed Swift using the service's
             // result alias. The old algorithm layout needs only its direct
             // checked control transfer; Gate checks the full body at module scope.
-            var body = call.isImplicit && usesAssociatedResult ? completed
+            var body = !associatedInputs.isEmpty ? completed
                 : try processBody(action, scope: scope, helpers: helpers, paths: paths, save: save)
             if let invocation = call.call {
                 let waiting = try bindings.target(invocation.waiting).expression

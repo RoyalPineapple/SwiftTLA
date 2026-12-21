@@ -28,8 +28,8 @@ struct LinkedDelivery {
         let ordinaryOutputs = source?.cases ?? []
         let outputCases = ordinaryOutputs + resultActions.map { _, action, resultType in
             ModelType.Enumeration.Case(
-                name: "_return_" + action.name.swift,
-                text: "_return_" + action.name.swift,
+                name: "_return_" + Name.unescaped(action.name.swift),
+                text: "_return_" + Name.unescaped(action.name.swift),
                 fields: [.init(name: "result", type: resultType),
                          .init(name: "_caller", type: .enumeration(address))])
         }
@@ -37,7 +37,7 @@ struct LinkedDelivery {
         inputs = .init(name: member.inputs.name, cases: actions.map { action in
             let parameters = action.parameters.map { ModelType.Record.Field(name: $0.name.swift, type: $0.type) }
             let fields = action.result == nil ? parameters : parameters + [.init(name: "_caller", type: .enumeration(address))]
-            return .init(name: action.name.swift, text: action.name.swift, fields: fields)
+            return .init(name: Name.unescaped(action.name.swift), text: Name.unescaped(action.name.swift), fields: fields)
         }, effects: true)
         outputs = resultActions.isEmpty ? source : .init(name: member.model.name.swift + ".Delivery", cases: outputCases, effects: true)
     }
@@ -160,6 +160,44 @@ struct LinkedDelivery {
             fallback = [.branch(returned, then: routed, else: fallback, at)]
         }
         return fallback
+    }
+
+    /// Mark still queued requests and replies for a removed caller. The
+    /// service's accepted effects and FIFO positions are untouched.
+    func retiring(_ message: Expr, role: String, copy: Expr, at: SourceSpan) throws(Refusal) -> Expr {
+        guard case .enumeration(let messages) = message.type else { return message }
+        let sites = address.cases.indices.filter { index in
+            let route = address.cases[index]
+            return route.name.hasPrefix(role + ".") && route.fields.contains { $0.name == "copy" && $0.type == copy.type }
+        }
+        guard !sites.isEmpty else { return message }
+        return try build(at) { () throws(Expr.Malformed) -> Expr in
+            var updated = message
+            for index in messages.cases.indices.reversed() {
+                guard let callerField = messages.cases[index].fields.firstIndex(where: { $0.name == "_caller" }) else { continue }
+                let caller = try Expr.caseField(message, index, callerField, at: at)
+                var retired = caller
+                for site in sites.reversed() {
+                    let fields = address.cases[site].fields
+                    guard let key = fields.firstIndex(where: { $0.name == "copy" }),
+                          let flag = fields.firstIndex(where: { $0.name == "retired" }) else { continue }
+                    let identity = try Expr.caseField(caller, site, key, at: at)
+                    let equal = try Expr.apply(.equal, [identity, copy], at: at)
+                    let payload = try fields.indices.map { field throws(Expr.Malformed) -> Expr in
+                        field == flag ? .bool(true, at: at) : try .caseField(caller, site, field, at: at)
+                    }
+                    let marked = try Expr.enumCase(address, site, values: payload, at: at)
+                    let candidate = try Expr.conditional(equal, marked, retired, at: at)
+                    retired = try .conditional(.isCase(caller, site, at: at), candidate, retired, at: at)
+                }
+                let payload = try messages.payload(index).indices.map { field throws(Expr.Malformed) -> Expr in
+                    field == callerField ? retired : try .caseField(message, index, field, at: at)
+                }
+                let changed = try Expr.enumCase(messages, index, values: payload, at: at)
+                updated = try .conditional(.isCase(message, index, at: at), changed, updated, at: at)
+            }
+            return updated
+        }
     }
 
     /// One location in a composed snapshot. Each index was resolved in the
