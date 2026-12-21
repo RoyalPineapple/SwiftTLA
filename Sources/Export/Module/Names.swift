@@ -1,4 +1,5 @@
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 /// The TLA+ identifier of every declaration in one module. This is the only place a name for
 /// the output is decided, and the only source of `TLAName` values in the export.
@@ -141,6 +142,14 @@ struct Names {
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
         takes = try names(model.takes.map(\.name))
+        // The parser accepts TRUE and the other predefined names as identifiers.
+        // An exact refinement name must not replace their standard definitions.
+        for refinement in model.refinements {
+            let text = refinement.name.tla ?? refinement.name.swift
+            if DeclarationNames.tlaPredefinedIdentifierNames.contains(text) {
+                throw ExportDefect("`\(text)` is a predefined TLA+ name")
+            }
+        }
         refinements = try names(model.refinements.map(\.name))
         refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []

@@ -1,3 +1,4 @@
+import SwiftTLAExport
 import Foundation
 import SortAlgorithmsExampleModel
 import SwiftParser
@@ -16,8 +17,9 @@ struct PrimitiveChoiceProcessBindingTests {
             let successors = try start.successors(for: .choose)
             #expect(Set(successors.map(\.state.value)) == [2, 4, 7])
         }
-        let module = try CompiledModel(source: fixture(), declarationNamed: "QualifiedChoiceBindingModel").render()
-        #expect(module.actions.contains { $0.sourceName == "choose" })
+        let model = try fixtureDeclaration(of: "QualifiedChoiceBindingModel", in: "PrimitiveChoiceProcessBindingFixtures.swift")
+        let module = try checkedModel(source: model.description, declaration: "QualifiedChoiceBindingModel").exported()
+        #expect(module.identifiers.actions.values.contains("choose"))
     }
 
     @Test(arguments: ["let choice = try #oneOf([2, 4]); value = choice", "if try #oneOf([false, true]) { value = 7 }"])
@@ -26,13 +28,13 @@ struct PrimitiveChoiceProcessBindingTests {
         let result = element == "Int" ? "7" : "true"
         let source = """
         @TLAModel struct OwnChoiceName {
-            var value: Int = 0
+            private(set) var value: Int = 0
             private func oneOf(_ values: [\(element)]) -> \(element) { \(result) }
             @Action mutating func choose() throws { \(body) }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "OwnChoiceName").render()
-        #expect(module.actions.contains { $0.sourceName == "choose" })
+        let module = try checkedModel(source: source, declaration: "OwnChoiceName").exported()
+        #expect(module.identifiers.actions.values.contains("choose"))
     }
 
     @Test(arguments: [

@@ -53,7 +53,7 @@ struct ModelReader {
         let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
         if !imports.isEmpty {
-            let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map(\.name.text)
+            let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
             SharedTypes.install(imports, hiding: Set(local), in: &expressions)
         }
         let declarations = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + aliases.map(DeclSyntax.init)
@@ -598,7 +598,10 @@ struct ModelReader {
                 throw expressions.refuse(mark,
                     "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
             }
-            if function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
+            // An empty private method can still shadow a standard word. A call to it
+            // evaluates every argument, exactly like a helper that writes state.
+            let empty = function.signature.returnClause == nil && function.body?.statements.isEmpty == true
+            if empty || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
                 let name = function.name.text
                 guard statements.mutations[name] == nil else {
                     throw expressions.refuse(function.name, "Give each mutating helper its own name.")

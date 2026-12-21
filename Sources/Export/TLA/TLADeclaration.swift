@@ -54,7 +54,8 @@ public struct TLADeclaration: Sendable {
         let list = SubstitutionListSyntax(substitutions.enumerated().map { index, pair in
             SubstitutionSyntax(
                 target: .identifier(pair.0.text, trailingTrivia: .space), substitute: .substitute("<-", trailingTrivia: .space),
-                replacement: .init(pair.1.syntax), trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
+                replacement: .init(pair.1.binding == .open ? pair.1.bracketed : pair.1.syntax),
+                trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
         })
         return TLADeclaration(syntax: DeclSyntax(ModuleDefinitionDeclSyntax(
             signature: IdentifierLHSSyntax(name: .identifier(name.text)),

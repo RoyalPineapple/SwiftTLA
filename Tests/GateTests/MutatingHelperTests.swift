@@ -78,6 +78,31 @@ struct MutatingHelperTests {
         #expect(module.tla.contains("amount2"))
     }
 
+    @Test func checkingAnUnusedHelperDoesNotTurnItIntoAnAction() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct M {
+                private(set) var a = 0
+                private mutating func bump() { a += 1 }
+            }
+            """, file: "M.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(model.actions.isEmpty)
+    }
+
+    @Test func anEmptyMethodStillEvaluatesItsArgument() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Empty {
+                private(set) var value = 0
+                private func ignore(_ argument: Int) {}
+                @Action mutating func send() { ignore(1 / value) }
+            }
+            """, file: "Empty.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(try model.exported().tla.contains("send_defined == value /= 0"))
+    }
+
     @Test func aMethodNamedAssertPerformsItsWrite() throws {
         let result = Gate.check(source: """
             @TLAModel struct Shadow {
