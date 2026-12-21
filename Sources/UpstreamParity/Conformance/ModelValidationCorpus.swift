@@ -101,12 +101,12 @@ package struct CorpusRenderBatch {
         return authored
     }
 
-    private mutating func loadRegisteredModel(_ name: String) throws -> AuthoredModel {
+    private func registeredURL(_ name: String) -> URL? {
         let declaration = name.hasSuffix(".Machine") ? String(name.dropLast(".Machine".count)) : name
         let file = registrations.first { $0.declaration == declaration }?.file
             ?? fixtureRefinementSources[declaration]
             ?? catalog.refinements[declaration]
-        guard let file else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
+        guard let file else { return nil }
         let directory: URL
         if file.hasPrefix("ValidationModels/") {
             let local = root.appendingPathComponent("Sources/UpstreamParity")
@@ -115,7 +115,13 @@ package struct CorpusRenderBatch {
         } else {
             directory = root.appendingPathComponent(catalog.modelDirectory)
         }
-        return try compile(directory.appendingPathComponent(file), declaration: declaration, withImports: true)
+        return directory.appendingPathComponent(file)
+    }
+
+    private mutating func loadRegisteredModel(_ name: String) throws -> AuthoredModel {
+        guard let file = registeredURL(name) else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
+        let declaration = name.hasSuffix(".Machine") ? String(name.dropLast(".Machine".count)) : name
+        return try compile(file, declaration: declaration, withImports: true)
     }
 
     mutating func renderAssumptions(model id: String, validation: String) throws -> any GraphSpecification {
@@ -127,9 +133,14 @@ package struct CorpusRenderBatch {
         guard matches.count == 1, let scenario = matches.first else {
             throw EvidenceFormatError.invalidField(record: id, field: "assumption validation selection")
         }
-        let authored = try compile(file, declaration: entry.declaration, withImports: false)
-        return try CheckedGraphSpecification(source: authored.source, file: authored.file.path,
-            identity: authored.model.validatedIdentity(for: scenario), assumptions: scenario)
+        guard let sources = catalog.sources, scenario.modelDeclarationName == entry.declaration,
+              !entry.compilationIdentity.isEmpty, scenario.compilationIdentity == entry.compilationIdentity else {
+            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding, path: scenario.name,
+                expected: entry.declaration, actual: scenario.modelDeclarationName, nextSafeAction: "Supply an assumption run from this declaration.")
+        }
+        let result = try sources.check(declaration: entry.declaration, file: file,
+            directory: root.appendingPathComponent(catalog.modelDirectory), resolve: registeredURL)
+        return try CheckedGraphSpecification(result: result, identity: .init(value: entry.compilationIdentity), assumptions: scenario)
     }
 
     private mutating func inputs(for owner: String) throws -> (root: AuthoredModel, targets: [AuthoredModel]) {
@@ -147,19 +158,24 @@ package struct CorpusRenderBatch {
 
     mutating func renderChecked<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> CheckedGraphSpecification {
         let owner = Scenario.modelDeclarationName
-        let (authored, targets) = try inputs(for: owner)
-        var files = [authored.file.path: authored.source]
-        for target in targets { files[target.file.path] = target.source }
-        let directory = root.appendingPathComponent(catalog.modelDirectory)
-        let libraries = catalog.models.contains { $0.declaration == owner } ? try catalog.librarySources.mapValues { paths in
-            try paths.map { path in
-                let file = directory.appendingPathComponent(path).standardizedFileURL
-                return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
-            }
-        } : [:]
-        let sources = files.keys.sorted().map { (file: $0, source: files[$0]!) }
-        let result = Gate.check(sources: sources, libraries: libraries)
-        return try CheckedGraphSpecification(result: result, compiled: authored.model, scenario: scenario)
+        guard let entry = registrations.first(where: { $0.declaration == owner }),
+              let file = registeredURL(owner), entry.machine == ObjectIdentifier(Scenario.Machine.self),
+              !scenario.compilationIdentity.isEmpty, scenario.compilationIdentity == Scenario.Machine._compilationIdentity else {
+            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding, path: scenario.name,
+                expected: owner, actual: String(reflecting: Scenario.Machine.self), nextSafeAction: "Supply a scenario from this model declaration.")
+        }
+        let sources: PortCatalog.Sources
+        let directory: URL
+        if entry.file.hasPrefix("ValidationModels/") {
+            sources = .init(module: "ParityModels", digests: SwiftTLAGateRecord()._inputs_ParityModels)
+            directory = file.deletingLastPathComponent()
+        } else {
+            guard let inputs = catalog.sources else { throw EvidenceFormatError.invalidField(record: owner, field: "port sources") }
+            sources = inputs
+            directory = root.appendingPathComponent(catalog.modelDirectory)
+        }
+        let result = try sources.check(declaration: owner, file: file, directory: directory, resolve: registeredURL)
+        return try CheckedGraphSpecification(result: result, identity: .init(value: scenario.compilationIdentity), scenario: scenario)
     }
 
     package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {

@@ -1,6 +1,5 @@
 import SwiftTLA
 import SwiftTLACheckedModel
-import SwiftTLACompiler
 import SwiftTLAExport
 
 /// Compare the checked process position with the generated machine's program
@@ -12,39 +11,36 @@ package struct PositionProjection: Sendable, Equatable {
     let family: Bool
     private let positions: [String: String]
 
-    init?(model: Model, names: ExportedNames, program: IRProgram?) throws {
+    init?(model: Model, names: ExportedNames, nativeStart: (() throws -> TLAStateProjection?)?) throws {
         if model.processes.isEmpty { return nil }
         let failure = EvidenceFormatError.invalidField(record: model.name.swift, field: "ambiguous process position")
-        guard model.processes.count == 1, let process = model.processes.first, process.path.isEmpty, let program,
+        guard model.processes.count == 1, let process = model.processes.first, process.path.isEmpty, let start = try nativeStart?(),
               let name = names.variables.first(where: { $0.value == model.fields[process.position.index].name.swift })?.key,
               let end = process.positions.cases.last else { throw failure }
         exported = name.text
         family = process.family != nil
-        let layout = program.layout
-        let counters = layout.variables.filter { $0.declaration.origin == .programCounter }
-        native = counters.first?.formalName
+        let fields = Set(start.entries.map { $0.token.description })
         let rest = Set(names.variables.keys.map(\.text)).subtracting([exported])
-        guard counters.count <= 1, Set(layout.variables.filter { $0.declaration.origin != .programCounter }.map(\.formalName)) == rest,
-              let terminating = names.terminating, program.behavior.actions.filter(\.isTermination).map(\.renderedName)
-                == (native == nil ? [] : [terminating.text]) else { throw failure }
+        let controls = fields.subtracting(rest)
+        guard fields.isSuperset(of: rest), controls.count <= 1 else { throw failure }
+        native = controls.first
         let steps = process.positions.cases.dropLast().map(\.text)
-        guard Set(steps + [end.text]).count == steps.count + 1 else { throw failure }
+        guard Set(steps + [end.text]).count == steps.count + 1,
+              Set(steps).isSubset(of: names.actions.keys.map(\.text)) else { throw failure }
         var values = Dictionary(uniqueKeysWithValues: steps.map { ($0, $0) })
         if let native {
-            guard !rest.contains(native), let done = layout.controlLocations.first(where: {
-                if case .generated(_, CompilerControlSymbol.done.rawValue) = $0.owner { return true }
-                return false
-            }), !steps.contains(done.formalName),
-            Set(layout.controlLocations.map(\.formalName)) == Set(names.actions.keys.map(\.text) + [done.formalName]) else { throw failure }
-            // Independent actions share the state but can never be process positions.
-            let sites = layout.controlLocations.filter {
-                if case .generated = $0.owner { return false }
-                return true
+            let done = CompilerControlSymbol.done.rawValue
+            guard !steps.contains(done), let key = TLAStateProjection.Token(validating: native),
+                  let initial = start.value(for: key) else { throw failure }
+            values[end.text] = done
+            let expected = process.plan?.entry.map { steps[$0] } ?? done
+            switch initial {
+            case .string(let label) where !family && label == expected: break
+            case .function(let entries) where family && entries.values.allSatisfy({ $0 == .string(expected) }): break
+            default: throw failure
             }
-            guard Set(sites.map(\.formalName)) == Set(steps) else { throw failure }
-            values[end.text] = done.formalName
         } else {
-            guard !family, steps.count == 1 else { throw failure }
+            guard !family, steps.count == 1, process.plan?.entry == 0 else { throw failure }
         }
         positions = values
     }
