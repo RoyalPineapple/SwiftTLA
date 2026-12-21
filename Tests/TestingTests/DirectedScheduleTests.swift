@@ -44,7 +44,10 @@ struct DirectedScheduleTests {
         var winners = Set<String>()
         func walk(_ current: M, _ accepted: [String], _ returned: [String], _ resumed: [String],
                   _ pending: [RecordedTurn.Message], _ depth: Int) throws {
-            try #require(depth <= 8)
+            guard depth <= 8 else {
+                Issue.record("Store continued after both clients should have resumed")
+                return
+            }
             states.insert(current.snapshot)
             let before = try observe(current._systemModel())
             var context = CheckingContext(registers: M.CheckingRegisters())
