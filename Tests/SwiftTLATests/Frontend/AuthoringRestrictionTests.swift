@@ -6,7 +6,7 @@ import Testing
 
 @Suite("The @TLAModel macro rejects a model the shipped machine could run differently from the checked one")
 struct AuthoringRestrictionTests {
-    private func diagnostics(_ source: String, nestedInModel: Bool = false) throws -> [Diagnostic] {
+    private func diagnostics(_ source: String, nestedInModel: Bool = false) throws -> [SwiftDiagnostics.Diagnostic] {
         let file = Parser.parse(source: source)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
         return Gate.authoringDiagnostics(in: model, nestedInModel: nestedInModel)
