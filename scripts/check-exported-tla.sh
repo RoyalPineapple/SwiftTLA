@@ -72,6 +72,7 @@ mkdir "$WORK"
 validation="$ROOT/Sources/UpstreamParity/ValidationModels"
 ports="$ROOT/Examples/Sources/UpstreamPorts"
 "$exporter" --output "$WORK" --set limit=1 --set stride=1 --set processCount=2 \
+    "$validation/IndependentAtomicSteps.swift" \
     "$validation/ParameterizedRefinementCounter.swift" "$validation/RefinementScenarioCounter.swift" \
     "$validation/RecordUnionValues.swift" "$validation/SymmetryConformanceModels.swift" "$validation/StringLiteralModel.swift" \
     "$ports/TeachingConcurrency/TeachingConcurrency_Simple.swift" "$ports/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift" \

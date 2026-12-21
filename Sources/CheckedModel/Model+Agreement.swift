@@ -15,6 +15,10 @@ extension Model {
         }
         for field in fields {
             try require(!field.type.hasNestedOptional, "\(field.name.swift): an optional of an optional is outside the subset")
+            if let value = field.preferred {
+                try check(value, parameters: [])
+                try require(value.type == field.type, "Preferred value for \(field.name.swift) has the wrong type")
+            }
             switch field.start {
             case .value(let value):
                 try check(value, parameters: [])
@@ -45,6 +49,9 @@ extension Model {
         try require(nextFairness != .weakEach && nextFairness != .strongEach, "Next has no parameters")
         for group in fairnessGroups {
             try require(!group.actions.isEmpty && group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
+        }
+        for view in helpers where view.isStateView {
+            try require(view.parameters.isEmpty, "A state view takes no parameters")
         }
         let queries = Self.helperQueries(helpers)
         try require(initialOrder(reads: helperReads, queries: queries) != nil,

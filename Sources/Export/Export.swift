@@ -34,6 +34,7 @@ extension Model {
         let preludeAt = declarations.count
         // A process waiting with no possible turn is stuck. An action can wait for a caller.
         var checks = ExportedConfiguration(names, checksDeadlock: !processes.isEmpty)
+        checks.views = helpers.indices.filter { helpers[$0].isStateView }.map { names.helpers[$0] }
         var imports: [TLAName: ExportedModule] = [:]
         // What must hold of the settings for the constants and starting values to exist at all.
         var assumed: [TLA] = []

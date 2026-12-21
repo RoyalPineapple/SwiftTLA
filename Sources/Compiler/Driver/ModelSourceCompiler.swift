@@ -4,6 +4,7 @@ import SwiftTLA
 @_exported import SwiftTLAStandardLibraries
 import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
+import struct SwiftTLACheckedModel.Model
 
 // MARK: - Shared parsing and verification
 
@@ -36,10 +37,10 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        ownPart: Bool = false
+        ownPart: Bool = false, checkedModel: SwiftTLACheckedModel.Model? = nil
     ) throws -> MacroCompilation {
         try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
-            invariantLocation: invariantLocation, ownPart: ownPart) { parsed in
+            invariantLocation: invariantLocation, ownPart: ownPart, checkedModel: checkedModel) { parsed in
             (try Pipeline.lower(parsed), ())
         }.model
     }
@@ -75,7 +76,8 @@ package enum ModelSourceCompiler {
     static func parsedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
-        invariantLocation: ((Syntax) -> String?)? = nil
+        invariantLocation: ((Syntax) -> String?)? = nil,
+        checkedModel: SwiftTLACheckedModel.Model? = nil
     ) throws -> ParsedModel {
         guard let typeName = declaration.as(StructDeclSyntax.self)?.name.text else { throw ModelMacroError.invalidHost }
 
@@ -86,7 +88,8 @@ package enum ModelSourceCompiler {
         }
         let moduleNames = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
             .filter { SourceDeclarationTypes.attributeName($0) == "TLAName" }
-        if let model = try StructModelSyntax.read(declaration) {
+        if var model = try StructModelSyntax.read(declaration) {
+            model.checkedModel = checkedModel
             let moduleName = try structModuleName(moduleNames, defaultName: typeName)
             return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
@@ -174,18 +177,28 @@ package enum ModelSourceCompiler {
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
         inPlaceSteps: Set<String>? = nil,
-        ownPart: Bool = false,
+        ownPart: Bool = false, checkedModel: SwiftTLACheckedModel.Model? = nil,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
         // Read from the authored source before its `try`s are blanked: they mark where a step can refuse or throw.
         let inPlaceSteps = inPlaceSteps ?? declaration.as(StructDeclSyntax.self).map { InPlaceStepSyntax.methods(of: $0) } ?? []
+        // The source driver has no macro callback. Read its process before stripping try/throws.
+        var checkedModel = checkedModel
+        if checkedModel == nil, let model = declaration.as(StructDeclSyntax.self),
+           model.memberBlock.members.contains(where: { member in
+               member.decl.as(FunctionDeclSyntax.self)?.attributes.contains {
+                   $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process"
+               } == true
+           }) {
+            checkedModel = Gate.check(declaration: model).model
+        }
         if let throwing = ThrowingActionSyntax(declaration) {
             return try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
-                inPlaceSteps: inPlaceSteps, ownPart: ownPart, compile: compile)
+                inPlaceSteps: inPlaceSteps, ownPart: ownPart, checkedModel: checkedModel, compile: compile)
         }
         // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
         // generated machines at run time; no pass combines a system into one formal model. Its own part is a model of
@@ -201,7 +214,7 @@ package enum ModelSourceCompiler {
                 + "is not supported yet.", source: system.name)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
-            invariantLocation: invariantLocation)
+            invariantLocation: invariantLocation, checkedModel: checkedModel)
         let parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)

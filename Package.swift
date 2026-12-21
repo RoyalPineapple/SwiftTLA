@@ -110,6 +110,7 @@ let package = Package(
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
+            "SwiftTLACheckedModel",
             "SwiftTLAGateCore",
             "SwiftTLAOutputGraph",
             "SwiftTLAStandardLibraries",

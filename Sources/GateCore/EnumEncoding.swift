@@ -51,8 +51,21 @@ extension EnumReader {
                 }
             case "finiteValues" where isStatic:
                 guard binding.accessorBlock == nil, property.bindingSpecifier.tokenKind == .keyword(.let),
-                    binding.initializer?.value.as(DeclReferenceExprSyntax.self)?.baseName.text == "allCases" else {
-                    throw expressions.refuse(binding, "Use `static let finiteValues = allCases` for the whole finite domain.")
+                    let value = binding.initializer?.value else { throw refusal }
+                if value.as(DeclReferenceExprSyntax.self)?.baseName.text == "allCases",
+                    declaration.inheritanceClause?.inheritedTypes.contains(where: { $0.type.trimmedDescription == "CaseIterable" }) == true {
+                    continue
+                }
+                // A finite domain need not be CaseIterable. Preserve declared order and require
+                // an exact enumeration, so that the reader never silently widens a Swift domain.
+                let listed = value.as(ArrayExprSyntax.self)?.elements.map { item -> String? in
+                    guard let access = item.expression.as(MemberAccessExprSyntax.self),
+                        access.base == nil || ["Self", declaration.name.text].contains(access.base?.trimmedDescription ?? "")
+                    else { return nil }
+                    return access.declName.baseName.text
+                }
+                guard listed == cases.map({ Optional($0.name) }) else {
+                    throw expressions.refuse(binding, "List every case once in declaration order or use `allCases`.")
                 }
             case "tlaValue" where raw && !isStatic:
                 guard binding.typeAnnotation?.type.trimmedDescription == "TLAValue", let body, let result = Self.only(body) else { throw refusal }

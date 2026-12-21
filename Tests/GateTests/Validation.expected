@@ -1,3 +1,5 @@
+# Both fields always agree. A refused write to 42 cannot become a state.
+IndependentAtomicSteps ok 3
 # The abstract counter and its refinement each have one possible increment.
 ParameterizedAbstractCounter ok 2
 ParameterizedRefinementCounter ok 2

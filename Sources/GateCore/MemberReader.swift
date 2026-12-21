@@ -387,13 +387,17 @@ extension StmtReader {
         }
         // An owned handler can refuse the entire attempted turn. A leading check independent
         // of the output payload may run first under the same rules as two consecutive calls.
-        if let check = pending.first, case .when = check, Stmt.locals(in: [check]).isEmpty {
+        if let index = pending.firstIndex(where: { $0.refuses }), case .when = pending[index],
+            Stmt.locals(in: [pending[index]]).isEmpty {
+            let check = pending[index]
+            // Earlier handlers can emit before the first guard. Include those statements in
+            // the dependency and trap checks, and keep their original order after the guard.
             let order = CallOrder(reader: self, fields: scope.fields.map(\.name))
             let checked = try order.order([
-                .init(statements: result, text: held.name, span: result.first?.span ?? check.span),
+                .init(statements: result + pending[..<index], text: held.name, span: result.first?.span ?? check.span),
                 .init(statements: [check], text: "output handler", span: check.span)
             ])
-            return checked + pending.dropFirst()
+            return checked + pending.dropFirst(index + 1)
         }
         return result + pending
     }

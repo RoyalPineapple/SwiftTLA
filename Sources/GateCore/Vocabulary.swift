@@ -14,6 +14,7 @@ enum Vocabulary {
     static let temporal = "Temporal"
     static let refinement = "Refinement"
     static let domain = "In"
+    static let stateView = "StateView"
     static let symmetry = "Symmetry"
     static let fairness = "Fairness"
     static let fair = "Fair"
