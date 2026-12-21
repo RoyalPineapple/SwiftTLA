@@ -32,7 +32,7 @@ extension SwiftBackend {
         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:]
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
-        let calls = own?.calledServices ?? []
+        let calls = own?.calledOperations ?? [:]
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
@@ -64,7 +64,8 @@ extension SwiftBackend {
             let sources = (producers + injected).map { String(reflecting: $0) }.joined(separator: ", ")
             return """
             SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(takes),
-                handler: \(reply), dropped: [\(dropped)], capacity: \(member.capacity), returns: \(returns))
+                handler: \(reply), dropped: [\(dropped)], capacity: \(member.capacity), returns: \(returns),
+                operations: _operations_\(member.handle))
             """
         }
     }
@@ -80,7 +81,7 @@ extension SwiftBackend {
     }
 
     private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, sites: [String: String],
-                                     queries: SystemQueries, calls: Set<String>) throws -> String {
+                                     queries: SystemQueries, calls: [String: Set<String>]) throws -> String {
         let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -138,26 +139,37 @@ extension SwiftBackend {
             }
         }
         let layout = LinkedWire.Layout(members: links.map(\.handle), handlers: outputs.map(\.memberHandle),
-            hasOwnSteps: system.own != nil || !system.handlers.isEmpty, bindings: transfers, calls: calls)
+            hasOwnSteps: system.own != nil || !system.handlers.isEmpty, bindings: transfers, calls: Set(calls.keys))
         let roles = Dictionary(uniqueKeysWithValues: system.members.map { ($0.handle, $0) })
         // A service may offer both returning and one-way operations. Its
         // capability alone says nothing about which a bound client uses.
         // Follow each actual requirement through forwarded bindings.
-        let returnSites = try (links + system.requirements).compactMap { role -> String? in
-            guard role.requiresLink || layout.callers.contains(role.handle) else { return nil }
-            let uses: String
-            if calls.contains(role.handle) {
-                uses = "true"
-            } else {
-                let forwarded = try (layout.sources[role.handle] ?? []).map { binding in
-                    guard let caller = roles[binding.caller] else {
-                        throw SourceParseDiagnostic(message: "No caller for this requirement.", source: role.site)
-                    }
-                    return "\(caller.typeName).\(specification)._awaits_\(binding.requirement)"
+        var returnSites: [String] = []
+        for role in links + system.requirements {
+            let forwarded = try (layout.sources[role.handle] ?? []).map { binding in
+                guard let caller = roles[binding.caller] else {
+                    throw SourceParseDiagnostic(message: "No caller for this requirement.", source: role.site)
                 }
-                uses = forwarded.isEmpty ? "false" : forwarded.joined(separator: " || ")
+                return (caller.typeName + "." + specification, binding.requirement)
             }
-            return "public static var _awaits_\(role.handle): Swift.Bool { \(uses) }"
+            if role.requiresLink || layout.callers.contains(role.handle) {
+                let waits = forwarded.map { "\($0.0)._awaits_\($0.1)" }
+                let uses = calls[role.handle] != nil ? "true" : waits.isEmpty ? "false" : waits.joined(separator: " || ")
+                returnSites.append("public static var _awaits_\(role.handle): Swift.Bool { \(uses) }")
+            }
+            let signature = "public static var _operations_\(role.handle): Swift.Set<Swift.String>?"
+            guard let sent = system.sentOperations[role.handle] ?? [] else {
+                returnSites.append("\(signature) { nil }")
+                continue
+            }
+            let direct = sent.union(calls[role.handle] ?? []).sorted().map { String(reflecting: $0) }
+            let inherited = forwarded.map { "\($0.0)._operations_\($0.1)" }
+            returnSites.append("""
+                \(signature) {
+                    SwiftTLA.SystemLink._operations(\(role.typeName).Machine.self,
+                        direct: [\(direct.joined(separator: ", "))], forwarding: [\(inherited.joined(separator: ", "))])
+                }
+                """)
         }
         for wire in layout.wires {
             let handle = wire.role

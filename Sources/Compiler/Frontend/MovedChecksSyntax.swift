@@ -1,4 +1,6 @@
 import SwiftSyntax
+import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 /// Member calls written one after another at the top of an `@Action`, `try lamp.flip(); try counter.add()`: the
 /// later calls' checks run first, before the earlier calls' bodies, so that a call that says no stops the step before
@@ -24,17 +26,20 @@ package enum MovedChecksSyntax {
         package let site: Syntax
     }
 
-    package static func declarations(of model: StructDeclSyntax, line: (Syntax) -> (file: String, line: Int)?) -> [String] {
-        let actions = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { function in
-            StructModelSyntax.attribute(named: "Action", in: function.attributes) != nil && function.body != nil
+    package static func declarations(
+        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?,
+        line: (Syntax) -> (file: String, line: Int)?
+    ) -> [String] {
+        let actions = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
+            header.action(of: $0, in: model) != nil
         }
         var result = actions.map(checks)
-        let system = WiredSystemSyntax.recognizes(model) ? try? WiredSystemSyntax.read(model) : nil
         let owned = Set((system?.members ?? []).filter { !$0.isLinked }.map(\.handle))
         let linked = Set((system?.members ?? []).filter(\.isLinked).map { "$" + $0.handle })
         guard system != nil else { return result }
         var table: [String] = []
         for action in actions {
+            let name = action.name.sourceIdentifierName
             let calls = moved(in: action, owned: owned, linked: linked)
             let parameters = (action.signature.parameterClause.parameters.map { parameter in
                 "_ \((parameter.secondName ?? parameter.firstName).text): \(parameter.type.trimmedDescription)"
@@ -43,7 +48,7 @@ package enum MovedChecksSyntax {
                 "if _swiftTLAMoving > \(index) { try \(call.member)._swiftTLAChecks_\(call.action)(\(call.arguments)) }"
             }
             result.append("""
-                func _swiftTLAMovedChecks_\(action.name.text)(_ _swiftTLAMoving: Int\(parameters.isEmpty ? "" : ", " + parameters)) throws {
+                func _swiftTLAMovedChecks_\(name)(_ _swiftTLAMoving: Int\(parameters.isEmpty ? "" : ", " + parameters)) throws {
                     \(runs.joined(separator: "\n"))
                 }
                 """)
@@ -54,7 +59,7 @@ package enum MovedChecksSyntax {
                     + "before: [\(call.before.map { String(reflecting: $0) }.joined(separator: ", "))], "
                     + "file: \(String(reflecting: place?.file ?? "")), line: \(place?.line ?? 0))"
             }
-            table.append("case \(String(reflecting: action.name.text)): [\(entries.joined(separator: ", "))]")
+            table.append("case \(String(reflecting: name)): [\(entries.joined(separator: ", "))]")
         }
         result.append("""
             /// The member calls of each action whose checks run before the calls written above them, with their lines.
@@ -97,7 +102,7 @@ package enum MovedChecksSyntax {
         // `#when` stands only in a step; this method is the step's first lines, so it calls what the word expands to.
         let lines = leading.map { item in when(item).map { "try SwiftTLA._when(\($0.trimmedDescription))" } ?? item.trimmedDescription }
         return """
-            func _swiftTLAChecks_\(action.name.text)(\(parameters.joined(separator: ", "))) throws {
+            func _swiftTLAChecks_\(action.name.sourceIdentifierName)(\(parameters.joined(separator: ", "))) throws {
                 \((taken + lines).joined(separator: "\n"))
             }
             """
@@ -137,10 +142,10 @@ package enum MovedChecksSyntax {
             member = inner.declName.baseName.text
         }
         guard let member else { return nil }
-        let action = access.declName.baseName.text
+        let action = access.declName.baseName
         let arguments = call.arguments.trimmedDescription
-        return Written(member: member, action: action, arguments: arguments, text: "\(member).\(action)(\(arguments))",
-            site: Syntax(call))
+        return Written(member: member, action: action.sourceIdentifierName, arguments: arguments,
+            text: "\(member).\(action.text)(\(arguments))", site: Syntax(call))
     }
 
     /// The condition of `try #when(condition)`, when it holds no other model word.

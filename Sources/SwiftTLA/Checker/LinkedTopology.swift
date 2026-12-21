@@ -33,8 +33,11 @@ public struct SystemLink: Equatable, Sendable {
     var dropped: Set<String>
     var capacity: Int
     var returns: Bool
+    /// Complete formal inputs for this physical service, or nil if any producer is unresolved.
+    var operations: Set<String>?
 
-    public init(role: String, producers: [String], receives: Bool, handler: String?, dropped: Set<String>, capacity: Int, returns: Bool = false) {
+    public init(role: String, producers: [String], receives: Bool, handler: String?, dropped: Set<String>, capacity: Int,
+                returns: Bool = false, operations: Set<String>? = nil) {
         self.role = role
         self.producers = producers
         self.receives = receives
@@ -42,6 +45,21 @@ public struct SystemLink: Equatable, Sendable {
         self.dropped = dropped
         self.capacity = capacity
         self.returns = returns
+        self.operations = operations
+    }
+
+    public static func _operations<M: SystemMemberMachine>(_ service: M.Type, direct: [String], forwarding: [Set<String>?]) -> Set<String>? {
+        var result = Set<String>()
+        let names = service._inputNames
+        for input in direct {
+            guard let name = names[input] else { return nil }
+            result.insert(name)
+        }
+        for source in forwarding {
+            guard let source else { return nil }
+            result.formUnion(source)
+        }
+        return result
     }
 }
 

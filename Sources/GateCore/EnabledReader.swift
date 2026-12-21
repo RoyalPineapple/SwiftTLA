@@ -9,15 +9,15 @@ extension Gate {
 
     /// Resolve a generated Action case against the explicit input declarations in source order.
     /// The caller checks the argument in its own expression context.
-    package static func enabledSelection<Input>(
-        _ call: FunctionCallExprSyntax, in inputs: [Input], method: KeyPath<Input, FunctionDeclSyntax>
+    package static func enabledSelection(
+        _ call: FunctionCallExprSyntax, in inputs: [ActionHeader]
     ) throws(HeaderError) -> EnabledSelection {
         func single(_ invocation: FunctionCallExprSyntax) -> LabeledExprSyntax? {
             guard invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty,
                   invocation.arguments.count == 1 else { return nil }
             return invocation.arguments.first
         }
-        func spelling(_ name: TokenSyntax) -> String { name.identifier?.name ?? name.text }
+        func spelling(_ name: TokenSyntax) -> String { Name.unescaped(name.text) }
         guard let query = single(call), query.label == nil else {
             throw HeaderError(message: "Use isEnabled(.action(.step)).", source: call)
         }
@@ -31,16 +31,16 @@ extension Gate {
         guard let member = (invocation?.calledExpression ?? step).as(MemberAccessExprSyntax.self),
               member.base == nil || member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Action",
               member.declName.argumentNames == nil,
-              let index = inputs.firstIndex(where: { spelling($0[keyPath: method].name) == spelling(member.declName.baseName) }) else {
+              let index = inputs.firstIndex(where: { $0.name.unescapedSwift == spelling(member.declName.baseName) }) else {
             throw HeaderError(message: "Select a generated Action case of this model.", source: step)
         }
-        let parameters = inputs[index][keyPath: method].signature.parameterClause.parameters
+        let parameters = inputs[index].parameters
         if parameters.isEmpty, invocation == nil { return EnabledSelection(index: index, argument: nil) }
         guard parameters.count <= 1 else {
             throw HeaderError(message: "Select an action with at most one parameter.", source: step)
         }
         guard let parameter = parameters.first, let invocation, let argument = single(invocation),
-              argument.label.map(spelling) == spelling(InputParameter.payloadLabel(parameter)) else {
+              argument.label.map(spelling) == Name.unescaped(parameter.label) else {
             throw HeaderError(message: "Supply the generated Action case's declared arguments and labels.", source: step)
         }
         return EnabledSelection(index: index, argument: (argument.expression, parameter.type))
@@ -51,7 +51,7 @@ extension ExprReader {
     func enabled(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
         let selection: Gate.EnabledSelection
         do {
-            selection = try Gate.enabledSelection(call, in: selectedActions, method: \.self)
+            selection = try Gate.enabledSelection(call, in: selectedActions)
         } catch {
             throw refuse(error.source, error.message)
         }

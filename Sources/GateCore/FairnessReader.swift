@@ -2,29 +2,9 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
-    func fairness(
-        _ attributes: AttributeListSyntax, hasParameters: Bool, actionScope: Scope? = nil
-    ) throws(Refusal) -> (kind: Model.Fairness, projection: Expr?) {
-        let mark: Gate.FairMark
-        do {
-            guard let read = try Gate.fairMark(in: attributes) else { return (.none, nil) }
-            mark = read
-        } catch { throw refuse(error.source, error.message) }
-        guard !mark.each || hasParameters else {
-            throw refuse(mark.attribute, "Use `@Fair` or `@Fair(.strong)`. Add `.each` only for an action with parameters.")
-        }
-        let kind: Model.Fairness = mark.each ? (mark.strong ? .strongEach : .weakEach) : (mark.strong ? .strong : .weak)
-        guard let written = mark.projection else { return (kind, nil) }
-        guard let scope = actionScope, let property = Gate.modelPropertyName(in: written, model: modelName),
-            let value = scope.member(property.text, at: span(written))
-        else { throw refuse(written, "Use a key path to a property of the model for action fairness.") }
-        return (kind, value)
-    }
-
-    /// Resolve whole action families after the process has added its steps.
     func fairnessRule(
         _ body: CodeBlockItemListSyntax, name: Name, parameter: Model.Parameter?,
-        actions: [Model.Action], methods: [FunctionDeclSyntax], _ scope: inout Scope
+        actions: [Model.Action], methods: [Gate.ActionHeader], _ scope: inout Scope
     ) throws(Refusal) -> Model.FairnessGroup {
         let form = "List actions in `.weak(anyOf: [.first, .second])` or `.strong(anyOf: [.first, .second])`."
         guard body.count == 1, let item = body.first,
@@ -46,17 +26,16 @@ extension ExprReader {
             let invocation = element.expression.as(FunctionCallExprSyntax.self)
             guard let reference = (invocation?.calledExpression ?? element.expression).as(MemberAccessExprSyntax.self),
                 reference.base == nil, reference.declName.argumentNames == nil,
-                let index = actions.firstIndex(where: { $0.name.swift == reference.declName.baseName.text }) else {
+                let index = actions.firstIndex(where: { $0.name.unescapedSwift == Name.unescaped(reference.declName.baseName.text) }) else {
                 throw refuse(element.expression, "Name an action or process step of this model.")
             }
             guard !indices.contains(index) else { throw refuse(element, "List each action once.") }
             if let parameter {
                 guard let first = actions[index].parameters.first, let invocation,
-                    let method = methods.first(where: { $0.name.text == actions[index].name.swift }),
-                    let field = method.signature.parameterClause.parameters.first,
+                    methods.indices.contains(index), let field = methods[index].parameters.first,
                     invocation.arguments.count == 1, invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty,
                     let passed = invocation.arguments.first,
-                    passed.label?.text == (field.firstName.text == "_" ? first.name.swift : field.firstName.text),
+                    passed.label.map({ Name.unescaped($0.text) }) == Name.unescaped(field.label),
                     passed.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == parameter.name.swift else {
                     throw refuse(element, "Pass the fairness parameter as the first argument of each grouped action.")
                 }

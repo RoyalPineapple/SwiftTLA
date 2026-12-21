@@ -38,7 +38,26 @@ extension ModelParser {
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations)
+            declarationLocations: parser.declarationLocations,
+            reachedLibrarySources: reachedLibrarySources(of: specification, from: input.linkedLibrarySources))
+    }
+
+    /// The implicit instances contain precisely the Swift libraries reached by the parser, including nested calls.
+    private static func reachedLibrarySources(of specification: TLASpec, from sources: [String: LinkedDeclarations.LibrarySource])
+        -> [String: String]? {
+        let builtInImports: Set<String> = [FunctionsModule.module.name, ZSequences.module.name]
+        var reached: [String: String] = [:]
+        var pending = [specification]
+        while let module = pending.popLast() {
+            guard module.imports.allSatisfy({ builtInImports.contains($0.name) }) else { return nil }
+            for instance in module.moduleInstances {
+                guard instance.name == instance.module.name, instance.arguments.isEmpty,
+                      case .declaration(let source, formalModule: nil) = sources[instance.name] else { return nil }
+                reached[instance.name] = source
+                pending.append(instance.module)
+            }
+        }
+        return reached
     }
 }
 
@@ -158,21 +177,21 @@ extension ParserSession {
                 continue
             }
             components.sourceAtomicSteps.append(step)
+            guard let input = action.input else { continue }
             let name = step.model.label.name
-            let condition: FairnessCondition? = switch action.fairness {
-            case "weak"?: .weakFairness(name)
-            case "strong"?: .strongFairness(name)
-            case "weakForEach"?: .weakFairnessEachAction(name)
-            case "strongForEach"?: .strongFairnessEachAction(name)
-            default: nil
+            let condition: FairnessCondition? = switch input.fairness {
+            case .none: nil
+            case .weak: .weakFairness(name)
+            case .strong: .strongFairness(name)
+            case .weakEach: .weakFairnessEachAction(name)
+            case .strongEach: .strongFairnessEachAction(name)
             }
             guard var condition else { continue }
-            if let written = action.fairnessProjection {
-                guard let property = Gate.modelPropertyName(in: written, model: model.typeName),
-                      let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: property)),
-                          scope: sourceScope) else {
+            if let projection = input.projection {
+                guard let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: projection.property)),
+                    scope: sourceScope) else {
                     components.diagnostics.append(.init(message: "Name the value fairness looks at with a key path to a "
-                        + "model property, as in `on: \\Self.op`.", source: written))
+                        + "model property, as in `on: \\Self.op`.", source: projection.path))
                     continue
                 }
                 condition = .projected(condition, value)
@@ -353,10 +372,11 @@ extension ParserSession {
                 return nil
             }
             // Keep the authored argument label, but resolve a shadowed state field and its parameter separately.
-            let binder = components.variables.contains { $0.name == parameter.name }
-                ? structuralBinderName(.statement, of: parameter.syntax) : parameter.name
+            let name = (parameter.syntax.secondName ?? parameter.syntax.firstName).sourceIdentifierName
+            let binder = components.variables.contains { $0.name == name }
+                ? structuralBinderName(.statement, of: parameter.syntax) : name
             bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
-            bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(binder), shape: element)
+            bodyScope = bodyScope.extending(binding: name, to: .variable(binder), shape: element)
         }
         guard let statements = parseAlgorithmStatements(action.updates, scope: bodyScope,
             helpers: helpers) else {

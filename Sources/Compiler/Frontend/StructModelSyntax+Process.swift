@@ -80,7 +80,7 @@ extension StructModelSyntax {
             }
             return ActionMethod(function: method, formalName: turn.sourceLabel,
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
-                fairness: nil, fairnessProjection: nil, processTurn: turn,
+                input: nil, processTurn: turn,
                 turnResult: result)
         }
 

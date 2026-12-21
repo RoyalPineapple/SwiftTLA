@@ -27,17 +27,18 @@ extension ParserSession {
     func decodeStructEnabledness(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         let selection: Gate.EnabledSelection
         do {
-            selection = try Gate.enabledSelection(call, in: structActions, method: \.function)
+            selection = try Gate.enabledSelection(call, in: structActions)
         } catch {
             return invalidEnabledness(error.message, at: error.source)
         }
-        let action = structActions[selection.index]
-        guard let argument = selection.argument else { return .enabledAction(action.formalName) }
+        let action = structActions[selection.index].name
+        let formalName = action.tla ?? action.unescapedSwift
+        guard let argument = selection.argument else { return .enabledAction(formalName) }
         guard let type = try? sourceTypeResolver.resolve(argument.type),
               let value = decodeTypedFacadeValue(argument.value, scope: scope, expectedEnumType: type.enumerationType, expectedType: type) else {
             return invalidEnabledness("Supply the generated Action case's declared arguments and labels.", at: argument.value)
         }
-        return .enabledAction(action.formalName, argument: value)
+        return .enabledAction(formalName, argument: value)
     }
 
     private func invalidEnabledness(_ message: String, at syntax: some SyntaxProtocol) -> StateExpr? {

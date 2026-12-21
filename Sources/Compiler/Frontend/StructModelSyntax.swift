@@ -24,25 +24,17 @@ package struct StructModelSyntax {
         let formalName: String
         let swiftName: String
         let parameters: [Parameter]
-        /// `@Fair` on the method: `weak`, `strong`, `weakForEach` or `strongForEach`.
-        let fairness: String?
-        /// `@Fair(on: \Self.value)`: fair only to steps that change the value.
-        let fairnessProjection: ExprSyntax?
+        let input: Gate.ActionHeader?
         var processTurn: SwiftTLACheckedModel.Model.Process.Plan.Turn?
         var isProcessTurn: Bool { processTurn != nil }
         var caseName: String { processTurn?.action ?? formalName }
         var turnResult = Gate.StepResult.unit
-        var actionReturn: String? {
-            guard !isProcessTurn, let result = function.signature.returnClause?.type.trimmedDescription,
-                  !["Void", "Swift.Void", "()"].contains(result) else { return nil }
-            return result
-        }
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
 
         /// Gate has checked the terminal result expression. Only the preceding statements
         /// update state. The native turn records the result of that same method invocation.
         var updates: CodeBlockItemListSyntax {
-            guard actionReturn != nil, body.last?.item.is(ReturnStmtSyntax.self) == true else { return body }
+            guard input?.result != nil, body.last?.item.is(ReturnStmtSyntax.self) == true else { return body }
             return CodeBlockItemListSyntax(body.dropLast())
         }
     }
@@ -87,14 +79,13 @@ package struct StructModelSyntax {
 
     /// What the generated machine needs to build the author's struct and call its `@Action` methods.
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
-        let methods = actions.filter { !$0.isProcessTurn }.map { action in
-            (action.function.name.sourceIdentifierName, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
+        let methods = actions.compactMap { action -> (String, GeneratedSurface.AuthoredStruct.Method)? in
+            guard let input = action.input else { return nil }
+            return (input.name.unescapedSwift, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
-                }, resultType: action.actionReturn, presentType: action.function.signature.returnClause.flatMap {
-                    (try? Gate.underlyingType(of: $0.type, in: model))?.as(OptionalTypeSyntax.self)?.wrappedType.trimmedDescription
-                }))
+                }, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, process: process?.checked,
@@ -302,7 +293,6 @@ package struct StructModelSyntax {
         var configuration: [Gate.StoredProperty] = []
         var constants: [VariableDeclSyntax] = []
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
-        let checkedActions = Dictionary((checked.model?.actions ?? []).map { ($0.name.swift, $0.name) }) { first, _ in first }
         var actions: [ActionMethod] = []
         var properties: [CheckingProperty] = []
         for (index, member) in members.enumerated() {
@@ -313,13 +303,13 @@ package struct StructModelSyntax {
                 continue
             }
             if let function = member.decl.as(FunctionDeclSyntax.self) {
-                let inputs = header.parameters(of: function, in: model)
-                if let attribute = actionAttribute(function) {
+                if let action = header.action(of: function, in: model) {
                     guard process?.names.contains(function.name.sourceIdentifierName) != true else {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
-                            source: attribute)
+                            source: actionAttribute(function).map(Syntax.init) ?? Syntax(function.name))
                     }
-                    actions.append(try actionMethod(function, attribute: attribute, checked: checkedActions[function.name.text], parameters: inputs))
+                    actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
+                        swiftName: action.name.swift, parameters: action.parameters, input: action))
                 } else if let process, process.names.contains(function.name.sourceIdentifierName),
                           !procedures.contains(where: { $0.swiftName == function.name.sourceIdentifierName }) {
                     actions.append(try process.turn(function, primitives: primitives))
@@ -428,7 +418,7 @@ package struct StructModelSyntax {
 
     /// The action enum and the dispatch table share the same case names and labels.
     package var linkedOperations: [FunctionDeclSyntax] {
-        actions.compactMap { !$0.isProcessTurn && $0.function.signature.returnClause != nil ? $0.function : nil }
+        actions.compactMap { $0.input?.result != nil ? $0.function : nil }
     }
 
     var actionCases: [ActionMethod] {
@@ -436,7 +426,7 @@ package struct StructModelSyntax {
             let name = turn.caseName
             return ActionMethod(function: turn.function, formalName: name,
                 swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
-                parameters: turn.parameters, fairness: nil, fairnessProjection: nil)
+                parameters: turn.parameters, input: nil)
         }
     }
 
@@ -497,45 +487,6 @@ package struct StructModelSyntax {
 
     private static func actionAttribute(_ function: FunctionDeclSyntax) -> AttributeSyntax? {
         attribute(named: "Action", in: function.attributes)
-    }
-
-    private static func actionMethod(
-        _ function: FunctionDeclSyntax, attribute: AttributeSyntax, checked: Name?, parameters: [Parameter]
-    ) throws -> ActionMethod {
-        guard function.modifiers.contains(where: { $0.name.text == "mutating" }),
-              !function.modifiers.contains(where: { $0.name.text == "static" }),
-              ThrowingActionSyntax<StructDeclSyntax>.hasPlainEffects(function),
-              function.genericParameterClause == nil, function.body != nil else {
-            throw SourceParseDiagnostic(message: "An @Action is synchronous and mutating, with no typed throws or generics.",
-                source: function.signature)
-        }
-        if let leftover = writtenName(in: attribute, owner: "action", by: "method") { throw leftover }
-        if let extra = attribute.arguments?.as(LabeledExprListSyntax.self)?.first {
-            if ["fairness", "on"].contains(extra.label?.text) {
-                throw oldActionFairness(in: attribute)
-            }
-            throw SourceParseDiagnostic(message: "An @Action takes nothing; write a parameter's domain on the "
-                + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action`.", source: extra)
-        }
-        let formalName: String
-        if let checked {
-            formalName = checked.tla ?? Name.unescaped(checked.swift)
-        } else {
-            formalName = try Self.spellings(in: function.attributes, acceptsLabel: false).formal ?? function.name.sourceIdentifierName
-        }
-        var fairness: String?
-        var fairnessProjection: ExprSyntax?
-        if let mark = try fairMark(in: function.attributes) {
-            // `.each` quantifies over the parameters. Without any it would say the same as `@Fair`, so it is a second spelling.
-            if mark.each, parameters.isEmpty {
-                throw SourceParseDiagnostic(message: "`.each` makes an action fair to each choice of its parameters, and "
-                    + "this action has none. Write `@Fair\(mark.strong ? "(.strong)" : "")`.", source: mark.attribute)
-            }
-            fairness = (mark.strong ? "strong" : "weak") + (mark.each ? "ForEach" : "")
-            fairnessProjection = mark.projection
-        }
-        return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters,
-            fairness: fairness, fairnessProjection: fairnessProjection)
     }
 
     private static func checkingDeclaration(

@@ -37,6 +37,8 @@ public protocol SystemMemberMachine: StateMachine {
     @_documentation(visibility: internal)
     static var _compiledSwiftDigest: String? { get }
     @_documentation(visibility: internal)
+    static var _inputNames: [String: String] { get }
+    @_documentation(visibility: internal)
     func _reductionConfiguration() throws -> TLAStateProjection?
     @_documentation(visibility: internal)
     func _restoringReductionState(_ state: TLAStateProjection) throws -> Self?
@@ -100,7 +102,8 @@ extension SystemMemberMachine {
     public func _systemReceiving(_: TransitionEffectObservation, address _: LinkedReturnAddress) throws -> Self {
         throw SystemMachineError.memberMismatch
     }
-    public static var _compiledSwiftDigest: String? { nil }
+    public static var _inputNames: [String: String] { [:] }
+    public static var _compiledSwiftDigest: String? { ReductionIdentity.digest(SystemModel.self) }
     public func _reductionConfiguration() throws -> TLAStateProjection? { nil }
     public func _restoringReductionState(_ state: TLAStateProjection) throws -> Self? { nil }
     public static var _hasReplies: Bool { false }

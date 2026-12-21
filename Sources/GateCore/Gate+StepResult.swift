@@ -56,6 +56,10 @@ extension Gate {
         return type
     }
 
+    static func isUnit(_ type: TypeSyntax) -> Bool {
+        ["Void", "Swift.Void", "()"].contains(type.trimmedDescription)
+    }
+
     package struct StepResult: Sendable {
         package let payload: TypeSyntax?
         package let kind: Model.Process.TurnResult
@@ -106,10 +110,6 @@ extension Gate {
             let result = try underlyingType(of: payload, in: model)
             let kind: Model.Process.TurnResult = isUnit(result) ? .progressUnit : (isBoolean(result) ? .progressBoolean : .progressValue)
             return .init(payload: result, kind: kind, qualified: qualified)
-        }
-
-        private static func isUnit(_ type: TypeSyntax) -> Bool {
-            ["Void", "Swift.Void", "()"].contains(type.trimmedDescription)
         }
 
         private static func isBoolean(_ type: TypeSyntax) -> Bool {
