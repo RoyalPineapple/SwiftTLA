@@ -412,6 +412,13 @@ struct TypeReader {
             return try totalMap(qualified.genericArgumentClause, at: node)
         }
         if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
+            owner.name.text == "Swift", owner.genericArgumentClause == nil, qualified.name.text == "Set",
+            expressions.enums["Swift"] == nil, expressions.records["Swift"] == nil, expressions.aliases["Swift"] == nil,
+            expressions.modelName != "Swift", let arguments = qualified.genericArgumentClause?.arguments, arguments.count == 1,
+            case .type(let element)? = arguments.first?.argument {
+            return .set(try read(element))
+        }
+        if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
             qualified.genericArgumentClause == nil {
             if owner.name.text == "SwiftTLA", qualified.name.text == "FormalString" { return .string }
             if owner.name.text == expressions.modelName {

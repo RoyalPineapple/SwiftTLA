@@ -39,6 +39,22 @@ struct CheckedTurn {
 
     func action(_ name: String) throws -> String { try identifier(name).text }
 
+    /// The arithmetic sites in the straight-line test fixtures, operands before their parent.
+    func arithmetic(_ name: String) throws -> [Op] {
+        let action = try #require(checked.actions.first { $0.name.swift == name })
+        var operations: [Op] = []
+        func visit(_ value: SwiftTLACheckedModel.Expr) {
+            value.children.forEach(visit)
+            guard case .apply(let operation, _) = value.kind else { return }
+            switch operation {
+            case .intAdd, .intSubtract, .intMultiply, .intDivide, .intRemainder, .intNegate: operations.append(operation)
+            default: break
+            }
+        }
+        action.body.flatMap(\.expressions).forEach(visit)
+        return operations
+    }
+
     func safety(_ name: String) throws -> String {
         try exported.checks.actionSafety[identifier(name)]?.text ?? "TRUE"
     }
