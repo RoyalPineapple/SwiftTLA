@@ -42,18 +42,25 @@ extension Gate {
     /// The gate folds operators and the Swift writer blanks plain `try` and
     /// `throws`. Both retain the method's byte offset relative to its model.
     struct Inputs: Sendable {
-        var methods: [Int: [InputParameter]] = [:]
+        var methods: [Int: (parameters: [InputParameter], action: ActionHeader?)] = [:]
+
+        static func key(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Int {
+            method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        }
 
         mutating func record(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) throws(HeaderError) {
             let process = method.attributes.has(Vocabulary.process)
-            guard process || method.attributes.has(Vocabulary.action) || method.attributes.has(Vocabulary.temporal)
+            let mark = method.attributes.attribute(Vocabulary.action)
+            guard process || mark != nil || method.attributes.has(Vocabulary.temporal)
                 || method.attributes.has(Vocabulary.fairness) || method.attributes.has(Vocabulary.actionConstraint) else { return }
-            let key = method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+            let key = Self.key(method, in: model)
             var inputs: [InputParameter] = []
             for parameter in method.signature.parameterClause.parameters {
                 inputs.append(try InputParameter(parameter, process: process))
             }
-            methods[key] = inputs
+            let action: ActionHeader?
+            if let mark { action = try ActionHeader(method, mark: mark, in: model) } else { action = nil }
+            methods[key] = (inputs, action)
         }
     }
 
@@ -67,9 +74,13 @@ extension Gate {
 }
 
 extension Gate.ModelHeader {
+    package func action(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Gate.ActionHeader? {
+        inputs.methods[Gate.Inputs.key(method, in: model)]?.action
+    }
+
     package func parameters(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> [Gate.InputParameter] {
-        let key = method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
-        guard let inputs = inputs.methods[key] else { return [] }
+        let key = Gate.Inputs.key(method, in: model)
+        guard let inputs = inputs.methods[key]?.parameters else { return [] }
         return zip(inputs, method.signature.parameterClause.parameters).map { $0.bound(to: $1) }
     }
 }

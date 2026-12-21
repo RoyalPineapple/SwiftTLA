@@ -2,26 +2,6 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
-    func fairness(
-        _ attributes: AttributeListSyntax, hasParameters: Bool, actionScope: Scope? = nil
-    ) throws(Refusal) -> (kind: Model.Fairness, projection: Expr?) {
-        let mark: Gate.FairMark
-        do {
-            guard let read = try Gate.fairMark(in: attributes) else { return (.none, nil) }
-            mark = read
-        } catch { throw refuse(error.source, error.message) }
-        guard !mark.each || hasParameters else {
-            throw refuse(mark.attribute, "Use `@Fair` or `@Fair(.strong)`. Add `.each` only for an action with parameters.")
-        }
-        let kind: Model.Fairness = mark.each ? (mark.strong ? .strongEach : .weakEach) : (mark.strong ? .strong : .weak)
-        guard let written = mark.projection else { return (kind, nil) }
-        guard let scope = actionScope, let property = Gate.modelPropertyName(in: written, model: modelName),
-            let value = scope.member(property.text, at: span(written))
-        else { throw refuse(written, "Use a key path to a property of the model for action fairness.") }
-        return (kind, value)
-    }
-
-    /// Resolve whole action families after the process has added its steps.
     func fairnessRule(
         _ body: CodeBlockItemListSyntax, name: Name, parameter: Model.Parameter?,
         actions: [Model.Action], methods: [FunctionDeclSyntax], _ scope: inout Scope

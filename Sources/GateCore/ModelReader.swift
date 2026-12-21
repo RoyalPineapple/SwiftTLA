@@ -65,7 +65,13 @@ struct ModelReader {
             let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
             SharedTypes.install(imports, hiding: Set(local), in: &expressions)
         }
-        let declarations = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + aliases.map(DeclSyntax.init)
+        // A unit alias names an absent return payload. It cannot be used as a state value.
+        let valueAliases = aliases.filter { alias in
+            guard alias.genericParameterClause == nil,
+                  let type = try? Gate.underlyingType(of: alias.initializer.value, in: declaration) else { return true }
+            return !Gate.isUnit(type)
+        }
+        let declarations = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + valueAliases.map(DeclSyntax.init)
         let problems = expressions.readTypes(declarations)
         let own = Set(nested.map(\.id) + ownStructs.map(\.id) + aliases.map(\.id))
         for node in declarations where own.contains(node.id) {
@@ -698,7 +704,7 @@ struct ModelReader {
                 if holding.owned[name]?.queues != nil { holding.linkedHandlers.append(name) }
                 return
             }
-            if function.attributes.has(Vocabulary.action) {
+            if header.action(of: function, in: declaration) != nil {
                 steps.append(function)
                 return
             }
@@ -1131,19 +1137,20 @@ struct ModelReader {
         }
         for function in steps {
             do throws(Refusal) {
-                guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
+                guard let input = header.action(of: function, in: declaration), let body = function.body else {
                     throw expressions.refuse(function.name, "An action is a `mutating func` with a body.")
                 }
-                guard function.signature.effectSpecifiers?.asyncSpecifier == nil else {
-                    throw expressions.refuse(function.signature, "An action is synchronous. Await a linked action in a process.")
-                }
                 var resultType: ModelType?
-                if let type = function.signature.returnClause?.type, !["Void", "Swift.Void", "()"].contains(type.trimmedDescription) {
-                    resultType = try types.read(type)
-                }
+                if let type = input.result { resultType = try types.read(type) }
                 let parameters = try domains(function)
-                let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty, actionScope: scope)
-                let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+                var projection: Expr?
+                if let (property, path) = input.projection {
+                    guard let value = scope.member(property.text, at: expressions.span(path)) else {
+                        throw expressions.refuse(path, "Use a key path to a property of the model for action fairness.")
+                    }
+                    projection = value
+                }
+                let name = input.name
                 let (read, result) = try LocalFunctions.withDeclarations(in: body.statements, name: name,
                     reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
                     try actionReader.readBody(body.statements, &inner, action: true, skipping: skip, returning: resultType)
@@ -1153,8 +1160,8 @@ struct ModelReader {
                 if !owned.isEmpty, let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: name, parameters: parameters,
-                        fairness: fairness.kind, body: reset + read, span: expressions.span(function),
-                        fairnessProjection: fairness.projection, result: result))
+                        fairness: input.fairness, body: reset + read, span: expressions.span(function),
+                        fairnessProjection: projection, result: result))
             } catch { refusals.append(error) }
         }
 
