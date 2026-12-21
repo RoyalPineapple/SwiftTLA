@@ -82,7 +82,9 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                     source: action.function)
             }
-            return (owner, .init(label: label, statements: body))
+            // The authored test is already in the body. The loop marker
+            // sets the physical return address for a call back to this turn.
+            return (owner, .init(label: label, statements: body, loopCondition: call.callReturnsHere ? .value(.bool(true)) : nil))
         }
     }
 }

@@ -87,11 +87,13 @@ extension Model.Process {
             package let otherwise: [Stmt]?
             /// An optional Boolean consumed by this turn has three distinct exits.
             package let absent: [Stmt]?
+            /// The procedure called by this turn returns to the same loop head.
+            package let callReturnsHere: Bool
 
             package init(
                 method: Name, labels: [String?], resultKind: TurnResult, payload: String?,
                 fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
-                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?
+                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?, callReturnsHere: Bool
             ) {
                 self.method = method
                 self.labels = labels
@@ -105,6 +107,7 @@ extension Model.Process {
                 self.completed = completed
                 self.otherwise = otherwise
                 self.absent = absent
+                self.callReturnsHere = callReturnsHere
             }
         }
 

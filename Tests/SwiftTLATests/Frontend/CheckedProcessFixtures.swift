@@ -14,6 +14,20 @@ import SwiftTLAMacros
     @Step private mutating func first(add amount: Int) { value += amount }
 }
 
+@TLAModel struct CheckedLoopCall {
+    private(set) var value = 0
+
+    @Process private static func run() async throws {
+        while try await ready() { try await work(7) }
+        try await finish()
+    }
+
+    @Step private func ready() -> Bool { value == 0 }
+    @TLAName("Work") private mutating func work(_ amount: Int) async { await add(amount) }
+    @Step private mutating func add(_ amount: Int) { value += amount }
+    @Step private func finish() {}
+}
+
 @TLAModel struct CheckedBooleanFamily {
     private(set) var order: [Bool] = []
 

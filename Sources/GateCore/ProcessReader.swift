@@ -335,20 +335,22 @@ struct ProcessReader {
         }
     }
 
-    /// A frame saves the next physical turn in the caller. A join after
-    /// another branch must not silently return into that branch instead.
-    private func checkCall(from index: Int, to target: Int, in sites: [Site]) throws(Refusal) {
+    /// A call saves either the next turn in its caller or the loop head that
+    /// made the call. A branch must never resume in the opposite arm.
+    private func checkCall(from index: Int, to target: Int, in sites: [Site], resume: inout Next?) throws(Refusal) {
         let caller = sites[index].frame
         guard caller?.next != .site(target), let callee = sites[target].frame,
               caller?.procedure != callee.procedure else { return }
-        let resume = sites.indices.first { $0 > index && sites[$0].frame?.procedure == caller?.procedure }
-        guard callee.next == (resume.map(Next.site) ?? .finished) else {
+        let following = sites.indices.first { $0 > index && sites[$0].frame?.procedure == caller?.procedure }
+        guard resume == nil || resume == callee.next,
+              callee.next == .site(index) || callee.next == (following.map(Next.site) ?? .finished) else {
             throw expressions.refuse(sites[index].step.name, "A procedure call must return to the next awaited step in source order.")
         }
-        guard caller == nil || resume != nil else {
+        guard caller == nil || callee.next != .finished else {
             throw expressions.refuse(sites[index].step.name,
                 "A procedure needs a step after its call to '\(callee.procedure.swift)' to return to.")
         }
+        resume = callee.next
     }
 
     /// The parent can take an input once none of its owned members has an enabled process turn.
@@ -453,6 +455,7 @@ struct ProcessReader {
                 }
                 return [try write(local, held)]
             }
+            var resume: Next?
             func move(_ next: Next) throws(Refusal) -> [Stmt] {
                 switch next {
                 case .test(let name, let yes, let no):
@@ -475,7 +478,7 @@ struct ProcessReader {
                     }
                     return try [.branch(more, then: [write(index, increment)] + move(range.body), else: move(range.after), at)]
                 case .site(let target):
-                    try checkCall(from: index, to: target, in: shape.sites)
+                    try checkCall(from: index, to: target, in: shape.sites, resume: &resume)
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(target) }, at)]
                 case .finished, .loop:
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(shape.sites.count) }, at)]
@@ -560,7 +563,7 @@ struct ProcessReader {
             turns.append(.init(method: label, labels: labels, resultKind: site.result.signature.kind,
                 payload: site.result.signature.payload?.trimmedDescription, fairness: fairness, frame: frame, bindings: bindings,
                 result: site.local.map { kept($0).field }, conditional: site.kept?.conditional == true,
-                completed: completed, otherwise: otherwise, absent: absent))
+                completed: completed, otherwise: otherwise, absent: absent, callReturnsHere: resume == .site(index)))
             guard let body else { continue }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
