@@ -109,12 +109,11 @@ package struct GeneratedSurface: Sendable {
             /// The turns in the order the macro numbers their twins: the process function's own turns, then the turns
             /// inside each procedure.
             package var turns: [ProcessTurn]
-            var storesFrames: Bool
             var checked: SwiftTLACheckedModel.Model.Process?
 
             /// The names used by the PlusCal snapshot for a procedure's numbered arguments.
             var procedureSlots: [String: Int]? {
-                guard storesFrames, let plan = checked?.plan else { return nil }
+                guard let plan = checked?.plan, plan.storesFrames else { return nil }
                 let count = plan.turns.compactMap { $0.frame?.arguments.count }.max() ?? 0
                 return Dictionary(uniqueKeysWithValues: (0..<count).map { (AlgorithmProcedureParameterModel.rootName(at: $0), $0) })
             }

@@ -92,6 +92,7 @@ extension Model.Process {
         package let entry: Int?
         package let locals: [Local]
         package let turns: [Turn]
+        package var storesFrames: Bool { turns.contains { $0.frame != nil } }
         /// Existing per-member fields that also hold the result of a turn.
         package let forwarded: [FieldID: String]
         package init(entry: Int?, locals: [Local], turns: [Turn], forwarded: [FieldID: String] = [:]) {

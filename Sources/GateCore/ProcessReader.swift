@@ -161,6 +161,13 @@ struct ProcessReader {
         case .finished where !ranges.isEmpty && !sites.isEmpty: first = nil
         default: throw expressions.refuse(process.name, "A process awaits at least one `@Step`.")
         }
+        // A call at entry has no caller turn to push a frame. Ranges and
+        // returning procedures already carry their own continuation storage.
+        // Inline those calls consistently for the snapshot and action labels.
+        if first.flatMap({ sites[$0].frame }) != nil || !ranges.isEmpty ||
+            procedures.values.contains(where: { $0.signature.returnClause != nil }) {
+            for index in sites.indices { sites[index].frame = nil }
+        }
         let labels = try sites.map { site throws(Refusal) in
             Name(site.step.name.text, tla: try ModelReader.rename(site.step.attributes, expressions))
         }
@@ -298,6 +305,22 @@ struct ProcessReader {
         }
     }
 
+    /// A frame saves the next physical turn in the caller. A join after
+    /// another branch must not silently return into that branch instead.
+    private func checkCall(from index: Int, to target: Int, in sites: [Site]) throws(Refusal) {
+        let caller = sites[index].frame
+        guard caller?.next != .site(target), let callee = sites[target].frame,
+              caller?.procedure != callee.procedure else { return }
+        let resume = sites.indices.first { $0 > index && sites[$0].frame?.procedure == caller?.procedure }
+        guard callee.next == (resume.map(Next.site) ?? .finished) else {
+            throw expressions.refuse(sites[index].step.name, "A procedure call must return to the next awaited step in source order.")
+        }
+        guard caller == nil || resume != nil else {
+            throw expressions.refuse(sites[index].step.name,
+                "A procedure needs a step after its call to '\(callee.procedure)' to return to.")
+        }
+    }
+
     /// One action for each step: possible where the process waits for it, it runs the step's
     /// body with its parameters bound to the arguments the process passed, then moves on. The
     /// kept values are the fields right after `position`.
@@ -366,6 +389,7 @@ struct ProcessReader {
                     }
                     return try [.branch(more, then: [write(index, increment)] + move(range.body), else: move(range.after), at)]
                 case .site(let target):
+                    try checkCall(from: index, to: target, in: shape.sites)
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(target) }, at)]
                 case .finished, .loop:
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(shape.sites.count) }, at)]
