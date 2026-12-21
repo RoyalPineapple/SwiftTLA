@@ -1,196 +1,14 @@
 import Foundation
 import Testing
-import SwiftParser
-import SwiftSyntax
+import SwiftTLACheckedModel
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 import SwiftTLACompilerSupport
-import SwiftTLAMacros
 import UpstreamParity
 
-/// The starts are every pair of a positive member of {0, 1, 2} and a member of 3...4.
-@TLAModel
-struct CartesianInitialSelection {
-    private(set) var left: Int = #anyOf(Set([0, 1, 2]).filter { value in value > 0 })
-    private(set) var right: Int = #anyOf(3...4)
-
-    @TLAName("cartesianInitialSelection") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        left += right
-    }
-}
-
-/// No member of {1} is negative, so the model has no start.
-@TLAModel
-struct EmptyInitialSelection {
-    private(set) var count: Int = #anyOf(Set([1]).filter { value in value < 0 })
-
-    @TLAName("emptyInitialSelection") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        count += 1
-    }
-}
-
-/// Both arms write the same value, so the two paths reach one successor.
-@TLAModel
-struct DuplicateExecutionPaths {
-    private(set) var count: Int = 0
-
-    @TLAName("duplicateExecutionPaths") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() throws {
-        if try #oneOf([true, false]) {
-            count = 1
-        } else {
-            count = 1
-        }
-    }
-}
-
-@TLAModel
-struct NestedChoiceExecution {
-    private(set) var x: Int = 0
-    private(set) var y: Int = 0
-
-    @TLAName("nestedChoiceExecution") @Process
-    private static func run() async throws {
-        try await choose()
-    }
-
-    @Step private mutating func choose() throws {
-        try #when(x == 0)
-        x = 1
-        if try #oneOf([true, false]) {
-            let chosen = try #oneOf([2, 3])
-            y = chosen
-        } else {
-            y = 4
-        }
-    }
-}
-
-/// `select` either goes on to `left` or finishes, so its two successors differ only in their control position.
-@TLAModel
-struct HiddenControlAlternatives {
-    private(set) var count: Int = 0
-
-    @TLAName("hiddenControlAlternatives") @Process
-    private static func run() async throws {
-        if try await select() {
-            try await left()
-        }
-    }
-
-    @Step private func select() throws -> Bool {
-        let chosen = try #oneOf([true, false])
-        return chosen
-    }
-
-    @Step private mutating func left() {
-        count = 1
-    }
-}
-
-/// The one turn adds 1 to `Int.max`: Swift stops the program, and the export keeps its overflow check.
-@TLAModel
-struct CheckedExecutionOverflow {
-    private(set) var count: Int = 9_223_372_036_854_775_807
-
-    @TLAName("checkedExecutionOverflow") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        count += 1
-    }
-}
-
-@TLAModel
-struct CheckedSubtractionOverflow {
-    private(set) var count: Int = #anyOf(Set([3, 9_223_372_036_854_775_807]))
-
-    @TLAName("algorithm") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        count -= -1
-    }
-}
-
-@TLAModel
-struct CheckedSubtractionUnderflow {
-    private(set) var count: Int = -9_223_372_036_854_775_807
-
-    @TLAName("algorithm") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        count -= 2
-    }
-}
-
-@TLAModel
-struct CheckedNestedNegation {
-    private(set) var count: Int = #anyOf(Set([3, -9_223_372_036_854_775_807]))
-
-    @TLAName("algorithm") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        count = -(count - 1)
-    }
-}
-
-@TLAModel
-struct CheckedExecutionBeyondTLCIntegerRange {
-    private(set) var count: Int = 2_147_483_647
-
-    @TLAName("algorithm") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        count += 1
-    }
-}
-
-@TLAModel
-struct ReachableInvariantFailure {
-    private(set) var count: Int = 0
-
-    @TLAName("reachableInvariantFailure") @Process
-    private static func run() async throws {
-        try await advance()
-    }
-
-    @Step private mutating func advance() {
-        count = 1
-    }
-
-    @TLAName("Zero") @Invariant var zero: Bool { count == 0 }
-}
-
 @Suite struct NativeExecutionBoundaryTests {
+    private let fixture = "NativeExecutionBoundaryFixtures.swift"
+
     @Test("typed initial selection exhausts the Cartesian domain")
     func initialSelection() throws {
         let initial = try CartesianInitialSelection.Machine.initialMachines()
@@ -301,62 +119,11 @@ struct ReachableInvariantFailure {
 
     @Test("Generated addition uses checked Swift execution and a matching TLA failure rule")
     func renderedOverflowMatchesGeneratedFailure() throws {
-        let compiled = try syntaxSpecification(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift")
-        let count = try #require(compiled.layout.variables.first { $0.declaration.name == "count" })
-        let pc = try #require(compiled.layout.variables.first { $0.declaration.name == "pc" })
-        let advance = try #require(compiled.layout.controlLocations.first { $0.renderedName == "advance" })
-        let done = try #require(compiled.layout.controlLocations.first { $0.renderedName == "Done" })
-        let actions = compiled.semantics.behavior.actions
-        let compiledAction = try #require(actions.first)
-        #expect(compiled.layout.variables.count == 2)
-        #expect(compiled.layout.controlLocations.count == 2)
-        try #require(actions.count == 2)
-        #expect(compiledAction.renderedName == "advance")
-        #expect(!compiledAction.isTermination)
-        #expect(compiledAction.bindings.isEmpty)
-        #expect(actions[1].isTermination)
-        guard case .and(.guard_(let controlGuard), let body) = compiledAction.body,
-              case .equal = controlGuard.operation, controlGuard.children.count == 2,
-              case .stateVariable(let controlRead) = controlGuard.children[0].operation,
-              case .controlLocation(let start) = controlGuard.children[1].operation else {
-            Issue.record("The authored step no longer lowers to the proved control guard")
-            return
-        }
-        guard case .define(.write(let result, let evaluatedTarget, _), let addition, let writes) = body,
-              case .add = addition.operation,
-              addition.children.count == 2,
-              case .stateVariable(let source) = addition.children[0].operation,
-              case .value(.integer(1)) = addition.children[1].operation else {
-            Issue.record("The authored step no longer lowers to the proved checked-addition binding")
-            return
-        }
-        guard case .and(let stepBody, let controlWrite) = writes,
-              case .and(.guard_(let stepGuard), let countWrite) = stepBody,
-              case .value(.boolean(true)) = stepGuard.operation,
-              case .assign(let countTarget, let countValue) = countWrite,
-              case .boundValue(let usedResult) = countValue.operation,
-              case .assign(let controlTarget, let controlValue) = controlWrite,
-              case .controlLocation(let next) = controlValue.operation else {
-            Issue.record("The authored step no longer lowers to the proved complete-state updates")
-            return
-        }
-        #expect(controlRead == pc.id && start == advance.id)
-        #expect(source == count.id)
-        #expect(evaluatedTarget == count.id && countTarget == count.id && usedResult == result)
-        #expect(controlTarget == pc.id && next == done.id)
-        #expect([controlGuard.children[0], controlGuard.children[1], addition.children[0],
-                 addition.children[1], stepGuard, countValue, controlValue]
-            .allSatisfy { $0.children.isEmpty })
-
-        let rendered = try compiledFixture(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
-        let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered.tlaBundle.root.tla)
-        _ = try #require(physicalModule.wire)
-        #expect(rendered.tlaBundle.root.tla.contains("WF_<<count, pc>>((advance))"))
-        let mathematicalModule = physicalModule.view
+        let turn = try CheckedTurn(CheckedExecutionOverflow.self, in: fixture)
+        try expectConfiguredArithmetic(turn, operation: "addition", primitive: "Add", operand: 1)
+        #expect(try turn.definition("Spec").contains("WF_vars(advance)"))
         #expect(Int.min == -Int.max - 1)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
-        let direct = mathematicalModule.split(separator: "\n")
-        _ = try #require(direct.first { $0.hasPrefix("advance ==") })
         let machine = try CheckedExecutionOverflow.Machine.makeMachine()
         #expect(try machine.formalCall(for: .advance) == FormalActionCall(name: "advance", arguments: []))
         let initial = try machine.formalProjection(of: machine.snapshot)
@@ -365,38 +132,15 @@ struct ReachableInvariantFailure {
         #expect(initial.entries.count == 2)
         #expect(initial.value(for: control) == .string("advance"))
         #expect(initial.value(for: countToken) == .int(Int.max))
-        _ = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowFailure0 ==") })
-        let operands = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowOperands0 ==") })
-        let operation = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowOperation0 ==") })
-        let evaluation = try #require(direct.first { $0.hasPrefix("__SwiftTLAEvaluationOK ==") })
-        #expect(operands == "__SwiftTLAOverflowOperands0 == <<count, 1>>")
-        #expect(operation == "__SwiftTLAOverflowOperation0 == \"addition\"")
-        #expect(direct.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0 ==") })
-        #expect(evaluation == "__SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)")
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         for checkDeadlock in [false, true] {
-            let selected = try rendered.tlaBundle(checking: [], checkDeadlock: checkDeadlock)
-            let cfg = try #require(selected.root.cfg)
-            #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
+            let cfg = try turn.exported.checks.selecting([], checkDeadlock: checkDeadlock)
+            #expect(cfg.contains("INVARIANT advance_defined\n"))
             #expect(cfg.contains("CHECK_DEADLOCK \(checkDeadlock ? "TRUE" : "FALSE")\n"))
         }
     }
 
     @Test("generated subtraction preserves complete transitions and exports its overflow checks")
     func subtractionPreservesGeneratedOutcomes() throws {
-        let compiled = try syntaxSpecification(CheckedSubtractionOverflow.self, in: "NativeExecutionBoundaryTests.swift")
-        let step = try #require(compiled.semantics.behavior.actions.first)
-        guard case .and(.guard_(let control), let body) = step.body,
-              case .equal = control.operation,
-              case .define(_, let value, _) = body,
-              case .subtract = value.operation,
-              value.children.count == 2,
-              case .stateVariable = value.children[0].operation,
-              case .value(.integer(-1)) = value.children[1].operation else {
-            Issue.record("The authored step no longer lowers to the checked subtraction rule")
-            return
-        }
-
         let initial = try CheckedSubtractionOverflow.Machine.initialMachines()
         #expect(Set(initial.map(\.state.count)) == [3, Int.max])
         var successful = try CheckedSubtractionOverflow.Machine.makeMachine(.init(count: 3))
@@ -406,36 +150,16 @@ struct ReachableInvariantFailure {
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let rendered = try compiledFixture(CheckedSubtractionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
-        expectConfiguredArithmetic(
-            rendered, module: "CheckedSubtractionOverflow", operation: "subtraction", primitive: "Subtract",
-            operand: #"<<"__SwiftTLA_UTF8_V1__INT64", -1, 65535, 65535, 65535>>"#
-        )
-
-        let renderedUnderflow = try compiledFixture(CheckedSubtractionUnderflow.self, in: "NativeExecutionBoundaryTests.swift").render()
-        expectConfiguredArithmetic(
-            renderedUnderflow, module: "CheckedSubtractionUnderflow", operation: "subtraction", primitive: "Subtract",
-            operand: #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
-        )
+        let overflow = try CheckedTurn(CheckedSubtractionOverflow.self, in: fixture)
+        try expectConfiguredArithmetic(overflow, operation: "subtraction", primitive: "Subtract", operand: -1)
+        let underflow = try CheckedTurn(CheckedSubtractionUnderflow.self, in: fixture)
+        try expectConfiguredArithmetic(underflow, operation: "subtraction", primitive: "Subtract", operand: 2)
     }
 
     // The fixture is a struct model: its turn runs as the author's Swift method, where an overflow stops the process,
     // so this test checks the lowering, a successful step and the export's overflow check, not a native failure.
     @Test("generated multiplication preserves complete transitions and exports its overflow check")
     func multiplicationPreservesGeneratedOutcomes() throws {
-        let compiled = try syntaxSpecification(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift")
-        let step = try #require(compiled.semantics.behavior.actions.first)
-        guard case .and(.guard_(let control), let body) = step.body,
-              case .equal = control.operation,
-              case .define(_, let value, _) = body,
-              case .multiply = value.operation,
-              value.children.count == 2,
-              case .stateVariable = value.children[0].operation,
-              case .value(.integer(2)) = value.children[1].operation else {
-            Issue.record("The authored step no longer lowers to checked multiplication")
-            return
-        }
-
         var successful = try CheckedMultiplicationOverflow.Machine.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
         try successful.step(.advance)
@@ -443,11 +167,8 @@ struct ReachableInvariantFailure {
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let rendered = try compiledFixture(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift").render()
-        expectConfiguredArithmetic(
-            rendered, module: "CheckedMultiplicationOverflow", operation: "multiplication", primitive: "Multiply",
-            operand: #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
-        )
+        let turn = try CheckedTurn(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift")
+        try expectConfiguredArithmetic(turn, operation: "multiplication", primitive: "Multiply", operand: 2)
     }
 
     @Test("nested negation preserves complete state and exports its ordered overflow checks")
@@ -460,17 +181,20 @@ struct ReachableInvariantFailure {
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let rendered = try compiledFixture(CheckedNestedNegation.self, in: "NativeExecutionBoundaryTests.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
-        let output = rendered.tlaBundle.root.tla
-        #expect(output.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
-        #expect(output.contains("__SwiftTLAOverflowOperation0_1 == \"negation\""))
-        #expect(output.contains("__SwiftTLAOverflowOperands0_1 == <<(count - 1)>>"))
-        #expect(output.contains("SwiftNegateOK((count - 1))"))
-        #expect(output.contains("LOCAL SwiftNegateOK(lhs) == "
-            + "IF lhs >= -1000000000 /\\ lhs <= 1000000000 THEN TRUE ELSE lhs # SwiftIntMin\n"))
-        #expect(output.contains("__SwiftTLAAnyEvaluationFailure0 =="))
-        #expect(output.contains("__SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)"))
+        let turn = try CheckedTurn(CheckedNestedNegation.self, in: fixture)
+        #expect(try turn.arithmetic("advance") == [.intSubtract, .intNegate])
+        let zero = ConfiguredInt64.literal(0)
+        let one = ConfiguredInt64.literal(1)
+        let subtraction = "__SwiftIntSubtract(count, \(one))"
+        let differenceOK = "__SwiftIntCanSubtract(count, \(one))"
+        let negationOK = "__SwiftIntCanSubtract(\(zero), \(subtraction))"
+        let safe = try turn.definition(turn.safety("advance"))
+        #expect(safe.contains("\(differenceOK) /\\ \(negationOK)"))
+        let failure = try turn.definition(turn.failure("advance"))
+        #expect(failure == "IF \(differenceOK) THEN <<\"integerOverflow.negation\", <<\(subtraction)>>>> "
+            + "ELSE <<\"integerOverflow.subtraction\", <<count, \(one)>>>>")
+        #expect(turn.bundle.cfg.contains("INVARIANT advance_defined\n"))
+        #expect(turn.bundle.cfg.contains("INVARIANT TypeOK\n"))
     }
 
     @Test("generated TLA export rejects a different target Int width")
@@ -524,23 +248,59 @@ struct ReachableInvariantFailure {
 extension NativeExecutionBoundaryTests {
 
     private func expectConfiguredArithmetic(
-        _ rendered: RenderedSpecification, module: String, operation: String, primitive: String, operand: String
-    ) {
-        let lines = Set(rendered.tlaBundle.root.tla.components(separatedBy: "\n"))
-        let arguments = "(count, \(operand))"
-        let guard_ = "__\(module)_Int64Can\(primitive)\(arguments)"
-        let result = "__\(module)_Int64\(primitive)\(arguments)"
-        let entryGuard = #"((pc = "advance")) = TRUE"#
-        let terminal = #"((TRUE /\ count' = __atomic_0) /\ pc' = "Done")"#
-        let action = "advance == (\(entryGuard) /\\ (IF \(guard_) THEN (LET __atomic_0 == \(result) IN \(terminal)) ELSE FALSE))"
-        #expect(lines.contains(action))
-        #expect(lines.contains("__SwiftTLAOverflowFailure0 == (\(entryGuard) /\\ ~(\(guard_)))"))
-        #expect(lines.contains("__SwiftTLAOverflowOperands0 == <<count, \(operand)>>"))
-        #expect(lines.contains("__SwiftTLAOverflowOperation0 == \"\(operation)\""))
-        #expect(lines.contains("__SwiftTLAAnyEvaluationFailure0 == (IF (pc = \"advance\") THEN ~(\(guard_)) ELSE FALSE)"))
-        #expect(lines.contains("__SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)"))
-        #expect(lines.contains("  /\\ __\(module)_Int64InRange(count)"))
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        _ turn: CheckedTurn, operation: String, primitive: String, operand: Int
+    ) throws {
+        let model = turn.checked
+        #expect(model.fields.map(\.name.swift) == ["count", "position"])
+        let process = try #require(model.processes.first)
+        #expect(process.positions.cases.map(\.text) == ["advance", "finished"])
+        #expect(process.steps == [0])
+        let action = try #require(model.actions.first)
+        #expect(model.actions.count == 1 && action.name.swift == "advance")
+        #expect(action.parameters.isEmpty)
+        try #require(action.body.count == 3)
+        guard case .when(let waiting, _) = action.body[0],
+              case .apply(.equal, let test) = waiting.kind,
+              case .field(let controlRead) = test[0].kind, case .enumCase(0, _) = test[1].kind,
+              case .assign(let target, let value, _) = action.body[1],
+              case .apply(let operationID, let parts) = value.kind,
+              case .field(let source) = parts[0].kind,
+              case .assign(let controlWrite, let next, _) = action.body[2],
+              case .enumCase(1, _) = next.kind else {
+            Issue.record("Expected an entry guard, one arithmetic write and a move to the finished position")
+            return
+        }
+        let operations: [String: Op] = ["addition": .intAdd, "subtraction": .intSubtract, "multiplication": .intMultiply]
+        #expect(operationID == operations[operation])
+        #expect(controlRead == process.position && controlWrite == process.position)
+        #expect(source == target && target.index == 0)
+        try #require(parts.count == 2)
+        if operand == -1 {
+            guard case .apply(.intNegate, let number) = parts[1].kind else {
+                Issue.record("Expected the signed literal -1")
+                return
+            }
+            #expect(number.map(\.kind) == [.int(1)])
+        } else {
+            #expect(parts[1].kind == .int(operand))
+        }
+        #expect((test + [parts[0], next]).allSatisfy { $0.children.isEmpty })
+        #expect(try turn.definition(turn.action("Terminating")).contains(#"position = "finished""#))
+        try #require(turn.bundle.usesConfiguredInt64)
+        let word = ConfiguredInt64.literal(operand)
+        let allowed = try turn.safety("advance")
+        let safe = "__SwiftIntCan\(primitive)(count, \(word))"
+        #expect(try turn.definition(allowed) == "position = \"advance\" => \(safe)")
+        let body = try turn.definition("advance")
+        #expect(body.hasPrefix("IF \(allowed) THEN"))
+        #expect(body.hasSuffix("ELSE FALSE"))
+        #expect(body.contains(#"position = "advance""#))
+        #expect(body.contains("count' = __SwiftInt\(primitive)(count, \(word))"))
+        #expect(body.contains(#"position' = "finished""#))
+        let report = try turn.definition(turn.failure("advance"))
+        #expect(report == "<<\"integerOverflow.\(operation)\", <<count, \(word)>>>>")
+        #expect(try turn.definition("TypeOK").contains("__SwiftIntInRange(count)"))
+        #expect(Set(turn.exported.checks.invariants.map(\.text)) == ["advance_defined", "TypeOK"])
     }
 }
 

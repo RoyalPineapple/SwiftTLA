@@ -403,6 +403,11 @@ final class Translator {
         if words != nil, op == .closedRange || op == .halfOpenRange {
             throw ExportDefect("Cannot store a range with 64-bit integer bounds")
         }
+        // A written signed literal is one operand. Do not add a separate,
+        // impossible negation failure ahead of its containing operation.
+        if words != nil, op == .intNegate, let value = expression.writtenNumber {
+            return .init(tla: ConfiguredInteger.word(value), defined: nil)
+        }
         if let words, expression.dividesByMinusOne {
             return words.dividedByMinusOne(try self.expression(operands[0], scope))
         }
