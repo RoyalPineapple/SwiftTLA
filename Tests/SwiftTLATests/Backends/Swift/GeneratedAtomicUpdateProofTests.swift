@@ -376,7 +376,9 @@ struct GeneratedAtomicUpdateProofTests {
         let rendered = try CheckedTurn(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
 
         #expect(rendered.contains("VARIABLES first, second\n"))
-        let copyDefinition = #"copy == LET __write == second IN LET __write2 == __write IN first' = __write /\ second' = __write2"#
+        let bindings = try #require(rendered.firstMatch(of: #/copy == LET (__write[0-9]*) == second IN LET (__write[0-9]*) ==/#))
+        #expect(bindings.1 != bindings.2)
+        let copyDefinition = #"copy == LET \#(bindings.1) == second IN LET \#(bindings.2) == \#(bindings.1) IN first' = \#(bindings.1) /\ second' = \#(bindings.2)"#
         #expect(rendered.contains(copyDefinition))
 
         let machine = try GeneratedAtomicCopyProofModel.Machine.makeMachine()

@@ -505,10 +505,6 @@ struct TLAEmitter {
         return declarations
     }
 
-    func guardPredicate(_ expression: IRExpr) throws -> String {
-        try guardSource(expression).description
-    }
-
     private func guardSource(_ expression: IRExpr) throws -> TLAExpressionSource {
         try guardCalls[expression].map(TLAExpressionSource.parsed) ?? stateSource(expression)
     }
@@ -3491,11 +3487,6 @@ struct TLAEmitter {
     func procedureName(_ id: ProcedureID) throws -> String {
         guard let procedure = layout.procedure(id) else { throw missing("procedure", id.ordinal) }
         return procedure.name
-    }
-
-    func controlLocationFormalName(_ id: ControlLocationID) throws -> String {
-        guard let location = layout.controlLocation(id) else { throw missing("control location", id.ordinal) }
-        return location.formalName
     }
 
     private func operatorName(_ id: OperatorID) throws -> String {

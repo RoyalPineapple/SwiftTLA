@@ -9,13 +9,6 @@ package enum TLCDeclaration: Equatable, Sendable {
     case constraint(String)
     case actionConstraint(String)
 
-    var bindsConstant: Bool {
-        switch self {
-        case .constant, .replacement: true
-        case .constraint, .actionConstraint: false
-        }
-    }
-
     /// The directive line, checked by TLC's configuration grammar.
     func directive() throws -> String {
         let line: String
