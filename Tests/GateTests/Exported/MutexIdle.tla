@@ -41,7 +41,7 @@ Next ==
     \/ \E id \in workers : release(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in workers : WF_vars(acquire(id))) /\ (\A id \in workers : WF_vars(release(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in workers : WF_vars(acquire(id) \/ release(id)))
 
 eachTakesTheLock == \A id \in workers : []<>(holder = id)
 

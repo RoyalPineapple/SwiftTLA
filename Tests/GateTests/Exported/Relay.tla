@@ -52,7 +52,7 @@ Next ==
     \/ report
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(next) /\ WF_vars(deliver) /\ WF_vars(count) /\ WF_vars(report)
+Spec == Init /\ [][Next]_vars /\ WF_vars(next \/ deliver \/ count \/ report)
 
 deliveredInOrder == Len(received) <= sent
 

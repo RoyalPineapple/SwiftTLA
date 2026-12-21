@@ -35,7 +35,7 @@ Next ==
     \/ \E id \in people : finish(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in people : SF_vars(issue(id))) /\ (\A id \in people : SF_vars(finish(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in people : SF_vars(issue(id) \/ finish(id)))
 
 TypeOK ==
     /\ done \in SUBSET Int

@@ -44,7 +44,7 @@ Next ==
     \/ skip
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(sample) /\ WF_vars(select) /\ WF_vars(skip)
+Spec == Init /\ [][Next]_vars /\ WF_vars(sample \/ select \/ skip)
 
 ordered == <>(marks = <<1, 2>>)
 

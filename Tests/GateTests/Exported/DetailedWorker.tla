@@ -31,7 +31,7 @@ Next ==
     \/ finish
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(begin) /\ WF_vars(finish)
+Spec == Init /\ [][Next]_vars /\ WF_vars(begin \/ finish)
 
 simple_target == INSTANCE SimpleWorker WITH value <- first + second, position <- position
 
