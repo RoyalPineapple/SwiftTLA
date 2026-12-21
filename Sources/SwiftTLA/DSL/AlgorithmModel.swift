@@ -335,14 +335,14 @@ package struct AlgorithmStateModel: Sendable {
 }
 
 package struct AlgorithmStepModel: Sendable {
-    package enum Origin: Sendable { case plusCal, checkedImplicitRegion }
+    package enum Origin: Sendable { case plusCal, checkedSwiftTurn }
 
     package let label: AlgorithmLabelModel
     package let statements: [AlgorithmStatementModel]
     /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
     /// false condition advances to the following step.
     package let loopCondition: StateExpr?
-    /// Checked Swift regions use authored sequential assignment semantics.
+    /// Checked Swift turns use authored sequential assignment semantics.
     package let origin: Origin
 
     package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil,

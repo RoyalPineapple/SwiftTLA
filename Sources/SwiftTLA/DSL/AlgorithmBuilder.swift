@@ -2133,8 +2133,8 @@ package enum AlgorithmValidator {
         switch step.origin {
         case .plusCal:
             return plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: returning)
-        case .checkedImplicitRegion:
-            // The checked synchronous region has ordered Swift writes. The
+        case .checkedSwiftTurn:
+            // The checked synchronous turn has ordered Swift writes. The
             // existing atomic scheduler binds them before publishing each root.
             return followsNestedTransfer(step.statements) ? [.plusCalStatementAfterTransfer] : []
         }
