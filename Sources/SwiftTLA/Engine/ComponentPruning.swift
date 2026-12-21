@@ -1396,7 +1396,7 @@ package struct ComponentPruning {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ComponentPruning")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ComponentPruning.swift:ComponentPruning:8f2e486ca73f7f24")
     }
 
     func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {

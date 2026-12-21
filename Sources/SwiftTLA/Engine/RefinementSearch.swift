@@ -1941,7 +1941,7 @@ package struct RefinementSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("RefinementSearch")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("RefinementSearch.swift:RefinementSearch:c1a34a6b266956a1")
     }
 
     func _swiftTLAChecks_scanInitial() throws {

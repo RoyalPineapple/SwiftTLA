@@ -2304,7 +2304,7 @@ struct SystemScheduling {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("SystemScheduling")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("SystemScheduling.swift:SystemScheduling:517999d5497787f1")
     }
 
     func _swiftTLAChecks_input(box: @autoclosure () -> Int, first: @autoclosure () -> Int, second: @autoclosure () -> Int) throws {

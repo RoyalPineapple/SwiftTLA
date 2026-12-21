@@ -1751,7 +1751,7 @@ package struct TemporalPolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy.swift:TemporalPolicy:518902c283b8a6cc")
     }
 
     func _swiftTLAChecks_decide() throws {

@@ -1738,7 +1738,7 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("PostOrderClosure")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("PostOrderClosure.swift:PostOrderClosure:f3dbce44f6b7732b")
     }
 
     func _swiftTLAChecks_nextRoot() throws {

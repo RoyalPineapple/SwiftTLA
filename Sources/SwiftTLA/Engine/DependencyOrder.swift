@@ -1754,7 +1754,7 @@ package struct DependencyOrder {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:9dffeb1c0233a44f")
     }
 
     func _swiftTLAChecks_scan() throws {

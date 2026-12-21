@@ -969,7 +969,7 @@ package struct WitnessSelection {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("WitnessSelection")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("WitnessSelection.swift:WitnessSelection:bc19f0c6b450c677")
     }
 
     func _swiftTLAChecks_consider() throws {

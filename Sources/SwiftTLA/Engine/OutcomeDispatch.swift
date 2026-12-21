@@ -1170,7 +1170,7 @@ package struct OutcomeDispatch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("OutcomeDispatch")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("OutcomeDispatch.swift:OutcomeDispatch:72b682f426b833b8")
     }
 
     func _swiftTLAChecks_visit(succeeds: @autoclosure () -> Bool) throws {

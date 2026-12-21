@@ -1458,7 +1458,7 @@ package struct InitializationCertificate {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate.swift:InitializationCertificate:e5e4e98608bce60b")
     }
 
     func _swiftTLAChecks_admit() throws {

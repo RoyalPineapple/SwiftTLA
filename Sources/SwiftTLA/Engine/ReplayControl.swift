@@ -1613,7 +1613,7 @@ package struct ReplayControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ReplayControl")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ReplayControl.swift:ReplayControl:5333d3cbd4735a79")
     }
 
     func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
