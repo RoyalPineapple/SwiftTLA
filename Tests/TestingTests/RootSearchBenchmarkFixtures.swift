@@ -4,8 +4,15 @@ import SwiftTLAMacros
 @TLAModel
 struct BenchmarkFulfillmentStock {
     let skuCount: Int
-    private(set) var reserved: Set<Int> = []
+    let priorCandidates: Set<Int>
+    private(set) var reserved: Set<Int>
     private(set) var lastAudit = 0
+
+    init(skuCount: Int, priorCandidates: Set<Int>) {
+        self.skuCount = skuCount
+        self.priorCandidates = priorCandidates
+        reserved = #anyOf(Set.all(subsetsOf: priorCandidates))
+    }
 
     @Action mutating func reserve(@In(0...11) sku: Int) throws -> Bool {
         try #when(sku < skuCount)
@@ -25,7 +32,7 @@ struct BenchmarkFulfillmentBuyer {
     private(set) var finished = false
 
     @Process private mutating func buy() async throws {
-        let product = try #oneOf(0...3)
+        let product = try #oneOf(0...2)
         sku = product
         granted = try await stock.reserve(sku: product)
         finished = true
@@ -35,30 +42,27 @@ struct BenchmarkFulfillmentBuyer {
 @TLAModel
 struct BenchmarkFulfillmentRoot {
     let skuCount: Int
-    @Linked(capacity: 3) var stock: BenchmarkFulfillmentStock
+    let priorCandidates: Set<Int>
+    @Linked(capacity: 2) var stock: BenchmarkFulfillmentStock
     @Owned private(set) var checkout = BenchmarkFulfillmentBuyer(stock: \Self.$stock)
     @Owned private(set) var warehouse = BenchmarkFulfillmentBuyer(stock: \Self.$stock)
-    @Owned private(set) var courier = BenchmarkFulfillmentBuyer(stock: \Self.$stock)
 
-    init(skuCount: Int) {
+    init(skuCount: Int, priorCandidates: Set<Int>) {
         self.skuCount = skuCount
-        stock = BenchmarkFulfillmentStock(skuCount: skuCount)
+        self.priorCandidates = priorCandidates
+        stock = BenchmarkFulfillmentStock(skuCount: skuCount, priorCandidates: priorCandidates)
     }
 
     @Invariant var exclusiveReservation: Bool {
         !(checkout.granted && warehouse.granted && checkout.sku == warehouse.sku)
-            && !(checkout.granted && courier.granted && checkout.sku == courier.sku)
-            && !(warehouse.granted && courier.granted && warehouse.sku == courier.sku)
     }
 
     @Reachable var allFulfilled: Bool {
-        checkout.finished && warehouse.finished && courier.finished
-            && checkout.granted && warehouse.granted && courier.granted
+        checkout.finished && warehouse.finished && checkout.granted && warehouse.granted
     }
 
     @Reachable var contention: Bool {
-        checkout.finished && warehouse.finished && courier.finished
-            && (!checkout.granted || !warehouse.granted || !courier.granted)
+        checkout.finished && warehouse.finished && (!checkout.granted || !warehouse.granted)
     }
 }
 

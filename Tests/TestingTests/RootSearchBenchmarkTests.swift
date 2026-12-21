@@ -35,6 +35,9 @@ struct RootSearchBenchmarkTests {
         let rootEdges: Int
         let referenceStates: Int
         let referenceEdges: Int
+        let rootServiceStates: Int
+        let rootServiceKeys: Int
+        let starts: Int
         let equivalent: Bool
         let logicalCpus: Int
         let physicalMemoryBytes: UInt64
@@ -82,7 +85,8 @@ struct RootSearchBenchmarkTests {
     private func emit(
         _ scenario: String, phase: String, workers: Int, repetition: Int, scale: Int,
         plan: LinkedSearch, preparationMs: Double, rootMs: Double, concreteRootMs: Double, validationMs: Double,
-        rootStates: Int, rootEdges: Int, referenceStates: Int, referenceEdges: Int, equivalent: Bool
+        rootStates: Int, rootEdges: Int, referenceStates: Int, referenceEdges: Int,
+        rootServiceStates: Int, rootServiceKeys: Int, starts: Int, equivalent: Bool
     ) throws {
         let receipts = plan.roles.compactMap(\.reduction)
         var bytesByHandle: [String: Int] = [:]
@@ -97,6 +101,7 @@ struct RootSearchBenchmarkTests {
             cacheHits: receipts.filter(\.loaded).count, cacheBytes: bytesByHandle.values.reduce(0, +),
             roles: plan.roles.count, classes: plan.roles.map(\.classes).reduce(0, +), edges: plan.roles.map(\.edges).reduce(0, +),
             rootStates: rootStates, rootEdges: rootEdges, referenceStates: referenceStates, referenceEdges: referenceEdges,
+            rootServiceStates: rootServiceStates, rootServiceKeys: rootServiceKeys, starts: starts,
             equivalent: equivalent, logicalCpus: process.activeProcessorCount, physicalMemoryBytes: process.physicalMemory,
             processPeakRssBytes: Self.peakResidentBytes(), os: process.operatingSystemVersionString)
         let encoder = JSONEncoder()
@@ -178,6 +183,13 @@ struct RootSearchBenchmarkTests {
                     let baselineEdges = try edges(full, using: concretePlan)
                     let fullKeys = try Set(full.states.map(plan.key))
                     let reducedKeys = try Set(reduced.states.map(plan.key))
+                    let linkedPositions = Spec.members.indices.filter { Spec.members[$0].isLinked }
+                    let serviceStates = linkedPositions.reduce(0) { count, position in
+                        count + Set(full.states.map { $0.members[position] }).count
+                    }
+                    let serviceKeys = linkedPositions.reduce(0) { count, position in
+                        count + Set(fullKeys.map { $0.members[position] }).count
+                    }
                     let fullStarts = try Set(full.initialStates.map(plan.key))
                     let reducedStarts = try Set(reduced.initialStates.map(plan.key))
                     let fullEdges = try edges(full, using: plan)
@@ -214,7 +226,8 @@ struct RootSearchBenchmarkTests {
                     try emit(scenario, phase: cold ? "cold" : "warm", workers: workers, repetition: repetition, scale: scale,
                              plan: plan, preparationMs: preparationMs, rootMs: rootMs, concreteRootMs: concreteRootMs,
                              validationMs: validationMs, rootStates: reduced.states.count, rootEdges: reducedEdges.count,
-                             referenceStates: referenceStates.count, referenceEdges: referenceEdges.count, equivalent: equivalent)
+                             referenceStates: referenceStates.count, referenceEdges: referenceEdges.count,
+                             rootServiceStates: serviceStates, rootServiceKeys: serviceKeys, starts: initial.count, equivalent: equivalent)
                 }
             }
         }
@@ -226,10 +239,12 @@ struct RootSearchBenchmarkTests {
         let repetitions = Int(Self.environment["SWIFTTLA_ROOT_BENCH_REPETITIONS"] ?? "1") ?? 1
         let skuCount = Int(Self.environment["SWIFTTLA_ROOT_BENCH_SKUS"] ?? "8") ?? 8
         let depth = Int(Self.environment["SWIFTTLA_ROOT_BENCH_DEPTH"] ?? "9") ?? 9
+        let seedCount = Int(Self.environment["SWIFTTLA_ROOT_BENCH_SEED_SKUS"] ?? String(min(4, skuCount - 3))) ?? 4
         let rootLimit = Int(Self.environment["SWIFTTLA_ROOT_BENCH_ROOT_LIMIT"] ?? "250000") ?? 250_000
         let scenarios = Set((Self.environment["SWIFTTLA_ROOT_BENCH_SCENARIOS"] ??
             "fulfillment_shared,protocol_queue,inventory_triple,inventory_shared").split(separator: ",").map(String.init))
         try #require(repetitions > 0 && (4...12).contains(skuCount) && (6...13).contains(depth))
+        try #require(seedCount >= 0 && seedCount <= skuCount - 3)
         try #require((1...1_000_000).contains(rootLimit))
         try #require(!Self.workerCounts.isEmpty && Self.workerCounts.allSatisfy { [1, 2, 4, 8].contains($0) })
 
@@ -238,7 +253,7 @@ struct RootSearchBenchmarkTests {
             let subsetCount = 1 << skuCount
             let expected = ExpectedLocal(states: 1 + 4 * (subsetCount - 1), classes: subsetCount)
             try run("fulfillment_shared", name: "BenchmarkFulfillmentRoot", scale: skuCount,
-                    initial: Machine.initialMachines(configuration: .init(skuCount: skuCount)),
+                    initial: Machine.initialMachines(configuration: .init(skuCount: skuCount, priorCandidates: Set(3..<(3 + seedCount)))),
                     selected: Set(Machine.Property.allCases), expected: expected, repetitions: repetitions, rootLimit: rootLimit)
         }
         if scenarios.contains("protocol_queue") {
