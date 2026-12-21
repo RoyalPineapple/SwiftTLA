@@ -187,22 +187,28 @@ struct MeterService {
 struct MeterClient {
     @Linked var meter: MeterService
     private(set) var first = 0
+    private(set) var firstReceived = false
     private(set) var second = 0
+    private(set) var secondReceived = false
     private(set) var finished = false
 
     @Process private mutating func measureTwice() async throws {
         let sample = 2
         let answer = try await meter.measure(sample: sample)
         first = answer
+        firstReceived = true
         if answer == 6 {
             second = try await meter.measure(sample: sample + 1)
         } else {
             second = try await meter.measure(sample: sample + 2)
         }
+        secondReceived = true
         finished = true
     }
 
-    @Invariant var atomicCompletion: Bool { second == 0 || finished }
+    @Invariant var atomicCompletion: Bool {
+        secondReceived == finished && (!finished || firstReceived) && (finished || second == 0)
+    }
 }
 
 @TLAModel
@@ -228,8 +234,10 @@ struct MeterOwner {
     }
 
     @Invariant var orderedReplies: Bool { !client.finished || events == 2 }
-    @Invariant var firstReplyCorrect: Bool { client.first == 0 || client.first == 2 * factor }
+    @Invariant var firstReplyCorrect: Bool { !client.firstReceived || client.first == 2 * factor }
     @Reachable var completed: Bool {
-        client.finished && client.first == 6 && client.second == 9 && events == 2 && sum == 15
+        client.finished && client.firstReceived && client.secondReceived && events == 2 &&
+            client.first == 2 * factor && client.second == (2 * factor == 6 ? 3 : 4) * factor &&
+            sum == client.first + client.second
     }
 }
