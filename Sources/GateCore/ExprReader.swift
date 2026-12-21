@@ -117,6 +117,11 @@ struct ExprReader {
             guard let op = Subset.prefix[prefix.operator.text] else {
                 throw refuse(prefix.operator, "The operator `\(prefix.operator.text)` is not in the subset.")
             }
+            // Swift accepts Int.min as one negative literal. Its magnitude alone does not fit in Int.
+            if op == .intNegate, let digits = prefix.expression.as(IntegerLiteralExprSyntax.self),
+               UInt(digits.literal.text.filter { $0 != "_" }) == Int.min.magnitude {
+                return .int(Int.min, at: at)
+            }
             return try apply(op, [try read(prefix.expression, &scope)], node, at)
         }
         if let unwrap = node.as(ForceUnwrapExprSyntax.self) {
