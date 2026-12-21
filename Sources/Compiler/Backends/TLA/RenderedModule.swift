@@ -19,8 +19,6 @@ package struct RenderedModule: Sendable, Equatable {
     package var renderedModuleSource: String { source.text }
     package let constantValues: [ConstantDecl]
     package let evaluationFailureDeclarations: [String]
-    package let initialEvaluationFailure: String?
-    package let initialEvaluationFailureRecord: String?
     package let configuration: TLCConfiguration
     package let renderedActions: [RenderedAction]
     package let symbolicActions: [ActionID]
@@ -50,8 +48,6 @@ struct DirectModuleOutput {
     let source: TLAModuleSource
     let evaluationFailureDeclarations: [String]
     let evaluationInvariant: String?
-    let initialFailureAggregate: String?
-    let initialFailureRecord: String?
     let actionFailures: [String: String]
     let orderedActionFailures: [String: [RenderedActionFailureSite]]
 }

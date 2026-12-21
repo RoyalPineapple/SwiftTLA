@@ -3,6 +3,8 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftTLA
+import SwiftTLAExport
+import SwiftTLAGateCore
 import SwiftTLAModelExpansion
 import Testing
 import UpstreamParity
@@ -116,23 +118,30 @@ struct AssignmentFamilyTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredInitialization() throws {
         let model = try Self.initialization.get()
-        let key = try #require(TLAStateProjection.Token(validating: "overflow"))
-        let success = try model.render(configuration: TLAStateProjection(validating: [.init(token: key, value: .int(0))]))
+        func comparison(_ overflow: Int) throws -> TLAModuleBundle {
+            let result = Gate.check(source: AssignmentFamilyFixtures.initialization, file: "Initialization.swift",
+                values: ["overflow": String(overflow)])
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let checked = try #require(result.models.first)
+            return try checked.exportedForComparison().comparisonBundle(
+                checking: [], checkDeadlock: false, identity: model.program.identity)
+        }
+        let success = try comparison(0)
         guard case .initialized(let state) = Expected.initialSuccess.outcome,
               case .overflow(let initializer, let field, let operands) = Expected.initialOverflow.outcome else {
             Issue.record("Missing authored initializer outcomes")
             return
         }
 
-        let good = try probe(success.tlaBundle, id: "assignment-family-initial-success", body: #"""
+        let good = try probe(success, id: "assignment-family-initial-success", body: #"""
             CheckNext == FALSE /\ UNCHANGED <<x, y, z>>
-            ExpectedAssignment == \#(predicate(state, encoded: success.tlaBundle.usesConfiguredInt64))
+            ExpectedAssignment == \#(predicate(state, encoded: success.usesConfiguredInt64))
             CountMatches == TLCGet("stats").distinct = 1
             """#, checking: ["INIT Init", "NEXT CheckNext", "INVARIANT ExpectedAssignment", "POSTCONDITION CountMatches"])
         try #require(good.outcome == .completed, "\(good.output)")
         print("Semantic probe · assignment-family-initial-success · TLC=one initialized state")
 
-        let bundle = try model.render(configuration: TLAStateProjection(validating: [.init(token: key, value: .int(1))])).tlaBundle
+        let bundle = try comparison(1)
         try #require(bundle.usesConfiguredInt64)
         try expectNoInitializedStates(bundle, id: "assignment-family-configured-no-start")
 

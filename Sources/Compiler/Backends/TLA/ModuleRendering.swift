@@ -695,8 +695,6 @@ extension CompiledModuleMetadata {
             moduleName: name,
             source: directOutput.source, constantValues: constants,
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
-            initialEvaluationFailure: directOutput.initialFailureAggregate,
-            initialEvaluationFailureRecord: directOutput.initialFailureRecord,
             configuration: renderedConfiguration,
             renderedActions: directModuleActions.filter { !$0.sourceName.isEmpty }.flatMap(\.calls),
             symbolicActions: behavior.actions.filter { $0.bindings.contains { $0.literalMembers == nil } }.map(\.id),
@@ -956,8 +954,7 @@ extension CompiledModuleMetadata {
         }
         guard !isLibraryModule else {
             return DirectModuleOutput(source: try completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
-                evaluationInvariant: evaluationInvariant, initialFailureAggregate: nil, initialFailureRecord: nil,
-                actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
+                evaluationInvariant: evaluationInvariant, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
         }
 
         let initializations = Dictionary(
@@ -1039,258 +1036,6 @@ extension CompiledModuleMetadata {
         lines.append(try RenderedSpecificationDefinition.initialization(predicates: initialPredicates))
         lines.append(.blank)
 
-        // shortcut: prefixes without a definedness rule still need outcome lowering.
-        func isTotalInitialExpression(_ expression: IRExpr) -> Bool {
-            switch expression.operation {
-            case .value, .stateVariable, .controlLocation:
-                return true
-            case .boundValue(let binder):
-                // Model parameters are bound before Init. Local binders depend on their enclosing expression.
-                return expression.children.isEmpty && layout.parameters.contains { $0.binder == binder }
-            case .integerSet, .stringSet, .typeParameterValues:
-                return expression.children.isEmpty
-            case .convert, .setLiteral, .integerRange, .equal, .ifThenElse:
-                return expression.children.allSatisfy(isTotalInitialExpression)
-            default:
-                return false
-            }
-        }
-        for (index, variable) in layout.variables.enumerated() {
-            guard case .memberOf(let set) = initializations[variable.id],
-                  case .randomSubset = set.computation.operation,
-                  set.computation.children.count == 2,
-                  isTotalInitialExpression(set.computation.children[0]),
-                  layout.variables.prefix(index).allSatisfy({ prior in
-                      guard let initialization = initializations[prior.id] else { return false }
-                      switch initialization {
-                      case .value(let expression), .memberOf(let expression):
-                          return isTotalInitialExpression(expression)
-                      }
-                  }) else { continue }
-            var name = "__SwiftTLAInitialRandomSubsetCountFailure\(index)"
-            while occupied.contains(name) { name += "_" }
-            occupied.insert(name)
-            var failedCount = "__SwiftTLAInitialFailedCount\(index)"
-            while occupied.contains(failedCount) { failedCount += "_" }
-            occupied.insert(failedCount)
-            var prefixNames: [VariableID: String] = [:]
-            for prior in layout.variables.prefix(index) {
-                var binder = "__SwiftTLAInitialValue\(prior.id.ordinal)"
-                while occupied.contains(binder) { binder += "_" }
-                occupied.insert(binder)
-                prefixNames[prior.id] = binder
-            }
-            let count = try renderer.stateSource(set.computation.children[0], stateNames: prefixNames)
-            var relation: TLASpelling = "(\(failedCount) < 0 /\\ \(failedCount) = \(count))"
-            for prior in layout.variables.prefix(index).reversed() {
-                let binder = prefixNames[prior.id]!
-                if intStateVariables.contains(prior.id) {
-                    relation = "(IF \(intStatePredicate(binder)) THEN \(relation) ELSE FALSE)"
-                }
-                switch initializations[prior.id]! {
-                case .value(let expression):
-                    relation = "(LET \(binder) == \(try renderer.stateSource(expression, stateNames: prefixNames)) IN \(relation))"
-                case .memberOf(let expression):
-                    relation = "(\\E \(binder) \\in \(try renderer.stateSource(expression, stateNames: prefixNames)): \(relation))"
-                }
-            }
-            lines.append(try .assembled("\(name)(\(failedCount)) == \(relation)"))
-        }
-        var initialFailurePredicates: [TLASpelling] = []
-        var initialFailureRecordExpressions: [TLASpelling] = []
-        var initialFailureEventExpressions: [TLASpelling] = []
-        let requiredInitialFailures = InitialIntFailureObservation.required(
-            behavior, layout: layout)
-        var initialFailureRecordEligible = true
-        func appendInitialEvaluationFailures(
-            _ expression: IRExpr,
-            after prefix: ArraySlice<(variable: VariableID, initialization: CompiledVariableInitialization)>,
-            namePrefix: String,
-            site: (variable: VariableID, initialization: CompiledVariableInitialization)?
-        ) throws {
-            let siteOrdinal = site?.variable.ordinal
-            let indexSuffix = siteOrdinal.map(String.init) ?? ""
-            for prior in prefix {
-                let expression: IRExpr = switch prior.initialization {
-                case .value(let expression), .memberOf(let expression): expression
-                }
-                let defined = try renderer.evaluationDefined(expression)
-                guard isTotalInitialExpression(expression) || defined != nil else { return }
-            }
-            let occupiedBeforePrefix = occupied
-            var prefixNames: [VariableID: String] = [:]
-            for prior in prefix {
-                var binder = "__SwiftTLAInitialValue\(prior.variable.ordinal)"
-                while occupied.contains(binder) { binder += "_" }
-                occupied.insert(binder)
-                prefixNames[prior.variable] = binder
-            }
-            var occurrences: [String: Int] = [:]
-            let arguments = prefix.compactMap { prefixNames[$0.variable] }.joined(separator: ", ")
-            let parameters = arguments.isEmpty ? "" : "(\(arguments))"
-            var reachedPrefixes: [(call: String, declaration: TLASpelling)] = []
-            let failures = try renderer.expressionEvaluationFailures(expression, stateNames: prefixNames) { condition in
-                var name = "__SwiftTLA\(namePrefix)Reached\(indexSuffix)_\(reachedPrefixes.count)"
-                while occupied.contains(name) { name += "_" }
-                occupied.insert(name)
-                let call = name + parameters
-                let definition: TLASpelling = "\(call) == \(condition)"
-                reachedPrefixes.append((call, definition))
-                return TLASpelling(text: call)
-            }
-            lines += try reachedPrefixes.map { try .assembled($0.declaration) }
-            if failures.isEmpty {
-                switch site?.initialization {
-                case .none, .some(.memberOf(_)): occupied = occupiedBeforePrefix
-                case .some(.value(_)): break
-                }
-            }
-            for failure in failures {
-                let payload = failure.payload
-                let stem = payload.declarationStem
-                let occurrence = occurrences[stem, default: 0]
-                occurrences[stem] = occurrence + 1
-                let suffix = indexSuffix + (occurrence == 0 ? "" : "_\(occurrence)")
-                var name = "__SwiftTLA\(namePrefix)\(stem)Failure\(suffix)"
-                while occupied.contains(name) { name += "_" }
-                occupied.insert(name)
-                let evidence = payload.operands.map { value -> (name: String, value: TLASpelling) in
-                    var name = "__SwiftTLA\(namePrefix)FailedOperands\(suffix)"
-                    while occupied.contains(name) { name += "_" }
-                    occupied.insert(name)
-                    return (name, value)
-                }
-                var relation = failure.predicate
-                var selection = failure.predicate
-                var record: TLASpelling?
-                var events: TLASpelling?
-                if case .overflow(.addition, let operands, _) = payload, let siteOrdinal {
-                    let before = layout.variables.filter { prefixNames[$0.id] != nil }
-                        .sorted { FormalStringIdentity.less($0.formalName, $1.formalName) }
-                        .map { variable in
-                            "[name |-> \(TLAValue.string(variable.formalName)), value |-> \(prefixNames[variable.id]!)]"
-                        }.joined(separator: ", ")
-                    let event: TLASpelling = "[site |-> \(siteOrdinal), kind |-> \"integerOverflow.addition\", "
-                        + "operands |-> \(operands), before |-> <<\(before)>>]"
-                    record = "(IF \(failure.predicate) THEN \(event) ELSE FALSE)"
-                    if requiredInitialFailures.events {
-                        events = "(IF \(failure.predicate) THEN {\(event)} ELSE {})"
-                    }
-                } else {
-                    initialFailureRecordEligible = false
-                }
-                if let evidence {
-                    relation = "(IF \(failure.predicate) THEN \(evidence.name) = \(evidence.value) ELSE FALSE)"
-                }
-                for prior in prefix.reversed() {
-                    let binder = prefixNames[prior.variable]!
-                    if intStateVariables.contains(prior.variable) {
-                        let predicate = intStatePredicate(binder)
-                        relation = "(IF \(predicate) THEN \(relation) ELSE FALSE)"
-                        selection = "(IF \(predicate) THEN \(selection) ELSE FALSE)"
-                        record = record.map { (body: TLASpelling) -> TLASpelling in "(IF \(predicate) THEN \(body) ELSE FALSE)" }
-                        events = events.map { (body: TLASpelling) -> TLASpelling in "(IF \(predicate) THEN \(body) ELSE {})" }
-                    }
-                    switch prior.initialization {
-                    case .value(let expression):
-                        let value = try renderer.stateSource(expression, stateNames: prefixNames)
-                        let bound: TLASpelling = "(LET \(binder) == \(value) IN \(relation))"
-                        let selected: TLASpelling = "(LET \(binder) == \(value) IN \(selection))"
-                        record = record.map { (body: TLASpelling) -> TLASpelling in "(LET \(binder) == \(value) IN \(body))" }
-                        events = events.map { (body: TLASpelling) -> TLASpelling in "(LET \(binder) == \(value) IN \(body))" }
-                        let defined = try renderer.evaluationDefined(expression, stateNames: prefixNames)
-                        relation = defined
-                            .map { (defined: TLASpelling) -> TLASpelling in "(IF \(defined) THEN \(bound) ELSE FALSE)" } ?? bound
-                        selection = defined
-                            .map { (defined: TLASpelling) -> TLASpelling in "(IF \(defined) THEN \(selected) ELSE FALSE)" } ?? selected
-                        if let defined {
-                            record = record.map { (body: TLASpelling) -> TLASpelling in "(IF \(defined) THEN \(body) ELSE FALSE)" }
-                            events = events.map { (body: TLASpelling) -> TLASpelling in "(IF \(defined) THEN \(body) ELSE {})" }
-                        }
-                    case .memberOf(let expression):
-                        initialFailureRecordEligible = false
-                        record = nil
-                        let domain = try renderer.stateSource(expression, stateNames: prefixNames)
-                        let bound: TLASpelling = "(\\E \(binder) \\in \(domain): \(relation))"
-                        let selected: TLASpelling = "(\\E \(binder) \\in \(domain): \(selection))"
-                        let defined = try renderer.evaluationDefined(expression, stateNames: prefixNames)
-                        relation = defined
-                            .map { (defined: TLASpelling) -> TLASpelling in "(IF \(defined) THEN \(bound) ELSE FALSE)" } ?? bound
-                        selection = defined
-                            .map { (defined: TLASpelling) -> TLASpelling in "(IF \(defined) THEN \(selected) ELSE FALSE)" } ?? selected
-                        events = events.map { (body: TLASpelling) -> TLASpelling in "UNION {\(body) : \(binder) \\in \(domain)}" }
-                        if let defined {
-                            events = events.map { (body: TLASpelling) -> TLASpelling in "(IF \(defined) THEN \(body) ELSE {})" }
-                        }
-                    }
-                }
-                initialFailurePredicates.append(selection)
-                if let record { initialFailureRecordExpressions.append(record) }
-                if let events { initialFailureEventExpressions.append(events) }
-                let parameters = evidence.map { "(\($0.name))" } ?? ""
-                lines.append(try .assembled("\(name)\(parameters) == \(relation)"))
-                if case .overflow(let operation, _, _) = payload {
-                    var operationName = "__SwiftTLA\(namePrefix)OverflowOperation\(suffix)"
-                    while occupied.contains(operationName) { operationName += "_" }
-                    occupied.insert(operationName)
-                    lines.append(try .definition(operationName, body: .literal(.string(operation.rawValue))))
-                }
-            }
-        }
-        for (index, initialization) in behavior.initializations.enumerated() {
-            let expression: IRExpr = switch initialization.initialization {
-            case .value(let value): value
-            case .memberOf(let domain): domain
-            }
-            try appendInitialEvaluationFailures(expression,
-                after: behavior.initializations.prefix(index), namePrefix: "Initial",
-                site: initialization)
-        }
-        let initialFailureAggregate: String?
-        if initialFailurePredicates.isEmpty {
-            initialFailureAggregate = nil
-        } else {
-            var name = "__SwiftTLAAnyInitialEvaluationFailure"
-            while occupied.contains(name) { name += "_" }
-            occupied.insert(name)
-            let predicates = initialFailurePredicates.map { (predicate: TLASpelling) -> TLASpelling in "(\(predicate))" }
-            lines.append(try .assembled("\(name) == " + predicates.spelling(separator: " \\/ ")))
-            initialFailureAggregate = name
-        }
-        let initialFailureRecord: String?
-        let requiresInitialFailureRecord = initialFailureRecordEligible
-            && !initialFailureRecordExpressions.isEmpty
-            && initialFailureRecordExpressions.count == initialFailurePredicates.count
-            && behavior.initializations.allSatisfy({ if case .value = $0.initialization { true } else { false } })
-        if requiresInitialFailureRecord {
-            var name = "__SwiftTLASelectedInitialFailureRecord"
-            while occupied.contains(name) { name += "_" }
-            occupied.insert(name)
-            var selected: TLASpelling = "FALSE"
-            for (predicate, record) in zip(initialFailurePredicates, initialFailureRecordExpressions).reversed() {
-                selected = "(IF \(predicate) THEN \(record) ELSE \(selected))"
-            }
-            lines.append(try .assembled("\(name) == \(selected)"))
-            initialFailureRecord = name
-        } else {
-            initialFailureRecord = nil
-        }
-        if requiredInitialFailures.events {
-            guard !initialFailureEventExpressions.isEmpty,
-                  initialFailureEventExpressions.count == initialFailurePredicates.count else {
-                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-                    path: "tla.initialEvaluationFailureEvents",
-                    expected: "one event set for every checked initial failure site",
-                    actual: "an initial failure event set is missing",
-                    nextSafeAction: "Regenerate the TLA+ initial failure event sets.")
-            }
-            var name = "__SwiftTLAInitialFailureEvents"
-            while occupied.contains(name) { name += "_" }
-            occupied.insert(name)
-            lines.append(try .assembled("\(name) == UNION {\(initialFailureEventExpressions.spelling(separator: ", "))}"))
-        }
-        if lines.last != .blank { lines.append(.blank) }
-
         let invocations = try renderedActions
             .filter { $0.sourceName.isEmpty == false }
             .flatMap { try $0.symbolicInvocation.map { [$0] } ?? $0.calls.map { try .reference($0.renderedName) } }
@@ -1318,8 +1063,7 @@ extension CompiledModuleMetadata {
         lines.append(contentsOf: renderedTemporalProperties)
         if !renderedTemporalProperties.isEmpty { lines.append(.blank) }
         return DirectModuleOutput(source: try completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
-            evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
-            initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
+            evaluationInvariant: evaluationInvariant, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
     }
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],

@@ -62,7 +62,7 @@ struct CheckedGraphSpecification: GraphSpecification {
     let publicActionChecks: [RenderedPublicActionCheck]
 
     func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle? {
-        guard !capturingRecord, let probe = module.initialProbe else { return nil }
+        guard let probe = module.initialProbe(capturingRecord: capturingRecord) else { return nil }
         return try tlaBundle.withProbe(.init(name: probe.name, tla: probe.tla, cfg: probe.configuration))
     }
 

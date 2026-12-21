@@ -3,6 +3,7 @@ import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
+import SwiftTLAGateCore
 @testable import UpstreamParity
 import Foundation
 
@@ -267,13 +268,19 @@ struct MachineValidationTests {
         #expect(profile["edgeEvents"] as? Int == summary.edges)
     }
 
+    private func siblingSpecification(_ scenario: CheckRequest<InitialFailureWithSiblingModel.Machine>) throws -> CheckedGraphSpecification {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ScenarioValidationFixtures.swift")
+        let result = try Gate.check(source: String(contentsOf: url, encoding: .utf8), file: url.path)
+        return try CheckedGraphSpecification(result: result, identity: .init(value: scenario.compilationIdentity), scenario: scenario)
+    }
+
     @Test("native validation retains a valid initial state alongside its evaluation failure")
     func retainsInitialFailureAndValidSibling() throws {
         let scenario = try #require(InitialFailureWithSiblingModel.scenarios().first)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let report = try NativeValidationRunner.run(
-            scenario: scenario, caseID: "initial-sibling", rendered: compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario), maximumStates: 2, to: directory)
+            scenario: scenario, caseID: "initial-sibling", rendered: siblingSpecification(scenario), maximumStates: 2, to: directory)
         #expect(report.graphComplete)
         #expect(report.initialStates == 1)
         #expect(report.initialEvaluationFailure == .violated)
@@ -289,7 +296,7 @@ struct MachineValidationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         let native = root.appendingPathComponent("native")
-        let rendered = try compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario)
+        let rendered = try siblingSpecification(scenario)
         _ = try NativeValidationRunner.run(
             scenario: scenario, caseID: caseID, rendered: rendered, maximumStates: 2, to: native)
         let oracle = root.appendingPathComponent("oracle")
@@ -463,4 +470,21 @@ private struct RenderlessScenario<Base: ModelValidationScenario>: ModelValidatio
     var deadlockExpectation: ValidationExpectation? { base.deadlockExpectation }
     var formalPropertyNames: [Property: String] { base.formalPropertyNames }
     func initialMachines() throws -> [Machine] { try base.initialMachines() }
+}
+
+struct IncompleteCounterScenario: ModelValidationScenario {
+    typealias Machine = ConfiguredCounter.Machine
+    typealias Property = ConfiguredCounter.Machine.Property
+    let original: CheckRequest<ConfiguredCounter.Machine>
+    static var modelDeclarationName: String { CheckRequest<ConfiguredCounter.Machine>.modelDeclarationName }
+    var compilationIdentity: String { original.compilationIdentity }
+    var name: String { original.name }
+    var displayName: String { original.displayName }
+    var checking: ModelChecks<Property> { original.checking }
+    var behavior: ModelBehavior { original.behavior }
+    var expectations: [Property: ValidationExpectation] { [:] }
+    var deadlockExpectation: ValidationExpectation? { original.deadlockExpectation }
+    func initialMachines() throws -> [Machine] { try original.initialMachines() }
+    func externalRunParameters() throws -> TLAStateProjection? { try original.externalRunParameters() }
+    var formalPropertyNames: [Property: String] { original.formalPropertyNames }
 }

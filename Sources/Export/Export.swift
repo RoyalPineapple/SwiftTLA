@@ -91,7 +91,17 @@ extension Model {
         if forComparison, let failure = try translate.initialFailure(initialOrder) {
             let name = names.fresh("__SwiftTLAAnyInitialEvaluationFailure")
             checks.initialFailure = name
-            declarations.append(.define(name, as: failure))
+            declarations.append(.define(name, as: failure.predicate))
+            if let events = failure.events {
+                declarations.append(.define(names.fresh("__SwiftTLAInitialFailureEvents"), as: events))
+            }
+            if let record = failure.record {
+                let report = names.fresh("__SwiftTLASelectedInitialFailureRecord")
+                checks.initialFailureRecord = report
+                declarations.append(.define(report, as: record))
+                let events = TLA.ifThenElse(.name(name), .set([.name(report)]), .set([]))
+                declarations.append(.define(names.fresh("__SwiftTLAInitialFailureEvents"), as: events))
+            }
         }
         var starts: [TLA] = []
         for (index, readsState) in initialOrder {
