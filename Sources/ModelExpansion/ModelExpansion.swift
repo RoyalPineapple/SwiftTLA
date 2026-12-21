@@ -234,7 +234,7 @@ extension ModelExpansion {
         // own part, when it has one, is compiled as a model of its own, from the struct without its members.
         if WiredSystemSyntax.recognizes(declaration) {
             do {
-                guard let system = try WiredSystemSyntax.read(declaration), let host = declaration.as(StructDeclSyntax.self)
+                guard let system = try WiredSystemSyntax.read(declaration, checked: checked), let host = declaration.as(StructDeclSyntax.self)
                 else { return [] }
                 let sites = Dictionary(uniqueKeysWithValues: system.handlers.compactMap { handler -> (String, String)? in
                     let method = handler.declaration
@@ -311,19 +311,16 @@ extension ModelExpansion {
     /// so their macros run before the machine is inserted.
     static func structModelDeclarations(_ declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
         // A model with members declares the types of its own part: the struct without its members.
-        let view: any DeclGroupSyntax
-        let ownPart = WiredSystemSyntax.recognizes(declaration)
+        guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
+        let view: StructDeclSyntax
+        let ownPart = WiredSystemSyntax.recognizes(model)
+        var checked = Gate.check(declaration: model)
         if ownPart {
-            guard let own = try WiredSystemSyntax.read(declaration)?.own else { return [] }
+            guard let own = try WiredSystemSyntax.read(model, checked: checked)?.own else { return [] }
             view = own.view
+            checked = try checked.forOwnPart(view) ?? Gate.check(declaration: view)
         } else {
-            view = declaration
-        }
-        let checked: Gate.DeclarationResult?
-        if ownPart, let model = declaration.as(StructDeclSyntax.self), let part = view.as(StructDeclSyntax.self) {
-            checked = try Gate.check(declaration: model).forOwnPart(part) ?? Gate.check(declaration: part)
-        } else {
-            checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+            view = model
         }
         let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, ownPart: ownPart, checked: checked)
         return try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart)

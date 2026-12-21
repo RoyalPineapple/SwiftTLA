@@ -181,24 +181,24 @@ package enum ModelSourceCompiler {
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
         let checked = checked ?? Gate.check(declaration: model)
-        let inPlaceSteps = inPlaceStepsFromSource ?? InPlaceStepSyntax.methods(of: model)
-        if let throwing = ThrowingActionSyntax(declaration) {
-            return try verifiedModel(throwing.declaration, linked: linked,
-                armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
-                invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
-                inPlaceSteps: inPlaceSteps, throwingMethods: throwing.throwingMethods, ownPart: ownPart, checked: checked, compile: compile)
-        }
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
-        if let wired = try WiredSystemSyntax.read(declaration), let system = declaration.as(StructDeclSyntax.self) {
+        if inPlaceStepsFromSource == nil, let wired = try WiredSystemSyntax.read(model, checked: checked) {
             if let own = wired.own {
                 _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
                     ownPart: true, checked: checked.forOwnPart(own.view),
                     compile: compile)
             }
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
-                + "through its generated `\(system.name.text).Machine`. For TLA+ export, use the module gate through "
-                + "`swifttla-export`.", source: system.name)
+                + "through its generated `\(model.name.text).Machine`. For TLA+ export, use the module gate through "
+                + "`swifttla-export`.", source: model.name)
+        }
+        let inPlaceSteps = inPlaceStepsFromSource ?? InPlaceStepSyntax.methods(of: model)
+        if let throwing = ThrowingActionSyntax(declaration) {
+            return try verifiedModel(throwing.declaration, linked: linked,
+                armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
+                invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
+                inPlaceSteps: inPlaceSteps, throwingMethods: throwing.throwingMethods, ownPart: ownPart, checked: checked, compile: compile)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation, checked: checked, throwingMethods: throwingMethods)
