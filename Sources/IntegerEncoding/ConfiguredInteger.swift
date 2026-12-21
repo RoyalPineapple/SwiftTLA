@@ -2,7 +2,7 @@ import SwiftTLAFormalStrings
 import TLAPlusSyntax
 import TLAPlusSyntaxBuilder
 
-/// The signed 64-bit encoding shared by both formal outputs and their graph decoders.
+/// The signed 64-bit encoding shared by TLAExport and the graph decoders.
 package struct ConfiguredInteger: Sendable {
     package static let tag = FormalStringEncoding.prefix + "INT64"
     package static let declaration = ConfiguredInt64Header.declaration

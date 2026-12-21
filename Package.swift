@@ -114,18 +114,13 @@ let package = Package(
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], path: "Sources/CompilerSupport", swiftSettings: settings),
-        // Every compiler phase, from parsing the Swift model to emitting Swift and TLA+ (Documentation/Compiler.md).
+        // Native generation uses the checked reader. SwiftTLAExport owns the formal output.
         .target(name: "SwiftTLACompiler", dependencies: [
             crypto,
-            .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
-            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
-            .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
-            .product(name: "TLAPlusBasicFormat", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
             "SwiftTLACheckedModel",
-            "SwiftTLAIntegerEncoding",
             "SwiftTLAGateCore",
             "SwiftTLAOutputGraph",
             "SwiftTLAStandardLibraries",
@@ -244,7 +239,7 @@ if hasPorts {
             "UpstreamPorts",
             "UpstreamParity", "ParityModels",
             "SwiftTLAModelExpansion", "PortTestScope",
-            "SwiftTLACompiler",
+            "SwiftTLACompiler", "SwiftTLAIntegerEncoding",
             crypto
         ], path: "Tests/ParityTests", swiftSettings: settings)
     ]
@@ -279,6 +274,8 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "UpstreamParity", "ParityModels",
             // The composed graph comparison reads fixtures through the gate and the export.
             "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
+            .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),

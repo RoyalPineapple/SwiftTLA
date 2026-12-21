@@ -13,7 +13,7 @@ private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) thr
     let declaration = try #require(source.statements.compactMap {
         $0.item.as(StructDeclSyntax.self)
     }.first { $0.name.text == name })
-    return SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
+    return SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
 }
 
 /// The names of the functions the machine of `emitter`'s model declares.

@@ -21,7 +21,7 @@ struct InitialBranchFailureTests {
         let syntax = Parser.parse(source: source)
         let declaration = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "CheckedAdditionPrefixInitialModel" })
-        let parsedModel = try ModelSourceCompiler.parseAndVerify(declaration)
+        let parsedModel = try ModelSourceCompiler.parseForExpansion(declaration).model
         for layout in [sourceCompilation.layout, parsedModel.program.layout] {
             let intNames = Set(layout.variables.filter {
                 $0.resolvedValueType.map { $0 == .int } ?? ($0.generatedSwiftType == "Int")

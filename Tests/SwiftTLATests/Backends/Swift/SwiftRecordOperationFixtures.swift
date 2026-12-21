@@ -7,7 +7,7 @@ import Testing
 func swiftRecordModel(target: String = "packet", replacement: String = "Packet(count: saved.count + 1, ready: true)") throws -> MacroCompilation {
     let source = Parser.parse(source: swiftRecordSource(target: target, replacement: replacement))
     let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-    return try ModelSourceCompiler.parseAndVerify(model)
+    return try ModelSourceCompiler.parseForExpansion(model).model
 }
 
 func swiftRecordSource(target: String = "packet", replacement: String = "Packet(count: saved.count + 1, ready: true)") -> String {

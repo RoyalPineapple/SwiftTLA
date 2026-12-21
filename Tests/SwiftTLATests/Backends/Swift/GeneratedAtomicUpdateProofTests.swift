@@ -50,7 +50,7 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
-        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
+        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
         let turn = try CheckedTurn(source: variant, declaration: modelName, identity: compilation.program.identity)
         let name = try turn.sites("choose") + " == "
         let histories = turn.bundle.tla.split(separator: "\n").filter { $0.hasPrefix(name) }
@@ -142,7 +142,7 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
-        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
+        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
         let turn = try CheckedTurn(source: authored, declaration: modelName, identity: compilation.program.identity)
         let name = try turn.sites("choose") + " == "
         let history = turn.bundle.tla.split(separator: "\n").filter { $0.hasPrefix(name) }
@@ -446,7 +446,7 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == name })
-        return try ModelSourceCompiler.parseAndVerify(declaration)
+        return try ModelSourceCompiler.parseForExpansion(declaration).model
     }
 
     private func member(named name: String, parameterCount: Int? = nil, in declarations: [DeclSyntax]) -> DeclSyntax? {

@@ -21,7 +21,7 @@ func fixtureDeclaration(of model: String, in file: String) throws -> any DeclGro
 /// The generated source of each named machine member of the model `model` declared in the fixture file `file`.
 func generatedMemberSources(of model: String, in file: String) throws -> [String: String] {
     let declaration = try fixtureDeclaration(of: model, in: file)
-    var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
+    var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
     var members: [String: String] = [:]
     for member in try emitter.machineMembers() {
         let name = member.as(FunctionDeclSyntax.self)?.name.text ?? member.as(StructDeclSyntax.self)?.name.text

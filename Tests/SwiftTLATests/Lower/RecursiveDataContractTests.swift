@@ -197,7 +197,7 @@ struct RecursiveDataContractTests {
             """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             Issue.record("a start from every tree compiled")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message.contains("Tree has no finite domain of all its values"), "\(diagnostic.message)")

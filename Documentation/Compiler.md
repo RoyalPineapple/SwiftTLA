@@ -34,6 +34,8 @@ Package targets use the `SwiftTLA` prefix. `SwiftTLAGateCore` is the model reade
 
 The native path still constructs `TLASpec` and lowers it to `IRProgram`. It uses the checked declaration data alongside Swift syntax for type information, physical storage, calls and the lowering of ordinary action and helper bodies. Process control comes from the checked plan. Fully resolved invariant dependencies determine which queries a value, snapshot or machine can answer. With an unresolved claim body, generation exposes the machine query. The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
 
+The macro and the source driver use the same normalized methods and lowering result. The driver keeps the parsed specification and lowered module for inspection. The native compiler has no direct TLA+ parser or syntax dependency.
+
 The export tool, scenario comparisons and compiler tests use `Sources/TLAExport`. Tests that mutate native IR examine its bindings or run the machine. Tests of the formal result parse a checked export or run it with pinned TLC. A test can also supply an independent TLA+ module to check TLC behavior directly.
 
 See [Compiler invariants](../Sources/Compiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
@@ -91,6 +93,10 @@ own position and storage for the values it needs after suspension. When a
 procedure reuses a formal label from its caller, each position retains the
 checked turn's owner. A claim that compares `position` to a step resolves that
 exact location, including the procedure or process to which it belongs.
+A suspended procedure keeps both its Swift name and its formal name from
+`@TLAName`. Its frame records where the caller resumes, even when every
+turn in the procedure is implicit. The [linked procedure test](../Tests/SwiftTLATests/Frontend/FramedLinkedProcedureTests.swift)
+checks that delivery leaves the caller waiting for the procedure to finish.
 
 Swift generation calls the authored step or emits one synchronous method for
 an inferred region. A candidate executes that method once. The live machine
