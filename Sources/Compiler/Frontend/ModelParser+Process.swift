@@ -371,21 +371,23 @@ extension ParserSession {
         algorithmSourceDiagnostic = nil
         let kind = action.resultKind
         func result(_ syntax: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
-            func pass(_ value: StateExpr, to destination: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
-                // A failed read belongs to the producing turn, even if the consumer never runs.
-                [.letBinding(variable: .local(structuralBinderName(.expression, of: syntax)), value: value, destination)]
+            let payload: ExprSyntax
+            if kind.mayPend {
+                guard let progress = Gate.ProgressReturn(syntax) else { return nil }
+                switch progress {
+                case .pending: return paths.pending
+                case .completed(let value):
+                    if kind == .progressUnit { return value == nil ? paths.completed : nil }
+                    guard let value else { return nil }
+                    payload = value
+                }
+            } else {
+                payload = syntax
+            }
+            if let onNil = paths.onNil {
+                return immediateBooleanReturn(payload, scope: local, paths: paths, onNil: onNil)
             }
             if let save {
-                let payload: ExprSyntax
-                if kind.mayPend {
-                    if syntax.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "pending" { return paths.pending }
-                    guard let call = syntax.as(FunctionCallExprSyntax.self),
-                          call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "completed",
-                          let argument = call.arguments.first else { return nil }
-                    payload = argument.expression
-                } else {
-                    payload = syntax
-                }
                 if payload.is(NilLiteralExprSyntax.self) || payload.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "none" {
                     return save(nil)
                 }
@@ -400,40 +402,16 @@ extension ParserSession {
                 guard let value = decodeTypedFacadeValue(expression, scope: local) else { return nil }
                 return save(value)
             }
-            switch kind {
-            case .unit:
-                return nil
-            case .boolean:
-                guard let condition = decodeTypedFacadeValue(syntax, scope: local) else { return nil }
-                if let forwarded {
-                    guard condition == forwarded.expression else { return nil }
-                    return pass(condition, to: paths.completed)
-                }
-                return [.ifElse(condition, paths.onTrue, paths.onFalse)]
-            case .progressUnit, .progressBoolean, .progressValue:
-                if let pending = syntax.as(MemberAccessExprSyntax.self), pending.base == nil, pending.declName.argumentNames == nil,
-                   pending.declName.baseName.text == "pending" { return paths.pending }
-                guard let call = syntax.as(FunctionCallExprSyntax.self),
-                      let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-                      member.base == nil, member.declName.argumentNames == nil, member.declName.baseName.text == "completed",
-                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
-                if kind == .progressUnit { return call.arguments.isEmpty ? paths.completed : nil }
-                if let onNil = paths.onNil, let argument = call.arguments.first {
-                    return immediateBooleanReturn(argument.expression, scope: local, paths: paths, onNil: onNil)
-                }
-                guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-                      let value = decodeTypedFacadeValue(argument.expression, scope: local) else { return nil }
-                if kind == .progressBoolean { return [.ifElse(value, paths.onTrue, paths.onFalse)] }
-                guard let forwarded, value == forwarded.expression else { return nil }
-                return pass(forwarded.expression, to: paths.completed)
-            case .optional, .value:
-                if let onNil = paths.onNil {
-                    return immediateBooleanReturn(syntax, scope: local, paths: paths, onNil: onNil)
-                }
-                if kind == .optional && syntax.is(NilLiteralExprSyntax.self) { return paths.onFalse }
-                guard let forwarded, decodeTypedFacadeValue(syntax, scope: local) == forwarded.expression else { return nil }
-                return pass(forwarded.expression, to: kind == .optional ? paths.onTrue : paths.completed)
+            if kind == .optional && payload.is(NilLiteralExprSyntax.self) { return paths.onFalse }
+            guard let value = decodeTypedFacadeValue(payload, scope: local) else { return nil }
+            if let forwarded {
+                guard value == forwarded.expression else { return nil }
+                // A failed read belongs to the producing turn, even if the consumer never runs.
+                return [.letBinding(variable: .local(structuralBinderName(.expression, of: syntax)), value: value,
+                    kind == .optional ? paths.onTrue : paths.completed)]
             }
+            guard kind == .boolean || kind == .progressBoolean else { return nil }
+            return [.ifElse(value, paths.onTrue, paths.onFalse)]
         }
 
         // A step of a model with effects assigns its whole list of requests once, also when it makes none.

@@ -31,6 +31,23 @@ import Testing
         #expect(graph.transitions.count == 1)
     }
 
+    @Test func aProcedureAtEntryWaitsForItsPeerAndThenReturns() throws {
+        var machine = try CheckedHandshake.Machine.makeMachine()
+        try machine.step(.wave(process: 0))
+        let waiting = machine.snapshot
+        try machine.step(.waitForOther(process: 0))
+        #expect(machine.snapshot == waiting)
+        #expect(try !machine.isEnabled(.finish(process: 0)))
+        try machine.step(.wave(process: 1))
+        try machine.step(.waitForOther(process: 0))
+        #expect(try machine.isEnabled(.finish(process: 0)))
+        try machine.step(.finish(process: 0))
+        #expect(machine.state.done == [0])
+        let graph = try ReachabilityGraph(initialMachines: CheckedHandshake.Machine.initialMachines(), maximumStates: 20)
+        #expect(graph.safetyViolations.isEmpty)
+        #expect(graph.transitions.keys.contains { $0.state.done == [0, 1] })
+    }
+
     @Test func eachMemberBindsOnlyItsOwnOptionalResults() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedSelection.Machine.initialMachines(), maximumStates: 100)
         #expect(graph.transitions.count == 80)

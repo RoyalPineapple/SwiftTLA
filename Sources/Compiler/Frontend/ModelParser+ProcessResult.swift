@@ -61,13 +61,11 @@ extension ParserSession {
         throws(SourceParseDiagnostic) -> ExprSyntax? {
         if kind == .optional, expression.is(NilLiteralExprSyntax.self) { return nil }
         guard kind == .progressValue else { return expression }
-        if let result = expression.as(MemberAccessExprSyntax.self),
-           result.base == nil, result.declName.baseName.text == "pending" { return nil }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let result = call.calledExpression.as(MemberAccessExprSyntax.self),
-           result.base == nil, result.declName.baseName.text == "completed",
-           call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-           call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty { return argument.expression }
+        switch Gate.ProgressReturn(expression) {
+        case .pending: return nil
+        case .completed(.some(let payload)): return payload
+        default: break
+        }
         throw SourceParseDiagnostic(message: "Return `.pending` or `.completed(value)` from this progress step.", source: expression)
     }
 

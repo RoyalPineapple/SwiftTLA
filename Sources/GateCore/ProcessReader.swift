@@ -538,16 +538,16 @@ struct ProcessReader {
         case .progress(let type):
             let form = type == nil ? "Return `.pending` or `.completed()`." : "Return `.pending` or `.completed(value)`."
             guard let value else { throw expressions.refuse(node, form) }
-            if let access = value.as(MemberAccessExprSyntax.self), access.base == nil, access.declName.baseName.text == "pending" {
-                return .stay
+            guard let result = Gate.ProgressReturn(value) else { throw expressions.refuse(value, form) }
+            switch result {
+            case .pending: return .stay
+            case .completed(let payload):
+                guard let type, let payload else {
+                    guard type == nil, payload == nil else { throw expressions.refuse(value, form) }
+                    return .advance(nil)
+                }
+                return .advance(try given(payload, type))
             }
-            guard let call = value.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
-                let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.base == nil,
-                access.declName.baseName.text == "completed", call.arguments.count == (type == nil ? 0 : 1),
-                call.arguments.allSatisfy({ $0.label == nil })
-            else { throw expressions.refuse(value, form) }
-            guard let type, let argument = call.arguments.first else { return .advance(nil) }
-            return .advance(try given(argument.expression, type))
         }
     }
 
