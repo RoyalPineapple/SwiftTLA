@@ -7,6 +7,7 @@ struct ViewIdentityTests {
     func configuredQuotient() throws {
         let scenario = try #require(ViewIdentityCounter.scenarios().first)
         #expect(scenario.usesView)
+        #expect(scenario.selectedViewOperator == "quotient")
         let rendered = try checkedScenario(scenario, in: "ViewIdentityFixtures.swift").tlaBundle
         #expect(try #require(rendered.root.cfg).contains("VIEW quotient"))
         #expect(rendered.root.tla.contains("quotient == phase"))

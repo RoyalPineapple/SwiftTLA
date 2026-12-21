@@ -108,6 +108,9 @@ public protocol StateMachine: Sendable {
     /// The names of the model's `@StateView` properties. A view's position in this list selects it.
     @_documentation(visibility: internal)
     static var _viewNames: [String] { get }
+    /// The matching TLA+ operators, in the same order as the Swift properties.
+    @_documentation(visibility: internal)
+    static var _formalViewNames: [String] { get }
     /// The names of the model's `@Fairness` groups. A group's position in this list selects it.
     @_documentation(visibility: internal)
     static var _fairnessGroupNames: [String] { get }
@@ -170,6 +173,8 @@ extension StateMachine {
     public static var _compilationIdentity: String { "" }
     @_documentation(visibility: internal)
     public static var _viewNames: [String] { [] }
+    @_documentation(visibility: internal)
+    public static var _formalViewNames: [String] { _viewNames }
     @_documentation(visibility: internal)
     public static var _fairnessGroupNames: [String] { [] }
     @_documentation(visibility: internal)

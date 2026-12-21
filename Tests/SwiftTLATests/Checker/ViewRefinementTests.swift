@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLAMacros
 import Testing
 import UpstreamParity
 
@@ -129,17 +128,19 @@ struct ViewRefinementTests {
         print("Semantic probe · view-omission · refinement=unavailable")
     }
 
+    private func render(_ run: Run) throws -> any GraphSpecification {
+        try checkedScenario(run, in: "ViewRefinementFixtures.swift", importing: ["GeneratedRefinementBehaviorFixtures.swift"])
+    }
+
     @Test("the parity runner cannot turn an omitted refinement step into a pass")
     func parityRunnerRejectsUnavailableRefinement() throws {
-        let source = try compiledFixture(RefinementViewWalk.self, in: "ViewRefinementTests.swift")
-        let abstract = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
         let full = try scenario(view: nil)
         let checked = try NativeValidationRunner.check(scenario: full,
-            rendered: source.render(validation: full, linking: [abstract]), maximumStates: 4)
+            rendered: render(full), maximumStates: 4)
         #expect(checked.report.properties["History"] == .violated)
 
         let projected = try scenario(view: "phaseOnly")
-        let rendered = try source.render(validation: projected, linking: [abstract])
+        let rendered = try render(projected)
         #expect(throws: NativeValidationRunnerError.unavailable("History")) {
             try NativeValidationRunner.check(scenario: projected, rendered: rendered, maximumStates: 4)
         }
@@ -147,10 +148,8 @@ struct ViewRefinementTests {
 
     @Test("native parity evidence preserves unavailable, violated, and satisfied VIEW refinements")
     func parityEvidencePreservesRefinementVerdicts() throws {
-        let source = try compiledFixture(RefinementViewWalk.self, in: "ViewRefinementTests.swift")
-        let abstract = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
         func export(_ run: Run) throws -> NativeScenarioRun {
-            try NativeScenarioRun(run, rendered: source.render(validation: run, linking: [abstract]), maximumStates: 4)
+            try NativeScenarioRun(run, rendered: render(run), maximumStates: 4)
         }
 
         let omitted = [try scenario(view: "phaseOnly"),
@@ -186,36 +185,4 @@ struct ViewRefinementTests {
         .init("refinement", configuration: .init(limit: limit, includeTerminalStart: includeTerminalStart),
             checking: [property], deadlock: nil, behavior: .initialAndNext, view: view)
     }
-}
-
-/// `phase` alternates while `history` counts up to `limit`. `History` maps `history` onto the target's value, which
-/// can step only from 0 to 1; `ScaledHistory` maps twice `history`, which no target step matches.
-@TLAModel
-struct RefinementViewWalk {
-    let limit: Int
-    let includeTerminalStart: Bool
-
-    private(set) var phase: Int = 0
-    private(set) var history: Int
-
-    init(limit: Int, includeTerminalStart: Bool) {
-        self.limit = limit
-        self.includeTerminalStart = includeTerminalStart
-        history = #anyOf(includeTerminalStart ? Set<Int>([0, 2]) : Set<Int>([0]))
-    }
-
-    @Action mutating func advance() throws {
-        try #when(history < limit)
-        phase = 1 - phase
-        history += 1
-    }
-
-    @TLAName("History") @Refinement(behavior: .initialAndNext)
-    var abstract: FairRefinementTarget { FairRefinementTarget(N: 1, value: history) }
-
-    @TLAName("ScaledHistory") @Refinement(behavior: .initialAndNext)
-    var scaled: FairRefinementTarget { FairRefinementTarget(N: 1, value: 2 * history) }
-
-    @StateView var phaseOnly: Int { phase }
-    @StateView var byHistory: Int { history }
 }

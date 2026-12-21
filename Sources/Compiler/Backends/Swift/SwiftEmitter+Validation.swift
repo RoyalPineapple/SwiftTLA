@@ -220,6 +220,10 @@ extension SwiftEmitter {
             """)
         }
         if !viewRuns.isEmpty {
+            let operators = program.behavior.namedViews.map(\.name)
+            if operators != viewNames {
+                hooks.append("public static var _formalViewNames: [\(nativeStringType)] { \(operators) }")
+            }
             hooks.append("""
             public static var _viewNames: [\(nativeStringType)] { \(viewNames) }
             public static func _search(view: \(nativeIntType), initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Self>,
