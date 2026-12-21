@@ -134,6 +134,11 @@ extension ModelExpansion {
         let members = try emitMembers(of: node, declaration: declaration, original: original, checked: checked,
             includeSurface: includeSurface, in: host)
         guard !members.isEmpty else { return [] }
+        if let model = original.as(StructDeclSyntax.self), let token = InvariantQueryCollision.first(in: model, generated: members) {
+            let message = "Rename '\(token.sourceIdentifierName)'. SwiftTLA generates this name for invariant queries."
+            host.diagnose(Diagnostic(node: Syntax(token), message: ModelDiagnostic("invariant-query-collision", message: message)))
+            return []
+        }
         return members + outputGraph(of: node, original, in: host)
     }
 
