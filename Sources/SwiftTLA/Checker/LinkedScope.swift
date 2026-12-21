@@ -42,7 +42,7 @@ extension SystemMemberState {
 /// only what can be observed through their actual interfaces.
 struct LinkedScope {
     private struct Identity: Encodable {
-        let version = 2
+        let version = 3
         let implementation: String
         let configuration: [LinkedArchive.Field]
         let selection: [Int]
@@ -79,8 +79,9 @@ struct LinkedScope {
             guard machine.hasSameConfiguration(as: initial) else { throw LinkedPlanError.invalid }
             return try encoder.encode(fields(children.archiveKey(children.project(state))))
         }
+        let operations = node.route?.operations ?? (machine as? any LinkedProvider)?.reductionInputs
         let identity = Identity(implementation: digest, configuration: try fields(settings),
-                                selection: node.selection.sorted(), operations: node.route?.operations?.sorted(),
+                                selection: node.selection.sorted(), operations: operations?.sorted(),
                                 discarded: node.discarded.sorted(), copies: node.copies, bounds: MemberIDPools.current.bounds,
                                 starts: Set(starts).sorted { $0.lexicographicallyPrecedes($1) },
                                 children: try children.dependencies())

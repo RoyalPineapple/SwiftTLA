@@ -107,6 +107,8 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     @_documentation(visibility: internal)
     public internal(set) var _linkedReplyRecorder: (@Sendable (TransitionEffectObservation?) -> Void)?
 
+    var linkedStepRecorder: (@Sendable (Int?, [TransitionEffectObservation]) -> Void)?
+
     private var branchYieldBatches: [[NativeBranchYield]]?
 
     public mutating func startRecordingBranchYields() { branchYieldBatches = [] }

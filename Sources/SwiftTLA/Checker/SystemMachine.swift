@@ -69,6 +69,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let action: Action
         let machine: SystemMachine
         let outputs: [TransitionEffectObservation]
+        var inside: Int?
     }
 
     // MARK: The steps
@@ -100,7 +101,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var inside: [Step] = [], busy = false
         let layout = self.layout
         for number in 1..<layout.count + 1 {
-            let taken = try insideStep(number, checking: &context)
+            var taken = try insideStep(number, checking: &context)
+            if context.linkedStepRecorder != nil {
+                for index in taken.indices { taken[index].inside = number }
+            }
             if !taken.isEmpty && !layout.exempt.contains(number) { busy = true }
             inside += taken
         }

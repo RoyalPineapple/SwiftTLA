@@ -60,17 +60,28 @@ private func linkedReport<Machine: StateMachine>(
     let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
                                         storage: recovering ? nil : ReductionStorage.local)
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
-    func run(_ plan: LinkedSearch, limit: Int) throws -> CheckReport {
-        let capture = recovering ? nil : LinkedCapture.prepare(request, initial: initial, maximumStates: limit)
-        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan, capture: capture)
+    let capture = recovering ? nil : LinkedCapture.prepare(request, initial: initial, maximumStates: maximumStates, plan: plan)
+    var exhausted = false
+    func run(_ plan: LinkedSearch, limit: Int, recording: LinkedCapture<Machine>? = nil) throws -> CheckReport {
+        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan, capture: recording)
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
-        if case .exhausted = search.outcome, let capture {
+        if case .exhausted = search.outcome, recording != nil { exhausted = true }
+        report.reductionUnavailable = recording == nil ? "unsupported local scope" : "search did not exhaust"
+        return report
+    }
+    // A reduced run can still fail witness replay. Publish only after that check succeeds.
+    func publish(_ result: CheckReport) throws -> CheckReport {
+        guard exhausted, let capture else { return result }
+        var report = result
+        do {
             report.reduction = try capture.publish(storage: ReductionStorage.local)
-            if report.reduction == nil { report.reductionUnavailable = "incomplete local evidence or unavailable storage" }
-        } else {
-            report.reductionUnavailable = capture == nil ? "unsupported local scope" : "search did not exhaust"
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            report.reduction = nil
         }
+        report.reductionUnavailable = report.reduction == nil ? "incomplete local evidence or unavailable storage" : nil
         return report
     }
     func recover(spent: Int) throws -> CheckReport {
@@ -80,11 +91,11 @@ private func linkedReport<Machine: StateMachine>(
     }
     var report: CheckReport
     do {
-        report = try run(plan, limit: maximumStates)
+        report = try run(plan, limit: maximumStates, recording: capture)
     } catch let failure as LinkedProjectionFailure {
         return try recover(spent: failure.admitted)
     }
-    guard plan.reduced else { return report }
+    guard plan.reduced else { return try publish(report) }
     report.exploredKeys = report.distinctStates
     report.distinctStates = nil
     var replayed = 0
@@ -107,7 +118,7 @@ private func linkedReport<Machine: StateMachine>(
             try request.verifyLinkedWitness(on: first, property: property, turns: turns)
         }
         if !witnesses.isEmpty { report.replayedLinkedWitnesses = true }
-        return report
+        return try publish(report)
     } catch is CancellationError {
         throw CancellationError()
     } catch {

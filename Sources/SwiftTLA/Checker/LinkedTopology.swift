@@ -120,6 +120,7 @@ struct LinkedNode: Sendable {
 }
 
 protocol LinkedProvider: Sendable {
+    var reductionInputs: Set<String> { get }
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
     func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine
@@ -131,6 +132,10 @@ protocol LinkedProvider: Sendable {
 }
 
 extension SystemMachine: LinkedProvider {
+    var reductionInputs: Set<String> {
+        Set(Spec.passthroughs.compactMap { $0.input == nil ? nil : $0.name })
+    }
+
     func verify(_ turns: [RecordedTurn], property: Int) throws {
         let replay = try SystemReplay<Spec>(configuration: configuration, copies: copyBounds,
             turns: turns, cycleStart: nil, property: Array(Property.allCases)[property])
@@ -187,7 +192,8 @@ extension SystemMachine: LinkedProvider {
                 return LinkedObservation(refused: [],
                     failed: Set(try member.violated(state, selected, 1).compactMap { member.properties.firstIndex(of: $0) }),
                     reached: Set(try member.reached(state, selected).compactMap { member.properties.firstIndex(of: $0) }),
-                    idle: try member.idle(state), queues: (state.base?.snapshot as? SystemSnapshot)?.queues ?? [])
+                    idle: try member.idle(state), unfinished: try state.machines.contains { try $0._hasUnfinishedProcess },
+                    queues: (state.base?.snapshot as? SystemSnapshot)?.queues ?? [])
             })
         }
         return nodes

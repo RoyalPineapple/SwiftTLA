@@ -195,6 +195,7 @@ struct LinkedArchive: Codable, Sendable {
         let failed: [Int]
         let reached: [Int]
         let idle: Bool
+        let unfinished: Bool
         let queues: [[Effect]]
         let edges: [Edge]
 
@@ -206,6 +207,7 @@ struct LinkedArchive: Codable, Sendable {
             failed = row.observation.failed.sorted()
             reached = row.observation.reached.sorted()
             idle = row.observation.idle
+            unfinished = row.observation.unfinished
             queues = try row.observation.queues.map { try $0.map(Effect.init) }
             edges = try row.edges.map(Edge.init)
         }
@@ -215,14 +217,15 @@ struct LinkedArchive: Codable, Sendable {
             let failed: [Int]
             let reached: [Int]
             let idle: Bool
+            let unfinished: Bool
             let queues: [[Effect]]
         }
 
-        var observation: Observation { .init(refused: refused, failed: failed, reached: reached, idle: idle, queues: queues) }
+        var observation: Observation { .init(refused: refused, failed: failed, reached: reached, idle: idle, unfinished: unfinished, queues: queues) }
 
         func restore(effect bind: (Effect) throws -> TransitionEffectObservation) throws -> LinkedGraph.Row {
             let observation = LinkedObservation(refused: Set(refused.map(\.restored)), failed: Set(failed),
-                reached: Set(reached), idle: idle, queues: try queues.map { try $0.map(bind) })
+                reached: Set(reached), idle: idle, unfinished: unfinished, queues: try queues.map { try $0.map(bind) })
             guard observation.refused.count == refused.count, observation.failed.count == failed.count,
                   observation.reached.count == reached.count else { throw LinkedPlanError.invalid }
             return .init(observation: observation, edges: try edges.map { try $0.restore(effect: bind) })

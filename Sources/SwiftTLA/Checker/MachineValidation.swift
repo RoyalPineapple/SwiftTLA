@@ -586,7 +586,7 @@ public enum MachineValidator {
     /// Keep concrete states in the frontier. A verified strong equivalence changes only
     /// the visited key, with the same arrival checks as an ordinary exhaustive run.
     static func linkedSearch<Machine: StateMachine>(
-        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int
+        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int, capture: LinkedCapture<Machine>? = nil
     ) -> ReachabilityGraph<Machine>.Search {
         { checking, stopOnViolation, stopOnReachability, fairness, emit in
             var admitted = 0
@@ -596,7 +596,7 @@ public enum MachineValidator {
                     fairness: fairness, identity: { machine, _ in
                         guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
                         return try plan.key(snapshot)
-                    }, usesView: false, emit: { event, _, _ in
+                    }, usesView: false, capture: capture, emit: { event, _, _ in
                         if case .state = event { admitted += 1 }
                         try emit(event)
                     })
@@ -761,6 +761,7 @@ public enum MachineValidator {
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
         var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
         context._linkedReplyRecorder = capture?.recordReply
+        context.linkedStepRecorder = capture?.recordSystemStep
 
         var inspectedExclusions = Set<Identity>()
         func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {

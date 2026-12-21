@@ -338,7 +338,7 @@ extension ModelValidationScenario {
         if let capture, !usesView, stateComparison == nil, plan?.reduced != true {
             run = MachineValidator.recordingSearch(capture, initial: initial, maximumStates: maximumStates)
         } else if let plan, plan.reduced, !usesView, stateComparison == nil {
-            run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates)
+            run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture)
         } else {
             run = search(initial, maximumStates: maximumStates)
         }

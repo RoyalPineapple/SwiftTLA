@@ -16,6 +16,7 @@ struct LinkedObservation: Hashable, Sendable {
     var failed: Set<Int>
     var reached: Set<Int>
     var idle: Bool
+    var unfinished = false
     var queues: [[TransitionEffectObservation]] = []
 }
 

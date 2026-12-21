@@ -92,6 +92,7 @@ extension SystemMachine {
         let action: Action
         let snapshot: SystemSnapshot
         let outputs: [TransitionEffectObservation]
+        let inside: Int?
     }
 
     /// Visits each distinct transition once, of every action or of the selected ones. False from `visit` stops.
@@ -100,7 +101,9 @@ extension SystemMachine {
                             _ visit: (Step) throws -> Bool) throws -> Bool {
         var seen: Set<Transition> = [], found = false
         for step in try steps(checking: &context) where selected(step.action) {
-            guard seen.insert(Transition(action: step.action, snapshot: step.machine.snapshot, outputs: step.outputs)).inserted else { continue }
+            let transition = Transition(action: step.action, snapshot: step.machine.snapshot, outputs: step.outputs, inside: step.inside)
+            guard seen.insert(transition).inserted else { continue }
+            context.linkedStepRecorder?(step.inside, step.outputs)
             found = true
             if try !visit(step) { return true }
         }
