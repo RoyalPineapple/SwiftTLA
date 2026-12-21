@@ -124,10 +124,9 @@ package enum ModelWord: String, CaseIterable, Sendable {
             }
             guard let function = member.as(FunctionDeclSyntax.self) else { return nil }
             let marks = function.attributes.compactMap { $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) }
-            if marks.contains("Process") || function.signature.effectSpecifiers?.asyncSpecifier != nil {
-                if function.modifiers.contains(where: { $0.name.text == "static" }) {
-                    return "A static process orders its steps. Write \(word) in an instance @Process or a step it awaits."
-                }
+            let instanceProcess = marks.contains("Process") && !function.modifiers.contains { $0.name.text == "static" }
+            if !instanceProcess, function.signature.effectSpecifiers?.asyncSpecifier != nil {
+                return "A static process or an async procedure orders its steps. Write \(word) in an instance @Process or a step it awaits."
             }
             if let claim = marks.first(where: { Self.claimMarks.contains($0) }) {
                 return "\(word) is part of a step, and `\(function.name.text)` is a claim (@\(claim)), which takes no step. "
