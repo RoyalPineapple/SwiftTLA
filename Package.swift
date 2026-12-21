@@ -64,13 +64,13 @@ let package = Package(
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
-        ], path: "Sources/Export", swiftSettings: settings),
+        ], path: "Sources/TLAExport", swiftSettings: settings),
         .testTarget(name: "SwiftTLAExportTests", dependencies: [
             "SwiftTLAExport", "SwiftTLACheckedModel",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
-        ], path: "Tests/ExportTests", exclude: ["Goldens"], swiftSettings: settings),
+        ], path: "Tests/TLAExportTests", exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
             "SwiftTLACompilerStack",

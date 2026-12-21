@@ -23,7 +23,7 @@ The checked model records what a step means. Swift generation calls the author's
 | Compiler | `Sources/GateCore` | Read model declarations, resolve names and diagnose unsupported SwiftTLA constructs |
 | CheckedModel | `Sources/CheckedModel` | Store the resolved fields, domains, actions, process continuations, outputs, claims and fairness |
 | SwiftGeneration | `Sources/ModelExpansion` and the Swift backend in `Sources/Compiler` | Generate typed storage, argument loading, calls, continuations and snapshots |
-| TLAExport | `Sources/Export` | Write TLA+ modules and configurations using TLAPlusSyntax |
+| TLAExport | `Sources/TLAExport` | Write TLA+ modules and configurations using TLAPlusSyntax |
 | EngineModels | `Sources/EngineModels` | Specify search and scheduling decisions |
 | Testing | `Sources/Testing` | Integrate checks and reports with Swift Testing |
 
@@ -31,7 +31,7 @@ Package targets use the `SwiftTLA` prefix. The existing `SwiftTLACompiler` targe
 
 ## Native generation and compiler tests
 
-The migration is in progress. Native generation still uses the compiler passes below to resolve types, choose storage and emit Swift. Tests that construct or mutate compiler IR also exercise the original TLA+ backend. The plugin and the registered comparison tool use `Sources/Export` for their TLA+.
+The migration is in progress. Native generation still uses the compiler passes below to resolve types, choose storage and emit Swift. Tests that construct or mutate compiler IR also exercise the original TLA+ backend. The plugin and the registered comparison tool use `Sources/TLAExport` for their TLA+.
 
 See [Compiler invariants](../Sources/Compiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
 

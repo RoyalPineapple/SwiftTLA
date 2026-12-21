@@ -8,7 +8,7 @@ import Testing
 @Suite struct GateTests {
     static func golden(_ folder: String, _ name: String) throws -> String {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("ExportTests/Goldens/\(folder)/\(name).tla")
+            .appendingPathComponent("TLAExportTests/Goldens/\(folder)/\(name).tla")
         return try String(contentsOf: url, encoding: .utf8)
     }
 
