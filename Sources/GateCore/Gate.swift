@@ -13,6 +13,9 @@ public enum Gate {
     public struct Result: Sendable {
         public var models: [Model] { declarations.map(\.model) }
         package let declarations: [(model: Model, record: Record)]
+        /// Includes checked clients with open requirements. They participate in a
+        /// composed export even though they have no standalone exported model.
+        package let memberRecords: [Record]
         public let diagnostics: [Diagnostic]
     }
 
@@ -147,7 +150,7 @@ public enum Gate {
             world.scan(tree, models: modelIDs)
             diagnostics += world.refusals.map { Diagnostic($0, locations[file]!) }
         }
-        guard diagnostics.isEmpty else { return Result(declarations: [], diagnostics: diagnostics) }
+        guard diagnostics.isEmpty else { return Result(declarations: [], memberRecords: [], diagnostics: diagnostics) }
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
@@ -202,7 +205,8 @@ public enum Gate {
             waiting.removeAll { finished.contains($0.declaration.id) }
         }
         let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
-        return Result(declarations: declarations, diagnostics: diagnostics)
+        let records = order.compactMap { id, record in members[id].map { _ in record } }
+        return Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics)
     }
 }
 

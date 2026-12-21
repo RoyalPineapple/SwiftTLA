@@ -47,12 +47,6 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
         Self.node(in: authored.root, matching: node) ?? node
     }
 
-    /// Whether `function` has no effects or is exactly `throws`: no `async`, no thrown type and no `rethrows`.
-    static func hasPlainEffects(_ function: FunctionDeclSyntax) -> Bool {
-        guard let effects = function.signature.effectSpecifiers else { return true }
-        return effects.tokens(viewMode: .sourceAccurate).map(\.text) == ["throws"]
-    }
-
     /// Apply the same lexical normalization to a synchronous region supplied by Gate.
     static func normalizedRegion(_ method: FunctionDeclSyntax) -> FunctionDeclSyntax {
         let blanking = Blanking(methods: [method.id])
