@@ -23,8 +23,7 @@ struct SequenceFoldExportTests {
         """
 
     static let model = """
-        import SwiftSyntax
-import SwiftTLA
+        import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel
@@ -102,8 +101,7 @@ import SwiftTLA
     }
 
     static let refinement = """
-        import SwiftSyntax
-import SwiftTLA
+        import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel

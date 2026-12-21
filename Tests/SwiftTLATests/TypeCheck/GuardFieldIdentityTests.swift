@@ -78,7 +78,6 @@ private enum FieldIdentityGuardFixture {
     static let name = "FieldIdentityGuardOrder"
     static let model = #"""
         import SwiftTLA
-import SwiftTLACheckedModel
         import SwiftTLAMacros
 
         @TLAModel
@@ -112,7 +111,6 @@ import SwiftTLACheckedModel
 
     static let client = #"""
         import SwiftTLA
-import SwiftTLACheckedModel
 
         @main struct Client {
             static func main() throws {
