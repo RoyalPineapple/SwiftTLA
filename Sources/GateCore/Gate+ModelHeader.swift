@@ -10,6 +10,11 @@ extension Gate {
         package let source: Syntax
         package var diagnosticID: MessageID { .init(domain: "SwiftTLA", id: "model-header") }
         package var severity: DiagnosticSeverity { .error }
+
+        init(message: String, source: some SyntaxProtocol) {
+            self.message = message
+            self.source = Syntax(source)
+        }
     }
 
     /// The module name and placement of transition marks are knowable even

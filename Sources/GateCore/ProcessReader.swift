@@ -247,7 +247,7 @@ struct ProcessReader {
     /// kept values are the fields right after `position`.
     func actions(
         _ shape: Shape, position: FieldID, statements: StmtReader, reset: [Stmt], _ scope: inout Scope
-    ) throws(Refusal) -> (Result<[Model.Action], Refusal>, Model.Process.Plan) {
+    ) throws(Refusal) -> (Swift.Result<[Model.Action], Refusal>, Model.Process.Plan) {
         var actions: [Model.Action] = []
         var bodyIssue: Refusal?
         var turns: [Model.Process.Plan.Turn] = []
@@ -354,7 +354,7 @@ struct ProcessReader {
                 // A step may refer to a linked library unavailable to an attached
                 // macro. Finish checking the call sites, but fail the whole action list.
                 guard bodyIssue == nil else { return nil }
-                do {
+                do throws(Refusal) {
                     result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
                         try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
                     }
