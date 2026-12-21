@@ -31,7 +31,8 @@ package enum ModelSourceCompiler {
 
     /// The generated declaration names for a struct model.
     package static func modelHeader(in declaration: some DeclGroupSyntax) -> SpecTypeHeader? {
-        (try? StructModelSyntax.read(declaration))??.header
+        let checked = declaration.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        return (try? StructModelSyntax.read(declaration, checked: checked))??.header
     }
 
     package static func parseAndVerify(
@@ -133,7 +134,7 @@ package enum ModelSourceCompiler {
         let memberList = declaration.memberBlock.members
         let header = model.header
         try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
-        let declarations = model.generatedDeclarations()
+        let declarations = try model.generatedDeclarations()
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
         let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
             actionNamespace: header.actions)
@@ -145,7 +146,7 @@ package enum ModelSourceCompiler {
         input.linkedLibrarySources = linked.librarySources
         input.invariantLocation = invariantLocation
         input.armLocation = armLocation
-        input.effectBinding = model.effectDeclaration != nil || model.process?.checked?.plan?.waiting != nil ? "outputs" : nil
+        input.effectBinding = model.effectDeclaration != nil || model.process?.plan.waiting != nil ? "outputs" : nil
         return ParsedModel(authored: model, declarations: declarations, typeName: model.typeName, members: withGenerated, header: header,
             effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,
