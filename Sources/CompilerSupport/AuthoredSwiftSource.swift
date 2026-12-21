@@ -4,7 +4,7 @@ import SwiftTLACompilerStack
 
 /// Swift source accepted by model compilation, independent of how SwiftParser was built.
 package enum AuthoredSwiftSource {
-    package static let maximumNestingLevel = 256
+    package static let maximumNestingLevel = CompilerStack.maximumNestingLevel
 
     package enum Error: Swift.Error, CustomStringConvertible {
         case nestingLimit
@@ -70,7 +70,7 @@ package enum AuthoredSwiftSource {
     private enum Grammar: Sendable, Equatable { case file, expression, declaration, type }
 
     private static func parseOnDedicatedStack(_ source: String, as grammar: Grammar) -> Syntax {
-        let required = grammar == .type && source.utf8.count <= 64 ? 4 << 20 : 12 << 20
+        let required = grammar == .type && source.utf8.count <= 64 ? 4 << 20 : CompilerStack.parserStack
         return CompilerStack.run(required: required) { parseSyntax(source, grammar) }
     }
 

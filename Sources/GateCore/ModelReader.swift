@@ -193,7 +193,7 @@ struct ModelReader {
                         var given: Expr?
                         if let text = values[name] {
                             // A bad value is reported and the setting stays, so nothing else is refused for it.
-                            let parsed = Parser.parse(source: text)
+                            let parsed = Gate.parse(text)
                             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
                             var empty = Scope()
                             if folded.statements.count == 1, let value = folded.statements.first?.item.as(ExprSyntax.self),

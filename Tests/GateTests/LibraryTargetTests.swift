@@ -45,6 +45,33 @@ struct LibraryTargetTests {
         #expect(throws: ExportDefect.self) { try requested.exported() }
     }
 
+    @Test func anUnusedDeepHelperCannotHideALaterDeclarationOrBrokenSource() throws {
+        let nested = String(repeating: "(", count: 24) + "0" + String(repeating: ")", count: 24)
+        let library = """
+            @TLALibrary enum Math {
+                private static func padding() -> Int { \(nested) }
+                static func twice(_ n: Int) -> Int { n * 2 }
+            }
+            """
+        let source = """
+            import Operations
+            @TLAModel struct Number {
+                private(set) var value = 1
+                @Invariant var doubled: Bool { Math.twice(value) == 2 }
+            }
+            """
+        func check(_ input: String) -> Gate.Result {
+            Gate.check(sources: [("Model.swift", source)], libraries: ["Operations": [("Library.swift", input)]])
+        }
+        let result = check(library)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(model.helpers.map(\.name.swift) == ["Math.twice"])
+        let incomplete = check(library + "\nlet truncated =")
+        #expect(incomplete.models.isEmpty)
+        #expect(!incomplete.diagnostics.isEmpty)
+    }
+
     @Test func aDirectLibraryDependencySuppliesItsAuthoredMethods() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Demo/ApplePlatformDemo/Sources")

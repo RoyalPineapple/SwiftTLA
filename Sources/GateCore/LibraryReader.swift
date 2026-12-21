@@ -1,5 +1,4 @@
 import SwiftOperators
-import SwiftParser
 import enum SwiftTLAStandardLibraries.TLAStandardLibrary
 import SwiftSyntax
 
@@ -15,7 +14,7 @@ struct LibraryReader {
     /// Fold the source retained by each standard @TLALibrary once, just as for
     /// libraries supplied as Swift files. Read only methods reachable from this model.
     static let standard: [EnumDeclSyntax] = TLAStandardLibrary.authoredLibraries.compactMap { source in
-        let parsed = Parser.parse(source: source)
+        let parsed = Gate.parse(source)
         let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
         return tree.statements.first?.item.as(EnumDeclSyntax.self)
     }
