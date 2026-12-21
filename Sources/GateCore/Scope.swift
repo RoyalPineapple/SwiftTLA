@@ -30,7 +30,6 @@ struct Scope {
     var nextHelper: Int { helpers.count + specializations.generated.count }
     var localFunctions: [LocalFunctions.Declaration] = []
     var forwarded: [String: (HelperID, Helper)] = [:]
-    var capturedParameters = 0
 
     func functions(_ name: String, membersOnly: Bool = false) -> [(HelperID, Helper)] {
         if !membersOnly, let local = localFunctions.first(where: { $0.function.name == name }) {
@@ -115,7 +114,7 @@ struct Scope {
         parameters: [(name: String, type: ModelType)], forwarded: [String: (HelperID, Helper)], closure: Bool = false,
         _ body: (inout Scope) throws(Refusal) -> T
     ) throws(Refusal) -> T {
-        let saved = (visible, self.parameters, self.forwarded, localFunctions, capturedParameters, hiddenCaptures)
+        let saved = (visible, self.parameters, self.forwarded, localFunctions, hiddenCaptures)
         if closure {
             hiddenCaptures.formUnion(visible.map(\.name))
             hiddenCaptures.formUnion(self.parameters.map(\.name))
@@ -127,8 +126,7 @@ struct Scope {
         self.parameters = parameters
         self.forwarded = forwarded
         localFunctions = []
-        capturedParameters = 0
-        defer { (visible, self.parameters, self.forwarded, localFunctions, capturedParameters, hiddenCaptures) = saved }
+        defer { (visible, self.parameters, self.forwarded, localFunctions, hiddenCaptures) = saved }
         return try called(with: nil, body)
     }
 
