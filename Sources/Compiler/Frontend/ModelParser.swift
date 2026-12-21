@@ -585,14 +585,8 @@ package final class ParserSession {
         if let call = expression.as(FunctionCallExprSyntax.self), nominalStructType(call.calledExpression) != nil {
             return decodeNominalRecord(call, scope: sourceScope)
         }
-        if let precedingMembers = decodePrecedingFormalMembers(expression) {
-            return precedingMembers
-        }
         if let controlLocation = decodeControlLocation(expression) {
             return controlLocation
-        }
-        if let finished = decodeFinishedControlLocation(expression) {
-            return finished
         }
         if let sequences = decodeSequenceDomain(expression) {
             return sequences
@@ -710,31 +704,6 @@ package final class ParserSession {
         return nil
     }
 
-    /// Parses `Domain.all.members(before: process)` as the finite formal set
-    /// of members declared before a process.
-    private func decodePrecedingFormalMembers(
-        _ expression: ExprSyntax,
-        scope: TypedFacadeScope = .empty
-    ) -> StateExpr? {
-        guard let call = expression.as(FunctionCallExprSyntax.self),
-              call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.sourceIdentifierName == "members",
-              let base = call.calledExpression.as(MemberAccessExprSyntax.self)?.base,
-              let domain = finiteAlgorithmDomain(base),
-              let currentSyntax = call.arguments.first(where: { $0.label?.text == "before" })?.expression,
-              let current = decodeTypedFacadeValue(currentSyntax, scope: scope)
-        else { return nil }
-
-        var preceding = StateExpr.setLiteral([])
-        for (index, candidate) in domain.values.enumerated().reversed() {
-            preceding = .ifThenElse(
-                .equal(current, .value(candidate)),
-                .setLiteral(domain.values.prefix(index).map(StateExpr.value)),
-                preceding
-            )
-        }
-        return preceding
-    }
-
     /// Parses `At(Label.name, process)`, keeping the lowered `pc` variable
     /// private to the builder and macro implementation.
     private func decodeControlLocation(
@@ -742,29 +711,6 @@ package final class ParserSession {
         scope: TypedFacadeScope = .empty
     ) -> StateExpr? {
         guard let call = expression.as(FunctionCallExprSyntax.self) else { return nil }
-        if let method = call.calledExpression.as(MemberAccessExprSyntax.self),
-           method.declName.baseName.sourceIdentifierName == "isAt" {
-            guard let receiver = method.base,
-                  let first = call.arguments.first, first.label?.text == "anyOf",
-                  let labelType = first.expression.as(MemberAccessExprSyntax.self)?.base,
-                  let type = Self.sourceTypePath(labelType)?.joined(separator: "."),
-                  let labels = enumDefinition(named: type),
-                  let process = decodeTypedFacadeValue(receiver, scope: scope),
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty
-            else { return nil }
-            let pc = StateExpr.functionApply(.programCounter, process)
-            var result: StateExpr?
-            for (index, argument) in call.arguments.enumerated() {
-                guard index == 0 || argument.label == nil,
-                      let member = argument.expression.as(MemberAccessExprSyntax.self),
-                      member.base == nil || member.base.flatMap(Self.sourceTypePath)?.joined(separator: ".") == type,
-                      case .string(let raw) = labels.value(named: member.declName.baseName.sourceIdentifierName)
-                else { return nil }
-                let at = StateExpr.equal(pc, .controlLocation(.init(raw)))
-                result = result.map { .or($0, at) } ?? at
-            }
-            return result
-        }
         guard call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "At",
               call.arguments.count == 2,
               let label = registeredStringEnumCase(call.arguments.first?.expression),
@@ -774,29 +720,6 @@ package final class ParserSession {
         return .equal(
             .functionApply(.programCounter, process),
             .controlLocation(.init(label))
-        )
-    }
-
-    /// Lowers sequential and process-family completion predicates to the
-    /// compiler-owned program counter.
-    private func decodeFinishedControlLocation(
-        _ expression: ExprSyntax,
-        scope: TypedFacadeScope = .empty
-    ) -> StateExpr? {
-        guard let call = expression.as(FunctionCallExprSyntax.self) else { return nil }
-        guard call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Finished"
-        else { return nil }
-
-        if call.arguments.isEmpty {
-            return .equal(.programCounter, .controlLocation(.done))
-        }
-        guard call.arguments.count == 1,
-              let processSyntax = call.arguments.first?.expression,
-              let process = decodeTypedFacadeValue(processSyntax, scope: scope)
-        else { return nil }
-        return .equal(
-            .functionApply(.programCounter, process),
-            .controlLocation(.done)
         )
     }
 
@@ -1286,9 +1209,6 @@ package final class ParserSession {
         if let sequences = decodeSequenceDomain(expression, scope: scope) {
             return sequences
         }
-        if let family = decodeProcessLocalFamily(call) {
-            return family
-        }
         if let choice = decodeFormalChoice(expression, scope: scope) { return choice }
         if let filtered = decodeBoundedFilteredDomain(expression, scope: scope) { return filtered }
         if let predicate = decodeCollectionPredicate(call, scope: scope) { return predicate }
@@ -1297,12 +1217,6 @@ package final class ParserSession {
         }
         if let controlLocation = decodeControlLocation(expression, scope: scope) {
             return controlLocation
-        }
-        if let finished = decodeFinishedControlLocation(expression, scope: scope) {
-            return finished
-        }
-        if let precedingMembers = decodePrecedingFormalMembers(expression, scope: scope) {
-            return precedingMembers
         }
         if let subsets = decodeSubsetDomain(expression, scope: scope) {
             return subsets
@@ -2824,17 +2738,6 @@ package final class ParserSession {
            decodeTypedFacadeValue(ExprSyntax(call), scope: scope) != nil {
             return .int
         }
-        if decodeProcessLocalFamily(call) != nil,
-           let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           let local = member.base,
-           let metatype = call.arguments.first?.expression.as(MemberAccessExprSyntax.self),
-           metatype.declName.baseName.sourceIdentifierName == "self",
-           let typeSyntax = metatype.base,
-           let typeName = typedFacadeType(typeSyntax)?.renderedSourceName
-                ?? Self.sourceTypePath(typeSyntax)?.joined(separator: "."),
-           let key = try? sourceTypeResolver.resolve(typeName) {
-            return .dictionary(key, typedFacadeValueType(local, scope: scope) ?? .unknown)
-        }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            compilerGrammarName(in: member.base) == "ZSequences",
            member.declName.baseName.sourceIdentifierName == "sequences",
@@ -3380,18 +3283,6 @@ package final class ParserSession {
         )
     }
 
-    private func decodeProcessLocalFamily(_ call: FunctionCallExprSyntax) -> StateExpr? {
-        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-              member.declName.baseName.sourceIdentifierName == "family",
-              call.arguments.count == 1,
-              call.arguments.first?.label?.text == "for",
-              let local = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
-        else {
-            return nil
-        }
-        return .processLocalFamily(local)
-    }
-
     private func decodeZSequencesCall(
         _ call: FunctionCallExprSyntax, decode: (ExprSyntax) -> StateExpr?
     ) -> StateExpr? {
@@ -3420,9 +3311,6 @@ package final class ParserSession {
     }
 
     func decodeMethodCall(_ memberAccess: MemberAccessExprSyntax, _ call: FunctionCallExprSyntax) -> StateExpr? {
-        if let family = decodeProcessLocalFamily(call) {
-            return family
-        }
         let methodName = memberAccess.declName.baseName.sourceIdentifierName
         let args = Array(call.arguments)
         let base = memberAccess.base
