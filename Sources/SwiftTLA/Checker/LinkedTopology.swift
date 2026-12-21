@@ -77,6 +77,8 @@ struct LinkedNode: Sendable {
     let starts: [SystemMemberState]
     let route: SystemLink?
     let copies: Bool
+    /// Positions in the member's Property.allCases, independent of the enclosing declaration.
+    let selection: Set<Int>
     var children: [LinkedNode]
     var reason: String?
     let observe: @Sendable (SystemMemberState) throws -> LinkedObservation
@@ -125,8 +127,8 @@ extension SystemMachine: LinkedProvider {
             }
             var children: [LinkedNode] = []
             let machine = initial.first?.base
+            let selections = Set(member.properties.indices.filter { selected.contains(member.properties[$0]) })
             if let nested = machine as? any LinkedProvider {
-                let selections = Set(member.properties.enumerated().compactMap { selected.contains($0.element) ? $0.offset : nil })
                 let snapshots = initial.compactMap { $0.base?.snapshot as? SystemSnapshot }
                 guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
                 children = try nested.topology(snapshots, selection: selections, prefix: path + ".", discovering: discovering)
@@ -135,7 +137,7 @@ extension SystemMachine: LinkedProvider {
             let route = routes.first { $0.role == member.role }
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty ? "no compatible starts" : nil)
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
-                                    children: children, reason: reason) { original in
+                                    selection: selections, children: children, reason: reason) { original in
                 var state = original
                 if member.isCopies, let base = original.base {
                     // Child predicates are pointwise. Only the owner sees addresses and lifecycle.
@@ -143,8 +145,8 @@ extension SystemMachine: LinkedProvider {
                 }
                 guard try member.holdsConstraints(state) else { throw LinkedPlanError.unsupported }
                 return LinkedObservation(refused: [],
-                    failed: Set(try member.violated(state, selected, 1).compactMap { properties.firstIndex(of: $0) }),
-                    reached: Set(try member.reached(state, selected).compactMap { properties.firstIndex(of: $0) }),
+                    failed: Set(try member.violated(state, selected, 1).compactMap { member.properties.firstIndex(of: $0) }),
+                    reached: Set(try member.reached(state, selected).compactMap { member.properties.firstIndex(of: $0) }),
                     idle: try member.idle(state), queues: (state.base?.snapshot as? SystemSnapshot)?.queues ?? [])
             })
         }
