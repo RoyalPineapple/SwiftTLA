@@ -37,7 +37,6 @@ extension Gate {
     package final class AwaitedCalls: SyntaxVisitor {
         package private(set) var order: [String] = []
         package private(set) var counts: [String: Int] = [:]
-        package private(set) var boundResults: Set<String> = []
         package private(set) var foundAwait = false
         package var names: Set<String> { Set(counts.keys) }
         private(set) var calls: Set<SyntaxIdentifier> = []
@@ -45,13 +44,6 @@ extension Gate {
         package init(in body: some SyntaxProtocol) {
             super.init(viewMode: .sourceAccurate)
             walk(body)
-        }
-
-        package override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
-            if let value = node.initializer?.value, let invocation = AwaitedCall(value) {
-                boundResults.insert(invocation.name)
-            }
-            return .visitChildren
         }
 
         package override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {

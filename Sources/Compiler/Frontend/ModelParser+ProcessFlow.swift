@@ -5,23 +5,8 @@ import SwiftTLAGateCore
 
 /// Lowers the continuation of an authored process to the same labeled steps used by Algorithm.
 /// Each await owns one existing label. Swift control between awaits selects the next label.
-enum ProcessFlow {
-    enum ResultKind: Equatable {
-        case unit
-        case boolean
-        case value
-        case optional
-        case progressUnit
-        case progressBoolean
-        case progressValue
-
-        var mayPend: Bool {
-            switch self {
-            case .progressUnit, .progressBoolean, .progressValue: true
-            case .unit, .boolean, .value, .optional: false
-            }
-        }
-    }
+struct ProcessFlow {
+    typealias ResultKind = GeneratedSurface.ProcessTurnKind
 
     struct Value {
         let expression: StateExpr
@@ -54,20 +39,29 @@ enum ProcessFlow {
         let parameterTypes: [CompiledValueType]
     }
 
-    static func immediateBooleanResultSteps(in statements: CodeBlockItemListSyntax) -> Set<String> {
-        guard let control = try? Control(statements) else { return [] }
-        return Set(control.sites.compactMap { $0.immediate == nil ? nil : $0.invocation.name })
+    private let control: Control
+    private let statements: CodeBlockItemListSyntax
+
+    init(_ statements: CodeBlockItemListSyntax) throws {
+        self.statements = statements
+        control = try Control(statements)
     }
 
-    static func lower(
-        _ statements: CodeBlockItemListSyntax,
+    var immediateBooleanResultSteps: Set<String> {
+        Set(control.sites.compactMap { $0.immediate == nil ? nil : $0.invocation.name })
+    }
+
+    var boundResults: Set<String> {
+        Set(control.sites.compactMap { $0.kept == nil ? nil : $0.invocation.name })
+    }
+
+    func lower(
         processParameter: String?,
         steps: [String: Step],
         procedures: [String: Callee] = [:],
         procedureParameters: [String: Value] = [:],
         returnsFromProcedure: Bool = false
     ) throws -> [AlgorithmStepModel] {
-        let control = try Control(statements)
         if case .site(let index) = control.entry, procedures[control.sites[index].invocation.name] != nil {
             throw SourceParseDiagnostic(message: "Await a step before the first procedure call.", source: control.sites[index].invocation.call)
         }
@@ -81,7 +75,7 @@ enum ProcessFlow {
         // A call returns to the step listed right after the step that makes it, or to the end after the last step.
         // So the step the source awaits after the call must come next in that list.
         for (index, step) in result.enumerated() {
-            for target in calledProcedures(in: step.statements) {
+            for (target, _) in ParserSession.procedureCallStatements(in: step.statements) {
                 guard let call = lowerer.calls[target] else { continue }
                 let resumes = switch call.then {
                 case .step(let label): result.indices.contains(index + 1) && result[index + 1].label == label
@@ -95,17 +89,6 @@ enum ProcessFlow {
             }
         }
         return result
-    }
-
-    private static func calledProcedures(in statements: [AlgorithmStatementModel]) -> [String] {
-        statements.flatMap { statement -> [String] in
-            switch statement {
-            case .call(let target, _): [target]
-            case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body): calledProcedures(in: body)
-            case .ifElse(_, let yes, let no), .either(let yes, let no): calledProcedures(in: yes) + calledProcedures(in: no)
-            default: []
-            }
-        }
     }
 
     private typealias Invocation = Gate.AwaitedCall
@@ -265,7 +248,7 @@ enum ProcessFlow {
                     let end = try endpoint(next, in: control, at: invocation)
                     paths = continuations(for: step, completed: end, otherwise: end)
                     if let value = try resultBinding(site.kept?.identifier, of: invocation, step: step), let kept = site.kept {
-                        results.append((kept, value.value, control.resolve(next)))
+                        results.append((kept, value, control.resolve(next)))
                     }
                 case .decision(let yes, let no):
                     if let immediate = site.immediate, let kept = site.kept {
@@ -377,7 +360,7 @@ enum ProcessFlow {
         }
 
         private func resultBinding(_ binding: TokenSyntax?, of invocation: Invocation, step: Step)
-            throws -> (name: String, value: Value)? {
+            throws -> Value? {
             guard let binding else {
                 guard step.kind == .unit || step.kind == .progressUnit else {
                     throw SourceParseDiagnostic(message: "Use the result of '\(invocation.name)' in a process condition or a `let`.",
@@ -389,7 +372,7 @@ enum ProcessFlow {
                 throw SourceParseDiagnostic(message: "Bind a value-returning step with `let` or unwrap an optional step with `while let`.",
                     source: binding)
             }
-            return (binding.sourceIdentifierName, try forwardedValue(of: invocation, step: step, binding: binding))
+            return try forwardedValue(of: invocation, step: step, binding: binding)
         }
 
         private func checkShadow(_ binding: TokenSyntax) throws {
