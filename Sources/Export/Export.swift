@@ -35,6 +35,7 @@ extension Model {
         let preludeAt = declarations.count
         // A process waiting with no possible turn is stuck. An action can wait for a caller.
         var checks = ExportedConfiguration(names, checksDeadlock: !processes.isEmpty)
+        checks.hasUnboundedInitialDomain = hasUnboundedInitialDomain
         checks.assumptionsOnly = fields.isEmpty && actions.isEmpty && !claims.isEmpty && claims.allSatisfy { $0.role == .assumption }
             && temporals.isEmpty && refinements.isEmpty
         checks.views = helpers.indices.filter { helpers[$0].isStateView }.map { names.helpers[$0] }

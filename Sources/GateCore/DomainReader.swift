@@ -31,6 +31,9 @@ extension ExprReader {
         guard let call = node.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
             let domain = try arrays(call, &scope, element: element, unbounded: true) else { return nil }
         guard initial else { return domain }
+        // An open alphabet may be supplied by a proof model. Keep Seq in the formal
+        // specification, but the model must never be selected for a finite search.
+        if case .apply(.sequences, let operands) = domain.kind, case .setting = operands[0].kind { return domain }
         guard case .apply(.sequences, let parts) = domain.kind, case .setLiteral(let alphabet) = parts[0].kind, alphabet.isEmpty,
             case .set(.array(let member)) = domain.type else {
             throw refuse(call, "TLC cannot enumerate arrays of every length. Give the lengths with `Array.all(of: values, counts: lengths)`.")

@@ -11,6 +11,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     }
 
     package enum SelectionError: Error, Equatable {
+        case unboundedInitialDomain
         case noStateMachine
         case unknownClaims(Set<TLAName>)
         case unknownProfile(TLAName)
@@ -30,6 +31,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package internal(set) var views: [TLAName] = []
     package let symmetries: [TLAName]
     package let checksDeadlock: Bool
+    package internal(set) var hasUnboundedInitialDomain = false
     package internal(set) var assumptionsOnly = false
     package internal(set) var claims: [TLAName: Claim] = [:]
     package internal(set) var constraints: [TLAName] = []
@@ -59,6 +61,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     /// The full configuration, and a separate search for each reachability witness.
     var configuration: String { render(.specification, selected: nil, probe: nil, deadlock: checksDeadlock) }
     var reachability: [String: String] {
+        if hasUnboundedInitialDomain { return [:] }
         var result: [String: String] = [:]
         for (name, claim) in claims {
             if case .reachable(let probe) = claim {
@@ -73,6 +76,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification, symmetry: TLAName? = nil, view: TLAName? = nil,
         profile: TLAName? = nil
     ) throws(SelectionError) -> String {
+        if hasUnboundedInitialDomain { throw .unboundedInitialDomain }
         if assumptionsOnly && (checkDeadlock || !names.isEmpty || profile != nil || symmetry != nil || view != nil) { throw .noStateMachine }
         let unknown = names.subtracting(claims.keys)
         guard unknown.isEmpty else { throw .unknownClaims(unknown) }
@@ -112,6 +116,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         case .initialAndNext: lines = ["INIT \(initial.text)", "NEXT \(next.text)"]
         }
         if assumptionsOnly { lines = [] }
+        if hasUnboundedInitialDomain { lines = ["\\* Init uses unbounded sequences. Supply a length domain for a finite search."] }
         for constant in constants {
             if let value = constant.value {
                 let relation = constant.replacement ? "<-" : "="
@@ -121,7 +126,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
                 lines.append("\\* CONSTANT \(constant.name.text) = (\(request))")
             }
         }
-        if assumptionsOnly { return lines.map { $0 + "\n" }.joined() }
+        if assumptionsOnly || hasUnboundedInitialDomain { return lines.map { $0 + "\n" }.joined() }
         lines += invariants.filter(include).map { "INVARIANT \($0.text)" }
         lines += properties.filter(include).map { "PROPERTY \($0.text)" }
         lines += constraints.map { "CONSTRAINT \($0.text)" }

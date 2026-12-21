@@ -9,6 +9,14 @@ public struct Model: Hashable, Sendable {
     public let constants: [Constant]
     public let settings: [Setting]
     public let fields: [Field]
+    /// A symbolic Seq(S) in Init can be checked for membership but cannot be enumerated.
+    public var hasUnboundedInitialDomain: Bool {
+        fields.contains { field in
+            guard case .anyOf(let choices) = field.start, case .apply(.sequences, _) = choices.kind else { return false }
+            return true
+        }
+    }
+
     /// The ids of copies of a member, one pool for each member model: `MemberID<Light>` values are `Light1`, `Light2`,
     /// and so on.
     public let pools: [Pool]

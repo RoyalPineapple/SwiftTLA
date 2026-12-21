@@ -89,6 +89,27 @@ struct DomainGateTests {
         #expect(!tla.contains("SwiftArrays"))
     }
 
+    @Test func symbolicSequencesAreAvailableForProofsButNeverSelectedForGraphSearch() throws {
+        let model = try checked("""
+            @TLAModel struct Input {
+                let alphabet: Set<Int>
+                private(set) var letters: [Int]
+                init(alphabet: Set<Int>) {
+                    self.alphabet = alphabet
+                    letters = #anyOf(Array.all(of: alphabet))
+                }
+            }
+            """)
+        let module = try model.exported()
+        #expect(model.hasUnboundedInitialDomain)
+        #expect(module.tla.contains("letters \\in Seq(alphabet)"))
+        #expect(!module.configuration.contains("SPECIFICATION"))
+        #expect(module.configuration.contains("unbounded"))
+        #expect(throws: ExportedConfiguration.SelectionError.unboundedInitialDomain) {
+            _ = try module.checks.selecting([], checkDeadlock: false)
+        }
+    }
+
     @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
         let source = """
             @TLAModel struct SumSequence {
