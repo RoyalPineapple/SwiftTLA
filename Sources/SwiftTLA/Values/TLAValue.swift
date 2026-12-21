@@ -131,11 +131,9 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
 
     package var isTLCConfigurationLiteral: Bool {
         switch self {
-        // CFG values require a numeric token; larger integers render as expressions.
-        case .int(let value): value >= 0 && value <= 1_000_000_000
+        case .int(let value): TLCConfigurationLiteral.accepts(value)
         case .bool, .constant: true
-        case .string(let value):
-            !value.unicodeScalars.contains { $0 == "\"" || $0 == "\\" || $0.value < 32 }
+        case .string(let value): TLCConfigurationLiteral.accepts(value)
         case .set(let values): values.allSatisfy(\.isTLCConfigurationLiteral)
         case .tuple, .record, .function: false
         }

@@ -619,17 +619,21 @@ extension Expr {
         }
     }
 
-    /// TLC's configuration grammar reads an unsigned numeral. A minus sign is an
-    /// operator, so a negative number, even inside a set, needs a module definition.
+    /// One member that needs a module definition moves the whole set there.
     var isConfigurationValue: Bool {
         switch kind {
-        case .keyValue(.int(let number)): return number >= 0
-        case .bool, .string, .keyValue: return true
-        case .int(let number): return number >= 0
+        case .keyValue(let value): return value.isConfigurationValue
+        case .bool: return true
+        case .string(let text): return TLCConfigurationLiteral.accepts(text)
+        case .int(let number): return TLCConfigurationLiteral.accepts(number)
         case .enumCase(let index, _):
             guard case .enumeration(let declared) = type, !declared.tagged else { return false }
-            if case .integer(let number) = declared.cases[index].encoding { return number >= 0 }
-            return true
+            let item = declared.cases[index]
+            switch item.encoding {
+            case .integer(let number): return TLCConfigurationLiteral.accepts(number)
+            case .string: return TLCConfigurationLiteral.accepts(item.text)
+            case .modelValue: return true
+            }
         case .setLiteral(let elements): return elements.allSatisfy(\.isConfigurationValue)
         default: return false
         }

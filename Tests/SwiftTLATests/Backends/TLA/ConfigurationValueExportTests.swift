@@ -1,21 +1,14 @@
+import SwiftTLAExport
 import Testing
 import TLAPlusParser
 import TLAPlusSyntax
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+@testable import UpstreamParity
 
 struct ConfigurationValueExportTests {
-    @Test("An override target or module with a directive spelling does not consume the next invariant")
-    func contextualOverrides() throws {
-        let config = TLCConfiguration(declarations: [
-            .replacement("Nat", module: "ZSequences", target: "INVARIANT"),
-            .replacement("Bounded", module: "NEXT", target: "Bound"),
-            .replacement("Internal", module: "ZSequences", target: "_Bound"),
-            .replacement("Unqualified", module: nil, target: "Bound"),
-            .actionConstraint("Allowed")
-        ], checkDeadlock: true, invariants: ["Safe"], properties: [], symmetry: [])
-        let output = try config.render(usesSymmetryReduction: false)
-        #expect(output == """
+    @Test("An external override target or module with a directive spelling does not consume the next invariant")
+    func contextualOverrides() {
+        let output = """
         SPECIFICATION Spec
         CHECK_DEADLOCK TRUE
         CONSTANT Nat <- [ZSequences]INVARIANT
@@ -25,9 +18,10 @@ struct ConfigurationValueExportTests {
         ACTION_CONSTRAINT Allowed
         INVARIANT Safe
 
-        """)
+        """
         let parsed = Parser.parseConfigFile(source: output)
         #expect(!parsed.hasError)
+        #expect(parsed.description == output)
         let bindings = parsed.directives.compactMap { $0.as(ConfigConstantsDirectiveSyntax.self) }.flatMap(\.bindings)
         #expect(bindings.map { $0.moduleScope?.module.text } == ["ZSequences", "NEXT", "ZSequences", nil])
         #expect(bindings.map(\.value.trimmedDescription) == ["INVARIANT", "Bound", "_Bound", "Bound"])
@@ -35,48 +29,32 @@ struct ConfigurationValueExportTests {
     }
 
     @Test("Configuration names use CFG word rules and preserve directive boundaries")
-    func configurationNames() throws {
-        let config = TLCConfiguration(declarations: [
-            .constant("BOOLEAN", .constant("NEXT")),
-            .replacement("Limit", module: "NEXT", target: "INVARIANT"),
-        ], checkDeadlock: false, invariants: ["Safe"], properties: [], symmetry: [])
-        let output = try config.render(usesSymmetryReduction: false)
-        #expect(output == """
+    func configurationNames() {
+        let output = """
         SPECIFICATION Spec
         CHECK_DEADLOCK FALSE
         CONSTANT BOOLEAN = NEXT
         CONSTANT Limit <- [NEXT]INVARIANT
         INVARIANT Safe
 
-        """)
+        """
         let parsed = Parser.parseConfigFile(source: output)
         #expect(!parsed.hasError)
+        #expect(parsed.description == output)
         #expect(parsed.directives.compactMap { $0.as(ConfigConstantsDirectiveSyntax.self) }.flatMap(\.bindings)
             .map(\.nameComponents.trimmedDescription) == ["BOOLEAN", "Limit"])
         #expect(parsed.directives.map { $0.firstToken(viewMode: .sourceAccurate)?.text }
             == ["SPECIFICATION", "CHECK_DEADLOCK", "CONSTANT", "CONSTANT", "INVARIANT"])
 
-        // A TLA+ reserved word names no constant, so the parser rejects it as a replaced name.
-        for declaration in [TLCDeclaration.constant("NEXT", .int(1)),
-                            .replacement("MODULE", module: "NEXT", target: "INVARIANT")] {
-            let invalid = TLCConfiguration(declarations: [declaration],
-                checkDeadlock: false, invariants: [], properties: [], symmetry: [])
-            #expect(throws: CompilationDiagnostic.self) {
-                try invalid.render(usesSymmetryReduction: false)
-            }
+        for line in ["CONSTANT NEXT = 1", "CONSTANT MODULE <- [NEXT]INVARIANT"] {
+            let invalid = Parser.parseConfigFile(source: line)
+            #expect(invalid.hasError || invalid.directives.count != 1)
         }
     }
 
     @Test("directive spellings remain bare model values in equality and nested set positions")
-    func contextualModelValueBindings() throws {
-        let nested: TLAValue = .set([.set([.constant("NEXT"), .constant("k1")]), .set([.constant("VIEW")])])
-        let config = TLCConfiguration(declarations: [
-            .constant("Alias", .constant("NEXT")),
-            .replacement("Nat", module: "ZSequences", target: "Bound"),
-            .constant("Keys", nested),
-            .actionConstraint("Allowed")
-        ], checkDeadlock: true, invariants: ["Safe"], properties: [], symmetry: [])
-        #expect(try config.render(usesSymmetryReduction: false) == """
+    func contextualModelValueBindings() {
+        let text = """
         SPECIFICATION Spec
         CHECK_DEADLOCK TRUE
         CONSTANT Alias = NEXT
@@ -85,92 +63,111 @@ struct ConfigurationValueExportTests {
         ACTION_CONSTRAINT Allowed
         INVARIANT Safe
 
-        """)
+        """
+        let parsed = Parser.parseConfigFile(source: text)
+        #expect(!parsed.hasError)
+        let bindings = parsed.directives.compactMap { $0.as(ConfigConstantsDirectiveSyntax.self) }.flatMap(\.bindings)
+        #expect(bindings.map(\.value.trimmedDescription) == ["NEXT", "Bound", "{{NEXT, k1}, {VIEW}}"])
+        #expect(parsed.directives.last?.trimmedDescription == "INVARIANT Safe")
     }
 
     @Test("contextual model values do not allow unpromoted composite configuration values")
     func contextualModelValueRequiresLiteralBinding() {
-        let config = TLCConfiguration(declarations: [.constant("Mixed", .set([.constant("NEXT"), .tuple([.int(1)])]))],
-            checkDeadlock: false, invariants: [], properties: [], symmetry: [])
-        #expect(throws: (any Error).self) { try config.render(usesSymmetryReduction: false) }
+        let mixed: TLAValue = .set([.constant("NEXT"), .tuple([.int(1)])])
+        #expect(!mixed.isTLCConfigurationLiteral)
+        #expect(throws: EvidenceFormatError.self) { try export(mixed, as: "Set<Member>") }
     }
 
     @Test("TLC configuration literals retain their direct representation", arguments: [
-        (TLAValue.int(0), "0"), (.int(1_000_000_000), "1000000000"), (.bool(true), "TRUE"),
-        (.string("jug"), #""jug""#), (.constant("Jug"), "Jug"), (.set([.constant("Jug")]), "{Jug}"),
-        (.set([.set([]), .set([.int(3), .int(5)])]), "{{3, 5}, {}}")])
-    func preservesLiterals(_ input: (value: TLAValue, expression: String)) throws {
-        let rendered = try render(input.value)
-        #expect(rendered.tlaBundle.cfg.contains("CONSTANT Input = \(input.expression)\n"))
-        #expect(!rendered.tlaBundle.tla.contains("__SwiftTLAParameter__0 =="))
+        (TLAValue.int(0), "Int", "0"), (.int(1_000_000_000), "Int", "1000000000"),
+        (.bool(true), "Bool", "TRUE"), (.string("jug"), "String", #""jug""#),
+        (.constant("Jug"), "Member", "Jug"), (.set([.constant("Jug")]), "Set<Member>", "{Jug}"),
+        (.set([.set([]), .set([.int(3), .int(5)])]), "Set<Set<Int>>", "{{}, {3, 5}}")])
+    func preservesLiterals(_ input: (value: TLAValue, type: String, expression: String)) throws {
+        let module = try export(input.value, as: input.type)
+        #expect(input.value.isTLCConfigurationLiteral)
+        #expect(module.configuration.contains("CONSTANT Input = \(input.expression)\n"))
+        #expect(!module.tla.contains("__SwiftTLASetting0__ =="))
+        #expect(!Parser.parseConfigFile(source: module.configuration).hasError)
     }
 
     @Test("a configuration-only encoded string opts into decoded TLC evidence")
     func encodedConfigurationString() throws {
-        let bundle = try render(.string("é")).tlaBundle
-        #expect(!bundle.tla.contains(FormalStringEncoding.declaration))
+        let module = try export(.string("é"), as: "String")
+        let bundle = try module.comparisonBundle(checking: [], checkDeadlock: true)
+        #expect(bundle.tla.contains(FormalStringEncoding.declaration))
         #expect(bundle.cfg.contains(#""__SwiftTLA_UTF8_V1__C3A9""#))
         #expect(bundle.usesFormalStringEncoding)
 
         let unmarkedExternal = TLAModuleBundle.external(root: .init(
-            name: bundle.root.name, tla: bundle.tla, cfg: bundle.cfg))
+            name: bundle.root.name, tla: "---- MODULE ConfigurationValue ----\n====\n", cfg: bundle.cfg))
         #expect(!unmarkedExternal.usesFormalStringEncoding)
     }
 
-    @Test("nonliteral configuration values use collision-free definitions in both exports", arguments: [
-        (TLAValue.function([:]), #"[__tla_fn_0 \in {} |-> TRUE]"#),
+    @Test("nonliteral settings use collision-free definitions in both exports", arguments: [
+        (TLAValue.function([:]), "[String: Int]", "<<>>"),
         (.function([.string("small"): .int(3), .string("big"): .int(5)]),
-         #"[__tla_fn_0 \in {"big", "small"} |-> CASE (__tla_fn_0 = "big") -> 5 [] (__tla_fn_0 = "small") -> 3]"#),
-        (.tuple([.int(1), .int(2)]), "<<1, 2>>"), (.tuple([.constant("Jug")]), "<<JugAlias>>"),
-        (.record(["count": .int(2)]), "[count |-> 2]"),
-        (.record(["WF_z": .int(1)]), #"[__tla_fn_0 \in {"WF_z"} |-> 1]"#),
+         "[String: Int]", #""big" :> 5 @@ "small" :> 3"#),
+        (.tuple([.int(1), .int(2)]), "[Int]", "<<1, 2>>"),
+        (.tuple([.constant("Jug")]), "[Member]", "<<Jug>>"),
+        (.record(["count": .int(2)]), "Count", "[count |-> 2]"),
+        (.function([.constant("Jug"): .constant("Jug")]), "[Member: Member]", "Jug :> Jug"),
+        (.set([.tuple([.constant("Jug")])]), "Set<[Member]>", "{<<Jug>>}"),
+        (.int(-1), "Int", "-1"), (.int(1_000_000_001), "Int", "1000000001"),
+        (.int(Int(Int32.max)), "Int", "2147483647"),
+        (.set([.int(1_000_000_001)]), "Set<Int>", "{1000000001}"),
+        (.set([.function([.int(1): .int(2)])]), "Set<[Int: Int]>", "{1 :> 2}"),
+        (.string("line\nbreak"), "String", #""line\nbreak""#), (.string("a\"b"), "String", #""a\"b""#),
+        (.string("a\\b"), "String", #""a\\b""#),
+        (.string("__SwiftTLASetting0\""), "String", #""__SwiftTLASetting0\"""#)])
+    func substitutesCompositeValues(_ input: (value: TLAValue, type: String, expression: String)) throws {
+        let module = try export(input.value, as: input.type)
+        let selected = try module.comparisonBundle(checking: [], checkDeadlock: false)
+        #expect(!input.value.isTLCConfigurationLiteral)
+        for configuration in [module.configuration, selected.cfg] {
+            #expect(configuration.contains("CONSTANT Input <- __SwiftTLASetting0__\n"))
+            #expect(!configuration.contains("CONSTANT Input ="))
+            #expect(!Parser.parseConfigFile(source: configuration).hasError)
+        }
+        #expect(module.tla.contains("\n__SwiftTLASetting0__ == \(input.expression)\n"))
+        #expect(module.tla == selected.tla)
+    }
+
+    @Test("formal records keep keys that cannot name Swift properties", arguments: [
+        (TLAValue.record(["WF_z": .int(1)]), #"[__tla_fn_0 \in {"WF_z"} |-> 1]"#),
         (.record(["SF_z": .bool(true)]), #"[__tla_fn_0 \in {"SF_z"} |-> TRUE]"#),
-        (.record(["_1": .constant("Jug")]), #"[__tla_fn_0 \in {"_1"} |-> JugAlias]"#),
+        (.record(["_1": .constant("Jug")]), #"[__tla_fn_0 \in {"_1"} |-> Jug]"#),
         (.record(["field with space": .int(2)]), #"[__tla_fn_0 \in {"field with space"} |-> 2]"#),
         (.record(TLARecord([])), #"[__tla_fn_0 \in {} |-> TRUE]"#),
         (.record(["é": .int(2)]), #"[__tla_fn_0 \in {"__SwiftTLA_UTF8_V1__C3A9"} |-> 2]"#),
         (.record(["e\u{301}": .int(2)]), #"[__tla_fn_0 \in {"__SwiftTLA_UTF8_V1__65CC81"} |-> 2]"#),
-        (.record(["Jug": .constant("Jug")]), "[Jug |-> JugAlias]"),
-        (.function([.constant("Jug"): .constant("Jug")]), #"[__tla_fn_0 \in {JugAlias} |-> JugAlias]"#),
-        (.set([.tuple([.constant("Jug")])]), "{<<JugAlias>>}"), (.int(-1), "-1"),
-        (.int(1_000_000_001), "(1 * 1000000000 + 1)"),
-        (.int(Int(Int32.max)), "(2 * 1000000000 + 147483647)"),
-        (.set([.int(1_000_000_001)]), "{(1 * 1000000000 + 1)}"),
-        (.set([.function([.int(1): .int(2)])]), #"{[__tla_fn_0 \in {1} |-> 2]}"#),
-        (.string("line\nbreak"), #""line\nbreak""#), (.string("a\"b"), #""a\"b""#),
-        (.string("__SwiftTLAParameter__0\""), #""__SwiftTLAParameter__0\"""#)])
-    func substitutesCompositeValues(_ input: (value: TLAValue, expression: String)) throws {
-        for closedConstant in [false, true] {
-            let rendered = try render(input.value, closedConstant: closedConstant)
-            let selected = try rendered.selectingChecks(ModelChecks<String>(properties: []),
-                formalPropertyNames: [:], fairnessProfile: "Profile")
-            let bundles = [rendered.tlaBundle, selected.tlaBundle]
-            for bundle in bundles {
-                #expect(bundle.cfg.contains("CONSTANT Input <- __SwiftTLAParameter__0\n"))
-                #expect(!bundle.cfg.contains("CONSTANT Input ="))
-                #expect(bundle.tla.contains("__SwiftTLAParameter__0 == \(input.expression)\n===="))
-                if input.expression.contains("__SwiftTLA_UTF8_V1__") {
-                    #expect(bundle.usesFormalStringEncoding)
-                }
-            }
-        }
+        (.record(["Jug": .constant("Jug")]), "[Jug |-> Jug]")])
+    func formalRecordKeys(_ input: (value: TLAValue, expression: String)) throws {
+        #expect(!input.value.isTLCConfigurationLiteral)
+        #expect(try TLAExpressionSource.literal(input.value).description == input.expression)
     }
 
-    private func render(_ value: TLAValue, closedConstant: Bool = false) throws -> RenderedSpecification {
-        func source(parameter: String) -> TLAModuleSource {
-            TLAModuleSource(name: "ConfigurationValue", extends: [], body: [
-                "CONSTANTS Input, JugAlias", "\(parameter) == TRUE", "Spec == TRUE", "ProfileSpec == TRUE"])
-        }
-        // The module already declares two prefixes of the configured operator's name, so the operator takes the third.
-        return try RenderedSpecification(_generatedModule: source(parameter: "__SwiftTLAParameter_0"),
-            compilationIdentity: "configuration-value",
-            declarations: [.constant("JugAlias", .constant("Jug"))] + (closedConstant ? [.constant("Input", value)] : []),
-            _generatedConstants: closedConstant ? [ConstantDecl("Input", value)] : [], checkDeadlock: true,
-            _generatedIntegerBitWidth: Int.bitWidth,
-            _generatedIntrinsicInvariants: [],
-            invariants: [], reachabilityProperties: [], properties: [], refinements: [], symmetry: [],
-            actions: [],
-            _generatedParameters: closedConstant ? [] : [(name: "Input", value: value)],
-            _generatedFairnessProfileOperators: ["Profile": "ProfileSpec"])
+    private func export(_ input: TLAValue, as type: String) throws -> ExportedModule {
+        let model = try checkedModel(source: """
+            enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+                case Jug
+                static let finiteValues = allCases
+                var tlaValue: TLAValue { .constant(rawValue) }
+                init?(formalValue: TLAValue) {
+                    guard case .constant(let name) = formalValue else { return nil }
+                    self.init(rawValue: name)
+                }
+            }
+            struct Count { let count: Int }
+            @TLAModel struct ConfigurationValue {
+                let Input: \(type)
+                private(set) var __SwiftTLASetting0 = 0
+                private(set) var __SwiftTLASetting0_ = 0
+                @Action mutating func advance() { __SwiftTLASetting0 = 1 }
+            }
+            """, declaration: "ConfigurationValue")
+        let token = try #require(TLAStateProjection.Token(validating: "Input"))
+        let settings = try TLAStateProjection(validating: [.init(token: token, value: input)])
+        return try model.configured(with: settings).exported()
     }
 }
