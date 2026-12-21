@@ -39,20 +39,34 @@ struct ProcessTurnContractTests {
     }
 
     @Test("An independent action cannot be an awaited process turn")
-    func rejectsAwaitedIndependentAction() {
+    func rejectsAwaitedIndependentAction() throws {
         let source = """
         @TLAModel struct AwaitedAction {
-            var value = 0
-            @TLAName("Once") @Process static func once() async throws { try await increment() }
+            private(set) var value = 0
+            @TLAName("Once") @Process private static func once() async throws { try await increment() }
             @TLAName("Increment") @Action mutating func increment() { value += 1 }
         }
         """
-        do {
+        let message = "The process step `once` calls the @Action `increment`, so one step of the shipped machine is two steps of the checked one. "
+            + "Move the shared work into a private method that is not an @Action, and call that."
+        let rejected = Gate.check(source: source, file: "AwaitedAction.swift")
+        #expect(rejected.models.isEmpty)
+        #expect(rejected.diagnostics.map(\.message) == [message])
+        let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
             _ = try CompiledModel(source: source, declarationNamed: "AwaitedAction")
-            Issue.record("An independent action was accepted as an awaited turn")
-        } catch {
-            #expect(String(describing: error).contains("Remove @Action from process steps"))
         }
+        #expect(diagnostic.message == message)
+
+        let valid = source.replacingOccurrences(of: "@Action mutating", with: "@Step private mutating")
+        let accepted = Gate.check(source: valid, file: "AwaitedAction.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let model = try #require(accepted.models.first)
+        let process = try #require(model.processes.first)
+        let plan = try #require(process.plan)
+        #expect(plan.turns.map(\.action) == ["Increment"])
+        #expect(process.steps.count == 1)
+        let compiled = try CompiledModel(source: valid, declarationNamed: "AwaitedAction")
+        #expect(try !compiled.nativeMembers().isEmpty)
     }
 
     @Test("An early return inside a branch must not fall through to a later write")
