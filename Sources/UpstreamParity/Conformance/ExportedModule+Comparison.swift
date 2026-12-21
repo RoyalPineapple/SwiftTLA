@@ -12,22 +12,24 @@ extension ExportedModule {
     ) throws -> TLAModuleBundle {
         var modules: [String: TLAModuleFile] = [:]
         var edges: [TLAModuleBundle.ModuleDependency] = []
-        func visit(_ current: ExportedModule) throws {
+        func visit(_ current: ExportedModule, path: [String]) throws {
             for (instance, target) in current.imports.sorted(by: { $0.key.text < $1.key.text }) {
                 let name = target.identifiers.module.text
+                let owner = path + [instance.text]
                 edges.append(.init(importingModule: current.identifiers.module.text,
-                    importedModule: name, structuralPath: [instance.text]))
+                    importedModule: name, structuralPath: owner))
                 if let existing = modules[name] {
                     guard existing.tla == target.tla else { throw TLAModuleBundleIntegrityError.duplicateModule(name) }
-                    continue
+                } else {
+                    modules[name] = .init(name: name, tla: target.tla)
                 }
-                modules[name] = .init(name: name, tla: target.tla)
-                try visit(target)
+                // A shared module can appear under two owners with different substitutions.
+                try visit(target, path: owner)
             }
         }
         let configuration = try checks.selecting(names, checkDeadlock: checkDeadlock, behavior: behavior,
             symmetry: symmetry, view: view, profile: profile, search: .firstViolation)
-        try visit(self)
+        try visit(self, path: [])
         let root = identifiers.module.text
         let files = modules.values.sorted { $0.name < $1.name }
         let provenance: TLAModuleBundle.Provenance
