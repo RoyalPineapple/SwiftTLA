@@ -39,33 +39,14 @@ package struct StructModelSyntax {
     }
 
     struct CheckingProperty {
-        enum Role: String {
-            case assumption = "Assumption"
-            case constraint = "Constraint"
-            case actionConstraint = "ActionConstraint"
-            case stateView = "StateView"
-            case symmetry = "Symmetry"
-            case invariant = "Invariant"
-            case reachable = "Reachable"
-            case temporal = "Temporal"
-            case fairness = "Fairness"
-
-            var result: String {
-                switch self {
-                case .temporal: "TemporalProperty"
-                case .stateView: "Value"
-                case .symmetry: "Set<Element>"
-                case .fairness: "FairnessRule<Action>"
-                default: "Bool"
-                }
-            }
-        }
-
-        let role: Role
+        typealias Role = Gate.CheckingRole
+        let check: Gate.CheckingDeclaration
+        let claimIndex: Int?
         let declaration: DeclSyntax
         let parameters: [Parameter]
-        let name: String
-        let displayLabel: String?
+        var role: Role { check.role }
+        var name: String { check.name.tla ?? check.name.unescapedSwift }
+        var displayLabel: String? { check.name.displayLabel }
         let resultType: TypeSyntax
         let body: CodeBlockItemListSyntax
     }
@@ -107,6 +88,7 @@ package struct StructModelSyntax {
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, process: process?.checked,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
+        facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.queries = invariantQueries
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
@@ -149,31 +131,19 @@ package struct StructModelSyntax {
             case .temporal: return checkedModel.temporals.map { names($0.name) }
             case .symmetry: return []
             default:
-                let kind: SwiftTLACheckedModel.Model.Claim.Role
-                switch role {
-                case .invariant: kind = .invariant
-                case .reachable: kind = .reachable
-                case .assumption: kind = .assumption
-                case .actionConstraint: kind = .actionConstraint
-                case .constraint: kind = .constraint
-                default: return []
-                }
+                guard let kind = role.claimRole else { return [] }
                 return checkedModel.claims.filter { $0.role == kind }.map { names($0.name) }
             }
         }
         // A macro callback can lack sibling declarations. In that case the module gate
         // checks the body, while Swift still needs call sites for the declared properties.
         return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
-            if let method = property.declaration.as(FunctionDeclSyntax.self) {
-                return role == .actionConstraint || role == .temporal ? (property.name, method.name.sourceIdentifierName) : nil
-            }
-            guard let variable = property.declaration.as(VariableDeclSyntax.self),
-                  let token = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }
+            if property.declaration.is(FunctionDeclSyntax.self), role == .fairness { return nil }
             // A view has no answer for `isEnabled(.action(...))`: the machine wraps only Bool claims with its enabledness.
-            if role == .stateView, variable.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "isEnabled" }) {
+            if role == .stateView, property.declaration.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "isEnabled" }) {
                 return nil
             }
-            return (property.name, token.sourceIdentifierName)
+            return (property.name, property.check.name.unescapedSwift)
         }
     }
 
@@ -317,12 +287,16 @@ package struct StructModelSyntax {
         let checkedActions = Dictionary((checked?.model?.actions ?? []).map { ($0.name.swift, $0.name) }) { first, _ in first }
         var actions: [ActionMethod] = []
         var properties: [CheckingProperty] = []
-        for member in members {
+        for (index, member) in members.enumerated() {
+            if let check = header.checks[index] {
+                let inputs = member.decl.as(FunctionDeclSyntax.self).map { header.parameters(of: $0, in: model) } ?? []
+                properties.append(try checkingDeclaration(member.decl, check: check, claimIndex: checked?.claimIndices[index],
+                    primitives: primitives, inputs: inputs))
+                continue
+            }
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 let inputs = header.parameters(of: function, in: model)
-                if let property = try checkingDeclaration(member.decl, attributes: function.attributes, primitives: primitives, inputs: inputs) {
-                    properties.append(property)
-                } else if let attribute = actionAttribute(function) {
+                if let attribute = actionAttribute(function) {
                     guard process?.names.contains(function.name.sourceIdentifierName) != true else {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: attribute)
@@ -335,18 +309,7 @@ package struct StructModelSyntax {
                 continue
             }
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            if let refinement = attribute(named: "Refinement", in: variable.attributes) {
-                guard try checkingDeclaration(member.decl, attributes: variable.attributes, primitives: primitives) == nil,
-                      variable.attributes.compactMap({ $0.as(AttributeSyntax.self) })
-                        .filter({ SourceDeclarationTypes.attributeName($0) == "Refinement" }).count == 1 else {
-                    throw SourceParseDiagnostic(message: "Give a refinement property only one checking role.", source: refinement)
-                }
-                continue
-            }
-            if let property = try checkingDeclaration(member.decl, attributes: variable.attributes, primitives: primitives) {
-                properties.append(property)
-                continue
-            }
+            if attribute(named: "Refinement", in: variable.attributes) != nil { continue }
             if variable.modifiers.contains(where: { $0.name.text == "static" }) {
                 if variable.bindings.count == 1, let binding = variable.bindings.first,
                    case .constant = Gate.Storage(variable, binding) { constants.append(variable) }
@@ -369,6 +332,12 @@ package struct StructModelSyntax {
                 constants.append(variable)
             } else {
                 throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
+            }
+        }
+        if let process {
+            for method in process.implicitMethods {
+                let normalized = ThrowingActionSyntax<StructDeclSyntax>.normalizedRegion(method)
+                actions.append(try process.turn(normalized, primitives: primitives))
             }
         }
         // A model with state and no steps is valid: it is checked on its starting states.
@@ -440,6 +409,10 @@ package struct StructModelSyntax {
     }
 
     /// The action enum and the dispatch table share the same case names and labels.
+    package var linkedOperations: [FunctionDeclSyntax] {
+        actions.compactMap { !$0.isProcessTurn && $0.function.signature.returnClause != nil ? $0.function : nil }
+    }
+
     var actionCases: [ActionMethod] {
         actions + procedures.flatMap(\.turns).map { turn in
             let name = process?.checked?.turns.first { $0.name == turn.swiftName }?.action ?? turn.formalName
@@ -497,6 +470,7 @@ package struct StructModelSyntax {
                 procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
+            + (process?.executableImplicitMethods.map(DeclSyntax.init) ?? [])
     }
 
     static func attribute(named name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {
@@ -547,99 +521,32 @@ package struct StructModelSyntax {
     }
 
     private static func checkingDeclaration(
-        _ declaration: DeclSyntax, attributes: AttributeListSyntax, primitives: ModelPrimitiveBindings, inputs: [Parameter] = []
-    ) throws -> CheckingProperty? {
-        var property: CheckingProperty?
-        for entry in attributes {
-            guard let attribute = entry.as(AttributeSyntax.self) else { continue }
-            guard let kind = SourceDeclarationTypes.attributeName(attribute),
-                  let role = CheckingProperty.Role(rawValue: kind) else { continue }
-            guard property == nil else {
-                throw SourceParseDiagnostic(message: "Give each checking property only one role.", source: attribute)
+        _ declaration: DeclSyntax, check: Gate.CheckingDeclaration, claimIndex: Int?, primitives: ModelPrimitiveBindings, inputs: [Parameter]
+    ) throws -> CheckingProperty {
+        let type: TypeSyntax
+        let statements: CodeBlockItemListSyntax
+        let form: String
+        if let function = declaration.as(FunctionDeclSyntax.self) {
+            form = check.role.methodForm
+            guard let result = function.signature.returnClause?.type, let body = function.body else {
+                throw SourceParseDiagnostic(message: form, source: function.signature)
             }
-            let identifier: TokenSyntax
-            let resultType: TypeSyntax
-            let body: CodeBlockItemListSyntax
-            let parameters: [Parameter]
-            func matchesResult(_ type: TypeSyntax) throws(SourceParseDiagnostic) -> Bool {
-                if role == .fairness { return try primitives.isFairnessRuleType(type) }
-                return type.trimmedDescription == role.result
+            type = result
+            statements = body.statements
+        } else {
+            form = check.role.propertyForm
+            guard let binding = declaration.as(VariableDeclSyntax.self)?.bindings.first,
+                  let result = binding.typeAnnotation?.type, let body = binding.accessorBlock?.getterBody else {
+                throw SourceParseDiagnostic(message: form, source: declaration)
             }
-            if role == .actionConstraint, attribute.arguments?.as(LabeledExprListSyntax.self)?.isEmpty == false {
-                // `@ActionConstraint(on: \Self.value) func f(_ before: T, _ after: T)` is the old spelling.
-                throw SourceParseDiagnostic(message: actionConstraintForm, source: attribute)
-            }
-            if let function = declaration.as(FunctionDeclSyntax.self) {
-                let actionConstraint = role == .actionConstraint
-                let arity = function.signature.parameterClause.parameters.count
-                guard [.temporal, .fairness, .actionConstraint].contains(role), actionAttribute(function) == nil,
-                      !function.modifiers.contains(where: { ["static", "mutating"].contains($0.name.text) }),
-                      function.genericParameterClause == nil, function.signature.effectSpecifiers == nil,
-                      role == .temporal ? arity > 0 : arity == 1,
-                      !actionConstraint || Self.takesNextState(function),
-                      let type = function.signature.returnClause?.type, try matchesResult(type),
-                      let statements = function.body?.statements else {
-                    let message = actionConstraint ? actionConstraintForm
-                        : role == .temporal ? "Use @Temporal on a nonmutating method with finite parameters and result TemporalProperty."
-                        : "Use @Fairness on a nonmutating method with one parameter and result \(role.result)."
-                    throw SourceParseDiagnostic(message: message, source: function.signature)
-                }
-                identifier = function.name
-                resultType = type
-                body = statements
-                parameters = inputs
-            } else {
-                if role == .actionConstraint {
-                    throw SourceParseDiagnostic(message: actionConstraintForm, source: declaration)
-                }
-                guard let variable = declaration.as(VariableDeclSyntax.self), !variable.modifiers.contains(where: { $0.name.text == "static" }),
-                      variable.bindingSpecifier.text == "var", variable.bindings.count == 1, let binding = variable.bindings.first,
-                      let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
-                      let type = binding.typeAnnotation?.type,
-                      try (role == .symmetry || role == .stateView || matchesResult(type)),
-                      let statements = binding.accessorBlock?.getterBody else {
-                    throw SourceParseDiagnostic(message: "@\(kind) requires an instance `var name: \(role.result) { ... }` with only a getter.",
-                        source: declaration)
-                }
-                identifier = token
-                resultType = type
-                body = statements
-                parameters = []
-            }
-            let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) ?? []
-            let names = try Self.spellings(in: attributes, acceptsLabel: declaration.is(VariableDeclSyntax.self) || role == .temporal)
-            let name = names.formal ?? identifier.sourceIdentifierName
-            switch role {
-            case .invariant, .reachable, .temporal, .stateView, .symmetry, .actionConstraint, .fairness:
-                // A claim is named by its property. `@TLAName("Name")` gives it another name in TLA+.
-                if let leftover = writtenName(in: attribute, owner: "claim", by: "property") { throw leftover }
-                guard arguments.isEmpty else {
-                    throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
-                }
-            case .assumption, .constraint:
-                guard arguments.isEmpty else {
-                    throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
-                }
-            }
-            property = CheckingProperty(role: role, declaration: declaration, parameters: parameters, name: name,
-                displayLabel: names.label, resultType: resultType, body: body)
+            type = result
+            statements = body
         }
-        return property
-    }
-
-    /// The one form of an action constraint, which every diagnostic about one shows.
-    static let actionConstraintForm = "Write an action constraint as a nonmutating method that takes the state after the "
-        + "step and returns Bool: `@ActionConstraint func allowed(next: Self) -> Bool { next.sent <= sent + 1 }`. "
-        + "`self` is the state before the step."
-
-    /// `func f(next: Self)`: one parameter labelled `next`, of the model's own type, with no other name and no domain.
-    static func takesNextState(_ function: FunctionDeclSyntax) -> Bool {
-        guard let parameter = function.signature.parameterClause.parameters.first,
-              function.signature.parameterClause.parameters.count == 1,
-              parameter.firstName.text == "next", parameter.secondName == nil, parameter.attributes.isEmpty,
-              parameter.defaultValue == nil, parameter.ellipsis == nil,
-              parameter.type.trimmedDescription == "Self" else { return false }
-        return true
+        if check.role == .fairness, try !primitives.isFairnessRuleType(type) {
+            throw SourceParseDiagnostic(message: form, source: declaration)
+        }
+        return CheckingProperty(check: check, claimIndex: claimIndex, declaration: declaration,
+            parameters: inputs, resultType: type, body: statements)
     }
 
     static func spellings(

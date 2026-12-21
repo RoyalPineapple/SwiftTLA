@@ -111,6 +111,13 @@ import Testing
         #expect(graph.transitions.keys.contains { $0.state.done == [0, 1] })
     }
 
+    @Test func conditionalProgressKeepsTheReturnedNumberUntilItsConsumer() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedOptionalBranches.Machine.initialMachines(), maximumStates: 10)
+        #expect(graph.transitions.count == 8)
+        #expect(graph.transitions.keys.contains { $0.state.value == 0 && $0.state.seen == [2, 5] })
+        #expect(graph.transitions.keys.allSatisfy { $0.state.value >= 0 })
+    }
+
     @Test func eachMemberBindsOnlyItsOwnOptionalResults() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedSelection.Machine.initialMachines(), maximumStates: 100)
         #expect(graph.transitions.count == 80)

@@ -14,12 +14,12 @@ extension StructModelSyntax {
     /// Preserve the source member's visibility independently of its formal spelling.
     /// Without a complete checked body only the complete machine can answer.
     var invariantQueries: [String: GeneratedSurface.AuthoredStruct.Query] {
-        let claims = checkedModel?.claimDependencies.filter { $0.role == .invariant && $0.isAuthored } ?? []
+        let claims = checkedModel?.claimDependencies ?? []
         var result: [String: GeneratedSurface.AuthoredStruct.Query] = [:]
         for property in properties where property.role == .invariant {
             guard let declaration = property.declaration.as(VariableDeclSyntax.self) else { continue }
             guard let visibility = InvariantQueries.access(declaration.modifiers) else { continue }
-            let requirement = claims.first { ($0.name.tla ?? $0.name.unescapedSwift) == property.name }?.requirements
+            let requirement = property.claimIndex.map { claims[$0].requirements }
             let context: GeneratedSurface.AuthoredStruct.Query.Context
             if let requirement, !requirement.needsMachine, !requirement.needsMembers {
                 context = requirement.needsSnapshot ? .snapshot : .value

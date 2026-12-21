@@ -145,7 +145,7 @@ package enum ModelSourceCompiler {
         input.linkedLibrarySources = linked.librarySources
         input.invariantLocation = invariantLocation
         input.armLocation = armLocation
-        input.effectBinding = model.effectDeclaration.map { _ in "outputs" }
+        input.effectBinding = model.effectDeclaration != nil || model.process?.checked?.plan?.waiting != nil ? "outputs" : nil
         return ParsedModel(authored: model, declarations: declarations, typeName: model.typeName, members: withGenerated, header: header,
             effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,

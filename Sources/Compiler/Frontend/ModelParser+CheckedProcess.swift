@@ -46,16 +46,31 @@ extension ParserSession {
             components.variables.append(.init(name: local.storageName, initialization: .expression(initial),
                 generatedSwiftType: type.swiftType, resolvedValueType: type, origin: .compiler))
         }
+        if plan.waiting != nil {
+            var initial = StateExpr.value(.bool(false))
+            var type = CompiledValueType.bool
+            if let population {
+                initial = .functionLiteral(population.domain, "__process_member", initial)
+                type = .dictionary(population.element, type)
+            }
+            components.variables.append(.init(name: GeneratedSurface.AuthoredStruct.processWaitingName,
+                initialization: .expression(initial), generatedSwiftType: type.swiftType, resolvedValueType: type, origin: .compiler))
+        }
         return try plan.turns.enumerated().map { index, call in
             let action = try turn(index)
             let owner = call.frame?.procedure
             declarationLocations.actions[call.action, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
             let label = AlgorithmLabelModel(name: call.sourceLabel)
             let bindings = CheckedCall(process: process, plan: plan, source: action.function, index: index)
-            let completed = try bindings.move(call.completed)
+            let completed: [AlgorithmStatementModel]
+            if let invocation = call.call {
+                completed = [.set(target: try bindings.target(invocation.waiting), value: .value(.bool(true))), .goto(label)]
+            } else {
+                completed = try bindings.move(call.completed)
+            }
             let other = try call.otherwise.map(bindings.move) ?? completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
-                onFalse: other, onNil: call.absent.map(bindings.move))
+                onFalse: other, onNil: call.absent.map(bindings.move), conditional: call.conditional)
             guard let arguments = try call.arguments(reading: bindings.expression) else { throw bindings.unsupported }
             var scope = sourceScope
             for (input, value) in arguments {
@@ -72,7 +87,9 @@ extension ParserSession {
                 scope = scope.extending(binding: input.name, to: value, shape: type)
             }
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
-            if let field = call.result, plan.forwarded[field] != nil {
+            if call.call != nil {
+                save = nil
+            } else if let field = call.result, plan.forwarded[field] != nil {
                 save = { value in value == nil ? other : completed }
             } else if let field = call.result {
                 let storage = try bindings.target(field)
@@ -83,7 +100,11 @@ extension ParserSession {
             } else {
                 save = nil
             }
-            let body = try processBody(action, scope: scope, helpers: helpers, paths: paths, save: save)
+            var body = try processBody(action, scope: scope, helpers: helpers, paths: paths, save: save)
+            if let invocation = call.call {
+                let waiting = try bindings.target(invocation.waiting).expression
+                body.insert(.when(.equal(waiting, .value(.bool(false)))), at: 0)
+            }
             if let conflict = captures.reorderedRead(in: body) {
                 throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                     source: action.function)
@@ -104,7 +125,9 @@ private struct CheckedCall {
     let index: Int
 
     func target(_ field: FieldID) throws -> AlgorithmLValueModel {
-        guard let name = plan.forwarded[field] ?? plan.locals.first(where: { $0.field == field })?.storageName else {
+        let name = field == plan.waiting ? GeneratedSurface.AuthoredStruct.processWaitingName
+            : plan.forwarded[field] ?? plan.locals.first(where: { $0.field == field })?.storageName
+        guard let name else {
             throw unsupported
         }
         let root = AlgorithmLValueModel.root(name)

@@ -58,6 +58,11 @@ struct ExprReader {
             case .present(let payload):
                 let value = try read(payload, &scope, expecting: wrapped)
                 return try apply(.optionalSome, [value], node, at)
+            case .conditional(let test, let yes, let no):
+                let condition = try read(test, &scope, expecting: .bool)
+                let positive = try read(yes, &scope, expecting: expecting)
+                let negative = try read(no, &scope, expecting: expecting)
+                return try malformed(node) { () throws(Expr.Malformed) in try .conditional(condition, positive, negative, at: at) }
             }
         }
         if let call = node.as(FunctionCallExprSyntax.self) {

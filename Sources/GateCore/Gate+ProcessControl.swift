@@ -35,11 +35,13 @@ extension Gate {
         let identifier: TokenSyntax
         let conditional: Bool
         let node: Syntax
+        var generated = false
         var name: String { identifier.text }
 
         /// A binding may outlive its Swift scope in the checked state. Only the body that
         /// introduced the binding may read it. A guard introduces its name after the else block.
         var visible: Range<Int> {
+            if generated { return 0..<Int.max }
             var node = self.node
             var start = node.endPosition.utf8Offset
             while let parent = node.parent {
@@ -72,11 +74,18 @@ extension ProcessControl {
     /// alone would spin forever before either the checker or Swift could run a step.
     private func reachesLoop(_ index: Int, from next: Gate.ProcessNext) -> Bool {
         switch resolve(next) {
-        case .loop(let target): target == index
-        case .test(_, let yes, let no): reachesLoop(index, from: yes) || reachesLoop(index, from: no)
-        case .advance(let range): reachesLoop(index, from: ranges[range].after)
-        case .enter(_, let body): reachesLoop(index, from: body)
-        case .site, .finished: false
+        case .loop(let target): return target == index
+        case .test(_, let yes, let no): return reachesLoop(index, from: yes) || reachesLoop(index, from: no)
+        case .advance(let range): return reachesLoop(index, from: ranges[range].after)
+        case .enter(_, let body): return reachesLoop(index, from: body)
+        case .site(let site):
+            // An inferred synchronous region is work, but cannot make an
+            // otherwise suspension-free loop valid.
+            if sites[site].region != nil, sites[site].linked == nil, case .plain(let following) = sites[site].exit {
+                return reachesLoop(index, from: following)
+            }
+            return false
+        case .finished: return false
         }
     }
 
@@ -84,8 +93,45 @@ extension ProcessControl {
         _ items: [CodeBlockItemSyntax], then next: Gate.ProcessNext, breakTo: Gate.ProcessNext?
     ) throws(Refusal) -> Gate.ProcessNext {
         var next = next
-        for item in items.reversed() { next = try statement(item, then: next, breakTo: breakTo) }
+        var synchronous: [CodeBlockItemSyntax] = []
+        var fuseRequest = false
+        for item in items.reversed() {
+            if isSynchronous(item) {
+                synchronous.append(item)
+            } else {
+                next = try region(Array(synchronous.reversed()), then: next, attachToRequest: fuseRequest)
+                synchronous.removeAll()
+                next = try statement(item, then: next, breakTo: breakTo)
+                fuseRequest = directLinkedAwait(item)
+            }
+        }
+        next = try region(Array(synchronous.reversed()), then: next, attachToRequest: fuseRequest)
         return next
+    }
+
+    private func directLinkedAwait(_ item: CodeBlockItemSyntax) -> Bool {
+        if let source = item.item.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value {
+            return Gate.AwaitedCall(source)?.receiver != nil
+        }
+        if let source = item.item.as(ReturnStmtSyntax.self)?.expression { return Gate.AwaitedCall(source)?.receiver != nil }
+        guard let expression = expression(item) else { return false }
+        if let assignment = expression.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self) {
+            return Gate.AwaitedCall(assignment.rightOperand)?.receiver != nil
+        }
+        return Gate.AwaitedCall(expression)?.receiver != nil
+    }
+
+    private func expression(_ item: CodeBlockItemSyntax) -> ExprSyntax? {
+        item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+    }
+
+    private func isSynchronous(_ item: CodeBlockItemSyntax) -> Bool {
+        // Loops with no suspension would never return control to the checker.
+        guard !item.item.is(WhileStmtSyntax.self), !item.item.is(ForStmtSyntax.self),
+              !item.item.is(GuardStmtSyntax.self), !Gate.AwaitedCalls(in: item).foundAwait else { return false }
+        return !item.tokens(viewMode: .sourceAccurate).contains {
+            $0.tokenKind == .keyword(.return) || $0.tokenKind == .keyword(.break)
+        }
     }
 
     private mutating func statement(
@@ -102,6 +148,9 @@ extension ProcessControl {
             return try orderedLoop(loop, then: next)
         }
         if let loop = item.item.as(WhileStmtSyntax.self) {
+            guard Gate.AwaitedCalls(in: loop.body).foundAwait || Gate.AwaitedCalls(in: loop.conditions).foundAwait else {
+                throw expressions.refuse(loop.whileKeyword, "A loop in a process awaits a `@Step`; otherwise it never gives way.")
+            }
             let index = loops.count
             loops.append(nil)
             let body = try sequence(Array(loop.body.statements), then: .loop(index), breakTo: next)
@@ -137,6 +186,16 @@ extension ProcessControl {
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
         guard let expression else { throw expressions.refuse(item, "This kind of statement is not in a process yet.") }
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, then: next, breakTo: breakTo) }
+        if let assignment = expression.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self),
+           let invocation = Gate.AwaitedCall(assignment.rightOperand), invocation.receiver != nil {
+            let kept = generatedBinding(for: invocation)
+            let update = assignment.with(\.rightOperand, ExprSyntax(DeclReferenceExprSyntax(baseName: kept.identifier)))
+            // Make the assignment part of the resumed region, which may also
+            // perform more synchronous writes or issue a second request.
+            let resumed = try region([CodeBlockItemSyntax(item: .expr(ExprSyntax(update)))], then: next,
+                attachToRequest: true, attachToRegion: true)
+            return try wait(assignment.rightOperand, kept: kept, exit: .plain(resumed))
+        }
         return try wait(expression, kept: nil, exit: .plain(next))
     }
 

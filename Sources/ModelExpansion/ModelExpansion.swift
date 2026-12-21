@@ -103,7 +103,7 @@ extension ModelExpansion {
         let initializers = try modelInitializers(model, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
             positionType: !ownPart && compiled.carriesStorage ? syntax.refinementPositionType : nil,
             carriesStorage: compiled.carriesStorage)
-        return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
+        return initializers + operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
     package static func expandMembers(
@@ -238,6 +238,7 @@ extension ModelExpansion {
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, in: ownContext) { model in
                     try SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
+                        + serviceInterfaces(system, in: host)
                 }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))

@@ -1,25 +1,10 @@
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct ConstantStateClaimsTests {
     @Test("constant operators retain witnesses when their state arguments are unused")
     func preservesIgnoredStateArguments() throws {
-        let predicates = TLASpec("ConstantPredicates") {
-            DefineRecursive("Never", params: ["ignored"]) { StateExpr.value(.bool(false)) }
-        }
-        let value = Var<Int>("value")
-        let target = Instance("Predicates", of: predicates)
-        let source = TLASpec("IgnoredStateArgument") {
-            Variable(value, 0)
-            Action("stay") { value.stays }
-            target
-            Invariant("NeverHolds") { target.call("Never", value.stateExpr) }
-        }
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
-        #expect(program.behavior.invariants.count == 1)
-
         let checked = try CheckedTurn(source: """
             @TLALibrary enum Predicates {
                 static func Never(_ ignored: Int) -> Bool { false }

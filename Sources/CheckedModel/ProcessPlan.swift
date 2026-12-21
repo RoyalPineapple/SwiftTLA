@@ -89,14 +89,18 @@ extension Model.Process {
             package let operation: String
             package let arguments: [Expr]
             package let result: FieldID
+            package let waiting: FieldID
             package let continuation: Int?
             package let span: SourceSpan
 
-            package init(role: String, operation: String, arguments: [Expr], result: FieldID, continuation: Int?, span: SourceSpan) {
+            package init(
+                role: String, operation: String, arguments: [Expr], result: FieldID, waiting: FieldID, continuation: Int?, span: SourceSpan
+            ) {
                 self.role = role
                 self.operation = operation
                 self.arguments = arguments
                 self.result = result
+                self.waiting = waiting
                 self.continuation = continuation
                 self.span = span
             }
@@ -174,6 +178,7 @@ extension Model.Process {
         package let canOmitPosition: Bool
         package let locals: [Local]
         package let turns: [Turn]
+        package var waiting: FieldID? { turns.compactMap(\.call).first?.waiting }
         package var storesFrames: Bool { turns.contains { $0.frame != nil } }
         /// Existing per-member fields that also hold the result of a turn.
         package let forwarded: [FieldID: String]

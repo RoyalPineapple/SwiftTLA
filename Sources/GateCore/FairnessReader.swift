@@ -22,14 +22,6 @@ extension ExprReader {
     }
 
     /// Resolve whole action families after the process has added its steps.
-    func fairnessGroup(_ variable: VariableDeclSyntax, actions: [Model.Action], _ scope: inout Scope) throws(Refusal) -> Model.FairnessGroup {
-        guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
-            case .getter(let body)? = binding.accessorBlock?.accessors
-        else { throw refuse(variable, "A fairness property gives one rule.") }
-        let label = Name(name.text, tla: try ModelReader.rename(variable.attributes, self))
-        return try fairnessRule(body, name: label, parameter: nil, actions: actions, methods: [], &scope)
-    }
-
     func fairnessRule(
         _ body: CodeBlockItemListSyntax, name: Name, parameter: Model.Parameter?,
         actions: [Model.Action], methods: [FunctionDeclSyntax], _ scope: inout Scope
