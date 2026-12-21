@@ -11,6 +11,13 @@ struct Store {
         !(checkout.reserved && warehouse.removed)
     }
 
+    @Invariant var exactlyOneAfterBothAnswers: Bool {
+        !(checkout.answered && warehouse.answered) || checkout.reserved != warehouse.removed
+    }
+
+    // Each wire is weakly fair and each client's process is fair.
+    @Temporal var completed: TemporalProperty { .eventually(checkout.answered && warehouse.answered) }
+
     @Reachable var checkoutWins: Bool {
         checkout.answered && warehouse.answered && checkout.reserved && !warehouse.removed
     }
@@ -38,7 +45,7 @@ struct Inventory {
 }
 
 
-@TLAModel
+@Fair @TLAModel
 struct Checkout {
     @Linked var inventory: Inventory
     private(set) var answered = false
@@ -52,7 +59,7 @@ struct Checkout {
     @Invariant var atomicAnswer: Bool { !reserved || answered }
 }
 
-@TLAModel
+@Fair @TLAModel
 struct Warehouse {
     @Linked var inventory: Inventory
     private(set) var answered = false
@@ -67,6 +74,8 @@ struct Warehouse {
         removed = accepted
         answered = true
     }
+
+    @Invariant var atomicAnswer: Bool { !removed || answered }
 }
 
 @TLAModel
@@ -76,11 +85,15 @@ struct TwoCounters {
     @Owned private(set) var second = Checkout(inventory: \Self.$inventory)
 
     @Invariant var oneWinner: Bool { !(first.reserved && second.reserved) }
+    @Invariant var exactlyOneAfterBothAnswers: Bool {
+        !(first.answered && second.answered) || first.reserved != second.reserved
+    }
+    @Temporal var completed: TemporalProperty { .eventually(first.answered && second.answered) }
     @Reachable var firstWins: Bool { first.answered && second.answered && first.reserved && !second.reserved }
     @Reachable var secondWins: Bool { first.answered && second.answered && !first.reserved && second.reserved }
 }
 
-@TLAModel
+@Fair @TLAModel
 struct NamedCheckout {
     @Linked var inventory: Inventory
     private(set) var answered = false

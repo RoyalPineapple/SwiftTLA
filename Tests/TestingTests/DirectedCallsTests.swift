@@ -19,6 +19,8 @@ struct DirectedCallsTests {
     func store() async throws {
         let report = try await #check(Store.self)
         #expect(report.claims["noDoubleAllocation"] == .held)
+        #expect(report.claims["exactlyOneAfterBothAnswers"] == .held)
+        #expect(report.claims["completed"] == .held)
         #expect(report.claims["checkoutWins"] == .reached)
         #expect(report.claims["warehouseWins"] == .reached)
         #expect(Store.Machine.capacities == [2, 2])
@@ -34,6 +36,8 @@ extension DirectedCallsTests {
     func identical() async throws {
         let report = try await #check(TwoCounters.self)
         #expect(report.claims["oneWinner"] == .held)
+        #expect(report.claims["exactlyOneAfterBothAnswers"] == .held)
+        #expect(report.claims["completed"] == .held)
         let machine = try TwoCounters.Machine.makeMachine()
         for (claim, winner, loser) in [("firstWins", "first", "second"), ("secondWins", "second", "first")] {
             let witness = try #require(report.witnesses[claim])
