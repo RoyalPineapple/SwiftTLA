@@ -202,21 +202,21 @@ struct DerivedKeySymmetryTests {
             struct KeyedHandoff<Key: TLAKey> {
                 let keys: Set<Key>
 
-                var handled: Set<Key> = []
+                private(set) var handled: Set<Key> = []
 
                 @TLAName("KeyedHandoff") @Process
-                static func run(@In(\\Self.keys) member: Key) async throws {
+                private static func run(@In(\\Self.keys) member: Key) async throws {
                     try await enter(member)
                     try await handle(member)
                 }
 
-                @Step func enter(_ member: Key) {}
+                @Step private func enter(_ member: Key) {}
 
-                mutating func handle(_ key: Key) async {
+                private mutating func handle(_ key: Key) async {
                     await insert(key)
                 }
 
-                @Step mutating func insert(_ key: Key) {
+                @Step private mutating func insert(_ key: Key) {
                     handled.insert(key)
                 }
 

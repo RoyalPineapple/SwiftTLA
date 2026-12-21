@@ -39,7 +39,7 @@ struct SequentialLoopControlTests {
     @Test("A disabled loop step retains only failures reached before its guard")
     func retainsOverflowBeforeDisabledGuard() throws {
         let assignment = "value += 9_223_372_036_854_775_807"
-        let disabled = "#when(false)"
+        let disabled = "try #when(false)"
 
         for captureFirst in [true, false] {
             let first = captureFirst ? assignment : disabled
@@ -49,12 +49,12 @@ struct SequentialLoopControlTests {
             let source = """
                 @TLAModel
                 struct GuardedLoopOverflow {
-                    var value = 1
-                    var unread = 0
+                    private(set) var value = 1
+                    private(set) var unread = 0
 
-                    @TLAName("loop") @Process static func run() async throws { try await advance() }
+                    @TLAName("loop") @Process private static func run() async throws { try await advance() }
 
-                    @Step mutating func advance() -> Progress<Void> {
+                    @Step private mutating func advance() throws -> Progress<Void> {
                         if value < 2 {
                             unread = 7
                             \(first)

@@ -16,19 +16,19 @@ struct OrderedAssignmentLoweringTests {
         let model = try CompiledModel(fixtureSource: """
             @TLAModel
             struct OtherIntInitializer {
-                var first: Int
-                var second: Int
+                private(set) var first: Int
+                private(set) var second: Int
 
                 init() {
                     first = 1
                     second = first * 2
                 }
 
-                @TLAName("algorithm") @Process static func run() async throws {
+                @TLAName("algorithm") @Process private static func run() async throws {
                     try await step()
                 }
 
-                @Step mutating func step() { first = second }
+                @Step private mutating func step() { first = second }
             }
             """, declarationNamed: "OtherIntInitializer")
         let program = model.program
@@ -113,12 +113,12 @@ struct OrderedAssignmentLoweringTests {
         struct ProcessOrderControl {
             let input: [Int]
             let otherInput: [Int]
-            var items: [Int]
-            var copied: [Int]
-            var marker: [Int] = [7, 9]
-            var limit: Int
-            var cursor = 1
-            var result = 0
+            private(set) var items: [Int]
+            private(set) var copied: [Int]
+            private(set) var marker: [Int] = [7, 9]
+            private(set) var limit: Int
+            private(set) var cursor = 1
+            private(set) var result = 0
 
             init(input: [Int], otherInput: [Int]) {
                 self.input = input
@@ -128,12 +128,12 @@ struct OrderedAssignmentLoweringTests {
                 limit = input.count
             }
 
-            @TLAName("Order") @Process static func run() async throws {
+            @TLAName("Order") @Process private static func run() async throws {
                 while try await readNext() { try await exchange() }
                 try await finish()
             }
 
-            @TLAName("Read") @Step mutating func readNext() -> Progress<Bool> {
+            @TLAName("Read") @Step private mutating func readNext() -> Progress<Bool> {
                 if limit > 1 {
                     cursor = limit - 1
                     limit -= 1
@@ -143,7 +143,7 @@ struct OrderedAssignmentLoweringTests {
                 }
             }
 
-            @TLAName("Exchange") @Step mutating func exchange() {
+            @TLAName("Exchange") @Step private mutating func exchange() {
                 let left = items[cursor - 1]
                 let right = items[cursor]
                 items.swapAt(cursor - 1, cursor)
@@ -151,7 +151,7 @@ struct OrderedAssignmentLoweringTests {
                 result = right * 2
             }
 
-            @Step func finish() {}
+            @Step private func finish() {}
         }
         """
         let parsed = try CompiledModel(source: authored, declarationNamed: "ProcessOrderControl").parsedSpecification
@@ -526,13 +526,13 @@ struct OrderedAssignmentLoweringTests {
         let model = try CompiledModel(fixtureSource: """
             @TLAModel
             struct OrderedIntValidationOutput {
-                var value = 0
+                private(set) var value = 0
 
-                @TLAName("algorithm") @Process static func run() async throws {
+                @TLAName("algorithm") @Process private static func run() async throws {
                     try await step()
                 }
 
-                @Step mutating func step() { value += 1 }
+                @Step private mutating func step() { value += 1 }
 
                 @Invariant var selected: Bool { true }
                 @Invariant var omitted: Bool { false }
