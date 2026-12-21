@@ -2718,8 +2718,10 @@
         "family": "Process",
         "placement": "@Process single sequential instance",
         "entryDisposition": "supported",
-        "entryRule": "One nonthrowing mutating async entry defines the order of awaited turns. The machine owns position and never spawns a task to run the authored body.",
+        "entryRule": "A private static or mutating async throws entry defines process control. An instance process commits synchronous regions atomically. Awaited named steps retain separate turns. The machine owns position and saved values.",
         "sources": [
+          "Sources/GateCore/Gate+ProcessControl.swift#sequence",
+          "Sources/GateCore/ProcessReader.swift#region",
           "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethod",
           "Sources/Compiler/Frontend/ModelParser+Process.swift#registerProcess"
         ],
@@ -2733,6 +2735,8 @@
           "M8.2"
         ],
         "testLeads": [
+          "Tests/GateTests/ImplicitProcessGateTests.swift",
+          "Tests/SwiftTLATests/Frontend/ImplicitTurnTests.swift",
           "Tests/SwiftTLATests/Semantics/SequentialLoopControlTests.swift",
           "Tests/SwiftTLATests/Engine/AuthoredRunToCompletionTests.swift",
           "Tests/SwiftTLATests/Frontend/ProcessClientBoundaryTests.swift",

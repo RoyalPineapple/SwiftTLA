@@ -39,3 +39,25 @@ struct ImplicitTurnTests {
         #expect(start.state.balance == 0)
     }
 }
+
+extension ImplicitTurnTests {
+    @Test func aResumedBranchCommitsItsSynchronousSuffixBeforePublication() throws {
+        let graph = try ReachabilityGraph(initialMachines: ImplicitJoin.Machine.initialMachines(), maximumStates: 5)
+        #expect(graph.transitions.count == 4)
+        #expect(graph.transitions.keys.allSatisfy { $0.state.first == $0.state.second })
+        #expect(graph.transitions.keys.contains { $0.state.second })
+    }
+
+    @Test func aGuardDoesNotPublishTheTemporaryValue() throws {
+        let graph = try ReachabilityGraph(initialMachines: ImplicitGuard.Machine.initialMachines(), maximumStates: 4)
+        #expect(graph.transitions.count == 3)
+        #expect(Set(graph.transitions.keys.map(\.state.count)) == [0, 2])
+    }
+
+    @Test func aLexicalValueStillShadowsAFieldAfterTheAwait() throws {
+        let graph = try ReachabilityGraph(initialMachines: ImplicitShadow.Machine.initialMachines(), maximumStates: 5)
+        #expect(graph.transitions.count == 4)
+        #expect(graph.transitions.keys.allSatisfy { $0.state.saved == 99 })
+        #expect(Set(graph.transitions.keys.map(\.state.observed)) == [0, 7, 8])
+    }
+}

@@ -183,22 +183,32 @@ try foo.send(.book(seat: 2))   // throws if the action is not enabled
 
 ## Processes
 
-Actions can be called from outside to step through states. But sometimes the model has its own work to do, in order. That’s a process. A process is a plain `async` function: each `await` is one atomic step, and the machine keeps track of where you are.
+An `@Action` is an input. An `@Process` describes work the machine schedules itself. Use a private mutating instance method to write state directly. The machine commits a synchronous region as one turn, including branches and calls to ordinary synchronous helpers.
 
-Rules
+```swift
+@TLAModel
+struct Reservation {
+    private(set) var reserved = false
+    private(set) var answered = false
 
-- A process is `@Process private static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
-- The steps it awaits are synchronous `@Step private mutating` methods. Only a process may call a step, with `await`. Calling one from anywhere else, or awaiting a method that isn’t a `@Step`, is a compile error.
-- Each awaited step is one atomic step. Other processes and outside actions can slip in between two steps.
+    @Process private mutating func buy() async throws {
+        reserved = true
+        answered = true
+    }
+
+    @Invariant var atomicAnswer: Bool { reserved == answered }
+}
+```
+
+Both writes become visible together. A private synchronous `@Step` gives you a named boundary for reuse, position checks, `@TLAName` or `@Unfair`. Each awaited named step runs in its own turn. Other work can run between turns. Use `@Process private static func run() async throws` when the process only orders named steps.
+
+- Only the process and its async procedures can await a named step. A linked action that returns a value is a separate kind of await. Its request and the preceding synchronous work commit together. Delivery stores the answer. The next turn runs the statements that use it.
 - Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
 - A procedure is a private `async` instance method. Await it in one place.
 - The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
-- Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
-
-**Export only.** The standalone `swifttla-export` tool accepts three more forms. The current Swift macro cannot generate a runnable machine for these yet.
-
+- The machine tracks progress and schedules internal turns. Call the machine’s public inputs from your app.
 - Use `if let` or `guard let` to unwrap an awaited step’s optional value.
 - Use `for i in 0..<3` to run the same steps in order. The bounds can be integer literals or static integer constants. Each iteration must await a step.
 - To pass a procedure’s last step result to the caller, write `return try await read()`. Each branch can return a different awaited step. The return takes no extra turn.
@@ -234,20 +244,18 @@ A step that waits:
 
 ### Where sync and async go
 
-The rule is short: sync is a step, async is an order. A synchronous method runs all in one go, so it’s one atomic step. An `async` function only says which step comes next, and every `await` is a spot where something else can happen.
+An `await` can suspend a process. A synchronous helper runs in its caller’s turn.
 
 | What | Sync or async | Why |
 | --- | --- | --- |
 | `@Action` | sync, `mutating throws` | One call from outside is one atomic step |
-| Process step | sync, `@Step private mutating` | Each awaited step is one atomic step |
-| `@Process` function | `private static async throws` | It only orders the steps. Each `await` is a boundary between steps |
+| Named process step | sync, `@Step private` | Each awaited step runs in one turn |
+| `@Process` function | `private mutating` or `private static`, `async throws` | Schedules synchronous regions and explicit steps |
 | Procedure | `async`, private | A small process inside a process. It awaits several steps, so other work can run between them. A process calls it with `try await` |
 | Helper | sync, private | Not a step. Its code becomes part of the step that calls it, so nothing can run in the middle. A step calls it with no `await` |
 | Claims | sync, computed properties | Read one state and change nothing |
 
-The quick test is `await`. Called with `await`, it’s a step or a procedure, and other things can happen right there. Called without, it’s a helper, and it runs inside the current step.
-
-So you never need `await` inside an action or a step, and you never write state inside a process function.
+Keep actions and named steps synchronous. Put waits in a process or one of its async procedures.
 
 ### Steps and processes, step by step
 
@@ -259,7 +267,7 @@ Actions and steps are both synchronous, atomic, mutating methods. The only diffe
 | Runs when | The outside world sends it: your app, or the checker at any moment | Its process is at its `await`, and its `#when` conditions pass |
 | Fairness (the promise that it eventually runs) | The caller must keep it | The runtime keeps it |
 
-A process never awaits an `@Action`. If it did, that one method would mean both “the world did this” and “the machine did this”. Instead, the action is the inbox and a step reacts to it.
+A process can request a value from a linked member with `try await inventory.reserve()`. It cannot await an action of its own model. Use a helper for work that belongs to the current turn.
 
 Example: a device that answers pairing requests.
 
