@@ -44,22 +44,21 @@ struct ExecutableFieldIdentityTests {
     @Test("TLC follows the fixed authored binder and distinguishes the same-type substitution when values differ",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTwinIdentity() throws {
-        let model = try CompiledModel(source: Source.model, declarationNamed: Source.modelName)
-        let rendered = try model.render()
-        let root = rendered.tlaBundle.root.tla
-        let wrongWriter = try replaceFormalWriter(in: root, rendered: rendered)
+        let turn = try CheckedTurn(source: Source.model, declaration: Source.modelName)
+        let root = turn.bundle.tla
+        let wrongWriter = try replaceFormalWriter(in: root, turn: turn)
 
-        let original = try runProbe(model: model, rendered: rendered, root: root, initialSeconds: [0, 8],
+        let original = try runProbe(turn: turn, root: root, initialSeconds: [0, 8],
             id: "field-identity-twins")
         try #require(original.outcome == .completed, "\(original.output)")
         print("Semantic probe · field-identity-twins · TLC=two starts, two labeled copies and first overflow")
 
-        let equal = try runProbe(model: model, rendered: rendered, root: wrongWriter, initialSeconds: [0],
+        let equal = try runProbe(turn: turn, root: wrongWriter, initialSeconds: [0],
             id: "field-identity-equal-wrong-writer")
         try #require(equal.outcome == .completed, "\(equal.output)")
         print("Semantic probe · field-identity-equal-wrong-writer · TLC=equal values conceal the wrong writer")
 
-        let different = try runProbe(model: model, rendered: rendered, root: wrongWriter, initialSeconds: [8],
+        let different = try runProbe(turn: turn, root: wrongWriter, initialSeconds: [8],
             id: "field-identity-distinct-wrong-writer")
         try #require(different.outcome == .safetyViolation, "\(different.output)")
         try #require(different.output.contains("Invariant ExpectedTwins is violated"), "\(different.output)")
@@ -70,8 +69,8 @@ struct ExecutableFieldIdentityTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredCollectionIdentity() throws {
         for fixture in CollectionFixture.allCases {
-            let rendered = try CompiledModel(source: fixture.source, declarationNamed: fixture.modelName).render()
-            let bundle = rendered.tlaBundle
+            let turn = try CheckedTurn(source: fixture.source, declaration: fixture.modelName)
+            let bundle = turn.bundle
             #expect(throws: SourceParseDiagnostic.self) {
                 try CompiledModel(source: fixture.source + "\n\n" + CompileAssumptionFixtures.overloads,
                     declarationNamed: fixture.modelName)
@@ -81,7 +80,7 @@ struct ExecutableFieldIdentityTests {
                 bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(integer) : String(integer)
             }
 
-            let tick = try action("tick", in: rendered).emittedInvocationName
+            let tick = try turn.action("tick")
             let name = "FieldIdentityCollectionProbe"
             let probe = #"""
                 ---- MODULE \#(name) ----
@@ -155,10 +154,6 @@ struct ExecutableFieldIdentityTests {
         }
     }
 
-    func action(_ name: String, in rendered: RenderedSpecification) throws -> RenderedAction {
-        try #require(rendered.actions.first { $0.sourceName == name && $0.arguments.isEmpty })
-    }
-
     private func formalActionBody(_ name: String, in source: String) throws -> Substring {
         let header = try #require(source.range(of: "\n\(name) =="))
         let afterHeader = source[header.upperBound...]
@@ -167,12 +162,11 @@ struct ExecutableFieldIdentityTests {
         return source[header.upperBound..<end]
     }
 
-    private func replaceFormalWriter(in source: String, rendered: RenderedSpecification) throws -> String {
-        let action = try action("copyTwin", in: rendered)
-        let body = try formalActionBody(action.emittedBaseName, in: source)
+    private func replaceFormalWriter(in source: String, turn: CheckedTurn) throws -> String {
+        let body = try formalActionBody(turn.action("copyTwin"), in: source)
 
         func writtenBinding(_ field: String) throws -> Substring {
-            let assignment = try Regex(#"\b"# + field + #"'\s*=\s*(__atomic_[A-Za-z_0-9]+)\b"#)
+            let assignment = try Regex(#"\b"# + field + #"'\s*=\s*(__write[0-9]*)\b"#)
             let match = try #require(body.firstMatch(of: assignment))
             return try #require(match.output[1].substring)
         }
@@ -181,7 +175,7 @@ struct ExecutableFieldIdentityTests {
         let second = try writtenBinding("second")
         let result = try writtenBinding("result")
         try #require(Set([first, second, result]).count == 3)
-        let reads = #/\bLET\s+(__atomic_[A-Za-z_0-9]+)\s*==\s*(__atomic_[A-Za-z_0-9]+)\s+IN\b/#
+        let reads = #/\bLET\s+(__write[0-9]*)\s*==\s*(__write[0-9]*)\s+IN\b/#
         let operand = try #require(body.matches(of: reads).first { $0.1 == result }).2
         try #require(operand == second)
         var changed = source
@@ -190,12 +184,14 @@ struct ExecutableFieldIdentityTests {
     }
 
     private func runProbe(
-        model: CompiledModel, rendered: RenderedSpecification, root: String, initialSeconds: [Int], id: String
+        turn: CheckedTurn, root: String, initialSeconds: [Int], id: String
     ) throws -> (outcome: TLCExecutionOutcome, output: String) {
-        let bundle = rendered.tlaBundle
-        let copy = try action("copyTwin", in: rendered).emittedInvocationName
-        let failure = try action("failure", in: rendered).emittedInvocationName
-        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        let bundle = turn.bundle
+        let copy = try turn.action("copyTwin")
+        let failure = try turn.action("failure")
+        let safe = try turn.safety("failure")
+        let report = try turn.failure("failure")
+        let before = try turn.before("failure")
         let name = "ExecutableTwinsProbe"
 
         func number(_ integer: Int) -> String {
@@ -220,9 +216,9 @@ struct ExecutableFieldIdentityTests {
                       ELSE first = \#(number(0)) /\ result = \#(number(0)) /\ second = startSecond
             ExpectedOverflow ==
                 /\ ~ENABLED \#(failure)
-                /\ __SwiftTLAOverflowFailure\#(ordinal) = ready
-                /\ (ready => /\ __SwiftTLAOverflowOperands\#(ordinal) = <<\#(number(Int.max)), \#(number(1))>>
-                              /\ __SwiftTLAOverflowBefore\#(ordinal) = <<\#(number(19)), \#(number(Int.max))>>)
+                /\ (~\#(safe)) = ready
+                /\ (ready => /\ \#(report) = <<"integerOverflow.addition", <<\#(number(Int.max)), \#(number(1))>>>>
+                              /\ \#(before) = <<\#(number(19)), \#(number(Int.max))>>)
             ExpectedTotal == TLCGet("stats").distinct = \#(initialSeconds.count * 2)
             ====
             """#
