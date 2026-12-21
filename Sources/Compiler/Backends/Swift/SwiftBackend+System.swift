@@ -318,7 +318,7 @@ extension SwiftBackend {
 
         // A member built with arguments takes its Configuration from the system's: each argument is a field of the
         // member's Configuration, and Swift checks the labels against it.
-        let memberConfigurations = Dictionary(uniqueKeysWithValues: system.members.compactMap { member in
+        var memberConfigurations = Dictionary(uniqueKeysWithValues: system.members.compactMap { member in
             member.configuration.map { arguments in
                 (member.handle, "configuration: { _configuration in \(member.typeName).Configuration("
                     + arguments.map { argument in
@@ -330,6 +330,9 @@ extension SwiftBackend {
                     }.joined(separator: ", ") + ") },")
             }
         })
+        if system.own?.carriesConfiguration == true {
+            memberConfigurations[ownRole] = "configuration: { (_configuration: Configuration) in _configuration },"
+        }
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             if copies.contains(member.handle) {
@@ -404,12 +407,12 @@ extension SwiftBackend {
             }
             return (handle: member.handle, value: value)
         }
-        let start = configured
+        let start = system.loadsWholeSystem
             ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
                 + (system.own == nil ? "" : ", _state: try _models._ownMachine(as: \(typeName).\(ownMachineName).self).state")
                 + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
             : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
-        let loads = configured ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
+        let loads = system.loadsWholeSystem ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
         let parameters = system.configuration.map { field in
             "SwiftTLA._systemParameter(\(String(reflecting: field.name)), self.\(name(field.name)))"
         }

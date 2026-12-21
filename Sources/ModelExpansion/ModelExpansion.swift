@@ -283,7 +283,7 @@ extension ModelExpansion {
             let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
-            let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart) : []
+            let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, ownPart: ownPart) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
             let members = try emit(compiled) + authoring
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
@@ -325,20 +325,23 @@ extension ModelExpansion {
             view = model
         }
         let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, ownPart: ownPart, checked: checked)
-        return try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart)
+        return try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
     }
 
     private static func structModelDeclarations(
-        _ declarations: [DeclSyntax], for model: MacroCompilation, includeQueries: Bool
+        _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
         let implicitMethods = Set(model.surface.authoredStruct?.process?.plan?.turns.filter(\.isImplicit).map(\.name) ?? [])
-        return try declarations.map { generated in
+        return try declarations.compactMap { generated in
+            // The system declares Configuration once. Its process consumes the same type.
+            if ownPart, let record = generated.as(StructDeclSyntax.self),
+               record.name.text == model.surface.authoredHeader?.configuration { return nil }
             if let method = generated.as(FunctionDeclSyntax.self), implicitMethods.contains(method.name.sourceIdentifierName) {
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
             var declaration = generated
-            if includeQueries, var state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
+            if !ownPart, var state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
                 for query in try model.stateQueries() {
                     state.memberBlock.members.append(MemberBlockItemSyntax(decl: query.with(\.leadingTrivia, .newline)))
                 }
@@ -579,7 +582,7 @@ extension ModelExpansion {
             let system = try? WiredSystemSyntax.read(declaration)
             // A system with a configuration is built at each state with its configuration and its members, without
             // running the author's init, which builds the members from the start.
-            if let system, !system.configuration.isEmpty {
+            if let system, system.loadsWholeSystem {
                 func name(_ identifier: String) -> String { "`" + identifier + "`" }
                 let parameters = ["_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"]
                     + (system.own == nil ? [] : ["_state _swiftTLAState: State"])
@@ -597,15 +600,14 @@ extension ModelExpansion {
                     "fileprivate init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
                 ]))
             }
-            if let own = system?.own {
-                // An own part that holds no state loads nothing: its members are loaded one by one. A configured model
-                // is never loaded from its own part's state alone: its steps load it with its configuration
-                // (`_swiftTLASystemLoading`), and the snapshot of box zero.
-                let configured = !(system?.configuration.isEmpty ?? true)
-                let loading = configured
+            if let system, let own = system.own {
+                // Process turns load their settings and position through the ordinary machine loader.
+                // Other configured systems load from the whole set of members.
+                let loading = system.loadsWholeSystem
                     ? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) { "
                         + "fatalError(\"A configured model is loaded with its configuration.\") }"
-                    : loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)))
+                    : loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
+                                         members: system.members)
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions

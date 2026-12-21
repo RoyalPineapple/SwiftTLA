@@ -1393,9 +1393,10 @@ extension SwiftEmitter {
             // The author's step takes the struct loaded once for the state, here the one the domains read when they read it.
             let load = [projectsModel ? "let _loaded: \(loadedModelType) = .success(_model)" : loadedModel(of: "state", configurationArguments)]
             let visit = "_visitSuccessors\(action.id.ordinal)(from: state\(extra)\(configurationArguments), model: _loaded, checking: &context)"
+            let ignored = authoredMethod(of: action.id).map { returnsValue($0.name) } == true ? "_, _" : "_"
             let step = """
                 var enabled = false
-                let failures = try \(visit) { \(authoredMethod(of: action.id).map { returnsValue($0.name) } == true ? "_, _" : "_") in enabled = true }
+                let failures = try \(visit) { \(ignored) in enabled = true }
                 if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
                 if enabled { return true }
                 """

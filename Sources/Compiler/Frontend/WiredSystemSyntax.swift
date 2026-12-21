@@ -35,6 +35,7 @@ package enum WiredSystemSyntax {
             /// the app makes.
             package var isCopies = false
             package var requiresLink = false
+            package var initializedInInit = false
             package var bindings: [Binding] = []
         }
 
@@ -81,6 +82,8 @@ package enum WiredSystemSyntax {
             /// The struct with its members, its @Outputs methods and its claims blanked out. Every source offset is the
             /// author's, so a diagnostic of the own part points at the authored code.
             package let view: StructDeclSyntax
+            /// The process runs on its own machine, so it needs the enclosing settings on every turn.
+            package let carriesConfiguration: Bool
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
             package let actions: [String]
             /// The argument label of each parameter of each action in `actions`, `nil` for `_`.
@@ -102,6 +105,7 @@ package enum WiredSystemSyntax {
         package let passthroughs: [Passthrough]
         package let claims: [Claim]
         package let own: Own?
+        package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.carriesConfiguration != true }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
     }
@@ -401,7 +405,8 @@ package enum WiredSystemSyntax {
         let receivers = checked.map { Set($0.receivers.keys) } ?? Gate.processReceivers(in: system)
         let sendSites = try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), handlers: handlers,
             removed: removed.subtracting(handlers.map { Syntax($0.declaration).id } + claims.map { Syntax($0.declaration).id }), receivers: receivers)
-        let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers, receivers: receivers)
+        let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers,
+                              receivers: receivers, settings: Set(configuration.map(\.site)))
         guard !members.isEmpty else {
             throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
         }
@@ -532,7 +537,8 @@ package enum WiredSystemSyntax {
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
-            isLinked: role.isLinked, capacity: role.capacity, bindings: links)
+            isLinked: role.isLinked, capacity: role.capacity,
+            initializedInInit: built != nil, bindings: links)
     }
 
     /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.
@@ -596,13 +602,12 @@ package enum WiredSystemSyntax {
     /// The own part of `system`: the struct with `removed` (its members, its @Outputs methods and its claims) blanked
     /// out, its actions and the effects it requests. Nil when nothing is left but helpers and types.
     private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
-                                handlers: [Handler], receivers: Set<SyntaxIdentifier>) throws -> System.Own? {
+                                handlers: [Handler], receivers: Set<SyntaxIdentifier>, settings: Set<SyntaxIdentifier>) throws -> System.Own? {
         let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
         let functions = kept.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
-        let steps = actions.count + handlers.count
-            + functions.filter { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }.count
-        guard steps > 0 else {
+        let hasProcess = functions.contains { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
+        guard !actions.isEmpty || !handlers.isEmpty || hasProcess else {
             if let field = kept.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
                 throw SourceParseDiagnostic(message: "'\(field.bindings.first?.pattern.trimmedDescription ?? "")' is state of "
                     + "the model's own, which changes only through @Action methods of its own. If it holds a model, mark "
@@ -637,10 +642,12 @@ package enum WiredSystemSyntax {
         let labels = actions.map { action in
             action.signature.parameterClause.parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }
         }
-        let view = try blanked(system, removing: removed.union(users.helpers), emptying: users.actions)
+        let omitted = hasProcess ? removed.subtracting(settings) : removed
+        let view = try blanked(system, removing: omitted.union(users.helpers), emptying: users.actions)
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
         if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
-        return System.Own(view: view, actions: names, actionLabels: labels, outputs: requests.found)
+        return System.Own(view: view, carriesConfiguration: hasProcess && !settings.isEmpty,
+                          actions: names, actionLabels: labels, outputs: requests.found)
     }
 
     /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such
