@@ -88,6 +88,21 @@ extension DirectedCallsTests {
         #expect(deliveries.filter { $0.sender == "warehouseInventory" }.map(\.receiver) == ["warehouse"])
     }
 
+    @Test("A delivered zero is a value and the other branch completes with both result slots filled")
+    func zeroResult() async throws {
+        let report = try await #check(MeterOwner.self, configuration: .init(factor: 0))
+        #expect(report.claims["firstReplyCorrect"] == .held)
+        #expect(report.claims["orderedReplies"] == .held)
+        #expect(report.claims["completed"] == .reached)
+        let witness = try #require(report.witnesses["completed"])
+        let messages = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)
+        #expect(messages.filter { $0.effect == "measure" }.map(\.arguments) == [[.int(2)], [.int(4)]])
+        let replies = messages.filter { $0.receiver == "client" }
+        #expect(replies.map(\.arguments) == [[.int(0)], [.int(0)]])
+        #expect(replies.compactMap(\.address).count == 2)
+        #expect(replies.first?.address?.site != replies.last?.address?.site)
+    }
+
     @Test("Repeated typed calls retain live locals, route events to the owner, and commit resumed writes atomically")
     func repeatedTypedCalls() async throws {
         let report = try await #check(MeterOwner.self, configuration: .init(factor: 3))
