@@ -47,7 +47,7 @@ struct StructSequenceInputTests {
             try Model.Machine.initialMachines(configuration: configuration)
         }
         let request = CheckRequest<Model.Machine>("unbounded", configuration: configuration, checking: [])
-        let settings = try #require(request.externalRunParameters())
+        let settings = try #require(try request.externalRunParameters())
         let source = try String(contentsOf: testSourceFile("StructSequenceInputFixtures.swift"), encoding: .utf8)
         let checked = try checkedModel(source: source, declaration: "UnboundedSequenceInput")
         let module = try checked.configured(with: settings).exported()
