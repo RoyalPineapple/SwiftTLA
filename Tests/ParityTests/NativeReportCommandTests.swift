@@ -1,7 +1,6 @@
 import Foundation
 import SwiftTLAPortChecker
 import SwiftTLA
-import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
@@ -35,12 +34,11 @@ struct NativeReportCommandTests {
 
     @Test("The plain check describes the comparison actually used by the search")
     func reportsMeasuredComparison() throws {
-        let compiled = try compiledFixture(ReportCommandHistory.self, in: "NativeReportCommandFixtures.swift")
         func measure(_ id: String, _ comparison: NativeStateComparison) throws -> NativeCheckMeasurement {
             try PortCatalog.$current.withValue(nativeReportCommandCatalog) {
                 let selected = try modelValidationScenarios(caseID: id)
                 let scenario = try #require(selected.first).scenario
-                let rendered = try compiled.render(validation: scenario)
+                let rendered = try renderCorpusValidation(scenario)
                 return try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
                     maximumStates: 3, stateComparison: comparison)
             }
@@ -75,8 +73,9 @@ struct NativeReportCommandTests {
 
     private func expectReportedSearch(_ scenario: some ModelValidationScenario, override: NativeStateComparison? = nil,
                                       identity: NativeSearchIdentity, comparison: NativeStateComparison) throws {
-        let compiled = try compiledFixture(ReportCommandHistory.self, in: "NativeReportCommandFixtures.swift")
-        let rendered = try compiled.render(validation: scenario)
+        let rendered = try PortCatalog.$current.withValue(nativeReportCommandCatalog) {
+            try renderCorpusValidation(scenario)
+        }
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let measured = try NativeValidationRunner.check(scenario: scenario, rendered: rendered,

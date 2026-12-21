@@ -14,7 +14,7 @@ struct CheckedRegistrationTests {
         try #require(!scenarios.isEmpty)
         for (id, scenario) in scenarios {
             do {
-                let rendered = try batch.renderChecked(scenario)
+                let rendered = try batch.render(scenario)
                 try rendered.tlaBundle.validateDeclaredClosure()
                 #expect(rendered.compiledValidation?.name == scenario.name, "\(id)")
                 #expect(rendered.compiledValidation?.model.value == scenario.compilationIdentity, "\(id)")
@@ -47,14 +47,14 @@ extension CheckedRegistrationTests {
         let scenarios = try #require(try modelValidationScenarios(for: "specification-refinement-bad"))
         let scenario = try #require(scenarios.first)
         var batch = CorpusRenderBatch(root: scratch)
-        let original = try batch.renderChecked(scenario)
+        let original = try batch.render(scenario)
         #expect(original.tlaBundle.imports.contains { $0.name == "abstract" })
         for path in copies {
             let file = directory.appendingPathComponent(path).standardizedFileURL
             let bytes = try Data(contentsOf: file)
             try (bytes + Data("\n// stale".utf8)).write(to: file)
             do {
-                _ = try batch.renderChecked(scenario)
+                _ = try batch.render(scenario)
                 Issue.record("Accepted a change to \(path)")
             } catch let error as CompilationDiagnostic {
                 #expect(error.code == .compilationIdentityMismatch)

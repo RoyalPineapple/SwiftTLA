@@ -1,7 +1,6 @@
 import Foundation
 @_exported import ParityModels
 import SwiftTLA
-import SwiftTLACompiler
 import SwiftTLAGateCore
 
 private let fixtureModelRegistrations: [PortModel] = [
@@ -66,36 +65,10 @@ package struct CorpusRenderBatch {
     let root: URL
     private let catalog: PortCatalog
     private let registrations: [PortModel]
-    private struct Input: Hashable {
-        let file: URL
-        let declaration: String
-        let withImports: Bool
-    }
-    private struct AuthoredModel {
-        let file: URL
-        let source: String
-        let model: CompiledModel
-    }
-    private var models: [Input: AuthoredModel] = [:]
-
     package init(root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
         self.root = root
         catalog = PortCatalog.current
         registrations = fixtureModelRegistrations + comparisonFixtures + catalog.models
-    }
-
-    private mutating func compile(_ file: URL, declaration: String, withImports: Bool) throws -> AuthoredModel {
-        let key = Input(file: file, declaration: declaration, withImports: withImports)
-        let bytes = try Data(contentsOf: file)
-        if let prior = models[key], bytes.elementsEqual(prior.source.utf8) { return prior }
-        guard let source = String(data: bytes, encoding: .utf8) else {
-            throw CocoaError(.fileReadInapplicableStringEncoding)
-        }
-        let model = try CompiledModel(source: source, declarationNamed: declaration, fileName: file.path,
-            linked: withImports ? catalog.linked : TLAStandardLibrary.linked)
-        let authored = AuthoredModel(file: file, source: source, model: model)
-        models[key] = authored
-        return authored
     }
 
     private func registeredURL(_ name: String) -> URL? {
@@ -113,12 +86,6 @@ package struct CorpusRenderBatch {
             directory = root.appendingPathComponent(catalog.modelDirectory)
         }
         return directory.appendingPathComponent(file)
-    }
-
-    private mutating func loadRegisteredModel(_ name: String) throws -> AuthoredModel {
-        guard let file = registeredURL(name) else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
-        let declaration = name.hasSuffix(".Machine") ? String(name.dropLast(".Machine".count)) : name
-        return try compile(file, declaration: declaration, withImports: true)
     }
 
     mutating func renderAssumptions(model id: String, validation: String) throws -> any GraphSpecification {
@@ -140,20 +107,7 @@ package struct CorpusRenderBatch {
         return try CheckedGraphSpecification(result: result, identity: .init(value: entry.compilationIdentity), assumptions: scenario)
     }
 
-    private mutating func inputs(for owner: String) throws -> (root: AuthoredModel, targets: [AuthoredModel]) {
-        let authored = try loadRegisteredModel(owner)
-        var pending = authored.model.refinementTargetNames
-        var targets: [String: AuthoredModel] = [:]
-        while let name = pending.popLast() {
-            guard targets[name] == nil else { continue }
-            let target = try loadRegisteredModel(name)
-            targets[name] = target
-            pending.append(contentsOf: target.model.refinementTargetNames)
-        }
-        return (authored, Array(targets.values))
-    }
-
-    mutating func renderChecked<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> CheckedGraphSpecification {
+    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
         let owner = Scenario.modelDeclarationName
         guard let entry = registrations.first(where: { $0.declaration == owner }),
               let file = registeredURL(owner), entry.machine == ObjectIdentifier(Scenario.Machine.self),
@@ -173,15 +127,6 @@ package struct CorpusRenderBatch {
         }
         let result = try sources.check(declaration: owner, file: file, directory: directory, resolve: registeredURL)
         return try CheckedGraphSpecification(result: result, identity: .init(value: scenario.compilationIdentity), scenario: scenario)
-    }
-
-    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
-        let owner = Scenario.modelDeclarationName
-        if (fixtureModelRegistrations + comparisonFixtures).contains(where: { $0.declaration == owner }) {
-            return try renderChecked(scenario)
-        }
-        let (authored, targets) = try inputs(for: owner)
-        return try authored.model.render(validation: scenario, linking: targets.map(\.model))
     }
 }
 

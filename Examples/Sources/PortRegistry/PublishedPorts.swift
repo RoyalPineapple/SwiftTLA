@@ -1,7 +1,5 @@
 import Foundation
-import GermanProtocolTypes
 import SwiftTLA
-import SwiftTLAStandardLibraries
 import UpstreamParity
 import UpstreamPorts
 
@@ -15,7 +13,7 @@ package func publishedPorts() -> PortCatalog {
         "sent": .init(in: [.set], fields: vote), "rcvd": .init(in: [.sequence, .set], fields: vote)
     ]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
-        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], linked: TLAStandardLibrary.linked + [Node.self, CacheState.self, Command.self],
+        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
             libraries: ["GermanProtocolTypes": ["../GermanProtocolTypes/GermanProtocolTypes.swift"],
                         "UpstreamModelPlugin": ["../../Plugins/UpstreamModelPlugin/UpstreamModelPlugin.swift"]]),
