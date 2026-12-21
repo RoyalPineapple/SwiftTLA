@@ -116,7 +116,7 @@ extension SystemMachine: RecordedSystem {
     func handlers(_ action: Action, _ selected: Selected?, _ delivery: Int?, _ after: Snapshot) throws -> [RecordedTurn.Move] {
         if let delivery {
             let wire = wires[delivery]
-            guard wire.carried == nil else { return [] }
+            guard wire.carried == nil, snapshot.queues[delivery].first?.address == nil else { return [] }
             guard let output = snapshot.queues[delivery].first,
                   let site = Spec._outputSites.first(where: { $0.sender == wire.sender }) else {
                 throw SystemMachineError.memberMismatch
@@ -126,7 +126,7 @@ extension SystemMachine: RecordedSystem {
             return try [site.move(output)] + inlineHandlers(action, queues, after) { try site.run(&$0, output, wire.copyNumber) }
         }
         guard let (index, input) = selected else { return [] }
-        if let own = input as? Spec.OwnAction {
+        if let own = input as? Spec.OwnAction, Spec._insideAction(action) == nil {
             return try inlineHandlers(action, snapshot.queues, after) {
                 try Spec.perform(own, moving: Spec.movedChecks(of: own).count, on: &$0)
             }
@@ -138,7 +138,9 @@ extension SystemMachine: RecordedSystem {
             for inside in try Spec.members[index].inside(snapshot.members[index], number) where inside.action == action {
                 let step = SystemBoxStep(box: index, inside.step)
                 if try reaches(after, via: step, action, snapshot.queues) {
-                    return try inside.step.requests.filter { !handler.dropped.contains($0.baseName) }.map(site.move)
+                    return try inside.step.requests.filter {
+                        !LinkedDoorSend.isDoorMessage($0) && !handler.dropped.contains($0.baseName)
+                    }.map(site.move)
                 }
             }
         }

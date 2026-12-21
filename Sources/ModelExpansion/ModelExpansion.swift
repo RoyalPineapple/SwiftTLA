@@ -561,7 +561,11 @@ extension ModelExpansion {
             if let system, !system.configuration.isEmpty {
                 func name(_ identifier: String) -> String { "`" + identifier + "`" }
                 let parameters = ["_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"]
-                    + system.members.enumerated().map { "\($1.handle) _swiftTLAMember\($0): \($1.typeName)" }
+                    + system.members.enumerated().map { index, member in
+                        let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
+                        let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : member.typeName
+                        return "\(member.handle) _swiftTLAMember\(index): \(stored)"
+                    }
                 let assignments = system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
                     // A member's property stores the member in `_name`, which an initializer in an extension sets.
                     + system.members.enumerated().map { "self.\(name("_" + $1.handle)) = _swiftTLAMember\($0)" }

@@ -327,8 +327,19 @@ extension ModelValidationScenario {
     }
 
     package func checkReport(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Machine> {
+        try checkReport(initial: initialMachines(), maximumStates: maximumStates, stateComparison: stateComparison)
+    }
+
+    /// The reporting client can consume a quotient. Full graph and exact comparison clients always use concrete keys.
+    package func checkReport(initial: [Machine], maximumStates: Int, stateComparison: NativeStateComparison? = nil,
+                             plan: LinkedSearch? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
-        let initial = try initialMachines()
+        let run: ReachabilityGraph<Machine>.Search
+        if let plan, plan.reduced, !usesView, stateComparison == nil {
+            run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates)
+        } else {
+            run = search(initial, maximumStates: maximumStates)
+        }
         let scenario = CheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName,
             startingSelection: startingSelection, enumeratesAllInitialStates: enumeratesAllInitialStates && !usesSampledInitialStates,
@@ -338,7 +349,7 @@ extension ModelValidationScenario {
                                      requirements: .init(properties: expectations, deadlock: deadlockExpectation,
                                                          publicActions: checkPublicActions()),
                                      search: (identity: usesView ? .view : .fullSnapshot, viewOperator: selectedViewOperator,
-                                              run: search(initial, maximumStates: maximumStates)))
+                                              run: run))
     }
 
     package func explore(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> ReachabilityGraph<Machine> {

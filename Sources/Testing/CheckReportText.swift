@@ -16,7 +16,23 @@ enum CheckReportText {
             "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
             "State limit: \(report.maximumStates)"
         ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])))
-        if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
+        if let roles = report.linkedRoles {
+            let descriptions = roles.map { role in
+                var scope = "\(role.name) · \(role.states) local states · \(role.edges) interactions"
+                if !role.dependencies.isEmpty { scope += " · using " + list(role.dependencies) }
+                if !role.producers.isEmpty { scope += " · from " + list(role.producers) }
+                if let handler = role.handler { scope += " · to " + handler }
+                scope += " · capacity \(role.capacity)"
+                if let reason = role.fallback { return "\(scope) · concrete (\(reason))" }
+                return "\(scope) · \(role.classes) validated classes"
+            }
+            sections.append(lines("Linked members", descriptions))
+        }
+        if let keys = report.exploredKeys, let transitions = report.transitions, let depth = report.depth {
+            var reached = ["Parent keys: \(keys)", "Transitions: \(transitions)", "Depth: \(depth)"]
+            if report.replayedLinkedWitnesses == true { reached.append("Witnesses replayed on the concrete model") }
+            sections.append(lines("Reached", reached))
+        } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
             sections.append(lines("Reached", [
                 "Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"
             ]))
