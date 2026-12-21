@@ -1,5 +1,6 @@
 import Testing
 import SwiftSyntax
+import SwiftTLAExport
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -167,9 +168,21 @@ struct DictionaryKeyInsertionAndRemovalTests {
     @Test("a removal and an insertion in one expression export with different bound names")
     func chainedChangesBindDistinctNames() throws {
         let turn = try CheckedTurn(machine: DictionaryKeySteps.Machine.self, in: fixtures)
-        let shift = try turn.definition("shift")
-        #expect(shift.contains("LET value == table[cursor] IN table' = cursor + 1 :> value @@ SwiftRemovingKey(table, cursor)"))
-        #expect(try turn.definition("pair").contains("table' = cursor + 1 :> 1 @@ (cursor :> 0 @@ table)"))
+        let source = try turn.checked.exported().tla
+        #expect(source.contains("LET value == table[cursor] IN table' = cursor + 1 :> value @@ SwiftRemovingKey(table, cursor)"))
+        #expect(source.contains("table' = cursor + 1 :> 1 @@ (cursor :> 0 @@ table)"))
+
+        // Comparison keeps both writes so it can report the state before a failure.
+        let cases = [("shift", "SwiftRemovingKey(table, cursor)", "value"), ("pair", "cursor :> 0 @@ table", "1")]
+        for (action, first, inserted) in cases {
+            let body = try turn.definition(action)
+            let names = body.matches(of: #/LET (__write[0-9]*) ==/#).map { $0.1 }
+            try #require(names.count == 2)
+            #expect(names[0] != names[1])
+            let prefix = action == "shift" ? "LET value == table[cursor] IN " : ""
+            let second = "cursor + 1 :> \(inserted) @@ \(names[0])"
+            #expect(body.contains(prefix + "LET \(names[0]) == \(first) IN LET \(names[1]) == \(second) IN table' = \(names[1])"))
+        }
     }
 
     @Test("the syntax front end reads the functional key-change spellings")
