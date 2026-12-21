@@ -79,6 +79,21 @@ struct ActionFrameConditionTests {
             at: "actions.step.body")
     }
 
+    @Test("A checked turn supplies the whole frame and cannot be nested behind a disabled guard")
+    func authoredTurnRequiresWholeAction() throws {
+        let variables = [NamedVar(name: "value", initial: .int(0))]
+        let turn = ActionExpr.authoredTurn(.init(index: 1, method: "advance", identity: "counter"))
+        let complete = ActionNormalization.complete(turn, variables: variables)
+        #expect(complete == turn)
+        try ActionNormalization.verifyComplete(complete, variables: variables, at: "actions.advance.body")
+
+        let nested = ActionExpr.and(.guard_(.value(.bool(false))), turn)
+        let normalized = ActionNormalization.complete(nested, variables: variables)
+        #expect(throws: CompilationDiagnostic.self) {
+            try ActionNormalization.verifyComplete(normalized, variables: variables, at: "actions.advance.body")
+        }
+    }
+
     @Test("Terminal normalization retains the hidden program-counter frame")
     func terminalRequiresHiddenControlFrame() throws {
         let variables = [
