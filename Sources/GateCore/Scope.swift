@@ -24,7 +24,13 @@ struct Scope {
     mutating func declare(setting name: String, _ type: ModelType) { settings.append((name, type)) }
     mutating func declare(helper: Helper) { helpers.append(helper) }
 
-    func functions(_ name: String) -> [(HelperID, Helper)] {
+    var localFunctions: [LocalFunctions.Declaration] = []
+    var capturedParameters = 0
+
+    func functions(_ name: String, membersOnly: Bool = false) -> [(HelperID, Helper)] {
+        if !membersOnly, let local = localFunctions.first(where: { $0.function.name == name }) {
+            return [(local.id, local.function)]
+        }
         let qualified = library.flatMap { name.contains(".") ? nil : "\($0).\(name)" } ?? name
         return helpers.indices.compactMap { index in
             let helper = helpers[index]

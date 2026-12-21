@@ -383,7 +383,7 @@ struct ExprReader {
     /// Resolve a helper first by argument labels, then by the types of its arguments.
     /// A failed candidate's closure bindings must not enter the selected call's scope.
     private func helperCall(_ name: String, _ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
-        let functions = scope.functions(name)
+        let functions = scope.functions(name, membersOnly: call.calledExpression.is(MemberAccessExprSyntax.self))
         guard !functions.isEmpty, call.trailingClosure == nil else {
             throw refuse(call.calledExpression, "`\(name)` is not a function of this model that returns a value.")
         }
@@ -398,6 +398,11 @@ struct ExprReader {
                 let read = try read(argument.expression, &scope, expecting: type)
                 guard read.type == type else { throw refuse(argument, "`\(name)` takes \(type) here, not \(read.type).") }
                 arguments.append(read)
+            }
+            if scope.localFunctions.contains(where: { $0.id == id }) {
+                for index in scope.parameters.indices.suffix(scope.capturedParameters) {
+                    arguments.append(.parameter(ParameterID(index), scope.parameters[index].type, at: span(call)))
+                }
             }
             return .call(id, arguments, result: helper.result, at: span(call))
         }

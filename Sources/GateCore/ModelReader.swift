@@ -785,6 +785,7 @@ struct ModelReader {
 
         // A computed property can inspect the process's current position. Its signature
         // is already available to the process domain, but its body needs the position field.
+        var checked = pending.map { ($0.index, $0.node) }
         for (index, body, node, tla) in pending {
             do throws(Refusal) {
                 let declared = scope.helpers[index]
@@ -793,28 +794,38 @@ struct ModelReader {
                 defer { scope.library = nil }
                 var reader = expressions
                 if scope.library == nil { reader.selectedActions = steps }
-                let read = try HelperReader(expressions: reader).value(of: body, &scope, giving: declared.result, at: node)
-                let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
                 let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
-                helpers[index] = .init(name: Name(declared.name, tla: tla ?? qualified), parameters: parameters,
+                let name = Name(declared.name, tla: tla ?? qualified)
+                let local = try LocalFunctions(in: body, from: helpers.count, expressions: reader)
+                scope.localFunctions = local.declarations
+                scope.capturedParameters = scope.parameters.count
+                defer { scope.localFunctions = []; scope.capturedParameters = 0 }
+                try local.read(with: reader, in: &scope, parent: name, helpers: &helpers)
+                checked += local.declarations.map { ($0.id.index, Syntax($0.node)) }
+                let read = try HelperReader(expressions: reader).value(of: body, &scope, giving: declared.result, at: node,
+                    skipping: local.declarations.count)
+                let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
+                helpers[index] = .init(name: name, parameters: parameters,
                     value: read, span: expressions.span(node),
                     isStateView: node.as(VariableDeclSyntax.self)?.attributes.has(Vocabulary.stateView) == true)
             } catch { refusals.append(error) }
         }
 
         // A bounded direct call is allowed. A cycle through another helper is not.
-        for (index, _, node, _) in pending {
+        for (index, node) in checked {
             var seen: Set<Int> = []
             var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
-            if helpers[index]?.recursion(at: index) != nil { reached.removeAll { $0 == index } }
+            if helpers[index]?.recursion(at: index, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
+                reached.removeAll { $0 == index }
+            }
             while let next = reached.popLast() {
                 if next == index {
-                    let name = scope.helpers[index].name
+                    let name = helpers[index]?.name.swift ?? node.trimmedDescription
                     refusals.append(
                         expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
                     break
                 }
-                if seen.insert(next).inserted, let other = helpers[next] { reached += other.value.calledHelpers }
+                if seen.insert(next).inserted, helpers.indices.contains(next), let other = helpers[next] { reached += other.value.calledHelpers }
             }
         }
 
