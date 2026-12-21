@@ -1,6 +1,15 @@
 import SwiftSyntax
 
 extension Gate {
+    /// Member accessors, storage and request routing must agree on which
+    /// properties hold copies, including qualified names and generic trivia.
+    package static func copyModel(in binding: PatternBindingSyntax) -> TypeSyntax? {
+        guard let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self),
+              let model = memberIDArgument(in: dictionary.key),
+              model.trimmedDescription == dictionary.value.trimmedDescription else { return nil }
+        return dictionary.value
+    }
+
     /// The copy key and the action or output parameter must name the same member type.
     package static func memberIDArgument(in type: TypeSyntax) -> TypeSyntax? {
         let arguments: GenericArgumentClauseSyntax?

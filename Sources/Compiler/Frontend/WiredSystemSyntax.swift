@@ -565,8 +565,8 @@ package enum WiredSystemSyntax {
         }
         let many = "Hold many copies of one model in a dictionary keyed by the ids the app makes, starting empty: "
             + "`@Owned private(set) var \(name): [MemberID<Device>: Device] = [:]`."
-        if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
-            var result = try copies(variable, binding: binding, dictionary: dictionary, name: name, many: many)
+        if binding.typeAnnotation?.type.is(DictionaryTypeSyntax.self) == true {
+            var result = try copies(variable, binding: binding, name: name, many: many)
             var previous: [String: String]?
             for construction in Gate.linkedConstructors(in: system, copies: name) {
                 var links: [String: String] = [:]
@@ -660,10 +660,9 @@ package enum WiredSystemSyntax {
     }
 
     /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.
-    private static func copies(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, dictionary: DictionaryTypeSyntax,
+    private static func copies(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax,
                                name: String, many: String) throws -> System.Member {
-        let model = dictionary.value.trimmedDescription
-        guard Gate.memberIDArgument(in: dictionary.key)?.trimmedDescription == model,
+        guard let model = Gate.copyModel(in: binding)?.trimmedDescription,
               let value = binding.initializer?.value.as(DictionaryExprSyntax.self),
               value.content.is(TokenSyntax.self) else {
             throw SourceParseDiagnostic(message: many, source: variable)

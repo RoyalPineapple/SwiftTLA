@@ -45,7 +45,7 @@ extension ModelExpansion {
             // the door. The gate carries the matching queues as part of the checked state.
             let linked = WiredSystemSyntax.isLinked(variable)
             let input: String, value: String
-            if linked, let element = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self)?.value {
+            if linked, let element = Gate.copyModel(in: binding) {
                 input = "SwiftTLA.LinkedCopies<\(element.trimmedDescription)>"
                 value = "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))"
             } else {

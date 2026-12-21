@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
 
 /// `@Linked var chime = Chime()`: a member the model does not own. The property's getter is locked, so the model's own
 /// code cannot read the member or call it; it reaches the member through its front door, `$chime`, which sends it
@@ -12,12 +13,12 @@ public protocol LinkedExpansion: AccessorMacro, PeerMacro {}
 extension LinkedExpansion {
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
-        guard let (name, _) = try linkedProperty(declaration) else { return [] }
-        if let model = copyModel(declaration) {
+        let (name, _, binding) = try linkedProperty(declaration)
+        if let model = Gate.copyModel(in: binding) {
             return [
                 """
                 @storageRestrictions(initializes: _\(raw: name)) init(initialValue) {
-                    _\(raw: name) = SwiftTLA.LinkedCopies<\(raw: model)>(initialValue, role: \(literal: name))
+                    _\(raw: name) = SwiftTLA.LinkedCopies<\(model)>(initialValue, role: \(literal: name))
                 }
                 """,
                 """
@@ -43,12 +44,12 @@ extension LinkedExpansion {
 
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        guard let (name, type) = try linkedProperty(declaration) else { return [] }
-        if let model = copyModel(declaration) {
+        let (name, type, binding) = try linkedProperty(declaration)
+        if let model = Gate.copyModel(in: binding) {
             return [
-                "private var _\(raw: name): SwiftTLA.LinkedCopies<\(raw: model)>",
+                "private var _\(raw: name): SwiftTLA.LinkedCopies<\(model)>",
                 """
-                private(set) var $\(raw: name): SwiftTLA.LinkedCopies<\(raw: model)> {
+                private(set) var $\(raw: name): SwiftTLA.LinkedCopies<\(model)> {
                     get { _\(raw: name) }
                     set { _\(raw: name) = newValue }
                 }
@@ -58,7 +59,7 @@ extension LinkedExpansion {
         // A peer expansion cannot see an enclosing init. The host resolves whether
         // an uninitialized declaration is constructed there or supplied by its parent.
         let door: DeclSyntax = "var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { _\(raw: name) }"
-        guard declaration.as(VariableDeclSyntax.self)?.bindings.first?.initializer != nil else { return [door] }
+        guard binding.initializer != nil else { return [door] }
         return ["private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>", door]
     }
 }
@@ -76,13 +77,7 @@ extension ModelExpansion {
 }
 
 extension LinkedExpansion {
-    /// The property's name and the member's type: its annotation, or the type its initial value builds, `Chime(...)`.
-    private static func copyModel(_ declaration: some DeclSyntaxProtocol) -> String? {
-        declaration.as(VariableDeclSyntax.self)?.bindings.first?.typeAnnotation?.type
-            .as(DictionaryTypeSyntax.self)?.value.trimmedDescription
-    }
-
-    private static func linkedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String)? {
+    private static func linkedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String, PatternBindingSyntax) {
         guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
               let binding = variable.bindings.first, binding.accessorBlock == nil,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
@@ -94,9 +89,9 @@ extension LinkedExpansion {
             throw SourceParseDiagnostic(message: "Remove '\(modifier.trimmedDescription)': nothing can set a @Linked "
                 + "member, and its own model's code cannot read it.", source: modifier)
         }
-        if let type = binding.typeAnnotation?.type.trimmedDescription { return (name, type) }
+        if let type = binding.typeAnnotation?.type.trimmedDescription { return (name, type, binding) }
         if let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) {
-            return (name, call.calledExpression.trimmedDescription)
+            return (name, call.calledExpression.trimmedDescription, binding)
         }
         throw SourceParseDiagnostic(message: "Give '\(name)' its model's type: `@Linked var \(name): Chime`.", source: binding)
     }
@@ -112,9 +107,9 @@ public protocol OwnedExpansion: AccessorMacro, PeerMacro {}
 extension OwnedExpansion {
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
-        guard let (name, type) = try ownedProperty(declaration) else { return [] }
+        let (name, _, binding) = try ownedProperty(declaration)
         // A dictionary of copies marks each copy before the access, so a copy the access adds is marked too.
-        let marking = isCopies(type) ? "_swiftTLAMarkCopies_\(name)()\n" : ""
+        let marking = Gate.copyModel(in: binding) != nil ? "_swiftTLAMarkCopies_\(name)()\n" : ""
         return [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
             "get { _\(raw: name) }",
@@ -132,8 +127,8 @@ extension OwnedExpansion {
 
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        guard let (name, type) = try ownedProperty(declaration) else { return [] }
-        guard isCopies(type) else { return ["private var _\(raw: name): \(raw: type)"] }
+        let (name, type, binding) = try ownedProperty(declaration)
+        guard Gate.copyModel(in: binding) != nil else { return ["private var _\(raw: name): \(raw: type)"] }
         return [
             "private var _\(raw: name): \(raw: type)",
             """
@@ -143,13 +138,8 @@ extension OwnedExpansion {
         ]
     }
 
-    /// Whether the member is a dictionary of copies of one model, `[MemberID<Device>: Device]`.
-    private static func isCopies(_ type: String) -> Bool {
-        type.hasPrefix("[MemberID<") || type.hasPrefix("[SwiftTLA.MemberID<")
-    }
-
     /// The property's name and the member's type: its annotation, or the type its initial value builds, `Bell(...)`.
-    private static func ownedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String)? {
+    private static func ownedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String, PatternBindingSyntax) {
         guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
               let binding = variable.bindings.first, binding.accessorBlock == nil,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
@@ -157,9 +147,9 @@ extension OwnedExpansion {
             throw SourceParseDiagnostic(message: "Put @Owned on a stored `var` of a @TLAModel struct that holds another "
                 + "model: `@Owned private(set) var bell = Bell()`.", source: declaration)
         }
-        if let type = binding.typeAnnotation?.type.trimmedDescription { return (name, type) }
+        if let type = binding.typeAnnotation?.type.trimmedDescription { return (name, type, binding) }
         if let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) {
-            return (name, call.calledExpression.trimmedDescription)
+            return (name, call.calledExpression.trimmedDescription, binding)
         }
         throw SourceParseDiagnostic(message: "Give '\(name)' its model's type: `@Owned private(set) var \(name): Bell`.",
             source: binding)
