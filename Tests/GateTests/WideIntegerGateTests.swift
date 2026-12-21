@@ -64,6 +64,38 @@ struct WideIntegerGateTests {
         #expect(module.tla.contains("0, 0, 32768, 0>>"))
     }
 
+    @Test func aRangeOfStartingValuesUsesTheSameWordsAsTheAction() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = root.appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests")
+            .appendingPathComponent("AdditionAssignmentModel.swift")
+        let module = try export(String(contentsOf: url, encoding: .utf8))
+        #expect(module.tla.contains("value \\in {__SwiftIntAdd("))
+        #expect(module.tla.contains(" : offset \\in 0..1}"))
+        #expect(module.tla.contains("offset \\div 65536, offset % 65536"))
+        #expect(module.configuration.contains("INVARIANT advance_defined"))
+    }
+
+    @Test func aWideHalfOpenRangeOnlyEnumeratesItsOffsets() throws {
+        let module = try export("""
+            @TLAModel struct RangeStart {
+                private(set) var value: Int = #anyOf(2147483648..<2147483651)
+            }
+            """)
+        #expect(module.tla.contains("0, 0, 32768, 0>>"))
+        #expect(module.tla.contains(" : offset \\in 0..2}"))
+        #expect(!module.tla.contains("2147483648"))
+    }
+
+    @Test func aRangeTooLargeForTLCIsRefused() throws {
+        #expect(throws: ExportDefect.self) {
+            try export("""
+                @TLAModel struct TooLarge {
+                    private(set) var value: Int = #anyOf(0...2147483648)
+                }
+                """)
+        }
+    }
+
     @Test func unsupportedWideOperationsCannotUseTLCArithmeticOnTuples() throws {
         #expect(throws: ExportDefect.self) {
             try export("""
