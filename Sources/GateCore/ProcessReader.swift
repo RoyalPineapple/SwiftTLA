@@ -179,7 +179,10 @@ struct ProcessReader {
             }
             cases.append(.init(name: swift, text: try ModelReader.rename(site.step.attributes, expressions) ?? swift))
         }
-        cases.append(.init(name: "finished", text: "finished"))
+        // The Swift case is reserved, but a step may already use its spelling in TLA+.
+        var terminal = "finished"
+        while cases.contains(where: { $0.text == terminal }) { terminal += "_" }
+        cases.append(.init(name: "finished", text: terminal))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
     }
