@@ -4,10 +4,19 @@ import SwiftTLAGateCore
 import Testing
 
 struct UnionGateTests {
-    @Test func untaggedAlternativesKeepTheNativeRecordShapesAndSentinels() throws {
+    @Test func untaggedAlternativesKeepTheNativeRecordShapesAndSentinels() async throws {
         let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources/UpstreamParity/ValidationModels/RecordUnionValues.swift")
-        let result = Gate.check(source: try String(contentsOf: path, encoding: .utf8), file: path.path)
+        let source = try String(contentsOf: path, encoding: .utf8)
+        // The fourth model nests five union constructors inside a record and
+        // an initial choice. Keep its debug build below a Darwin worker's 512 KB.
+        let result: Gate.Result = await withCheckedContinuation { continuation in
+            let thread = Thread {
+                continuation.resume(returning: Gate.check(source: source, file: path.path))
+            }
+            thread.stackSize = 448 * 1024
+            thread.start()
+        }
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let modules = try result.models.map { try $0.exported() }
         try #require(modules.count == 4)

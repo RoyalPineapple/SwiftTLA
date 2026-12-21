@@ -57,7 +57,26 @@ struct ExprReader {
                 return try apply(.optionalSome, [value], node, at)
             }
         }
-        if let call = node.as(FunctionCallExprSyntax.self) { return try self.call(call, &scope, expecting: expecting) }
+        if let call = node.as(FunctionCallExprSyntax.self) {
+            // A contextual enum case such as `.second(.first(...))` cannot be
+            // a library, helper or method call. Read its payload directly.
+            if let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil {
+                var wanted = expecting
+                if case .optional(let wrapped) = wanted { wanted = wrapped }
+                if case .enumeration(let family) = wanted {
+                    return try construct(family, member.declName.baseName.text, call, &scope)
+                }
+            }
+            return try self.call(call, &scope, expecting: expecting)
+        }
+        if let tuple = node.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
+            return try bare(only.expression, &scope, expecting: expecting)
+        }
+        if let attempt = node.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
+            return try bare(attempt.expression, &scope, expecting: expecting)
+        }
+        if let access = node.as(MemberAccessExprSyntax.self) { return try member(access, &scope, expecting: expecting) }
+        if let infix = node.as(InfixOperatorExprSyntax.self) { return try self.infix(infix, &scope) }
         if node.is(SwitchExprSyntax.self) || node.is(IfExprSyntax.self) {
             return try HelperReader(expressions: self).conditional(node, &scope, expecting)
         }
@@ -92,13 +111,6 @@ struct ExprReader {
             }
             return value
         }
-        if let tuple = node.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
-            return try bare(only.expression, &scope, expecting: expecting)
-        }
-        if let attempt = node.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
-            return try bare(attempt.expression, &scope, expecting: expecting)
-        }
-        if let access = node.as(MemberAccessExprSyntax.self) { return try member(access, &scope, expecting: expecting) }
         if let literal = node.as(ArrayExprSyntax.self) { return try self.literal(literal, &scope, expecting: expecting) }
         if let literal = node.as(DictionaryExprSyntax.self) { return try self.literal(literal, &scope, expecting: expecting) }
         if let prefix = node.as(PrefixOperatorExprSyntax.self) {
@@ -131,7 +143,6 @@ struct ExprReader {
             }
             return try apply(.optionalUnwrap, [try read(unwrap.expression, &scope)], node, at)
         }
-        if let infix = node.as(InfixOperatorExprSyntax.self) { return try self.infix(infix, &scope) }
         if let ternary = node.as(TernaryExprSyntax.self) {
             let condition = try read(ternary.condition, &scope, expecting: .bool)
             let yes: Expr, no: Expr
@@ -485,11 +496,6 @@ struct ExprReader {
             }
             if let owner = member.base?.as(DeclReferenceExprSyntax.self), let family = enums[owner.baseName.text] {
                 return try construct(family.type, name, call, &scope)
-            }
-            var wanted = expecting
-            if case .optional(let wrapped) = wanted { wanted = wrapped }
-            if member.base == nil, case .enumeration(let family) = wanted {
-                return try construct(family, name, call, &scope)
             }
         }
         if let result = try standardCall(call, &scope, expecting: expecting) { return result }
