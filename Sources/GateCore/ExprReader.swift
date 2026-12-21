@@ -567,6 +567,7 @@ struct ExprReader {
             }
             return try malformed(call) { () throws(Expr.Malformed) in try .record(declared, values, at: at) }
         }
+        if let value = try tupleCall(call, &scope, expecting: expecting) { return value }
         return try methodCall(call, &scope, expecting: expecting)
     }
 

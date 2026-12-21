@@ -32,7 +32,11 @@ public indirect enum ModelType: Hashable, Sendable {
             public init(name: String, type: ModelType) { self.name = name; self.type = type }
         }
         public let name: String, fields: [Field]
-        public init(name: String, fields: [Field]) { self.name = name; self.fields = fields }
+        /// SwiftTLA's Pair, Triple, Quadruple and Quintuple have named Swift
+        /// properties but use ordered, one-based positions in TLA+.
+        package let isTuple: Bool
+        public init(name: String, fields: [Field]) { self.name = name; self.fields = fields; isTuple = false }
+        package init(tuple name: String, fields: [Field]) { self.name = name; self.fields = fields; isTuple = true }
     }
 
     /// An enum by its name and its cases, in the order written. `text` is the formal
@@ -184,7 +188,7 @@ extension ModelType {
         case (.set(let from), .set(let to)), (.array(let from), .array(let to)):
             return from.canProject(to: to)
         case (.record(let from), .record(let to)):
-            guard from.fields.count == to.fields.count else { return false }
+            guard from.isTuple == to.isTuple, from.fields.count == to.fields.count else { return false }
             return from.fields.allSatisfy { field in
                 guard let destination = to.fields.first(where: { $0.name == field.name }) else { return false }
                 return field.type.canProject(to: destination.type)
