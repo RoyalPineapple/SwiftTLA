@@ -2,6 +2,8 @@ import Foundation
 import SharedTypeFixtures
 import Testing
 import SwiftTLA
+import SwiftTLACheckedModel
+import SwiftTLAGateCore
 @testable import SwiftTLACompiler
 
 struct ProcessTurnContractTests {
@@ -221,13 +223,21 @@ struct ProcessTurnContractTests {
             """)
         let changed = procedure.replacingOccurrences(of: "saved[id] = count", with: "saved[1] = count")
         try #require(procedure != changed)
+        let library = try String(contentsOf: testSourceFile("../SharedTypeFixtures/NestedLibraries.swift"), encoding: .utf8)
         for input in [procedure, changed] {
             let model = try CompiledModel(source: input, declarationNamed: "InterleavedTurns", linked: [NestedInnerLibrary.self])
-            let algorithm = try #require(model.parsedSpecification.sourceAlgorithms.first?.model)
-            #expect(algorithm.procedures.count == 1)
-            let steps = try #require(algorithm.processes.first?.steps)
-            let saved = StateExpr.tupleHead(.functionApply(.variable("process_contribution"), .currentProcess))
-            #expect(steps[1].statements.contains(.set(target: .root("total"), value: .add(.variable("total"), saved))))
+            _ = try model.nativeMembers()
+            let result = Gate.check(sources: [("ProcessTurnFixtures.swift", input), ("NestedLibraries.swift", library)])
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let checked = try #require(result.models.first { $0.name.swift == "InterleavedTurns" })
+            let plan = try #require(checked.processes.first?.plan)
+            #expect(plan.turns.compactMap(\.frame?.procedure) == ["finish"])
+            #expect(plan.locals.map(\.name) == ["contribution"])
+            let record = try #require(checked.actions.first { $0.name.swift == "record" })
+            let body = checked.dump(of: record)
+            #expect(body.contains("let contribution = optionalUnwrap(dictValue(process.contribution, id))"))
+            #expect(body.contains("let value = contribution"))
+            #expect(body.contains("assign total = intAdd(total, value)"))
         }
     }
 }
