@@ -169,9 +169,9 @@ extension ModelExpansion {
             parameters.append("configuration _swiftTLAConfiguration: Configuration")
             assignments += storage.settings.map { "self.`\($0)` = _swiftTLAConfiguration.`\($0)`" }
         }
-        // The own machine reaches a member only through the enclosing system, which installs each member from its
-        // snapshot when it loads the whole model. A member the authored init builds gets a stand-in: a linked member
-        // an empty door, an owned member the model its declaration builds.
+        // The own machine holds no member. The system replaces each one from its snapshot when it loads the whole
+        // model. Until then a member that the authored init builds is a stand-in: a linked member gets an empty door,
+        // and an owned member is built with the same arguments as in the authored init.
         for member in members where member.initializedInInit {
             if member.isLinked {
                 assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")
