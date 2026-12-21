@@ -151,6 +151,11 @@ extension Model {
                 let ended = try translate.expression(process.finished, .init())
                 finished.append(ended.tla)
             }
+            // All live copies can be done (or absent) while the holder can still take an
+            // input or receive a final output. Only add the terminal loop at a real end.
+            if processes.contains(where: { $0.copy != nil }) {
+                for step in steps { finished.append(.prefix(.not, .prefix(.enabled, step))) }
+            }
             declarations.append(.define(names.terminating, as: .conjunction(finished + [.prefix(.unchanged, .name(variables))])))
             steps.append(.name(names.terminating))
         }

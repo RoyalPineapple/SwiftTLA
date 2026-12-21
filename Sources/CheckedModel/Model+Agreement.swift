@@ -68,20 +68,26 @@ extension Model {
             }
             try check(action.body, parameters: action.parameters.map(\.type))
         }
-        func stored(_ field: FieldID, at path: [Int]) throws(Expr.Malformed) -> ModelType {
+        func stored(_ field: FieldID, at path: [Int], copy: Parameter? = nil) throws(Expr.Malformed) -> ModelType {
             try require(fields.indices.contains(field.index), "no field \(field.index)")
             var type = fields[field.index].type
+            var address = copy
             for position in path {
+                if let id = address, case .dictionary(let key, let value) = type, key == id.type {
+                    type = value
+                    address = nil
+                }
                 guard case .record(let declared) = type, declared.fields.indices.contains(position) else {
                     throw Expr.Malformed(description: "no property at \(path)")
                 }
                 type = declared.fields[position].type
             }
+            try require(address == nil, "The process position needs a member dictionary")
             return type
         }
         for process in processes {
             let position = ModelType.enumeration(process.positions)
-            let held = try stored(process.position, at: process.path)
+            let held = try stored(process.position, at: process.path, copy: process.copy)
             if let family = process.family {
                 try require(held == .dictionary(family.type, position), "\(process.name.swift): a family keeps a position per member")
             } else {
@@ -89,6 +95,17 @@ extension Model {
             }
             try require(process.positions.cases.count == process.steps.count + 1, "\(process.name.swift): one case per step, and one for the end")
             try require(process.steps.allSatisfy(actions.indices.contains), "\(process.name.swift) names a step that is not an action")
+            if let copy = process.copy {
+                guard copy.domain == .wholeType, case .identifier(let model) = copy.type,
+                    pools.contains(where: { $0.model == model })
+                else { throw Expr.Malformed(description: "\(process.name.swift) needs a whole pool of member ids") }
+                let parameters = [copy] + (process.family.map { [$0] } ?? [])
+                for step in process.steps {
+                    let actual = actions[step].parameters
+                    try require(actual.map(\.type) == parameters.map(\.type) && actual.map(\.domain) == parameters.map(\.domain),
+                        "\(process.name.swift) needs its member id before any family argument")
+                }
+            }
             try check(process.finished, parameters: [])
             try require(process.finished.type == .bool, "\(process.name.swift): finished is \(process.finished.type)")
         }

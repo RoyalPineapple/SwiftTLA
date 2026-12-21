@@ -20,6 +20,12 @@ struct ComposedGraphComparisonTests {
         try compare(LinkedHub.Machine.self, "LinkedHub", in: "LinkedHubFixtures.swift", copies: ["lights": 2])
     }
 
+    @Test("Each worker advances at its own position in the exported graph")
+    func processCopies() throws {
+        try compare(OwnedShift.Machine.self, "OwnedShift", in: "ProcessCopiesFixtures.swift", copies: ["workers": 2])
+        try compare(LinkedShift.Machine.self, "LinkedShift", in: "ProcessCopiesFixtures.swift", copies: ["workers": 2])
+    }
+
     @Test("The Swift checker's hub of two lights, held in copies, is TLC's")
     func copies() throws {
         try compare(ExportHub.Machine.self, "ExportHub", in: "OwnedMemberExportFixtures.swift", copies: ["lights": 2])
@@ -53,8 +59,9 @@ struct ComposedGraphComparisonTests {
         for (source, edges) in graph.transitions {
             let from = try rendering.state(graph.formalProjection(of: source))
             if graph.initialStates.contains(source) { lines.insert(from) }
+            let current = M(members: source.members, queues: source.queues, configuration: source.configuration)
             for edge in edges {
-                let label = try rendering.action("\(edge.action)")
+                let label = try rendering.action(current.formalCall(for: edge.action).name)
                 lines.insert("\(from) -\(label)-> \(try rendering.state(graph.formalProjection(of: edge.target)))")
             }
         }
@@ -101,14 +108,19 @@ struct Rendering {
             } else if case .dictionary(.identifier, .record(let record)) = field.type {
                 // Copies: one function per property of the member, from each id held to that copy's value.
                 var copies: [String: [String]] = [:]
-                for part in record.fields {
-                    guard case .function(let values) = try take(SystemFormalNames.variableName(role: role, field: part.name)) else {
+                for (index, part) in record.fields.enumerated() {
+                    let isPosition = model.processes.contains { model.fields[$0.position.index].name.swift == swift && $0.path == [index] }
+                    let field = isPosition ? CompilerControlSymbol.programCounter.rawValue : part.name
+                    guard case .function(let values) = try take(SystemFormalNames.variableName(role: role, field: field)) else {
                         throw Unmapped(description: "copies of `\(swift).\(part.name)` are not a function")
                     }
-                    for (id, value) in values { copies[render(id), default: []].append("\(part.name)|->" + render(value)) }
+                    for (id, value) in values {
+                        let done = isPosition && value == .string(CompilerControlSymbol.done.rawValue)
+                        copies[render(id), default: []].append("\(part.name)|->" + render(done ? .string("finished") : value))
+                    }
                 }
                 text = copies.isEmpty ? "<<>>"
-                    : "(" + copies.keys.sorted().map { "\($0):>[" + copies[$0]!.joined(separator: ",") + "]" }.joined(separator: "@@") + ")"
+                    : "(" + copies.keys.sorted().map { "\($0):>[" + copies[$0]!.sorted().joined(separator: ",") + "]" }.joined(separator: "@@") + ")"
             } else if case .record(let record) = field.type {
                 text = "[" + (try record.fields.map { part in
                     "\(part.name)|->" + render(try take(SystemFormalNames.variableName(role: role, field: part.name)))
@@ -140,10 +152,7 @@ struct Rendering {
         return "[\(action)|-><<>>]"
     }
 
-    func action(_ written: String) throws -> String {
-        // TLC names a step by its action alone (`toggle`, not `toggle(id: ExportLight1)`); the states on each side say
-        // which id moved.
-        let label = String(written.prefix { $0 != "(" })
+    func action(_ label: String) throws -> String {
         for (tla, swift) in names.actions {
             let checker: String
             if swift.hasSuffix(".receive"), swift.hasPrefix("$") {
@@ -151,7 +160,7 @@ struct Rendering {
             } else if swift.hasSuffix(".outputs"), swift.hasPrefix("$") {
                 checker = SystemFormalNames.deliveryStepName(from: String(swift.dropFirst().prefix { $0 != "." }), effect: "outputs")
             } else {
-                checker = swift
+                checker = swift.replacingOccurrences(of: ".", with: "_")
             }
             if checker == label { return tla.text }
         }
