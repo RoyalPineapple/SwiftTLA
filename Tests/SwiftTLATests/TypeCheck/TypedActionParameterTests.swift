@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import Foundation
 import Testing
+import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
@@ -10,10 +11,8 @@ import SwiftSyntax
 struct TypedActionParameterTests {
     @Test("Finite bound action calls form the complete generated TLA transition relation")
     func finiteBoundCallsRejectMissingOrChangedInvocation() throws {
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
-            in: syntaxSpecification(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")))
-        let module = try program.renderModule().renderedModuleSource
-        #expect(module.contains("Next ==\n  \\/ select__0\n  \\/ select__1"))
+        let turn = try CheckedTurn(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
+        #expect(try turn.definition("Next") == #"\E member \in {1, 2} : select(member)"#)
 
         let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         let step = try #require(specification.sourceAtomicSteps.first)
@@ -36,7 +35,13 @@ struct TypedActionParameterTests {
             let binding = try #require(variedProgram.behavior.actions.first?.bindings.first)
             try #require(binding.literalMembers == nil)
             do {
-                _ = try variedProgram.renderModule()
+                let values = members.map { $0 == .min ? "Int.min" : String($0) }.joined(separator: ", ")
+                let changed = declaration.trimmedDescription.replacingOccurrences(of: "[1, 2]", with: "[\(values)]")
+                let variant = try checkedModel(source: changed, declaration: "BoundOrderedAssignment").exported()
+                let wide = members.contains { $0.magnitude > Int32.max }
+                #expect(ConfiguredInt64.isDeclared(in: variant.tla) == wide)
+                let expected = members.map { wide ? ConfiguredInt64.literal($0) : String($0) }.joined(separator: ", ")
+                #expect(variant.tla.contains("Next == \\E member \\in {\(expected)} : select(member)\n"))
                 var emitter = SwiftEmitter(model: try MacroCompilation(program: variedProgram, surface: surface))
                 _ = try emitter.machineMembers()
             } catch {
@@ -47,10 +52,6 @@ struct TypedActionParameterTests {
 
     @Test("A bound ordered assignment keeps its source value through both emitted action routes")
     func boundOrderedAssignmentOutputRejectsRerouting() throws {
-        let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let action = try #require(program.behavior.actions.first)
-
         let fixture = testSourceFile("TypedActionParameterFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
@@ -61,9 +62,15 @@ struct TypedActionParameterTests {
         _ = try emitter.machineMembers()
         let api = try #require(compiled.api.actions.first)
 
-        let module = try program.renderModule().renderedModuleSource
-        let formalBinder = try #require(program.binderNames[action.bindings[0].binder])
-        #expect(module.split(separator: "\n").filter { $0.hasPrefix("select(\(formalBinder)) == ") }.count == 1)
+        let turn = try CheckedTurn(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
+        let binder = try #require(turn.checked.actions.first?.parameters.first?.name.swift)
+        #expect(turn.bundle.tla.split(separator: "\n").filter { $0.hasPrefix("select(\(binder)) == ") }.count == 1)
+        let definition = try turn.definition("select")
+        let bindings = try #require(definition.firstMatch(of: #/LET (__write[0-9]*) == member IN LET (__write[0-9]*) ==/#))
+        #expect(bindings.1 != bindings.2)
+        #expect(definition.contains("LET \(bindings.2) == \(bindings.1) IN"))
+        #expect(definition.contains("value' = \(bindings.1)"))
+        #expect(definition.contains("copied' = \(bindings.2)"))
         let machine = try BoundOrderedAssignment.Machine.makeMachine()
         #expect(try machine.actionCandidates() == [.select(member: 1), .select(member: 2)])
         for member in [1, 2] {
@@ -93,33 +100,48 @@ struct TypedActionParameterTests {
 
     @Test("Evaluation failures quantify every typed action argument and remain selected")
     func parameterizedEvaluationFailuresCoverEveryInvocation() throws {
-        let rendered = try compiledFixture(TypedParameterSelection.self, in: "TypedActionParameterFixtures.swift").render()
-        let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
-        // This scalar model uses tagged Int64 words for the argument domain and the operands.
-        let one = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>"#
-        let two = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
-        let failure = "~(__TypedParameterSelection_Int64CanAdd(selection, \(one)))"
-        #expect(definitions.contains("__SwiftTLAOverflowOperands0(selection) == <<selection, \(one)>>"))
-        #expect(definitions.contains("__SwiftTLAAnyEvaluationFailure0(selection) == \(failure)"))
-        #expect(definitions.contains("__SwiftTLAEvaluationOK == ~((\\E selection \\in {\(one), \(two)} : __SwiftTLAAnyEvaluationFailure0(selection)))"))
-        let selected = try rendered.checkSelection(checking: [], checkDeadlock: false)
-        // The only field is a wire integer, so there is no mathematical Int membership conjunct.
-        #expect(selected.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
-        let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
-        #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
+        let file = "TypedActionParameterFixtures.swift"
+        let turn = try CheckedTurn(TypedParameterSelection.self, in: file)
+        #expect(try turn.definition("Next") == #"\E selection \in {1, 2} : choose(selection)"#)
+        #expect(try turn.definition("choose") == "result' = selection + 1")
+
+        // Include one argument whose actual addition fails. The universal gate must still
+        // reject that invocation even though choosing 1 or 2 gives a valid transition.
+        var source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+        let range = try #require(source.range(of: "Set<Int>([1, 2])"))
+        source.replaceSubrange(range, with: "Set<Int>([1, 2, Int.max])")
+        let wide = try CheckedTurn(source: source, declaration: "TypedParameterSelection")
+        try #require(wide.bundle.usesConfiguredInt64)
+        let n = ConfiguredInt64.literal
+        let domain = "{\(n(1)), \(n(2)), \(n(Int.max))}"
+        let safe = try wide.safety("choose")
+        let guardBody = "__SwiftIntCanAdd(selection, \(n(1)))"
+        #expect(try wide.definition(safe) == guardBody)
+        #expect(try wide.definition("choose_defined") == "\\A selection \\in \(domain) : \(guardBody)")
+        #expect(try wide.definition("Next") == "\\E selection \\in \(domain) : choose(selection)")
+        let report = try wide.definition(wide.failure("choose"))
+        #expect(report == "<<\"integerOverflow.addition\", <<selection, \(n(1))>>>>")
+        #expect(wide.bundle.cfg.contains("INVARIANT choose_defined\n"))
+        #expect(try wide.definition("TypeOK") == "__SwiftIntInRange(result)")
     }
 
     @Test("Symbolic parameter failures retain the action guard and domain")
     func symbolicEvaluationFailuresUseGuardedDomain() throws {
         let scenario = try #require(BoundStepEnabledness.scenarios().first)
-        let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario)
-        let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
-        #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0(amount) == (((count < 2)) = TRUE /\\ ") })
-        #expect(definitions.contains("__SwiftTLAOverflowOperands0(amount) == <<count, amount>>"))
-        #expect(definitions.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0(amount) == ") })
-        #expect(definitions.contains(#"__SwiftTLAEvaluationOK == ~((\E amount \in choices : __SwiftTLAAnyEvaluationFailure0(amount)))"#))
-        let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
-        #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
+        let file = "EnablednessFixtures.swift"
+        let regular = try checkedScenario(scenario, in: file)
+        #expect(regular.tlaBundle.tla.contains(#"\E amount \in choices : advance(amount)"#))
+        #expect(regular.tlaBundle.tla.contains("count' = count + amount"))
+        let overflow = CheckRequest<BoundStepEnabledness.Machine>("wideChoices", configuration: .init(choices: [1, Int.max]),
+            checking: [], deadlock: nil)
+        let rendered = try checkedScenario(overflow, in: file)
+        let bundle = rendered.tlaBundle
+        try #require(bundle.usesConfiguredInt64)
+        let n = ConfiguredInt64.literal
+        #expect(bundle.tla.contains("advance_defined == \\A amount \\in choices : __SwiftIntLess(count, \(n(2))) => __SwiftIntCanAdd(count, amount)"))
+        #expect(bundle.tla.contains(#"<<"integerOverflow.addition", <<count, amount>>>>"#))
+        #expect(bundle.cfg.contains("INVARIANT advance_defined\n"))
+        #expect(bundle.cfg.contains("CONSTANT choices <- __SwiftIntSetting0"))
     }
 }
 
