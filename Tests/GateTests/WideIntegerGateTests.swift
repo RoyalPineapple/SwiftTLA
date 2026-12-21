@@ -96,6 +96,38 @@ struct WideIntegerGateTests {
         }
     }
 
+    @Test(arguments: [(0, 0), (0, 2147483648), (2147483648, 0)])
+    func refinementSettingsAndStateUseTheSameIntegerRepresentation(starts: (Int, Int)) throws {
+        let source = """
+            @TLAModel(refinementTarget: true) struct Target {
+                let increment: Int
+                private(set) var value = \(starts.0)
+                @Action mutating func add() { value += increment }
+            }
+            @TLAModel struct Source {
+                private(set) var count = \(starts.1)
+                @Action mutating func add() { count += 1 }
+                @Refinement var mapped: Target { Target(increment: 1, value: count) }
+            }
+            """
+        let result = Gate.check(source: source, file: "RefineSettings.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.last).exported()
+        let imported = try #require(model.imports.values.first)
+        let wide = starts.0 != 0 || starts.1 != 0
+        #expect(model.tla.contains("int64-v1") == wide)
+        #expect(imported.tla.contains("int64-v1") == wide)
+        #expect(model.tla.contains("value <- count"))
+        #expect(model.tla.contains("mapped == mapped_target!Spec"))
+        if wide {
+            #expect(model.tla.contains(#"increment <- <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>"#))
+            #expect(imported.tla.contains("__SwiftIntAdd(value, increment)"))
+        } else {
+            #expect(model.tla.contains("increment <- 1"))
+            #expect(imported.tla.contains("value' = value + increment"))
+        }
+    }
+
     @Test func unsupportedWideOperationsCannotUseTLCArithmeticOnTuples() throws {
         #expect(throws: ExportDefect.self) {
             try export("""

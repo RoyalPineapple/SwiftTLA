@@ -4,8 +4,8 @@ import SwiftTLAIntegerEncoding
 extension Model {
     /// TLC only parses natural literals up to 2^31 - 1. Once one literal needs
     /// words, every Swift Int in the same expression or state must use them.
-    func integerEncoding(_ names: Names) throws(ExportDefect) -> ConfiguredInteger? {
-        var wide = false, subtraction = false, multiplication = false
+    func integerEncoding(_ names: Names, inheritedWords: Bool) throws(ExportDefect) -> ConfiguredInteger? {
+        var wide = inheritedWords, subtraction = false, multiplication = false
         var unsupported: String?
         func visit(_ value: Expr) {
             switch value.kind {
@@ -65,13 +65,20 @@ extension Model {
             }
         }
         for temporal in temporals { visitTemporal(temporal.shape) }
-        for refinement in refinements { (refinement.settings + refinement.fields).forEach(visit) }
+        // An INSTANCE substitutes expressions directly. Any wide literal in
+        // either module requires words throughout the refinement tree.
+        for refinement in refinements {
+            (refinement.settings + refinement.fields).forEach(visit)
+            if !wide {
+                let target = refinement.target
+                wide = try target.integerEncoding(Names(target), inheritedWords: false) != nil
+            }
+        }
         guard wide else { return nil }
 
         // Ranges, indexes, sizes and recursion bounds use TLC integers internally.
         // Never feed them a tuple or mix integer representations across an INSTANCE.
         if let unsupported { throw ExportDefect("Cannot export \(unsupported) with 64-bit integers") }
-        guard refinements.isEmpty else { throw ExportDefect("64-bit integers with refinements are unsupported") }
         for index in helpers.indices where helpers[index].value.calledHelpers.contains(index) {
             // A shrinking set is checked by its TLC cardinality. A recursive
             // integer bound would instead need to compare encoded words.
