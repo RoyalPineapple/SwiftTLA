@@ -54,10 +54,12 @@ let package = Package(
         // Its expansion only writes syntax, so it shares the syntax-only plugin of `@TLAModelPlugin`.
         .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro"], path: "Sources/Testing", swiftSettings: settings),
         // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
+        .target(name: "SwiftTLACompilerStack", path: "Sources/CompilerStack", swiftSettings: settings),
         .target(name: "SwiftTLACheckedModel", path: "Sources/CheckedModel", swiftSettings: settings),
         .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], path: "Tests/CheckedModelTests", swiftSettings: settings),
         // The new TLA+ export. It depends on TLAPlusSyntax only, never on the runtime or the old compiler.
         .target(name: "SwiftTLAExport", dependencies: [
+            "SwiftTLACompilerStack",
             "SwiftTLACheckedModel", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
@@ -71,6 +73,7 @@ let package = Package(
         ], path: "Tests/ExportTests", exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
+            "SwiftTLACompilerStack",
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLAStandardLibraries",
@@ -103,6 +106,7 @@ let package = Package(
             path: "Sources/StandardLibraries", swiftSettings: settings),
         .target(name: "SwiftTLADeclarations", dependencies: ["SwiftTLA", "SwiftTLADeclarationPlugin"], path: "Sources/Declarations", swiftSettings: settings),
         .target(name: "SwiftTLACompilerSupport", dependencies: [
+            "SwiftTLACompilerStack",
             "SwiftTLA",
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),

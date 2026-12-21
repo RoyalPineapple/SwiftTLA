@@ -1,4 +1,5 @@
 import SwiftTLACheckedModel
+import SwiftTLACompilerStack
 import SwiftTLAIntegerEncoding
 import SwiftTLAFormalStrings
 
@@ -24,14 +25,25 @@ extension Model {
     /// Writes the model as TLA+. Every model the gate accepts can be written; a thrown
     /// `ExportDefect` is a defect in this package.
     public func exported() throws(ExportDefect) -> ExportedModule {
-        try exported(forComparison: false)
+        try write(forComparison: false)
     }
 
     /// The comparison asks separately about invalid starts and every valid successor.
     package func exportedForComparison(
         freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
     ) throws(ExportDefect) -> ExportedModule {
-        try exported(forComparison: true, freezing: selection, temporalBindings: temporalBindings)
+        try write(forComparison: true, freezing: selection, temporalBindings: temporalBindings)
+    }
+
+    private func write(
+        forComparison: Bool, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
+    ) throws(ExportDefect) -> ExportedModule {
+        let result: Result<ExportedModule, ExportDefect> = CompilerStack.run {
+            do throws(ExportDefect) {
+                return .success(try exported(forComparison: forComparison, freezing: selection, temporalBindings: temporalBindings))
+            } catch { return .failure(error) }
+        }
+        return try result.get()
     }
 
     private func exported(

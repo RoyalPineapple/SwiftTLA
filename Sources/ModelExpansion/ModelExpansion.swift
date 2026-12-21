@@ -123,9 +123,7 @@ extension ModelExpansion {
                     // An outer model can use the author's own macro in place of @TLAModel.
                     return !outer.attributes.isEmpty
                 }
-                let result = try AuthoredSwiftSource.withCompilerStack {
-                    Gate.check(declaration: model, nestedInModel: nested)
-                }
+                let result = Gate.check(declaration: model, nestedInModel: nested)
                 let diagnostics: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
                     ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
                 result.diagnostics.forEach { diagnostics.diagnose($0) }
