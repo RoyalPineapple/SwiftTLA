@@ -1,8 +1,8 @@
 import Foundation
 import SwiftTLA
 @testable import SwiftTLAEngineModels
-import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 /// The decisions of a system of wired models: only an enabled inside step is picked, the system is quiet exactly when
 /// no inside step is enabled, a queue keeps its order and its capacity, a message leaves only when its receiver takes
@@ -391,9 +391,8 @@ struct SystemSchedulingModelTests {
 
     // MARK: Export and TLC
 
-    private static func rendered(_ scenario: CheckRequest<Machine>) throws -> RenderedSpecification {
-        let source = packageRoot().appendingPathComponent("Sources/EngineModels/SystemScheduling.swift")
-        return try CompiledModel(contentsOf: source, declarationNamed: "SystemScheduling").render(validation: scenario)
+    private static func rendered(_ scenario: CheckRequest<Machine>) throws -> any GraphSpecification {
+        try checkedScenario(scenario, in: "../../Sources/EngineModels/SystemScheduling.swift")
     }
 
     @Test("The model renders to TLA+ with every claim")
