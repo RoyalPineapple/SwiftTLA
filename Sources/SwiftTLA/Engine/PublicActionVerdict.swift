@@ -1036,6 +1036,11 @@ package struct PublicActionVerdict {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("PublicActionVerdict.swift:PublicActionVerdict:b31a1c1091775a44")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("PublicActionVerdict", "b31a1c1091775a44")
+    }
+
     func _swiftTLAChecks_inspect(expected: @autoclosure () -> Kind, observed: @autoclosure () -> Kind, matches: @autoclosure () -> Bool, unchanged: @autoclosure () -> Bool) throws {
         let expected = expected()
         try SwiftTLA._when(!evaluated && expected != .invalidStart)

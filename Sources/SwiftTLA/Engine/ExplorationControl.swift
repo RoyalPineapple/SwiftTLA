@@ -1968,6 +1968,11 @@ struct ExplorationControl {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:22065560f638a29")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ExplorationControl", "22065560f638a29")
+    }
+
     func _swiftTLAChecks_admitInitial() throws {
         try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget))
     }

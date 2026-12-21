@@ -2254,6 +2254,11 @@ package struct FairCycleSearch {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:5dc6960a78313dff")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("FairCycleSearch", "5dc6960a78313dff")
+    }
+
     func _swiftTLAChecks_start() throws {
         try SwiftTLA._when(pc == .start)
     }

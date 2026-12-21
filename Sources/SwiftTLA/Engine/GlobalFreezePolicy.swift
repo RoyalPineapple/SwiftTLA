@@ -831,6 +831,11 @@ package struct GlobalFreezePolicy {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("GlobalFreezePolicy.swift:GlobalFreezePolicy:105dd87993d21386")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("GlobalFreezePolicy", "105dd87993d21386")
+    }
+
     func _swiftTLAChecks_decide() throws {
         try SwiftTLA._when(!finished)
     }

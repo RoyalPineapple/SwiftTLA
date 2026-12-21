@@ -1186,6 +1186,11 @@ package struct TemporalEvidence {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalEvidence.swift:TemporalEvidence:db77aab29b1cb83f")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("TemporalEvidence", "db77aab29b1cb83f")
+    }
+
     func _swiftTLAChecks_decide() throws {
         try SwiftTLA._when(!finished)
     }

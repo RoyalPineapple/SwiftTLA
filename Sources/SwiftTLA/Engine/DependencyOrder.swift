@@ -1747,6 +1747,11 @@ package struct DependencyOrder {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:9dffeb1c0233a44f")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("DependencyOrder", "9dffeb1c0233a44f")
+    }
+
     func _swiftTLAChecks_scan() throws {
         try SwiftTLA._when(pc == .scan)
     }

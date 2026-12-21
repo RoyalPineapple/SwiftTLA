@@ -1752,6 +1752,11 @@ package struct TemporalPolicy {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy.swift:TemporalPolicy:518902c283b8a6cc")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("TemporalPolicy", "518902c283b8a6cc")
+    }
+
     func _swiftTLAChecks_decide() throws {
         try SwiftTLA._when(!finished)
     }

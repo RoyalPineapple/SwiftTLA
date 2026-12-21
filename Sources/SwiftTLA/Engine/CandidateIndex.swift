@@ -1368,6 +1368,11 @@ package struct CandidateIndex {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("CandidateIndex.swift:CandidateIndex:f0d6967149326fa0")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("CandidateIndex", "f0d6967149326fa0")
+    }
+
     func _swiftTLAChecks_begin() throws {
         try SwiftTLA._when(phase == .start)
     }

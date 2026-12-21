@@ -1358,6 +1358,11 @@ package struct FiniteDomainOperations {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations.swift:FiniteDomainOperations:f40c18b0bf3c9bca")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("FiniteDomainOperations", "f40c18b0bf3c9bca")
+    }
+
     func _swiftTLAChecks_begin() throws {
         try SwiftTLA._when(phase == .start)
     }

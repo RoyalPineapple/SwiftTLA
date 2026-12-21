@@ -969,6 +969,11 @@ package struct WitnessSelection {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("WitnessSelection.swift:WitnessSelection:bc19f0c6b450c677")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("WitnessSelection", "bc19f0c6b450c677")
+    }
+
     func _swiftTLAChecks_consider() throws {
         try SwiftTLA._when(!finished && considered < keys.count)
     }

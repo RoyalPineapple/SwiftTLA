@@ -1751,6 +1751,11 @@ package struct ValueNumbering {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:6975804abe3600c")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ValueNumbering", "6975804abe3600c")
+    }
+
     func _swiftTLAChecks_admit() throws {
         try SwiftTLA._when(pc == .admit)
     }

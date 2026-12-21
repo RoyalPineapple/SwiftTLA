@@ -1853,6 +1853,11 @@ package struct VisibleSymbols {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:49962c09f65b4743")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("VisibleSymbols", "49962c09f65b4743")
+    }
+
     func _swiftTLAChecks_nextModule() throws {
         try SwiftTLA._when(pc == .nextModule)
     }

@@ -1395,6 +1395,11 @@ package struct ComponentPruning {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ComponentPruning.swift:ComponentPruning:8f2e486ca73f7f24")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ComponentPruning", "8f2e486ca73f7f24")
+    }
+
     func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {
         let count = count()
         try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0))

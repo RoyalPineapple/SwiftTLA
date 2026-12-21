@@ -1611,6 +1611,11 @@ package struct ReplayControl {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ReplayControl.swift:ReplayControl:5333d3cbd4735a79")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ReplayControl", "5333d3cbd4735a79")
+    }
+
     func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
         try SwiftTLA._when(phase == .shape)
     }

@@ -1499,6 +1499,11 @@ package struct LassoCandidateControl {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl.swift:LassoCandidateControl:4e3b872ebf616bca")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("LassoCandidateControl", "4e3b872ebf616bca")
+    }
+
     func _swiftTLAChecks_advanceRoot() throws {
         try SwiftTLA._when(phase == .advanceRoot)
     }

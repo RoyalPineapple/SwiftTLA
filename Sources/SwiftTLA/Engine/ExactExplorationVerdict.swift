@@ -1021,6 +1021,11 @@ package struct ExactExplorationVerdict {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ExactExplorationVerdict.swift:ExactExplorationVerdict:f203f25be8a8bdee")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ExactExplorationVerdict", "f203f25be8a8bdee")
+    }
+
     func _swiftTLAChecks_assess(reason: @autoclosure () -> Limit) throws {
         try SwiftTLA._when(!finished)
     }

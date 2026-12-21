@@ -1352,6 +1352,11 @@ package struct FairComponentVerdict {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FairComponentVerdict.swift:FairComponentVerdict:68d9d6555f718033")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("FairComponentVerdict", "68d9d6555f718033")
+    }
+
     func _swiftTLAChecks_checkStrong() throws {
         try SwiftTLA._when(pc == .checkStrong)
     }
