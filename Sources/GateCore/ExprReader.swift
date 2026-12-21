@@ -356,6 +356,15 @@ struct ExprReader {
         return name == "count" ? total : try apply(.equal, [total, .int(0, at: at)], access, at)
     }
 
+    /// With several processes, `position.coordinator` is where the process `coordinator` waits.
+    private func processPosition(_ base: ExprSyntax, _ name: String, _ scope: Scope) -> (FieldID, ModelType)? {
+        var reference = base.as(DeclReferenceExprSyntax.self)
+        if let access = base.as(MemberAccessExprSyntax.self), access.base?.trimmedDescription == "self" { reference = access.declName }
+        guard let reference, reference.baseName.text == "position", reference.argumentNames == nil,
+              base.is(MemberAccessExprSyntax.self) || scope.reference("position", at: span(base)) == nil else { return nil }
+        return scope.field("position.\(name)")
+    }
+
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
@@ -407,6 +416,7 @@ struct ExprReader {
             }
             return value
         }
+        if let process = processPosition(base, name, scope) { return .field(process.0, process.1, at: span(access)) }
         var value = try read(base, &scope)
         if name == "rawValue", case .enumeration(let family) = value.type {
             let at = span(access)

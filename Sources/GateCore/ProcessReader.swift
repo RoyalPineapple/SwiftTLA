@@ -121,7 +121,8 @@ struct ProcessReader {
     func shape(
         _ process: FunctionDeclSyntax, body: CodeBlockSyntax, strong: Bool,
         family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
-        procedures: [String: FunctionDeclSyntax], name: Name, state: Scope
+        procedures: [String: FunctionDeclSyntax], name: Name, positionType: String = "Position",
+        reserved: Set<String> = [], state: Scope
     ) throws(Refusal) -> Shape {
         let population = try family.map { parameter throws(Refusal) in try copies(parameter) }
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
@@ -159,7 +160,7 @@ struct ProcessReader {
             Iteration(name: range.name, lower: range.lower, last: range.last, span: range.span, visible: range.visible,
                 body: moved(range.body), after: moved(range.after))
         }
-        var occupied = storageReservations(in: state)
+        var occupied = storageReservations(in: state).union(reserved)
         func allocateStorage(_ name: String) -> String {
             var storage = name
             while occupied.contains(storage) || occupied.contains("process_" + storage) || occupied.contains("process." + storage) {
@@ -255,7 +256,14 @@ struct ProcessReader {
         }
         return Shape(process: process, name: name, family: family, population: population, fairness: fairness,
             sites: sites, labels: labels, entry: first,
-            positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges, waitingStorageName: waitingStorageName)
+            positions: .init(name: positionType, cases: cases), locals: locals, ranges: ranges, waitingStorageName: waitingStorageName)
+    }
+
+    /// With several processes each has its own position enum, named after the process: `coordinator` waits at a
+    /// `CoordinatorPosition`.
+    static func positionType(of process: Name) -> String {
+        let swift = Name.unescaped(process.swift)
+        return swift.prefix(1).uppercased() + swift.dropFirst() + "Position"
     }
 
     private func storageReservations(in state: Scope) -> Set<String> {

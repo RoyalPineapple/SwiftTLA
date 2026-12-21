@@ -396,7 +396,7 @@ struct ProcessContinuationTests {
         let file = Parser.parse(source: unavailable)
         let model = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
         let declaration = Gate.check(declaration: model)
-        #expect(declaration.process == nil)
+        #expect(declaration.processes.isEmpty)
         #expect(declaration.unresolved.first?.node.trimmedDescription == "flags[2]")
         #expect(throws: SourceParseDiagnostic.self) {
             do {

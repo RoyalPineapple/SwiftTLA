@@ -140,13 +140,13 @@ extension Gate {
         package let hasMachine: Bool
 
         package init(_ declaration: StructDeclSyntax, checked: DeclarationResult) {
-            let process = checked.header?.process?.function
+            let process = checked.header?.processes.first?.function
             // Keep the author's spelling of a family key, including type aliases.
             position = process.map { method in
                 method.signature.parameterClause.parameters.first.map { Position.family($0.type) } ?? .single
             }
             if let model = checked.model {
-                let end = checked.process?.position.index ?? model.fields.count
+                let end = checked.processes.first?.position.index ?? model.fields.count
                 state = model.fields.prefix(end).compactMap { field in
                     field.name.swift == "$effects" ? nil : Name.unescaped(field.name.swift)
                 }
