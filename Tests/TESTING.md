@@ -149,7 +149,8 @@ and duplicate observations fail the job.
     `LibraryDeclarationTests`, `NestedInstanceExportTests`,
     `RecursiveDataTLCTests`,
     `RecursiveHelperTLCTests`, `SequenceFoldExportTests`,
-    `TLCIntegerRepresentationTests`, `DivisionAdmissionTLCTests`, `SwiftHelperLocalTests`.
+    `TLCIntegerRepresentationTests`, `DivisionAdmissionTLCTests`, `SwiftHelperLocalTests`,
+    `WideDivisionTests` and `SwiftHelperArgumentTests`.
   - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,
     `TemporalFairLassoGraphTLCTests` and the `formalSelections` comparison
     in `FairProgressMatrixTests`.

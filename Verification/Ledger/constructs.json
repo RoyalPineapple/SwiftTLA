@@ -407,12 +407,12 @@
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
           "suite": "LocalOperatorNameExportTests",
-          "test": "keepsGeneratedNameBesideBoundVariable"
+          "test": "avoidsBoundVariable"
         },
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
           "suite": "LocalOperatorNameExportTests",
-          "test": "keepsGeneratedNameBesideDeclaration"
+          "test": "avoidsDeclaration"
         },
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
