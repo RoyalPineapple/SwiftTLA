@@ -164,7 +164,8 @@ to find the broken result and refused message in the mutated services.
     `CompileTimeAlgorithmTLCTests`, `ConformanceAlgorithmTLCTests`,
     `LivenessAlgorithmTLCTests`, `ShortestTraceSearchPerInputTLCTests`,
     `ShortestTraceSearchTLCTests`, `SortedMergeTLCTests`,
-    `StronglyConnectedComponentsPerInputTLCTests`.
+    `StronglyConnectedComponentsPerInputTLCTests`. The `races` comparison in
+    `ManagedCheckerTests` checks the bounded two-worker schedules against pinned TLC.
   - Execution and export: `ConstantProjectionRefinementTests`,
     `DictionaryKeyInsertionAndRemovalTLCTests`, `ExportedTypeOKTLCTests`,
     `HelperFunctionTLCTests`,

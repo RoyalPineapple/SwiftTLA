@@ -3,7 +3,6 @@ Derived/
 *.xcodeproj
 *.xcworkspace
 .swiftpm/
-.tlacache/
 *.DS_Store
 *.profraw
 states/
@@ -11,4 +10,3 @@ states/
 **/*_TTrace_*.bin
 **/*_TTrace_*.tla
 
-.rp1/

@@ -24,7 +24,7 @@ package struct AllGraphSpanTreesModel {
         self.root = root
         self.maxCardinality = maxCardinality
         edges = #anyOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
-        parent = TotalMap(keys: nodes) { node in node }
+        parent = TotalMap(keys: nodes) { $0 }
         distanceFromRoot = TotalMap(keys: nodes) { node in node == root ? 0 : maxCardinality }
     }
 
@@ -33,35 +33,36 @@ package struct AllGraphSpanTreesModel {
     @TLAName("Next") @Action mutating func relax() throws {
         let node = try #oneOf(nodes)
         let neighbor = try #oneOf(nodes)
-        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor] < 1 + distanceFromRoot[node])
-        // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
-        let lower = distanceFromRoot[neighbor] + 1
-        let upper = distanceFromRoot[node] - 1
-        try #when(lower <= upper)
-        let distance = try #oneOf(lower...upper)
+        try #when(edges.contains(Set([node, neighbor])))
+
+        let current = distanceFromRoot[node]
+        let viaNeighbor = distanceFromRoot[neighbor]
+        try #when(viaNeighbor < current - 1)
+        let distance = try #oneOf((viaNeighbor + 1)..<current)
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]) }
-            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node] >= 0 }
+        Set(parent.keys) == nodes && parent.values.allSatisfy { nodes.contains($0) }
+            && Set(distanceFromRoot.keys) == nodes && distanceFromRoot.values.allSatisfy { $0 >= 0 }
             && edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 }
     }
 
-    var postCondition: Bool {
-        nodes.allSatisfy { node in
-            let distance = distanceFromRoot[node]
-            let predecessor = parent[node]
-            let rootIsCorrect = node == root && distance == 0 && predecessor == node
-            let unreachable = distance == maxCardinality && predecessor == node && nodes.allSatisfy { neighbor in
-                !edges.contains(Set([node, neighbor])) || distanceFromRoot[neighbor] == maxCardinality
-            }
-            let linked = distance >= 1 && distance < maxCardinality
-                && edges.contains(Set([node, predecessor])) && distance == distanceFromRoot[predecessor] + 1
-            return rootIsCorrect || unreachable || linked
+    func hasValidRoute(_ node: Node) -> Bool {
+        let distance = distanceFromRoot[node]
+        let predecessor = parent[node]
+        let atRoot = node == root && distance == 0 && predecessor == node
+        let unreachable = distance == maxCardinality && predecessor == node && nodes.allSatisfy { neighbor in
+            !edges.contains(Set([node, neighbor])) || distanceFromRoot[neighbor] == maxCardinality
         }
+        let linked = (1..<maxCardinality).contains(distance)
+            && edges.contains(Set([node, predecessor]))
+            && distance == distanceFromRoot[predecessor] + 1
+        return atRoot || unreachable || linked
     }
+
+    var postCondition: Bool { nodes.allSatisfy { hasValidRoute($0) } }
 
     @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.action(.relax)) || postCondition) }
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(postCondition) }

@@ -93,30 +93,16 @@ identifier_name:
     - EventuallyAlways
     - WeakFairness
     - StrongFairness
-    - SymmetricCollection
-    - CollectionAction
-    - DeadlockCheck
     - Symmetry
     - Constant
-    - Definition
     - Assume
     - Extends
     - Constraint
-    - Recursive
-    - Use
     - Import
     - DefineRecursive
-    - Operator
     - ForEach
     - Always
-    - Value
-    - ∈
-    - ⊆
-    - ∪
-    - ∩
     - N
-    - NP
-    - M
 
 large_tuple:
   warning: 4

@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/GameOfLife/GameOfLife.tla
 @TLAName("GameOfLife") @TLAModel
 package struct GameOfLifeModel {
     package struct Position: Hashable, Sendable {
@@ -23,15 +22,16 @@ package struct GameOfLifeModel {
     }
 
     static func boardPositions(_ size: Int) -> Set<Position> {
-        Set((1...size).flatMap { column in
-            (1...size).map { row in Position(column: column, row: row) }
+        Set((0..<size).flatMap { column in
+            (0..<size).map { row in Position(column: column + 1, row: row + 1) }
         })
     }
 
     @Assumption var naturalGridSize: Bool { gridSize >= 0 }
 
     @TLAName("Next") @Action mutating func advanceGeneration() {
-        grid = TotalMap(keys: positions) { cell in Self.aliveInNextGeneration(cell, positions, grid) }
+        let cells = positions
+        grid = TotalMap(keys: cells) { cell in Self.aliveInNextGeneration(cell, cells, grid) }
     }
 
     static func aliveInNextGeneration(_ cell: Position, _ positions: Set<Position>, _ grid: TotalMap<Position, Bool>) -> Bool {
