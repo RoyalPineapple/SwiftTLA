@@ -16,10 +16,15 @@ struct StmtReader {
     /// `action` is set for the top of an action's body, where member calls written one after another may run their
     /// checks first (`CallOrder`). Running code moves the same checks (`MovedChecksSyntax`), and only there.
     func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, action: Bool = false, skipping: Int = 0) throws(Refusal) -> [Stmt] {
-        try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+        try readBody(block, &scope, action: action, skipping: skipping, returning: nil).statements
+    }
+
+    func readBody(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, action: Bool, skipping: Int, returning type: ModelType?)
+        throws(Refusal) -> (statements: [Stmt], result: Expr?) {
+        try scope.block { (inner: inout Scope) throws(Refusal) -> ([Stmt], Expr?) in
             var result: [Stmt] = []
             var row: [CallOrder.Call] = []
-            for item in block.dropFirst(skipping) {
+            for item in block.dropFirst(skipping).dropLast(type == nil ? 0 : 1) {
                 let read = try statement(item, &inner)
                 if action, let call = Self.call(in: item), let held = held(call, inner) {
                     row.append(.init(statements: read, text: "\(held.name).\(Self.method(of: call))()", span: expressions.span(call)))
@@ -29,7 +34,14 @@ struct StmtReader {
                     result += read
                 }
             }
-            return result + (try CallOrder(reader: self, fields: inner.fields.map(\.name)).order(row))
+            result += try CallOrder(reader: self, fields: inner.fields.map(\.name)).order(row)
+            guard let type else { return (result, nil) }
+            guard let returned = block.last?.item.as(ReturnStmtSyntax.self)?.expression else {
+                throw expressions.refuse(block, "End the action with its typed return value.")
+            }
+            let value = try expressions.read(returned, &inner, expecting: type)
+            guard value.type == type else { throw expressions.refuse(returned, "Return a value of type \(type).") }
+            return (result, value)
         }
     }
 

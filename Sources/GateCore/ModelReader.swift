@@ -93,6 +93,12 @@ struct ModelReader {
             var copies = false
         }
         var owned: [Declared] = []
+        var requirements: [String: String] = [:]
+        var bindings: [String: [String: String]] = [:]
+        let linkedNames = Set(declaration.memberBlock.members.compactMap { item -> String? in
+            guard let variable = item.decl.as(VariableDeclSyntax.self), variable.attributes.has(Vocabulary.linked) else { return nil }
+            return variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        })
 
         // Stored properties first, so a body can name a property declared below it.
         var computed: [VariableDeclSyntax] = []
@@ -127,12 +133,41 @@ struct ModelReader {
                             member = found
                             key = .identifier(held.name.text)
                         } else {
-                            guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self), made.arguments.isEmpty,
+                            if binding.initializer == nil, let linked, let type = binding.typeAnnotation?.type.trimmedDescription {
+                                guard linked.argumentList == nil, members[type] != nil else {
+                                    throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
+                                }
+                                requirements[name] = type
+                                continue
+                            }
+                            guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),
                                 made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
                             else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
                             guard let found = members[type] else {
                                 throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
                             }
+                            var links: [String: String] = [:]
+                            for argument in made.arguments {
+                                guard let label = argument.label?.text, let expected = found.requirements[label], links[label] == nil,
+                                      let path = argument.expression.as(KeyPathExprSyntax.self),
+                                      path.root?.trimmedDescription == "Self", path.components.count == 1,
+                                      let target = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self)?.declName.baseName.text,
+                                      target.hasPrefix("$"), target != "$" + name, linkedNames.contains(String(target.dropFirst())),
+                                      declaration.memberBlock.members.contains(where: {
+                                          guard let field = $0.decl.as(VariableDeclSyntax.self)?.bindings.first,
+                                                "$" + field.pattern.trimmedDescription == target else { return false }
+                                          let actual = field.typeAnnotation?.type.trimmedDescription
+                                              ?? field.initializer?.value.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription
+                                          return actual == expected
+                                      }) else {
+                                    throw expressions.refuse(argument, "Bind a required link to a projected @Linked role of the requested type.")
+                                }
+                                links[label] = target
+                            }
+                            guard links.count == found.requirements.count else {
+                                throw expressions.refuse(made, "Supply every required @Linked argument of '\(type)'.")
+                            }
+                            bindings[name] = links
                             member = found
                             key = nil
                         }
@@ -437,10 +472,12 @@ struct ModelReader {
         }
         // Each member: its helpers and claims carried in, and its starting state.
         var holding = Holding()
+        holding.requiredLinks = requirements.compactMapValues { members[$0] }
         for declared in owned {
             let (name, field, member, node, queues) = (declared.name, declared.field, declared.member, declared.node, declared.queues)
             do throws(Refusal) {
                 var held = Held(name: name, field: field, member: member, helperBase: helpers.count, queues: queues)
+                held.bindings = bindings[String(name.drop(while: { $0 == "$" }))] ?? [:]
                 if declared.copies {
                     // What the member's code reads as its own state is the copy under this id, for each id the
                     // dictionary holds.
@@ -973,22 +1010,27 @@ struct ModelReader {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
                     throw expressions.refuse(function.name, "An action is a `mutating func` with a body.")
                 }
-                guard function.signature.returnClause == nil, function.signature.effectSpecifiers?.asyncSpecifier == nil else {
-                    throw expressions.refuse(function.signature, "An action returns nothing and is not `async`.")
+                guard function.signature.effectSpecifiers?.asyncSpecifier == nil else {
+                    throw expressions.refuse(function.signature, "An action is synchronous. Await a linked action in a process.")
+                }
+                var resultType: ModelType?
+                if let type = function.signature.returnClause?.type, !["Void", "Swift.Void", "()"].contains(type.trimmedDescription) {
+                    resultType = try types.read(type)
                 }
                 let parameters = try domains(function)
                 let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty, actionScope: scope)
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
-                let read = try LocalFunctions.withDeclarations(in: body.statements, name: name,
+                let (read, result) = try LocalFunctions.withDeclarations(in: body.statements, name: name,
                     reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
-                    try actionReader.read(body.statements, &inner, action: true, skipping: skip)
+                    try actionReader.readBody(body.statements, &inner, action: true, skipping: skip, returning: resultType)
                 }
                 // A standalone action runs on a copy whenever it can refuse after a write.
                 // A holder can also invoke another member directly, across its output handlers.
                 if !owned.isEmpty, let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: name, parameters: parameters,
-                        fairness: fairness.kind, body: reset + read, span: expressions.span(function), fairnessProjection: fairness.projection))
+                        fairness: fairness.kind, body: reset + read, span: expressions.span(function),
+                        fairnessProjection: fairness.projection, result: result))
             } catch { refusals.append(error) }
         }
 
@@ -1202,7 +1244,8 @@ struct ModelReader {
                         checks.append(.when(try checkRoom(list, previous: previous, capacity: room), at))
                     }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: before + action.body + checks, span: action.span, fairnessProjection: action.fairnessProjection)
+                        body: before + action.body + checks, span: action.span,
+                        fairnessProjection: action.fairnessProjection, result: action.result)
                 }
                 // The members' queues are held by their own carried claims.
                 var within: [Expr] = []
@@ -1228,7 +1271,7 @@ struct ModelReader {
                 for index in 0..<authored {
                     let action = admitted[index]
                     admitted[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: quiet + action.body, span: action.span)
+                        body: quiet + action.body, span: action.span, result: action.result)
                 }
             }
         } catch { refusals.append(error) }
@@ -1296,6 +1339,7 @@ struct ModelReader {
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)
             for method in steps { member.authoredSignatures[method.name.text] = method }
             member.ownedRoles = Set(ownedHeld.map(\.name))
+            member.requirements = requirements
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
                 return ([position] + room.path, room.room)
