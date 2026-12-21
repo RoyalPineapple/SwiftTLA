@@ -6,6 +6,7 @@ import SwiftTLACheckedModel
 struct ExprReader {
     let file: String
     var modelName: String?
+    var nestedRecords: Set<String> = []
     var readsArrival = false
     var recordsEvaluations = false
     /// The authored actions a claim or another action can ask about.
@@ -632,7 +633,17 @@ struct ExprReader {
     private func declaredCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let at = span(call)
         // `Point(x: 1, y: 2)`: a struct from a value for each stored property, in order.
-        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let declared = records[callee.baseName.text] {
+        let constructor: String?
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           let owner = member.base?.as(DeclReferenceExprSyntax.self),
+           owner.baseName.text == modelName || owner.baseName.text == "Self",
+           scope.reference(owner.baseName.text, at: span(owner)) == nil,
+           nestedRecords.contains(member.declName.baseName.text) {
+            constructor = member.declName.baseName.text
+        } else {
+            constructor = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+        }
+        if let constructor, let declared = records[constructor] {
             guard call.trailingClosure == nil, call.arguments.map({ $0.label?.text }) == declared.fields.map(\.name) else {
                 let labels = declared.fields.map { "\($0.name):" }.joined(separator: " ")
                 throw refuse(call, "Write `\(declared.name)(\(labels))`, every property in order.")

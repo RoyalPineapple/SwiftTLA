@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import UpstreamParity
+import SwiftTLAGateCore
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLACompilerSupport
@@ -30,7 +32,7 @@ struct DependentRecordSetTests {
             }
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.transitions.count == expected.count)
-            let bundle = try compiledFixture(DependentRecordSetModel.self, in: "DependentRecordSetFixtures.swift").render(validation: scenario).tlaBundle
+            let bundle = try checkedScenario(scenario, in: "DependentRecordSetFixtures.swift").tlaBundle
             #expect(bundle.tla.contains("UNION"))
             #expect(bundle.tla.contains("first |->"))
             #expect(bundle.tla.contains("second |->"))
@@ -41,6 +43,9 @@ struct DependentRecordSetTests {
     func rejectsAnotherRecordOwner() throws {
         let source = try String(contentsOf: testSourceFile("DependentRecordSetFixtures.swift"), encoding: .utf8)
         let foreign = source.replacingOccurrences(of: "DependentRecordSetModel.Pair(", with: "OtherModel.Pair(")
+        let result = Gate.check(source: foreign, file: "Foreign.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("OtherModel") })
         #expect(throws: SourceParseDiagnostic.self) {
             try CompiledModel(source: foreign, declarationNamed: "DependentRecordSetModel")
         }
