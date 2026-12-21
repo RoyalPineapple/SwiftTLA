@@ -1,5 +1,6 @@
 import SwiftTLA
 import SwiftTLACheckedModel
+import SwiftSyntax
 
 extension SwiftEmitter {
     struct CheckedTurn {
@@ -36,13 +37,14 @@ extension SwiftEmitter {
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process: SwiftTLACheckedModel.Model.Process,
-        binding: BinderID?, here: String, kept: inout [VariableID: String]
+        binding: BinderID?, here: String, receiving: Bool = false, kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
         var written: Set<FieldID> = []
         var slots: [FieldID: VariableID] = [:]
         let locals = plan.locals
-        let storage = plan.forwarded.merging(locals.map { ($0.field, $0.storageName) }) { name, _ in name }
+        var storage = plan.forwarded.merging(locals.map { ($0.field, $0.storageName) }) { name, _ in name }
+        if let waiting = plan.waiting { storage[waiting] = GeneratedSurface.AuthoredStruct.processWaitingName }
         for (id, name) in storage {
             guard let field = program.layout.variables.first(where: { $0.declaration.name == name }) else {
                 throw unsupported("a missing process local")
@@ -107,18 +109,21 @@ extension SwiftEmitter {
                 }
             }.joined(separator: "\n")
         }
-        guard let arguments = try call.arguments(reading: { try read($0, bound: $1) }) else {
-            throw unsupported("a process turn missing a checked argument")
+        var invoke = ""
+        if !receiving {
+            guard let arguments = try call.arguments(reading: { try read($0, bound: $1) }) else {
+                throw unsupported("a process turn missing a checked argument")
+            }
+            let inputs = arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }
+            invoke = "$0.`\(call.name)`(\(inputs.joined(separator: ", ")))"
         }
-        let inputs = arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }
-        let invoke = "$0.`\(call.name)`(\(inputs.joined(separator: ", ")))"
-        let saved = call.result.flatMap { plan.forwarded[$0] == nil ? $0 : nil }
+        let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let entry: String, method: String, result: String, progresses: Bool
-        switch call.resultKind {
+        switch receiving || call.call != nil ? .unit : call.resultKind {
         case .unit:
             entry = ""
-            method = "try SwiftTLA._authoredStep(\(invoke))"
-            result = ""
+            method = receiving ? "" : "try SwiftTLA._authoredStep(\(invoke))"
+            result = receiving ? "_received" : ""
             progresses = false
         case .progressUnit, .progressBoolean, .progressValue:
             entry = "var _turn = SwiftTLA.Progress<\(call.payload ?? "Void")>.pending"
@@ -140,7 +145,9 @@ extension SwiftEmitter {
             progresses = false
         }
         var body = ""
-        if let absent = call.absent, let negative = call.otherwise {
+        if let invocation = call.call, !receiving {
+            body = try write(invocation.waiting, "true") + "\n_to = \(here)"
+        } else if let absent = call.absent, let negative = call.otherwise {
             body = """
             if let _present = \(result) {
                 if _present { \(try move(call.completed)) } else { \(try move(negative)) }
@@ -162,12 +169,98 @@ extension SwiftEmitter {
             let pattern = saved != nil || call.otherwise != nil ? ".completed(let _value)" : ".completed"
             body = "if case \(pattern) = _turn {\n\(body)\n} else { _to = \(here) }"
         }
-        var destination = "let _to: _ControlLocation\n"
-        for local in locals where written.contains(local.field) {
-            let name = try slot(local.field, before: false)
-            destination += "var \(name) = \(try slot(local.field, before: true))\n"
-            if let field = slots[local.field] { kept[field] = name }
+        if let invocation = call.call, receiving {
+            body = try write(invocation.waiting, "false") + "\n" + body
         }
-        return CheckedTurn(entry: entry, call: method, destination: destination + body)
+        var destination = "let _to: _ControlLocation\n"
+        for field in locals.map(\.field) + (plan.waiting.map { [$0] } ?? []) where written.contains(field) {
+            let name = try slot(field, before: false)
+            destination += "var \(name) = \(try slot(field, before: true))\n"
+            if let variable = slots[field] { kept[variable] = name }
+        }
+        var opening = entry
+        if let invocation = call.call, !receiving, let waiting = slots[invocation.waiting] {
+            let value = try stateValue(waiting)
+            let pending = try processKey(binding, for: waiting).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(value)))" } ?? value
+            opening = "guard !\(pending) else { return [] }\n" + opening
+        }
+        return CheckedTurn(entry: opening, call: method, destination: destination + body)
+    }
+
+    /// Delivery transfers only the checked return value and continuation. The
+    /// following authored region is reached by the ordinary inside-step schedule.
+    func processReceivingDeclarations() throws -> [DeclSyntax] {
+        guard let authored = model.surface.authoredStruct, let process = authored.process,
+              let plan = process.plan, plan.waiting != nil else { return [] }
+        guard let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
+              let waiting = program.layout.variables.first(where: {
+                  $0.declaration.name == GeneratedSurface.AuthoredStruct.processWaitingName
+              }) else { throw unsupported("a linked process without its continuation storage") }
+        let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
+        let processName = process.name.tla ?? process.name.unescapedSwift
+        let counterValue = "state." + variable(counter.id)
+        let waitingValue = "state." + variable(waiting.id)
+        var cases: [String] = []
+        for (index, turn) in plan.turns.enumerated() {
+            guard let invocation = turn.call else { continue }
+            guard let action = program.behavior.actions.first(where: { $0.declaration.name == turn.action }),
+                  let resultType = authored.linkedReturns[turn.name] else {
+                throw unsupported("a linked turn missing its checked action signature")
+            }
+            let binding = action.bindings.first?.binder
+            var family = "guard address.family == nil else { throw SwiftTLA.TransitionEffectError.invalidRequest }"
+            if let binding {
+                guard let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding] else {
+                    throw unsupported("a linked process without its family type")
+                }
+                let name = binder(binding)
+                family = """
+                guard let _family = address.family,
+                      let \(name) = \(try swiftType(type))(formalValue: _family), \(name).tlaValue == _family
+                else { throw SwiftTLA.TransitionEffectError.invalidRequest }
+                """
+            }
+            let here = try processDestination(turn.action)
+            let key = try processKey(binding, for: counter.id)
+            let waitingKey = try processKey(binding, for: waiting.id)
+            let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(counterValue)))" } ?? counterValue
+            let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
+            var kept: [VariableID: String] = [:]
+            for field in program.layout.variables where stateMemberNames[field.id] == nil {
+                kept[field.id] = field.declaration.name == TransitionEffectCall.root ? "[]" : "state." + variable(field.id)
+            }
+            let decision = try checkedTurn(turn, process: process, binding: binding, here: here, receiving: true, kept: &kept)
+            kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(counterValue), at: \($0), to: _to)" } ?? "_to"
+            if let slots = process.procedureSlots {
+                kept.merge(try procedureVariables(slots, process: process, destination: "_to", binding: binding)) { $1 }
+            }
+            let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
+                guard let value = kept[field.id] else { throw unsupported("a missing linked process snapshot field") }
+                return ", \(variable(field.id)): \(value)"
+            }.joined()
+            cases.append("""
+            case \(index):
+                \(family)
+                guard address.service == \(String(reflecting: invocation.role)),
+                      address.operation == \(String(reflecting: invocation.operation)),
+                      \(standing) == \(here), \(pending)
+                else { throw SwiftTLA.TransitionEffectError.invalidRequest }
+                let _received = try response.value(as: \(resultType).self)
+                \(decision.destination)
+                return Self(execution: Snapshot(state: state.state\(hidden))\(configured))
+            """)
+        }
+        return try nativeDeclarations("""
+        @_documentation(visibility: internal)
+        public func _systemReceiving(_ response: SwiftTLA.TransitionEffectObservation, address: SwiftTLA.LinkedReturnAddress) throws -> Self {
+            guard !address.retired, address.process == \(String(reflecting: processName))
+            else { throw SwiftTLA.TransitionEffectError.invalidRequest }
+            let state = _execution
+            switch address.site {
+            \(cases.joined(separator: "\n"))
+            default: throw SwiftTLA.TransitionEffectError.invalidRequest
+            }
+        }
+        """)
     }
 }

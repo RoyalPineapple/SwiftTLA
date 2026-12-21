@@ -72,8 +72,11 @@ package struct GeneratedSurface: Sendable {
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
+        static let processWaitingName = "process_waiting"
         /// The process function and the continuations the parser resolved for both backends.
         package var process: SwiftTLACheckedModel.Model.Process?
+        /// Checked linked operation's exact Swift result alias, keyed by the synthetic region name.
+        var linkedReturns: [String: String] = [:]
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
         package var invariants: [String: String] = [:]
         var queries: [String: Query] = [:]
@@ -194,6 +197,8 @@ package final class MacroCompilation: Sendable {
                 || (declaration.origin == .compiler && authored.process?.plan?.locals.contains {
                     $0.storageName == declaration.name
                 } == true)
+                || (declaration.origin == .compiler && authored.process?.plan?.waiting != nil
+                    && declaration.name == GeneratedSurface.AuthoredStruct.processWaitingName)
                 || isProcedureVariable(variable, program: program, slots: authored.process?.procedureSlots) { continue }
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                 path: "variables.\(declaration.name)", expected: "state the author's struct stores or the machine follows",

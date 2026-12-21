@@ -186,7 +186,10 @@ extension SwiftEmitter {
             """)
         }
         declarations += try valueTypeDeclarations()
-        if model.isSystemMember { declarations += try systemMemberDeclarations() }
+        if model.isSystemMember {
+            declarations += try systemMemberDeclarations()
+            declarations += try processReceivingDeclarations()
+        }
         declarations += try sharedHelperDeclarations()
         return declarations
     }
@@ -221,7 +224,6 @@ extension SwiftEmitter {
         let noRequests = hidden.map { ", \(variable($0.id)): " + ($0.id == slot?.id ? "[]" : "_execution.\(variable($0.id))") }
             .joined()
         if slot != nil {
-            guard model.effectsType != nil else { throw unsupported("requests of a system member without effects") }
             step = "(Self(execution: Snapshot(state: _execution.state\(noRequests))\(configured)), "
                 + "Self._effectObservations(in: _execution))"
         } else {
@@ -423,15 +425,15 @@ extension SwiftEmitter {
             // including Never when it only consumes replies.
             declarations += try outputDeclarations()
         }
-        if let effects = model.effectsType {
-            guard let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) else {
-                throw unsupported("missing transition effect observation")
+        if let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
+            if let effects = model.effectsType {
+                declarations += try nativeDeclarations("""
+                public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
+                    try snapshot.\(variable(slot.id)).map(\(effects).describe)
+                }
+                """)
             }
             declarations += try nativeDeclarations("""
-            public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-                try snapshot.\(variable(slot.id)).map(\(effects).describe)
-            }
-
             private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
                 snapshot.\(variable(slot.id))
             }
@@ -461,8 +463,8 @@ extension SwiftEmitter {
     /// the engine model `SystemScheduling` picks them. The machine says what its steps are and what leaves it: the
     /// requests of a step, as the model's `@Outputs` enum.
     private func liveMachineDeclarations() throws -> [DeclSyntax] {
-        let effects = model.effectsType
-        let requests = effects == nil ? "[]" : "Self._effectObservations(in: next._execution)"
+        let requests = program.layout.variables.contains { $0.declaration.name == TransitionEffectCall.root }
+            ? "Self._effectObservations(in: next._execution)" : "[]"
         // One inside step for each turn of the process, in the order of its turns, as a system numbers a member's.
         let turns = processTurnActions
         let insideCases = turns.enumerated().map { index, action in
@@ -1412,7 +1414,7 @@ extension SwiftEmitter {
         }
         let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
         let body: String
-        if let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
+        if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
             body = "var model = \(load)\nmodel._swiftTLAArriving = state.\(variable(slot.id))\nreturn model"
         } else {
             body = "return \(load)"
@@ -1551,7 +1553,7 @@ extension SwiftEmitter {
 
     /// The gate has already followed each call and its return. Materialize
     /// the checked frames at the destination of the author's turn.
-    private func procedureVariables(
+    func procedureVariables(
         _ slots: [String: Int], process: SwiftTLACheckedModel.Model.Process,
         destination: String, binding: BinderID?
     ) throws -> [VariableID: String] {
@@ -1639,6 +1641,10 @@ extension SwiftEmitter {
             for field in program.layout.variables where locals.contains(where: { $0.storageName == field.declaration.name }) {
                 kept[field.id] = "state." + variable(field.id)
             }
+        }
+        if model.surface.authoredStruct?.process?.plan?.waiting != nil,
+           let waiting = program.layout.variables.first(where: { $0.declaration.name == GeneratedSurface.AuthoredStruct.processWaitingName }) {
+            kept[waiting.id] = "state." + variable(waiting.id)
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
