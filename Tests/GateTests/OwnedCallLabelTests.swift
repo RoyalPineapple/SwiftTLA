@@ -15,12 +15,14 @@ struct OwnedCallLabelTests {
         }
         """
 
-    private static func source(keyed: Bool, arguments: String = "1, by: value") -> String {
+    private static func source(
+        keyed: Bool, arguments: String = "1, by: value", keyType: String = "MemberID<Child>", inputType: String = "MemberID<Child>"
+    ) -> String {
         let member = keyed
-            ? "@Owned private(set) var children: [MemberID<Child>: Child] = [:]"
+            ? "@Owned private(set) var children: [\(keyType): Child] = [:]"
             : "@Owned private(set) var child = Child()"
-        let insert = keyed ? "@Action mutating func add(_ id: MemberID<Child>) { children[id] = Child() }" : ""
-        let parameter = keyed ? "_ id: MemberID<Child>" : ""
+        let insert = keyed ? "@Action mutating func add(_ id: \(inputType)) { children[id] = Child() }" : ""
+        let parameter = keyed ? "_ id: \(inputType)" : ""
         let target = keyed ? "children[id]?" : "child"
         return child + """
 
@@ -88,6 +90,40 @@ struct OwnedCallLabelTests {
         }
         #expect(writes.contains { references($0, to: first) })
         #expect(writes.contains { references($0, to: second) })
+    }
+
+    @Test(arguments: [
+        ("MemberID<Child>", "SwiftTLA.MemberID<Child>"),
+        ("SwiftTLA.MemberID<Child>", "MemberID<Child>"),
+        ("MemberID /* key */ <Child>", "SwiftTLA.MemberID /* input */ <Child>"),
+        ("SwiftTLA.MemberID /* key */ <Child>", "MemberID /* input */ <Child>")
+    ])
+    func copyKeyAndInputShareTheSameMemberIDType(keyType: String, inputType: String) throws {
+        let result = Gate.check(source: Self.source(keyed: true, keyType: keyType, inputType: inputType), file: "Owner.swift",
+            copies: ["children": 2])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Owner" })
+        let children = try #require(model.fields.first { $0.name.swift == "children" })
+        guard case .dictionary(let key, _) = children.type else {
+            Issue.record("Expected owned copies keyed by MemberID")
+            return
+        }
+        #expect(key == .identifier("Child"))
+        #expect(model.pools == [.init(model: "Child", size: 2)])
+        for name in ["add", "invoke"] {
+            let action = try #require(model.actions.first { $0.name.swift == name })
+            #expect(action.parameters.map(\.type) == [key])
+            #expect(action.parameters.map(\.domain) == [.wholeType])
+        }
+    }
+
+    @Test(arguments: ["MemberID<Child, Child>", "SwiftTLA.MemberID<Child, Child>", "Foreign.MemberID<Child>"], [false, true])
+    func refusesMalformedOrForeignMemberID(type: String, asKey: Bool) {
+        let source = Self.source(keyed: true, keyType: asKey ? type : "MemberID<Child>",
+            inputType: asKey ? "MemberID<Child>" : type)
+        let result = Gate.check(source: source, file: "Owner.swift", copies: ["children": 2])
+        #expect(!result.models.contains { $0.name.swift == "Owner" })
+        #expect(!result.diagnostics.isEmpty)
     }
 
     @Test(arguments: [false, true], ["1, wrong: value", "value: 1, by: value", "1, value"])
