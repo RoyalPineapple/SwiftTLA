@@ -32,11 +32,6 @@ extension SwiftEmitter {
         return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(try swiftType(type)))"
     }
 
-    func authoredConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
-        guard needsConfigurationProjection(field) else { return value }
-        return "try SwiftTLA._nativeCheckedProjection((\(value)) as \(try swiftType(type)))"
-    }
-
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
         guard !program.layout.parameters.isEmpty else { return [] }
         let fragments = NativeExpressionFragments()

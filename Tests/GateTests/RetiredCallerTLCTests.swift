@@ -164,7 +164,7 @@ extension CheckedOutputTLCTests {
             let choices = edges.filter { $0.source?.value == current.value }
             #expect(Set(choices.compactMap { $0.action?.name }) == enabled, "\(current.value)")
             let selected = choices.filter { $0.action?.name == action }
-            try #require(selected.count == 1, "\(action) from \(current.value)")
+            try #require(selected.count == 1, "\(action) from \(current.value) has edges \(selected)")
             current = try #require(selected.first?.target)
         }
     }
@@ -179,7 +179,7 @@ extension CheckedOutputTLCTests {
         try #require(status == 0, "\(log)")
         let events = try Data(contentsOf: path).split(separator: 10).map { try JSONDecoder().decode(Event.self, from: Data($0)) }
         let start = try #require(events.first { $0.type == "initial" }?.state)
-        let edges = events.filter { $0.type == "transition" }
+        let edges = Event.transitions(in: events)
         let p = projection
 
         // For every retirement/dequeue edge in the bounded graph, the old address

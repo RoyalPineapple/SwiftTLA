@@ -739,7 +739,8 @@ extension SystemModels {
                 template = fresh
             } else {
                 let names = Set(bindings.filter { $0.box == index }.map(\.requirement))
-                let starts = try SystemLinkReference.$supplied.withValue(names) { try Machine.initialMachines() }
+                let context = SystemLinkReference.Start(supplied: names, pools: configuration.pools)
+                let starts = try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
                 guard let start = starts.first else { throw SystemMachineError.memberMismatch }
                 template = try start._systemStep().member
                 fresh = template
@@ -915,7 +916,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 throw SystemMachineError.memberMismatch
             }
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
-            return try SystemLinkReference.$supplied.withValue(supplied) { try Machine.initialMachines() }
+            let context = SystemLinkReference.Start(supplied: supplied, pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
+            return try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
         }
         copyStarts = { try starts().map { SystemMemberState($0) } }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]

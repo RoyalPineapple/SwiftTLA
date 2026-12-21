@@ -150,11 +150,12 @@ package enum WiredSystemSyntax {
     /// only through its door and its @Outputs method, never by calling it or reading it.
     /// `removed` holds the parts that are no own code (members, the init that builds the members).
     private static func checkLinkedReachedByFrontDoor(_ system: StructDeclSyntax, peers: Set<String>,
-                                                      handlers: [Handler], removed: Set<SyntaxIdentifier>) throws -> [String: [String]] {
+                                                      handlers: [Handler], removed: Set<SyntaxIdentifier>,
+                                                      receivers: Set<SyntaxIdentifier>) throws -> [String: [String]] {
         guard !peers.isEmpty else { return [:] }
         var sites: [String: [String]] = [:]
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
-            let finder = LinkedReferenceFinder(peers: peers, receivers: processReceivers(in: item.decl))
+            let finder = LinkedReferenceFinder(peers: peers, receivers: receivers)
             // An `@Outputs(of: \Self.chime)` names its member in the attribute: only the method's body is own code.
             if let function = item.decl.as(FunctionDeclSyntax.self), isHandler(function) {
                 function.body.map { finder.walk($0) }
@@ -182,12 +183,6 @@ package enum WiredSystemSyntax {
     }
 
     /// Finds the first use of a peer's name as a value: `chime`, `self.chime`, but not `other.chime`.
-    private static func processReceivers(in declaration: DeclSyntax) -> Set<SyntaxIdentifier> {
-        guard let function = declaration.as(FunctionDeclSyntax.self), function.signature.effectSpecifiers?.asyncSpecifier != nil,
-              let body = function.body else { return [] }
-        return Set(Gate.linkedAwaits(in: body).compactMap { $0.receiver?.id })
-    }
-
     private final class LinkedReferenceFinder: SyntaxVisitor {
         let peers: Set<String>
         var found: DeclReferenceExprSyntax?
@@ -392,7 +387,7 @@ package enum WiredSystemSyntax {
         + "are its own."
 
     /// The model with members written in `declaration`, or nil when it has none.
-    package static func read(_ declaration: some DeclGroupSyntax) throws -> System? {
+    package static func read(_ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil) throws -> System? {
         guard recognizes(declaration) else { return nil }
         guard let system = declaration.as(StructDeclSyntax.self) else {
             throw SourceParseDiagnostic(message: "Declare a system as a struct holding its models.", source: declaration)
@@ -475,9 +470,10 @@ package enum WiredSystemSyntax {
             + models + configuration.map(\.site) + (built.initializer.map { [$0] } ?? [])
             + handlers.map { Syntax($0.declaration).id })
         // A handler is own code: it may not call or read a linked member either.
+        let receivers = checked.map { Set($0.receivers.keys) } ?? Gate.processReceivers(in: system)
         let sendSites = try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), handlers: handlers,
-            removed: removed.subtracting(handlers.map { Syntax($0.declaration).id } + claims.map { Syntax($0.declaration).id }))
-        let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers)
+            removed: removed.subtracting(handlers.map { Syntax($0.declaration).id } + claims.map { Syntax($0.declaration).id }), receivers: receivers)
+        let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers, receivers: receivers)
         guard !members.isEmpty else {
             throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
         }
@@ -790,7 +786,7 @@ package enum WiredSystemSyntax {
     /// The own part of `system`: the struct with `removed` (its members, its @Outputs methods and its claims) blanked
     /// out, its actions and the effects it requests. Nil when nothing is left but helpers and types.
     private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
-                                handlers: [Handler]) throws -> System.Own? {
+                                handlers: [Handler], receivers: Set<SyntaxIdentifier>) throws -> System.Own? {
         let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
         let functions = kept.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
@@ -806,7 +802,7 @@ package enum WiredSystemSyntax {
         }
         // `pendingDeliveries` and `isIdle` are for the claims. Own code that reads them is checked by Swift, like code
         // that reads a member, and an action reads neither: a step does not depend on what waits or on what can run.
-        let observing = try memberUsers(in: kept, handles: observedNames).actions
+        let observing = try memberUsers(in: kept, handles: observedNames, receivers: receivers).actions
         if let function = kept.first(where: { observing.contains($0.decl.id) })?.decl.as(FunctionDeclSyntax.self) {
             throw SourceParseDiagnostic(message: "The action '\(function.name.text)' reads pendingDeliveries or isIdle. "
                 + "They are for the model's claims: an action does not read them.", source: function.name)
@@ -814,7 +810,8 @@ package enum WiredSystemSyntax {
         // A linked member's door, `$chime`, is a use of the member too: an action that sends through it runs on the
         // whole model.
         let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
-        let users = try memberUsers(in: kept, handles: Set(members.map(\.handle)).union(observedNames).union(doors))
+        let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
+        let users = try memberUsers(in: kept, handles: handles, receivers: receivers)
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
             || item.decl.is(InitializerDeclSyntax.self) {
@@ -840,7 +837,7 @@ package enum WiredSystemSyntax {
     /// helper: the helpers and computed properties, which the own part's model leaves out, and the actions, whose
     /// bodies it leaves empty. Swift checks that code; the model's step of an own action runs it on the whole struct.
     /// Stored state and initializers start without the members.
-    private static func memberUsers(in kept: [MemberBlockItemSyntax], handles: Set<String>) throws
+    private static func memberUsers(in kept: [MemberBlockItemSyntax], handles: Set<String>, receivers: Set<SyntaxIdentifier>) throws
         -> (helpers: Set<SyntaxIdentifier>, actions: Set<SyntaxIdentifier>) {
         let code = kept.filter {
             !($0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self)
@@ -850,7 +847,7 @@ package enum WiredSystemSyntax {
         while growing {
             growing = false
             for item in code where !users.contains(item.decl.id) {
-                let use = MemberUse(handles: names, receivers: processReceivers(in: item.decl))
+                let use = MemberUse(handles: names, receivers: receivers)
                 use.walk(item)
                 guard let found = use.found else { continue }
                 guard let name = helperName(item.decl) else {

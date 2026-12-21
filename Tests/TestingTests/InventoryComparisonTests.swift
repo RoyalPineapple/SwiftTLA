@@ -1,0 +1,84 @@
+import Foundation
+import SwiftTLA
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+import UpstreamParity
+
+struct InventoryComparisonTests {
+    private typealias Machine = ReducedInventoryStore.Machine
+
+    private func inventoryModel(_ name: String) throws -> Model {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ReducedInventoryFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let matches = result.models.filter { $0.name.swift == name }
+        try #require(matches.count == 1, "Expected one checked model for \(name)")
+        return try #require(matches.first)
+    }
+
+    @Test("The generated machine supplies the same two inventory classes checked by TLC")
+    func stateChecks() throws {
+        let model = try inventoryModel("ReducedInventoryStore")
+        let inventory = try #require(model.fields.first { $0.name.swift == "$inventory" })
+        guard case .record(let schema) = inventory.type else {
+            Issue.record("Expected an inventory record, found \(inventory.type)")
+            return
+        }
+        try #require(schema.fields.map(\.name) == ["available", "debug"])
+        try #require(schema.fields.map(\.type) == [.bool, .int])
+
+        // No service has run in the only available state. After service either
+        // bit can be stored, and both operations always return false thereafter.
+        let rows: [String: [LinkedEncoding.Row]] = ["inventory": [
+            .init(values: [.bool(true), .int(0)], block: 0),
+            .init(values: [.bool(false), .int(0)], block: 1),
+            .init(values: [.bool(false), .int(1)], block: 1)
+        ]]
+        let table = LinkedEncoding(model: model, rows: rows, stateChecksOnly: true)
+        let encoding = try #require(table, "The checked inventory schema must accept the two-class table")
+        let expected = try model.exported(linked: encoding)
+        let concrete = try model.exported()
+        try #require(expected.tla != concrete.tla, "A concrete fallback would leave the private bit in the graph")
+
+        let selected = Set(Machine.invariantProperties + Machine.reachabilityProperties)
+        let actual = try model.comparisonExport(for: Machine.self, checking: selected)
+        #expect(actual == expected)
+        #expect(!actual.configuration.contains("PROPERTY completed\n"))
+        #expect(Set(actual.reachability.keys) == ["checkoutWins", "warehouseWins"])
+    }
+
+    @Test("Both default and explicitly selected completion checks retain the full export")
+    func temporalChecks() throws {
+        let model = try inventoryModel("ReducedInventoryStore")
+        let concrete = try model.exported()
+        let selected = Set(Machine.invariantProperties + Machine.reachabilityProperties)
+        try #require(!selected.contains(.completed))
+        let all = try model.comparisonExport(for: Machine.self)
+        let completion = try model.comparisonExport(for: Machine.self, checking: selected.union([.completed]))
+        for module in [all, completion] {
+            #expect(module == concrete)
+            #expect(module.configuration.contains("PROPERTY completed\n"))
+        }
+    }
+
+    @Test("A private bit that changes the next reserve leaves the comparison concrete")
+    func observableInventory() throws {
+        typealias Observable = ObservableInventoryStore.Machine
+        let model = try inventoryModel("ObservableInventoryStore")
+        let selected = Set(Observable.invariantProperties + Observable.reachabilityProperties)
+        let request = CheckRequest<Observable>(model.name.swift, checking: selected, deadlock: nil)
+        let plan = try request.linkedSearch(initial: request.initialMachines(), maximumStates: 1_000_000)
+        try #require(plan.roles.count == 1)
+        let inventory = try #require(plan.roles.first)
+        #expect(inventory.name == "inventory")
+        #expect(inventory.states == 3 && inventory.classes == 3)
+        #expect(inventory.fallback == "no equivalent states")
+        #expect(!plan.reduced)
+        let concrete = try model.exported()
+        let actual = try model.comparisonExport(for: Observable.self, checking: selected)
+        #expect(actual == concrete)
+        #expect(Set(actual.reachability.keys) == ["bothWin", "checkoutWins", "warehouseWins"])
+    }
+}

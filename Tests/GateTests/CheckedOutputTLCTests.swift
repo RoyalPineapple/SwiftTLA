@@ -6,9 +6,9 @@ import Testing
 
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
 struct CheckedOutputTLCTests {
-    struct Event: Decodable {
-        struct State: Decodable {
-            struct Binding: Decodable { let name: String, tla: String }
+    struct Event: Decodable, Hashable {
+        struct State: Decodable, Hashable {
+            struct Binding: Decodable, Hashable { let name: String, tla: String }
             let bindings: [Binding]
             var value: String {
                 bindings.sorted { $0.name < $1.name }.map {
@@ -16,16 +16,30 @@ struct CheckedOutputTLCTests {
                 }.joined(separator: ",")
             }
         }
-        struct Action: Decodable { let name: String }
+        struct Action: Decodable, Hashable {
+            let name: String
+            let location: String
+            let named: Bool
+        }
+        let resolvedActions: [Action]?
+        let reachable: String?
         let type: String
         let state: State?, source: State?, target: State?, action: Action?
+
+        /// TLC may evaluate an edge more than once. Ignore callback order and
+        /// seen flags, retaining every binding, label, action location and target.
+        static func transitions(in events: [Event]) -> [Event] {
+            var seen: Set<Event> = []
+            return events.filter { $0.type == "transition" && seen.insert($0).inserted }
+        }
     }
 
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
     func runTLC(
-        _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:]
+        _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:],
+        linked: LinkedEncoding? = nil
     ) throws -> (status: Int32, stdout: String, events: URL) {
-        let module = try model.exported()
+        let module = try model.exported(linked: linked)
         let configuration: String
         if let goal {
             configuration = try #require(module.reachability[goal])
@@ -69,13 +83,13 @@ struct CheckedOutputTLCTests {
 
     /// Keep TLC's values and action names. Two bad transfers can still give the right count.
     func graph(
-        _ model: Model, count: Int, projecting stateValue: (Event.State) throws -> String = { $0.value }
+        _ model: Model, count: Int, linked: LinkedEncoding? = nil, projecting stateValue: (Event.State) throws -> String = { $0.value }
     ) throws -> Set<String> {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let (status, stdout, events) = try runTLC(model, in: directory)
-        let tla = try model.exported().tla
+        let (status, stdout, events) = try runTLC(model, in: directory, linked: linked)
+        let tla = try model.exported(linked: linked).tla
         try #require(status == 0, "\(stdout)\n\(tla)")
         try #require(stdout.contains(" \(count) distinct states found"), "\(stdout)")
         var result: Set<String> = []

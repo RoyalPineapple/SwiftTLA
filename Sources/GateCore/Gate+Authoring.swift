@@ -34,12 +34,20 @@ extension Gate {
         authoring(in: model, nestedInModel: nestedInModel, modelNames: modelNames).issues
     }
 
+    /// Independent macro callbacks see their own syntax tree. Use the same
+    /// process walk there as in a full declaration check.
+    package static func processReceivers(in model: StructDeclSyntax) -> Set<SyntaxIdentifier> {
+        var pass = Pass(model: model, nestedInModel: false, modelNames: builtInModels)
+        _ = pass.processMethods()
+        return Set(pass.receivers.keys)
+    }
+
     static func authoring(
         in model: StructDeclSyntax, nestedInModel: Bool, modelNames: Set<String> = Gate.builtInModels
-    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], witnessServices: Set<String>) {
+    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], receivers: [SyntaxIdentifier: String]) {
         var pass = Pass(model: model, nestedInModel: nestedInModel, modelNames: modelNames)
         pass.run()
-        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, pass.witnessServices)
+        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, pass.receivers)
     }
 
     /// Calls that read a hidden input: time, randomness, the environment, files, the network, other threads, or
@@ -100,7 +108,7 @@ private struct Pass {
     let modelNames: Set<String>
     var found: [SwiftDiagnostics.Diagnostic] = []
     var awaited: [String: Set<String>] = [:]
-    var witnessServices: Set<String> = []
+    var receivers: [SyntaxIdentifier: String] = [:]
     private(set) var allowed: Set<SyntaxIdentifier> = []
 
     private var functions: [FunctionDeclSyntax] {
@@ -256,7 +264,9 @@ private struct Pass {
                 report(.outputBetweenSteps, at: request, "Request an output inside a step. Code between steps is only order.")
             }
             // Swift type-checks every lexical await. Only reachable turns require a return wire.
-            witnessServices.formUnion(calls.linked.compactMap { $0.receiver?.spelling })
+            for call in calls.linked {
+                if let token = call.receiver { receivers[token.id] = token.spelling }
+            }
             allowed.formUnion(calls.calls)
             awaited[next.name.spelling, default: []].formUnion(calls.names)
             for name in calls.names { work += byName[name] ?? [] }

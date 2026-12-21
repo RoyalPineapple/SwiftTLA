@@ -13,9 +13,9 @@ extension ParserSession {
     ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
         let turns = model.actions.filter(\.isProcessTurn) + model.procedures.flatMap(\.turns)
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
-            let name = plan.turns[index].method.swift
-            guard let found = turns.first(where: { $0.function.name.text == name }) else {
-                throw SourceParseDiagnostic(message: "Missing the checked step '\(name)'.", source: model.model)
+            let checked = plan.turns[index]
+            guard let found = turns.first(where: { $0.processTurn == checked }) else {
+                throw SourceParseDiagnostic(message: "Missing the checked step '\(checked.method.swift)'.", source: model.model)
             }
             return found
         }

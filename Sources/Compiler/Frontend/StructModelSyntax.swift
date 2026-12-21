@@ -266,7 +266,7 @@ package struct StructModelSyntax {
     }
 
     package static func read(
-        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil
+        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult
     ) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
         // Every reader of a model reads it without `throws` and `try`, and with its model words as calls, whichever
@@ -279,13 +279,11 @@ package struct StructModelSyntax {
         }
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
-        let header: Gate.ModelHeader
-        if let resolved = checked?.header {
-            header = resolved
-        } else {
-            do { header = try Gate.modelHeader(model) } catch {
-                throw SourceParseDiagnostic(message: error.message, source: error.source)
+        guard let header = checked.header else {
+            if let diagnostic = checked.diagnostics.first {
+                throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
             }
+            throw ModelMacroError.invalidHost
         }
         let process = try processMethod(header, in: model, checked: checked)
         let nextFairness: FairnessCondition? = header.nextFairness == .none ? nil
@@ -296,13 +294,13 @@ package struct StructModelSyntax {
         var configuration: [Gate.StoredProperty] = []
         var constants: [VariableDeclSyntax] = []
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
-        let checkedActions = Dictionary((checked?.model?.actions ?? []).map { ($0.name.swift, $0.name) }) { first, _ in first }
+        let checkedActions = Dictionary((checked.model?.actions ?? []).map { ($0.name.swift, $0.name) }) { first, _ in first }
         var actions: [ActionMethod] = []
         var properties: [CheckingProperty] = []
         for (index, member) in members.enumerated() {
             if let check = header.checks[index] {
                 let inputs = member.decl.as(FunctionDeclSyntax.self).map { header.parameters(of: $0, in: model) } ?? []
-                properties.append(try checkingDeclaration(member.decl, check: check, claimIndex: checked?.claimIndices[index],
+                properties.append(try checkingDeclaration(member.decl, check: check, claimIndex: checked.claimIndices[index],
                     primitives: primitives, inputs: inputs))
                 continue
             }
@@ -373,7 +371,7 @@ package struct StructModelSyntax {
             }
         }
         var initialDomains: [String: ExprSyntax] = [:]
-        let choices = checked?.model.map { resolved in
+        let choices = checked.model.map { resolved in
             Set(resolved.fields.compactMap { field -> String? in
                 guard case .anyOf = field.start else { return nil }
                 return Name.unescaped(field.name.swift)
@@ -385,7 +383,7 @@ package struct StructModelSyntax {
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
         return Self(model: model, state: state, settings: configuration, constants: constants,
-            derived: derived, process: process, checkedModel: checked?.model,
+            derived: derived, process: process, checkedModel: checked.model,
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)

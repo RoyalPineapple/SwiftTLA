@@ -7,16 +7,17 @@ An app and `#check` run the same generated Swift machine. Its steps call the met
 | Entry point | What it sees | What it produces |
 |---|---|---|
 | The attached macro | One Swift declaration | Swift types, initializers and a machine |
+| The source driver (`ModelSourceCompiler`) | One Swift declaration and any supplied declaration check | Native compilation and generated declarations |
 | The `SwiftTLAGate` build plugin | The model target, including sibling files and linked libraries | Checked models, TLA+ files and a Swift record of the inputs |
 | The comparison tool | Registered sources and the selected scenario | A configured module bundle and the mapping between Swift and formal names |
 
-The macro and the plugin both call `Gate` in `Sources/GateCore`. The macro can diagnose a misplaced step immediately. A reference to a sibling type may need the whole target. Put the plugin on the target that declares the model so those references can be resolved. See [setting up the plugin](GettingStarted.md#try-it-in-swift).
+All these entry points use `Gate` in `Sources/GateCore`. The macro and the source driver obtain a declaration check before normalizing `try`, `throws` and model words for the native pipeline. They retain the same checked identities and claim dependencies, including for action-free models.
 
-`Sources/CheckedModel` holds the resolved declarations. A process plan records each awaited step, the arguments it receives and where execution resumes. The macro uses that plan when it generates a machine. Export uses the checked actions, including their guards and position changes, to write TLA+.
+A declaration check can retain the model's header and process plan when a sibling type or library is unavailable. The result records unresolved references. The module check resolves them across the whole target and supplies the checked model used for export. Put the plugin on the target that declares the model. See [setting up the plugin](GettingStarted.md#try-it-in-swift).
 
-## Component names during migration
+`Sources/CheckedModel` holds the resolved declarations. The process plan records the turns, the arguments they receive and where execution resumes. The checked actions include their guards and position changes, which Export uses to write TLA+.
 
-The checked model records what a step means. Swift generation calls the author's methods. TLA+ export describes those same steps for independent comparison. Applications and the native checker run the same generated machine.
+## Components
 
 | Component | Current source | Responsibility |
 |---|---|---|
@@ -27,11 +28,11 @@ The checked model records what a step means. Swift generation calls the author's
 | EngineModels | `Sources/EngineModels` | Specify search and scheduling decisions |
 | Testing | `Sources/Testing` | Integrate checks and reports with Swift Testing |
 
-Package targets use the `SwiftTLA` prefix. The existing `SwiftTLACompiler` target still serves native generation and tests. Its remaining callers must move before the model reader can take that name. Keep the current imports until the corresponding target moves. The build plugin is still named `SwiftTLAGate`.
+Package targets use the `SwiftTLA` prefix. `SwiftTLAGateCore` is the model reader and `SwiftTLACompiler` supplies the native generation pipeline. The build plugin is `SwiftTLAGate`.
 
 ## Native generation and compiler tests
 
-The native path still uses the passes below for Swift type information, storage and generated calls. The macro reads a declaration and consumes the checked process plan. The plugin checks the entire module, including linked libraries. Only the module check can resolve every sibling reference.
+The native path still constructs `TLASpec` and lowers it to `IRProgram`. It uses the checked declaration data alongside Swift syntax for type information, physical storage, calls and the lowering of ordinary action and helper bodies. Process control comes from the checked plan. Fully resolved invariant dependencies determine which queries a value, snapshot or machine can answer. With an unresolved claim body, generation exposes the machine query. The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
 
 The export tool, scenario comparisons and compiler tests use `Sources/TLAExport`. Tests that mutate native IR examine its bindings or run the machine. Tests of the formal result parse a checked export or run it with pinned TLC. A test can also supply an independent TLA+ module to check TLC behavior directly.
 
@@ -44,10 +45,10 @@ flowchart TD
     SRC["Swift struct model (@TLAModel)"] --> G["Gate"]
     G --> CM["CheckedModel"]
     CM --> TE["TLAExport"] --> TLA[".tla and .cfg"]
-    G --> PLAN["Declaration checks and process plan"]
+    G --> PLAN["Checked declaration data and process plan"]
     PLAN --> P["ModelParser"]
     SRC --> P
-    CM --> SURF
+    PLAN --> SURF
     P --> AST["AST: TLASpec, StateExpr, ActionExpr"]
     AST --> DS["Desugar<br/>a process to actions, AST to AST"]
     DS --> LNK["Link<br/>ModuleLinker"]
@@ -66,7 +67,7 @@ flowchart TD
 
 | # | Phase | Input | Output | Where |
 |---|---|---|---|---|
-| 1 | Parse | Swift syntax of the model declaration | `TLASpec` (the AST) | `Compiler/Frontend` |
+| 1 | Parse | Swift syntax and checked declaration data | `TLASpec` (the AST) | `Compiler/Frontend` |
 | 2 | Desugar | `TLASpec` | `TLASpec` with the process expanded to actions | `Compiler/Desugar` |
 | 3 | Link | root `TLASpec` and its imports | `ModuleLinker` (module closure) | `Compiler/Link` |
 | 4 | Lower | linked AST | `LoweredModule` (untyped IR, names bound to IDs, `DeclTable`) | `Compiler/Lower` |
@@ -86,19 +87,27 @@ Gate resolves the process and records its control flow in
 `Model.Process.Plan`. A named `@Step` takes its own turn. An uninterrupted
 region of ordinary Swift statements takes one inferred turn. A branch, a
 return or the end of a loop adds no empty turn. Each process instance has its
-own position and storage for the values it needs after suspension.
+own position and storage for the values it needs after suspension. When a
+procedure reuses a formal label from its caller, each position retains the
+checked turn's owner. A claim that compares `position` to a step resolves that
+exact location, including the procedure or process to which it belongs.
 
 Swift generation calls the authored step or emits one synchronous method for
 an inferred region. A candidate executes that method once. The live machine
 and the checker both use that execution. A refused candidate publishes no
-state or effects. The async declaration lets Swift check the author's types.
-The scheduler never runs it as a second task.
+state or effects. A private lexical witness lets Swift type-check linked
+awaits in the process and its async procedures, including unreachable source
+code. The scheduler uses the checked process plan for executable turns and
+its reachable calls for reply wires.
 
 A linked request commits with the statements before its `await`. The process
 waits while the service handles the request. Delivery checks the return
 address, the waiting flag and the current position. It stores the typed
 answer and enables the continuation. Only the next scheduled turn can use
-that answer to change the caller's business state. In the
+that answer to change the caller's business state. A required linked role
+binds to its actual service, even through forwarding members. One-way sends
+and directed requests share that service's physical inbox. The binding layout
+uses an existing output wire or allocates a reply wire for awaited calls. In the
 [Inventory example](../Tests/TestingTests/DirectedCallsFixtures.swift), a
 failed reservation sets `answered` to true and `reserved` to false together.
 
@@ -123,7 +132,7 @@ that determine whether execution reaches it.
 | `SwiftTLACompiler` | The compiler passes listed above | Macro plugins, `swifttla-generate`, tests |
 | `SwiftTLACompilerSupport` | The few Swift syntax readers that the declaration macros share with the compiler. It stays separate because the compiler depends on the standard libraries, which the declaration macros build | The compiler and the declaration macros |
 
-The native adapter still constructs `TLASpec` for Swift generation. A public invariant selector uses the Swift property name. The checker and the selector call the same generated accessor, which reads the authored getter. A state query on a configured model needs actual settings to load that getter. See the [authoring guide](AuthoringGuide.md).
+A public invariant selector uses the Swift property name. The checker and the selector call the same generated accessor, which reads the authored getter. A state query on a configured model needs actual settings to load that getter. See the [authoring guide](AuthoringGuide.md).
 
 The compiler also runs some engine machines (dependency order, strongly connected components and others, in `SwiftTLA/Engine`). These are generated from the models in `SwiftTLAEngineModels` by `scripts/generate-engine-machines.sh`.
 

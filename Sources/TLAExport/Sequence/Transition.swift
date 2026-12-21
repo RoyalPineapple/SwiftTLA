@@ -91,6 +91,7 @@ struct Sequencer {
             return .infix(.implies, guardCondition, value)
         }
         switch first {
+        case .send: throw ExportDefect("A required linked send reached export without a physical inbox.")
         case .when(let condition, _):
             if translate.words != nil, case .bool(false) = condition.kind {
                 let sites = Set(rest.flatMap(\.assertionSites))

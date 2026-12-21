@@ -44,7 +44,7 @@ extension CheckedOutputTLCTests {
         try #require(status == 0, "\(log)")
         try #require(log.contains(" 8 distinct states found"), "\(log)")
         let events = try Data(contentsOf: path).split(separator: 10).map { try JSONDecoder().decode(Event.self, from: Data($0)) }
-        let transitions = events.filter { $0.type == "transition" }
+        let transitions = Event.transitions(in: events)
         let initial = events.filter { $0.type == "initial" }
         try #require(initial.count == 1)
         var state = try #require(initial.first?.state)
@@ -79,7 +79,7 @@ extension CheckedOutputTLCTests {
                 #expect(inbox == "<<>>" && outbox == "<<>>")
             }
             let outgoing = transitions.filter { $0.source?.value == state.value }
-            try #require(outgoing.count == 1)
+            try #require(outgoing.count == 1, "\(label) from \(state.value) has edges \(outgoing)")
             #expect(outgoing[0].action?.name == label)
             let target = try #require(outgoing[0].target)
             if index == 7 { #expect(target.value == state.value) }

@@ -6,12 +6,14 @@ extension SwiftTLACheckedModel.Model {
     /// The comparison driver supplies both the checked declaration and its generated
     /// machine. The ordinary source-only export remains the concrete reference.
     package func comparisonExport<Spec: SystemSpecification>(
-        for machine: SystemMachine<Spec>.Type
+        for machine: SystemMachine<Spec>.Type, checking selected: Set<SystemMachine<Spec>.Property>? = nil
     ) throws -> ExportedModule where Spec.Configuration == EmptyModelConfiguration {
-        guard name.swift == Spec.name, settings.isEmpty, pools.isEmpty, processes.isEmpty,
-              temporals.isEmpty, refinements.isEmpty, symmetries.isEmpty else { return try exported() }
         typealias M = SystemMachine<Spec>
-        let request = CheckRequest<M>(name.swift, checking: Set(M.Property.allCases), deadlock: nil,
+        let selection = selected ?? Set(M.Property.allCases)
+        let stateChecksOnly = selection == Set(M.invariantProperties + M.reachabilityProperties)
+        guard name.swift == Spec.name, settings.isEmpty, pools.isEmpty, refinements.isEmpty, symmetries.isEmpty,
+              stateChecksOnly || temporals.isEmpty && selection == Set(M.Property.allCases) else { return try exported() }
+        let request = CheckRequest<M>(name.swift, checking: selection, deadlock: nil,
             starts: { _ in .init(states: try M.initialMachines(), failures: []) })
         let plan = try request.linkedSearch(initial: request.initialMachines(), maximumStates: 1_000_000)
         var rows: [String: [LinkedEncoding.Row]] = [:]
@@ -26,7 +28,7 @@ extension SwiftTLACheckedModel.Model {
                 rows[role, default: []].append(.init(values: parts, block: block))
             }
         }
-        return try exported(linked: LinkedEncoding(model: self, rows: rows))
+        return try exported(linked: LinkedEncoding(model: self, rows: rows, stateChecksOnly: stateChecksOnly))
     }
 }
 

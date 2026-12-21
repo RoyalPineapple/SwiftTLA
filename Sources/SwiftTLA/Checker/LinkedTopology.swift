@@ -11,8 +11,15 @@ public struct SystemLinkReference: Sendable {
         self.target = target
     }
 
-    /// The start constructor recursively checks each use site. A root has no provider.
-    @TaskLocal static var supplied: Set<String> = []
+    /// A root validates the ID pools once. Each child inherits those pools and only
+    /// the links supplied at its own declaration. A live root has unbounded pools.
+    struct Start: Sendable {
+        let supplied: Set<String>
+        let pools: MemberIDPools
+    }
+
+    @TaskLocal static var enclosing: Start?
+    static var supplied: Set<String> { enclosing?.supplied ?? [] }
 }
 
 /// The declarations at one owner, before the Swift backend constructs the scheduler's
