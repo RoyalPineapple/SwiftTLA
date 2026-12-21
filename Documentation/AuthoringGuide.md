@@ -35,6 +35,58 @@ try counter.send(.increment)
 counter.state.count // 1
 ```
 
+## Test an invariant before writing actions
+
+Start with the rule you want to enforce. For a single seat, checking bookings alone misses two people holding competing reservations.
+
+**Example ID:** `seat-invariants`
+
+```swift
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+public struct Seat {
+    public private(set) var pending: Set<Int> = []
+    public private(set) var booked: Set<Int> = []
+
+    @Invariant public var oneSeat: Bool { booked.count <= 1 }
+    @Invariant public var exclusiveReservation: Bool { pending.count + booked.count <= 1 }
+}
+```
+
+Try a few values in a Swift Testing test. You can construct a state even if the machine can never reach it.
+
+```swift
+let sold = Seat.State(booked: [1])
+#expect(sold.satisfiesAll)
+
+let competing = Seat.State(pending: [1, 2])
+#expect(competing.satisfies(.oneSeat))
+#expect(!competing.satisfies(.exclusiveReservation))
+
+let soldTwice = Seat.State(booked: [1, 2])
+#expect(!soldTwice.satisfies(.oneSeat))
+```
+
+Here `try await #check(Seat.self)` checks the single empty start and finds no transitions. It passes. The double sale still fails the value test. After adding actions, you can keep these tests and use `#check` to explore what the actions can reach.
+
+### Choose a value with enough information
+
+| What you have | What to call |
+| --- | --- |
+| An authored model value | `model.satisfies(.oneSeat)` reads its existing Swift getter. |
+| A state | `state.satisfies(.oneSeat)` uses the supplied fields, including values excluded by a constraint. |
+| A state from a configured model | `state.satisfies(.withinCapacity, configuration: settings)` supplies the settings needed to load the Swift model, even if a particular getter reads only state. |
+| A process snapshot | `try snapshot.satisfies(.consistent)` uses the saved position. Supply `configuration:` for a configured model. |
+| A running machine | `try machine.satisfies(.canAdd)` can ask which actions are enabled without taking a step. |
+
+Use the Swift property name even when `@TLAName` changes the name in the exported specification. Completion lists the invariants available on that receiver. Goals, constraints and temporal properties keep their own meaning in `#check`. A partial predicate can still trap on a hand-built value. A single query evaluates just the selected getter.
+
+Use `satisfiesAll` for the whole set of invariants. It is available only when the set is nonempty and the receiver can evaluate every obligation. With settings, write `state.satisfiesAll(configuration: settings)`. On a machine, write `try machine.satisfiesAll`. A query is independent of the last selection passed to `#check`.
+
+For owned members, `try machine.ownedState` projects the parent's state and its owned children. A linked child's private state stays with the child. Test what the parent has recorded from real messages. An in-flight reply has no effect on that record until delivery. Use the checker report for whole-system safety when the system has linked members.
+
 ## State
 
 A state machine needs some state. We use the standard Swift var.
