@@ -124,6 +124,7 @@ struct IntegerRangeMembershipTests {
         #expect(turn.bundle.usesConfiguredInt64)
         #expect(try turn.definition("large").contains("__SwiftIntLessEqual"))
         #expect(try turn.definition("check").contains("__SwiftIntLess(value,"))
+        let config = try #require(turn.bundle.root.cfg)
         for name in ["overflow", "candidateFailure", "lowerFailure", "upperFailure"] {
             let query = try membershipQuery(name, in: program)
             #expect(throws: EvalError.divisionByZero, "Compiled membership must retain \(name)'s child failure") {
@@ -133,7 +134,7 @@ struct IntegerRangeMembershipTests {
             #expect(try turn.definition(safe).contains("zero /= "))
             #expect(try turn.definition(turn.failure(name)).contains(#"<<"divisionByZero", <<zero>>>>"#))
             #expect(try turn.definition(name).contains("IF " + safe + " THEN"))
-            #expect(turn.bundle.root.cfg.contains("INVARIANT " + name + "_defined"))
+            #expect(config.contains("INVARIANT " + name + "_defined"))
         }
     }
 
