@@ -4,7 +4,8 @@ import SwiftTLA
 import SwiftTLACompiler
 import SwiftTLAGateCore
 
-private let checkedFixtures: [PortModel] = [
+private let fixtureModelRegistrations: [PortModel] = [
+    .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
     .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
     .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.scenarios() }),
     .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
@@ -41,10 +42,6 @@ private let checkedFixtures: [PortModel] = [
           scenarios: { try TransitionPropertyClaims.scenarios() }),
     .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() }),
     .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
-]
-
-private let fixtureModelRegistrations: [PortModel] = checkedFixtures + [
-    .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] })
 ]
 
 private let fixtureRefinementSources = [
@@ -180,7 +177,7 @@ package struct CorpusRenderBatch {
 
     package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
         let owner = Scenario.modelDeclarationName
-        if (checkedFixtures + comparisonFixtures).contains(where: { $0.declaration == owner }) {
+        if (fixtureModelRegistrations + comparisonFixtures).contains(where: { $0.declaration == owner }) {
             return try renderChecked(scenario)
         }
         let (authored, targets) = try inputs(for: owner)

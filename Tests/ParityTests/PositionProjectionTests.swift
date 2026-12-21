@@ -80,3 +80,40 @@ struct PositionProjectionTests {
         }
     }
 }
+
+extension PositionProjectionTests {
+    @Test func aProcedureFrameIsRecoveredFromEachCheckedPosition() throws {
+        let scenario = OrderedCallChecks.complete
+        let run = try renderCorpusValidation(scenario)
+        let projection = try #require(run.positionProjection)
+        #expect(run.actions.contains { $0.sourceName == "procedure.copy.enter" && $0.emittedBaseName == "enter" })
+        var machine = try #require(try scenario.initialMachines().first)
+        for (index, label) in ["start", "enter", "finished", "finished_"].enumerated() {
+            let input = index == 0 ? 0 : 7
+            let output = index < 2 ? 0 : 7
+            let fields: [String: TLAValue] = ["input": .int(input), "output": .int(output), "position": .string(label)]
+            let native = try machine.formalProjection(of: machine.snapshot)
+            let mapped = try CanonicalBinaryState.mappingPosition(key(fields), projection)
+            try CanonicalBinaryState.validate(mapped)
+            #expect(mapped == (try CanonicalBinaryState.encode(native)))
+            var inverse = Dictionary(uniqueKeysWithValues: native.entries.map { ($0.token.description, $0.value) })
+            if index == 1 {
+                var invalid = inverse
+                invalid["parameter0"] = .int(8)
+                #expect(throws: EvidenceFormatError.self) { try projection.restore(in: &invalid) }
+            }
+            try projection.restore(in: &inverse)
+            #expect(inverse == fields)
+            let trace = try projection.traceBindings(["position": label, "input": input, "output": output], at: index)
+            #expect(trace["parameter0"] as? Int == (index == 1 ? 7 : 0))
+            #expect((trace["stack"] as? [Any])?.count == (index == 1 ? 1 : 0))
+            if index < 3 {
+                let step = try #require(try machine.enabledActions().first)
+                try machine.step(step)
+            }
+        }
+        #expect(throws: TLCTraceError.invalidState(0)) {
+            try projection.traceBindings(["position": "start", "stack": []], at: 0)
+        }
+    }
+}
