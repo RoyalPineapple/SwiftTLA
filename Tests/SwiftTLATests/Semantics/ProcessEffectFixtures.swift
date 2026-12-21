@@ -36,32 +36,6 @@ struct JobWorker {
     }
 }
 
-@Outputs enum ShiftOut: Hashable, Sendable { case finished }
-
-/// Takes a job as an input and reports it finished from the second turn of its process.
-@Fair @TLAModel(outputs: ShiftOut.self)
-struct ShiftWorker {
-    fileprivate(set) var jobs = 0
-
-    @Action mutating func assign() {
-        jobs += 1
-    }
-
-    @Process private static func run() async throws {
-        try await start()
-        try await finish()
-    }
-
-    @Step private mutating func start() throws {
-        try #when(jobs > 0)
-        jobs -= 1
-    }
-
-    @Step private mutating func finish() {
-        outputs.finished()
-    }
-}
-
 /// Counts the jobs reported finished.
 @TLAModel
 struct ShiftTally {

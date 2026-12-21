@@ -1,0 +1,13 @@
+finished=0,workers=(ShiftWorker1:>[jobs|->0,position|->"finish"]) -workers_finish-> finished=1,workers=<<>>
+finished=0,workers=(ShiftWorker1:>[jobs|->1,position|->"start"]) -workers_start-> finished=0,workers=(ShiftWorker1:>[jobs|->0,position|->"finish"])
+finished=0,workers=(ShiftWorker2:>[jobs|->0,position|->"finish"]) -workers_finish-> finished=1,workers=<<>>
+finished=0,workers=(ShiftWorker2:>[jobs|->1,position|->"start"]) -workers_start-> finished=0,workers=(ShiftWorker2:>[jobs|->0,position|->"finish"])
+finished=0,workers=<<>>
+finished=0,workers=<<>> -hire-> finished=0,workers=(ShiftWorker1:>[jobs|->1,position|->"start"])
+finished=0,workers=<<>> -hire-> finished=0,workers=(ShiftWorker2:>[jobs|->1,position|->"start"])
+finished=1,workers=(ShiftWorker1:>[jobs|->0,position|->"finish"]) -workers_finish-> finished=1,workers=<<>>
+finished=1,workers=(ShiftWorker1:>[jobs|->1,position|->"start"]) -workers_start-> finished=1,workers=(ShiftWorker1:>[jobs|->0,position|->"finish"])
+finished=1,workers=(ShiftWorker2:>[jobs|->0,position|->"finish"]) -workers_finish-> finished=1,workers=<<>>
+finished=1,workers=(ShiftWorker2:>[jobs|->1,position|->"start"]) -workers_start-> finished=1,workers=(ShiftWorker2:>[jobs|->0,position|->"finish"])
+finished=1,workers=<<>> -hire-> finished=1,workers=(ShiftWorker1:>[jobs|->1,position|->"start"])
+finished=1,workers=<<>> -hire-> finished=1,workers=(ShiftWorker2:>[jobs|->1,position|->"start"])
