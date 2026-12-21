@@ -92,6 +92,56 @@ struct NativeEnablednessTests {
         #expect(module.configuration.contains("CONSTRAINT Admitted\n"))
     }
 
+    @Test("An action constraint queries current enabledness and the successor's state")
+    func transitionOnlyEnabledness() throws {
+        typealias Machine = TransitionOnlyEnabledness.Machine
+        let initial = try Machine.makeMachine()
+        var successor = initial
+        try successor.send(.switchTicket)
+        #expect(initial.state.ticket == 2)
+        #expect(successor.state.ticket == 1)
+        #expect(Machine.actionConstraintNames == ["Admitted"])
+
+        var checking = CheckingContext(registers: try initial.initialCheckingRegisters())
+        // The same successor is admitted only from the current state where ticket 2 is enabled.
+        #expect(try initial.satisfiesActionConstraint(to: successor, checking: &checking))
+        #expect(try !successor.satisfiesActionConstraint(to: successor, checking: &checking))
+        // With ticket 2 enabled in the current state, the successor must still have ticket 1.
+        #expect(try !initial.satisfiesActionConstraint(to: initial, checking: &checking))
+
+        let turn = try CheckedTurn(machine: Machine.self, in: "EnablednessFixtures.swift")
+        let model = turn.checked
+        let dependencies = try #require(model.claimDependencies.first)
+        #expect(model.claims.count == 1)
+        #expect(dependencies.name.tla == "Admitted")
+        #expect(dependencies.role == .actionConstraint)
+        #expect(dependencies.requirements.needsMachine)
+
+        let action = try #require(model.actions.firstIndex { $0.name.swift == "inspect" })
+        let field = try #require(model.fields.firstIndex { $0.name.swift == "ticket" })
+        let view = try #require(model.helpers.firstIndex { $0.name.swift == "canInspect" })
+        let helper = try #require(model.helpers.firstIndex { $0.name.swift == "mayProceed" })
+        let input = SwiftTLACheckedModel.ActionID(action)
+        let ticket = SwiftTLACheckedModel.FieldID(field)
+        #expect(model.actions[action].name.tla == "InspectTicket")
+        #expect(model.helpers[view].isStateView)
+        #expect(model.helpers[view].name.tla == "SelectedTicketEnabled")
+        #expect(dependencies.inputs.enabled == [input])
+        #expect(dependencies.inputs.fields == [ticket])
+        #expect(dependencies.inputs.nextFields == [ticket])
+        let origin = try #require(dependencies.origins[.enabled(input)])
+        #expect(origin.via == [
+            .helper(SwiftTLACheckedModel.HelperID(helper)),
+            .helper(SwiftTLACheckedModel.HelperID(view)),
+        ])
+
+        let module = try model.exported()
+        #expect(module.tla.contains("SelectedTicketEnabled == IF 2 \\in 1..2 THEN ENABLED InspectTicket(2) ELSE FALSE"))
+        #expect(module.tla.contains("mayProceed == SelectedTicketEnabled"))
+        #expect(module.tla.contains("Admitted == mayProceed /\\ ticket' = 1"))
+        #expect(module.configuration.contains("ACTION_CONSTRAINT Admitted\n"))
+    }
+
     @Test("The exporter skips a division on the unused side of a guard")
     func shortCircuitsGuard() throws {
         let turn = try guardedTurn()
