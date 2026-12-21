@@ -15,7 +15,6 @@ extension StructModelSyntax {
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process
         let plan: SwiftTLACheckedModel.Model.Process.Plan
-        var algorithmName: String { checked.name.tla ?? Name.unescaped(checked.name.swift) }
         var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
         func implicitMethods() throws -> [FunctionDeclSyntax] {
@@ -53,11 +52,10 @@ extension StructModelSyntax {
                 let invocation = linked.invocation
                 let factory: ExprSyntax = "\(linked.serviceType.trimmed).Machine._LinkedRequest_\(raw: invocation.name)"
                 let action = ExprSyntax(invocation.call.with(\.calledExpression, factory))
-                let processName = checked.name.tla ?? checked.name.unescapedSwift
                 let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
                 let request: ExprSyntax = """
                     try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed).Machine.self, \(action.trimmed),
-                        service: \(literal: call.role), process: \(literal: processName), site: \(literal: index), family: \(family))
+                        service: \(literal: call.role), process: \(literal: checked.formalName), site: \(literal: index), family: \(family))
                     """
                 let record: ExprSyntax = "_ = SwiftTLA._recordAuthoredEffect(\(request), requester: 0, arriving: nil)"
                 var statements = Array(body.statements)
@@ -159,11 +157,11 @@ extension StructModelSyntax {
     }
 
     static func processMethod(
-        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked: Gate.DeclarationResult?
+        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult
     ) throws -> ProcessMethod? {
         guard let method = header.process?.function else { return nil }
-        guard let declaration = checked, let process = declaration.process, let plan = process.plan else {
-            if let diagnostic = checked?.unresolved.first ?? checked?.diagnostics.first {
+        guard let process = declaration.process, let plan = process.plan else {
+            if let diagnostic = declaration.unresolved.first ?? declaration.diagnostics.first {
                 throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
             }
             throw SourceParseDiagnostic(message: "The gate could not resolve this process.", source: method)

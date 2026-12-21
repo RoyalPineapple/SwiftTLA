@@ -220,7 +220,6 @@ extension SwiftEmitter {
                   $0.declaration.name == waitingName
               }) else { throw unsupported("a linked process without its continuation storage") }
         let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
-        let processName = process.name.tla ?? process.name.unescapedSwift
         let counterValue = "state." + variable(counter.id)
         let waitingValue = "state." + variable(waiting.id)
         var cases: [String] = []
@@ -276,7 +275,7 @@ extension SwiftEmitter {
         return try nativeDeclarations("""
         @_documentation(visibility: internal)
         public func _systemReceiving(_ response: SwiftTLA.TransitionEffectObservation, address: SwiftTLA.LinkedReturnAddress) throws -> Self {
-            guard !address.retired, address.process == \(String(reflecting: processName))
+            guard !address.retired, address.process == \(String(reflecting: process.formalName))
             else { throw SwiftTLA.TransitionEffectError.invalidRequest }
             let state = _execution
             switch address.site {

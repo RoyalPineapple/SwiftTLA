@@ -1,4 +1,7 @@
 extension Model.Process {
+    /// The same process identifies control locations, requests and directed returns.
+    package var formalName: String { name.tla ?? name.unescapedSwift }
+
     /// What an awaited turn hands back to the process function.
     package enum TurnResult: Hashable, Sendable {
         case unit

@@ -31,8 +31,8 @@ package enum ModelSourceCompiler {
 
     /// The generated declaration names for a struct model.
     package static func modelHeader(in declaration: some DeclGroupSyntax) -> SpecTypeHeader? {
-        let checked = declaration.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
-        return (try? StructModelSyntax.read(declaration, checked: checked))??.header
+        guard let model = declaration.as(StructDeclSyntax.self) else { return nil }
+        return (try? StructModelSyntax.read(model, checked: Gate.check(declaration: model)))??.header
     }
 
     package static func parseAndVerify(
@@ -93,19 +93,11 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        checked: Gate.DeclarationResult? = nil, throwingMethods: Set<String> = []
+        checked: Gate.DeclarationResult, throwingMethods: Set<String> = []
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
-        let header: Gate.ModelHeader
-        if let checked = checked?.header {
-            header = checked
-        } else {
-            do {
-                header = try Gate.modelHeader(structure)
-            } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
-        }
-        if var model = try StructModelSyntax.read(declaration, checked: checked) {
+        if var model = try StructModelSyntax.read(declaration, checked: checked), let header = checked.header {
             model.throwingMethods.formUnion(throwingMethods)
             return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
                 linked: linked, armLocation: armLocation,
@@ -185,36 +177,28 @@ package enum ModelSourceCompiler {
     ) throws -> (model: MacroCompilation, evidence: Evidence, authored: StructModelSyntax, declarations: [DeclSyntax]) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
-        // Read from the authored source before its `try`s are blanked: they mark where a step can refuse or throw.
-        let inPlaceSteps = inPlaceStepsFromSource ?? declaration.as(StructDeclSyntax.self).map { InPlaceStepSyntax.methods(of: $0) } ?? []
-        // The source driver has no macro callback. Read its process before stripping try/throws.
-        var checked = checked
-        if inPlaceStepsFromSource == nil, checked == nil, let model = declaration.as(StructDeclSyntax.self),
-           model.memberBlock.members.contains(where: { member in
-               member.decl.as(FunctionDeclSyntax.self)?.attributes.contains {
-                   $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process"
-               } == true
-           }) {
-            checked = Gate.check(declaration: model)
+        guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
+        // The source driver has no macro callback. Preserve the same checked
+        // identities and dependencies before normalizing throwing methods.
+        let checked = checked ?? Gate.check(declaration: model)
+        // This entry point returns one native program. The macro composes member
+        // machines and the module gate resolves their declarations for export.
+        if inPlaceStepsFromSource == nil, let wired = try WiredSystemSyntax.read(model, checked: checked) {
+            if let own = wired.own {
+                _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
+                    ownPart: true, checked: checked.forOwnPart(own.view),
+                    compile: compile)
+            }
+            throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
+                + "through its generated `\(model.name.text).Machine`. For TLA+ export, use the module gate through "
+                + "`swifttla-export`.", source: model.name)
         }
+        let inPlaceSteps = inPlaceStepsFromSource ?? InPlaceStepSyntax.methods(of: model)
         if let throwing = ThrowingActionSyntax(declaration) {
             return try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
                 inPlaceSteps: inPlaceSteps, throwingMethods: throwing.throwingMethods, ownPart: ownPart, checked: checked, compile: compile)
-        }
-        // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
-        // generated machines at run time; no pass combines a system into one formal model. Its own part is a model of
-        // its own: compiling it reports what the own part gets wrong.
-        if let wired = try WiredSystemSyntax.read(declaration), let system = declaration.as(StructDeclSyntax.self) {
-            if let own = wired.own {
-                _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
-                    ownPart: true, checked: checked?.forOwnPart(own.view),
-                    compile: compile)
-            }
-            throw SourceParseDiagnostic(message: "A system is checked through its generated machine "
-                + "`\(system.name.text).Interleaving`. Compiling a system to one formal model, such as its TLA+ export, "
-                + "is not supported yet.", source: system.name)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation, checked: checked, throwingMethods: throwingMethods)

@@ -108,15 +108,18 @@ struct WiredSystemTests {
             ("Client.swift", "@main struct Client { static func main() {} }")], run: false)
     }
 
-    @Test("A model with members reads, and compiling it to one formal model is reported as not supported yet")
+    private static let composedDiagnostic = "`CompiledModel` returns one native program. Check the composed system "
+        + "through its generated `Linked.Machine`. For TLA+ export, use the module gate through `swifttla-export`."
+
+    @Test("CompiledModel reads a model with members and directs the caller to the composed machine or formal export")
     func defaultSourceReads() {
-        expectDiagnostic(WiredSystemSourceFixture.source(), "is not supported yet")
+        expectDiagnostic(WiredSystemSourceFixture.source(), Self.composedDiagnostic)
     }
 
     @Test("A member model may be declared outside the model")
     func memberDeclaredOutside() {
         expectDiagnostic(WiredSystemSourceFixture.source(models: [WiredSystemSourceFixture.phone],
-            outside: [WiredSystemSourceFixture.device]), "is not supported yet")
+            outside: [WiredSystemSourceFixture.device]), Self.composedDiagnostic)
     }
 
     @Test("A model whose members are declared in another file runs in a client")
@@ -304,7 +307,7 @@ struct WiredSystemTests {
     @Test("Own state and actions next to the members compile as the model's own part")
     func ownStateAndAction() {
         expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.stored + "\nprivate(set) var count = 0",
-            extra: "@Action mutating func reset() { count = 0 }"), "is not supported yet")
+            extra: "@Action mutating func reset() { count = 0 }"), Self.composedDiagnostic)
     }
 
     @Test("Members in a dictionary are keyed by MemberID")

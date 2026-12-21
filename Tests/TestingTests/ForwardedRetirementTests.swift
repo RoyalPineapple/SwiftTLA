@@ -69,6 +69,39 @@ struct ForwardedRetirementTests {
         }
     }
 
+    @Test("Nested copy bounds govern checked enumeration while live callers supply an explicit ID")
+    func inheritedCopyBounds() throws {
+        #expect(throws: SystemMachineError.copiesUnbounded("buyers")) {
+            _ = try Machine.initialMachines()
+        }
+
+        let first = MemberID<Checkout>(number: 1)
+        let second = MemberID<Checkout>(number: 2)
+        let starts = try Machine.initialMachines(copies: ["buyers": 2])
+        let start = try #require(starts.first)
+        let nested = try shop(start)
+        #expect(start.copyBounds == ["buyers": 2])
+        #expect(nested.copyBounds == ["buyers": 2])
+        var context = CheckingContext(registers: Machine.CheckingRegisters())
+        let choices = try start.steps(checking: &context)
+        #expect(Set(choices.map(\.action)) == [.add(id: first), .add(id: second)])
+
+        let zeroStarts = try Machine.initialMachines(copies: ["buyers": 0])
+        let zero = try #require(zeroStarts.first)
+        let emptyShop = try shop(zero)
+        #expect(emptyShop.copyBounds == ["buyers": 0])
+        var zeroContext = CheckingContext(registers: Machine.CheckingRegisters())
+        let zeroChoices = try zero.steps(checking: &zeroContext)
+        #expect(zeroChoices.isEmpty)
+
+        var live = try Machine.makeMachine()
+        let explicit = MemberID<Checkout>(number: 42)
+        #expect(live.copyBounds.isEmpty)
+        try live.step(.add(id: explicit))
+        let attached = try buyer(live, id: explicit)._systemModel()
+        #expect(!attached.answered && !attached.reserved)
+    }
+
     @Test("Retiring a forwarded caller updates the outer service's message and preserves the replacement", arguments: [false, true])
     func forwardedRetirement(servedBeforeRemoval: Bool) throws {
         let id = MemberID<Checkout>(number: 1)
