@@ -936,7 +936,9 @@ struct ModelReader {
                 let parameters = try domains(function.signature.parameterClause.parameters)
                 let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty)
                 let read = try actionReader.read(body.statements, &scope, action: true)
-                if let late = StmtReader.lateWhen(in: read) { throw late }
+                // A standalone action runs on a copy whenever it can refuse after a write.
+                // A holder can also invoke another member directly, across its output handlers.
+                if !owned.isEmpty, let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions)), parameters: parameters,
                         fairness: fairness, body: reset + read, span: expressions.span(function)))

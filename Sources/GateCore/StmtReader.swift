@@ -42,9 +42,8 @@ struct StmtReader {
         call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text ?? call.calledExpression.trimmedDescription
     }
 
-    /// An action that says no leaves the model as it was: `try #when` after an assignment would
-    /// throw out of a `mutating func` that has already changed `self`, and the app would keep
-    /// the half-made change. So every `#when` comes before the first assignment on its path.
+    /// Calls carried into a holder must finish their checks before a member commits a write.
+    /// The standalone machine instead discards its working copy on refusal.
     static func lateWhen(in body: [Stmt]) -> Refusal? {
         var assigned = false
         return lateWhen(body, &assigned)

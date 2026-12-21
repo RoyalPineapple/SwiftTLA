@@ -389,7 +389,6 @@ struct ProcessReader {
                 }
                 return result
             }
-            if let late = StmtReader.lateWhen(in: body) { throw late }
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
             actions.append(.init(name: Name(step.name.text, tla: try ModelReader.rename(step.attributes, expressions)),
                 parameters: family, fairness: fairness, body: reset + body, span: at))
