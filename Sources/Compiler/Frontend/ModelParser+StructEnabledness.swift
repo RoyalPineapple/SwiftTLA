@@ -1,6 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
-import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension StructModelSyntax {
     /// `isEnabled(_:)` as the author's struct answers it. The nested type makes Swift check selected cases against this
@@ -25,46 +25,19 @@ extension ParserSession {
     /// One action can step when it has a successor for the given argument.
     /// Use the same enabled-action nodes as a step query so guards and choices run in the real step.
     func decodeStructEnabledness(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
-        guard let query = Self.onlyArgument(of: call) else {
-            return invalidEnabledness("Use isEnabled(.action(.step)).", at: call)
+        let selection: Gate.EnabledSelection
+        do {
+            selection = try Gate.enabledSelection(call, in: structActions, method: \.function)
+        } catch {
+            return invalidEnabledness(error.message, at: error.source)
         }
-        guard let selection = query.as(FunctionCallExprSyntax.self),
-              let member = selection.calledExpression.as(MemberAccessExprSyntax.self),
-              member.base == nil, member.declName.baseName.text == "action",
-              let step = Self.onlyArgument(of: selection) else {
-            return invalidEnabledness("Use .action with a case of this model's Action.", at: query)
-        }
-        return selectedActionEnabledness(step, scope: scope)
-    }
-
-    private func selectedActionEnabledness(_ step: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
-        let invocation = step.as(FunctionCallExprSyntax.self)
-        guard let member = (invocation?.calledExpression ?? step).as(MemberAccessExprSyntax.self),
-              member.base == nil || member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == StructModelSyntax.actionTypeName,
-              member.declName.argumentNames == nil,
-              let action = structActions.first(where: {
-                  $0.function.name.sourceIdentifierName == member.declName.baseName.sourceIdentifierName
-              }) else {
-            return invalidEnabledness("Select a generated Action case of this model.", at: step)
-        }
-        if action.parameters.isEmpty, invocation == nil { return .enabledAction(action.formalName) }
-        guard action.parameters.count <= 1 else {
-            return invalidEnabledness("Select an action with at most one parameter.", at: step)
-        }
-        guard let parameter = action.parameters.first, let invocation,
-              let expression = Self.onlyArgument(of: invocation, label: parameter.label),
-              let type = try? sourceTypeResolver.resolve(parameter.type),
-              let value = decodeTypedFacadeValue(expression, scope: scope, expectedEnumType: type.enumerationType, expectedType: type)
-        else {
-            return invalidEnabledness("Supply the generated Action case's declared arguments and labels.", at: step)
+        let action = structActions[selection.index]
+        guard let argument = selection.argument else { return .enabledAction(action.formalName) }
+        guard let type = try? sourceTypeResolver.resolve(argument.type),
+              let value = decodeTypedFacadeValue(argument.value, scope: scope, expectedEnumType: type.enumerationType, expectedType: type) else {
+            return invalidEnabledness("Supply the generated Action case's declared arguments and labels.", at: argument.value)
         }
         return .enabledAction(action.formalName, argument: value)
-    }
-
-    private static func onlyArgument(of call: FunctionCallExprSyntax, label: String? = nil) -> ExprSyntax? {
-        guard call.arguments.count == 1, let argument = call.arguments.first,
-              argument.label?.text == label, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
-        return argument.expression
     }
 
     private func invalidEnabledness(_ message: String, at syntax: some SyntaxProtocol) -> StateExpr? {

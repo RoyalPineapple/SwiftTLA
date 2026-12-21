@@ -12,11 +12,15 @@ extension Gate {
         var mark: AttributeSyntax? { syntax.attributes.first?.as(AttributeSyntax.self) }
         package var domain: ExprSyntax? { mark?.argumentList?.first?.expression }
 
+        static func payloadLabel(_ parameter: FunctionParameterSyntax) -> TokenSyntax {
+            parameter.firstName.tokenKind == .wildcard ? parameter.secondName ?? parameter.firstName : parameter.firstName
+        }
+
         init(_ parameter: FunctionParameterSyntax, process: Bool) throws(HeaderError) {
             syntax = parameter
             name = (parameter.secondName ?? parameter.firstName).text
             callLabel = parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
-            label = process ? "process" : callLabel ?? name
+            label = process ? "process" : Self.payloadLabel(parameter).text
             guard parameter.defaultValue == nil, parameter.ellipsis == nil, name != "_" else {
                 throw HeaderError(message: "Name each parameter, with no default value.", source: parameter)
             }
