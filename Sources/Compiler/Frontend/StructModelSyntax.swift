@@ -187,17 +187,8 @@ package struct StructModelSyntax {
         }
     }
 
-    /// Keep observable PlusCal frames for ordinary void calls. Entry calls,
-    /// ranges and procedures with results already use the gate's inlined sites.
-    var storesProcedureFrames: Bool {
-        guard !procedures.isEmpty, let plan = checkedProcess?.plan, let entry = plan.entry,
-              plan.turns[entry].frame == nil, !plan.locals.contains(where: { $0.start != nil }),
-              procedures.allSatisfy({ $0.function.signature.returnClause == nil }) else { return false }
-        return true
-    }
-
     var procedureTurns: [(turn: ActionMethod, action: String)] {
-        let inlined = checkedProcess != nil && !storesProcedureFrames
+        let inlined = checkedProcess?.plan?.storesFrames == false
         return procedures.flatMap { procedure in
             procedure.turns.map { ($0, inlined ? $0.formalName : procedure.actionName($0)) }
         }
@@ -222,7 +213,7 @@ package struct StructModelSyntax {
         return .init(name: process.function.name.text, hasParameter: parameter != nil,
             label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
             memberDomain: process.parameter?.domain == nil ? nil : Self.processDomainFunctionName, turns: turns,
-            storesFrames: storesProcedureFrames, checked: checkedProcess)
+            checked: checkedProcess)
     }
 
     /// The method that returns the values of parameter `parameter` of the author's method `method`.

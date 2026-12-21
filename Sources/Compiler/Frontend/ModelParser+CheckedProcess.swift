@@ -12,7 +12,6 @@ extension ParserSession {
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
         let turns = model.processTurns
-        let frames = model.storesProcedureFrames ? plan.turns.map(\.frame) : []
         let names = Dictionary(uniqueKeysWithValues: model.procedures.map { ($0.function.name.text, $0.name) })
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
             let name = process.positions.cases[index].name
@@ -46,11 +45,10 @@ extension ParserSession {
         }
         return try plan.turns.enumerated().map { index, call in
             let action = try turn(index)
-            let owner = frames.isEmpty ? nil : frames[index].flatMap { names[$0.procedure] }
+            let owner = call.frame.flatMap { names[$0.procedure] }
             recordProcessTurn(action, procedure: owner)
             let label = AlgorithmLabelModel(name: action.formalName)
-            let bindings = CheckedCall(process: process, locals: locals, source: action.function, index: index,
-                frames: frames, names: names)
+            let bindings = CheckedCall(process: process, plan: plan, source: action.function, index: index, names: names)
             let completed = try bindings.move(call.completed)
             let other = try call.otherwise.map(bindings.move) ?? completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
@@ -87,14 +85,13 @@ extension ParserSession {
 /// algorithm representation. The author's step stays a call in the native machine.
 private struct CheckedCall {
     let process: SwiftTLACheckedModel.Model.Process
-    let locals: [SwiftTLACheckedModel.Model.Process.Plan.Local]
+    let plan: SwiftTLACheckedModel.Model.Process.Plan
     let source: FunctionDeclSyntax
     let index: Int
-    let frames: [SwiftTLACheckedModel.Model.Process.Plan.Frame?]
     let names: [String: String]
 
     func target(_ field: FieldID) throws -> AlgorithmLValueModel {
-        guard let name = process.plan?.forwarded[field] ?? locals.first(where: { $0.field == field })?.storageName else {
+        guard let name = plan.forwarded[field] ?? plan.locals.first(where: { $0.field == field })?.storageName else {
             throw unsupported
         }
         let root = AlgorithmLValueModel.root(name)
@@ -135,26 +132,14 @@ private struct CheckedCall {
     /// The gate has already followed the call. Reconstruct only the physical
     /// call and return instructions that expose its frame in a native snapshot.
     private func destination(_ target: Int) throws -> AlgorithmStatementModel {
-        let end = process.steps.count
-        if !frames.isEmpty {
-            let from = frames[index]
-            if let from, target == (from.resume ?? end) { return .return }
-            if target < end, let to = frames[target], to.procedure != from?.procedure {
-                let resume = frames.indices.first { $0 > index && frames[$0]?.procedure == from?.procedure }
-                guard resume == to.resume else {
-                    throw SourceParseDiagnostic(message: "A procedure call must return to the next awaited step in source order.",
-                        source: source)
-                }
-                guard from == nil || resume != nil else {
-                    throw SourceParseDiagnostic(message: "A procedure needs a step after its call to '\(to.procedure)' to return to.",
-                        source: source)
-                }
-                guard let name = names[to.procedure] else { throw unsupported }
-                return .call(target: name, arguments: try to.arguments.map { try expression($0) })
-            }
-        }
+        let end = plan.turns.count
+        let caller = plan.turns[index].frame
+        if let caller, target == (caller.resume ?? end) { return .return }
         if target == end { return .stop }
-        guard let plan = process.plan else { throw unsupported }
+        if let callee = plan.turns[target].frame, callee.procedure != caller?.procedure {
+            guard let name = names[callee.procedure] else { throw unsupported }
+            return .call(target: name, arguments: try callee.arguments.map { try expression($0) })
+        }
         return .goto(.init(name: plan.turns[target].sourceLabel))
     }
 

@@ -58,6 +58,8 @@ struct StmtReader {
         switch (left.kind, right.kind) {
         case (.apply(let a, let x), .apply(let b, let y)):
             return a == b && x.count == y.count && zip(x, y).allSatisfy(sameTest)
+        case (.setLiteral(let x), .setLiteral(let y)), (.arrayLiteral(let x), .arrayLiteral(let y)):
+            return x.count == y.count && zip(x, y).allSatisfy(sameTest)
         case (.recordField(let x, let a), .recordField(let y, let b)):
             return a == b && sameTest(x, y)
         default: return left.kind == right.kind
