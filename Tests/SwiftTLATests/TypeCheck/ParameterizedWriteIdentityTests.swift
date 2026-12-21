@@ -162,19 +162,36 @@ import Testing
 
     @Test("The direct scalar copy schedule preserves the assignment chain")
     func directCopyTwin() throws {
-        let compiled = try compiledFixture(DirectCopyWrites.self, in: fixture)
-        let x = try field("x", in: compiled.program)
-        let y = try field("y", in: compiled.program)
-        let first = try field("first", in: compiled.program)
-        let second = try field("second", in: compiled.program)
-        let copy = try action("copy", in: compiled.program)
-        let actual = writes(in: copy.body)
-        try #require(actual.count == 3)
-        #expect(actual.map(\.definition.target) == [x, y, first])
-        #expect(Set(actual.map(\.definition.binder)).count == 3)
-        #expect(actual.map(\.rhs.operation) == [
-            .stateVariable(second), .boundValue(actual[0].definition.binder), .boundValue(actual[1].definition.binder)
-        ])
+        let file = testSourceFile(fixture)
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let syntax = try declaration("DirectCopyWrites", in: source)
+        let checked = try checkedModel(source: syntax.description, declaration: "DirectCopyWrites", file: file.path)
+        let x = try #require(checked.fields.firstIndex { $0.name.swift == "x" })
+        let y = try #require(checked.fields.firstIndex { $0.name.swift == "y" })
+        let first = try #require(checked.fields.firstIndex { $0.name.swift == "first" })
+        let second = try #require(checked.fields.firstIndex { $0.name.swift == "second" })
+        let process = try #require(checked.processes.first)
+        try #require(process.steps.count == 1)
+        let copyIndex = try #require(process.steps.first)
+        let copy = checked.actions[copyIndex]
+        #expect(copy.name.swift == "copy")
+        try #require(copy.body.count == 5)
+        guard case .when(let condition, _) = copy.body[0],
+              case .apply(.equal, let positionCheck) = condition.kind,
+              case .assign(let position, let finished, _) = copy.body[4] else {
+            Issue.record("Expected the process guard and terminal update around the copy schedule")
+            return
+        }
+        #expect(positionCheck.map(\.kind) == [.field(process.position), .enumCase(0, [])])
+        #expect(position == process.position && finished.kind == .enumCase(1, []))
+        for (statement, (target, read)) in zip(copy.body.dropFirst().dropLast(), [(x, second), (y, x), (first, y)]) {
+            guard case .assign(let field, let rhs, _) = statement else {
+                Issue.record("Expected the next scalar copy in the checked action")
+                return
+            }
+            #expect(field.index == target)
+            #expect(rhs.kind == .field(.init(read)))
+        }
 
         let entry = try DirectCopyWrites.Machine.makeMachine()
         let visited = try entry.successors(for: .copy).map(\.snapshot)
