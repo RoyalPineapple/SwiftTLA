@@ -39,6 +39,49 @@ extension Gate {
         }
     }
 
+    package struct LinkedAwaitSyntax: Sendable {
+        package let invocation: AwaitedCall
+        package let serviceType: TypeSyntax
+
+        init(_ invocation: AwaitedCall, in declaration: StructDeclSyntax) throws(HeaderError) {
+            guard let receiver = invocation.receiver,
+                  let variable = declaration.memberBlock.members.compactMap({ $0.decl.as(VariableDeclSyntax.self) })
+                    .first(where: { variable in
+                        variable.attributes.has(Vocabulary.linked) && variable.bindings.first?.pattern
+                            .as(IdentifierPatternSyntax.self)?.identifier.text == receiver.text
+                    }), let binding = variable.bindings.first else {
+                throw HeaderError(message: "Await a linked member's action.", source: invocation.call)
+            }
+            if let type = binding.typeAnnotation?.type {
+                serviceType = type
+            } else if let constructor = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+                      let type = Self.constructorType(constructor.calledExpression) {
+                serviceType = type
+            } else {
+                throw HeaderError(message: "Name the linked member's model type.", source: binding)
+            }
+            self.invocation = invocation
+        }
+
+        private static func constructorType(_ expression: ExprSyntax) -> TypeSyntax? {
+            if let name = expression.as(DeclReferenceExprSyntax.self) {
+                return TypeSyntax(IdentifierTypeSyntax(name: name.baseName))
+            }
+            if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base, let owner = constructorType(base) {
+                return TypeSyntax(MemberTypeSyntax(baseType: owner, name: member.declName.baseName))
+            }
+            if let generic = expression.as(GenericSpecializationExprSyntax.self), let bare = constructorType(generic.expression) {
+                if let identifier = bare.as(IdentifierTypeSyntax.self) {
+                    return TypeSyntax(identifier.with(\.genericArgumentClause, generic.genericArgumentClause))
+                }
+                if let member = bare.as(MemberTypeSyntax.self) {
+                    return TypeSyntax(member.with(\.genericArgumentClause, generic.genericArgumentClause))
+                }
+            }
+            return nil
+        }
+    }
+
     package static func linkedAwaits(in body: some SyntaxProtocol) -> [AwaitedCall] {
         AwaitedCalls(in: body).linked
     }
