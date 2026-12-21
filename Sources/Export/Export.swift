@@ -28,11 +28,15 @@ extension Model {
     }
 
     /// The comparison asks separately about invalid starts and every valid successor.
-    package func exportedForComparison(freezing selection: FreezeSelection? = nil) throws(ExportDefect) -> ExportedModule {
-        try exported(forComparison: true, freezing: selection)
+    package func exportedForComparison(
+        freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
+    ) throws(ExportDefect) -> ExportedModule {
+        try exported(forComparison: true, freezing: selection, temporalBindings: temporalBindings)
     }
 
-    private func exported(forComparison: Bool, freezing selection: FreezeSelection? = nil) throws(ExportDefect) -> ExportedModule {
+    private func exported(
+        forComparison: Bool, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
+    ) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
         let translate = try Translator(self, names, reportingFailures: forComparison)
         let sequencer = Sequencer(translate: translate)
@@ -327,7 +331,7 @@ extension Model {
             declarations.append(.define(names.temporals[index], as: formula))
             if forComparison {
                 try translate.partition(temporal, name: names.temporals[index], variables: variables,
-                    declarations: &declarations, checks: &checks)
+                    bindings: temporalBindings[index], declarations: &declarations, checks: &checks)
             }
         }
         // A refinement: the target's own module, its settings and variables replaced by what this

@@ -21,33 +21,22 @@ extension Translator {
     /// TLC's liveness checker needs the formula chosen at the start of the run.
     /// Split each configured member separately, including nested conditionals.
     func partition(
-        _ temporal: Model.Temporal, name: TLAName, variables: TLAName, declarations: inout [TLADeclaration],
-        checks: inout ExportedConfiguration
+        _ temporal: Model.Temporal, name: TLAName, variables: TLAName, bindings: [[Expr]]?,
+        declarations: inout [TLADeclaration], checks: inout ExportedConfiguration
     ) throws(ExportDefect) {
         guard case .conditional = temporal.shape else { return }
-        var bindings: [[TLA]] = [[]]
-        for parameter in temporal.parameters {
-            var values: [TLA] = []
-            switch (parameter.domain, parameter.type) {
-            case (.wholeType, .bool): values = [.bool(false), .bool(true)]
-            case (.wholeType, .enumeration(let family)) where !family.tagged && !family.isUnion:
-                values = family.cases.map { caseValue($0, of: family) }
-            case (.members(let source), _):
-                let domain: Expr?
-                switch source.kind {
-                case .setting(let id): domain = model.settings[id.index].value
-                case .constant(let id): domain = model.constants[id.index].value
-                default: domain = source
-                }
-                guard let domain, case .setLiteral(let members) = domain.kind else {
-                    throw ExportDefect("Supply a finite set for the conditional temporal parameter \(parameter.name.swift).")
-                }
-                for member in members { values.append(try expression(member, .init()).tla) }
-            default: throw ExportDefect("Cannot enumerate the conditional temporal parameter \(parameter.name.swift).")
-            }
-            bindings = bindings.flatMap { prefix in values.map { prefix + [$0] } }
+        guard let rows = bindings ?? (temporal.parameters.isEmpty ? [[]] : nil) else {
+            throw ExportDefect("Supply the configured inputs to partition a conditional temporal property.")
         }
-        for binding in bindings {
+        for row in rows {
+            guard row.map(\.type) == temporal.parameters.map(\.type) else {
+                throw ExportDefect("Temporal arguments do not match the property declaration.")
+            }
+            var binding: [TLA] = []
+            for item in row {
+                guard item.isSettingLiteral else { throw ExportDefect("Temporal arguments must be closed values.") }
+                binding.append(try expression(item, .init()).tla)
+            }
             let scope = Scope(parameters: binding)
             try branches(temporal.shape, in: scope, variables: variables, when: { $0 }) { condition, formula in
                 let initial = fresh("obligationInit"), property = fresh("obligationProperty")
