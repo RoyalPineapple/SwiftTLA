@@ -158,21 +158,21 @@ extension ParserSession {
                 continue
             }
             components.sourceAtomicSteps.append(step)
+            guard let input = action.input else { continue }
             let name = step.model.label.name
-            let condition: FairnessCondition? = switch action.fairness {
-            case "weak"?: .weakFairness(name)
-            case "strong"?: .strongFairness(name)
-            case "weakForEach"?: .weakFairnessEachAction(name)
-            case "strongForEach"?: .strongFairnessEachAction(name)
-            default: nil
+            let condition: FairnessCondition? = switch input.fairness {
+            case .none: nil
+            case .weak: .weakFairness(name)
+            case .strong: .strongFairness(name)
+            case .weakEach: .weakFairnessEachAction(name)
+            case .strongEach: .strongFairnessEachAction(name)
             }
             guard var condition else { continue }
-            if let written = action.fairnessProjection {
-                guard let property = Gate.modelPropertyName(in: written, model: model.typeName),
-                      let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: property)),
-                          scope: sourceScope) else {
+            if let projection = input.projection {
+                guard let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: projection.property)),
+                    scope: sourceScope) else {
                     components.diagnostics.append(.init(message: "Name the value fairness looks at with a key path to a "
-                        + "model property, as in `on: \\Self.op`.", source: written))
+                        + "model property, as in `on: \\Self.op`.", source: projection.path))
                     continue
                 }
                 condition = .projected(condition, value)
