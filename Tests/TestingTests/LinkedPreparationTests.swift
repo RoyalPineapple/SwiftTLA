@@ -263,4 +263,147 @@ struct LinkedPreparationTests {
         #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
     }
+
+    @Test("The default preparation budget overlaps independent discoveries",
+          .enabled(if: ProcessInfo.processInfo.activeProcessorCount >= 3))
+    func defaultWorkersOverlap() throws {
+        typealias Machine = DistinctInventoryAnalysisStore.Machine
+        let starts = try Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
+        let selection = try ClaimSelection<Machine>(model: "DistinctInventoryAnalysisStore", selection: [])
+        let request = CheckRequest<Machine>("DistinctInventoryAnalysisStore", checking: selection.checked, deadlock: nil, starts: { _ in
+            .init(states: starts, failures: [])
+        })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let left = Job(phase: .discovery, path: "leftStock")
+        let right = Job(phase: .discovery, path: "rightStock")
+        let probe = Probe(held: left, release: right)
+        let plan = try request.linkedSearch(initial: starts, maximumStates: 1_000_000,
+                                            storage: ReductionStorage(root: directory), observe: { probe.observe($0) })
+        let expected: Set<Job> = [left, right, .init(phase: .partition, path: "leftStock"), .init(phase: .partition, path: "rightStock")]
+        try check(probe, expected: expected, budget: LinkedPreparation.defaultWorkers, overlap: true,
+                  finishingFirst: right, finishingSecond: left)
+        #expect(plan.analyses == 2 && plan.discoveryStates == 6)
+        #expect(plan.roles.map(\.classes) == [2, 2])
+    }
+
+    /// The test task controls release. At least one sibling has already finished
+    /// before cancellation, so it challenges publication of a partial wave.
+    private final class CancellationGate: Sendable {
+        private struct State: Sendable {
+            var entered = false
+            var siblingFinished = false
+            var released = false
+            var timedOut = false
+        }
+
+        #if canImport(os)
+        private let storage = OSAllocatedUnfairLock(initialState: State())
+        #else
+        private let storage = Mutex(State())
+        #endif
+        private let held: Job
+        private let sibling: Job
+
+        init(held: Job, sibling: Job) {
+            self.held = held
+            self.sibling = sibling
+        }
+
+        var ready: Bool { storage.withLock { $0.entered && $0.siblingFinished } }
+        var timedOut: Bool { storage.withLock { $0.timedOut } }
+
+        func release() {
+            storage.withLock { $0.released = true }
+        }
+
+        func observe(_ event: LinkedPreparation.Event) {
+            let job: Job
+            let beginning: Bool
+            switch event {
+            case .discovery(let path, let begin):
+                job = Job(phase: .discovery, path: path)
+                beginning = begin
+            case .partition(let path, let begin):
+                job = Job(phase: .partition, path: path)
+                beginning = begin
+            }
+            if !beginning && job == sibling {
+                storage.withLock { $0.siblingFinished = true }
+            }
+            guard beginning && job == held else { return }
+            storage.withLock { $0.entered = true }
+            let deadline = Date().addingTimeInterval(10)
+            while !storage.withLock({ $0.released }) {
+                if Date() >= deadline {
+                    storage.withLock { $0.timedOut = true }
+                    return
+                }
+                Thread.sleep(forTimeInterval: 0.002)
+            }
+        }
+    }
+
+    private func cancelPreparation<Spec: SystemSpecification>(
+        _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
+        held: Job, sibling: Job
+    ) async throws {
+        typealias Machine = SystemMachine<Spec>
+        let selection = try ClaimSelection<Machine>(model: name, selection: [])
+        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in
+            .init(states: starts, failures: [])
+        })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = ReductionStorage(root: directory)
+        let gate = CancellationGate(held: held, sibling: sibling)
+        let task = Task.detached {
+            try request.linkedSearch(initial: starts, maximumStates: 1_000_000, storage: storage,
+                                     workers: 2, observe: { gate.observe($0) })
+        }
+
+        let deadline = Date().addingTimeInterval(5)
+        while !gate.ready && Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        let reached = gate.ready
+        // Cancel before releasing the held job and wait for the full team to join.
+        task.cancel()
+        gate.release()
+        do {
+            _ = try await task.value
+            Issue.record("Cancelled preparation returned a result")
+        } catch is CancellationError {
+            // Expected from the ordinary preparation entry point.
+        }
+        #expect(reached && !gate.timedOut)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(!files.contains { $0.hasSuffix(".reduction") || $0.hasSuffix(".partial") })
+
+        // The same scope must build cold after the cancelled wave. Neither
+        // completed siblings nor partially validated partitions were published.
+        let retry = try request.linkedSearch(initial: starts, maximumStates: 1_000_000, storage: storage, workers: 2)
+        let summaries = retry.roles.compactMap(\.reduction)
+        try #require(summaries.count == retry.roles.count && !summaries.isEmpty)
+        #expect(summaries.allSatisfy { !$0.loaded && $0.handle != nil })
+        #expect(retry.analyses > 0 && retry.discoveryStates > 0)
+    }
+
+    @Test("Cancellation before a discovery or partition join publishes no partial wave",
+          arguments: [false, true])
+    func cancelledPreparation(duringPartition: Bool) async throws {
+        if duringPartition {
+            let starts = try TripleScopeStore.Machine.initialMachines()
+            try await cancelPreparation(TripleScopeStore.Machine.self, name: "TripleScopeStore", starts: starts,
+                                        held: .init(phase: .partition, path: "firstStock"),
+                                        sibling: .init(phase: .partition, path: "damagedStock"))
+        } else {
+            let starts = try DistinctInventoryAnalysisStore.Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
+            try await cancelPreparation(DistinctInventoryAnalysisStore.Machine.self, name: "DistinctInventoryAnalysisStore", starts: starts,
+                                        held: .init(phase: .discovery, path: "leftStock"),
+                                        sibling: .init(phase: .discovery, path: "rightStock"))
+        }
+    }
+
 }
