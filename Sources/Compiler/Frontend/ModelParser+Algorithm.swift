@@ -196,15 +196,6 @@ extension ParserSession {
         )
     }
 
-    static func procedureParameterInitialValue(_ type: String) -> StateExpr {
-        switch type {
-        case "Int": .value(.int(0))
-        case "Bool": .value(.bool(false))
-        case "String": .value(.string(""))
-        default: .value(.constant("default_\(type)"))
-        }
-    }
-
     /// Arrays and fixed-arity tuples share a formal representation. Keep the array type declared by Swift even
     /// when a local is initialized by an expression rather than a literal.
     func localArrayType(_ binding: PatternBindingSyntax) -> CompiledValueType? {

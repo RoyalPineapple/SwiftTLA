@@ -116,8 +116,6 @@ package final class ParserSession {
     var unorderedFirstDiagnostic: SourceParseDiagnostic?
     /// The first `min()` or `max()` in a model body that the reader cannot read as CHOOSE; see `decodeExtremum`.
     var extremumDiagnostic: SourceParseDiagnostic?
-    /// Where the calls of the process stand at each turn inside a procedure.
-    var processProcedureCalls: GeneratedSurface.ProcedureCalls?
     var declarationLocations = DeclarationLocations()
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     var branchLocations: [Int: String] = [:]
@@ -3837,8 +3835,6 @@ package enum ModelParser {
         package let branchLocations: [Int: String]
         package let invariantLocations: [String: String]
         package let declarationLocations: DeclarationLocations
-        /// Where the calls of the process stand at each turn inside a procedure.
-        var processProcedureCalls: GeneratedSurface.ProcedureCalls?
     }
 
     /// Parses one model and throws the first source diagnostic.

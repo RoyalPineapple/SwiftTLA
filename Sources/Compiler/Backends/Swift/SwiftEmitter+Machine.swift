@@ -4,6 +4,7 @@ import SwiftSyntaxBuilder
 import SwiftParser
 import SwiftTLA
 import SwiftTLACompilerSupport
+import struct SwiftTLACheckedModel.Model
 
 extension SwiftEmitter {
     var hasRandomSubsetInitializer: Bool {
@@ -1543,38 +1544,49 @@ extension SwiftEmitter {
         return (name, method.labels)
     }
 
-    /// A value a procedure call passed, as the machine stores it in a slot or a frame field of type `type`.
-    private func storedProcedureValue(_ value: GeneratedSurface.ProcedureValue, as type: CompiledValueType, member: String?) throws -> String {
-        switch value {
-        case .process:
+    private typealias ProcedureFrame = SwiftTLACheckedModel.Model.Process.Plan.Frame
+
+    /// A frame saves its caller's arguments. The newest enclosing call with
+    /// that parameter owns its value, or the slot still has its initial value.
+    private func procedureSlot(
+        _ index: Int, in frames: ArraySlice<ProcedureFrame>, type: CompiledValueType, member: String?
+    ) throws -> String {
+        guard let caller = frames.first(where: { $0.arguments.indices.contains(index) }) else {
+            guard let initial = AlgorithmProcedureParameterModel.initialValue(for: type) else {
+                throw unsupported("a procedure slot without a default value")
+            }
+            return try literal(.init(formal: initial), as: type)
+        }
+        switch caller.arguments[index].kind {
+        case .parameter:
             guard let member else { throw unsupported("a procedure argument that names a process outside a process family") }
             return member
         case .int(let number): return try literal(.integer(number), as: type)
         case .bool(let flag): return try literal(.boolean(flag), as: type)
         case .string(let text): return try literal(.string(text), as: type)
+        default: throw unsupported("a procedure parameter that varies between calls")
         }
     }
 
-    /// What the procedure stack and each parameter slot hold after a turn that leads the process to `destination`, as the
-    /// formal step leaves them. Each procedure and each step is awaited at one place, so the location alone fixes the
-    /// frames and the slots: a location inside a procedure has the values the parser followed the calls to, and every
-    /// other location, the process function's own steps and its end, has an empty stack and each slot's initial value.
-    /// `key` is the process's entry in a family, nil for one process.
+    /// The gate has already followed each call and its return. Materialize
+    /// the checked frames at the destination of the author's turn.
     private func procedureVariables(
-        _ calls: GeneratedSurface.ProcedureCalls, process: GeneratedSurface.AuthoredStruct.Process,
+        _ slots: [String: Int], process: SwiftTLACheckedModel.Model.Process,
         destination: String, member: String?, key: String?
     ) throws -> [VariableID: String] {
+        guard let plan = process.plan else { throw unsupported("a procedure without a checked plan") }
         let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
-        let reached = try process.turns.compactMap { turn -> (location: ControlLocationID, context: GeneratedSurface.ProcedureContext)? in
-            guard let context = calls.contexts[turn.action] else { return nil }
-            return (try location(ofAction: turn.action), context)
+        let reached = try plan.turns.indices.compactMap { index -> (location: ControlLocationID, frames: [ProcedureFrame])? in
+            guard plan.turns[index].frame != nil else { return nil }
+            guard let frames = plan.frames(at: index) else { throw unsupported("cyclic return sites") }
+            return (try location(ofAction: checkedAction(at: index, in: process)), frames)
         }
         let counterType = program.layout.variables.first { $0.declaration.origin == .programCounter }
             .flatMap { program.variableTypes[$0.id] }
         var values: [VariableID: String] = [:]
         for variable in program.layout.variables {
             let isStack = variable.declaration.origin == .procedureStack
-            let slot = variable.declaration.origin == .compiler ? calls.initialSlots[variable.declaration.name] : nil
+            let slot = variable.declaration.origin == .compiler ? slots[variable.declaration.name] : nil
             guard isStack || slot != nil, let stored = program.variableTypes[variable.id] else { continue }
             var type = stored
             // The counter can store its members in another form than a slot does, for example an enum by its raw value.
@@ -1587,18 +1599,19 @@ extension SwiftEmitter {
                 type = element
                 if case .dictionary(let counterKeys, _)? = counterType, keys != counterKeys { entry = member }
             }
-            func value(_ context: GeneratedSurface.ProcedureContext?) throws -> String {
-                if isStack { return try procedureStack(context?.frames ?? [], type: type, done: done?.id, member: member) }
-                let name = variable.declaration.name
-                guard let held = context.map({ $0.slots[name] }) ?? slot else { throw unsupported("procedure slot '\(name)'") }
-                return try storedProcedureValue(held, as: type, member: member)
+            func value(_ frames: [ProcedureFrame]) throws -> String {
+                if isStack {
+                    return try procedureStack(frames, slots: slots, process: process, type: type, done: done?.id, member: member)
+                }
+                guard let slot else { throw unsupported("procedure slot '\(variable.declaration.name)'") }
+                return try procedureSlot(slot, in: frames[...], type: type, member: member)
             }
-            let cases = try reached.map { "case .location\($0.location.ordinal): return \(try value($0.context))" }
+            let cases = try reached.map { "case .location\($0.location.ordinal): return \(try value($0.frames))" }
             let chosen = """
                 (try { () throws -> \(try swiftType(type)) in
                     switch \(destination) {
                     \(cases.joined(separator: "\n"))
-                    default: return \(try value(nil))
+                    default: return \(try value([]))
                     }
                 }())
                 """
@@ -1610,39 +1623,29 @@ extension SwiftEmitter {
 
     /// The procedure stack with `frames`, the newest first, as a sequence of frame records of type `type`.
     private func procedureStack(
-        _ frames: [GeneratedSurface.ProcedureFrame], type: CompiledValueType, done: ControlLocationID?, member: String?
+        _ frames: [ProcedureFrame], slots: [String: Int], process: SwiftTLACheckedModel.Model.Process,
+        type: CompiledValueType, done: ControlLocationID?, member: String?
     ) throws -> String {
         guard case .array(let record) = type, let fields = record.recordFields else { throw unsupported("procedure stack type") }
         if frames.isEmpty { return "\(try swiftType(type))()" }
-        let records = try frames.map { frame in
+        let records = try frames.enumerated().map { depth, frame in
             let arguments = try fields.enumerated().map { index, field -> String in
                 switch field.name {
                 case CompilerControlSymbol.procedure.rawValue:
                     return try fieldLiteralArgument(.string(frame.procedure), as: field.type, type: record, index: index)
                 case CompilerControlSymbol.programCounter.rawValue:
-                    let target = try frame.returnAction.map { try location(ofAction: $0) } ?? done
+                    let target = try frame.resume.map { try location(ofAction: checkedAction(at: $0, in: process)) } ?? done
                     guard let target else { throw unsupported("a procedure frame that returns to no location") }
                     return try fieldLiteralArgument(.controlLocation(target), as: field.type, type: record, index: index)
                 default:
-                    guard let held = frame.slots[field.name] else { throw unsupported("procedure frame field '\(field.name)'") }
-                    if case .process = held {
-                        return fieldArgument(try storedProcedureValue(held, as: field.type, member: member), type: record, index: index)
-                    }
-                    return try fieldLiteralArgument(try literalValue(held), as: field.type, type: record, index: index)
+                    guard let slot = slots[field.name] else { throw unsupported("procedure frame field '\(field.name)'") }
+                    let value = try procedureSlot(slot, in: frames.dropFirst(depth + 1), type: field.type, member: member)
+                    return fieldArgument(value, type: record, index: index)
                 }
             }
             return "\(try swiftType(record))(\(arguments.joined(separator: ", ")))"
         }
         return "[\(records.joined(separator: ", "))]"
-    }
-
-    private func literalValue(_ value: GeneratedSurface.ProcedureValue) throws -> CompiledValue {
-        switch value {
-        case .process: throw unsupported("a process identifier as a literal")
-        case .int(let number): return .integer(number)
-        case .bool(let flag): return .boolean(flag)
-        case .string(let text): return .string(text)
-        }
     }
 
     /// The key under which the position of the process that takes `action` is stored: what the turn's own entry guard reads.
@@ -1709,15 +1712,15 @@ extension SwiftEmitter {
                 destination = step.destination
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
                 // The procedure stack and the parameter slots follow the location the turn leads to.
-                if let calls = process.procedures {
-                    kept.merge(try procedureVariables(calls, process: process, destination: "_to", member: processMember, key: key)) { $1 }
+                if let slots = process.procedureSlots {
+                    kept.merge(try procedureVariables(slots, process: checked, destination: "_to", member: processMember, key: key)) { $1 }
                 }
             } else {
                 kept[counter.id] = slot
                 // A step that is no turn of the process leaves its calls as they are.
-                if let calls = process.procedures {
+                if let slots = process.procedureSlots {
                     for variable in program.layout.variables where variable.declaration.origin == .procedureStack
-                        || (variable.declaration.origin == .compiler && calls.initialSlots[variable.declaration.name] != nil) {
+                        || (variable.declaration.origin == .compiler && slots[variable.declaration.name] != nil) {
                         kept[variable.id] = "state." + self.variable(variable.id)
                     }
                 }

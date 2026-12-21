@@ -212,7 +212,6 @@ package struct StructModelSyntax {
     }
 
     /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
-    /// The parser adds where the calls stand at each of them.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
         guard let process else { return nil }
         let turns = processTurns.map { turn, action -> GeneratedSurface.ProcessTurn in
@@ -226,7 +225,7 @@ package struct StructModelSyntax {
         return .init(name: process.function.name.text, hasParameter: parameter != nil,
             label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
             memberDomain: process.parameter?.domain == nil ? nil : Self.processDomainFunctionName, turns: turns,
-            checked: checkedProcess)
+            storesFrames: storesProcedureFrames, checked: checkedProcess)
     }
 
     /// The method that returns the values of parameter `parameter` of the author's method `method`.

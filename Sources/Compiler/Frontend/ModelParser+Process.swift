@@ -23,7 +23,7 @@ extension ParserSession {
             (procedure: procedure, steps: turns.compactMap { $0.owner == procedure.source.name ? $0.step : nil })
         }
         if !procedures.isEmpty {
-            processProcedureCalls = try procedureCalls(plan, turns: turns, procedures: procedures, at: process.function.name)
+            try validateProcedureFrames(plan, procedures: procedures, at: process.function.name)
         }
         let declarations = blocks.map { procedure, steps -> AlgorithmComponentModel in
             .procedure(.init(name: procedure.source.name, parameters: procedure.slots, components: steps.map(AlgorithmComponentModel.step)))
@@ -61,72 +61,37 @@ extension ParserSession {
         }
     }
 
-    /// Rebuild the observable PlusCal stack from the gate's checked return sites.
-    /// The frame saves the caller's slots before the callee receives its arguments.
-    private func procedureCalls(
-        _ plan: SwiftTLACheckedModel.Model.Process.Plan,
-        turns: [(owner: String?, step: AlgorithmStepModel)], procedures: [AuthoredProcessProcedure], at location: TokenSyntax
-    ) throws -> GeneratedSurface.ProcedureCalls {
-        typealias Value = GeneratedSurface.ProcedureValue
+    /// The native snapshot can expose only frames whose arguments are fixed
+    /// by the current turn and the member taking it.
+    private func validateProcedureFrames(
+        _ plan: SwiftTLACheckedModel.Model.Process.Plan, procedures: [AuthoredProcessProcedure], at location: TokenSyntax
+    ) throws {
         func unsupported(_ actual: String, _ action: String) -> SourceParseDiagnostic {
-            SourceParseDiagnostic(message: "The machine cannot follow this process's procedure calls: \(actual).",
+            .init(message: "The machine cannot follow this process's procedure calls: \(actual).",
                 source: location, expected: "procedure calls whose frames and parameter slots the machine can follow",
                 actual: actual, nextSafeAction: action)
         }
-        func action(_ index: Int) -> String {
-            let (owner, step) = turns[index]
-            return owner.map { "procedure.\($0).\(step.label.name)" } ?? step.label.name
+        var slots: Set<String> = []
+        for slot in procedures.flatMap(\.slots) where !slots.insert(slot.root).inserted {
+            throw unsupported("two procedures name the parameter slot '\(slot.root)'",
+                "Give each procedure's parameters names no other procedure uses.")
         }
-        var initial: [String: Value] = [:]
-        for slot in procedures.flatMap(\.slots) {
-            guard initial[slot.root] == nil else {
-                throw unsupported("two procedures name the parameter slot '\(slot.root)'",
-                    "Give each procedure's parameters names no other procedure uses.")
-            }
-            switch slot.initial {
-            case .value(.int(let value)): initial[slot.root] = .int(value)
-            case .value(.bool(let value)): initial[slot.root] = .bool(value)
-            case .value(.string(let value)): initial[slot.root] = .string(value)
-            default:
-                throw unsupported("the parameter slot '\(slot.root)' starts at a value that is not a literal",
-                    "Start each procedure parameter at an Int, Bool or String literal.")
-            }
-        }
-        var contexts: [String: GeneratedSurface.ProcedureContext] = [:]
-        let called = Set(plan.turns.compactMap { $0.frame?.procedure })
-        guard called == Set(procedures.map({ $0.source.function.name.text })) else {
+        let frames = plan.turns.compactMap(\.frame)
+        guard Set(frames.map(\.procedure)) == Set(procedures.map({ $0.source.function.name.text })) else {
             throw unsupported("a procedure is never called from the process function",
                 "Call every procedure from the process function or another procedure it calls, or delete it.")
         }
-        for index in plan.turns.indices where plan.turns[index].frame != nil {
-            guard let stack = plan.frames(at: index) else {
-                throw unsupported("cyclic return sites", "Call each procedure from one place.")
-            }
-            var frames: [GeneratedSurface.ProcedureFrame] = []
-            var slots = initial
-            for call in stack.reversed() {
-                guard let callee = procedures.first(where: { $0.source.function.name.text == call.procedure }),
-                      callee.slots.count == call.arguments.count else {
-                    throw unsupported("the call of procedure '\(call.procedure)' does not pass one argument for each parameter",
-                        "Pass one argument for each parameter of '\(call.procedure)'.")
-                }
-                frames.append(.init(procedure: callee.source.name, returnAction: call.resume.map(action), slots: slots))
-                for (slot, argument) in zip(callee.slots, call.arguments) {
-                    switch argument.kind {
-                    case .parameter: slots[slot.root] = .process
-                    case .int(let value): slots[slot.root] = .int(value)
-                    case .bool(let value): slots[slot.root] = .bool(value)
-                    case .string(let value): slots[slot.root] = .string(value)
-                    default:
-                        throw unsupported("the call of procedure '\(call.procedure)' passes an argument that is neither a "
-                            + "literal, the process identifier nor a parameter",
-                            "Pass each procedure a literal, the process identifier or a parameter.")
-                    }
+        for frame in frames {
+            for argument in frame.arguments {
+                switch argument.kind {
+                case .parameter, .int, .bool, .string: continue
+                default:
+                    throw unsupported("the call of procedure '\(frame.procedure)' passes an argument that is neither a "
+                        + "literal, the process identifier nor a parameter",
+                        "Pass each procedure a literal, the process identifier or a parameter.")
                 }
             }
-            contexts[action(index)] = .init(frames: frames.reversed(), slots: slots)
         }
-        return .init(initialSlots: initial, contexts: contexts)
     }
 
     /// Whether `node` names `.finished`, the position after the process function returns. A process with one step that

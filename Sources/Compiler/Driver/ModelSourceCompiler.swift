@@ -264,7 +264,6 @@ package enum ModelSourceCompiler {
             surface.actionLocations[action.swiftName] = locate?(function, function)
         }
         surface.authoredStruct = authored.generatedMachineFacts
-        surface.authoredStruct?.process?.procedures = facts.processProcedureCalls
         for name in inPlaceSteps { surface.authoredStruct?.actions[name]?.refusesBeforeWriting = true }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {

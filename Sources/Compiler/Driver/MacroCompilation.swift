@@ -109,9 +109,15 @@ package struct GeneratedSurface: Sendable {
             /// The turns in the order the macro numbers their twins: the process function's own turns, then the turns
             /// inside each procedure.
             package var turns: [ProcessTurn]
-            /// Where the calls stand at each turn inside a procedure. Nil for a process without procedures.
-            package var procedures: ProcedureCalls?
+            var storesFrames: Bool
             var checked: SwiftTLACheckedModel.Model.Process?
+
+            /// The names used by the PlusCal snapshot for a procedure's numbered arguments.
+            var procedureSlots: [String: Int]? {
+                guard storesFrames, let plan = checked?.plan else { return nil }
+                let count = plan.turns.compactMap { $0.frame?.arguments.count }.max() ?? 0
+                return Dictionary(uniqueKeysWithValues: (0..<count).map { (AlgorithmProcedureParameterModel.rootName(at: $0), $0) })
+            }
         }
     }
 
@@ -125,40 +131,6 @@ package struct GeneratedSurface: Sendable {
         /// The argument label of each parameter of the author's method, `nil` for `_`.
         package var labels: [String?]
         var payload: String?
-    }
-
-    /// The calls of a process with procedures. Each procedure is awaited at one place and each step too, so the turn a
-    /// process stands at says which calls it is inside, and what each frame and parameter slot holds.
-    package struct ProcedureCalls: Sendable {
-        /// Each parameter slot, by the name of its state variable, with the value it holds outside every call.
-        package var initialSlots: [String: ProcedureValue]
-        /// For each turn inside a procedure, by the formal name of its action.
-        package var contexts: [String: ProcedureContext]
-    }
-
-    /// Where a process stands in its calls while it waits at one turn inside a procedure.
-    package struct ProcedureContext: Sendable {
-        /// The frames of the calls, the newest first.
-        package var frames: [ProcedureFrame]
-        /// What each parameter slot holds.
-        package var slots: [String: ProcedureValue]
-    }
-
-    /// The frame a call pushes: the procedure, where it returns to, and the slots before the call.
-    package struct ProcedureFrame: Sendable {
-        /// The formal name of the called procedure.
-        package var procedure: String
-        /// The formal name of the action of the step the call returns to, or nil when it returns to the end.
-        package var returnAction: String?
-        package var slots: [String: ProcedureValue]
-    }
-
-    /// A value a procedure call passes: the process identifier, or a literal.
-    package enum ProcedureValue: Sendable, Equatable {
-        case process
-        case int(Int)
-        case bool(Bool)
-        case string(String)
     }
 
     package init(typeName: String) {
@@ -250,7 +222,7 @@ package final class MacroCompilation: Sendable {
                 || (declaration.origin == .compiler && authored.process?.checked?.plan?.locals.contains {
                     $0.storageName == declaration.name
                 } == true)
-                || isProcedureVariable(variable, program: program, calls: authored.process?.procedures) { continue }
+                || isProcedureVariable(variable, program: program, slots: authored.process?.procedureSlots) { continue }
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                 path: "variables.\(declaration.name)", expected: "state the author's struct stores or the machine follows",
                 actual: "state variable '\(declaration.name)' is no stored property of \(surface.typeName), and the machine "
@@ -263,9 +235,9 @@ package final class MacroCompilation: Sendable {
     /// Whether `variable` is the procedure stack or a parameter slot that the authored step sets from the turn it reaches.
     /// The step builds the frames as records, so the stack must hold a sequence of records, one for each process or alone.
     private static func isProcedureVariable(
-        _ variable: CompiledVariableLayout, program: IRProgram, calls: GeneratedSurface.ProcedureCalls?
+        _ variable: CompiledVariableLayout, program: IRProgram, slots: [String: Int]?
     ) -> Bool {
-        guard let calls else { return false }
+        guard let slots else { return false }
         switch variable.declaration.origin {
         case .procedureStack:
             var type = program.variableTypes[variable.id]
@@ -273,9 +245,9 @@ package final class MacroCompilation: Sendable {
             guard case .array(let frame)? = type, let fields = frame.recordFields else { return false }
             let names = fields.map(\.name)
             return Set(names) == Set([CompilerControlSymbol.procedure.rawValue, CompilerControlSymbol.programCounter.rawValue])
-                .union(calls.initialSlots.keys) && names.count == Set(names).count
+                .union(slots.keys) && names.count == Set(names).count
         case .compiler:
-            return calls.initialSlots[variable.declaration.name] != nil
+            return slots[variable.declaration.name] != nil
         default:
             return false
         }
