@@ -240,6 +240,39 @@ extension RefinementGateTests {
 }
 
 extension RefinementGateTests {
+    @Test func aDirectRefinementKeepsSpecAndTheEnclosingBehaviorMovesAside() throws {
+        let source = """
+            @TLAModel struct Narrow {
+                private(set) var value = 0
+                @Action mutating func tick() { value += 1 }
+            }
+            @TLAModel struct Detailed {
+                private(set) var count = 0
+                @TLAName("SwiftTLABehavior") @Action mutating func tick() { count += 1 }
+                @TLAName("Spec") @Refinement var narrow: Narrow { Narrow(value: count) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Direct.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let exported = try #require(result.models.last).exported()
+        let spec = try #require(TLAName("Spec"))
+        #expect(exported.configuration.hasPrefix("SPECIFICATION SwiftTLABehavior_\n"))
+        #expect(exported.tla.contains("Spec == Spec_target!Spec"))
+        #expect(exported.configuration.contains("PROPERTY Spec\n"))
+        let selected = try exported.checks.selecting([spec], checkDeadlock: false)
+        #expect(selected.contains("PROPERTY Spec\n"))
+
+        let renamed = source.replacingOccurrences(of: "@TLAName(\"Spec\")", with: "@TLAName(\"Refinement\")")
+        let mutant = Gate.check(source: renamed, file: "Direct.swift")
+        try #require(mutant.diagnostics.isEmpty, "\(mutant.diagnostics)")
+        let other = try #require(mutant.models.last).exported()
+        #expect(other.configuration.hasPrefix("SPECIFICATION Spec\n"))
+        #expect(other.configuration.contains("PROPERTY Refinement\n"))
+        #expect(throws: ExportedConfiguration.SelectionError.self) {
+            try other.checks.selecting([spec], checkDeadlock: false)
+        }
+    }
+
     @Test func auxiliaryStateProjectsToBothLockMachines() throws {
         let directory = Self.folder.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Examples/Sources/UpstreamPorts/locks_auxiliary_vars")
@@ -257,6 +290,7 @@ extension RefinementGateTests {
         #expect(history.tla.contains("h_turn \\in {1, 2}"))
         #expect(history.tla.contains("DOMAIN translatedPC"))
         #expect(history.configuration.contains("INVARIANT PSpec_defined"))
+        #expect(history.configuration.hasPrefix("SPECIFICATION SwiftTLABehavior\n"))
         #expect(history.configuration.contains("PROPERTY Spec\nPROPERTY PSpec"))
     }
 }
