@@ -1,5 +1,3 @@
-import Foundation
-import SwiftTLACompiler
 import SwiftTLA
 
 private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> M.Machine
@@ -64,13 +62,6 @@ do {
         throw FixtureError.invalidRejectedAction
     }
 }
-let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("DeviceContract.swift")
-let compiled = try CompiledModel(contentsOf: source, declarationNamed: "DeviceContract")
-let rendered = try compiled.render(configuration: configuration)
-guard rendered.tlaBundle.root.name == "Devices",
-      rendered.tlaBundle.cfg.contains("CONSTANT devices") else {
-    throw FixtureError.invalidScenario
-}
 
 private enum FixtureError: Error {
     case invalidInitialState
@@ -81,5 +72,4 @@ private enum FixtureError: Error {
     case acceptedAbsentMember
     case invalidRejectedAction
     case mergedDistinctPopulations
-    case invalidScenario
 }

@@ -64,7 +64,6 @@ func withSerializedExternalPackageBuild<Value>(_ body: () throws -> Value) rethr
 
 /// The products of the external consumer package that need the strict settings its manifest gives them.
 private let strictExternalConsumers: Set<String> = ["GeneratedTypedSurface", "InvalidEffectSessionTransfer"]
-private let compilerExternalConsumers: Set<String> = ["ConfiguredPopulationConsumer"]
 
 /// Compiles one product of the external consumer package against this test run's own build of SwiftTLA.
 /// The clean build of that package from outside, through SwiftPM, runs once in CI's portable job.
@@ -76,7 +75,7 @@ private func compileExternalConsumer(_ product: String, run: Bool, arguments: [S
         // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
         inputs: inputs, moduleName: product, parseAsLibrary: false,
         strict: strictExternalConsumers.contains(product),
-        usingCompiler: compilerExternalConsumers.contains(product), packageInternal: false, run: run, arguments: arguments)
+        packageInternal: false, run: run, arguments: arguments)
 }
 
 func buildExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
@@ -91,9 +90,8 @@ func runExternalConsumer(_ product: String, arguments: [String] = []) throws -> 
 private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
-func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false, usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
-    try runExternalGeneratedConsumer(files: [("GeneratedConsumer.swift", source)], packageInternal: packageInternal,
-        usingCompiler: usingCompiler)
+func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false) throws -> (status: Int32, output: String) {
+    try runExternalGeneratedConsumer(files: [("GeneratedConsumer.swift", source)], packageInternal: packageInternal)
 }
 
 struct ExternalConsumerBuildMeasurement {
@@ -128,7 +126,7 @@ func benchmarkSeed() -> Int {
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
-                                  usingCompiler: Bool = false, run: Bool = true,
+                                  run: Bool = true,
                                   linkedLibrary: (module: String, plugin: String)? = nil,
                                   benchmark: ExternalConsumerBenchmark? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
@@ -147,13 +145,13 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
-        usingCompiler: usingCompiler, packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
+        packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
         benchmark: benchmark, recordBuild: recordBuild)
 }
 
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
-    usingCompiler: Bool, packageInternal: Bool, run: Bool,
+    packageInternal: Bool, run: Bool,
     arguments: [String] = [], linkedLibrary: (module: String, plugin: String)? = nil,
     benchmark: ExternalConsumerBenchmark? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
@@ -175,12 +173,6 @@ private func compileAgainstTestProducts(
         #if os(Linux)
         if linksSwiftTLA { names.append("CryptoBoringWrapper") }
         #endif
-        if usingCompiler {
-            names += ["SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLAGateCore", "SwiftTLACheckedModel",
-                      "SwiftTLAIntegerEncoding", "SwiftOperators", "SwiftBasicFormat", "SwiftDiagnostics",
-                      "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
-                      "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
-        }
         var plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
             ? ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"] : []
         if let linkedLibrary {
@@ -228,9 +220,8 @@ private func compileAgainstTestProducts(
         var linkInputs = swiftLinkInputs
         var linkerFlags: [String] = []
         #endif
-        // The syntax libraries' C shims ship as checkout headers plus one object each.
+        // TLAPlusSyntax ships its C shim as checkout headers plus one object.
         let shims = (linksSwiftTLA ? [("TLAPlusSyntax", "_TLAPlusSyntaxCShims")] : [])
-            + (usingCompiler ? [("swift-syntax", "_SwiftSyntaxCShims")] : [])
         for (package, target) in shims {
             var directory = products
             let headers = "checkouts/\(package)/Sources/\(target)/include"

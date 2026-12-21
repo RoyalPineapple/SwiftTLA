@@ -95,7 +95,7 @@ let package = Package(
     ),
     .executableTarget(
       name: "ConfiguredPopulationConsumer",
-      dependencies: generatedMachineDependencies + [.product(name: "SwiftTLACompiler", package: "SwiftTLA")],
+      dependencies: generatedMachineDependencies,
       plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
     .executableTarget(

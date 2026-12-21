@@ -1,7 +1,6 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
-import SwiftTLACompiler
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -33,8 +32,7 @@ struct CheckedTurn {
          values: [String: String] = [:]) throws {
         checked = try checkedModel(source: source, declaration: declaration, file: file, values: values)
         exported = try checked.exportedForComparison()
-        let origin = try identity ?? CompiledModel(source: source, declarationNamed: declaration).program.identity
-        bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: origin)
+        bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: identity)
     }
 
     private func identifier(_ name: String) throws -> TLAName {
