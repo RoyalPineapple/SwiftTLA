@@ -71,9 +71,21 @@ struct SetConfigurationTests {
         #expect(parameter.reference == spec.parameters[0].reference)
         #expect(program.bindingTypes[parameter.binder] == .set(.int))
         #expect(program.behavior.parameterDomains[parameter.binder]?.resultType == .set(.set(.int)))
-        let predicate = try #require(program.behavior.invariants.first { $0.name == "Members" })
-        #expect(predicate.predicate.expression.children[1].operation == .boundValue(parameter.binder))
-        #expect(predicate.predicate.expression.children[1].resultType == .set(.int))
+        let declaration = try fixtureDeclaration(of: "SetConfiguredMachine", in: "SetConfigurationFixtures.swift")
+        let checked = try checkedModel(source: declaration.description, declaration: "SetConfiguredMachine")
+        let predicate = try #require(checked.claims.first { $0.name.tla == "Members" })
+        #expect(predicate.role == .invariant)
+        #expect(predicate.condition.type == .bool)
+        guard case .apply(.setIsSubset, let operands) = predicate.condition.kind, operands.count == 2,
+              case .field(let selected) = operands[0].kind, case .setting(let nodes) = operands[1].kind else {
+            Issue.record("Expected Members to compare the selected set with the configured nodes")
+            return
+        }
+        #expect(checked.fields[selected.index].name.swift == "selected")
+        #expect(checked.settings[nodes.index].name.swift == parameter.reference.name)
+        #expect(operands.map(\.type) == [.set(.int), .set(.int)])
+        #expect(checked.settings[nodes.index].type == .set(.int))
+        #expect(checked.settings[nodes.index].domain?.type == .set(.set(.int)))
     }
 
     @Test("qualified Swift set constructors retain their declared type")
