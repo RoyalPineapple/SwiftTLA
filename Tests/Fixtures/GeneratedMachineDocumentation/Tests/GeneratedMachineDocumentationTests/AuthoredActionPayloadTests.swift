@@ -1,6 +1,5 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import Testing
 
 struct AuthoredActionPayloadTests {
@@ -29,10 +28,5 @@ struct AuthoredActionPayloadTests {
             }
         }
         Attachment.record(Array(edges.sorted().joined(separator: "\n").utf8), named: "Submission-edges.tsv")
-        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("AuthoredActionPayloadFixture.swift")
-        let module = try CompiledModel(contentsOf: path, declarationNamed: "SubmissionModel").render().tlaBundle.root
-        Attachment.record(Array(module.tla.utf8), named: module.name + ".tla")
-        Attachment.record(Array(try #require(module.cfg).utf8), named: module.name + ".cfg")
     }
 }
