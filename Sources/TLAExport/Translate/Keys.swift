@@ -1,6 +1,16 @@
 import SwiftTLACheckedModel
 import SwiftTLAFormalStrings
 
+extension Expr.KeyValue {
+    var isConfigurationValue: Bool {
+        switch self {
+        case .int(let number): TLCConfigurationLiteral.accepts(number)
+        case .string(let text): TLCConfigurationLiteral.accepts(text)
+        case .modelValue: true
+        }
+    }
+}
+
 extension Translator {
     /// An atom in a TLC configuration uses its own spelling. A tuple or function
     /// in the module refers to the constant bound to that atom instead.
@@ -25,7 +35,7 @@ extension Translator {
         var constants: [ExportedConfiguration.Constant] = []
         for (name, parameter) in zip(names.keys, model.keyParameters) {
             let values = domains[parameter, default: []]
-            let replace = values.contains { if case .int(let number) = $0 { number < 0 } else { false } }
+            let replace = values.contains { !$0.isConfigurationValue }
             var members: [TLA] = []
             for value in values { members.append(try key(value, configuration: !replace)) }
             let domain = TLA.set(members.sorted { $0.text < $1.text })
