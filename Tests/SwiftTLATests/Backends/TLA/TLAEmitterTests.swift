@@ -49,11 +49,12 @@ struct TLAEmitterTests {
         #expect(value.syntax.operands[1].is(ExceptExprSyntax.self))
         #expect(value.syntax.operands[2].is(TupleExprSyntax.self))
         let instance = TLADeclaration.instance(TLAName("Copy")!, of: TLAName("Target")!, with: [(TLAName("Items")!, value)])
-        let parsed = TLAPlusParser.Parser.parse(source: "---- MODULE M ----\n\(instance.text)\n====\n")
+        let module = TLAModule(name: TLAName("M")!, extending: [], [instance])
+        let parsed = TLAPlusParser.Parser.parse(source: module.text)
         try #require(!parsed.hasError)
         let copy = try #require(parsed.module.units.first?.as(ModuleDefinitionDeclSyntax.self))
         #expect(copy.instantiation.withClause?.substitutions.first?.replacement.is(ParenExprSyntax.self) == true)
-        #expect(instance.text == "Copy == INSTANCE Target WITH Items <- (IF IF 1 < 1 + 2 THEN TRUE ELSE FALSE "
+        #expect(copy.trimmedDescription == "Copy == INSTANCE Target WITH Items <- (IF IF 1 < 1 + 2 THEN TRUE ELSE FALSE "
             + "THEN [<<1, 2>> EXCEPT ![1] = 1 + 2] ELSE <<1, 2>>)")
     }
 
@@ -268,7 +269,7 @@ struct TLAEmitterTests {
     func structuredOperationSyntax() throws {
         func name(_ text: String) -> TLA { .name(TLAName(text)!) }
         let a = name("a"), b = name("b")
-        let operators: [(TLAInfixOperator, String)] = [
+        let operators: [(SwiftTLAExport.TLAInfixOperator, String)] = [
             (.plus, "a + b"), (.minus, "a - b"), (.times, "a * b"), (.modulus, "a % b"),
             (.equal, "a = b"), (.notEqual, "a /= b"), (.less, "a < b"), (.lessOrEqual, "a <= b"),
             (.greater, "a > b"), (.greaterOrEqual, "a >= b"), (.isIn, "a \\in b"),
