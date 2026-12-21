@@ -268,7 +268,7 @@ struct NativeCodeGenerationTests {
             }
             """, declaration: "RecordIdentity")
         let equal = try turn.definition("Equal")
-        let domain = try turn.definition("Domain")
+        let formalDomain = try turn.definition("Domain")
         let strict = try turn.definition("StrictRead")
         #expect(strict.components(separatedBy: "SwiftDiv(1, 0)").count == 2)
         #expect(try turn.definition("StrictRead_defined") == "0 /= 0")
@@ -285,12 +285,12 @@ struct NativeCodeGenerationTests {
             #expect(!turn.bundle.tla.contains(".\(field)"))
         }
         if field == "z" {
-            #expect(domain.contains("Cardinality([z: 0..1, a: 0..1]) = 4"))
+            #expect(formalDomain.contains("Cardinality([z: 0..1, a: 0..1]) = 4"))
         } else {
-            #expect(!domain.contains("\(field): "))
-            #expect(domain.contains("Cardinality(UNION "))
-            #expect(domain.contains(#"second \in 0..1"#))
-            #expect(domain.contains(#"first \in 0..1"#))
+            #expect(!formalDomain.contains("\(field): "))
+            #expect(formalDomain.contains("Cardinality(UNION "))
+            #expect(formalDomain.contains(#"second \in 0..1"#))
+            #expect(formalDomain.contains(#"first \in 0..1"#))
             #expect(try turn.definition("TypeOK").contains("DOMAIN raw = {\"\(field)\", \"a\"}"))
         }
     }

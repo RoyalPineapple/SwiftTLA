@@ -1424,9 +1424,9 @@
   {
     "id": "every-instance-hash-is-a-custom-witness",
     "construct": "classification of Swift Hashable witnesses",
-    "file": "Sources/Compiler/Driver/ModelSourceCompiler.swift",
-    "find": "switch function.name.text {\n            case \"hash\":",
-    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n            switch function.name.text {\n            case \"hash\":",
+    "file": "Sources/GateCore/ClosedWorld.swift",
+    "find": "switch function.name.text {\n        case \"hash\":",
+    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n        switch function.name.text {\n        case \"hash\":",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
     "why": "Treating an unrelated instance method as the Hashable witness rejects an ordinary dictionary that has distinct formal keys. The macro fixture has both hash(seed:) and overloads of hash(into:) with different parameter shapes."
