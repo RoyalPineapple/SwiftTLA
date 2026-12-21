@@ -65,7 +65,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.first == 2 && machine.state.second == 2)
         try machine.send(.arm)
         #expect(machine.state.armed)
-        let turn = try CheckedTurn(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let turn = try CheckedTurn(machine: ConditionalArithmeticModel.Machine.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")))
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
         #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
