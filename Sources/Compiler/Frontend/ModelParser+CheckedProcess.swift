@@ -25,7 +25,11 @@ extension ParserSession {
             var initial: StateExpr
             var type: CompiledValueType
             let linkedProducer = plan.turns.first { $0.call?.result == local.field }
-            let alias = linkedProducer.flatMap { model.process?.linkedReturns[$0.name] }
+            let alias = linkedProducer.flatMap { producer in
+                model.process?.linkedCalls[producer.name].map {
+                    (producer.conditional ? $0.presentTypeSyntax : $0.returnTypeSyntax).trimmedDescription
+                }
+            }
             if let lower = local.start {
                 initial = .value(.int(lower))
                 type = .int
@@ -41,11 +45,21 @@ extension ParserSession {
                 type = .array(.parameter(alias))
             } else {
                 // A nominal payload still needs its Swift declaration for the old layout.
-                guard let producer = plan.turns.firstIndex(where: { $0.result == local.field }),
-                      let payload = try turn(producer).payloadType else {
+                guard let producer = plan.turns.firstIndex(where: {
+                    $0.result == local.field || $0.captures.contains { $0.field == local.field }
+                }), let payload = try turn(producer).payloadType else {
                     throw SourceParseDiagnostic(message: "Missing the step that returns '\(local.name)'.", source: model.model)
                 }
-                let wrapped = payload.as(OptionalTypeSyntax.self)?.wrappedType ?? payload
+                var leaf = payload
+                for index in plan.turns[producer].captures.first(where: { $0.field == local.field })?.path ?? [] {
+                    let arguments = leaf.as(IdentifierTypeSyntax.self)?.genericArgumentClause?.arguments
+                        ?? leaf.as(MemberTypeSyntax.self)?.genericArgumentClause?.arguments
+                    guard let arguments, (0..<arguments.count).contains(index), case .type(let component) = Array(arguments)[index].argument else {
+                        throw SourceParseDiagnostic(message: "Missing the checked capture type of '\(local.name)'.", source: model.model)
+                    }
+                    leaf = component
+                }
+                let wrapped = local.storedAsArray ? leaf : (leaf.as(OptionalTypeSyntax.self)?.wrappedType ?? leaf)
                 initial = .tupleLiteral([])
                 type = .array(try sourceTypeResolver.resolve(wrapped))
             }
@@ -104,7 +118,16 @@ extension ParserSession {
                 scope = scope.extending(binding: input.name, to: value, shape: type)
             }
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
-            if call.call != nil {
+            if !call.captures.isEmpty {
+                let stores = try call.captures.map { capture in (try bindings.target(capture.field), capture.path) }
+                save = { result in
+                    guard let result else { return completed }
+                    return stores.map { target, path in
+                        let value = path.reduce(result) { .tupleAccess($0, $1 + 1) }
+                        return .set(target: target, value: .tupleLiteral([value]))
+                    } + completed
+                }
+            } else if call.call != nil {
                 save = nil
             } else if let field = call.result, plan.forwarded[field] != nil {
                 save = { value in value == nil ? other : completed }
@@ -209,6 +232,7 @@ private struct CheckedCall {
                 if case .field = operands[0].kind, process.family != nil { return parts[0] }
                 return .functionApply(parts[0], parts[1])
             case .optionalUnwrap: return .tupleHead(parts[0])
+            case .arraySubscript: return .tupleDynamicAccess(parts[0], .add(parts[1], .value(.int(1))))
             case .intLess: return .lessThan(parts[0], parts[1])
             case .intAdd: return .add(parts[0], parts[1])
             case .intSubtract: return .subtract(parts[0], parts[1])

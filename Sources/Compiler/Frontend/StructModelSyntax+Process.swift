@@ -42,9 +42,8 @@ extension StructModelSyntax {
                 guard var method = implicitSteps[turn.method.swift] else { return nil }
                 guard let linked = linkedCalls[turn.method.swift], let call = turn.call, var body = method.body else { return method }
                 let invocation = linked.invocation
-                let member = ExprSyntax(MemberAccessExprSyntax(declName: invocation.reference.trimmed))
-                let action = invocation.call.arguments.isEmpty ? member
-                    : ExprSyntax(invocation.call.with(\.calledExpression, member))
+                let factory: ExprSyntax = "\(linked.serviceType.trimmed).Machine._LinkedRequest_\(raw: invocation.name)"
+                let action = ExprSyntax(invocation.call.with(\.calledExpression, factory))
                 let processName = process.name.tla ?? process.name.unescapedSwift
                 let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
                 let request: ExprSyntax = """
@@ -52,7 +51,14 @@ extension StructModelSyntax {
                         service: \(literal: call.role), process: \(literal: processName), site: \(literal: index), family: \(family))
                     """
                 let record: ExprSyntax = "_ = SwiftTLA._recordAuthoredEffect(\(request), requester: 0, arriving: nil)"
-                body.statements.append(CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline))
+                var statements = Array(body.statements)
+                let requestItem = CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline)
+                if !turn.captures.isEmpty, statements.last?.item.is(ReturnStmtSyntax.self) == true {
+                    statements.insert(requestItem, at: statements.count - 1)
+                } else {
+                    statements.append(requestItem)
+                }
+                body.statements = CodeBlockItemListSyntax(statements)
                 method.body = body
                 return method
             }

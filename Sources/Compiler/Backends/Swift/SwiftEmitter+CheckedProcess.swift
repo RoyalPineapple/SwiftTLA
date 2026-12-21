@@ -79,6 +79,7 @@ extension SwiftEmitter {
                     }
                     return "(try SwiftTLA._nativeFunctionValue(at: \(key), in: \(parts[0])))"
                 case .optionalUnwrap: return "(try SwiftTLA._nativeSequenceHead(\(parts[0])))"
+                case .arraySubscript: return "(try SwiftTLA._nativeSequenceElement(\(parts[0]), at: \(parts[1])))"
                 case .intLess: return "(\(parts[0]) < \(parts[1]))"
                 case .intAdd: return "(\(parts[0]) + \(parts[1]))"
                 case .intSubtract: return "(\(parts[0]) - \(parts[1]))"
@@ -118,8 +119,15 @@ extension SwiftEmitter {
             invoke = "$0.`\(call.name)`(\(inputs.joined(separator: ", ")))"
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
+        let capturesLocals = !receiving && !call.captures.isEmpty
         let entry: String, method: String, result: String, progresses: Bool
         switch receiving || call.call != nil ? .unit : call.resultKind {
+        case _ where capturesLocals:
+            guard let payload = call.capturePayload else { throw unsupported("a process region without its captured value type") }
+            entry = "var _turn: (\(payload))?"
+            method = "_turn = .some(try SwiftTLA._authoredResult(\(invoke)))"
+            result = "SwiftTLA._handedValue(_turn)"
+            progresses = false
         case .unit:
             entry = ""
             method = receiving ? "" : "try SwiftTLA._authoredStep(\(invoke))"
@@ -144,9 +152,22 @@ extension SwiftEmitter {
             result = "SwiftTLA._handedValue(_turn)"
             progresses = false
         }
+        var capturedWrites = ""
+        if capturesLocals {
+            let assignments = try call.captures.map { capture in
+                let value = try capture.path.reduce(into: "_captured") { value, field in
+                    guard field == 0 || field == 1 else { throw unsupported("a captured process value outside its pair") }
+                    value += field == 0 ? ".first" : ".second"
+                }
+                return try write(capture.field, "[\(value)]")
+            }
+            capturedWrites = "let _captured = \(result)\n" + assignments.joined(separator: "\n") + "\n"
+        }
         var body = ""
         if let invocation = call.call, !receiving {
             body = try write(invocation.waiting, "true") + "\n_to = \(here)"
+        } else if capturesLocals {
+            body = try move(call.completed)
         } else if let absent = call.absent, let negative = call.otherwise {
             body = """
             if let _present = \(result) {
@@ -172,6 +193,7 @@ extension SwiftEmitter {
         if let invocation = call.call, receiving {
             body = try write(invocation.waiting, "false") + "\n" + body
         }
+        body = capturedWrites + body
         var destination = "let _to: _ControlLocation\n"
         for field in locals.map(\.field) + (plan.waiting.map { [$0] } ?? []) where written.contains(field) {
             let name = try slot(field, before: false)
