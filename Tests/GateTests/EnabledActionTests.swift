@@ -117,7 +117,7 @@ extension EnabledActionTests {
 extension EnabledActionTests {
     @Test func renamedViewsRetainDirectAndTransitiveEnabledness() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Frontend/EnabledStateViewTests.swift")
+            .appendingPathComponent("SwiftTLATests/Frontend/EnabledStateViewFixtures.swift")
         let checked = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let model = try #require(checked.models.first { $0.name.swift == "EnabledStateViewFixture" })
