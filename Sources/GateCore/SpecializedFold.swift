@@ -8,13 +8,23 @@ extension ExprReader {
         body: CodeBlockItemListSyntax, parameters: [(name: String, type: ModelType)], combine: String,
         closure: ClosureExprSyntax, id: HelperID, scope: inout Scope
     ) throws(Refusal) -> Expr {
-        guard let element = parameters[0].type.element, Self.forwardsFold(body, parameters.map(\.name), combine),
-            let names = Self.twoParameters(closure) else {
+        guard Self.forwardsFold(body, parameters.map(\.name), combine) else {
             throw refuse(closure, "Forward the two arguments of a right fold to the supplied closure, in order.")
         }
-        let result = parameters[1].type
+        return try foldBody(parameters[0].type, seed: parameters[1].type, closure: closure, id: id, left: false, scope: &scope)
+    }
+
+    /// The caller reverses a left fold's sequence. Each suffix then gives the accumulator
+    /// immediately before its head was visited, and the closure receives that value first.
+    func foldBody(
+        _ array: ModelType, seed result: ModelType, closure: ClosureExprSyntax, id: HelperID, left: Bool, scope: inout Scope
+    ) throws(Refusal) -> Expr {
+        guard let element = array.element, let names = Self.twoParameters(closure) else {
+            throw refuse(closure, "Give the fold two distinct closure parameters.")
+        }
+        let body = closure.statements
         let at = span(body)
-        let values = Expr.parameter(ParameterID(0), parameters[0].type, at: at)
+        let values = Expr.parameter(ParameterID(0), array, at: at)
         let seed = Expr.parameter(ParameterID(1), result, at: at)
         let count = try apply(.arrayCount, [values], body, at)
         let empty = try apply(.equal, [count, .int(0, at: at)], body, at)
@@ -23,8 +33,8 @@ extension ExprReader {
         let suffix = Expr.call(id, [tail, seed], result: result, at: at)
         let first = scope.locals.count
         let step = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
-            let item = inner.bind(names[0], element, at: span(closure))
-            let accumulated = inner.bind(names[1], result, at: span(closure))
+            let item = inner.bind(names[left ? 1 : 0], element, at: span(closure))
+            let accumulated = inner.bind(names[left ? 0 : 1], result, at: span(closure))
             let value = try HelperReader(expressions: self).value(of: closure.statements, &inner, giving: result, at: closure)
             guard !value.usesCaller(before: first) else {
                 throw refuse(closure, "Use only the fold arguments and model members in this closure.")
@@ -34,7 +44,7 @@ extension ExprReader {
         return try malformed(body) { () throws(Expr.Malformed) in try .conditional(empty, seed, step, at: at) }
     }
 
-    private static func twoParameters(_ closure: ClosureExprSyntax) -> [String]? {
+    static func twoParameters(_ closure: ClosureExprSyntax) -> [String]? {
         guard let signature = closure.signature else { return ["$0", "$1"] }
         guard signature.capture == nil, case .simpleInput(let parameters) = signature.parameterClause,
             parameters.count == 2 else { return nil }

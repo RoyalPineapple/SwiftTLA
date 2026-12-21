@@ -104,7 +104,7 @@ struct NestedInstanceExportTests {
         return try target.compile().productExport()
     }
 
-    @Test("Nested INSTANCE exports keep qualified properties, the ordered closure and action failure metadata")
+    @Test("Nested INSTANCE exports keep qualified properties, the ordered closure and the action failure invariant")
     func productionBundle() throws {
         let program = try program()
         let module = try program.renderModule()
@@ -125,9 +125,10 @@ struct NestedInstanceExportTests {
         #expect(middleSource.contains("\nInner == INSTANCE \(leaf) WITH left <- left, right <- right\n"))
         #expect(middleSource.contains("\nInnerClaim == Inner!Spec\n"))
         #expect(bundle.cfg.split(whereSeparator: \.isNewline).contains("PROPERTY OuterClaim"))
-        let stay = try #require(rendered.actions.first { $0.sourceName == "Stay" })
-        let failure = try #require(module.actionFailureOperators[stay.emittedBaseName])
-        #expect(bundle.tla.contains("\n\(failure) == "))
+        #expect(rendered.actions.map(\.sourceName) == ["Stay"])
+        let lines = bundle.tla.split(whereSeparator: \.isNewline)
+        #expect(lines.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0 == ") && $0.contains("secondary") })
+        #expect(lines.contains("__SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)"))
     }
 
     @Test("Pinned TLC rejects a legal swap of distinct refinement operands", .enabled(if: pinnedTLCIsInstalled))

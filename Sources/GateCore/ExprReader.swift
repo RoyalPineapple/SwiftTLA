@@ -657,7 +657,9 @@ struct ExprReader {
             return try apply(.setContains, [values, try read(only.expression, &scope, expecting: values.type.element)], call, at)
         }
         let receiver = try read(base, &scope)
-        if name == "foldRight", case .array = receiver.type { return try foldRight(call, array: receiver, &scope) }
+        if name == "foldRight" || name == "reduce", case .array = receiver.type {
+            return try fold(call, array: receiver, left: name == "reduce", &scope)
+        }
         if name == "prefix", case .array = receiver.type, call.arguments.count == 1, let length = call.arguments.first,
             length.label?.text == "length", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
             let count = try read(length.expression, &scope, expecting: .int)

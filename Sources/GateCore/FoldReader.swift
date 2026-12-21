@@ -13,29 +13,34 @@ extension ExprReader {
         return try apply(.mapSum, [map, keys], call, span(call))
     }
 
-    /// The two arithmetic folds combine one Int with the result for the suffix.
-    /// Require exactly the two bound operands so no other expression is discarded.
-    func foldRight(_ call: FunctionCallExprSyntax, array: Expr, _ scope: inout Scope) throws(Refusal) -> Expr {
-        let form = "Write `values.foldRight(initial) { value, total in value + total }` or use `*` with Int values."
+    func fold(_ call: FunctionCallExprSyntax, array: Expr, left: Bool, _ scope: inout Scope) throws(Refusal) -> Expr {
+        let form = "Give the fold an initial value and combine the two arguments with one binary operation."
         guard let initial = call.arguments.first, initial.label == nil, call.additionalTrailingClosures.isEmpty,
             call.arguments.count == (call.trailingClosure == nil ? 2 : 1), call.arguments.last?.label == nil,
             let closure = call.trailingClosure ?? call.arguments.last?.expression.as(ClosureExprSyntax.self),
+            let names = Self.twoParameters(closure),
             closure.statements.count == 1, let statement = closure.statements.first,
             let expression = statement.item.as(ExprSyntax.self) ?? statement.item.as(ReturnStmtSyntax.self)?.expression,
             let binary = expression.as(InfixOperatorExprSyntax.self),
-            let operation = binary.operator.as(BinaryOperatorExprSyntax.self)?.operator.text, operation == "+" || operation == "*"
+            let operation = binary.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
+            let lhs = binary.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text,
+            let rhs = binary.rightOperand.as(DeclReferenceExprSyntax.self)?.baseName.text,
+            Set([lhs, rhs]) == Set(names)
         else { throw refuse(call, form) }
-        var names = ["$0", "$1"]
-        if let signature = closure.signature {
-            guard signature.capture == nil, case .simpleInput(let parameters) = signature.parameterClause,
-                parameters.count == 2 else { throw refuse(signature, form) }
-            names = parameters.map { $0.name.text }
+        let at = span(call)
+        let seed = try read(initial.expression, &scope)
+        let input = left ? try apply(.arrayReversed, [array], call, at) : array
+        if array.type == .array(.int), seed.type == .int, operation == "+" || operation == "*" {
+            return try apply(operation == "+" ? .foldSum : .foldProduct, [input, seed], call, at)
         }
-        guard names[0] != names[1], !names.contains("_"),
-            binary.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text == names[0],
-            binary.rightOperand.as(DeclReferenceExprSyntax.self)?.baseName.text == names[1]
-        else { throw refuse(closure, form) }
-        let seed = try read(initial.expression, &scope, expecting: .int)
-        return try apply(operation == "+" ? .foldSum : .foldProduct, [array, seed], call, span(call))
+        let id = HelperID(scope.nextHelper)
+        let slot = scope.specializations.generated.count
+        scope.specializations.generated.append(.init(node: closure.leftBrace))
+        let value = try foldBody(input.type, seed: seed.type, closure: closure, id: id, left: left, scope: &scope)
+        let name = Name("SwiftSequenceFold\(slot)")
+        scope.specializations.generated[slot].helper = .init(name: name, parameters: [
+            .init(name: Name("items"), type: input.type), .init(name: Name("seed"), type: seed.type)
+        ], value: value, span: at)
+        return .call(id, [input, seed], result: seed.type, at: at)
     }
 }
