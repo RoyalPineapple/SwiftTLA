@@ -80,21 +80,12 @@ struct ProcessReader {
         _ process: FunctionDeclSyntax, family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
         procedures: [String: FunctionDeclSyntax], name: Name
     ) throws(Refusal) -> Shape {
-        let form = "A process is `@Process static func name() async throws`, with at most one `@In` parameter for a family."
-        guard process.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
-            process.signature.effectSpecifiers?.asyncSpecifier != nil, process.signature.returnClause == nil,
-            process.genericParameterClause == nil, let body = process.body
-        else { throw expressions.refuse(process.name, form) }
+        let body: CodeBlockSyntax, strong: Bool
+        do { (body, strong) = try Gate.processHeader(process) } catch {
+            throw expressions.refuse(error.source, error.message)
+        }
         if let mark = process.attributes.unknown(besides: [Vocabulary.process, Vocabulary.fair, Vocabulary.rename]).first {
             throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` on a process is not accepted by the new reader yet.")
-        }
-        // The runtime keeps running a process, so it is weakly fair with no mark.
-        var strong = false
-        if let mark = process.attributes.attribute(Vocabulary.fair) {
-            guard mark.argumentList?.count == 1, mark.argumentList?.first?.expression.trimmedDescription == ".strong" else {
-                throw expressions.refuse(mark, "A process is fair already; `@Fair(.strong)` asks for strong fairness.")
-            }
-            strong = true
         }
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 

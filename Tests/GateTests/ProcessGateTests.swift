@@ -127,8 +127,16 @@ import Testing
             "A range starts at or below its upper bound.", "2..<1"),
         ("@Process private static func run() async throws { for i in 1...2 {} }",
             "Each iteration of a process loop must await a step.", "for"),
+        ("@Process(fairness: .strong) private static func run() async throws { try await a() }\n@Step private func a() {}",
+            "Use `@Fair(.strong) @Process` without a fairness argument.", "fairness: .strong"),
+        ("@Process(\"Counter\") private static func run() async throws { try await a() }\n@Step private func a() {}",
+            "@Process takes no arguments. The process is named by its function; "
+                + "write `@TLAName(\"Name\") @Process` to give it another TLA+ name.", "\"Counter\""),
+        ("@Fair(.each) @Process private static func run() async throws { try await a() }\n@Step private func a() {}",
+            "A process is fair to each member. Use `@Fair(.strong)` for strong fairness. "
+                + "`.each` and `on:` belong to actions.", "@Fair(.each)"),
         ("@Fair @Process private static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
-            "A process is fair already; `@Fair(.strong)` asks for strong fairness.", "@Fair"),
+            "A process is fair already. Remove `@Fair` or use `@Fair(.strong)`.", "@Fair"),
         ("@Process private static func run() async throws { try await a(); try await a() }\n@Step private mutating func a() { x = 1 }",
             "`a` is awaited in one place in the process.", "a()"),
         ("@Process private static func run() async throws { try await b() }",

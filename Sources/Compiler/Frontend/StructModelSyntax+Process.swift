@@ -160,25 +160,15 @@ extension StructModelSyntax {
         var result: ProcessMethod?
         for member in model.memberBlock.members {
             guard let method = member.decl.as(FunctionDeclSyntax.self),
-                  let marker = attribute(named: "Process", in: method.attributes) else { continue }
+                  attribute(named: "Process", in: method.attributes) != nil else { continue }
             let parameters = try parameters(of: method)
-            guard result == nil, let body = method.body, method.signature.effectSpecifiers?.asyncSpecifier != nil,
-                  method.signature.effectSpecifiers?.throwsClause == nil, method.signature.returnClause == nil,
-                  method.modifiers.contains(where: { $0.name.text == "static" }), method.genericParameterClause == nil,
-                  method.genericWhereClause == nil, parameters.count <= 1 else {
+            guard result == nil, parameters.count <= 1 else {
                 throw SourceParseDiagnostic(message: "Declare one @Process on a static async method with no result.",
                     source: method.signature)
             }
-            let arguments = marker.arguments?.as(LabeledExprListSyntax.self)
-            if let argument = arguments?.first(where: { $0.label?.text == "fairness" }) {
-                let strong = argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "strong"
-                let spelling = strong ? "@Fair(.strong) @Process" : "@Process"
-                throw SourceParseDiagnostic(message: "Use `\(spelling)` without a fairness argument.", source: argument)
-            }
-            // The process is named by its function, as an action is named by its method.
-            if let argument = arguments?.first {
-                throw SourceParseDiagnostic(message: "@Process takes no arguments. The process is named by its function; "
-                    + "write `@TLAName(\"Name\") @Process` to give it another TLA+ name.", source: argument)
+            let header: (body: CodeBlockSyntax, strong: Bool)
+            do { header = try Gate.processHeader(method) } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
             let name = try formalName(in: method.attributes, swiftName: method.name.sourceIdentifierName)
             let parameter = try parameters.first.map { id in
@@ -187,21 +177,11 @@ extension StructModelSyntax {
                 }
                 return Parameter(label: "process", name: id.name, type: id.type, domain: domain, syntax: id.syntax)
             }
-            let mark = try fairMark(in: method.attributes)
-            if let mark {
-                guard !mark.each, mark.projection == nil else {
-                    throw SourceParseDiagnostic(message: "A process is fair to each member. Use `@Fair(.strong)` for strong fairness. "
-                        + "`.each` and `on:` belong to actions.", source: mark.attribute)
-                }
-                guard mark.strong else {
-                    throw SourceParseDiagnostic(message: "A process is fair already. Remove `@Fair` or use `@Fair(.strong)`.", source: mark.attribute)
-                }
-            }
-            let names = Gate.AwaitedCalls(in: body).names
+            let names = Gate.AwaitedCalls(in: header.body).names
             guard !names.isEmpty else {
-                throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
+                throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: header.body)
             }
-            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, stronglyFair: mark != nil)
+            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, stronglyFair: header.strong)
         }
         return result
     }
