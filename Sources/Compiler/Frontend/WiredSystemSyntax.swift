@@ -94,6 +94,8 @@ package enum WiredSystemSyntax {
         package let requirements: [Member]
         /// The `@Outputs(of: \.member)` methods: each takes every output of its member, in a step of the model's own.
         package let handlers: [Handler]
+        /// Functions that send through each validated door, in source order.
+        package let sendSites: [String: [String]]
         /// One passthrough of the box `self` for each own action and output: the model's inputs and outputs.
         package let passthroughs: [Passthrough]
         package let claims: [Claim]
@@ -148,8 +150,9 @@ package enum WiredSystemSyntax {
     /// only through its door and its @Outputs method, never by calling it or reading it.
     /// `removed` holds the parts that are no own code (members, the init that builds the members).
     private static func checkLinkedReachedByFrontDoor(_ system: StructDeclSyntax, peers: Set<String>,
-                                                      removed: Set<SyntaxIdentifier>) throws {
-        guard !peers.isEmpty else { return }
+                                                      handlers: [Handler], removed: Set<SyntaxIdentifier>) throws -> [String: [String]] {
+        guard !peers.isEmpty else { return [:] }
+        var sites: [String: [String]] = [:]
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
             let finder = LinkedReferenceFinder(peers: peers, receivers: processReceivers(in: item.decl))
             // An `@Outputs(of: \Self.chime)` names its member in the attribute: only the method's body is own code.
@@ -157,6 +160,12 @@ package enum WiredSystemSyntax {
                 function.body.map { finder.walk($0) }
             } else {
                 finder.walk(item.decl)
+            }
+            if let function = item.decl.as(FunctionDeclSyntax.self) {
+                let origin = handlers.first { $0.declaration.id == function.id }?.memberHandle ?? ownRole
+                for role in finder.sends {
+                    sites[role, default: []].append(origin + "." + function.name.text)
+                }
             }
             if let found = finder.found {
                 let name = found.baseName.text
@@ -169,6 +178,7 @@ package enum WiredSystemSyntax {
                     + "@Outputs method. Mark it @Owned to own it.", source: found)
             }
         }
+        return sites
     }
 
     /// Finds the first use of a peer's name as a value: `chime`, `self.chime`, but not `other.chime`.
@@ -181,6 +191,7 @@ package enum WiredSystemSyntax {
     private final class LinkedReferenceFinder: SyntaxVisitor {
         let peers: Set<String>
         var found: DeclReferenceExprSyntax?
+        var sends = Set<String>()
 
         private let receivers: Set<SyntaxIdentifier>
 
@@ -198,12 +209,23 @@ package enum WiredSystemSyntax {
                 return .skipChildren
             }
             if found == nil, name.hasPrefix("$"), peers.contains(String(name.dropFirst())) {
-                let base = node.parent?.as(MemberAccessExprSyntax.self).flatMap {
-                    $0.declName.id == node.id ? Syntax($0) : nil
-                } ?? Syntax(node)
-                if let access = base.parent?.as(MemberAccessExprSyntax.self),
-                   !["send", "insert", "removeValue"].contains(access.declName.baseName.text) {
-                    found = node
+                let base: Syntax
+                if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
+                    guard member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else {
+                        return .skipChildren
+                    }
+                    base = Syntax(member)
+                } else {
+                    base = Syntax(node)
+                }
+                if let access = base.parent?.as(MemberAccessExprSyntax.self) {
+                    let method = access.declName.baseName.text
+                    if method == "send", let call = access.parent?.as(FunctionCallExprSyntax.self),
+                       call.calledExpression.id == access.id {
+                        sends.insert(String(name.dropFirst()))
+                    } else if !["send", "insert", "removeValue"].contains(method) {
+                        found = node
+                    }
                 }
                 return .skipChildren
             }
@@ -453,7 +475,7 @@ package enum WiredSystemSyntax {
             + models + configuration.map(\.site) + (built.initializer.map { [$0] } ?? [])
             + handlers.map { Syntax($0.declaration).id })
         // A handler is own code: it may not call or read a linked member either.
-        try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)),
+        let sendSites = try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), handlers: handlers,
             removed: removed.subtracting(handlers.map { Syntax($0.declaration).id } + claims.map { Syntax($0.declaration).id }))
         let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers)
         guard !members.isEmpty else {
@@ -461,7 +483,8 @@ package enum WiredSystemSyntax {
         }
         // The own actions and outputs are the model's inputs and outputs, under their own names.
         let ownLines = ownPassthroughs(own, in: system)
-        return System(members: instances, requirements: requirements, handlers: handlers, passthroughs: ownLines, claims: claims, own: own,
+        return System(members: instances, requirements: requirements, handlers: handlers, sendSites: sendSites,
+            passthroughs: ownLines, claims: claims, own: own,
             configuration: configuration.map(\.field))
     }
 

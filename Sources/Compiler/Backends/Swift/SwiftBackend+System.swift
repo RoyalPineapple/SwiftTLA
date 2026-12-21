@@ -55,40 +55,20 @@ extension SwiftBackend {
         return system.handlers.filter { linked.contains($0.memberHandle) }
     }
 
-    /// A reply queue is needed for a checked local call or a service used by an injected client.
-    private static func hasCaller(_ member: WiredSystemSyntax.System.Member, in system: WiredSystemSyntax.System, calls: Set<String>) -> Bool {
-        !member.isCopies && (calls.contains(member.handle) || system.members.contains { caller in
-            caller.bindings.contains { $0.target == member.handle }
-        })
-    }
-
-    /// Record declaration facts separately from wire construction. The inbox accepts
-    /// the complete typed domain even when a helper obscures the initiating call.
-    private static func linkedDeclarations(_ system: WiredSystemSyntax.System, calls: Set<String>) -> [String] {
+    /// The macro sees checked process calls and injected requirements on the parent.
+    /// The service machine supplies the result capability when its declaration is external.
+    private static func linkedDeclarations(_ system: WiredSystemSyntax.System, wires: [WireSource],
+                                           calls: Set<String>, callers: Set<String>) -> [String] {
         system.members.filter(\.isLinked).map { member in
             let handler = system.handlers.first { $0.memberHandle == member.handle }
             let injected = system.members.flatMap { caller in
                 caller.bindings.filter { $0.target == member.handle }.map { caller.handle + "." + $0.label }
             }
-            let takes = system.own != nil || !system.handlers.isEmpty || !injected.isEmpty
+            let takes = wires.contains { $0.handle == member.handle && !$0.output }
             let reply = handler.map { String(reflecting: $0.method) } ?? "nil"
-            let returns = hasCaller(member, in: system, calls: calls) ? "\(member.typeName).Machine._hasReplies" : "false"
+            let returns = callers.contains(member.handle) ? "\(member.typeName).Machine._hasReplies" : "false"
             let dropped = (handler?.dropped ?? []).map { String(reflecting: $0) }.joined(separator: ", ")
-            let door = "$" + member.handle
-            var producers = system.handlers.compactMap { source -> String? in
-                guard source.declaration.body?.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == door }) == true else { return nil }
-                return source.memberHandle + "." + source.method
-            }
-            var declaration: Syntax? = member.site
-            while let current = declaration, !current.is(StructDeclSyntax.self) { declaration = current.parent }
-            if let model = declaration?.as(StructDeclSyntax.self) {
-                for item in model.memberBlock.members {
-                    guard let function = item.decl.as(FunctionDeclSyntax.self),
-                          !system.handlers.contains(where: { $0.declaration.id == function.id }),
-                          function.body?.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == door }) == true else { continue }
-                    producers.append("self." + function.name.text)
-                }
-            }
+            var producers = system.sendSites[member.handle] ?? []
             if calls.contains(member.handle) { producers.append("self") }
             let sources = (producers + injected).map { String(reflecting: $0) }.joined(separator: ", ")
             return """
@@ -177,7 +157,10 @@ extension SwiftBackend {
         }
         // The model's own code sends to a `@Linked` member through its door, `$member.send(_:)`: a wire of its own from
         // the own part, after the `@Outputs` wires.
-        for member in sendTargets(system) {
+        let sends = sendTargets(system)
+        let destinations = calls.union(system.members.flatMap { $0.bindings.map(\.target) })
+        let callers = Set(sends.filter { !$0.isCopies && destinations.contains($0.handle) }.map(\.handle))
+        for member in sends {
             let delivery = SystemFormalNames.deliveryStepName(from: ownRole, effect: "_send_" + member.handle)
             let many = copies.contains(member.handle)
             try addWire(member.handle, delivery, output: false) { box in
@@ -188,7 +171,7 @@ extension SwiftBackend {
                 """
             }
         }
-        for member in sendTargets(system) where hasCaller(member, in: system, calls: calls) {
+        for member in sends where callers.contains(member.handle) {
             guard !system.handlers.contains(where: { $0.memberHandle == member.handle }) else { continue }
             let delivery = SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs")
             try addWire(member.handle, delivery, output: true, condition: "\(member.typeName).Machine._hasReplies") { box in
@@ -622,7 +605,9 @@ extension SwiftBackend {
 
             public static var _requirements: [String] { [\(list(requirements))] }
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
-            public static var _links: [SwiftTLA.SystemLink] { [\(list(linkedDeclarations(system, calls: calls)))] }
+            public static var _links: [SwiftTLA.SystemLink] {
+                [\(list(linkedDeclarations(system, wires: wires, calls: calls, callers: callers)))]
+            }
             public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 
             public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
