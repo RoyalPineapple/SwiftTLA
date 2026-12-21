@@ -1103,6 +1103,22 @@ struct TLAEmitter {
         return try checkedCallOutcome(value)
     }
 
+    /// One checked assignment and a total frame have exactly one reaching expression outcome.
+    func choiceIsOrderedByCheckedCall(_ action: IRAction) throws -> Bool {
+        switch action {
+        case .assign(_, let value):
+            return try checkedCallOutcome(value) != nil
+        case .define(let definition, let value, let body):
+            return try checkedBinding(definition.binder, value, body) != nil
+        case .and(let lhs, let rhs):
+            if lhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(rhs) }
+            if rhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(lhs) }
+            return false
+        default:
+            return false
+        }
+    }
+
     private func expressionChoiceFailure(_ value: IRExpr) throws -> TLASpelling? {
         if let sites = try orderedFallibleSites(value) { return choiceFailure(in: sites) }
         return try choiceDefined(value).map { "~(\($0))" }
