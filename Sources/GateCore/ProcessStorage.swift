@@ -53,7 +53,7 @@ private struct ProcessStorage {
             if case .none = parts[2].kind { continue }
             guard case .apply(.optionalSome, let wrapped) = parts[2].kind,
                   case .apply(.dictValue, let read) = wrapped[0].kind,
-                  case .totalMap = read[0].type, case .field(let field) = read[0].kind, field.index < position.index,
+                  case .field(let field) = read[0].kind, field.index < position.index,
                   isMember(read[1], at: producer), source == nil || source == field else { return nil }
             source = field
         }
@@ -69,7 +69,7 @@ private struct ProcessStorage {
                       case .field(local.field) = read[0].kind, isMember(read[1], at: index) else { return nil }
             }
             for write in writes(source, in: actions[index].body) {
-                guard index != consumer, case .apply(.replacingValue, let parts) = write.kind,
+                guard index != consumer, case .apply(let op, let parts) = write.kind, op == .replacingValue || op == .dictSetting,
                       case .field(source) = parts[0].kind, isMember(parts[1], at: index) else { return nil }
             }
         }

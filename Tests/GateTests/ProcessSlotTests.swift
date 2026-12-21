@@ -21,12 +21,14 @@ import Testing
     }
 
     private func checked(
-        writer: String = "values[id] = 3", between: String = "", consumer: String = "", extra: String = ""
+        writer: String = "values[id] = 3", between: String = "", consumer: String = "", extra: String = "", dictionary: Bool = false
     ) throws -> Model {
+        let initial = dictionary ? "[0: 0, 1: 0]" : "TotalMap(keys: 0...1, repeating: 0)"
+        let lookup = dictionary ? "values[id]!" : "values[id]"
         let source = """
         @TLAModel struct Transfer {
             static let people: Set<Int> = Set(0...1)
-            private(set) var values = TotalMap(keys: 0...1, repeating: 0)
+            private(set) var values = \(initial)
             private(set) var seen = 0
             @Process private static func run(@In(people) id: Int) async throws {
                 try await start(id)
@@ -35,7 +37,7 @@ import Testing
                 try await consume(id, value)
             }
             @Step private mutating func start(_ id: Int) { \(writer) }
-            @Step private func produce(_ id: Int) -> Int { values[id] }
+            @Step private func produce(_ id: Int) -> Int { \(lookup) }
             @Step private mutating func consume(_ id: Int, _ value: Int) -> Progress<Void> {
                 \(consumer)
                 seen = value
@@ -55,7 +57,10 @@ import Testing
         let output = try stable.exported().tla
         let definition = try #require(output.split(separator: "\n").first { $0.hasPrefix("produce_defined ==") })
         #expect(definition.contains("DOMAIN values"))
+        let dictionary = try checked(dictionary: true)
+        #expect(dictionary.fields.map(\.name.swift) == stable.fields.map(\.name.swift))
         let models = try [
+            checked(writer: "values[1] = nil", dictionary: true),
             checked(writer: "values[1] = 3"),
             checked(writer: "values = TotalMap(keys: 0...1, repeating: 3)"),
             checked(consumer: "if values[id] == 3 { values[id] = 4; return .pending }"),
