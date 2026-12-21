@@ -160,8 +160,12 @@ extension StructModelSyntax {
     static func processMethod(
         _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult
     ) throws -> ProcessMethod? {
-        guard let method = header.process?.function else { return nil }
-        guard let process = declaration.process, let plan = process.plan else {
+        guard let method = header.processes.first?.function else { return nil }
+        guard header.processes.count == 1 else {
+            throw SourceParseDiagnostic(message: "The generated machine runs one @Process so far.",
+                source: header.processes[1].function.name)
+        }
+        guard let process = declaration.processes.first, let plan = process.plan else {
             if let diagnostic = declaration.unresolved.first ?? declaration.diagnostics.first {
                 throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
             }

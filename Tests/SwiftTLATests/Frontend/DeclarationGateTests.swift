@@ -58,7 +58,7 @@ struct DeclarationGateTests {
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: declaration)
         let message = "A process family needs a fixed population. Give it a domain with `@In(...)`."
-        #expect(checked.process == nil)
+        #expect(checked.processes.isEmpty)
         #expect(checked.unresolved.first?.message == message)
         let module = Gate.check(source: source, file: "Family.swift")
         #expect(module.models.isEmpty)
@@ -106,7 +106,7 @@ struct DeclarationGateTests {
         let declaration = try read(source)
         #expect(declaration.model == nil)
         #expect(!declaration.unresolved.isEmpty)
-        let plan = try #require(declaration.process?.plan)
+        let plan = try #require(declaration.processes.first?.plan)
         #expect(plan.locals.map(\.name) == ["saved"])
         #expect(plan.turns.count == 2)
         #expect(Gate.check(source: source, file: "Source.swift").models.isEmpty)
@@ -130,7 +130,7 @@ struct DeclarationGateTests {
         let declaration = try read(source)
         #expect(declaration.model == nil)
         #expect(!declaration.unresolved.isEmpty)
-        let plan = try #require(declaration.process?.plan)
+        let plan = try #require(declaration.processes.first?.plan)
         #expect(plan.locals.map(\.name) == ["saved"])
         #expect(plan.turns.count == 2)
         #expect(declaration.stepResults["sample"]?.payload?.trimmedDescription == "Int")
@@ -142,7 +142,7 @@ struct DeclarationGateTests {
         #expect(linked.models.count == 1)
 
         let invalid = source.replacingOccurrences(of: "await consume(saved)", with: "await consume(true)")
-        #expect(try read(invalid).process == nil)
+        #expect(try read(invalid).processes.isEmpty)
     }
 
     @Test func aProgressStepWithAnImplicitCompletionKeepsItsQualifiedSignature() throws {
@@ -203,7 +203,7 @@ struct DeclarationGateTests {
             """
         let declaration = try read(source)
         #expect(declaration.unresolved.isEmpty)
-        let plan = try #require(declaration.process?.plan)
+        let plan = try #require(declaration.processes.first?.plan)
         #expect(plan.locals.map(\.name) == ["left"])
         #expect(plan.turns.count == 4)
         let model = try #require(declaration.model)
@@ -313,7 +313,7 @@ extension DeclarationGateTests {
         ])
         #expect(changed.models.isEmpty)
         #expect(!changed.diagnostics.isEmpty)
-        let plan = try #require(declaration.process?.plan)
+        let plan = try #require(declaration.processes.first?.plan)
         #expect(plan.turns.count == 2)
         let missing = Gate.check(source: source, file: "Visit.swift")
         #expect(missing.models.isEmpty)

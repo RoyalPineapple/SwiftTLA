@@ -52,7 +52,7 @@ struct LinkedProcessWitnessExpansionTests {
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.witnessServices == ["inventory", "spare"])
-        let plan = try #require(checked.process?.plan)
+        let plan = try #require(checked.processes.first?.plan)
         #expect(plan.turns.compactMap { $0.call?.role } == ["inventory"])
 
         let context = BasicMacroExpansionContext()
