@@ -175,7 +175,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         self.behavior = behavior
         module = exported
         positionProjection = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
-        var labels = try Self.actions(model, exported, procedure: positionProjection?.procedure)
+        var labels = try Self.actions(model, exported)
         if positionProjection?.native != nil, let end = exported.identifiers.terminating {
             labels.append(RenderedAction(sourceName: end.text, arguments: [], renderedName: end.text))
         }
@@ -187,10 +187,17 @@ struct CheckedGraphSpecification: GraphSpecification {
             position: positionProjection, bundle: tlaBundle)
     }
 
-    private static func actions(
-        _ model: Model, _ exported: ExportedModule, procedure: ProcedureProjection?
-    ) throws -> [RenderedAction] {
-        try model.actions.flatMap { action -> [RenderedAction] in
+    private static func actions(_ model: Model, _ exported: ExportedModule) throws -> [RenderedAction] {
+        // A procedure's source label belongs to its turn, even for a family
+        // or a comparison that does not need a native snapshot.
+        var procedures: [Int: String] = [:]
+        for process in model.processes {
+            guard let plan = process.plan else { continue }
+            for (step, turn) in zip(process.steps, plan.turns) {
+                if let frame = turn.frame { procedures[step] = "procedure.\(frame.procedure).\(turn.sourceLabel)" }
+            }
+        }
+        return try model.actions.enumerated().flatMap { index, action -> [RenderedAction] in
             let name = action.name.tla ?? action.name.swift
             guard let key = TLAName(name), exported.identifiers.actions[key] == action.name.swift else {
                 throw EvidenceFormatError.invalidField(record: action.name.swift, field: "exported action")
@@ -203,7 +210,7 @@ struct CheckedGraphSpecification: GraphSpecification {
             }
             return calls.map { arguments in
                 let invocation = FormalActionCall(name: name, arguments: arguments)
-                return RenderedAction(sourceName: procedure?.actions[name] ?? name, emittedBaseName: name,
+                return RenderedAction(sourceName: procedures[index] ?? name, emittedBaseName: name,
                     arguments: arguments, renderedName: invocation.description)
             }
         }
