@@ -801,27 +801,3 @@ extension TLASpec {
         return .init(value: value)
     }
 }
-
-func directActionCalls(
-    _ actions: CompiledActionCatalog
-) -> [(call: CompiledActionCall, renderedName: String)] {
-    var calls: [(call: CompiledActionCall, renderedName: String)] = []
-    for action in actions where action.bindings.allSatisfy({ $0.literalMembers != nil }) {
-        let domains = action.bindings.compactMap(\.literalMembers)
-        func addCalls(_ position: Int, arguments: [CompiledValue], indices: [Int]) {
-            guard position < action.bindings.count else {
-                let suffix = indices.isEmpty ? "" : "__\(indices.map(String.init).joined(separator: "_"))"
-                calls.append((
-                    call: .init(action: action.id, arguments: arguments),
-                    renderedName: "\(action.renderedName)\(suffix)"
-                ))
-                return
-            }
-            for (index, value) in domains[position].enumerated() {
-                addCalls(position + 1, arguments: arguments + [value], indices: indices + [index])
-            }
-        }
-        addCalls(0, arguments: [], indices: [])
-    }
-    return calls
-}
