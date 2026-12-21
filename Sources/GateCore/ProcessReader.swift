@@ -48,9 +48,9 @@ struct ProcessReader {
 
     struct LinkedCall {
         var source: Gate.LinkedAwaitSyntax
-        let action: Model.Action?
+        let action: Name
+        let parameterTypes: [ModelType]?
         let returnType: ModelType
-        let syntax: TypeSyntax
         var references: [TokenSyntax]
         var assignment: (field: FieldID, continuation: Next)?
     }
@@ -95,7 +95,6 @@ struct ProcessReader {
         let name: String, wrapped: ModelType, span: SourceSpan, visible: Range<Int>
         let typeSyntax: TypeSyntax
         let storage: String
-        let capturedLocal: Bool
     }
 
     /// The process read: its steps in reading order, each with where it goes next, and where
@@ -165,12 +164,18 @@ struct ProcessReader {
             occupied.formUnion([storage, "process_" + storage, "process." + storage])
             return storage
         }
-        var locals = ranges.map {
-            Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible,
-                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))), storage: allocateStorage($0.name), capturedLocal: false)
+        func requireFreeStateName(_ name: String, at span: SourceSpan) throws(Refusal) {
+            if name == "position" || state.field(name) != nil {
+                throw Refusal(message: "`\(name)` is a property already; give the kept value another name.", span: span)
+            }
+        }
+        var locals = try ranges.map { range throws(Refusal) in
+            try requireFreeStateName(range.name, at: range.span)
+            return Local(name: range.name, wrapped: .int, span: range.span, visible: range.visible,
+                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))), storage: allocateStorage(range.name))
         }
         var bindings: [SyntaxIdentifier: Int] = [:]
-        func allocate(_ kept: Kept, type: ModelType, syntax: TypeSyntax) throws(Refusal) -> Int {
+        func allocate(_ kept: Kept, type: ModelType, syntax: TypeSyntax, allowsPropertyShadow: Bool = false) throws(Refusal) -> Int {
             if let index = bindings[kept.node.id] { return index }
             var wrapped = type
             if declarationOnly, case .key = type {
@@ -187,21 +192,24 @@ struct ProcessReader {
             guard !locals.contains(where: { $0.name == kept.name }) else {
                 throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
             }
+            let span = expressions.span(kept.node)
+            if !allowsPropertyShadow { try requireFreeStateName(kept.name, at: span) }
             let index = locals.count
             bindings[kept.node.id] = index
-            locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
-                visible: kept.visible, typeSyntax: typeSyntax, storage: allocateStorage(kept.name), capturedLocal: kept.capturedLocal))
+            locals.append(.init(name: kept.name, wrapped: wrapped, span: span,
+                visible: kept.visible, typeSyntax: typeSyntax, storage: allocateStorage(kept.name)))
             return index
         }
         for old in order {
             var site = flow.sites[old]
             if let kept = site.kept, let wrapped = site.linked?.returnType ?? site.result.given,
-               let typeSyntax = (kept.conditional ? site.linked?.source.presentTypeSyntax : site.linked?.syntax) ?? site.result.signature.payload {
+               let typeSyntax = (kept.conditional ? site.linked?.source.presentTypeSyntax : site.linked?.source.returnTypeSyntax)
+                ?? site.result.signature.payload {
                 site.local = try allocate(kept, type: wrapped, syntax: typeSyntax)
             }
             for index in site.captures.indices {
                 let capture = site.captures[index]
-                site.captures[index].local = try allocate(capture.kept, type: capture.type, syntax: capture.syntax)
+                site.captures[index].local = try allocate(capture.kept, type: capture.type, syntax: capture.syntax, allowsPropertyShadow: true)
             }
             if let frame = site.frame { site.frame = (frame.procedure, moved(frame.next)) }
             switch site.exit {
@@ -210,11 +218,8 @@ struct ProcessReader {
             }
             sites.append(site)
         }
-        for local in locals where !local.capturedLocal && (local.name == "position" || state.field(local.name) != nil) {
-            throw Refusal(message: "`\(local.name)` is a property already; give the kept value another name.", span: local.span)
-        }
         for index in sites.indices where sites[index].region != nil {
-            try bindRegion(&sites[index], locals: locals, process: process, family: family)
+            bindRegion(&sites[index], locals: locals, process: process, family: family)
         }
         consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
         let first: Int?
@@ -293,7 +298,7 @@ struct ProcessReader {
     /// occurrences for lexical-scope checks and diagnostics.
     private func bindRegion(
         _ site: inout Site, locals: [Local], process: FunctionDeclSyntax, family: Model.Parameter?
-    ) throws(Refusal) {
+    ) {
         guard let region = site.region else { return }
         let references = region.flatMap { ProcessControl.references(in: $0) } + (site.linked?.references ?? [])
         var inputs: [Argument] = []
@@ -746,7 +751,7 @@ struct ProcessReader {
                             var body: [Stmt] = []
                             for item in block.statements { body += try statements.statement(item, &stepScope) }
                             for (index, argument) in linked.source.invocation.call.arguments.enumerated() {
-                                let expected = linked.action?.parameters[index].type
+                                let expected = linked.parameterTypes?[index]
                                 let actual = try expressions.read(argument.expression, &stepScope, expecting: expected)
                                 if let expected, actual.type != expected {
                                     throw expressions.refuse(argument, "This is \(actual.type), not \(expected).")
@@ -785,9 +790,8 @@ struct ProcessReader {
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
             var request: Model.Process.Plan.Call?
             if let linked = site.linked, let local = site.local, let role = linked.source.invocation.receiver {
-                let continuation: Int? = if case .plain(.site(let target)) = site.exit { target } else { nil }
-                request = .init(role: role.text, action: linked.action?.name ?? Name(linked.source.invocation.name), arguments: callArguments,
-                    result: kept(local).field, waiting: waitingField, continuation: continuation, span: at)
+                request = .init(role: role.text, action: linked.action, arguments: callArguments,
+                    result: kept(local).field, waiting: waitingField, span: at)
             }
             let resultKind: Model.Process.TurnResult
             if let linked = site.linked {
@@ -796,7 +800,7 @@ struct ProcessReader {
                 resultKind = site.result.signature.kind
             }
             turns.append(.init(method: label, inputs: inputs, resultKind: resultKind,
-                payload: (site.linked?.syntax ?? site.result.signature.payload)?.trimmedDescription,
+                payload: (site.linked?.source.returnTypeSyntax ?? site.result.signature.payload)?.trimmedDescription,
                 fairness: fairness, frame: frame, bindings: bindings,
                 result: site.linked == nil ? site.local.map { kept($0).field } : nil,
                 conditional: site.kept?.conditional == true,
@@ -1159,8 +1163,7 @@ struct ProcessControl {
               let yesResume = yesCall.assignment, let noResume = noCall.assignment,
               yesResume.field == noResume.field, yesResume.continuation == noResume.continuation,
               yesCall.source.invocation.receiver?.text == noCall.source.invocation.receiver?.text,
-              yesCall.source.invocation.name == noCall.source.invocation.name,
-              yesCall.action?.name == noCall.action?.name, yesCall.returnType == noCall.returnType,
+              yesCall.action == noCall.action, yesCall.returnType == noCall.returnType,
               sites[left].region?.isEmpty == true, sites[right].region?.isEmpty == true else { return nil }
         let yesArguments = yesCall.source.invocation.call.arguments
         let noArguments = noCall.source.invocation.call.arguments
@@ -1242,8 +1245,8 @@ struct ProcessControl {
         } else {
             throw expressions.refuse(invocation.call, "Keep or test the linked action's result.")
         }
-        let linked = ProcessReader.LinkedCall(source: source, action: action, returnType: result, syntax: source.returnTypeSyntax,
-            references: Self.references(in: invocation.call))
+        let linked = ProcessReader.LinkedCall(source: source, action: action?.name ?? Name(invocation.name),
+            parameterTypes: action?.parameters.map(\.type), returnType: result, references: Self.references(in: invocation.call))
         let method = regionMethod([], name: regionName())
         sites.append(.init(step: method, result: try regionResult([]), kept: binding, calls: calls + [[]],
             region: [], linked: linked, frame: frame, exit: exit))

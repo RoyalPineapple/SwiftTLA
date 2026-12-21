@@ -237,6 +237,31 @@ package struct ExplorationPrefix<Machine: StateMachine> {
 /// returns any evaluation failures it recorded before this interruption.
 private struct SuccessorBudgetExhausted: Error {}
 
+/// One worker's cache of deterministic ClaimReview transitions. A path is at most four
+/// inputs long and contains only policy flags and boolean replies. The checker still
+/// evaluates each requested claim on the actual candidate, even on a cache hit.
+final class ClaimReviewPrefix {
+    typealias Action = ClaimReview.Machine.Action
+    private let machine: ClaimReview.Machine
+    private var replies: [Action: (ReviewRequest, ClaimReviewPrefix)] = [:]
+
+    init() throws { machine = try ClaimReview.Machine.makeMachine() }
+
+    private init(_ machine: ClaimReview.Machine) { self.machine = machine }
+
+    enum ProtocolError: Error { case unexpectedOutputCount(Int) }
+
+    func sending(_ input: Action) throws -> (ReviewRequest, ClaimReviewPrefix) {
+        if let reply = replies[input] { return reply }
+        var next = machine
+        let outputs = try next.send(input)
+        guard outputs.count == 1, let request = outputs.first else { throw ProtocolError.unexpectedOutputCount(outputs.count) }
+        let reply = (request, ClaimReviewPrefix(next))
+        replies[input] = reply
+        return reply
+    }
+}
+
 /// The time spent in one section of the search that runs once or more for each edge, as an estimate.
 ///
 /// Reading the clock around every call of such a section costs more than some sections do, so the clock is read
@@ -833,24 +858,32 @@ public enum MachineValidator {
             return found
         }
 
+        // A throwing observation abandons only this candidate. The next one starts at the root.
+        let ready = try ClaimReviewPrefix()
         func observeClaims(from source: Machine, to successor: Machine, atLevel level: Int,
                            predecessor: Int?, action: Machine.Action?, identity: Identity? = nil,
                            excluded: Bool, redirected: Bool = false) throws -> AdmissionPolicy.Finding {
-            var reached = false
-            var failed = false
-            for claim in AdmissionPolicy.exhaustiveClaims(excluded: excluded, collision: redirected) {
-                switch claim {
+            var worker = ready
+            var answer = ClaimReview.Machine.Action.begin(excluded: excluded, redirected: redirected,
+                violations: stopOnViolation, goals: stopOnReachability)
+            while true {
+                let (request, next) = try worker.sending(answer)
+                worker = next
+                switch request {
                 case .reachability:
-                    reached = try checkReachability(successor, atLevel: level, predecessor: predecessor, action: action, identity: identity)
-                case .invariant:
-                    failed = try checkInvariants(successor, atLevel: level, predecessor: predecessor, action: action,
-                                                identity: identity, excluded: excluded)
+                    answer = .observedGoal(found: try checkReachability(successor, atLevel: level, predecessor: predecessor,
+                        action: action, identity: identity))
+                case .invariants:
+                    answer = .safety(violation: try checkInvariants(successor, atLevel: level, predecessor: predecessor,
+                        action: action, identity: identity, excluded: excluded))
                 case .temporal:
                     try checkTemporalSafetyProbe(from: source, to: successor, predecessor: predecessor, action: action)
+                    answer = .probed
+                case .violation: return .violation
+                case .goal: return .reachability
+                case .keepGoing: return .keepGoing
                 }
             }
-            return AdmissionPolicy.decisiveFinding(failed: failed, reached: reached,
-                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
         }
 
         func inspectInitial(_ machine: Machine, identity: Identity?, admitted: Bool) throws

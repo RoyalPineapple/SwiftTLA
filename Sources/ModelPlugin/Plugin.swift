@@ -13,6 +13,7 @@ public struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
 public struct AuthoredStateMacro: AuthoredStateExpansion {}
 public struct FormalNameMacro: FormalNameExpansion {}
 public struct ProcessMacro: ProcessExpansion {}
+public struct ProcessWitnessMacro: ProcessWitnessExpansion {}
 public struct LinkedMacro: LinkedExpansion {}
 public struct OwnedMacro: OwnedExpansion {}
 public struct WhenMacro: WhenExpansion {}
@@ -29,6 +30,7 @@ struct SwiftTLAModelPlugin: CompilerPlugin {
         AuthoredStateMacro.self,
         FormalNameMacro.self,
         ProcessMacro.self,
+        ProcessWitnessMacro.self,
         LinkedMacro.self,
         OwnedMacro.self,
         WhenMacro.self,

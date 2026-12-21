@@ -319,7 +319,9 @@ package struct AdmissionPolicy {
         !known ? .inspect : (!collision ? .retain : (view ? .probeAndRetain : .inspect))
     }
 
-    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool { excluded || collision }
+    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool {
+        AdmissionRules.temporalProbeRequired(excluded: excluded, collision: collision)
+    }
 
     static func exhaustiveClaims(excluded: Bool, collision: Bool) -> [Claim] {
         Self.temporalProbeRequired(excluded: excluded, collision: collision)
@@ -329,7 +331,8 @@ package struct AdmissionPolicy {
     static func sampledClaims() -> [Claim] { [Claim.invariant, Claim.temporal] }
 
     static func decisiveFinding(failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool) -> Finding {
-        failed && stopOnViolation ? Finding.violation : (reached && stopOnReachability ? Finding.reachability : Finding.keepGoing)
+        AdmissionRules.violation(failed: failed, stopping: stopOnViolation) ? Finding.violation
+            : (AdmissionRules.goal(reached: reached, stopping: stopOnReachability) ? Finding.reachability : Finding.keepGoing)
     }
 
     static func sampledAfterClaims(failed: Bool, permitted: Bool) -> Sampled {
@@ -422,39 +425,6 @@ package struct AdmissionPolicy {
         package var sampled: Sampled = .stateConstraint
         package var fingerprint: Bool = false
         package var finished: Bool = false
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = AdmissionPolicy(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = AdmissionPolicy(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant6(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant7(_value) {
-                _all = false
-            }
-            return _all
-        }
 
         public init(viewFirst: Bool = false, checkInitial: Bool = false, beforeIdentity: BeforeIdentity = .lookup, afterIdentity: AfterIdentity = .inspect, claims: [Claim] = [], finding: Finding = .keepGoing, sampled: Sampled = .stateConstraint, fingerprint: Bool = false, finished: Bool = false) {
             self.viewFirst = viewFirst
@@ -545,7 +515,7 @@ package struct AdmissionPolicy {
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c532a75080e1c545a50defc94f97439441870c113aa4eff01989f933736e7538"
+            "e91e5459c7b2eb2af73aa669d6ab2b6197b1c857cd17fc97043cce9b6f69db66"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -624,20 +594,20 @@ package struct AdmissionPolicy {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 160, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 164, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 169, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 175, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 181, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 186, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 192, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 196, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 163, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 172, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 178, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 184, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 189, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 195, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 199, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "AdmissionPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "c532a75080e1c545a50defc94f97439441870c113aa4eff01989f933736e7538"
+            "e91e5459c7b2eb2af73aa669d6ab2b6197b1c857cd17fc97043cce9b6f69db66"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -700,39 +670,7 @@ package struct AdmissionPolicy {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = try Machine._authoredModel(self, configuration: configuration)
-            return invariant._read(_value)
-            }
-            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _value = try Machine._authoredModel(self, configuration: configuration)
-                var _all = true
-                if !Machine._readInvariant0(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant1(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant2(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant3(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant4(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant5(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant6(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant7(_value) {
-                    _all = false
-                }
-                return _all
-            }
+
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -784,7 +722,7 @@ package struct AdmissionPolicy {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["decide": .init(file: "AdmissionPolicy.swift", line: 146, column: 5, endLine: 158, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            ["decide": .init(file: "AdmissionPolicy.swift", line: 149, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1171,61 +1109,37 @@ package struct AdmissionPolicy {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
-        fileprivate static func _readInvariant0(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`initialOrderAndChecksAreComplete`
-        }
         private static func _invariant0(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`actionBoundaryPrecedesOtherChecks`
+            return _model.`initialOrderAndChecksAreComplete`
         }
         private static func _invariant1(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`knownViewCollisionOnlyProbes`
+            return _model.`actionBoundaryPrecedesOtherChecks`
         }
         private static func _invariant2(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`claimsKeepTheirOrderAndBoundaryProbe`
+            return _model.`knownViewCollisionOnlyProbes`
         }
         private static func _invariant3(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        fileprivate static func _readInvariant4(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`violationPrecedesReachability`
+            return _model.`claimsKeepTheirOrderAndBoundaryProbe`
         }
         private static func _invariant4(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant4(_model)
-        }
-        fileprivate static func _readInvariant5(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`rawSampleFailurePrecedesAdmission`
+            return _model.`violationPrecedesReachability`
         }
         private static func _invariant5(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant5(_model)
-        }
-        fileprivate static func _readInvariant6(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`fingerprintRequiresCompatibleIdentity`
+            return _model.`rawSampleFailurePrecedesAdmission`
         }
         private static func _invariant6(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant6(_model)
-        }
-        fileprivate static func _readInvariant7(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`probesAndAdmissionsAreIndependent`
+            return _model.`fingerprintRequiresCompatibleIdentity`
         }
         private static func _invariant7(in state: Snapshot, model _model: AdmissionPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant7(_model)
+            return _model.`probesAndAdmissionsAreIndependent`
         }
         public static var invariantProperties: [Property] {
             [.initialOrderAndChecksAreComplete, .actionBoundaryPrecedesOtherChecks, .knownViewCollisionOnlyProbes, .claimsKeepTheirOrderAndBoundaryProbe, .violationPrecedesReachability, .rawSampleFailurePrecedesAdmission, .fingerprintRequiresCompatibleIdentity, .probesAndAdmissionsAreIndependent]
@@ -1302,7 +1216,7 @@ package struct AdmissionPolicy {
 
             return [:]
         }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1561,88 +1475,37 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Invariant: Sendable {
+    public struct MachineInvariant: Sendable {
         fileprivate let _property: Machine.Property
-        fileprivate let _read: @Sendable (AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: Machine.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `initialOrderAndChecksAreComplete`: Self {
-            Self(.initialOrderAndChecksAreComplete, read: {
-                    Machine._readInvariant0($0)
-                })
+            Self(.initialOrderAndChecksAreComplete)
         }
         static var `actionBoundaryPrecedesOtherChecks`: Self {
-            Self(.actionBoundaryPrecedesOtherChecks, read: {
-                    Machine._readInvariant1($0)
-                })
+            Self(.actionBoundaryPrecedesOtherChecks)
         }
         static var `knownViewCollisionOnlyProbes`: Self {
-            Self(.knownViewCollisionOnlyProbes, read: {
-                    Machine._readInvariant2($0)
-                })
+            Self(.knownViewCollisionOnlyProbes)
         }
         static var `claimsKeepTheirOrderAndBoundaryProbe`: Self {
-            Self(.claimsKeepTheirOrderAndBoundaryProbe, read: {
-                    Machine._readInvariant3($0)
-                })
+            Self(.claimsKeepTheirOrderAndBoundaryProbe)
         }
         static var `violationPrecedesReachability`: Self {
-            Self(.violationPrecedesReachability, read: {
-                    Machine._readInvariant4($0)
-                })
+            Self(.violationPrecedesReachability)
         }
         static var `rawSampleFailurePrecedesAdmission`: Self {
-            Self(.rawSampleFailurePrecedesAdmission, read: {
-                    Machine._readInvariant5($0)
-                })
+            Self(.rawSampleFailurePrecedesAdmission)
         }
         static var `fingerprintRequiresCompatibleIdentity`: Self {
-            Self(.fingerprintRequiresCompatibleIdentity, read: {
-                    Machine._readInvariant6($0)
-                })
+            Self(.fingerprintRequiresCompatibleIdentity)
         }
         static var `probesAndAdmissionsAreIndependent`: Self {
-            Self(.probesAndAdmissionsAreIndependent, read: {
-                    Machine._readInvariant7($0)
-                })
+            Self(.probesAndAdmissionsAreIndependent)
         }
-    }
-
-    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        var _all = true
-        if !Machine._readInvariant0(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant1(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant2(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant3(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant4(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant5(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant6(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant7(_value) {
-            _all = false
-        }
-        return _all
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1670,12 +1533,12 @@ package struct AdmissionPolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy.swift:AdmissionPolicy:98e900ac3e1d89b7")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy.swift:AdmissionPolicy:81f1db2f0af8c67e")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("AdmissionPolicy", "98e900ac3e1d89b7")
+        ("AdmissionPolicy", "81f1db2f0af8c67e")
     }
 
     func _swiftTLAChecks_decide() throws {

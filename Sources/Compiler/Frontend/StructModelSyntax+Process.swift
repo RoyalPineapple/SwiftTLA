@@ -13,18 +13,21 @@ extension StructModelSyntax {
         let stepResults: [String: Gate.StepResult]
         let implicitSteps: [String: FunctionDeclSyntax]
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
-        let checked: SwiftTLACheckedModel.Model.Process?
-        let diagnostic: SourceParseDiagnostic?
+        let checked: SwiftTLACheckedModel.Model.Process
+        let plan: SwiftTLACheckedModel.Model.Process.Plan
         var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
-        var implicitMethods: [FunctionDeclSyntax] {
-            checked?.turns.compactMap { implicitSteps[$0.method.swift] } ?? []
+        func implicitMethods() throws -> [FunctionDeclSyntax] {
+            try plan.turns.filter(\.isImplicit).map { turn in
+                guard let method = implicitSteps[turn.method.swift], method.body != nil else {
+                    throw SourceParseDiagnostic(message: "Missing the checked region '\(turn.name)'.", source: function)
+                }
+                return method
+            }
         }
 
         var linkedReturns: [String: String] {
-            linkedCalls.mapValues { call in
-                "\(call.serviceType.trimmedDescription).Machine._LinkedResult_\(call.invocation.name)"
-            }
+            linkedCalls.mapValues { $0.returnTypeSyntax.trimmedDescription }
         }
 
         var linkedOperations: [String: String] {
@@ -36,15 +39,20 @@ extension StructModelSyntax {
         /// Preserve the source prefix and append the resolved call's request in
         /// its lexical scope, so a candidate evaluates its inputs once, after
         /// the prefix's own writes. The ordinary authored-step runner collects it.
-        var executableImplicitMethods: [FunctionDeclSyntax] {
-            guard let process = checked else { return [] }
-            return process.turns.enumerated().compactMap { index, turn in
-                guard var method = implicitSteps[turn.method.swift] else { return nil }
-                guard let linked = linkedCalls[turn.method.swift], let call = turn.call, var body = method.body else { return method }
+        func executableImplicitMethods() throws -> [FunctionDeclSyntax] {
+            try plan.turns.enumerated().compactMap { index, turn in
+                guard turn.isImplicit else { return nil }
+                guard var method = implicitSteps[turn.method.swift], var body = method.body else {
+                    throw SourceParseDiagnostic(message: "Missing the checked region '\(turn.name)'.", source: function)
+                }
+                guard let call = turn.call else { return method }
+                guard let linked = linkedCalls[turn.method.swift] else {
+                    throw SourceParseDiagnostic(message: "Missing the checked request for '\(turn.name)'.", source: function)
+                }
                 let invocation = linked.invocation
                 let factory: ExprSyntax = "\(linked.serviceType.trimmed).Machine._LinkedRequest_\(raw: invocation.name)"
                 let action = ExprSyntax(invocation.call.with(\.calledExpression, factory))
-                let processName = process.name.tla ?? process.name.unescapedSwift
+                let processName = checked.name.tla ?? checked.name.unescapedSwift
                 let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
                 let request: ExprSyntax = """
                     try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed).Machine.self, \(action.trimmed),
@@ -65,24 +73,15 @@ extension StructModelSyntax {
         }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
-            let result: Gate.StepResult
-            if let checked = stepResults[method.name.text] {
-                result = checked
-            } else {
-                // A header-only expansion can run before a sibling type is visible.
-                do { result = try Gate.StepResult.read(method, in: primitives.model) } catch {
-                    throw SourceParseDiagnostic(message: error.message, source: error.source)
-                }
+            guard let result = stepResults[method.name.text], let turn = plan.turns.first(where: { $0.method.swift == method.name.text }) else {
+                throw SourceParseDiagnostic(message: "Missing the checked step '\(method.name.text)'.", source: method.name)
             }
             if let written = method.signature.returnClause?.type, result.kind.mayPend {
                 try primitives.validate(.init(primitive: .progress, qualified: result.qualified), at: written)
             }
-            let turn = checked?.turns.first { $0.method.swift == method.name.text }
-            let name = try turn?.sourceLabel ?? StructModelSyntax.spellings(in: method.attributes, acceptsLabel: false).formal
-                ?? method.name.sourceIdentifierName
-            return ActionMethod(function: method, formalName: name,
+            return ActionMethod(function: method, formalName: turn.sourceLabel,
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
-                fairness: nil, fairnessProjection: nil, isProcessTurn: true,
+                fairness: nil, fairnessProjection: nil, processTurn: turn,
                 turnResult: result)
         }
 
@@ -117,15 +116,7 @@ extension StructModelSyntax {
             }
             // The checked order includes the terminal case and disambiguates
             // labels shared by steps inside different procedures.
-            let positions: [ModelType.Enumeration.Case]
-            if let checked {
-                positions = checked.positions.cases
-            } else {
-                // A header can be requested before sibling types are known.
-                let steps = turns + procedureTurns
-                positions = steps.map { .init(name: $0.function.name.text, text: $0.formalName) }
-                    + [.init(name: "finished", text: Gate.finishedLabel(among: steps.map(\.formalName)))]
-            }
+            let positions = checked.positions.cases
             let cases = positions.map { step in
                 "case " + step.name + (mapsPosition ? " = " + String(reflecting: step.text) : "")
             }.joined(separator: "\n")
@@ -151,12 +142,7 @@ extension StructModelSyntax {
                 }
                 """
             } else {
-                let start: String
-                if let plan = checked?.plan {
-                    start = plan.entry.map { positions[$0].name } ?? "finished"
-                } else {
-                    start = positions.first?.name ?? "finished"
-                }
+                let start = plan.entry.map { positions[$0].name } ?? "finished"
                 source += """
                 var _swiftTLAPosition: Position = .\(start)
                 /// Where the process stands: the step it awaits next, or `.finished`.
@@ -173,16 +159,19 @@ extension StructModelSyntax {
 
     static func processMethod(
         _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked: Gate.DeclarationResult?
-    ) -> ProcessMethod? {
+    ) throws -> ProcessMethod? {
         guard let method = header.process?.function else { return nil }
+        guard let declaration = checked, let process = declaration.process, let plan = process.plan else {
+            if let diagnostic = checked?.unresolved.first ?? checked?.diagnostics.first {
+                throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
+            }
+            throw SourceParseDiagnostic(message: "The gate could not resolve this process.", source: method)
+        }
         let parameter = header.parameters(of: method, in: model).first
         return ProcessMethod(function: method, parameter: parameter,
-            awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:],
-            implicitSteps: checked?.implicitSteps ?? [:],
-            linkedCalls: checked?.linkedCalls ?? [:],
-            checked: checked?.process, diagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {
-                SourceParseDiagnostic(message: $0.message, source: $0.node)
-            })
+            awaited: declaration.awaited, stepResults: declaration.stepResults,
+            implicitSteps: declaration.implicitSteps, linkedCalls: declaration.linkedCalls,
+            checked: process, plan: plan)
     }
 }
 

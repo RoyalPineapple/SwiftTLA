@@ -47,7 +47,8 @@ struct RetiredCallerTests {
     @Test("An old result is retired when its caller ID is reused", arguments: [false, true])
     func retiredResult(servedBeforeRemoval: Bool) throws {
         let id = MemberID<Checkout>(number: 1)
-        let start = try #require(try Machine.initialMachines(copies: ["buyers": 1]).first)
+        let starts = try Machine.initialMachines(copies: ["buyers": 1])
+        let start = try #require(starts.first)
         var machine = start
         let initial = try start._recordedTurn(nil, from: nil, to: start.snapshot)
         var turns = [try #require(initial)]
@@ -93,6 +94,23 @@ struct RetiredCallerTests {
         #expect(oldReply.address?.retired == true)
         #expect(try oldReply.value(as: Bool.self))
         #expect(messages(machine, replies: false).first?.address == live)
+
+        // Retirement excuses an absent lifetime, never a forged binding. The
+        // physical outbox still validates the original operation and route.
+        let outbox = try #require(machine.wires.first {
+            $0.carried == nil && $0.senderRole(in: RetiredCallerStore._SwiftTLASystem.members) == "inventory"
+        })
+        let originalHop = try #require(oldReply.address?.hops.first)
+        let validRetirement = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration,
+                                                       front: oldReply)
+        try #require(validRetirement.count == 1)
+        var forged = oldReply
+        forged.address?.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
+        #expect(forged.address?.retired == true)
+        #expect(forged.baseName == oldReply.baseName)
+        #expect(throws: SystemMachineError.memberMismatch) {
+            _ = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
+        }
 
         try takeInside(&machine, recording: &turns) {
             self.messages($0, replies: true).isEmpty && self.messages($0, replies: false).first?.address == live
@@ -141,13 +159,71 @@ struct RetiredCallerTests {
         let concrete = try await #check(RetiredCallerStore.self, copies: [\.$buyers: 1], maximumStates: 200)
         #expect(checked.claims["reinserted"] == .reached)
         #expect(concrete.claims == checked.claims)
+        let roles = try #require(checked.linkedRoles)
+        #expect(roles.first { $0.name == "buyers" }?.fallback == "process scheduling")
+        #expect(roles.first { $0.name == "inventory" }?.fallback == "no equivalent states")
+        #expect(checked.exploredKeys == nil)
+        #expect(checked.distinctStates == concrete.distinctStates)
         let witness = try #require(checked.witnesses["reinserted"])
-        let start = try #require(try Machine.initialMachines(copies: ["buyers": 1]).first)
+        let starts = try Machine.initialMachines(copies: ["buyers": 1])
+        let start = try #require(starts.first)
         let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
                                       turns: witness.steps.compactMap(\.turn), cycleStart: nil,
                                       property: Machine.Property.reinserted)
         var replayed = replay.start
         try replay.run(&replayed)
         #expect(try replayed._systemModel().phase == 3)
+    }
+}
+
+extension RetiredCallerTests {
+    private func projected(_ machine: Machine, name: String) throws -> TLAValue {
+        let entries = try machine.formalProjection(of: machine.snapshot).entries
+        let field = try #require(entries.first {
+            $0.token.description.hasPrefix("buyers") && $0.token.description.lowercased().hasSuffix(name)
+        })
+        return field.value
+    }
+
+    private func checkFairTurn(_ machine: Machine, id: MemberID<Checkout>, otherID: MemberID<Checkout>) throws {
+        let conditions = try machine.fairnessConditions()
+        let prefix = "buyers[\(id)]."
+        let otherPrefix = "buyers[\(otherID)]."
+        let fair = conditions.filter { $0.name.hasPrefix(prefix) }
+        let other = conditions.filter { $0.name.hasPrefix(otherPrefix) }
+        try #require(!fair.isEmpty && !other.isEmpty)
+        var registers = CheckingContext(registers: Machine.CheckingRegisters())
+        let candidates = try machine.steps(checking: &registers).filter {
+            self.messages($0.machine, replies: false).contains { $0.address?.copy == id.number && $0.address?.retired == false }
+        }
+        let send = try #require(candidates.first)
+        #expect(candidates.count == 1)
+        #expect(fair.contains { $0.matches(send.action) })
+        #expect(!other.contains { $0.matches(send.action) })
+    }
+
+    @Test("An initially empty bound copy retains its fields and per-ID fairness after reuse")
+    func boundCopyTemplate() throws {
+        let id = MemberID<Checkout>(number: 1)
+        let otherID = MemberID<Checkout>(number: 2)
+        let starts = try Machine.initialMachines(copies: ["buyers": 2])
+        var machine = try #require(starts.first)
+        var turns: [RecordedTurn] = []
+
+        #expect(try projected(machine, name: "answered") == .function([:]))
+        #expect(try projected(machine, name: "reserved") == .function([:]))
+        try take(.add(id: id), on: &machine, recording: &turns)
+        #expect(try projected(machine, name: "answered") == .function([id.tlaValue: .bool(false)]))
+        #expect(try projected(machine, name: "reserved") == .function([id.tlaValue: .bool(false)]))
+        try checkFairTurn(machine, id: id, otherID: otherID)
+
+        try takeInside(&machine, recording: &turns) { self.messages($0, replies: false).count == 1 }
+        try take(.remove(id: id), on: &machine, recording: &turns)
+        #expect(try projected(machine, name: "answered") == .function([:]))
+        #expect(try projected(machine, name: "reserved") == .function([:]))
+        try take(.replace(id: id), on: &machine, recording: &turns)
+        #expect(try projected(machine, name: "answered") == .function([id.tlaValue: .bool(false)]))
+        #expect(try projected(machine, name: "reserved") == .function([id.tlaValue: .bool(false)]))
+        try checkFairTurn(machine, id: id, otherID: otherID)
     }
 }

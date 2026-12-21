@@ -19,7 +19,7 @@ extension ProcessReader {
                 guard let variable = item.item.as(VariableDeclSyntax.self) else { continue }
                 for binding in variable.bindings {
                     guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else { continue }
-                    let kept = Kept(identifier: pattern.identifier, conditional: false, node: Syntax(pattern), capturedLocal: true)
+                    let kept = Kept(identifier: pattern.identifier, conditional: false, node: Syntax(pattern))
                     guard later.contains(where: { lexical.resolves($0, to: kept) }) else { continue }
                     guard variable.bindingSpecifier.tokenKind == .keyword(.let), binding.initializer != nil else {
                         throw expressions.refuse(binding, "A value kept across a process suspension must be an immutable local.")

@@ -227,22 +227,14 @@ struct SystemSchedulingModelTests {
         }
     }
 
-    @Test("A return is delivered only for an exact live waiter or a retired caller of the original operation")
+    @Test("A return always requires its original operation and valid recipient binding")
     func returnRoutingIsTheRule() throws {
         let config = Self.wireAndProcess(oldestFirst: false)
         for retired in [false, true] {
             for operationMatches in [false, true] {
                 for recipientMatches in [false, true] {
-                    let expected: SystemScheduling.ReturnRoute
-                    if !operationMatches {
-                        expected = .invalid
-                    } else if retired {
-                        expected = .retire
-                    } else if recipientMatches {
-                        expected = .resume
-                    } else {
-                        expected = .invalid
-                    }
+                    let expected: SystemScheduling.ReturnRoute = operationMatches && recipientMatches
+                        ? (retired ? .retire : .resume) : .invalid
                     #expect(SystemScheduling.returnRoute(retired: retired, operationMatches: operationMatches,
                                                          recipientMatches: recipientMatches) == expected)
                     let route = Machine.Action.routeReturn(wire: 1, retired: retired, operationMatches: operationMatches,
@@ -261,7 +253,7 @@ struct SystemSchedulingModelTests {
                         #expect(machine.state.lastRemoved == 0)
                         #expect(machine.state.queueIDs == [[]])
                     } else {
-                        // An invalid operation or live recipient cannot inherit the prior accepting mark.
+                        // Neither an invalid operation nor an invalid binding can inherit the prior accepting mark, even after retirement.
                         #expect(machine.state.queueIDs == [[0]])
                         #expect(SystemScheduling.isUnaccepted(queued: machine.state.length[0], accepted: false))
                     }

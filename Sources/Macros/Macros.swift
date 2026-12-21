@@ -252,6 +252,10 @@ public macro Refinement(behavior: ModelBehavior = .specification) =
 @attached(body)
 public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessMacro")
 
+/// The model macro applies this internal witness to an async process procedure with linked calls.
+@attached(body)
+public macro _TLAProcessWitness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessWitnessMacro")
+
 /// The old spellings of a process name and label. Each is an error that shows the new spelling.
 @available(*, unavailable, message: "Write @TLAName(\"Name\") @Process to give the process another TLA+ name.")
 @attached(peer)

@@ -36,17 +36,10 @@ extension Gate {
 
     static func authoring(
         in model: StructDeclSyntax, nestedInModel: Bool, modelNames: Set<String> = Gate.builtInModels
-    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>]) {
+    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], witnessServices: Set<String>) {
         var pass = Pass(model: model, nestedInModel: nestedInModel, modelNames: modelNames)
         pass.run()
-        return (pass.found.sorted { $0.position < $1.position }, pass.awaited)
-    }
-
-    /// The header-only reader needs the same signature inventory without a model body.
-    package static func awaitedMethods(in model: StructDeclSyntax) -> [String: Set<String>] {
-        var pass = Pass(model: model, nestedInModel: false, modelNames: Gate.builtInModels)
-        _ = pass.processMethods()
-        return pass.awaited
+        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, pass.witnessServices)
     }
 
     /// Calls that read a hidden input: time, randomness, the environment, files, the network, other threads, or
@@ -107,6 +100,7 @@ private struct Pass {
     let modelNames: Set<String>
     var found: [SwiftDiagnostics.Diagnostic] = []
     var awaited: [String: Set<String>] = [:]
+    var witnessServices: Set<String> = []
     private(set) var allowed: Set<SyntaxIdentifier> = []
 
     private var functions: [FunctionDeclSyntax] {
@@ -261,6 +255,8 @@ private struct Pass {
                (try? Gate.outputDeclaration(in: model, names: modelNames)) != nil {
                 report(.outputBetweenSteps, at: request, "Request an output inside a step. Code between steps is only order.")
             }
+            // Swift type-checks every lexical await. Only reachable turns require a return wire.
+            witnessServices.formUnion(calls.linked.compactMap { $0.receiver?.spelling })
             allowed.formUnion(calls.calls)
             awaited[next.name.spelling, default: []].formUnion(calls.names)
             for name in calls.names { work += byName[name] ?? [] }

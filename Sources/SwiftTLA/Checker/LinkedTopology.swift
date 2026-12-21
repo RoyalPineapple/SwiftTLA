@@ -75,8 +75,10 @@ struct LinkedNode: Sendable {
     let observe: @Sendable (SystemMemberState) throws -> LinkedObservation
 }
 
-protocol LinkedProvider {
-    func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress, from role: String) throws -> any SystemMemberMachine
+protocol LinkedProvider: Sendable {
+    static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
+    func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
+                   through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine
     func verify(_ turns: [RecordedTurn], property: Int) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func projected(by children: LinkedSearch) throws -> SystemMemberState
@@ -110,7 +112,7 @@ extension SystemMachine: LinkedProvider {
             let initial: [SystemMemberState]
             if member.isCopies {
                 guard member.isLinked else { continue }
-                initial = discovering ? (try? member.copyStarts?()) ?? [] : []
+                initial = discovering ? try member.copyStarts?() ?? [] : []
             } else {
                 initial = starts.map { $0.members[index] }
             }

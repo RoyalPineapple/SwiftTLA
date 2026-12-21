@@ -209,20 +209,26 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
         // routed.
         for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-            var members = snapshot.members
-            for box in settled.members { members[box.box] = box.member }
-            let wires = Self.wires(for: members)
-            let queues = aligned(queues, to: wires)
-            let routed = try Spec.route(settled.requests, onto: queues, wires: wires, previous: self.wires)
-            guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
-                                          capacities: wires.map(\.capacity)) else {
+            guard let routed = try routing(settled, onto: queues) else {
                 context._recordQueueCapacityRejection()
                 continue
             }
-            steps.append(Step(action: action, machine: SystemMachine(members: members, queues: routed.queues,
-                configuration: snapshot.configuration), outputs: routed.outputs))
+            steps.append(Step(action: action, machine: routed.member, outputs: routed.outputs))
         }
         return steps
+    }
+
+    /// Nested and top-level turns commit the same complete batch or roll it back.
+    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]]) throws
+        -> (member: Self, outputs: [TransitionEffectObservation])? {
+        var members = snapshot.members
+        for box in settled.members { members[box.box] = box.member }
+        let wires = Self.wires(for: members)
+        let before = aligned(queues, to: wires)
+        let routed = try Spec.route(settled.requests, onto: before, wires: wires)
+        guard SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
+                                      capacities: wires.map(\.capacity)) else { return nil }
+        return (Self(members: members, queues: routed.queues, configuration: snapshot.configuration), routed.outputs)
     }
 
     // MARK: Running

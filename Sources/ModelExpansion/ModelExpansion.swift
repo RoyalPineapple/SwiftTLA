@@ -11,10 +11,10 @@ import enum SwiftTLAGateCore.Gate
 /// The default linked declarations shared by built-in and author-defined model plugins.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
 
-/// What the built-in model plugin and swifttla-generate link: the standard declarations, and the graph type and
+/// What the built-in model plugin and swifttla-generate link: the standard declarations, and the types and
 /// operators the engine models share. An author's plugin does not link the engine's.
 package var engineLinkedDeclarations: [any TLALinked.Type] {
-    standardLinkedDeclarations + [NumberedGraph.self, EngineGraphs.self]
+    standardLinkedDeclarations + [NumberedGraph.self, EngineGraphs.self, AdmissionRules.self]
 }
 
 // MARK: - Macros
@@ -57,6 +57,12 @@ extension ModelExpansion {
                 if inherited.contains("TLAValueType") { return ["@_TLAValueEnum"] }
             }
             return []
+        }
+        if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
+           !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
+           let body = method.body, !Gate.linkedAwaits(in: body).isEmpty,
+           WiredSystemSyntax.recognizes(declaration) {
+            return ["@_TLAProcessWitness"]
         }
         // The types of a model with members and an own part are the own part's. A model declared inside is a member.
         if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
@@ -239,7 +245,7 @@ extension ModelExpansion {
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
                     try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
-                        + serviceInterfaces(system, in: host)
+                        + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))

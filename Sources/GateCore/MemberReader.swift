@@ -88,9 +88,9 @@ struct Held {
     }
 
     struct Queues {
-        let inbox: FieldID
+        var inbox: FieldID?
         /// `nil` when the member has no outputs.
-        let outbox: FieldID?
+        var outbox: FieldID?
         /// Room in each queue, set by `@Linked(capacity:)`.
         let capacity: Int
         let delivery: LinkedDelivery
@@ -200,8 +200,69 @@ struct Holding {
         guard let member = service(role) else { return nil }
         return member.model.actions.prefix(member.authored).first { $0.name.swift == operation }
     }
-    /// `@Outputs(of: \Self.name)` methods, by the member's property name.
+    /// `@Outputs(of: \\Self.name)` methods, by the member's property name.
     var handlers: [String: FunctionDeclSyntax] = [:]
+    /// Output methods in declaration order. The dictionary above also contains
+    /// inline owned handlers, which have no queue.
+    var linkedHandlers: [String] = []
+
+    struct Wire {
+        let role: String
+        let field: FieldID
+        let capacity: Int
+    }
+
+    /// A declaration can offer result-bearing inputs without any process calling
+    /// them. Only allocate queues after resolving the actual calls and bindings.
+    mutating func allocateWires(
+        hasOwnSteps: Bool, calls: Set<String>, fields: inout [Model.Field], scope: inout Scope
+    ) throws(Refusal) -> [Wire] {
+        let linked = owned.values.filter { $0.queues != nil }.sorted { $0.field.index < $1.field.index }
+        for held in linked where held.member.outputs != nil && handlers[held.name] == nil {
+            throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.",
+                          span: fields[held.field.index].span)
+        }
+        let layout = LinkedWire.layout(
+            members: linked.map(\.name), handlers: linkedHandlers,
+            hasOwnSteps: hasOwnSteps || !handlers.isEmpty,
+            injected: Set(owned.values.flatMap { $0.bindings.values }), calls: calls,
+            canReply: Set(linked.filter { $0.copies == nil && $0.queues?.delivery.outputs != nil }.map(\.name)))
+        var result: [Wire] = []
+        for wire in layout.wires {
+            guard let held = owned[wire.role], var queues = held.queues else { continue }
+            let at = fields[held.field.index].span
+            let id = FieldID(fields.count)
+            let element: ModelType, suffix: String
+            switch wire {
+            case .input:
+                suffix = "inbox"
+                element = .enumeration(queues.delivery.inputs)
+                queues.inbox = id
+            case .output, .reply:
+                guard let outputs = queues.delivery.outputs else {
+                    throw Refusal(message: "The linked service has no output cases.", span: at)
+                }
+                suffix = "outbox"
+                element = .enumeration(outputs)
+                queues.outbox = id
+            }
+            let name = Name("\(held.name).\(suffix)", tla: "\(held.name.dropFirst())_\(suffix)")
+            let empty: Expr
+            do {
+                if let copies = held.copies {
+                    empty = try .dictionaryLiteral([], key: copies.type, value: .array(element), at: at)
+                } else {
+                    empty = try .arrayLiteral([], of: element, at: at)
+                }
+            } catch { throw Refusal(message: error.description, span: at) }
+            fields.append(.init(name: name, type: empty.type, start: .value(empty), span: at, storage: .queue))
+            scope.declare(field: name.swift, empty.type)
+            owned[wire.role]?.queues = queues
+            result.append(Wire(role: wire.role, field: id, capacity: queues.capacity))
+        }
+        return result
+    }
+
     /// The outputs being taken, outermost first, as `member.output`. `OwnedOutputGraph` has refused every loop
     /// before any body is read, so one met again is a defect here.
     var active: [String] = []
@@ -211,7 +272,7 @@ struct Holding {
 
     /// The fields that hold members: changed only through the member's own actions.
     var memberFields: Set<Int> {
-        Set(owned.values.flatMap { [$0.field.index] + [$0.queues?.inbox.index, $0.queues?.outbox?.index].compactMap { $0 } })
+        Set(owned.values.flatMap { [$0.field.index] + [$0.queues?.inbox?.index, $0.queues?.outbox?.index].compactMap { $0 } })
     }
 }
 
@@ -437,7 +498,22 @@ extension StmtReader {
     func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, returning values: [Expr],
                _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], values: [Expr]) {
         let reads = values.map { Stmt.when($0, $0.span) }
-        let locals = Held.fresh(Stmt.locals(in: action.body + reads), of: held.member.model, &scope)
+        // Native delivery asks actionCandidates() before accepting a message.
+        // Move each explicit domain with the same parameter and setting bindings
+        // as the action itself, including references to earlier arguments.
+        var body: [Stmt] = []
+        if held.queues != nil, arguments != nil {
+            for (index, parameter) in action.parameters.enumerated() {
+                guard case .members(let members) = parameter.domain else { continue }
+                let at = parameter.span
+                let input = Expr.parameter(ParameterID(index), parameter.type, at: at)
+                do {
+                    body.append(.when(try .apply(.setContains, [members, input], at: at), at))
+                } catch { throw Refusal(message: error.description, span: at) }
+            }
+        }
+        body += action.body
+        let locals = Held.fresh(Stmt.locals(in: body + reads), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
         let move = held.move(parameter: { id, span in
             let type = types[id.index]
@@ -446,7 +522,7 @@ extension StmtReader {
             }
             return .local(arguments[id.index], type, at: span)
         }, local: { locals[$0]! })
-        return (try carry(action.body, held, move, pending: [], &scope), values.map { $0.moved(move) })
+        return (try carry(body, held, move, pending: [], &scope), values.map { $0.moved(move) })
     }
 
     /// Keep a member's process independent of the holder's inputs and queue takes.
@@ -506,7 +582,7 @@ extension StmtReader {
 
     /// `try $chime.send(.hear)`: the message joins the end of the linked member's inbox.
     private func send(_ call: FunctionCallExprSyntax, to held: Held, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
-        guard let queues = held.queues, call.arguments.count == 1, let only = call.arguments.first, only.label == nil,
+        guard let queues = held.queues, let inbox = queues.inbox, call.arguments.count == 1, let only = call.arguments.first, only.label == nil,
             call.trailingClosure == nil else { throw expressions.refuse(call, "Send one message: `\(held.name).send(.action)`.") }
         let at = expressions.span(call)
         let message = try expressions.read(only.expression, &scope, expecting: .enumeration(held.member.inputs))
@@ -523,8 +599,8 @@ extension StmtReader {
             }
         }
         return [try malformed(call) { () throws(Expr.Malformed) -> Stmt in
-            let list = try held.queue(queues.inbox, type: type, at: at)
-            return try held.writing(.apply(.arrayAppending, [list, request], at: at), to: queues.inbox, at: at)
+            let list = try held.queue(inbox, type: type, at: at)
+            return try held.writing(.apply(.arrayAppending, [list, request], at: at), to: inbox, at: at)
         }]
     }
 
