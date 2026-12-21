@@ -82,9 +82,8 @@ struct GeneratedAtomicUpdateProofTests {
     // The action overflows in its first arm, which now traps in the author's method, so only the export is checked.
     @Test("Conditional overflow exports the program's own module and emits its machine")
     func conditionalOverflowKeepsBooleanPrefix() throws {
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
-            in: syntaxSpecification(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")))
         let file = "GeneratedAtomicUpdateProofFixtures.swift"
+        let program = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: file).program
         let turn = try CheckedTurn(machine: GeneratedMixedPrefixOverflowModel.Machine.self, in: file)
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
         let explicit = try CheckedTurn(source: source, declaration: "GeneratedMixedPrefixOverflowModel", file: file, identity: program.identity)
@@ -210,8 +209,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A captured Boolean equality uses its compiled operands and operator")
     func capturedBooleanEqualityKeepsCompiledComparison() throws {
-        let compiled = try syntaxSpecification(GeneratedBooleanEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try compiledFixture(GeneratedBooleanEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").program
         let action = try #require(program.behavior.actions.first)
         guard case .define(_, let comparison, _) = action.body,
               case .equal = comparison.operation, comparison.children.count == 2,
@@ -252,8 +250,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A captured scalar predicate keeps its compiled comparison and negation")
     func capturedPredicateKeepsCompiledOperators() throws {
-        let compiled = try syntaxSpecification(GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try compiledFixture(GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").program
         let action = try #require(program.behavior.actions.first)
         guard case .define(_, let predicate, _) = action.body,
               case .not = predicate.operation, predicate.children.count == 1,
