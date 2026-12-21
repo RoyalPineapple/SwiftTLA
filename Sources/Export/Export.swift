@@ -35,6 +35,8 @@ extension Model {
         let preludeAt = declarations.count
         // A process waiting with no possible turn is stuck. An action can wait for a caller.
         var checks = ExportedConfiguration(names, checksDeadlock: !processes.isEmpty)
+        checks.assumptionsOnly = fields.isEmpty && actions.isEmpty && !claims.isEmpty && claims.allSatisfy { $0.role == .assumption }
+            && temporals.isEmpty && refinements.isEmpty
         checks.views = helpers.indices.filter { helpers[$0].isStateView }.map { names.helpers[$0] }
         var imports: [TLAName: ExportedModule] = [:]
         // What must hold of the settings for the constants and starting values to exist at all.
@@ -51,7 +53,7 @@ extension Model {
             }
             if let permutations { declarations.append(.define(names.symmetries[index], as: permutations)) }
         }
-        if fields.count > 1 {
+        if fields.count != 1 && !checks.assumptionsOnly {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
         }
         // A definition comes before its uses, so a helper is written after the helpers it calls.
@@ -94,7 +96,7 @@ extension Model {
             }
         }
         for condition in assumed { declarations.append(.assume(condition)) }
-        declarations.append(.define(names.initial, as: .conjunction(starts)))
+        if !checks.assumptionsOnly { declarations.append(.define(names.initial, as: .conjunction(starts))) }
 
         guard let order = Self.actionOrder(actions, queries: queries) else { throw ExportDefect("cyclic enabledness queries") }
         var stepsByIndex = [TLA?](repeating: nil, count: actions.count)
@@ -165,9 +167,10 @@ extension Model {
             declarations.append(.define(names.terminating, as: .conjunction(finished + [.prefix(.unchanged, .name(variables))])))
             steps.append(.name(names.terminating))
         }
-        declarations.append(.define(names.next, as: .disjunction(steps)))
-
-        try translate.specifications(variables: variables, steps: steps, promises: promises, into: &declarations, checks: &checks)
+        if !checks.assumptionsOnly {
+            declarations.append(.define(names.next, as: .disjunction(steps)))
+            try translate.specifications(variables: variables, steps: steps, promises: promises, into: &declarations, checks: &checks)
+        }
 
         var actionProperties: [TLAName] = []
         for (index, claim) in claims.enumerated() {
@@ -309,7 +312,7 @@ extension Model {
             translate.belongs(.name(names.fields[index]), to: field.type)
         }
         declarations += translate.typeDeclarations
-        declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
+        if !checks.assumptionsOnly { declarations.append(.define(names.typeInvariant, as: .conjunction(typed))) }
 
         let configured = try translate.settings(&declarations)
         var prelude: [TLADeclaration] = []
@@ -332,7 +335,7 @@ extension Model {
             let ids = pool.size == nil ? nil : "{\(pool.ids.joined(separator: ", "))}"
             checks.constants.append(.init(name: names.pools[index], value: ids))
         }
-        checks.invariants.append(names.typeInvariant)
+        if !checks.assumptionsOnly { checks.invariants.append(names.typeInvariant) }
         checks.properties = names.temporals + names.refinements + actionProperties
         let module: TLAModule
         do {

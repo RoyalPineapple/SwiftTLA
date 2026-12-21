@@ -880,6 +880,7 @@ struct ModelReader {
                 }
                 var claim = expressions
                 claim.readsArrival = true
+                claim.recordsEvaluations = mark == Vocabulary.assumption && fields.isEmpty && steps.isEmpty && processFunction == nil
                 if mark != Vocabulary.assumption { claim.selectedActions = steps }
                 let condition = try HelperReader(expressions: claim).value(of: body, &scope, giving: .bool, at: variable)
                 let roles: [String: Model.Claim.Role] = [
