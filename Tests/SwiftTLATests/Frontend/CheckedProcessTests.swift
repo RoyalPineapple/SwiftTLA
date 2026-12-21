@@ -25,7 +25,7 @@ import Testing
     @Test func anEmptyRangeStartsFinished() throws {
         #expect(CheckedEmptyRange().position == .finished)
         let start = try #require(CheckedEmptyRange.Machine.initialMachines().first)
-        #expect(try !start._hasUnfinishedProcess)
+        #expect(!start._hasUnfinishedProcess)
         #expect(try start.successors(for: .unreachable).isEmpty)
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 2)
         #expect(graph.transitions.count == 1)
