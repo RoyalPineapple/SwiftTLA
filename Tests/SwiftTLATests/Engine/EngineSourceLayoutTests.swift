@@ -95,6 +95,8 @@ struct EngineSourceLayoutTests {
             #expect(!expanded.contains(marker))
         }
         #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))
+        #expect(expanded.contains("var pinger: Pinger = Pinger()"))
+        #expect(expanded.contains("var ponger: Ponger = Ponger()"))
     }
 
     @Test("a shared type and a library in one file become plain Swift that a plugin can link")
