@@ -66,6 +66,30 @@ extension Gate {
 }
 
 extension Gate {
+    /// Only unqualified optional constructors are shorthand for a payload or its absence.
+    package enum OptionalValue {
+        case absent
+        case present(ExprSyntax)
+
+        package init?(_ expression: ExprSyntax) {
+            if expression.is(NilLiteralExprSyntax.self) {
+                self = .absent
+                return
+            }
+            if let member = expression.as(MemberAccessExprSyntax.self), member.base == nil,
+               member.declName.argumentNames == nil, member.declName.baseName.text == "none" {
+                self = .absent
+                return
+            }
+            guard let call = expression.as(FunctionCallExprSyntax.self),
+                  let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
+                  member.declName.argumentNames == nil, member.declName.baseName.text == "some",
+                  call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+            self = .present(argument.expression)
+        }
+    }
+
     /// Read the two return forms of a Progress step before checking the payload.
     package enum ProgressReturn {
         case pending

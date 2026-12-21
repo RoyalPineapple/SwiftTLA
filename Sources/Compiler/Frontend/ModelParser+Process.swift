@@ -388,16 +388,11 @@ extension ParserSession {
                 return immediateBooleanReturn(payload, scope: local, paths: paths, onNil: onNil)
             }
             if let save {
-                if payload.is(NilLiteralExprSyntax.self) || payload.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "none" {
-                    return save(nil)
-                }
                 let expression: ExprSyntax
-                if let call = payload.as(FunctionCallExprSyntax.self),
-                   call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "some",
-                   let argument = call.arguments.first {
-                    expression = argument.expression
-                } else {
-                    expression = payload
+                switch Gate.OptionalValue(payload) {
+                case .absent: return save(nil)
+                case .present(let value): expression = value
+                case nil: expression = payload
                 }
                 guard let value = decodeTypedFacadeValue(expression, scope: local) else { return nil }
                 return save(value)
@@ -444,21 +439,19 @@ extension ParserSession {
            let element = group.elements.first, element.label == nil {
             return immediateBooleanReturn(element.expression, scope: scope, paths: paths, onNil: onNil)
         }
-        if syntax.is(NilLiteralExprSyntax.self) { return onNil }
-        if let member = syntax.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil,
-           member.declName.baseName.text == "none" { return onNil }
+        if let constructor = Gate.OptionalValue(syntax) {
+            switch constructor {
+            case .absent: return onNil
+            case .present(let payload):
+                guard let value = decodeTypedFacadeValue(payload, scope: scope, expectedType: .bool) else { return nil }
+                return [.ifElse(value, paths.onTrue, paths.onFalse)]
+            }
+        }
         if let conditional = Self.swiftConditional(syntax),
            let test = decodeTypedFacadeValue(conditional.condition, scope: scope, expectedType: .bool),
            let yes = immediateBooleanReturn(conditional.then, scope: scope, paths: paths, onNil: onNil),
            let no = immediateBooleanReturn(conditional.else, scope: scope, paths: paths, onNil: onNil) {
             return [.ifElse(test, yes, no)]
-        }
-        if let call = syntax.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           member.base == nil, member.declName.argumentNames == nil, member.declName.baseName.text == "some",
-           call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-           call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-           let value = decodeTypedFacadeValue(argument.expression, scope: scope, expectedType: .bool) {
-            return [.ifElse(value, paths.onTrue, paths.onFalse)]
         }
         if let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: .bool), Self.producesBoolean(value) {
             return [.ifElse(value, paths.onTrue, paths.onFalse)]

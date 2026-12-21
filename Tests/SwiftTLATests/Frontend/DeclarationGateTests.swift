@@ -64,6 +64,36 @@ struct DeclarationGateTests {
         #expect(Gate.check(source: source, file: "Source.swift").models.isEmpty)
     }
 
+    @Test func explicitOptionalResultsSurviveABranch() throws {
+        let source = """
+            @TLAModel struct Choice {
+                private(set) var flag = true
+                private(set) var seen: [Bool] = []
+                @Process private static func run() async throws {
+                    while let left = try await choose() {
+                        if left { try await clear() } else { try await set() }
+                        try await record(left)
+                    }
+                }
+                @Step private func choose() -> Bool? {
+                    guard seen.count < 2 else { return .none }
+                    return .some(flag)
+                }
+                @Step private mutating func clear() { flag = false }
+                @Step private mutating func set() { flag = true }
+                @Step private mutating func record(_ left: Bool) { seen.append(left) }
+            }
+            """
+        let declaration = try read(source)
+        #expect(declaration.unresolved.isEmpty)
+        let plan = try #require(declaration.process?.plan)
+        #expect(plan.locals.map(\.name) == ["left"])
+        #expect(plan.turns.count == 4)
+        let model = try #require(declaration.model)
+        let module = try #require(Gate.check(source: source, file: "Choice.swift").models.first)
+        #expect(try model.exported() == module.exported())
+    }
+
     @Test func authoringFixUsesTheOriginalToken() throws {
         let result = try read("""
             // Another declaration precedes the model
