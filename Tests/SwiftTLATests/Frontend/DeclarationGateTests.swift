@@ -304,6 +304,18 @@ extension DeclarationGateTests {
 }
 
 extension DeclarationGateTests {
+    @Test func processDispatchUsesTheCheckedTurnsAndKeepsLateRefusalsOnACopy() throws {
+        let fixture = try fixtureDeclaration(of: "SequentialLateRefusal", in: "SequentialRunToCompletionFixtures.swift")
+        let declaration = try #require(fixture.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: declaration)
+        let model = try #require(checked.model, "\(checked.unresolved)")
+        let expansion = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked)
+        let authored = try #require(expansion.model.surface.authoredStruct)
+        #expect(authored.process?.turns.map(\.name) == model.processes.first?.turns.map(\.name))
+        #expect(authored.actions.isEmpty)
+        #expect(authored.inPlaceSteps == ["prepare"])
+    }
+
     @Test func actionLabelsComeFromTheSameDeclarationAsTheDispatchCase() throws {
         let source = """
             @TLAModel struct Switchboard {

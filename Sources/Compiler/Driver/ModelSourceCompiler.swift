@@ -264,7 +264,7 @@ package enum ModelSourceCompiler {
             surface.actionLocations[action.swiftName] = locate?(function, function)
         }
         surface.authoredStruct = authored.generatedMachineFacts
-        for name in inPlaceSteps { surface.authoredStruct?.actions[name]?.refusesBeforeWriting = true }
+        surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
             if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {
