@@ -1177,8 +1177,10 @@ struct ProcessControl {
             ]))
         let arguments = LabeledExprListSyntax(zip(yesArguments, noArguments).map { first, second in
             let condition = ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(selector)))
-            let choice = TernaryExprSyntax(condition: condition, questionMark: .infixQuestionMarkToken(trailingTrivia: .space),
-                thenExpression: first.expression.trimmed, colon: .colonToken(trailingTrivia: .space), elseExpression: second.expression.trimmed)
+            let choice = TernaryExprSyntax(condition: condition,
+                questionMark: .infixQuestionMarkToken(leadingTrivia: .space, trailingTrivia: .space),
+                thenExpression: first.expression.trimmed, colon: .colonToken(leadingTrivia: .space, trailingTrivia: .space),
+                elseExpression: second.expression.trimmed)
             return first.with(\.expression, ExprSyntax(choice))
         })
         var call = yesCall

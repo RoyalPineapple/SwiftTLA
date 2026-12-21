@@ -1,3 +1,7 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+import enum SwiftTLAGateCore.Gate
 import Testing
 @testable import SwiftTLA
 
@@ -110,5 +114,23 @@ extension ImplicitTurnTests {
         let namedLive = try #require(try named._liveInsideOutcomes(1).first)
         #expect(implicitLive.machine.state.count == 8 && implicitLive.machine.state.observed == 4)
         #expect(namedLive.machine.state.count == 8 && namedLive.machine.state.observed == 4)
+    }
+}
+
+extension ImplicitTurnTests {
+    @Test func aJoinedRequestArgumentParsesAsAConditionalInSwift() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("TestingTests/DirectedCallsFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let declarations = Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let client = try #require(declarations.first { $0.name.text == "MeterClient" })
+        let checked = Gate.check(declaration: client)
+        let requests = checked.linkedCalls.values.map(\.invocation.call)
+        let request = try #require(requests.first { $0.arguments.first?.expression.is(TernaryExprSyntax.self) == true })
+        let parsed = Parser.parse(source: request.trimmedDescription)
+        #expect(!parsed.hasError, "\(request)")
+        let tokens = parsed.tokens(viewMode: .sourceAccurate).map(\.tokenKind)
+        #expect(tokens.contains(.infixQuestionMark))
+        #expect(!tokens.contains(.postfixQuestionMark))
     }
 }
