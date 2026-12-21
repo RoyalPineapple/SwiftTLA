@@ -2,7 +2,8 @@ import Foundation
 import SwiftTLA
 import SwiftTLACompiler
 import Testing
-import UpstreamParity
+import enum SwiftTLAGateCore.Gate
+@testable import UpstreamParity
 
 struct AuthoredReadIdentityTests {
     private static let model = "DistinctWriteReadModel"
@@ -14,8 +15,8 @@ struct AuthoredReadIdentityTests {
 
     /// `z` reads `x` after the step writes 1 to it; `y` holds the argument, so a read of `y` in place of `x` gives a
     /// different `z` only when the argument is 2.
-    private func compile() throws -> CompiledModel {
-        try CompiledModel(source: """
+    private func compile() throws -> any GraphSpecification {
+        let source = """
             @TLAModel
             struct \(Self.model) {
                 private(set) var x = 0
@@ -28,7 +29,8 @@ struct AuthoredReadIdentityTests {
                     z = x
                 }
             }
-            """, declarationNamed: Self.model)
+            """
+        return try CheckedGraphSpecification(result: Gate.check(source: source, file: "Copy.swift"), declaration: Self.model)
     }
 
     private func tlaCaptures(_ source: String, action: String) throws -> [Capture] {
@@ -46,7 +48,7 @@ struct AuthoredReadIdentityTests {
         return source.replacingOccurrences(of: original, with: changed)
     }
 
-    private func checkTLARead(_ rendered: RenderedSpecification) throws -> String {
+    private func checkTLARead(_ rendered: any GraphSpecification) throws -> String {
         let action = try #require(rendered.actions.first { $0.sourceName == "copy" }).emittedBaseName
         let original = rendered.tlaBundle.root.tla
         let captures = try tlaCaptures(original, action: action)
@@ -61,9 +63,14 @@ struct AuthoredReadIdentityTests {
         return mutated
     }
 
+    @Test func lastReadUsesTheFirstPhysicalWrite() throws {
+        let rendered = try compile()
+        _ = try checkTLARead(rendered)
+    }
+
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func emittedActionAndReadSubstitutionAreDistinguishedByTLC() throws {
-        let rendered = try compile().render()
+        let rendered = try compile()
         let bundle = rendered.tlaBundle
         let mutant = try checkTLARead(rendered)
         let actions = rendered.actions.filter { $0.sourceName == "copy" }
