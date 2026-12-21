@@ -156,7 +156,8 @@ extension ParserSession {
             }
             // The authored test is already in the body. The loop marker
             // sets the physical return address for a call back to this turn.
-            return (owner, .init(label: label, statements: body, loopCondition: call.callReturnsHere ? .value(.bool(true)) : nil))
+            return (owner, .init(label: label, statements: body, loopCondition: call.callReturnsHere ? .value(.bool(true)) : nil,
+                permitsRepeatedAssignments: call.isImplicit))
         }
     }
 }
