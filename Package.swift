@@ -237,7 +237,7 @@ if hasPorts {
             "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry",
             "UpstreamPorts",
-            "UpstreamParity",
+            "UpstreamParity", "ParityModels",
             "SwiftTLAModelExpansion", "PortTestScope",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
@@ -272,7 +272,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
-            "UpstreamParity",
+            "UpstreamParity", "ParityModels",
             // The composed graph comparison reads fixtures through the gate and the export.
             "SwiftTLAGateCore", "SwiftTLAExport",
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),

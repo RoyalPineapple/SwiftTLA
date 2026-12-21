@@ -1,7 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
-@testable import UpstreamParity
+@testable import ParityModels
 
 struct RecordUnionOrderingTests {
     @Test("structural duplicates keep their first representative in encounter order")

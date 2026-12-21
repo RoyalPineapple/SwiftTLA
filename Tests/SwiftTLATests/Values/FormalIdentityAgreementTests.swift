@@ -1,7 +1,7 @@
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
-@testable import UpstreamParity
+@testable import ParityModels
 
 /// Typed formal identity gives the same answers as comparing formal values.
 ///
