@@ -82,7 +82,7 @@ Within these passes, `IRExpr` carries expressions from lowering through type che
 
 ## How a process runs and exports
 
-Gate reads the process once per compilation and records its control flow in
+Gate resolves the process and records its control flow in
 `Model.Process.Plan`. A named `@Step` takes its own turn. An uninterrupted
 region of ordinary Swift statements takes one inferred turn. A branch, a
 return or the end of a loop adds no empty turn. Each process instance has its
