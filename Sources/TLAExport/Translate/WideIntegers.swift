@@ -80,10 +80,11 @@ extension Model {
         // Ranges, indexes, sizes and recursion bounds use TLC integers internally.
         // Never feed them a tuple or mix integer representations across an INSTANCE.
         if let unsupported { throw ExportDefect("Cannot export \(unsupported) with 64-bit integers") }
-        for index in helpers.indices where helpers[index].value.calledHelpers.contains(index) {
+        for index in helpers.indices {
+            guard let edge = helpers[index].recursiveEdge(at: index, helper: { helpers[$0] }) else { continue }
             // A smaller substructure needs no runtime integer comparison.
             // Set cardinalities are ordinary TLC integers even for sets of words.
-            switch helpers[index].recursion(at: index, helper: { helpers[$0] }) {
+            switch edge.rule {
             case .subtree, .subtracting: break
             default: throw ExportDefect("64-bit integers with this recursion bound are unsupported")
             }

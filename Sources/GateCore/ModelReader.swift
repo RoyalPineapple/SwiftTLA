@@ -807,22 +807,13 @@ struct ModelReader {
                 checked.append((helpers.count, Syntax(generated.node)))
                 helpers.append(generated.helper)
             }
-            // A bounded direct call is allowed. A cycle through another helper is not.
             for (index, node) in checked {
-                var seen: Set<Int> = []
-                var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
-                if helpers[index]?.recursion(at: index, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
-                    reached.removeAll { $0 == index }
-                }
-                while let next = reached.popLast() {
-                    if next == index {
-                        let name = helpers[index]?.name.swift ?? node.trimmedDescription
-                        refusals.append(
-                            expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
-                        break
-                    }
-                    if seen.insert(next).inserted, helpers.indices.contains(next), let other = helpers[next] { reached += other.value.calledHelpers }
-                }
+                guard let helper = helpers[index], helper.hasUnboundedCycle(at: index, helper: {
+                    helpers.indices.contains($0) ? helpers[$0] : nil
+                }) else { continue }
+                let name = helper.name.swift
+                refusals.append(
+                    expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
             }
             checked.removeAll()
         }
