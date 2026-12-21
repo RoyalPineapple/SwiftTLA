@@ -1,3 +1,4 @@
+import enum SwiftTLACheckedModel.LinkedWire
 import struct SwiftTLACheckedModel.Model
 import SwiftSyntax
 import SwiftTLA
@@ -123,22 +124,6 @@ extension SwiftBackend {
             wires.append(WireSource(handle: handle, box: box, output: output, copyType: copy?.typeName, delivery: delivery,
                                     expression: bound ?? expression, condition: condition))
         }
-        // The `@Outputs` method of a `@Linked` member takes every output of its member through a wire of its own: its
-        // step runs the method on the whole model with the member's typed `Output`.
-        let capacityOf = Dictionary(uniqueKeysWithValues: system.members.map { ($0.handle, $0.capacity) })
-        for handler in inFlightHandlers(system) {
-            let delivery = SystemFormalNames.deliveryStepName(from: handler.memberHandle, effect: "outputs")
-            let many = copies.contains(handler.memberHandle)
-            let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
-            try addWire(handler.memberHandle, delivery, output: true) { box in
-                """
-                SwiftTLA.SystemWire(from: \(box), \(sender).self,
-                    handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : ""))) },
-                    dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
-                    capacity: \(capacityOf[handler.memberHandle] ?? 1), delivery: .\(name(delivery))\(many ? "(_id)" : ""))
-                """
-            }
-        }
         // An `@Owned` member's `@Outputs` method runs inside the step that makes the output: no wire, no queue.
         let linkedHandles = Set(system.members.filter(\.isLinked).map(\.handle))
         let handlers = try system.handlers.filter {
@@ -155,30 +140,52 @@ extension SwiftBackend {
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
             """
         }
-        // The model's own code sends to a `@Linked` member through its door, `$member.send(_:)`: a wire of its own from
-        // the own part, after the `@Outputs` wires.
         let sends = sendTargets(system)
         let destinations = calls.union(system.members.flatMap { $0.bindings.map(\.target) })
         let callers = Set(sends.filter { !$0.isCopies && destinations.contains($0.handle) }.map(\.handle))
-        for member in sends {
-            let delivery = SystemFormalNames.deliveryStepName(from: ownRole, effect: "_send_" + member.handle)
-            let many = copies.contains(member.handle)
-            try addWire(member.handle, delivery, output: false) { box in
-                """
-                SwiftTLA.SystemWire(sendingTo: \(box), \(member.typeName).Machine.self, from: \(parent),
-                    role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
-                    \(many ? "copy: _id, " : "")delivery: .\(name(delivery))\(many ? "(_id)" : ""))
-                """
+        let outputs = inFlightHandlers(system)
+        let layout = LinkedWire.layout(handlers: outputs.map(\.memberHandle), inputs: sends.map(\.handle), replies: callers)
+        for wire in layout {
+            let handle: String
+            switch wire {
+            case .input(let role), .output(let role), .reply(let role): handle = role
             }
-        }
-        for member in sends where callers.contains(member.handle) {
-            guard !system.handlers.contains(where: { $0.memberHandle == member.handle }) else { continue }
-            let delivery = SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs")
-            try addWire(member.handle, delivery, output: true, condition: "\(member.typeName).Machine._hasReplies") { box in
-                """
-                SwiftTLA.SystemWire<\(specification)>(
-                    returningFrom: \(box), capacity: \(member.capacity), delivery: .\(name(delivery)))
-                """
+            guard let member = system.members.first(where: { $0.handle == handle }) else {
+                throw SourceParseDiagnostic(message: "The linked wire has no member '\(handle)'.", source: host)
+            }
+            let many = member.isCopies
+            let delivery = SystemFormalNames.deliveryStepName(from: handle, effect: "outputs")
+            switch wire {
+            case .output:
+                guard let handler = outputs.first(where: { $0.memberHandle == handle }) else {
+                    throw SourceParseDiagnostic(message: "No output handler for '\(handle)'.", source: member.site)
+                }
+                try addWire(handle, delivery, output: true) { box in
+                    """
+                    SwiftTLA.SystemWire(from: \(box), \(member.typeName).Machine.self,
+                        handler: { _model, _output in
+                            try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))
+                        },
+                        dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
+                        capacity: \(member.capacity), delivery: .\(name(delivery))\(many ? "(_id)" : ""))
+                    """
+                }
+            case .input:
+                let receive = SystemFormalNames.deliveryStepName(from: ownRole, effect: "_send_" + handle)
+                try addWire(handle, receive, output: false) { box in
+                    """
+                    SwiftTLA.SystemWire(sendingTo: \(box), \(member.typeName).Machine.self, from: \(parent),
+                        role: \(String(reflecting: handle)), capacity: \(member.capacity),
+                        \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""))
+                    """
+                }
+            case .reply:
+                try addWire(handle, delivery, output: true, condition: "\(member.typeName).Machine._hasReplies") { box in
+                    """
+                    SwiftTLA.SystemWire<\(specification)>(
+                        returningFrom: \(box), capacity: \(member.capacity), delivery: .\(name(delivery)))
+                    """
+                }
             }
         }
         var actionCases: [String] = [], descriptions: [String] = []
