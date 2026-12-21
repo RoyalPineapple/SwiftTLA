@@ -20,6 +20,7 @@ package struct PetersonModel {
 
     static func otherProcess(_ process: Process) -> Process { process == .one ? Process.two : Process.one }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("proc") @Process
     private static func proc(@In(1...2) id: Int) async throws {
         while true {
@@ -32,24 +33,24 @@ package struct PetersonModel {
         }
     }
 
-    @TLAName("a0") @Step private func noncriticalSection(_ id: Int) {}
+    @TLAName("a0") @Unfair @Step private func noncriticalSection(_ id: Int) {}
 
-    @TLAName("a1") @Step private mutating func raiseInterestFlag(_ id: Int) {
+    @TLAName("a1") @Unfair @Step private mutating func raiseInterestFlag(_ id: Int) {
         interested[Self.process(id)] = true
     }
 
-    @TLAName("a2") @Step private mutating func giveOtherProcessPriority(_ id: Int) {
+    @TLAName("a2") @Unfair @Step private mutating func giveOtherProcessPriority(_ id: Int) {
         turn = Self.otherProcess(Self.process(id))
     }
 
-    @TLAName("a3") @Step private mutating func awaitPermissionToEnter(_ id: Int) throws {
+    @TLAName("a3") @Unfair @Step private mutating func awaitPermissionToEnter(_ id: Int) throws {
         let process = Self.process(id)
         try #when(!interested[Self.otherProcess(process)] || turn == process)
     }
 
-    @TLAName("cs") @Step private func criticalSection(_ id: Int) {}
+    @TLAName("cs") @Unfair @Step private func criticalSection(_ id: Int) {}
 
-    @TLAName("a4") @Step private mutating func clearInterestFlag(_ id: Int) {
+    @TLAName("a4") @Unfair @Step private mutating func clearInterestFlag(_ id: Int) {
         interested[Self.process(id)] = false
     }
 
