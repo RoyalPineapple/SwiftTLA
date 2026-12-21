@@ -15,10 +15,21 @@ struct DirectedCallsTests {
         #expect(throws: LinkedDoorError.requiresCaller) { try door.send(.reserve) }
     }
 
+    @Test("Named and implicit callers can share the last unit")
+    func mixed() async throws {
+        let report = try await #check(MixedStore.self)
+        #expect(report.claims["noDoubleAllocation"] == .held)
+        #expect(report.claims["exactlyOneAfterBothAnswers"] == .held)
+        #expect(report.claims["completed"] == .held)
+        #expect(report.claims["checkoutWins"] == .reached)
+        #expect(report.claims["warehouseWins"] == .reached)
+    }
+
     @Test("Either client can take the last unit and both receive exactly one answer")
     func store() async throws {
         let report = try await #check(Store.self)
         #expect(report.claims["noDoubleAllocation"] == .held)
+        #expect(report.claims["successRequiresAnswer"] == .held)
         #expect(report.claims["exactlyOneAfterBothAnswers"] == .held)
         #expect(report.claims["completed"] == .held)
         #expect(report.claims["checkoutWins"] == .reached)

@@ -11,12 +11,18 @@ struct Store {
         !(checkout.reserved && warehouse.removed)
     }
 
-    @Invariant var exactlyOneAfterBothAnswers: Bool {
-        !(checkout.answered && warehouse.answered) || checkout.reserved != warehouse.removed
+    @Invariant var successRequiresAnswer: Bool {
+        (!checkout.reserved || checkout.answered) && (!warehouse.removed || warehouse.answered)
     }
 
-    // Each wire is weakly fair and each client's process is fair.
-    @Temporal var completed: TemporalProperty { .eventually(checkout.answered && warehouse.answered) }
+    @Invariant var exactlyOneAfterBothAnswers: Bool {
+        !checkout.answered || !warehouse.answered || checkout.reserved != warehouse.removed
+    }
+
+    // Both processes start once. Check with fair process turns and wire delivery.
+    @Temporal var completed: TemporalProperty {
+        .eventually(checkout.answered && warehouse.answered)
+    }
 
     @Reachable var checkoutWins: Bool {
         checkout.answered && warehouse.answered && checkout.reserved && !warehouse.removed
@@ -44,7 +50,6 @@ struct Inventory {
     }
 }
 
-
 @Fair @TLAModel
 struct Checkout {
     @Linked var inventory: Inventory
@@ -55,12 +60,48 @@ struct Checkout {
         reserved = try await inventory.reserve()
         answered = true
     }
-
-    @Invariant var atomicAnswer: Bool { !reserved || answered }
 }
 
 @Fair @TLAModel
 struct Warehouse {
+    @Linked var inventory: Inventory
+    private(set) var answered = false
+    private(set) var removed = false
+
+    @Process private mutating func reportDamage() async throws {
+        removed = try await inventory.remove()
+        answered = true
+    }
+}
+
+@TLAModel
+struct MixedStore {
+    @Linked(capacity: 2) var inventory = Inventory()
+    @Owned private(set) var checkout = Checkout(inventory: \Self.$inventory)
+    @Owned private(set) var warehouse = NamedWarehouse(inventory: \Self.$inventory)
+
+    @Invariant var noDoubleAllocation: Bool {
+        !(checkout.reserved && warehouse.removed)
+    }
+
+    @Invariant var exactlyOneAfterBothAnswers: Bool {
+        !(checkout.answered && warehouse.answered) || checkout.reserved != warehouse.removed
+    }
+
+    // Each wire is weakly fair and each client's process is fair.
+    @Temporal var completed: TemporalProperty { .eventually(checkout.answered && warehouse.answered) }
+
+    @Reachable var checkoutWins: Bool {
+        checkout.answered && warehouse.answered && checkout.reserved && !warehouse.removed
+    }
+
+    @Reachable var warehouseWins: Bool {
+        checkout.answered && warehouse.answered && warehouse.removed && !checkout.reserved
+    }
+}
+
+@Fair @TLAModel
+struct NamedWarehouse {
     @Linked var inventory: Inventory
     private(set) var answered = false
     private(set) var removed = false

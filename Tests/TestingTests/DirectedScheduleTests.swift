@@ -25,6 +25,9 @@ struct DirectedScheduleTests {
         try compare(Store.Machine.self, callers: ["checkout", "warehouse"]) {
             [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
         }
+        try compare(MixedStore.Machine.self, callers: ["checkout", "warehouse"]) {
+            [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
+        }
         try compare(TwoCounters.Machine.self, callers: ["first", "second"]) {
             [Client($0.first.answered, $0.first.reserved), Client($0.second.answered, $0.second.reserved)]
         }

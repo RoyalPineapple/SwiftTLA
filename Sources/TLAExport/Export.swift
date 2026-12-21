@@ -28,6 +28,10 @@ extension Model {
         try write(forComparison: false)
     }
 
+    package func exported(linked: LinkedEncoding?) throws(ExportDefect) -> ExportedModule {
+        try write(forComparison: false, linked: linked?.model == self ? linked : nil)
+    }
+
     /// The comparison asks separately about invalid starts and every valid successor.
     package func exportedForComparison(
         freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
@@ -36,11 +40,11 @@ extension Model {
     }
 
     private func write(
-        forComparison: Bool, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
+        forComparison: Bool, linked: LinkedEncoding? = nil, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
     ) throws(ExportDefect) -> ExportedModule {
         let result: Result<ExportedModule, ExportDefect> = CompilerStack.run {
             do throws(ExportDefect) {
-                return .success(try exported(forComparison: forComparison, freezing: selection,
+                return .success(try exported(forComparison: forComparison, linked: linked, freezing: selection,
                     temporalBindings: temporalBindings, keyClasses: keyClasses))
             } catch { return .failure(error) }
         }
@@ -48,11 +52,11 @@ extension Model {
     }
 
     private func exported(
-        forComparison: Bool, inheritedWords: Bool = false, freezing selection: FreezeSelection? = nil,
+        forComparison: Bool, linked: LinkedEncoding? = nil, inheritedWords: Bool = false, freezing selection: FreezeSelection? = nil,
         temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
     ) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
-        let translate = try Translator(self, names, reportingFailures: forComparison, inheritedWords: inheritedWords)
+        let translate = try Translator(self, names, reportingFailures: forComparison, inheritedWords: inheritedWords, linked: linked)
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
@@ -141,7 +145,7 @@ extension Model {
             switch field.start {
             case .value(let value):
                 let rhs = initial(try translate.expression(value, .init()))
-                starts.append(.infix(.equal, .name(names.fields[index]), rhs))
+                starts.append(.infix(.equal, .name(names.fields[index]), linked?.encode(rhs, field: index) ?? rhs))
             case .anyOf(let choices):
                 // TLC cannot sort a set of records with incompatible field types.
                 if case .enumeration(let family) = field.type, family.isUnion, case .setLiteral(let items) = choices.kind, !items.isEmpty {
@@ -200,11 +204,11 @@ extension Model {
                     case .unordered: checks.unorderedFailures.insert(actionName)
                     }
                 }
-                let transition = formula(body.transition, names, bulleted: false, appending: freeze)
+                let transition = formula(body.transition, names, linked, bulleted: false, appending: freeze)
                 let enabled = body.checksEachChoice ? transition : .ifThenElse(allowed, transition, .bool(false))
                 declarations.append(.define(actionName, parameters: parameters, as: enabled))
             } else {
-                declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names, appending: freeze)))
+                declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names, linked, appending: freeze)))
             }
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
@@ -337,7 +341,7 @@ extension Model {
             let parameters = domain == nil ? [] : [names.position]
             let arguments = parameters.map { TLA.name($0) }
             let body = try sequencer.step(take.body, .init(parameters: arguments))
-            declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names)))
+            declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names, linked)))
             if domain != nil { queue = .apply(queue, arguments) }
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
             let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
@@ -483,7 +487,8 @@ extension Model {
     /// The outermost list is bulleted, one conjunct per line. The arms of an `IF` are written on
     /// one line with `/\\`: a bulleted list inside another is placed by column, and laying that
     /// out is the formatter's job, which this path does not use yet.
-    private func formula(_ transition: Transition, _ names: Names, bulleted: Bool = true, appending filters: [TLA] = []) -> TLA {
+    private func formula(_ transition: Transition, _ names: Names, _ linked: LinkedEncoding?,
+                         bulleted: Bool = true, appending filters: [TLA] = []) -> TLA {
         var conjuncts: [TLA] = []
         var current = transition
         while case .guarded(let condition, let rest) = current {
@@ -494,16 +499,19 @@ extension Model {
         case .guarded:
             break
         case .checked(let safe, let rest):
-            conjuncts.append(.ifThenElse(safe, formula(rest, names, bulleted: false), .bool(false)))
+            conjuncts.append(.ifThenElse(safe, formula(rest, names, linked, bulleted: false), .bool(false)))
         case .pick(let name, let domain, let rest):
-            conjuncts.append(.quantified(.exists, name, in: domain, formula(rest, names, bulleted: false)))
+            conjuncts.append(.quantified(.exists, name, in: domain, formula(rest, names, linked, bulleted: false)))
         case .bind(let name, let value, let rest):
-            conjuncts.append(.letIn(name, value, formula(rest, names, bulleted: false)))
+            conjuncts.append(.letIn(name, value, formula(rest, names, linked, bulleted: false)))
         case .branch(let condition, let yes, let no):
-            conjuncts.append(.ifThenElse(condition, formula(yes, names, bulleted: false), formula(no, names, bulleted: false)))
+            conjuncts.append(.ifThenElse(condition, formula(yes, names, linked, bulleted: false), formula(no, names, linked, bulleted: false)))
         case .update(let assigned):
             for index in fields.indices {
-                if let value = assigned[index] { conjuncts.append(.infix(.equal, .prime(.name(names.fields[index])), value)) }
+                if let value = assigned[index] {
+                    let stored = linked?.encode(value, field: index) ?? value
+                    conjuncts.append(.infix(.equal, .prime(.name(names.fields[index])), stored))
+                }
             }
             let untouched = fields.indices.filter { assigned[$0] == nil }.map { TLA.name(names.fields[$0]) }
             if !untouched.isEmpty {
