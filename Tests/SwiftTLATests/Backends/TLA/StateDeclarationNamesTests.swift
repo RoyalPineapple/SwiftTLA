@@ -79,6 +79,16 @@ struct StateDeclarationNamesTests {
         let next = try #require(initial.successors().first?.machine)
         #expect(next.state.`repeat` == "visited")
         #expect(next.state.`default` == 2)
+
+        let configuration = EscapedStateNamesModel.Configuration(switch: 1)
+        let claim: EscapedStateNamesModel.Invariant = .`defer`
+        #expect(initial.state.satisfies(claim, configuration: configuration))
+        #expect(try next.snapshot.satisfies(claim, configuration: configuration))
+        #expect(try next.satisfies(claim))
+        #expect(!EscapedStateNamesModel(switch: 3).satisfies(claim))
+        let outside = EscapedStateNamesModel.State(repeat: "payload", default: 3, case: false)
+        #expect(!outside.satisfies(claim, configuration: configuration))
+        #expect(!outside.satisfiesAll(configuration: configuration))
     }
 
     @Test("state labels require one nonempty literal at the declaration")

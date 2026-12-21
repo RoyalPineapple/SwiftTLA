@@ -27,7 +27,7 @@ extension SwiftBackend {
             let facts = model?.claimDependencies.filter { $0.role == .invariant } ?? []
             let ordinary = Set(facts.compactMap { fact -> String? in
                 guard fact.isAuthored, !fact.requirements.needsMachine, !fact.requirements.needsSnapshot else { return nil }
-                return fact.name.swift
+                return fact.name.unescapedSwift
             })
             let accessible = invariants.filter { ordinary.contains($0.getter) }
             let complete = model.map { model in

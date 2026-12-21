@@ -43,6 +43,8 @@ struct ReviewOwner {
     @TLAName("ConsistentReview")
     @Invariant var exactlyOneReview: Bool { resolution.pending == (inspection.phase != .idle) }
     @Invariant var activeNeedsResolution: Bool { inspection.phase == .idle || resolution.pending }
+    @TLAName("ReviewHasStarted")
+    @Invariant var `continue`: Bool { !resolution.pending || inspection.phase != .idle }
     @Reachable var reviewing: Bool { resolution.pending }
 }
 

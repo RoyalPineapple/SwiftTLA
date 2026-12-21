@@ -19,7 +19,7 @@ extension StructModelSyntax {
         for property in properties where property.role == .invariant {
             guard let declaration = property.declaration.as(VariableDeclSyntax.self) else { continue }
             guard let visibility = InvariantQueries.access(declaration.modifiers) else { continue }
-            let requirement = claims.first { ($0.name.tla ?? $0.name.swift) == property.name }?.requirements
+            let requirement = claims.first { ($0.name.tla ?? $0.name.unescapedSwift) == property.name }?.requirements
             let context: GeneratedSurface.AuthoredStruct.Query.Context
             if let requirement, !requirement.needsMachine, !requirement.needsMembers {
                 context = requirement.needsSnapshot ? .snapshot : .value
