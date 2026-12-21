@@ -1,5 +1,6 @@
 import Foundation
 import SwiftParser
+import struct SwiftTLA.SourceParseDiagnostic
 @testable import SwiftTLACompiler
 import SwiftSyntax
 import SwiftTLAExport
@@ -42,6 +43,32 @@ struct DeclarationGateTests {
         #expect(first.node.trimmedDescription == "Color")
         #expect(first.position.utf8Offset == source.utf8.count - "Color = .red\n    @Action mutating func go() { color = .blue }\n}".utf8.count)
         #expect(Gate.check(source: source, file: "Signal.swift").models.count == 1)
+    }
+
+    @Test func anInputIDPoolDoesNotDefineAProcessPopulation() throws {
+        let source = """
+            @TLAModel struct Family {
+                private(set) var count = 0
+                @Process private static func run(_ id: MemberID<Worker>) async throws {
+                    try await record(id)
+                }
+                @Step private mutating func record(_ id: MemberID<Worker>) { count += 1 }
+            }
+            """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: declaration)
+        let message = "A process family needs a fixed population. Give it a domain with `@In(...)`."
+        #expect(checked.process == nil)
+        #expect(checked.unresolved.first?.message == message)
+        let module = Gate.check(source: source, file: "Family.swift")
+        #expect(module.models.isEmpty)
+        #expect(module.diagnostics.first?.message == message)
+        do {
+            _ = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked)
+            Issue.record("The native compiler accepted a family with no population")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.message == message)
+        }
     }
 
     @Test func anUnknownSiblingDoesNotHideAnInvalidProcessSignature() throws {
