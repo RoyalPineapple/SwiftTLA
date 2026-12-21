@@ -127,6 +127,9 @@ struct CheckedGraphSpecification: GraphSpecification {
             },
             interactions: scenario.formalInteractions(), symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName,
             profile: scenario.selectedFairnessProfileName, freeze: scenario.checking.globalFreeze)
+        guard scenario.selectedViewOperator == view?.text else {
+            throw EvidenceFormatError.invalidField(record: scenario.name, field: "selected state view operator")
+        }
     }
 
     init(result: Gate.Result, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {

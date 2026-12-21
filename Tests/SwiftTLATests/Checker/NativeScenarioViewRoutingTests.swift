@@ -3,6 +3,21 @@ import Testing
 import UpstreamParity
 
 struct NativeScenarioViewRoutingTests {
+    @Test("A Swift view named like another view’s operator still selects its own identity")
+    func resolvesViewBySwiftName() throws {
+        let run = CheckRequest<SearchAgreementViewedInvariants.Machine>("history",
+            checking: [.historyBelowTwo], deadlock: nil, view: "fullHistory")
+        let rendered = try checkedScenario(run, in: "SearchAgreementFixtures.swift")
+        #expect(run.selectedViewName == "fullHistory")
+        #expect(run.selectedViewOperator == "NoMerge")
+        #expect(rendered.tlaBundle.tla.contains("NoMerge == history\n"))
+        #expect(rendered.tlaBundle.cfg.contains("VIEW NoMerge\n"))
+        #expect(!rendered.tlaBundle.cfg.contains("VIEW fullHistory\n"))
+        let report = try run.checkReport(maximumStates: 3)
+        #expect(report.selectedViewOperator == "NoMerge")
+        #expect(report.propertyResults[.historyBelowTwo]?.observed == .violated)
+    }
+
     @Test("The corpus runner uses the chosen VIEW for its state count and invariant result")
     func respectsSelectedView() throws {
         typealias Machine = SearchAgreementViewedInvariants.Machine
@@ -10,21 +25,24 @@ struct NativeScenarioViewRoutingTests {
         let viewed = try #require(scenarios.first { $0.name == "merged" })
         let concrete = CheckRequest<Machine>("concrete", checking: viewed.checking.properties,
             deadlock: nil, behavior: viewed.behavior)
-        let model = try compiledFixture(SearchAgreementViewedInvariants.self, in: "SearchAgreementFixtures.swift")
+        let fixture = "SearchAgreementFixtures.swift"
 
         // The comparison runs start identically. Only the identity that admits new states changes.
         let concreteStarts = try concrete.initialMachines().map(\.snapshot)
         let viewedStarts = try viewed.initialMachines().map(\.snapshot)
         #expect(concreteStarts == viewedStarts)
-        let complete = try NativeScenarioRun(concrete, rendered: model.render(validation: concrete), maximumStates: 3)
+        let complete = try NativeScenarioRun(concrete, rendered: checkedScenario(concrete, in: fixture), maximumStates: 3)
         guard case .violated(let witness)? = complete.native.checks.properties["historyBelowTwo"] else {
             Issue.record("Expected the complete-state run to find the hidden counterexample")
             return
         }
         #expect(witness.steps.count == 3)
 
-        let rendered = try model.render(validation: viewed)
+        let rendered = try checkedScenario(viewed, in: fixture)
+        #expect(viewed.selectedViewName == "byPhase")
         let selected = try #require(viewed.selectedViewOperator)
+        #expect(selected == "fullHistory")
+        #expect(rendered.tlaBundle.tla.contains("fullHistory == phase\n"))
         let configuration = try #require(rendered.tlaBundle.root.cfg)
         #expect(configuration.contains("VIEW \(selected)"))
         #expect(rendered.checkNames == ["historyBelowTwo"])

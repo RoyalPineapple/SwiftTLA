@@ -64,7 +64,9 @@ struct SearchAgreementViewedCounter {
     }
 
     @StateView var byPhase: Int { phase }
+}
 
+extension SearchAgreementViewedCounter {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [.init("byPhase", checking: [], view: "byPhase")]
     }
@@ -86,8 +88,12 @@ struct SearchAgreementViewedInvariants {
     @Invariant var historyBelowTwo: Bool { history < 2 }
     @Invariant var phaseStaysZero: Bool { phase == 0 }
 
-    @StateView var byPhase: Int { phase }
+    // The operator of the first view shares the Swift name of the second.
+    @TLAName("fullHistory") @StateView var byPhase: Int { phase }
+    @TLAName("NoMerge") @StateView var fullHistory: Int { history }
+}
 
+extension SearchAgreementViewedInvariants {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("merged", checking: [.historyBelowTwo], deadlock: nil, view: "byPhase"),
