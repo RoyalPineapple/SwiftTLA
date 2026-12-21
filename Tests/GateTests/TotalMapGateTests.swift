@@ -23,6 +23,24 @@ struct TotalMapGateTests {
         #expect(tla.contains("column \\in DOMAIN marks[row]"))
     }
 
+    @Test func mappingDictionaryValuesCanChangeTheirTypeAndStillInsertKeys() throws {
+        let source = """
+            @TLAModel struct Converted {
+                private(set) var counts: [Int: Int] = [1: 2]
+                private(set) var flags: [Int: Bool] = [:]
+                @Action mutating func convert() {
+                    flags = counts.mapValues { count in count > 0 }
+                    flags[3] = true
+                }
+            }
+            """
+        let model = try #require(try models(source).first)
+        let tla = try model.exported().tla
+        #expect(tla.contains("3 :> TRUE @@"))
+        #expect(tla.contains("IN count > 0"))
+        #expect(!tla.contains("EXCEPT ![3]"))
+    }
+
     @Test func onlyADictionaryCanGrowInARecord() throws {
         let source = """
             @TLAModel struct Mixed {

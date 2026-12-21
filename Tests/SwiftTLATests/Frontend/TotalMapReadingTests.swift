@@ -1,7 +1,8 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+import SwiftTLAExport
+@testable import UpstreamParity
 
 /// One model, spelled with a Swift dictionary or with `TotalMap`; the arguments give the spelling.
 private func tallySource(
@@ -47,12 +48,11 @@ private let totalMapSource = tallySource(
     read: { read($0, $1, unwrap: false) },
     startFlags: "TotalMap.all(from: 1...2, to: 0...1)")
 
-/// The exported module with each structural binder name replaced by one placeholder: the two spellings place
-/// their closures at different syntax positions, which name their binders differently.
+/// The two initializers name their first binder differently. Ignore the
+/// suffixes assigned to later locals, keeping key and value names distinct.
 private func exportedModule(_ source: String) throws -> String {
-    let module = try CompiledModel(source: source, declarationNamed: "Tally").render().tlaBundle.root.tla
-    return module.replacingOccurrences(of: #"__binder_(?:[0-9]+_)*[esm][0-9]+(?:_[0-9]+)?"#, with: "__binder",
-        options: .regularExpression)
+    let module = try checkedModel(source: source, declaration: "Tally").exported().tla
+    return module.replacingOccurrences(of: #"\b(key|each)[0-9]+\b"#, with: "$1", options: .regularExpression)
 }
 
 @Suite("A total map reads and exports as a dictionary with the same keys")
@@ -64,12 +64,12 @@ struct TotalMapReadingTests {
         #expect(totalMap.contains("|->"))
         #expect(totalMap.contains("[counts EXCEPT ![key]"))
         #expect(totalMap.contains("[flags EXCEPT ![key]"))
-        #expect(dictionary.contains("DOMAIN counts \\cup {key}"))
-        #expect(dictionary.contains("DOMAIN flags \\cup {key}"))
+        #expect(dictionary.contains("counts' = key :> counts[key] + 1 @@ counts"))
+        #expect(dictionary.contains("flags' = key :> 1 @@ flags"))
         #expect(!dictionary.contains("[counts EXCEPT"))
         for definition in ["Reset ==", "Bounded =="] {
-            let fixed = try #require(totalMap.split(separator: "\n").first { $0.hasPrefix(definition) })
-            let growing = try #require(dictionary.split(separator: "\n").first { $0.hasPrefix(definition) })
+            let fixed = try #require(totalMap.components(separatedBy: "\n\n").first { $0.hasPrefix(definition) })
+            let growing = try #require(dictionary.components(separatedBy: "\n\n").first { $0.hasPrefix(definition) })
             #expect(fixed == growing)
         }
     }
@@ -77,11 +77,18 @@ struct TotalMapReadingTests {
     @Test("TLC finds the same states with TotalMap and a Dictionary when all written keys are present",
           .enabled(if: pinnedTLCIsInstalled))
     func tlcAgreesForPresentKeys() throws {
-        let fixed = try CompiledModel(source: totalMapSource, declarationNamed: "Tally").render()
-        let growing = try CompiledModel(source: dictionarySource, declarationNamed: "Tally").render()
+        func tally(_ source: String) throws -> TLAModuleBundle {
+            let model = try CheckedGraphSpecification(source: source, file: "Tally.swift", declaration: "Tally")
+            return try model.tlaBundle(checking: ["Bounded"], checkDeadlock: false)
+        }
+        let fixed = try tally(totalMapSource)
+        let growing = try tally(dictionarySource)
         let (fixedStates, _) = try pinnedTLCDistinctStates(fixed, id: "fixed-domain-map")
         let (growingStates, _) = try pinnedTLCDistinctStates(growing, id: "growing-domain-map")
         #expect(fixedStates == growingStates)
+        // Four flag combinations at zero, three when one counter has
+        // advanced, and four once both have advanced.
+        #expect(fixedStates == 4 + 4 * 3 + 4 * 4)
         print("Semantic probe · total-map-present-keys · TLC=completed")
     }
 
@@ -100,10 +107,11 @@ struct TotalMapReadingTests {
             }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "MixedRecordMapWrites").render().tlaBundle.root.tla
+        let module = try checkedModel(source: source, declaration: "MixedRecordMapWrites").exported().tla
         let update = try #require(module.split(separator: "\n").first { $0.hasPrefix("update ==") })
         #expect(update.contains(".fixed EXCEPT ![1]"))
-        #expect(update.contains(".growing \\cup {2}"))
+        #expect(update.contains("!.growing = 2 :> 3 @@ "))
+        #expect(update.hasSuffix(".growing]"))
     }
 
     @Test("A helper uses its declared total map result to type its closure")
@@ -119,7 +127,7 @@ struct TotalMapReadingTests {
             @Action mutating func update() { marks = Self.combine(marks, marks) }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "MapHelper").render().tlaBundle.root.tla
+        let module = try checkedModel(source: source, declaration: "MapHelper").exported().tla
         #expect(module.contains("combine"))
         #expect(module.contains("|->"))
     }
@@ -135,7 +143,7 @@ struct TotalMapReadingTests {
             }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "DefaultRead").render().tlaBundle.root.tla
+        let module = try checkedModel(source: source, declaration: "DefaultRead").exported().tla
         #expect(module.contains("DOMAIN marks"))
         #expect(module.contains("ELSE 42"))
     }
@@ -174,9 +182,11 @@ struct TotalMapReadingTests {
 
     @Test("The nested write exports as one EXCEPT on the outer map")
     func nestedMapExport() throws {
-        let module = try compiledFixture(TotalMapGrid.self, in: "TotalMapFixtures.swift").render()
-            .tlaBundle(checking: ["FilledAgree"], checkDeadlock: false).root.tla
-        #expect(module.contains("EXCEPT"))
-        #expect(module.contains("|->"))
+        let request = CheckRequest<TotalMapGrid.Machine>("grid", checking: [.FilledAgree], deadlock: nil)
+        let rendered = try checkedScenario(request, in: "TotalMapFixtures.swift")
+        #expect(rendered.checkNames == ["FilledAgree"])
+        #expect(!rendered.checksDeadlock)
+        #expect(rendered.tlaBundle.tla.contains("marks' = [marks EXCEPT ![row] = [marks[row] EXCEPT ![column]"))
+        #expect(rendered.tlaBundle.tla.contains("|->"))
     }
 }

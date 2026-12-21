@@ -686,7 +686,7 @@ struct ExprReader {
                 guard labelled else { throw refuse(access.declName, "Write `.count(where: { element in condition })`.") }
                 return try quantified(.countWhere, over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
             }
-            if name == "mapValues", case .totalMap = receiver.type {
+            if name == "mapValues" {
                 return try mapValues(receiver, closure, &scope, at: call, expecting: expecting)
             }
             if name == "map" || name == "flatMap" || name == "compactMap" {

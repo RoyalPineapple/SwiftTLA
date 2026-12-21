@@ -16,6 +16,10 @@ func pinnedTLCDistinctStates(
     _ rendered: RenderedSpecification, id: String, checking checks: Set<String>? = nil
 ) throws -> (distinct: Int, output: String) {
     let bundle = try rendered.tlaBundle(checking: checks ?? rendered.checkNames, checkDeadlock: false)
+    return try pinnedTLCDistinctStates(bundle, id: id)
+}
+
+func pinnedTLCDistinctStates(_ bundle: TLAModuleBundle, id: String) throws -> (distinct: Int, output: String) {
     let (outcome, stdout) = try pinnedTLCRun(bundle: bundle, id: id)
     try #require(outcome == .completed, "\(stdout)")
 
