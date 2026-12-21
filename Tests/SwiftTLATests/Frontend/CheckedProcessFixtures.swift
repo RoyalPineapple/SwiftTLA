@@ -14,6 +14,16 @@ import SwiftTLAMacros
     @Step private mutating func first(add amount: Int) { value += amount }
 }
 
+@TLAModel struct CheckedBooleanFamily {
+    private(set) var order: [Bool] = []
+
+    @Process private static func run(_ member: Bool) async throws {
+        try await record(member)
+    }
+
+    @Step private mutating func record(_ member: Bool) { order.append(member) }
+}
+
 // The last step of an iteration moves straight to the next value or out of the loop.
 @TLAModel struct CheckedRounds {
     static let rounds = 2

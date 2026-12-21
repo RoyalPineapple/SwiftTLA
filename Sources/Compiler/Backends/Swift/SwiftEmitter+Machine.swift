@@ -1258,11 +1258,11 @@ extension SwiftEmitter {
         }
         let function: String?
         if let process = authored.process, process.turns.contains(where: { $0.name == name }) {
-            // A turn's one binding is the identifier of its process, whose values the process function's `@In` gives.
-            guard process.family != nil, index == 0 else {
+            // The family ID has the same finite domains as an action parameter.
+            guard let family = process.family, index == 0 else {
                 throw unsupported("a parameter of turn '\(name)' that is not the process identifier")
             }
-            function = GeneratedSurface.AuthoredStruct.processDomainFunctionName
+            function = family.domain == .wholeType ? nil : GeneratedSurface.AuthoredStruct.processDomainFunctionName
         } else {
             guard let method = authored.actions[name], method.domains.count == action.bindings.count else {
                 throw unsupported("a parameter of '\(name)' without its domain")
