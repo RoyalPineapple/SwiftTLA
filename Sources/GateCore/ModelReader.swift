@@ -75,6 +75,7 @@ struct ModelReader {
             let name: Name, type: ModelType
             var start: Model.Start?
             let at: SourceSpan, node: VariableDeclSyntax
+            var storage = Model.Field.Storage.state
         }
         var slots: [Slot] = []
         var actions: [Model.Action] = []
@@ -136,15 +137,20 @@ struct ModelReader {
                                 }
                             }
                             let stored = key.map { ModelType.dictionary($0, type) } ?? type
-                            slots.append(Slot(name: label, type: stored, start: value.map { .value($0) }, at: at, node: variable))
+                            slots.append(Slot(name: label, type: stored, start: value.map { .value($0) }, at: at, node: variable,
+                                storage: .queue))
                             scope.declare(field: label.swift, stored)
                             return FieldID(slots.count - 1)
                         }
                         let field = try store(Name(door, tla: linked == nil ? nil : name), .record(member.record), start: nil)
                         guard let linked else {
+                            slots[field.index].storage = .owned(member.model.fields.enumerated().compactMap { index, part in
+                                member.positions[index] == nil ? nil : part.storage
+                            })
                             owned.append(.init(name: name, field: field, member: member, node: variable, queues: nil, copies: key != nil))
                             continue
                         }
+                        slots[field.index].storage = .linked
                         // `@Linked(capacity: 2)`: room for that many messages each way. One by default.
                         var capacity = 1
                         if let arguments = linked.argumentList {
@@ -464,7 +470,7 @@ struct ModelReader {
                 } catch {
                     throw expressions.refuse(node, error.description)
                 }
-                for claim in member.model.claims {
+                for (id, claim) in member.model.claims.enumerated() {
                     guard outputs.map({ !claim.condition.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
@@ -484,7 +490,8 @@ struct ModelReader {
                         } catch { throw expressions.refuse(node, error.description) }
                     }
                     claims.append(.init(name: Name("\(name).\(claim.name.swift)", tla: "\(name)_\(claim.name.tla ?? claim.name.swift)",
-                        displayLabel: claim.name.displayLabel), role: claim.role, condition: condition, span: claim.span))
+                        displayLabel: claim.name.displayLabel), role: claim.role, condition: condition, span: claim.span,
+                        origin: .member(field: field, owner: member.model.name, claim: id, origin: claim.origin)))
                 }
                 holding.owned[held.name] = held
             } catch { refusals.append(error) }
@@ -719,7 +726,8 @@ struct ModelReader {
                         refusals.append(expressions.refuse(slot.node, "Choose a preferred start for `\(slot.name.swift)`."))
                     }
                 }
-                fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at, preferred: value))
+                fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at, preferred: value,
+                    storage: slot.storage))
             }
         }
         initializeFields()
@@ -744,7 +752,8 @@ struct ModelReader {
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
                 process = (shape, FieldID(fields.count))
-                fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at))
+                fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at,
+                    storage: .position))
                 scope.declare(field: "position", processes.fieldType(shape))
                 if family != nil {
                     let field = Expr.field(FieldID(fields.count - 1), processes.fieldType(shape), at: at)
@@ -755,7 +764,8 @@ struct ModelReader {
                 for (index, local) in shape.locals.enumerated() {
                     let type = processes.fieldType(shape, local: index)
                     let start = try processes.start(shape, local: index, &scope)
-                    fields.append(.init(name: Name("process.\(local.name)", tla: local.name), type: type, start: start, span: local.span))
+                    fields.append(.init(name: Name("process.\(local.name)", tla: local.name), type: type, start: start, span: local.span,
+                        storage: .carried))
                     scope.declare(field: "process.\(local.name)", type)
                 }
             } catch { refusals.append(error) }
@@ -838,7 +848,8 @@ struct ModelReader {
                 var name = "requestedEffects"
                 while slots.contains(where: { ($0.name.tla ?? $0.name.swift) == name }) { name += "_" }
                 reset = [.assign(FieldID(fields.count), empty, at)]
-                fields.append(.init(name: Name("$effects", tla: name), type: empty.type, start: .value(empty), span: at))
+                fields.append(.init(name: Name("$effects", tla: name), type: empty.type, start: .value(empty), span: at,
+                    storage: .effects))
                 scope.declare(field: "$effects", empty.type)
             } catch {
                 refusals.append(Refusal(message: error.description, span: at))
@@ -1215,7 +1226,8 @@ struct ModelReader {
                         let sum = all
                         all = try built(at) { () throws(Expr.Malformed) -> Expr in try .apply(.and, [sum, next], at: at) }
                     }
-                    claims.append(.init(name: Name("NoQueueOverfill"), role: .invariant, condition: all, span: at))
+                    claims.append(.init(name: Name("NoQueueOverfill"), role: .invariant, condition: all, span: at,
+                        origin: .scheduler))
                 }
             } catch { refusals.append(error) }
         }
