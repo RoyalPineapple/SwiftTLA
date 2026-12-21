@@ -63,6 +63,7 @@ package enum WiredSystemSyntax {
         package struct Claim {
             package let kind: ClaimKind
             package let name: String
+            package let formalName: String
             package let body: ExprSyntax
             package let declaration: VariableDeclSyntax
         }
@@ -357,7 +358,8 @@ package enum WiredSystemSyntax {
                     throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.",
                         source: variable)
                 }
-                claims.append(.init(kind: kind, name: name, body: body, declaration: variable))
+                let formal = try StructModelSyntax.formalName(in: variable.attributes, swiftName: name)
+                claims.append(.init(kind: kind, name: name, formalName: formal, body: body, declaration: variable))
                 continue
             }
             guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
