@@ -30,6 +30,31 @@ struct LocalFunctionTests {
         #expect(tla.contains("run_count(count(limit), limit)"))
     }
 
+    @Test func nestedCallsCaptureOnlyTheirOwnEnclosingParameters() throws {
+        let source = """
+            @TLAModel struct Nested {
+                private(set) var value = 2
+                private func outer(_ x: Int) -> Int {
+                    func plus(_ n: Int) -> Int { n + x }
+                    func middle(_ y: Int) -> Int {
+                        func inner(_ z: Int) -> Int { plus(z) + y }
+                        return inner(3)
+                    }
+                    return middle(5)
+                }
+                @Action mutating func add() { value = outer(value) }
+            }
+            """
+        let output = try GateTests.model(source).exported().tla
+        #expect(output.contains("outer_middle_inner(z, y, x) == outer_plus(z, x) + y"))
+        #expect(output.contains("outer_middle(y, x) == outer_middle_inner(3, y, x)"))
+        #expect(output.contains("outer(x) == outer_middle(5, x)"))
+        let escaped = source.replacingOccurrences(of: "return middle(5)", with: "return inner(5)")
+        let invalid = Gate.check(source: escaped, file: "Nested.swift")
+        #expect(invalid.models.isEmpty)
+        #expect(invalid.diagnostics.contains { $0.message.contains("inner") })
+    }
+
     @Test func subtractingAnAbsentMemberCannotRecurseForever() throws {
         let result = Gate.check(source: """
             @TLAModel struct Sum {

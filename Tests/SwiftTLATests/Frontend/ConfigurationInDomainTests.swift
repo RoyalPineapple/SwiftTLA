@@ -1,3 +1,5 @@
+import SwiftTLAExport
+@testable import UpstreamParity
 import SwiftTLA
 import SwiftTLACompiler
 import Testing
@@ -27,7 +29,7 @@ struct ConfigurationInDomainTests {
 
     @Test("a configuration field without @In exports as a CONSTANT with its value and no ASSUME")
     func plainFieldExportsWithoutAssumption() throws {
-        let model = try CompiledModel(fixtureSource: """
+        let model = try checkedModel(source: """
             @TLAModel
             struct Capacities {
                 let capacity: [String: Int]
@@ -35,19 +37,19 @@ struct ConfigurationInDomainTests {
                 private(set) var value = 0
                 @Action mutating func stay() throws { try #when(value == 0) }
             }
-            """, declarationNamed: "Capacities")
+            """, declaration: "Capacities")
         let configuration = try projection([("capacity", .function([.string("cup"): .int(3)])), ("route", .int(1))])
-        let bundle = try model.render(configuration: configuration).tlaBundle
+        let module = try model.configured(with: configuration).exported()
+        let bundle = try module.comparisonBundle(checking: [], checkDeadlock: false)
         let lines = bundle.tla.split(separator: "\n").map(String.init)
         #expect(lines.contains { $0.hasPrefix("CONSTANT") && $0.contains("capacity") }, "\(bundle.tla)")
         #expect(!lines.contains { $0.hasPrefix("ASSUME capacity") }, "\(bundle.tla)")
-        // UNVERIFIED: the spelling of the range, as `@In(0...2)` on a parameter writes it.
         #expect(lines.contains("ASSUME route \\in 0..2"), "\(bundle.tla)")
     }
 
-    @Test("an Int configuration field without @In keeps the export on configured Int64 words")
-    func plainIntFieldUsesConfiguredInt64() throws {
-        let model = try CompiledModel(fixtureSource: """
+    @Test("A setting with no @In uses words when its supplied value exceeds TLC integers", arguments: [2, Int.max])
+    func plainIntFieldUsesConfiguredInt64(limit: Int) throws {
+        let model = try checkedModel(source: """
             @TLAModel
             struct PlainLimit {
                 let limit: Int
@@ -57,11 +59,17 @@ struct ConfigurationInDomainTests {
                     value += 1
                 }
             }
-            """, declarationNamed: "PlainLimit")
-        let configuration = try projection([("limit", .int(2))])
-        let bundle = try model.render(configuration: configuration).tlaBundle
-        // UNVERIFIED: the given value is written as a word in the configuration, so no domain is needed.
-        #expect(bundle.usesConfiguredInt64, "\(bundle.tla)")
+            """, declaration: "PlainLimit")
+        let configuration = try projection([("limit", .int(limit))])
+        let module = try model.configured(with: configuration).exported()
+        let bundle = try module.comparisonBundle(checking: [], checkDeadlock: false)
+        #expect(bundle.usesConfiguredInt64 == (limit == Int.max), "\(bundle.tla)")
+        if limit == Int.max {
+            #expect(bundle.cfg.contains("CONSTANT limit <- __SwiftIntSetting0"))
+            #expect(bundle.tla.contains("__SwiftIntSetting0 == \(ConfiguredInt64.literal(limit))"))
+        } else {
+            #expect(bundle.cfg.contains("CONSTANT limit = \(limit)"))
+        }
         #expect(!bundle.tla.contains("ASSUME limit"), "\(bundle.tla)")
     }
 
