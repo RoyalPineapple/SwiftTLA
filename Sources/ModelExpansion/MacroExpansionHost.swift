@@ -199,7 +199,7 @@ extension MacroExpansionHost {
         guard !expanded.hasMaximumNestingLevelOverflow else { throw NestingLimitExceeded(code: "code") }
         guard var sourceFile = expanded.as(SourceFileSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
         if let model = original.as(StructDeclSyntax.self) {
-            sourceFile = try qualifySynthesizedExtensions(in: sourceFile, model: model,
+            sourceFile = try restoreModelSyntax(in: sourceFile, model: model,
                 importCount: imports.count, authoredStatementCount: file.statements.count)
         }
         guard let rewritten = sourceFile.statements.dropFirst(imports.count).first?
@@ -232,7 +232,38 @@ extension MacroExpansionHost {
             + indentMemberText(members, by: indentation.description) + suffix + String(decoding: source[insertion...], as: UTF8.self)
     }
 
-    private static func qualifySynthesizedExtensions(
+    // SwiftSyntax removes a binding's initializer when a macro supplies get/set. A member
+    // with an init accessor still needs that value, including in the model's loading init.
+    // Plain Swift also needs an explicit type on the expanded computed property.
+    private static func restoringMemberDefaults(in expanded: StructDeclSyntax, from original: StructDeclSyntax) -> StructDeclSyntax {
+        var defaults: [String: InitializerClauseSyntax] = [:]
+        for member in original.memberBlock.members {
+            guard let binding = member.decl.as(VariableDeclSyntax.self)?.bindings.first,
+                  let initializer = binding.initializer else { continue }
+            defaults[binding.pattern.trimmedDescription] = initializer
+        }
+        var types: [String: TypeAnnotationSyntax] = [:]
+        for member in expanded.memberBlock.members {
+            guard let binding = member.decl.as(VariableDeclSyntax.self)?.bindings.first else { continue }
+            types[binding.pattern.trimmedDescription] = binding.typeAnnotation
+        }
+        let members = expanded.memberBlock.members.map { member in
+            guard var variable = member.decl.as(VariableDeclSyntax.self), var binding = variable.bindings.first,
+                  binding.initializer == nil, case .accessors(let accessors) = binding.accessorBlock?.accessors,
+                  accessors.contains(where: { $0.accessorSpecifier.text == "init" }),
+                  let initializer = defaults[binding.pattern.trimmedDescription] else { return member }
+            if binding.typeAnnotation == nil, let type = types["_" + binding.pattern.trimmedDescription] {
+                binding.pattern.trailingTrivia = []
+                binding.typeAnnotation = type.trimmed.with(\.trailingTrivia, .space)
+            }
+            binding.initializer = initializer.trimmed.with(\.trailingTrivia, .space)
+            variable.bindings = [binding]
+            return member.with(\.decl, DeclSyntax(variable))
+        }
+        return expanded.with(\.memberBlock.members, MemberBlockItemListSyntax(members))
+    }
+
+    private static func restoreModelSyntax(
         in source: SourceFileSyntax, model: StructDeclSyntax, importCount: Int, authoredStatementCount: Int
     ) throws -> SourceFileSyntax {
         guard let expandedModel = source.statements.dropFirst(importCount).first?.item.as(StructDeclSyntax.self) else {
@@ -247,6 +278,10 @@ extension MacroExpansionHost {
         // SwiftSyntax appends extension expansions after the authored statements. It can drop the
         // enclosing type from extensions of members synthesized by a member macro.
         let statements = source.statements.enumerated().map { index, statement in
+            if index == importCount {
+                let restored = restoringMemberDefaults(in: expandedModel, from: model)
+                return statement.with(\.item, .decl(DeclSyntax(restored)))
+            }
             guard index >= authoredStatementCount, let declaration = statement.item.as(ExtensionDeclSyntax.self),
                   let target = declaration.extendedType.as(IdentifierTypeSyntax.self), target.genericArgumentClause == nil,
                   synthesized.contains(target.name.text) else { return statement }
