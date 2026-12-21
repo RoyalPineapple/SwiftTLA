@@ -10,6 +10,8 @@ extension Gate {
     package struct DeclarationResult: Sendable {
         package let header: ModelHeader?
         package let model: Model?
+        /// Authored member ordinal to checked claim index, including any preceding member claims.
+        package let claimIndices: [Int: Int]
         package let process: Model.Process?
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
         package let awaited: [String: Set<String>]
@@ -30,11 +32,13 @@ extension Gate {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
-            return .init(header: nil, model: nil, process: nil, awaited: [:], stepResults: [:], diagnostics: [issue], unresolved: [])
+            return .init(header: nil, model: nil, claimIndices: [:], process: nil,
+                awaited: [:], stepResults: [:], diagnostics: [issue], unresolved: [])
         }
         let (issues, awaited) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
-            return .init(header: header, model: nil, process: nil, awaited: awaited, stepResults: [:], diagnostics: issues, unresolved: [])
+            return .init(header: header, model: nil, claimIndices: [:], process: nil,
+                awaited: awaited, stepResults: [:], diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
@@ -58,7 +62,8 @@ extension Gate {
             if !node.is(ExprSyntax.self) { node = token }
             return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
         }
-        return .init(header: header, model: result?.model, process: reader.resolvedProcess, awaited: awaited,
+        return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
+            process: reader.resolvedProcess, awaited: awaited,
             stepResults: reader.stepResults, diagnostics: [], unresolved: unresolved)
     }
 

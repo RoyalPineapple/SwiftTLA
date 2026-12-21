@@ -9,6 +9,23 @@ struct ClaimDependencyTests {
         return try #require(result.models.last)
     }
 
+    @Test func aSecondRoleAndAnOldInlineNameAreRejectedBeforeReadingBodies() {
+        for (marks, message) in [
+            ("@Invariant @Invariant", "only one role"),
+            ("@Invariant @Reachable", "only one role"),
+            (#"@Invariant("Safe")"#, "Name the claim by its property")
+        ] {
+            let result = Gate.check(source: """
+                @TLAModel struct Seats {
+                    private(set) var count = 0
+                    \(marks) var empty: Bool { count == 0 }
+                }
+                """, file: "Seats.swift")
+            #expect(result.models.isEmpty)
+            #expect(result.diagnostics.contains { $0.message.contains(message) })
+        }
+    }
+
     @Test func aGetterCanReadLessThanItsOwnerNeeds() throws {
         let model = try checked("""
             @TLAModel struct Seats {
