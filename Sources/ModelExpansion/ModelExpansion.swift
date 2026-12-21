@@ -314,7 +314,7 @@ extension ModelExpansion {
     private static func structModelDeclarations(
         _ declarations: [DeclSyntax], for model: MacroCompilation, includeQueries: Bool
     ) throws -> [DeclSyntax] {
-        let implicitMethods = Set(model.surface.authoredStruct?.process?.turns.filter(\.isImplicit).map(\.name) ?? [])
+        let implicitMethods = Set(model.surface.authoredStruct?.process?.plan?.turns.filter(\.isImplicit).map(\.name) ?? [])
         return try declarations.map { generated in
             if let method = generated.as(FunctionDeclSyntax.self), implicitMethods.contains(method.name.sourceIdentifierName) {
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
