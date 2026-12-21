@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLACheckedModel
+import enum SwiftTLAGateCore.Gate
 
 package struct CompiledDeclaration: Hashable, Sendable {
     package enum Kind: String, Hashable, Sendable {
@@ -418,7 +418,7 @@ package struct DeclTable: Hashable, Sendable {
                 )
             )
         }
-        let formal = SwiftTLACheckedModel.Model.Process.formalLocations(labels.map(\.sourceName)) { tlaDeclarationStem($0) != $0 }
+        let formal = Gate.formalLocations(labels.map(\.sourceName))
         for index in labels.indices { labels[index].formalName = formal[index] }
         return labels
     }

@@ -1,17 +1,4 @@
 extension Model.Process {
-    /// Native control locations and exported steps both need unique names for
-    /// labels reused in different procedures. Reserve authored names first.
-    package static func formalLocations(_ labels: [String], escaping: (String) -> Bool = { _ in false }) -> [String] {
-        let counts = Dictionary(grouping: labels, by: { $0 }).mapValues(\.count)
-        var used = Set(labels)
-        return labels.enumerated().map { index, source in
-            guard counts[source, default: 0] > 1 || escaping(source) else { return source }
-            var name = "__pcal_location_\(index)"
-            while !used.insert(name).inserted { name += "_" }
-            return name
-        }
-    }
-
     /// What remains of the process when the machine calls the author's step itself.
     /// The arguments and the paths out of the call are the same checked statements
     /// that the gate splices into the corresponding action.

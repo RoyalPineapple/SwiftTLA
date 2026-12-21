@@ -113,6 +113,35 @@ import Testing
         #expect(tla.contains("Terminating ==\n    /\\ position = \"finished_\""))
     }
 
+    @Test func aReservedStepKeepsItsSwiftIdentityAcrossTheJump() throws {
+        let source = """
+            @TLAModel struct Reserved {
+                private(set) var count = 0
+                @Process private static func run() async throws {
+                    try await begin()
+                    try await IF()
+                    try await end()
+                }
+                @Step private func begin() {}
+                @Step private mutating func IF() { count += 1 }
+                @Step private func end() {}
+            }
+            """
+        let result = Gate.check(source: source, file: "Reserved.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let process = try #require(model.processes.first)
+        let plan = try #require(process.plan)
+        #expect(plan.turns.map(\.sourceLabel) == ["begin", "IF", "end"])
+        let label = "__pcal_location_1"
+        #expect(process.positions.cases.map(\.text) == ["begin", label, "end", "finished"])
+        let exported = try model.exported()
+        #expect(exported.identifiers.actions[TLAName(label)!] == "IF")
+        #expect(exported.tla.contains("\(label) =="))
+        #expect(exported.tla.contains("position' = \"\(label)\""))
+        #expect(Gate.formalLocations(["IF", "__pcal_location_0"]) == ["__pcal_location_0_", "__pcal_location_0"])
+    }
+
     @Test func equalLabelsInNestedProceduresKeepDistinctPositionsAndReturnSites() throws {
         let path = Self.folder.appendingPathComponent("../SwiftTLATests/Semantics/ScopedControlProjectionFixtures.swift")
         let source = try String(contentsOf: path, encoding: .utf8)

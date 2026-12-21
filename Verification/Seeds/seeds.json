@@ -163,7 +163,7 @@
     "id": "bluetooth-central-reset-keeps-connections",
     "construct": "members of one example model: coordination effect",
     "file": "Demo/ApplePlatformDemo/Sources/Bluetooth/BluetoothLink.swift",
-    "find": "            phase = .resetting\n            effects.connectionsLost()\n",
+    "find": "            phase = .resetting\n            outputs.connectionsLost()\n",
     "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
     "expect_test": "ApplePlatformDemoTests/BluetoothLinkCheckTests",
@@ -1374,12 +1374,12 @@
   {
     "id": "control-label-preserves-reserved-spelling",
     "construct": "Control label and exported action identity",
-    "file": "Sources/Compiler/Lower/DeclTable.swift",
-    "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
+    "file": "Sources/GateCore/ProcessReader.swift",
+    "find": "counts[source, default: 0] > 1 || !source.isValidTLAPlusIdentifier(for: .variableName)",
     "replace": "counts[source, default: 0] > 1",
     "expect_layer": "tests",
-    "expect_test": "",
-    "why": "A unique control label can still be illegal as a TLA+ operator name. The exported action and its jump must use the same fresh name while retaining the authored identity. Its suite, PlusCalEmitterTests, was removed with the PlusCal writer; the seed needs an owning test."
+    "expect_test": "ProcessGateTests/aReservedStepKeepsItsSwiftIdentityAcrossTheJump",
+    "why": "A unique step name can be a TLA+ keyword. The action and the jump to it need the same fresh label while the Swift step keeps its authored name."
   },
   {
     "id": "view-redirect-admitted-as-concrete-edge",

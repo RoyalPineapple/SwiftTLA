@@ -1,5 +1,21 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
+import TLAPlusParser
+
+extension Gate {
+    /// Native control locations and exported steps both need unique names for
+    /// labels reused in different procedures. Reserve authored names first.
+    package static func formalLocations(_ labels: [String]) -> [String] {
+        let counts = Dictionary(grouping: labels, by: { $0 }).mapValues(\.count)
+        var used = Set(labels)
+        return labels.enumerated().map { index, source in
+            guard counts[source, default: 0] > 1 || !source.isValidTLAPlusIdentifier(for: .variableName) else { return source }
+            var name = "__pcal_location_\(index)"
+            while !used.insert(name).inserted { name += "_" }
+            return name
+        }
+    }
+}
 
 /// A model's `@Process` and the `@Step` methods it awaits, to a position field and one action
 /// per step.
@@ -231,7 +247,6 @@ struct ProcessReader {
         _ labels: [Name], sites: [Site], procedures: [String: FunctionDeclSyntax]
     ) throws(Refusal) -> [String] {
         var result = labels.map { $0.tla ?? $0.swift }
-        guard Set(result).count < result.count else { return result }
         let owners = procedures.values.sorted { $0.position < $1.position }.map { $0.name.text }
         let groups = Dictionary(grouping: sites.indices, by: { sites[$0].frame?.procedure })
         let order = (groups[nil] ?? []) + owners.flatMap { groups[$0] ?? [] }
@@ -241,7 +256,7 @@ struct ProcessReader {
                 throw expressions.refuse(sites[index].step.name, "Each step in the same procedure needs a distinct formal label.")
             }
         }
-        let names = Model.Process.formalLocations(order.map { result[$0] })
+        let names = Gate.formalLocations(order.map { result[$0] })
         for (index, label) in zip(order, names) { result[index] = label }
         return result
     }
