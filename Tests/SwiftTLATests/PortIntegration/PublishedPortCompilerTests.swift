@@ -43,16 +43,12 @@ struct PublishedPortCompilerTests {
     ])
     func portNativeMembers(_ path: String, _ declaration: String) throws {
         let model = try portDeclaration(path, named: declaration)
-        let actionName = ModelSourceCompiler.modelHeader(in: model)?.actions
         let compiled = try CompiledModel(declaration: model, fileName: path)
-        let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        let declarations = try compiled.nativeMembers()
+        let machine = try #require(declarations.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         let members = machine.memberBlock.members.map(\.decl)
-        if let action = actionName {
-            let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
-            #expect(alias.initializer.value.trimmedDescription == "\(declaration).\(action)")
-        } else {
-            #expect(members.contains { $0.as(EnumDeclSyntax.self)?.name.text == "Action" })
-        }
+        let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
+        #expect(alias.initializer.value.trimmedDescription == "\(declaration).Action")
     }
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")

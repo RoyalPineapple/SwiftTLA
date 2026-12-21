@@ -54,6 +54,6 @@ struct OutputsOnlyParentTests {
     ])
     func outputsWithoutSteps(source: String) throws {
         let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        #expect(throws: (any Error).self) { _ = try ModelSourceCompiler.parseAndVerify(model) }
+        #expect(throws: (any Error).self) { _ = try ModelSourceCompiler.parseForExpansion(model).model }
     }
 }

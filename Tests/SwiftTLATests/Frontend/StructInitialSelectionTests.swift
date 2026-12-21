@@ -41,7 +41,7 @@ struct StructInitialSelectionTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "PreferredSelectionFields" })
-        let surface = try ModelSourceCompiler.parseAndVerify(declaration).surface
+        let surface = try ModelSourceCompiler.parseForExpansion(declaration).model.surface
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: reordered))
         var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let start = try #require(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }

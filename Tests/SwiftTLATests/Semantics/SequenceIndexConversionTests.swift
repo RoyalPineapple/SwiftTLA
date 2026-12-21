@@ -66,7 +66,7 @@ struct SequenceIndexConversionTests {
         let path = testSourceFile("SequenceIndexConversionFixtures.swift")
         let fixture = Parser.parse(source: try String(contentsOf: path, encoding: .utf8))
         let declaration = try #require(fixture.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
+        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
         _ = try SwiftBackend.members(for: compilation)
         let layout = compilation.program.layout
         let storage = try compilation.api.variables.map { field in

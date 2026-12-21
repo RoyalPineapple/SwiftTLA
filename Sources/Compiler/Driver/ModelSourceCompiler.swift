@@ -28,22 +28,6 @@ package enum ModelSourceCompiler {
         declaration.as(StructDeclSyntax.self).map(StructModelSyntax.recognizes) == true
     }
 
-    /// The generated declaration names for a struct model.
-    package static func modelHeader(in declaration: some DeclGroupSyntax) -> SpecTypeHeader? {
-        guard let model = declaration.as(StructDeclSyntax.self) else { return nil }
-        return (try? StructModelSyntax.read(model, checked: Gate.check(declaration: model)))??.header
-    }
-
-    package static func parseAndVerify(
-        _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
-        armLocation: ((Syntax, Syntax) -> String?)? = nil,
-        invariantLocation: ((Syntax) -> String?)? = nil,
-        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil
-    ) throws -> MacroCompilation {
-        try parseForExpansion(declaration, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
-            ownPart: ownPart, checked: checked).model
-    }
-
     /// Keep the exact declaration that supplied the machine for State, Action and initializer generation.
     package static func parseForExpansion(
         _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
@@ -89,7 +73,7 @@ package enum ModelSourceCompiler {
         var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
 
-    static func parsedModel(
+    private static func parsedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
@@ -98,7 +82,7 @@ package enum ModelSourceCompiler {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
         if var model = try StructModelSyntax.read(declaration, checked: checked), let header = checked.header {
-            model.throwingMethods.formUnion(throwingMethods)
+            model.throwingMethods = throwingMethods
             return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
                 linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
@@ -176,7 +160,7 @@ package enum ModelSourceCompiler {
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence, authored: StructModelSyntax, declarations: [DeclSyntax]) {
         try AuthoredSwiftSource.requireComplete(declaration)
-        try ModelWordSyntax.rejectOldSpellings(in: declaration)
+        if !normalized { try ModelWordSyntax.rejectOldSpellings(in: declaration) }
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.

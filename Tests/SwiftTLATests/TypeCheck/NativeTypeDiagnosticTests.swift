@@ -187,7 +187,7 @@ import Testing
         #expect(try resolver.resolve("Count") == .int)
         #expect(try resolver.resolve("`Count`") == .int)
         #expect(try resolver.resolve("`repeat`") == .array(.int))
-        _ = try ModelSourceCompiler.parseAndVerify(model)
+        _ = try ModelSourceCompiler.parseForExpansion(model).model
         let exported = try checkedModel(source: source.description, declaration: "Model").exported()
         #expect(exported.tla.contains("outer = 0"))
         #expect(exported.tla.contains("inner = 1"))

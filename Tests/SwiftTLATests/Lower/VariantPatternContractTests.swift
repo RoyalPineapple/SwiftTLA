@@ -111,7 +111,7 @@ struct VariantPatternContractTests {
             """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             Issue.record("\(body) compiled")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message.contains(rule), "\(diagnostic.message)")
