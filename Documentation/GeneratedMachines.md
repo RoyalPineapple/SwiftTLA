@@ -135,7 +135,7 @@ Validation explores every legal start in those domains. Without a default,
 | `Machine.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
 | `#check(Model.self)` | Every permitted start, as `initialMachines()` gives them. |
 
-The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/GeneratedTypedSurface.swift)
+The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/main.swift)
 chooses value 2 by default, also accepts value 1, and rejects value 3. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
 starts both modes at the same public state, sends the same actions, and
 observes a different badge. Supply the intended configuration as well as a
