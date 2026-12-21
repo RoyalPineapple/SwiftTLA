@@ -121,7 +121,10 @@ extension ModelExpansion {
         includeSurface: Bool, in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
+        let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
+            ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
         var checked: Gate.DeclarationResult?
+        var system: WiredSystemSyntax.System?
         if SourceDeclarationTypes.attributeName(node) != "_TLAActionPayloads" {
             do { try ModelSourceCompiler.requireStructAuthoring(declaration) } catch let diagnostic as SourceParseDiagnostic {
                 host.diagnose(parserDiagnostic(diagnostic, in: original))
@@ -134,32 +137,32 @@ extension ModelExpansion {
                     return !outer.attributes.isEmpty
                 }
                 let result = Gate.check(declaration: model, nestedInModel: nested)
-                let diagnostics: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
-                    ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
-                result.diagnostics.forEach { diagnostics.diagnose($0) }
+                result.diagnostics.forEach { context.diagnose($0) }
                 guard result.diagnostics.isEmpty else { return [] }
                 checked = result
+                do { system = try WiredSystemSyntax.read(model, checked: result) } catch let diagnostic as SourceParseDiagnostic {
+                    context.diagnose(parserDiagnostic(diagnostic, in: declaration))
+                    return []
+                }
             }
         }
-        let members = try emitMembers(of: node, declaration: declaration, original: original, checked: checked,
-            includeSurface: includeSurface, in: host)
+        let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
+            includeSurface: includeSurface, in: context)
         guard !members.isEmpty else { return [] }
         if let model = original.as(StructDeclSyntax.self), let token = InvariantQueryCollision.first(in: model, generated: members) {
             let message = "Rename '\(token.sourceIdentifierName)'. SwiftTLA generates this name for invariant queries."
             host.diagnose(Diagnostic(node: Syntax(token), message: ModelDiagnostic("invariant-query-collision", message: message)))
             return []
         }
-        return members + outputGraph(of: node, original, in: host)
+        guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
+        return members + outputGraph(of: model, header: header, system: system, in: context)
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
     /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
     private static func outputGraph(
-        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, in context: some MacroExpansionContext
+        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
-        // An author's own plugin macro (`@PortModel`) may stand for @TLAModel: any attribute but the payloads one counts.
-        guard SourceDeclarationTypes.attributeName(node) != "_TLAActionPayloads", let model = declaration.as(StructDeclSyntax.self)
-        else { return [] }
         let line = { (site: Syntax) -> (file: String, line: Int)? in
             guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
                   let file = location.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
@@ -167,7 +170,7 @@ extension ModelExpansion {
             else { return nil }
             return (file, line)
         }
-        let source = OwnedOutputGraphSyntax.declaration(of: model, line: line)
+        let source = OwnedOutputGraphSyntax.declaration(of: model, header: header, system: system, line: line)
         // #fileID starts with the declaring Swift module, even when #check lives elsewhere.
         let file = line(Syntax(model))?.file ?? ""
         let key = "_record_" + (file.split(separator: "/").first.map(String.init) ?? "")
@@ -189,15 +192,13 @@ extension ModelExpansion {
             }
             """
         return [DeclSyntax(stringLiteral: source), record, witness]
-            + MovedChecksSyntax.declarations(of: model, line: line).map { DeclSyntax(stringLiteral: $0) }
+            + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 
     private static func emitMembers(
-        of node: AttributeSyntax, declaration: some DeclGroupSyntax, original: some DeclGroupSyntax,
-        checked: Gate.DeclarationResult?, includeSurface: Bool, in host: some MacroExpansionContext
+        of node: AttributeSyntax, declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
+        system: WiredSystemSyntax.System?, includeSurface: Bool, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
-            ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
             guard var action = declaration.as(EnumDeclSyntax.self) else {
                 context.diagnose(Diagnostic(node: Syntax(node),
@@ -232,10 +233,8 @@ extension ModelExpansion {
         }
         // A model with members names them through their types: its machine runs the members' generated machines. Its
         // own part, when it has one, is compiled as a model of its own, from the struct without its members.
-        if WiredSystemSyntax.recognizes(declaration) {
+        if let system, let host = declaration.as(StructDeclSyntax.self) {
             do {
-                guard let system = try WiredSystemSyntax.read(declaration, checked: checked), let host = declaration.as(StructDeclSyntax.self)
-                else { return [] }
                 let sites = Dictionary(uniqueKeysWithValues: system.handlers.compactMap { handler -> (String, String)? in
                     let method = handler.declaration
                     return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }

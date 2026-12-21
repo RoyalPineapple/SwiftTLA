@@ -260,7 +260,7 @@ struct ExprReader {
     }
 
     private func enumCase(_ declared: ModelType.Enumeration, _ name: String, _ node: some SyntaxProtocol) throws(Refusal) -> Expr {
-        guard let index = declared.cases.firstIndex(where: { $0.name == name && $0.fields.isEmpty }) else {
+        guard let index = declared.cases.firstIndex(where: { Name.unescaped($0.name) == Name.unescaped(name) && $0.fields.isEmpty }) else {
             throw refuse(node, "`\(declared.name)` has no case `\(name)`.")
         }
         let at = span(node)
@@ -285,8 +285,10 @@ struct ExprReader {
 
     private func construct(_ family: ModelType.Enumeration, _ name: String, _ call: FunctionCallExprSyntax,
                            _ scope: inout Scope) throws(Refusal) -> Expr {
-        let labels = call.arguments.enumerated().map { $0.element.label?.text ?? "value\($0.offset)" }
-        guard let index = family.cases.firstIndex(where: { $0.name == name && $0.fields.map(\.name) == labels }),
+        let labels = call.arguments.enumerated().map { $0.element.label.map { Name.unescaped($0.text) } ?? "value\($0.offset)" }
+        guard let index = family.cases.firstIndex(where: {
+            Name.unescaped($0.name) == Name.unescaped(name) && $0.fields.map { Name.unescaped($0.name) } == labels
+        }),
             call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
             throw refuse(call, "Check the case and arguments of \(family.name).\(name).")
         }
