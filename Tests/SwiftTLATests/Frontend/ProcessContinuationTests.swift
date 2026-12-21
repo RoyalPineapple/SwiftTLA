@@ -154,15 +154,12 @@ struct ProcessContinuationTests {
         """
         let compiled = try CompiledModel(source: source, declarationNamed: "Handoff")
         let consumer = try #require(compiled.parsedSpecification.sourceAlgorithms.first?.model.sequentialSteps.last)
-        guard case .letBinding(.local(let name), .variable("value"), let body)? = consumer.statements.first else {
-            Issue.record("The incoming argument must be bound before the consumer's first write.")
-            return
-        }
-        #expect(body.contains(.set(target: .root("observed"), value: .variable(name))))
+        let saved = StateExpr.tupleHead(.variable("process_saved"))
+        #expect(consumer.statements.contains(.set(target: .root("observed"), value: saved)))
     }
 
     @Test("An independent action cannot overwrite the field carrying a result to the next turn")
-    func rejectsOverwritingAHandoff() {
+    func preservesAHandoffDuringOtherActions() throws {
         let source = """
         @TLAModel struct Interference {
             private(set) var value = 2
@@ -175,14 +172,12 @@ struct ProcessContinuationTests {
             @Action mutating func clear() { value = 0 }
         }
         """
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try CompiledModel(source: source, declarationNamed: "Interference")
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("can change the saved process result in 'value'"))
-                throw diagnostic
-            }
-        }
+        let compiled = try CompiledModel(source: source, declarationNamed: "Interference")
+        let steps = try #require(compiled.parsedSpecification.sourceAlgorithms.first?.model.sequentialSteps)
+        #expect(steps.first?.statements.contains(.set(target: .root("process_saved"),
+            value: .tupleLiteral([.variable("value")]))) == true)
+        #expect(steps.last?.statements.contains(.set(target: .root("value"),
+            value: .add(.tupleHead(.variable("process_saved")), .value(.int(1))))) == true)
     }
 
     @Test("Neither a pending consumer nor a later occurrence can change the meaning of its label")

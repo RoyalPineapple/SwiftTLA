@@ -58,6 +58,13 @@ struct HelperReader {
         return try final(expression, &scope, result)
     }
 
+    /// Swift also permits an if or switch as an initializer or return value.
+    func conditional(_ node: ExprSyntax, _ scope: inout Scope, _ type: ModelType?) throws(Refusal) -> Expr {
+        if let test = node.as(IfExprSyntax.self), let value = try branch(test, [], &scope, type) { return value }
+        if let test = node.as(SwitchExprSyntax.self), let value = try choice(test, [], &scope, type) { return value }
+        throw expressions.refuse(node, Self.shape)
+    }
+
     private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr {
         let read = try expressions.read(value, &scope, expecting: result)
         if let result, read.type != result { throw expressions.refuse(value, "This helper gives \(result) but this is \(read.type).") }

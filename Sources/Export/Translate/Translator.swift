@@ -369,6 +369,9 @@ final class Translator {
     }
 
     private func operation(_ expression: Expr, _ op: Op, _ operands: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
+        if words != nil, op == .closedRange || op == .halfOpenRange {
+            throw ExportDefect("Cannot store a range with 64-bit integer bounds")
+        }
         // A forced union view already has a definedness test on its payload.
         if op == .optionalUnwrap, let payload = operands[0].unionProjection {
             return try self.expression(payload, scope)
@@ -463,6 +466,13 @@ final class Translator {
     private func range(_ value: Expr, _ scope: Scope, as use: RangeUse) throws(ExportDefect) -> Translated {
         guard case .range(let bounds) = value.type else { throw ExportDefect("Expected an integer range") }
         modules.insert(.integers)
+        if let words {
+            guard case .members = use, case .apply(let op, let limits) = value.kind, op == .closedRange || op == .halfOpenRange,
+                let lower = limits[0].writtenNumber, let upper = limits[1].writtenNumber else {
+                throw ExportDefect("A 64-bit range requires literal bounds and can only be enumerated as a set")
+            }
+            return plain(try words.members(from: lower, to: upper, closed: bounds == .closed, index: fresh("offset")))
+        }
         let lower: TLA, upper: TLA, defined: TLA?
         if case .apply(let op, let limits) = value.kind, op == .closedRange || op == .halfOpenRange {
             let low = try expression(limits[0], scope), high = try expression(limits[1], scope)
@@ -548,7 +558,7 @@ final class Translator {
     private var made = 0
 
     /// A name the module does not use yet, for a variable the export binds itself.
-    private func fresh(_ wanted: String) -> TLAName {
+    func fresh(_ wanted: String) -> TLAName {
         while true {
             made += 1
             if let name = TLAName(made == 1 ? wanted : "\(wanted)\(made)"), !names.taken.contains(name.text) { return name }
@@ -685,7 +695,7 @@ extension Expr {
     fileprivate var writtenNumber: Int? {
         switch kind {
         case .int(let value): value
-        case .apply(.intNegate, let operands): operands[0].writtenNumber.map { -$0 }
+        case .apply(.intNegate, let operands): operands[0].writtenNumber.flatMap { $0 == .min ? nil : -$0 }
         default: nil
         }
     }

@@ -12,6 +12,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
 
     package enum SelectionError: Error, Equatable {
         case unknownClaims(Set<TLAName>)
+        case unknownProfile(TLAName)
         case unknownView(TLAName)
         case unknownSymmetry(TLAName)
         case symmetryWithLiveness
@@ -24,6 +25,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package let specification: TLAName
     package let initial: TLAName
     package let next: TLAName
+    package internal(set) var profiles: [TLAName] = []
     package internal(set) var views: [TLAName] = []
     package let symmetries: [TLAName]
     package let checksDeadlock: Bool
@@ -66,7 +68,8 @@ package struct ExportedConfiguration: Equatable, Sendable {
 
     /// No selected checks means a graph search. Type, action and constraint checks still run.
     package func selecting(
-        _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification, symmetry: TLAName? = nil, view: TLAName? = nil
+        _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification, symmetry: TLAName? = nil, view: TLAName? = nil,
+        profile: TLAName? = nil
     ) throws(SelectionError) -> String {
         let unknown = names.subtracting(claims.keys)
         guard unknown.isEmpty else { throw .unknownClaims(unknown) }
@@ -88,11 +91,13 @@ package struct ExportedConfiguration: Equatable, Sendable {
             }
         }
         if let view, !views.contains(view) { throw .unknownView(view) }
-        return render(behavior, selected: names, probe: witness, deadlock: checkDeadlock, symmetry: symmetry, view: view)
+        if let profile, behavior != .specification || !profiles.contains(profile) { throw .unknownProfile(profile) }
+        return render(behavior, selected: names, probe: witness, deadlock: checkDeadlock, symmetry: symmetry, view: view, profile: profile)
     }
 
     private func render(
-        _ behavior: Behavior, selected: Set<TLAName>?, probe: TLAName?, deadlock: Bool, symmetry: TLAName? = nil, view: TLAName? = nil
+        _ behavior: Behavior, selected: Set<TLAName>?, probe: TLAName?, deadlock: Bool, symmetry: TLAName? = nil,
+        view: TLAName? = nil, profile: TLAName? = nil
     ) -> String {
         func include(_ name: TLAName) -> Bool {
             let owner = definedness[name] ?? name
@@ -100,7 +105,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         }
         var lines: [String]
         switch behavior {
-        case .specification: lines = ["SPECIFICATION \(specification.text)"]
+        case .specification: lines = ["SPECIFICATION \((profile ?? specification).text)"]
         case .initialAndNext: lines = ["INIT \(initial.text)", "NEXT \(next.text)"]
         }
         for constant in constants {

@@ -2,17 +2,21 @@ package struct AlgorithmModel: Sendable {
     package let name: String
     package let displayLabel: String?
     package let sequentialFairness: SequentialAlgorithmFairness
+    /// A process that executes no iterations returns before reaching its first await.
+    package let startsFinished: Bool
     package let components: [AlgorithmComponentModel]
 
     package init(
         name: String,
         displayLabel: String? = nil,
         sequentialFairness: SequentialAlgorithmFairness = .none,
+        startsFinished: Bool = false,
         components: [AlgorithmComponentModel]
     ) {
         self.name = name
         self.displayLabel = displayLabel
         self.sequentialFairness = sequentialFairness
+        self.startsFinished = startsFinished
         self.components = components
     }
 
@@ -123,7 +127,7 @@ package struct AlgorithmModel: Sendable {
                 return value
             }
         }
-        return AlgorithmModel(name: name, sequentialFairness: sequentialFairness,
+        return AlgorithmModel(name: name, sequentialFairness: sequentialFairness, startsFinished: startsFinished,
             components: components.map(component))
     }
 

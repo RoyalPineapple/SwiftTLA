@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
+import struct SwiftTLACheckedModel.Name
 import enum SwiftTLAGateCore.InPlaceStepSyntax
 
 /// A model written as one Swift struct. Stored properties declare configuration and state,
@@ -81,7 +82,7 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     var checkedModel: SwiftTLACheckedModel.Model?
-    /// The methods the author wrote with `throws`, by name. The async twin of such a turn throws too.
+    /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
     let effectDeclaration: String?
@@ -184,7 +185,35 @@ package struct StructModelSyntax {
     /// The claims of `role` the machine reads from the author's struct, in source order. Empty when the model keeps
     /// its generated claims.
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
-        properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
+        if let checkedModel {
+            func names(_ name: SwiftTLACheckedModel.Name) -> (String, String) {
+                let swift = TokenSyntax.identifier(name.swift).sourceIdentifierName
+                return (name.tla ?? swift, swift)
+            }
+            switch role {
+            case .stateView:
+                return checkedModel.helpers.filter { $0.isStateView && $0.value.queriedActions.isEmpty }.map { names($0.name) }
+            case .fairness:
+                // Fairness methods are called with their population, not as zero-argument getters.
+                let getters = Set(properties.filter { $0.declaration.is(VariableDeclSyntax.self) }.map(\.name))
+                return checkedModel.fairnessGroups.map { names($0.name) }.filter { getters.contains($0.0) }
+            case .temporal, .symmetry: return []
+            default:
+                let kind: SwiftTLACheckedModel.Model.Claim.Role
+                switch role {
+                case .invariant: kind = .invariant
+                case .reachable: kind = .reachable
+                case .assumption: kind = .assumption
+                case .actionConstraint: kind = .actionConstraint
+                case .constraint: kind = .constraint
+                default: return []
+                }
+                return checkedModel.claims.filter { $0.role == kind }.map { names($0.name) }
+            }
+        }
+        // A macro callback can lack sibling declarations. In that case the module gate
+        // checks the body, while Swift still needs call sites for the declared properties.
+        return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if let method = property.declaration.as(FunctionDeclSyntax.self) {
                 return role == .actionConstraint ? (property.name, method.name.sourceIdentifierName) : nil
             }
@@ -202,6 +231,18 @@ package struct StructModelSyntax {
     var processTurns: [(turn: ActionMethod, action: String)] {
         actions.filter(\.isProcessTurn).map { ($0, $0.formalName) }
             + procedures.flatMap { procedure in procedure.turns.map { ($0, procedure.actionName($0)) } }
+    }
+
+    /// Old procedures have observable stack frames. Returning procedures instead
+    /// bind the caller's result in the checked process.
+    var checkedProcess: SwiftTLACheckedModel.Model.Process? {
+        guard let process, procedures.allSatisfy({ $0.function.signature.returnClause != nil }),
+              let own = checkedModel?.processes.first(where: { $0.path.isEmpty && $0.plan != nil }) else { return nil }
+        // An optional Boolean tested immediately has three exits and no saved slot.
+        // Retain that compact layout for clients that compare formal snapshots.
+        let immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
+        if !immediate.isEmpty, own.plan?.locals.count == immediate.count { return nil }
+        return own
     }
 
     /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
@@ -223,12 +264,14 @@ package struct StructModelSyntax {
             let labels = turn.function.signature.parameterClause.parameters.map {
                 $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text
             }
-            return .init(name: turn.function.name.text, result: result, action: action, labels: labels)
+            return .init(name: turn.function.name.text, result: result, action: action, labels: labels,
+                payload: turn.payloadType?.trimmedDescription)
         }
         let parameter = process.function.signature.parameterClause.parameters.first
         return .init(name: process.function.name.text, hasParameter: parameter != nil,
             label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
-            memberDomain: process.parameter?.domain == nil ? nil : Self.processDomainFunctionName, turns: turns)
+            memberDomain: process.parameter?.domain == nil ? nil : Self.processDomainFunctionName, turns: turns,
+            checked: checkedProcess)
     }
 
     /// The method that returns the values of parameter `parameter` of the author's method `method`.
@@ -608,7 +651,7 @@ package struct StructModelSyntax {
             procedure.turns.map { turn in
                 let name = procedure.actionName(turn)
                 return ActionMethod(function: turn.function, formalName: name,
-                    swiftName: GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
+                    swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
                     parameters: process?.parameter.map { [$0] } ?? [], fairness: nil, fairnessProjection: nil)
             }
         }

@@ -248,6 +248,7 @@ extension ModelExpansion {
                 let diagnostics: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
                     ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
                 result.diagnostics.forEach { diagnostics.diagnose($0) }
+                guard result.diagnostics.isEmpty else { return [] }
                 checked = result
             }
         }

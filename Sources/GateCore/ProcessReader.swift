@@ -290,8 +290,9 @@ struct ProcessReader {
     /// kept values are the fields right after `position`.
     func actions(
         _ shape: Shape, position: FieldID, statements: StmtReader, reset: [Stmt], _ scope: inout Scope
-    ) throws(Refusal) -> [Model.Action] {
+    ) throws(Refusal) -> ([Model.Action], Model.Process.Plan) {
         var actions: [Model.Action] = []
+        var turns: [Model.Process.Plan.Turn] = []
         let family = shape.family.map { [$0] } ?? []
         for (index, site) in shape.sites.enumerated() {
             let step = site.step
@@ -355,45 +356,57 @@ struct ProcessReader {
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(shape.sites.count) }, at)]
                 }
             }
-            /// What one way out of the step does to the kept values and the position.
+            let completed: [Stmt], otherwise: [Stmt]?
+            switch site.exit {
+            case .plain(let next):
+                completed = try move(next)
+                otherwise = nil
+            case .decision(let yes, let no):
+                completed = try move(yes)
+                otherwise = try move(no)
+            }
             func leave(_ outcome: Outcome) throws(Refusal) -> [Stmt] {
                 guard case .advance(let value) = outcome else { return [] }
                 let stored = try value.map { value throws(Refusal) in try store(value) } ?? []
-                switch (site.exit, value) {
-                case (.plain(let next), _): return stored + (try move(next))
-                case (.decision(let yes, let no), let value?):
-                    if site.kept?.conditional == true {
-                        // Optional binding succeeds exactly when the step gives a value.
-                        if case .none = value.kind { return stored + (try move(no)) }
-                        let given = try built(at) { () throws(Expr.Malformed) -> Expr in
-                            try .apply(.not, [try .apply(.optionalIsNil, [value], at: at)], at: at)
-                        }
-                        return stored + [.branch(given, then: try move(yes), else: try move(no), value.span)]
-                    }
-                    // `return true` and `return false` say where to go without a test.
-                    if case .bool(let known) = value.kind { return try move(known ? yes : no) }
-                    return [.branch(value, then: try move(yes), else: try move(no), value.span)]
-                case (.decision, nil):
+                guard let otherwise else { return stored + completed }
+                guard let value else {
                     throw expressions.refuse(step.name, "The process tests what this step returns, so it returns a value.")
                 }
+                if site.kept?.conditional == true {
+                    if case .none = value.kind { return stored + otherwise }
+                    let given = try built(at) { () throws(Expr.Malformed) -> Expr in
+                        try .apply(.not, [try .apply(.optionalIsNil, [value], at: at)], at: at)
+                    }
+                    return stored + [.branch(given, then: completed, else: otherwise, value.span)]
+                }
+                if case .bool(let known) = value.kind { return known ? completed : otherwise }
+                return [.branch(value, then: completed, else: otherwise, value.span)]
             }
+            var bindings: [Stmt] = []
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                 let waiting = try built(at) { () throws(Expr.Malformed) -> Expr in
                     let now = shape.family == nil ? held : try .apply(.dictValue, [held, here], at: at)
                     return try .apply(.equal, [now, .enumCase(shape.positions, index, at: at)], at: at)
                 }
                 var result: [Stmt] = [.when(waiting, at)]
-                result += try bind(site, shape.locals, read, statements.helpers, &inner)
+                bindings = try bind(site, shape.locals, read, statements.helpers, &inner)
+                result += bindings
                 result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
                     try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
                 }
                 return result
             }
+            turns.append(.init(bindings: bindings, result: site.local.map { kept($0).field },
+                conditional: site.kept?.conditional == true, completed: completed, otherwise: otherwise))
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
             actions.append(.init(name: Name(step.name.text, tla: try ModelReader.rename(step.attributes, expressions)),
                 parameters: family, fairness: fairness, body: reset + body, span: at))
         }
-        return actions
+        let locals = shape.locals.enumerated().map { index, local in
+            Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.name, type: local.wrapped,
+                start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
+        }
+        return (actions, .init(entry: shape.entry, locals: locals, turns: turns))
     }
 
     /// All the arguments of a call are read in the caller's scope, before
@@ -481,8 +494,9 @@ struct ProcessReader {
         _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
         // `{ value }`: a step that gives a value with one expression returns it, as in Swift.
-        if continuation == nil, result.given != nil, items.count == 1, let only = items.first?.item.as(ExprSyntax.self),
-            !only.is(IfExprSyntax.self), !only.is(SwitchExprSyntax.self) {
+        if continuation == nil, result.given != nil, items.count == 1, let item = items.first?.item,
+            let only = item.as(ExprSyntax.self) ?? item.as(ExpressionStmtSyntax.self)?.expression,
+            !only.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
             return try leave(try outcome(only, at: only, result, &scope))
         }
         var read: [Stmt] = []

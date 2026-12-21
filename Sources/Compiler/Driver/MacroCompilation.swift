@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import struct SwiftTLACheckedModel.Model
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
 /// storage choices, the registered header and the diagnostic locations.
@@ -119,6 +120,7 @@ package struct GeneratedSurface: Sendable {
             package var destinations: [String: TurnDestinations] = [:]
             /// Where the calls stand at each turn inside a procedure. Nil for a process without procedures.
             package var procedures: ProcedureCalls?
+            var checked: SwiftTLACheckedModel.Model.Process?
         }
     }
 
@@ -131,6 +133,7 @@ package struct GeneratedSurface: Sendable {
         package var action: String
         /// The argument label of each parameter of the author's method, `nil` for `_`.
         package var labels: [String?]
+        var payload: String?
     }
 
     /// The destinations of a turn, from the same continuations as the formal step. Nil means the process returned.
@@ -285,6 +288,9 @@ package final class MacroCompilation: Sendable {
             let declaration = variable.declaration
             if declaration.origin == .source || declaration.name == TransitionEffectCall.root
                 || (declaration.origin == .programCounter && authored.process != nil)
+                || (declaration.origin == .compiler && authored.process?.checked?.plan?.locals.contains {
+                    $0.storageName == declaration.name
+                } == true)
                 || isProcedureVariable(variable, program: program, calls: authored.process?.procedures) { continue }
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                 path: "variables.\(declaration.name)", expected: "state the author's struct stores or the machine follows",

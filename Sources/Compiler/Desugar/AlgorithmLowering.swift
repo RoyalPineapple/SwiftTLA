@@ -11,6 +11,11 @@ enum AlgorithmLowerer {
         let algorithm: String
         let owner: ControlOwner
 
+        var finished: StateExpr {
+            let name = CompilerControlSymbol.done.rawValue
+            return .controlLocation(.init(owner: .generated(algorithm: algorithm, purpose: name), sourceName: name))
+        }
+
         func location(_ sourceName: String) -> StateExpr {
             .controlLocation(.init(owner: owner, sourceName: sourceName))
         }
@@ -237,7 +242,7 @@ enum AlgorithmLowerer {
                         .variable(controlBinding),
                         process.domain
                     ),
-                    control.location(first.label.name)
+                    algorithm.startsFinished ? control.finished : control.location(first.label.name)
                 ]
             }
             let initialControl: VariableInitialization
@@ -318,10 +323,7 @@ enum AlgorithmLowerer {
                 let control = ControlFlow(algorithm: algorithm.name, owner: controlOwner)
                 let nextLabel = process.steps.indices.contains(index + 1)
                     ? control.location(process.steps[index + 1].label.name)
-                    : .controlLocation(.init(
-                        owner: .generated(algorithm: algorithm.name, purpose: CompilerControlSymbol.done.rawValue),
-                        sourceName: CompilerControlSymbol.done.rawValue
-                    ))
+                    : control.finished
                 let continuation = atomic.loopCondition == nil ? nextLabel : control.location(atomic.label.name)
                 let loweredStatements = lower(
                     atomic.statements,
@@ -395,10 +397,7 @@ enum AlgorithmLowerer {
                 let label = emittedLabel(atomic.label.name, owner: procedure)
                 let nextLabel = procedure.steps.indices.contains(index + 1)
                     ? control.location(procedure.steps[index + 1].label.name)
-                    : .controlLocation(.init(
-                        owner: .generated(algorithm: algorithm.name, purpose: CompilerControlSymbol.done.rawValue),
-                        sourceName: CompilerControlSymbol.done.rawValue
-                    ))
+                    : control.finished
                 let entry = control.location(atomic.label.name)
                 let guardExpression = StateExpr.equal(
                     .functionApply(.programCounter, .variable(processBinding.rawValue)),
@@ -657,7 +656,7 @@ enum AlgorithmLowerer {
                 avoiding: enclosingStateNames.union((sharedVariables + procedureVariables).map(\.name))),
             initialization: enumerateInitialControl
                 ? .memberOf(.setLiteral(steps.map { sequentialControl.location($0.label.name) }))
-                : .expression(sequentialControl.location(first.label.name)),
+                : .expression(algorithm.startsFinished ? sequentialControl.finished : sequentialControl.location(first.label.name)),
             origin: .programCounter
         )] : [])
             + sharedVariables

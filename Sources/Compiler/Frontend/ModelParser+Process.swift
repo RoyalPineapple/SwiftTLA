@@ -9,6 +9,55 @@ extension ParserSession {
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
+        let steps: [AlgorithmStepModel], declarations: [AlgorithmComponentModel]
+        let startsFinished: Bool
+        if let checked = model.checkedProcess, let plan = checked.plan {
+            steps = try checkedTurns(model, process: checked, plan: plan, population: population,
+                helpers: helpers, captures: captures, into: &components)
+            // A run-to-completion loop can execute in place when only the position is hidden.
+            if plan.locals.isEmpty { try recordDestinations(process: steps, procedures: [], at: process.function.name) }
+            declarations = []
+            startsFinished = plan.entry == nil
+        } else {
+            startsFinished = false
+            (steps, declarations) = try procedureTurns(process, model: model, population: population,
+                helpers: helpers, captures: captures)
+        }
+        let instructions = steps.map(AlgorithmComponentModel.step)
+        // Give each instance one obligation over its turns. An unrelated input cannot
+        // satisfy it, even when the process has no ID and shares the model with actions.
+        let eligible = model.processTurns.compactMap { turn, action in
+            StructModelSyntax.attribute(named: "Unfair", in: turn.function.attributes) == nil ? action : nil
+        }
+        if !eligible.isEmpty {
+            components.fairness.append(fairnessGroup(eligible, strong: process.stronglyFair, each: population != nil))
+        }
+        if let population, let parameter = process.parameter {
+            declarationLocations.processDomains.append((parameter.domain?.positionAfterSkippingLeadingTrivia
+                ?? parameter.syntax.positionAfterSkippingLeadingTrivia).utf8Offset)
+            let family = AlgorithmProcessModel(typeName: population.element.swiftType, population: .family(population.domain),
+                fairness: .none, components: instructions, resolvedElementType: population.element)
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, startsFinished: startsFinished,
+                components: declarations + [.process(family)])))
+        } else if !startsFinished, declarations.isEmpty, steps.count == 1, let step = steps.first,
+                  model.checkedProcess?.plan?.turns.first?.bindings.isEmpty != false,
+                  step.statements.last == .goto(step.label),
+                  !model.definitionNodes.contains(where: Self.readsFinishedPosition) {
+            let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
+                loopCondition: .value(.bool(true)))
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
+                components: [.step(loop)])))
+        } else {
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, startsFinished: startsFinished,
+                components: declarations + instructions)))
+        }
+    }
+
+    private func procedureTurns(
+        _ process: StructModelSyntax.ProcessMethod, model: StructModelSyntax,
+        population: (domain: StateExpr, element: CompiledValueType)?,
+        helpers: StructActionHelpers, captures: StructHelperCaptures
+    ) throws -> ([AlgorithmStepModel], [AlgorithmComponentModel]) {
         let procedures = try authoredProcessProcedures(model)
         let calls = Dictionary(uniqueKeysWithValues: procedures.map { procedure in
             let labels = procedure.source.parameters.map { parameter -> String? in
@@ -52,33 +101,7 @@ extension ParserSession {
         try recordDestinations(process: steps, procedures: zip(procedures, procedureSteps).map {
             (name: $0.source.name, steps: $1)
         }, at: process.function.name)
-        let instructions = steps.map(AlgorithmComponentModel.step)
-        // Give each instance one obligation over its turns. An unrelated input cannot
-        // satisfy it, even when the process has no ID and shares the model with actions.
-        let eligible = model.processTurns.compactMap { turn, action in
-            StructModelSyntax.attribute(named: "Unfair", in: turn.function.attributes) == nil ? action : nil
-        }
-        if !eligible.isEmpty {
-            components.fairness.append(fairnessGroup(eligible, strong: process.stronglyFair, each: population != nil))
-        }
-        if let population, let parameter = process.parameter {
-            declarationLocations.processDomains.append((parameter.domain?.positionAfterSkippingLeadingTrivia
-                ?? parameter.syntax.positionAfterSkippingLeadingTrivia).utf8Offset)
-            let family = AlgorithmProcessModel(typeName: population.element.swiftType, population: .family(population.domain),
-                fairness: .none, components: instructions, resolvedElementType: population.element)
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
-                components: declarations + [.process(family)])))
-        } else if declarations.isEmpty, steps.count == 1, let step = steps.first,
-                  step.statements.last == .goto(step.label),
-                  !model.definitionNodes.contains(where: Self.readsFinishedPosition) {
-            let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
-                loopCondition: .value(.bool(true)))
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
-                components: [.step(loop)])))
-        } else {
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
-                components: declarations + instructions)))
-        }
+        return (steps, declarations)
     }
 
     /// Resolve the continuations already used by the formal turns to action identities, including procedure entry
@@ -332,15 +355,16 @@ extension ParserSession {
         return steps
     }
 
-    private func recordProcessTurn(_ action: StructModelSyntax.ActionMethod, procedure: String?) {
+    func recordProcessTurn(_ action: StructModelSyntax.ActionMethod, procedure: String?) {
         let name = procedure.map { "procedure.\($0).\(action.formalName)" } ?? action.formalName
         authoredActionNames[name] = procedure == nil ? action.swiftName : name
         declarationLocations.actions[name, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
     }
 
-    private func processBody(
+    func processBody(
         _ action: StructModelSyntax.ActionMethod, scope: TypedFacadeScope, helpers: StructActionHelpers,
-        forwarded: ProcessFlow.Value?, paths: ProcessFlow.Continuations
+        forwarded: ProcessFlow.Value?, paths: ProcessFlow.Continuations,
+        save: ((StateExpr?) -> [AlgorithmStatementModel])? = nil
     ) throws -> [AlgorithmStatementModel] {
         algorithmParseFailure = nil
         algorithmSourceDiagnostic = nil
@@ -349,6 +373,31 @@ extension ParserSession {
             func pass(_ value: StateExpr, to destination: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
                 // A failed read belongs to the producing turn, even if the consumer never runs.
                 [.letBinding(variable: .local(structuralBinderName(.expression, of: syntax)), value: value, destination)]
+            }
+            if let save {
+                let payload: ExprSyntax
+                if kind.mayPend {
+                    if syntax.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "pending" { return paths.pending }
+                    guard let call = syntax.as(FunctionCallExprSyntax.self),
+                          call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "completed",
+                          let argument = call.arguments.first else { return nil }
+                    payload = argument.expression
+                } else {
+                    payload = syntax
+                }
+                if payload.is(NilLiteralExprSyntax.self) || payload.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "none" {
+                    return save(nil)
+                }
+                let expression: ExprSyntax
+                if let call = payload.as(FunctionCallExprSyntax.self),
+                   call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "some",
+                   let argument = call.arguments.first {
+                    expression = argument.expression
+                } else {
+                    expression = payload
+                }
+                guard let value = decodeTypedFacadeValue(expression, scope: local) else { return nil }
+                return save(value)
             }
             switch kind {
             case .unit:

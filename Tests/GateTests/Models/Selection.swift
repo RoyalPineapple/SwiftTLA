@@ -3,7 +3,7 @@
     static let people: Set<Int> = Set(0...2)
     private(set) var seen: [Int: Int] = [:]
 
-    @Process private static func run(@In(\Self.people) id: Int) async throws {
+    @Process private static func run(@In(people) id: Int) async throws {
         if let first = try await request(id) {
             guard let second = try await confirm(first) else { return }
             try await record(id, second)

@@ -13,7 +13,9 @@ extension StructModelSyntax {
 
         var swiftName: String { function.name.sourceIdentifierName }
 
-        func actionName(_ turn: ActionMethod) -> String { "procedure.\(name).\(turn.formalName)" }
+        func actionName(_ turn: ActionMethod) -> String {
+            function.signature.returnClause == nil ? "procedure.\(name).\(turn.formalName)" : turn.formalName
+        }
     }
 
     /// Whether `method` is a procedure: an async instance method, not an action, that awaits something.
@@ -36,9 +38,9 @@ extension StructModelSyntax {
         return try declarations.map { method in
             let sourceName = method.name.sourceIdentifierName
             guard grouped[sourceName]?.count == 1, method.signature.effectSpecifiers?.throwsClause == nil,
-                  method.signature.returnClause == nil, method.genericParameterClause == nil, method.genericWhereClause == nil,
+                  method.genericParameterClause == nil, method.genericWhereClause == nil,
                   let body = method.body else {
-                throw SourceParseDiagnostic(message: "A procedure is an async instance method with one definition and no result.",
+                throw SourceParseDiagnostic(message: "A procedure is an async instance method with one definition.",
                     source: method.signature)
             }
             let name = try ParserSession.structHelperName(method)

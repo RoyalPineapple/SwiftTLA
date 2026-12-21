@@ -1,0 +1,41 @@
+import Testing
+@testable import SwiftTLA
+
+@Suite struct CheckedProcessTests {
+    @Test func nestedRangesAdvanceInOrderAndSkipAnEmptyRange() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedRounds.Machine.initialMachines(), maximumStates: 10)
+        #expect(graph.transitions.count == 9)
+        let values = graph.transitions.keys.map(\.state.values)
+        #expect(values.contains([10, 11, 20, 21]))
+        #expect(values.allSatisfy { [10, 11, 20, 21].starts(with: $0) })
+    }
+
+    @Test func anEmptyRangeStartsFinished() throws {
+        let start = try #require(CheckedEmptyRange.Machine.initialMachines().first)
+        #expect(try !start._hasUnfinishedProcess)
+        #expect(try start.successors(for: .unreachable).isEmpty)
+        let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 2)
+        #expect(graph.transitions.count == 1)
+    }
+
+    @Test func eachMemberBindsOnlyItsOwnOptionalResults() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedSelection.Machine.initialMachines(), maximumStates: 100)
+        #expect(graph.transitions.count == 80)
+        #expect(graph.transitions.keys.contains { $0.state.seen == [0: -1, 1: 0, 2: 3] })
+    }
+
+    @Test func twoProcedureReturnsWriteOneBindingInEachCopy() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedAlternatives.Machine.initialMachines(), maximumStates: 20)
+        #expect(graph.transitions.count == 16)
+        #expect(graph.transitions.keys.contains { $0.state.totals == [0: 2, 1: 5] })
+    }
+
+    @Test func aSavedValueSurvivesAnInterveningAction() throws {
+        let start = try #require(CheckedInterference.Machine.initialMachines().first)
+        let saved = try #require(start.successors(for: .read).first)
+        let cleared = try #require(saved.successors(for: .clear).first)
+        let done = try #require(cleared.successors(for: .consume).first)
+        #expect(done.state.value == 0)
+        #expect(done.state.observed == 2)
+    }
+}

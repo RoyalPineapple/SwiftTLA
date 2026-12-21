@@ -26,9 +26,6 @@ extension StructModelSyntax {
                 throw SourceParseDiagnostic(message: "Give this step another name: `position == .finished` means the process "
                     + "function has returned. `@TLAName(\"finished\")` keeps a formal label.", source: method.name)
             }
-            if let parameter, parameter.type.trimmedDescription != parameters.first?.type.trimmedDescription {
-                throw SourceParseDiagnostic(message: "The first step parameter must be the process identifier.", source: method.signature)
-            }
             return ActionMethod(function: method, formalName: try ParserSession.structHelperName(method),
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
                 fairness: nil, fairnessProjection: nil, isProcessTurn: true,
@@ -72,26 +69,10 @@ extension StructModelSyntax {
             }
             // The static async overloads let Swift type-check each await in the process. The generated machine runs
             // the author's synchronous methods and takes the compiler-resolved continuations of their results.
-            // A value handed to the next turn waits in the state; the compiler checks the carrier's type and lifetime.
-            // The static overload uses a token and a generic parameter for that value to avoid requiring one twice.
-            let immediate = StructModelSyntax.immediateBooleanResultSteps(process: function, procedures: procedures)
-            for (index, turn) in (turns + procedureTurns).enumerated() {
+            for turn in turns + procedureTurns {
                 let function = turn.function
-                let inProcedure = index >= turns.count
-                let returned: String? = switch turn.resultKind {
-                case .value, .progressValue: "SwiftTLA._Handed"
-                case .optional where !immediate.contains(turn.swiftName): "SwiftTLA._Handed?"
-                default: turn.payloadType?.trimmedDescription
-                }
-                let result = returned.map { " -> " + $0 } ?? ""
-                let inputs = Array(function.signature.parameterClause.parameters)
-                let handedInputs = inProcedure ? [] : Array(inputs.indices.dropFirst(parameter == nil ? 0 : 1))
-                let parameters = inputs.enumerated().map { position, input in
-                    let type = handedInputs.contains(position) ? "Handed\(position)" : input.type.trimmedDescription
-                    return input.firstName.text + (input.secondName.map { " " + $0.text } ?? "") + ": " + type
-                }
-                let clause = handedInputs.isEmpty ? "" : "<" + handedInputs.map { "Handed\($0)" }.joined(separator: ", ") + ">"
-                let head = function.name.trimmedDescription + clause + "(" + parameters.joined(separator: ", ") + ")"
+                let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
+                let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
                 source += """
                 private static func \(head) async throws\(result) {
                     SwiftTLA._unavailableProcessCall()
