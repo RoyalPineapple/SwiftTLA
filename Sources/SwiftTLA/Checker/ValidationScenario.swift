@@ -340,7 +340,7 @@ extension ModelValidationScenario {
         let expansion = RootExpansion(workers: rootWorkers, observe: observeRoot)
         if let plan, plan.reduced, !usesView, stateComparison == nil {
             run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture, expansion: expansion)
-        } else if !usesView, stateComparison == nil, capture != nil || (self is CheckRequest<Machine> && Machine.self is any LinkedProvider.Type) {
+        } else if !usesView, stateComparison == nil, capture != nil || (self as? CheckRequest<Machine>)?.expandsSystemSources == true {
             run = MachineValidator.snapshotSearch(capture, initial: initial, maximumStates: maximumStates, expansion: expansion)
         } else {
             run = search(initial, maximumStates: maximumStates)

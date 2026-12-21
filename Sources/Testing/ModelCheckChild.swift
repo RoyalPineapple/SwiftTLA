@@ -49,21 +49,24 @@ public func _runCheckInChild<Machine: StateMachine>(
     }
 }
 
-/// Speculative execution can visit inputs no reachable parent ever sends. A Swift trap
-/// during that phase must be retried on the composed machine in a fresh child.
+/// A leaf may see an input no parent sends. A worker may also evaluate a later
+/// source after an earlier one already has a decisive finding. A signal in either
+/// phase requires a fresh, serial concrete search before reporting a crash.
 private func linkedReport<Machine: StateMachine>(
     _ request: CheckRequest<Machine>, initial: [Machine], claims: ClaimSelection<Machine>,
     maximumStates: Int, recovering: Bool
 ) throws -> CheckReport {
     guard let first = initial.first else { throw ExplorationError.noInitialStates }
-    if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
+    let speculative = !recovering && (request.expandsSystemSources || Machine.wireQueueCapacity != nil)
+    if speculative { writeUnbuffered(ReportOutput.discovery, to: 1) }
     let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
                                         storage: recovering ? nil : ReductionStorage.local)
-    if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
     let capture = recovering ? nil : LinkedCapture.prepare(request, initial: initial, maximumStates: maximumStates, plan: plan)
     var exhausted = false
     func run(_ plan: LinkedSearch, limit: Int, recording: LinkedCapture<Machine>? = nil) throws -> CheckReport {
-        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan, capture: recording)
+        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan, capture: recording,
+                                             rootWorkers: recovering ? 1 : LinkedPreparation.defaultWorkers)
+        if speculative { writeUnbuffered(ReportOutput.discovered, to: 1) }
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
         if case .exhausted = search.outcome, recording != nil { exhausted = true }

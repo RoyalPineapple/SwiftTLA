@@ -1,3 +1,9 @@
+extension CheckRequest {
+    /// A wired root has independent source contexts. The child process uses
+    /// the same condition to protect speculative visits against Swift traps.
+    package var expandsSystemSources: Bool { Machine.self is any LinkedProvider.Type && !usesView }
+}
+
 /// SystemMachine has no cross-source checking registers. Workers can evaluate
 /// its existing visitor over the current layer while ExplorationControl remains
 /// the sole owner of admission, source order and the next layer.
