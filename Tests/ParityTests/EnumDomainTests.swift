@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLAGateCore
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -101,6 +102,13 @@ struct EnumDomainTests {
     let anchor = "case active = 1"
     try #require(source.components(separatedBy: anchor).count == 2)
     let changed = source.replacingOccurrences(of: anchor, with: "\(anchor)\n        \(declaration)")
+    let result = Gate.check(source: changed, file: fixture.path)
+    let name = declaration.contains("==") ? "==" : "hash"
+    let rejection = try #require(result.diagnostics.first { $0.message.contains("`Mode` keeps the `\(name)`") })
+    #expect(String(decoding: Array(changed.utf8)[rejection.span.utf8], as: UTF8.self) == name)
+    #expect(throws: EvidenceFormatError.self) {
+      try CheckedGraphSpecification(result: result, declaration: "IntEnumToggleModel")
+    }
     do {
       _ = try CompiledModel(source: changed, declarationNamed: "IntEnumToggleModel")
       Issue.record("Expected the authored identity override to be rejected")

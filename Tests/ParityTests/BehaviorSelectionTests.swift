@@ -48,10 +48,14 @@ struct BehaviorSelectionTests {
 
     @Test("duplicate behavior selections fail and selection affects compilation identity")
     func validatesBehaviorDeclaration() throws {
-        var original = try syntaxSource(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift")
-        let population = try #require(original.parameters.first { $0.reference.name == "nodes" })
+        let population = ParameterReference(name: "nodes")
+        var original = TLASpec(name: "WeaklyFair",
+            variables: [.init(name: "visited", initial: .bool(false))],
+            actions: [.init(name: "visit", body: .assign(.named("visited"), .bool(true)))],
+            invariants: [], fairness: [.weakFairness("visit")])
+        original.parameters = [.init(reference: population, swiftType: "Set<Int>", domain: nil)]
         var declaration = ValidationDeclaration(name: "oneWithoutSpecificationFairness",
-            bindings: [.init(parameter: population.reference, value: .setLiteral([.int(1)]))])
+            bindings: [.init(parameter: population, value: .setLiteral([.int(1)]))])
         declaration.behaviorSelections = [.initialAndNext]
         original.validationScenarios = [declaration]
         var duplicate = original

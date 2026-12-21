@@ -7,6 +7,13 @@ import SwiftSyntax
 import Testing
 @testable import UpstreamParity
 
+private enum PartialFunctionKey: Int, CaseIterable, FiniteTLAValueDomain {
+  case one = 1
+
+  static let finiteValues: [Self] = [.one]
+  static var defaultValue: Self { .one }
+}
+
 @Suite(.serialized) struct BoundVariableTests { @Test("Function literal with bound variable evaluates correctly")
   func functionLiteralWithBoundVar() throws {
     let p = Var<Int>("p")
