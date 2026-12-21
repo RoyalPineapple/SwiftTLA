@@ -45,7 +45,7 @@ struct OutputsOnlyParentTests {
         let actor = try await LinkedAnnouncer.Machine.Actor { output, _, _ in said.withLock { $0.append(output) } }
         try await actor.settle()
         #expect(said.withLock { $0 } == [.announced])
-        #expect(look(try await actor.model.$arrival.moves) == 2)
+        #expect(try await actor.model.$arrival.member.moves == 2)
     }
 
     @Test("A model without members that declares outputs still needs a step to send them", arguments: [

@@ -1,0 +1,90 @@
+@testable import SwiftTLA
+import SwiftTLATesting
+import Testing
+
+struct DirectedCallsTests {
+    @Test("The result uses the value at the return point and requires a waiting caller")
+    func results() throws {
+        let start = try Inventory.Machine.makeMachine()
+        let first = try #require(start._systemSteps(for: .reserve).first)
+        #expect(try first.requests.first?.value(as: Bool.self) == true)
+        #expect(first.member.state.available == false)
+        let second = try #require(first.member._systemSteps(for: .reserve).first)
+        #expect(try second.requests.first?.value(as: Bool.self) == false)
+        let door = LinkedDoor(Inventory(), role: "inventory")
+        #expect(throws: LinkedDoorError.requiresCaller) { try door.send(.reserve) }
+    }
+
+    @Test("Either client can take the last unit and both receive exactly one answer")
+    func store() async throws {
+        let report = try await #check(Store.self)
+        #expect(report.claims["noDoubleAllocation"] == .held)
+        #expect(report.claims["checkoutWins"] == .reached)
+        #expect(report.claims["warehouseWins"] == .reached)
+        #expect(Store.Machine.capacities == [2, 2])
+        for winner in ["checkoutWins", "warehouseWins"] {
+            let witness = try #require(report.witnesses[winner])
+            #expect(witness.steps.count == 9)
+        }
+    }
+}
+
+extension DirectedCallsTests {
+    @Test("Equal requests from two instances cannot exchange their answers during replay")
+    func identical() async throws {
+        let report = try await #check(TwoCounters.self)
+        #expect(report.claims["oneWinner"] == .held)
+        let machine = try TwoCounters.Machine.makeMachine()
+        for (claim, winner, loser) in [("firstWins", "first", "second"), ("secondWins", "second", "first")] {
+            let witness = try #require(report.witnesses[claim])
+            var turns = witness.steps.compactMap(\.turn)
+            let messages = turns.flatMap(\.events.delivered)
+            #expect(messages.filter { $0.effect == "reserve" }.map(\.sender) == [winner, loser])
+            let answers = messages.filter { $0.sender == "inventory" }
+            #expect(answers.map(\.receiver) == [winner, loser])
+            #expect(answers.map(\.arguments) == [[.bool(true)], [.bool(false)]])
+            let property = try #require(TwoCounters.Machine.Property.allCases.firstIndex {
+                TwoCounters.Machine.formalPropertyNames[$0] == claim
+            })
+            try machine.verify(turns, property: property)
+            let index = try #require(turns.firstIndex { $0.events.delivered.first?.sender == "inventory" })
+            let original = turns[index]
+            var changed = original.events
+            let hop = try #require(changed.delivered[0].address?.hops.first)
+            changed.delivered[0].address?.hops[0] = .init(role: loser, requirement: hop.requirement, copy: hop.copy)
+            turns[index] = RecordedTurn(events: changed, call: original.call, state: original.state, configuration: original.configuration)
+            #expect(throws: CounterexampleReplayError.self) { try machine.verify(turns, property: property) }
+        }
+    }
+}
+
+extension DirectedCallsTests {
+    @Test("An implicit and a named client can each reserve from independent inventories")
+    func independentInventories() async throws {
+        let report = try await #check(IndependentInventoryStore.self)
+        #expect(report.claims["untouchedUntilAnswered"] == .held)
+        #expect(report.claims["bothWin"] == .reached)
+        #expect(IndependentInventoryStore.Machine.capacities == [1, 1, 1, 1])
+        let witness = try #require(report.witnesses["bothWin"])
+        #expect(witness.steps.count == 9)
+        let deliveries = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)
+        #expect(deliveries.filter { $0.sender == "checkoutInventory" }.map(\.receiver) == ["checkout"])
+        #expect(deliveries.filter { $0.sender == "warehouseInventory" }.map(\.receiver) == ["warehouse"])
+    }
+
+    @Test("Repeated typed calls retain live locals, route events to the owner, and commit resumed writes atomically")
+    func repeatedTypedCalls() async throws {
+        let report = try await #check(MeterOwner.self, configuration: .init(factor: 3))
+        #expect(report.claims["orderedReplies"] == .held)
+        #expect(report.claims["firstReplyCorrect"] == .held)
+        #expect(report.claims["completed"] == .reached)
+        let witness = try #require(report.witnesses["completed"])
+        let messages = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)
+        #expect(messages.filter { $0.effect == "measure" }.map(\.arguments) == [[.int(2)], [.int(3)]])
+        #expect(messages.filter { $0.effect == "measured" }.map(\.arguments) == [[.int(6)], [.int(9)]])
+        #expect(messages.filter { $0.sender == "service" }.map(\.receiver) == ["self", "client", "self", "client"])
+        let concrete = try await #check(MeterOwner.self, configuration: .init(factor: 3), maximumStates: 100)
+        #expect(concrete.claims["completed"] == .reached)
+        #expect(concrete.witnesses["completed"]?.steps.count == witness.steps.count)
+    }
+}

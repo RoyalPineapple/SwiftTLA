@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 @Suite struct FullModelInitializerTests {
@@ -32,11 +32,11 @@ import Testing
 
     @Test func aMappingSuppliesTheMembersByTheirAuthoredNames() {
         let bell = LinkedBell(rings: 2)
-        let chime = LinkedChime(heard: 1)
-        let source = LinkedDoorbell(bell: bell, chime: LinkedDoor(chime, role: "chime"))
-        let mapped = LinkedDoorbell(bell: source.bell, chime: source.$chime)
+        let chime = LinkedChime(heard: 1, accepted: 1)
+        let source = LinkedDoorbell(bell: bell, chime: LinkedDoor(chime, role: "chime"), confirmed: 1, deliveries: 1)
+        let mapped = LinkedDoorbell(bell: source.bell, chime: source.$chime, confirmed: source.confirmed, deliveries: source.deliveries)
         #expect(mapped.bell.rings == 2)
-        #expect(look(mapped.$chime.heard) == 1)
+        #expect(mapped.$chime.member.heard == 1)
         let owned = OwnedDoorbell(bell: bell, chime: chime)
         #expect(owned.bell.rings == 2)
         #expect(owned.chime.heard == 1)

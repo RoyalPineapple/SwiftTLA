@@ -140,6 +140,8 @@ outputs never wait, so it has no capacity.
 struct LinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
     @Linked var chime = LinkedChime()
+    private(set) var deliveries = 0
+    private(set) var confirmed = 0
 
     @Action mutating func press() throws {
         try bell.press()
@@ -155,11 +157,14 @@ struct LinkedDoorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: LinkedChimeOut) {
         switch output {
-        case .chimed(let count): outputs.chimed(count: count)
+        case .chimed(let count):
+            deliveries += 1
+            confirmed = count
+            outputs.chimed(count: count)
         }
     }
 
-    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
+    @Invariant var confirmationsMatch: Bool { confirmed == deliveries && deliveries <= bell.rings }
 }
 ```
 
@@ -170,7 +175,7 @@ struct LinkedDoorbell {
   `NoUnacceptedMessage` fails there. Write the chime to take every message it
   can be sent, or the sender to send only what the chime takes.
 - **Own code cannot read or call a linked member.** `chime.heard` in an action
-  is a compile error at that line. Claims read it with `look($chime.heard)`.
+  is a compile error at that line. Claims follow the same rule. Check private state inside the member and record replies in the parent.
 - **Every delivery is weakly fair**, at every depth: a door's message and a
   linked member's output are taken in the end.
 
@@ -403,7 +408,7 @@ Name the door in both `@Outputs(of: \Self.$lights)` and
 
 Each copy has its own actor, inbox and outbox. The capacity applies to
 each queue separately. Removing a copy discards its pending inputs and
-outputs. A claim can unwrap a door and read `look(door.on)`. In
+outputs. A parent can track the replies it receives for each id. In
 `pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
 identify the copy whose queue holds the message.
 

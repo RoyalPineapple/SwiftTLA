@@ -76,6 +76,25 @@ struct SystemScheduling {
         case wait
     }
 
+    /// A caller may disappear while its service still has a request in flight.
+    /// Retirement consumes the result without waking a replacement at the same ID.
+    enum ReturnRoute: String, CaseIterable, Sendable { case resume, retire, invalid }
+
+    static func returnRoute(retired: Bool, operationMatches: Bool, recipientMatches: Bool) -> ReturnRoute {
+        !operationMatches ? .invalid : (retired ? .retire : (recipientMatches ? .resume : .invalid))
+    }
+
+    /// Every outstanding address for this exact instance becomes retired when it is removed.
+    static func retiresCaller(sameRole: Bool, sameCopy: Bool) -> Bool {
+        sameRole && sameCopy
+    }
+
+    /// A sequential call slot may issue another request only after its old live address is gone.
+    /// The caller supplies one collision comparison for each queued or waiting address.
+    static func admitsCaller(collisions: [Bool]) -> Bool {
+        !collisions.contains(true)
+    }
+
     /// What the last pick did.
     enum Outcome: String, CaseIterable, Sendable { case nothing, delivered, processTurn }
 
@@ -336,6 +355,23 @@ struct SystemScheduling {
     @Action mutating func refuse(@In(\Self.wireNumbers) wire: Int) throws {
         try #when(accepting.contains(wire))
         accepting.remove(wire)
+    }
+
+    /// The environment determines whether the front return belongs to a removed caller or a live waiting slot.
+    /// Valid retirement and resumption both admit the same FIFO delivery; an invalid address leaves it refused.
+    @Action mutating func routeReturn(@In(\Self.wireNumbers) wire: Int, retired: Bool,
+                                      operationMatches: Bool, recipientMatches: Bool) throws {
+        try #when(length[wire - 1] > 0)
+        let route = Self.returnRoute(retired: retired, operationMatches: operationMatches, recipientMatches: recipientMatches)
+        // The three independent requirements describe exactly which decisions are legal.
+        assert((route == ReturnRoute.retire) == (retired && operationMatches))
+        assert((route == ReturnRoute.resume) == (!retired && operationMatches && recipientMatches))
+        assert((route == ReturnRoute.invalid) == (!operationMatches || (!retired && !recipientMatches)))
+        if route == ReturnRoute.invalid {
+            accepting.remove(wire)
+        } else {
+            accepting.insert(wire)
+        }
     }
 
     /// Inside step `step` sends on wire `sending` (zero: on none). For a delivery, that is the receiver's step when it

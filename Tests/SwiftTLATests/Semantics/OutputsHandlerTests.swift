@@ -89,12 +89,12 @@ extension OutputsHandlerTests {
         var committed = 0
         try MachineRun.run(&machine, input: .press, committed: &committed,
                            holding: Set(HandledLinkedDoorbell.Machine._liveLinkedRunners.joined())) { _, _ in }
-        #expect(look(try machine._liveState.$chime.heard) == 0)
+        #expect(try machine._liveState.$chime.member.heard == 0)
         try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
-        #expect(look(try machine._liveState.$chime.heard) == 1)
+        #expect(try machine._liveState.$chime.member.heard == 1)
         #expect(try machine._liveState.chimes == 1)
         _ = try machine.send(.press)
-        #expect(look(try machine._liveState.$chime.heard) == 2)
+        #expect(try machine._liveState.$chime.member.heard == 2)
         #expect(try machine._liveState.chimes == 2)
     }
 }

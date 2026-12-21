@@ -597,7 +597,7 @@ package struct TemporalPolicy {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.plan: .init(swiftName: "plan", formalName: "plan"), \State.failure: .init(swiftName: "failure", formalName: "failure"), \State.selection: .init(swiftName: "selection", formalName: "selection"), \State.shape: .init(swiftName: "shape", formalName: "shape"), \State.nonviolating: .init(swiftName: "nonviolating", formalName: "nonviolating__2"), \State.result: .init(swiftName: "result", formalName: "result"), \State.behaviorRequest: .init(swiftName: "behaviorRequest", formalName: "behaviorRequest"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+            [\State.plan: .init(swiftName: "plan", formalName: "plan"), \State.failure: .init(swiftName: "failure", formalName: "failure"), \State.selection: .init(swiftName: "selection", formalName: "selection"), \State.shape: .init(swiftName: "shape", formalName: "shape"), \State.nonviolating: .init(swiftName: "nonviolating", formalName: "nonviolating"), \State.result: .init(swiftName: "result", formalName: "result"), \State.behaviorRequest: .init(swiftName: "behaviorRequest", formalName: "behaviorRequest"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -674,7 +674,7 @@ package struct TemporalPolicy {
         public typealias Action = TemporalPolicy.Action
         public typealias Configuration = TemporalPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "ca974a8c207d937e2f64cc92672273a910f8e3ea77b1f087e907fd11a1086f85"
+            "94019f55102007b797bfe3a61b9f2f425bce3d7749e47ce8b61b2e52fc862685"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`kind`: .init(swiftName: "kind", formalName: "kind"),
@@ -773,7 +773,7 @@ package struct TemporalPolicy {
             "TemporalPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "ca974a8c207d937e2f64cc92672273a910f8e3ea77b1f087e907fd11a1086f85"
+            "94019f55102007b797bfe3a61b9f2f425bce3d7749e47ce8b61b2e52fc862685"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -785,7 +785,7 @@ package struct TemporalPolicy {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failure")!, value: try TemporalPolicy.Machine._nativeFormalValue3(state.failure)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "selection")!, value: try TemporalPolicy.Machine._nativeFormalValue4(state.selection)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "shape")!, value: try TemporalPolicy.Machine._nativeFormalValue5(state.shape)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating__2")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.nonviolating)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.nonviolating)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "result")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.result)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, value: try TemporalPolicy.Machine._nativeFormalValue6(state.behaviorRequest)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
@@ -896,7 +896,7 @@ package struct TemporalPolicy {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "plan")!, SwiftTLA._nativeFormalProjectionToken(validating: "failure")!, SwiftTLA._nativeFormalProjectionToken(validating: "selection")!, SwiftTLA._nativeFormalProjectionToken(validating: "shape")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "result")!, SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "plan")!, SwiftTLA._nativeFormalProjectionToken(validating: "failure")!, SwiftTLA._nativeFormalProjectionToken(validating: "selection")!, SwiftTLA._nativeFormalProjectionToken(validating: "shape")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating")!, SwiftTLA._nativeFormalProjectionToken(validating: "result")!, SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue2(snapshot.state.plan)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue3(snapshot.state.failure)),
