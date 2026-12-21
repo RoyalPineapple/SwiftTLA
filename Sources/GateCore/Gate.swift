@@ -193,7 +193,7 @@ public enum Gate {
                     diagnostics.append(Diagnostic(refusal, locations[file]!))
                 }
                 if issues.isEmpty, let result = reader.read(declaration, header: header) {
-                    read[declaration.id] = result.model
+                    if result.member.requirements.isEmpty { read[declaration.id] = result.model }
                     members[declaration.id] = result.member
                 }
                 diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]!) }
@@ -269,6 +269,10 @@ extension Gate {
                 let binding = variable.bindings.first else { continue }
             if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
                 result.insert(dictionary.value.trimmedDescription)
+                continue
+            }
+            if let annotation = binding.typeAnnotation?.type, binding.initializer == nil {
+                result.insert(annotation.trimmedDescription)
                 continue
             }
             guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),

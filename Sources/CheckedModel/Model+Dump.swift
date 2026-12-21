@@ -33,6 +33,7 @@ extension Model {
             let fairness = action.fairness == .none ? "" : " fair(\(action.fairness.rawValue))"
             lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
             lines += text(action.body, action.parameters.map(\.name), indent: 1)
+            if let result = action.result { lines.append("  return " + text(result, action.parameters.map(\.name))) }
         }
         for process in processes {
             let family = [process.copy, process.family].compactMap { $0 }.map { "\($0.name.swift): \($0.type)" }.joined(separator: ", ")
@@ -77,7 +78,8 @@ extension Model {
 
     /// One action without unrelated model declarations or source locations.
     package func dump(of action: Action) -> [String] {
-        text(action.body, action.parameters.map(\.name), indent: 0)
+        let names = action.parameters.map(\.name)
+        return text(action.body, names, indent: 0) + (action.result.map { ["return " + text($0, names)] } ?? [])
     }
 
     private func text(_ body: [Stmt], _ parameters: [Name], indent: Int) -> [String] {
