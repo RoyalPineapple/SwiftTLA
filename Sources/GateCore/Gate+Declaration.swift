@@ -10,6 +10,17 @@ extension Gate {
     package struct DeclarationResult: Sendable {
         package let header: ModelHeader?
         package let model: Model?
+
+        /// A method without a resolved body must keep the machine's rollback copy.
+        /// If a method is reached in several contexts, all of them must be safe.
+        package var inPlaceSteps: Set<String> {
+            guard let model else { return [] }
+            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
+            return Set(methods.compactMap { name, actions in
+                actions.allSatisfy { StmtReader.canRunInPlace($0.body) } ? name : nil
+            })
+        }
+
         /// Authored member ordinal to checked claim index, including any preceding member claims.
         package let claimIndices: [Int: Int]
         package let process: Model.Process?

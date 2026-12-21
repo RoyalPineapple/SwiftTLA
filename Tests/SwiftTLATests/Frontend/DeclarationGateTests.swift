@@ -441,3 +441,30 @@ extension DeclarationGateTests {
         #expect(inferred == supplied)
     }
 }
+
+extension DeclarationGateTests {
+    @Test func inPlaceEligibilityFollowsTheResolvedCalleeAndBranchOrdering() throws {
+        let checked = try read("""
+            @TLAModel struct Transfer {
+                private(set) var value = 0
+
+                private mutating func add(_ n: Int) throws {
+                    try #when(n > 0)
+                    value += n
+                }
+
+                @Action mutating func begin() throws { try add(1) }
+                @Action mutating func rollback() throws {
+                    if value == 0 { value = 1 }
+                    try add(value)
+                }
+                @Action mutating func fork() throws {
+                    let n = try #oneOf([1, 2])
+                    value = n
+                }
+            }
+            """)
+        try #require(checked.model != nil, "\(checked.unresolved)")
+        #expect(checked.inPlaceSteps == ["begin"])
+    }
+}

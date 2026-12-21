@@ -63,6 +63,13 @@ struct StmtReader {
         return lateWhen(body, &assigned)
     }
 
+    /// An in-place run has no copy to roll back to and cannot fork a choice.
+    /// Use the same write ordering as carried calls, including inlined helpers.
+    static func canRunInPlace(_ body: [Stmt]) -> Bool {
+        var assigned = false
+        return lateWhen(body, &assigned, inPlace: true) == nil
+    }
+
     /// An output handler may call a guarded step under exactly the guard the step checks.
     /// Compare resolved fields and values, so a similarly named field of another member cannot match.
     static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
@@ -78,10 +85,11 @@ struct StmtReader {
         }
     }
 
-    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool, knownTrue: Expr? = nil) -> Refusal? {
+    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool, knownTrue: Expr? = nil, inPlace: Bool = false) -> Refusal? {
         for (index, statement) in body.enumerated() {
             switch statement {
             case .pick(_, _, let at):
+                if inPlace { return Refusal(message: "A choice requires separate successors.", span: at) }
                 if assigned { return Refusal(message: "Choose with `#oneOf` before changing state. An empty choice stops the step.", span: at) }
             case .when(let test, let at):
                 // An inlined call binds its arguments before the guard. Those bindings
@@ -96,7 +104,8 @@ struct StmtReader {
             case .branch(let test, let then, let otherwise, _):
                 var inThen = assigned
                 var inElse = assigned
-                if let found = lateWhen(then, &inThen, knownTrue: test) ?? lateWhen(otherwise, &inElse) { return found }
+                if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace)
+                    ?? lateWhen(otherwise, &inElse, inPlace: inPlace) { return found }
                 assigned = inThen || inElse
             }
         }

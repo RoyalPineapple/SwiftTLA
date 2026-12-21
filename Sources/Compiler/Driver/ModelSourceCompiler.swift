@@ -5,7 +5,6 @@ import SwiftTLA
 @_exported import SwiftTLAStandardLibraries
 import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
-import enum SwiftTLAGateCore.InPlaceStepSyntax
 
 // MARK: - Shared parsing and verification
 
@@ -172,7 +171,7 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
-        inPlaceSteps inPlaceStepsFromSource: Set<String>? = nil, throwingMethods: Set<String> = [],
+        normalized: Bool = false, throwingMethods: Set<String> = [],
         ownPart: Bool = false, checked: Gate.DeclarationResult? = nil,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence, authored: StructModelSyntax, declarations: [DeclSyntax]) {
@@ -184,7 +183,7 @@ package enum ModelSourceCompiler {
         let checked = checked ?? Gate.check(declaration: model)
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
-        if inPlaceStepsFromSource == nil, let wired = try WiredSystemSyntax.read(model, checked: checked) {
+        if !normalized, let wired = try WiredSystemSyntax.read(model, checked: checked) {
             if let own = wired.own {
                 _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
                     ownPart: true, checked: checked.forOwnPart(own.view),
@@ -194,12 +193,11 @@ package enum ModelSourceCompiler {
                 + "through its generated `\(model.name.text).Machine`. For TLA+ export, use the module gate through "
                 + "`swifttla-export`.", source: model.name)
         }
-        let inPlaceSteps = inPlaceStepsFromSource ?? InPlaceStepSyntax.methods(of: model)
-        if let throwing = ThrowingActionSyntax(declaration) {
+        if !normalized, let throwing = ThrowingActionSyntax(declaration) {
             return try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
-                inPlaceSteps: inPlaceSteps, throwingMethods: throwing.throwingMethods, ownPart: ownPart, checked: checked, compile: compile)
+                normalized: true, throwingMethods: throwing.throwingMethods, ownPart: ownPart, checked: checked, compile: compile)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation, checked: checked, throwingMethods: throwingMethods)
@@ -215,7 +213,7 @@ package enum ModelSourceCompiler {
             let resolver = read.sourceTypeResolver
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
-                surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: inPlaceSteps,
+                surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
                                  locate: armLocation)), evidence, read.authored, read.declarations)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
