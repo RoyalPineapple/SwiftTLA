@@ -4,10 +4,14 @@ extension Model {
     package struct MemberPath: Hashable, Sendable {
         package let field: FieldID
         package let path: [Int]
+        package init(field: FieldID, path: [Int]) {
+            self.field = field
+            self.path = path
+        }
     }
 
     package enum ClaimInput: Hashable, Sendable {
-        case field(MemberPath), next(MemberPath), setting(SettingID)
+        case field(MemberPath), keys(MemberPath), next(MemberPath), setting(SettingID)
         case constant(ConstantID), helper(HelperID), enabled(ActionID)
     }
 
@@ -24,12 +28,13 @@ extension Model {
         package var settings: Set<SettingID> = []
         package var enabled: Set<ActionID> = []
         package var members: Set<MemberPath> = []
+        package var keySets: Set<MemberPath> = []
         package var positions: Set<MemberPath> = []
         package var carried: Set<MemberPath> = []
         package var effects: Set<MemberPath> = []
         package var scheduler: Set<MemberPath> = []
 
-        private mutating func classify(_ path: MemberPath, storage: Field.Storage, rest: ArraySlice<Int>) {
+        private mutating func classify(_ path: MemberPath, storage: Field.Storage, rest: ArraySlice<Int>, keysOnly: Bool) {
             switch storage {
             case .state: break
             case .position: positions.insert(path)
@@ -39,10 +44,10 @@ extension Model {
             case .owned(let parts):
                 members.insert(path)
                 if let index = rest.first, parts.indices.contains(index) {
-                    classify(path, storage: parts[index], rest: rest.dropFirst())
-                } else {
+                    classify(path, storage: parts[index], rest: rest.dropFirst(), keysOnly: keysOnly)
+                } else if !keysOnly {
                     // A read of an entire member includes all its hidden storage.
-                    for part in parts { classify(path, storage: part, rest: []) }
+                    for part in parts { classify(path, storage: part, rest: [], keysOnly: false) }
                 }
             }
         }
@@ -50,9 +55,10 @@ extension Model {
         fileprivate init(_ reads: Dictionary<ClaimInput, InputOrigin>.Keys, fields stored: [Field]) {
             for input in reads {
                 switch input {
-                case .field(let path), .next(let path):
+                case .field(let path), .keys(let path), .next(let path):
                     if case .next = input { nextFields.insert(path.field) } else { fields.insert(path.field) }
-                    classify(path, storage: stored[path.field.index].storage, rest: path.path[...])
+                    if case .keys = input { keySets.insert(path) }
+                    classify(path, storage: stored[path.field.index].storage, rest: path.path[...], keysOnly: input == .keys(path))
                 case .setting(let id): settings.insert(id)
                 case .enabled(let id): enabled.insert(id)
                 case .constant, .helper: break
@@ -166,21 +172,26 @@ extension Model {
         /// as a field. Each helper body contributes only its own closed reads.
         private static func reads(_ roots: [Expr], next: Bool = false) -> Reads {
             var result: Reads = [:]
-            func visit(_ expr: Expr, path: [Int] = []) {
+            func visit(_ expr: Expr, path: [Int] = [], keysOnly: Bool = false) {
                 func record(_ input: ClaimInput) {
                     if result[input] == nil { result[input] = .init(via: [], span: expr.span) }
                 }
                 switch expr.kind {
-                case .field(let id): record(.field(.init(field: id, path: path)))
+                case .field(let id):
+                    let read = MemberPath(field: id, path: path)
+                    record(keysOnly ? .keys(read) : .field(read))
                 case .parameter(let id) where next: record(.next(.init(field: FieldID(id.index), path: path)))
                 case .setting(let id): record(.setting(id))
                 case .constant(let id): record(.constant(id))
                 case .call(let id, _): record(.helper(id))
                 case .enabled(let id, _): record(.enabled(id))
                 case .recordField(let base, let index):
-                    return visit(base, path: [index] + path)
+                    return visit(base, path: [index] + path, keysOnly: keysOnly)
+                case .apply(let op, let parts) where op == .dictKeys || op == .dictCount || op == .dictIsEmpty:
+                    // The set of live copies does not inspect the position of any copy.
+                    return visit(parts[0], keysOnly: true)
                 case .apply(let op, let parts) where op == .dictValue || op == .dictLookup || op == .optionalUnwrap:
-                    visit(parts[0], path: path)
+                    visit(parts[0], path: path, keysOnly: keysOnly)
                     for argument in parts.dropFirst() { visit(argument) }
                     return
                 default: break

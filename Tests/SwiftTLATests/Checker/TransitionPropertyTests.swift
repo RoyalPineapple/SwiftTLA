@@ -32,12 +32,15 @@ struct TransitionPropertyTests {
             }
             try trace.validate(in: #require(run.native.graph).graph)
             let bundle = try renderCorpusValidation(scenario).tlaBundle
-            #expect(bundle.tla.contains("(value)'"))
-            #expect(bundle.tla.contains("increases == []["))
-            #expect(bundle.tla.contains("]_(value)"))
-            #expect(bundle.tla.contains("]_((value).count)"))
-            #expect(bundle.tla.contains("preservesParity"))
-            #expect(bundle.cfg.contains("PROPERTY"))
+            // The outer stuttering step covers the whole state. The guard inside it
+            // skips evaluation when the selected projection is unchanged.
+            #expect(bundle.tla.contains("increases == [][IF value = value' THEN TRUE "
+                + "ELSE SwiftDiv(1, (value').count - value.count) > 0 /\\ (value').count > value.count]_value\n"))
+            #expect(bundle.tla.contains("preservesParity == [][IF value.count = value.count' THEN TRUE "
+                + "ELSE SwiftRem(value.count, 2) = SwiftRem(value.count', 2)]_value\n"))
+            #expect(bundle.tla.contains("selectedStuttering == [][IF value.marker = value.marker' THEN TRUE "
+                + "ELSE value.marker /= value.marker']_value\n"))
+            #expect(bundle.cfg.contains("PROPERTY preservesParity\n"))
         }
     }
 

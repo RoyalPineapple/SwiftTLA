@@ -962,18 +962,18 @@ extension ParserSession {
         return .init(predicate: prefix, choices: choices, observesChoice: observesChoice)
     }
 
+    /// Record the choice arm reached, including a branch ending in an early step result.
+    func markingChoice(_ statements: [AlgorithmStatementModel], at site: TokenSyntax,
+                       through end: some SyntaxProtocol) -> [AlgorithmStatementModel] {
+        guard let offset = locateArm(site, from: site, through: end) else { return statements }
+        return [.when(.bool(true), armOffset: offset)] + statements
+    }
+
     /// Keep a later arm's choices inside the preceding arm's fallback.
     private func planIfStatement(
         _ statement: IfExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
     ) -> AlgorithmStatementParse? {
         var arms: [(SwiftIfConditions, [AlgorithmStatementModel])] = []
-
-        // Record which arm a choice reached without evaluating its condition again.
-        func marked(_ statements: [AlgorithmStatementModel], at site: TokenSyntax,
-                    through end: some SyntaxProtocol) -> [AlgorithmStatementModel] {
-            guard let offset = locateArm(site, from: site, through: end) else { return statements }
-            return [.when(.bool(true), armOffset: offset)] + statements
-        }
 
         func complete(otherwise fallback: [AlgorithmStatementModel]) -> AlgorithmStatementParse {
             let nested = arms.reversed().reduce(fallback) { tail, arm in
@@ -987,14 +987,14 @@ extension ParserSession {
             else { return nil }
             let observesChoice = followsChoice || conditions.observesChoice
             return .body(arm.body.statements, scope) { statements in
-                let selected = observesChoice ? marked(statements, at: arm.ifKeyword, through: arm.conditions) : statements
+                let selected = observesChoice ? self.markingChoice(statements, at: arm.ifKeyword, through: arm.conditions) : statements
                 arms.append((conditions, selected))
                 switch arm.elseBody {
                 case .ifExpr(let next)?: return nextArm(next, followsChoice: observesChoice)
                 case .codeBlock(let fallback)?:
                     return .body(fallback.statements, scope) { statements in
                         let branch = observesChoice
-                            ? arm.elseKeyword.map { marked(statements, at: $0, through: $0) } ?? statements
+                            ? arm.elseKeyword.map { self.markingChoice(statements, at: $0, through: $0) } ?? statements
                             : statements
                         return complete(otherwise: branch)
                     }

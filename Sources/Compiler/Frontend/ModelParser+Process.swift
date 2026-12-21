@@ -110,7 +110,7 @@ extension ParserSession {
                 case .pending: return paths.pending
                 case .advance(nil): return paths.completed
                 case .advance(let value?): return result(value, scope)
-                case .branch(let tests, let yes, let no, let after, _):
+                case .branch(let tests, let yes, let no, let after, let site):
                     guard let predicate = self.parseSwiftIfConditions(tests, scope: scope, primitives: helpers.primitives)
                     else { return nil }
                     let tail: [AlgorithmStatementModel]?
@@ -122,6 +122,12 @@ extension ParserSession {
                     }
                     guard let yes = instructions(yes, in: scope, continuing: tail),
                           let no = instructions(no, in: scope, continuing: tail) else { return nil }
+                    if predicate.observesChoice, let start = site.firstToken(viewMode: .sourceAccurate) {
+                        let fallback = site.as(IfExprSyntax.self)?.elseKeyword ?? site.as(GuardStmtSyntax.self)?.elseKeyword
+                        let selected = self.markingChoice(yes, at: start, through: tests)
+                        let other = fallback.map { self.markingChoice(no, at: $0, through: $0) } ?? no
+                        return [predicate.branch(selected, otherwise: other)]
+                    }
                     return [predicate.branch(yes, otherwise: no)]
                 }
             }
