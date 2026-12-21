@@ -704,7 +704,8 @@ extension CompiledModuleMetadata {
                 guard let obligations = try renderer.temporalObligations(property.expression) else { return nil }
                 return (property.id, obligations)
             }),
-            temporalBindingNames: renderer.bindings.binders
+            temporalBindingNames: renderer.bindings.binders,
+            actionFailureOperators: directOutput.actionFailures, orderedActionFailures: directOutput.orderedActionFailures
         )
     }
 
@@ -807,6 +808,8 @@ extension CompiledModuleMetadata {
             occupied.insert("vars")
         }
         var evaluationFailureDeclarations: [String] = []
+        var actionFailures: [String: String] = [:]
+        var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
         var actionFailureReferences: [String] = []
         for index in behavior.enabledActionIndices {
             let renderedAction = renderedActions[index]
@@ -842,6 +845,7 @@ extension CompiledModuleMetadata {
                 return TLASpelling(text: call)
             }
             let failures = try renderer.evaluationFailures(action.body, ordinal: action.id.ordinal, sharing: scope)
+            var orderedSites: [RenderedActionFailureSite] = []
             for failure in failures.sites {
                 let stem = failure.payload.declarationStem
                 let occurrence = occurrences[stem, default: 0]
@@ -854,6 +858,7 @@ extension CompiledModuleMetadata {
                 lines.append(try .assembled(failureDeclaration))
                 evaluationFailureDeclarations.append(failureDeclaration.text)
                 occupied.insert(failureName)
+                var retainedOperandsName: String?
                 if let operands = failure.payload.actionOperands {
                     var operandsName = "__SwiftTLA\(operands.stem)\(suffix)"
                     while occupied.contains(operandsName) { operandsName += "_" }
@@ -862,8 +867,11 @@ extension CompiledModuleMetadata {
                     lines.append(try .assembled(operandsDeclaration))
                     evaluationFailureDeclarations.append(operandsDeclaration.text)
                     occupied.insert(operandsName)
+                    retainedOperandsName = operandsName
                 }
+                let operation: String?
                 if case .overflow(let integerOperation, _, let before) = failure.payload {
+                    operation = integerOperation.rawValue
                     var operationName = "__SwiftTLAOverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
                     let operationHeader = parameters.isEmpty ? operationName : "\(operationName)(\(parameters))"
@@ -880,7 +888,10 @@ extension CompiledModuleMetadata {
                         evaluationFailureDeclarations.append(declaration.text)
                         occupied.insert(beforeName)
                     }
+                } else {
+                    operation = nil
                 }
+                orderedSites.append(.init(predicate: failureName, operation: operation, operands: retainedOperandsName))
             }
             if let history = failures.history {
                 var historyName = "__SwiftTLAActionFailureHistory\(index)"
@@ -888,6 +899,12 @@ extension CompiledModuleMetadata {
                 let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
                 lines.append(try .assembled("\(historyHeader) == \(history)"))
                 occupied.insert(historyName)
+            }
+            // Preserve callback precedence without imposing a traversal order on independent alternatives.
+            if action.body.emitsAtMostOneCandidate,
+               orderedSites.contains(where: { $0.operation != nil }),
+               try choiceFailure == nil || renderer.choiceIsOrderedByCheckedCall(action.body) {
+                orderedActionFailures[emittedName] = orderedSites
             }
             for call in renderedAction.calls where call.arguments.isEmpty == false {
                 lines.append(try .assembled(TLASpelling(text:
@@ -898,6 +915,10 @@ extension CompiledModuleMetadata {
                 throw CompiledValueType.diagnostic("rendering.anyEvaluationFailure",
                     "an action failure has no aggregate predicate")
             }
+            // An empty row records a checked frame. An absent row means the exporter has no such evidence.
+            if aggregate == nil, action.body.hasOnlyTotalFrameOperations() {
+                orderedActionFailures[emittedName] = []
+            }
             if let aggregate {
                 var name = "__SwiftTLAAnyEvaluationFailure\(index)"
                 while occupied.contains(name) { name += "_" }
@@ -905,6 +926,7 @@ extension CompiledModuleMetadata {
                 let declaration: TLASpelling = "\(header) == \(aggregate)"
                 lines.append(try .assembled(declaration))
                 evaluationFailureDeclarations.append(declaration.text)
+                actionFailures[emittedName] = name
                 actionFailureReferences.append(try renderer.actionReference(action.id, named: name))
                 occupied.insert(name)
             }
@@ -934,7 +956,8 @@ extension CompiledModuleMetadata {
         }
         guard !isLibraryModule else {
             return DirectModuleOutput(source: try completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
-                evaluationInvariant: evaluationInvariant, initialFailureAggregate: nil, initialFailureRecord: nil)
+                evaluationInvariant: evaluationInvariant, initialFailureAggregate: nil, initialFailureRecord: nil,
+                actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
         }
 
         let initializations = Dictionary(
@@ -1296,7 +1319,7 @@ extension CompiledModuleMetadata {
         if !renderedTemporalProperties.isEmpty { lines.append(.blank) }
         return DirectModuleOutput(source: try completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
             evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
-            initialFailureRecord: initialFailureRecord)
+            initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
     }
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],
