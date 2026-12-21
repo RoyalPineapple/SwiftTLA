@@ -272,6 +272,11 @@ struct ExprReader {
             }
             return try enumCase(declared, name, access)
         }
+        if let owner = base.as(DeclReferenceExprSyntax.self), owner.baseName.text == "Int",
+            scope.reference("Int", at: span(base)) == nil, enums["Int"] == nil, aliases["Int"] == nil, records["Int"] == nil {
+            if name == "max" { return .int(Int.max, at: span(access)) }
+            if name == "min" { return .int(Int.min, at: span(access)) }
+        }
         if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text] {
             if name == "all", found.isFiniteDomain { return .allCases(found.type, at: span(access)) }
             if name == "allCases" {
