@@ -17,7 +17,7 @@ private extension RenderedEvaluationFailure.Payload {
 
     var actionOperands: (stem: String, value: TLASpelling)? {
         switch self {
-        case .overflow(_, let operands, _): ("OverflowOperands", operands)
+        case .overflow(_, let operands): ("OverflowOperands", operands)
         case .divisionByZero(let divisor): ("DivisionByZeroDivisor", divisor)
         case .negativeModuloDivisor(let divisor): ("NegativeModuloDivisorValue", divisor)
         case .sequenceIndexOutOfBounds(let operands): ("SequenceIndexOutOfBoundsOperands", operands)
@@ -838,8 +838,7 @@ extension CompiledModuleMetadata {
                 lines.append(try .assembled(declaration))
                 return TLASpelling(text: call)
             }
-            let failures = try renderer.evaluationFailures(action.body, ordinal: action.id.ordinal, sharing: scope)
-            for failure in failures.sites {
+            for failure in try renderer.evaluationFailures(action.body, sharing: scope) {
                 let stem = failure.payload.declarationStem
                 let occurrence = occurrences[stem, default: 0]
                 occurrences[stem] = occurrence + 1
@@ -860,7 +859,7 @@ extension CompiledModuleMetadata {
                     evaluationFailureDeclarations.append(operandsDeclaration.text)
                     occupied.insert(operandsName)
                 }
-                if case .overflow(let integerOperation, _, let before) = failure.payload {
+                if case .overflow(let integerOperation, _) = failure.payload {
                     var operationName = "__SwiftTLAOverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
                     let operationHeader = parameters.isEmpty ? operationName : "\(operationName)(\(parameters))"
@@ -868,23 +867,7 @@ extension CompiledModuleMetadata {
                     lines.append(try .parsed(declaration))
                     evaluationFailureDeclarations.append(declaration)
                     occupied.insert(operationName)
-                    if let before {
-                        var beforeName = "__SwiftTLAOverflowBefore\(suffix)"
-                        while occupied.contains(beforeName) { beforeName += "_" }
-                        let beforeHeader = parameters.isEmpty ? beforeName : "\(beforeName)(\(parameters))"
-                        let declaration: TLASpelling = "\(beforeHeader) == (IF \(failureHeader) THEN \(before) ELSE <<>>)"
-                        lines.append(try .assembled(declaration))
-                        evaluationFailureDeclarations.append(declaration.text)
-                        occupied.insert(beforeName)
-                    }
                 }
-            }
-            if let history = failures.history {
-                var historyName = "__SwiftTLAActionFailureHistory\(index)"
-                while occupied.contains(historyName) { historyName += "_" }
-                let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
-                lines.append(try .assembled("\(historyHeader) == \(history)"))
-                occupied.insert(historyName)
             }
             for call in renderedAction.calls where call.arguments.isEmpty == false {
                 lines.append(try .assembled(TLASpelling(text:

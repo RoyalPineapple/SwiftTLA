@@ -43,13 +43,13 @@ struct TypedSignedArithmeticRenderingTests {
             children: [.value(.integer(5)), .value(.integer(-2))])
         let division = IRExpr(operation: .divide, resultType: .int, children: [overflow, divisor])
 
-        let failures = try renderer.evaluationFailures(.assign(target, division), ordinal: 0).sites
+        let failures = try renderer.evaluationFailures(.assign(target, division))
         try #require(failures.count == 5)
         guard case .divisionByZero(let moduloDivisor) = failures[0].payload,
               case .negativeModuloDivisor(let negativeDivisor) = failures[1].payload,
-              case .overflow(.addition, let additionOperands, _) = failures[2].payload,
+              case .overflow(.addition, let additionOperands) = failures[2].payload,
               case .divisionByZero(let divisionDivisor) = failures[3].payload,
-              case .overflow(.division, let divisionOperands, _) = failures[4].payload else {
+              case .overflow(.division, let divisionOperands) = failures[4].payload else {
             Issue.record("The modulo checks must precede the dividend overflow and the outer division checks")
             return
         }
@@ -64,12 +64,12 @@ struct TypedSignedArithmeticRenderingTests {
 
         let extreme = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.value(.integer(.min)), .value(.integer(-1))])
-        let extremeFailures = try renderer.evaluationFailures(.assign(target, extreme), ordinal: 0).sites
+        let extremeFailures = try renderer.evaluationFailures(.assign(target, extreme))
         try #require(extremeFailures.count == 2)
         let minimum = "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)"
         #expect(extremeFailures[1].predicate ==
             "(IF -1 # 0 THEN ~((IF -1 # -1 THEN TRUE ELSE \(minimum) # \(minimum))) ELSE FALSE)")
-        guard case .overflow(.division, let extremeOperands, _) = extremeFailures[1].payload else {
+        guard case .overflow(.division, let extremeOperands) = extremeFailures[1].payload else {
             Issue.record("The minimum integer divided by −1 must carry a division overflow payload")
             return
         }

@@ -489,13 +489,13 @@ struct TLAEmitterTests {
         let quotient = IRExpr(operation: .divide, resultType: .int, children: [one, zero])
         let divided = IRAction.assign(variable, quotient)
         #expect(try renderer.action(divided).contains("ELSE FALSE"))
-        #expect(try renderer.evaluationFailures(divided, ordinal: 0).sites.contains {
+        #expect(try renderer.evaluationFailures(divided).contains {
             if case .divisionByZero = $0.payload { true } else { false }
         })
         var guardedDivision = divided
         for _ in 0..<64 { guardedDivision = .and(.guard_(yes), guardedDivision) }
-        let direct = try renderer.evaluationFailures(divided, ordinal: 0).sites
-        let guarded = try renderer.evaluationFailures(guardedDivision, ordinal: 0).sites
+        let direct = try renderer.evaluationFailures(divided)
+        let guarded = try renderer.evaluationFailures(guardedDivision)
         #expect(guarded.map(\.payload.operands) == direct.map(\.payload.operands))
         let prefix = String(repeating: "((TRUE) = TRUE /\\ ", count: 64)
         let suffix = String(repeating: ")", count: 64)
@@ -504,29 +504,30 @@ struct TLAEmitterTests {
 
     @Test("A failed first scheduled write has an empty prefix and a direct failure has no write prefix")
     func distinguishesAbsentAndEmptyFailurePrefixes() throws {
-        let compiled = try TLASpec(name: "FailurePrefixes", variables: [.init(name: "result", initial: .int(0))],
-            actions: [], invariants: []).compile()
-        let target = try #require(compiled.layout.variables.first?.id)
-        let binder = BinderID(ordinal: 0)
-        let renderer = TLAEmitter(moduleName: "FailurePrefixes", reservedNames: [], layout: compiled.layout,
-            bindings: .init(binders: [binder: "written"]), operators: compiled.semantics.operators,
-            actions: compiled.semantics.behavior.actions, functions: [])
-        let overflow = IRExpr(operation: .add, resultType: .int,
-            children: [.init(operation: .value(.integer(1)), resultType: .int, children: []),
-                       .init(operation: .value(.integer(.max)), resultType: .int, children: [])])
-        let direct = try renderer.evaluationFailures(.assign(target, overflow), ordinal: 0)
-        let scheduled = try renderer.evaluationFailures(
-            .define(.write(binder, target: target, failureArm: 0), overflow, .assign(target, .boundValue(binder))), ordinal: 0)
-        guard case .overflow(.addition, let directOperands, let unavailable)? = direct.sites.first?.payload,
-              case .overflow(.addition, let scheduledOperands, let empty)? = scheduled.sites.first?.payload else {
-            Issue.record("Both actual addition sites must carry an overflow operand pair")
-            return
-        }
-        #expect(directOperands == scheduledOperands)
-        #expect(unavailable == nil)
-        #expect(empty == "<<>>")
-        #expect(direct.history == nil)
-        #expect(scheduled.history?.text.contains("before |-> <<>>") == true)
+        let source = """
+            @TLAModel
+            struct FailurePrefixes {
+                private(set) var result = 0
+                private(set) var operand = 9223372036854775807
+                @Action mutating func direct() throws {
+                    try #when(1 + operand > 0)
+                    result = 1
+                }
+                @Action mutating func scheduled() {
+                    result = 1 + operand
+                }
+            }
+            """
+        let turn = try CheckedTurn(source: source, declaration: "FailurePrefixes")
+        let direct = try turn.definition(turn.failure("direct"))
+        let scheduled = try turn.definition(turn.failure("scheduled"))
+        #expect(direct == scheduled)
+        #expect(direct.contains(#""integerOverflow.addition", <<<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>, operand>>"#))
+        // A failing guard has no write site. A failed first assignment has a site with no predecessors.
+        let reports = turn.exported.checks.actionSites
+        #expect(reports.count == 1)
+        let site = try turn.definition(turn.sites("scheduled"))
+        #expect(site.contains("site |-> 0, target |-> 0, before |-> <<>>"))
     }
 
     @Test("Infallible assignments do not emit an evaluation-failure invariant")
@@ -557,7 +558,7 @@ struct TLAEmitterTests {
         let quotient = IRExpr(operation: .divide, resultType: .int, children: [one, zero])
         let action = IRAction.and(.assign(variable, one), .assign(variable, quotient))
 
-        let failures = try renderer.evaluationFailures(action, ordinal: 0).sites
+        let failures = try renderer.evaluationFailures(action)
         #expect(failures.contains {
             if case .divisionByZero = $0.payload {
                 return $0.predicate.text.contains("ENABLED (result' = 1)")
@@ -593,7 +594,7 @@ struct TLAEmitterTests {
         #expect(rendered.hasPrefix("(IF "))
         #expect(rendered.contains("THEN (\\E candidate \\in"))
         #expect(rendered.hasSuffix("ELSE FALSE)"))
-        #expect(try renderer.evaluationFailures(action, ordinal: 0).sites.contains {
+        #expect(try renderer.evaluationFailures(action).contains {
             if case .divisionByZero = $0.payload { true } else { false }
         })
     }
