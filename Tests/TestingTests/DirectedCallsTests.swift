@@ -23,20 +23,14 @@ struct DirectedCallsTests {
     @Test("An ordinary event and its directed return share one pending outbox")
     func mixedOutbox() throws {
         typealias Machine = MeterOwner.Machine
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         let start = try Machine.makeMachine(configuration: .init(factor: 3))
-        func advance(_ machine: Machine) throws -> Machine {
-            let steps = try machine.steps(checking: &context)
-            try #require(steps.count == 1)
-            return try #require(steps.first).machine
-        }
-        let sent = try advance(start)
-        let served = try advance(sent)
+        let sent = try advanceMeter(start)
+        let served = try advanceMeter(sent)
         #expect(served.snapshot.queues.map(\.count) == [2, 0])
         #expect(served.snapshot.queues[0].map(\.baseName) == ["measured", "_return_measure"])
         let waiting = try served._systemModel()
         #expect(waiting.events == 0 && !waiting.client.firstReceived)
-        let passed = try advance(served)
+        let passed = try advanceMeter(served)
         #expect(passed.snapshot.queues.map(\.count) == [1, 0])
         let event = try passed._systemModel()
         #expect(event.events == 1 && event.sum == 6 && !event.client.firstReceived)
@@ -44,6 +38,14 @@ struct DirectedCallsTests {
             let failures = try state.violatedInvariants(checking: [.orderedReplies, .firstReplyCorrect], atLevel: 2)
             #expect(failures.isEmpty)
         }
+    }
+
+    private func advanceMeter(_ machine: MeterOwner.Machine) throws -> MeterOwner.Machine {
+        var context = CheckingContext(registers: MeterOwner.Machine.CheckingRegisters())
+        let steps = try machine.steps(checking: &context)
+        try #require(steps.count == 1)
+        let step = try #require(steps.first)
+        return step.machine
     }
 
     @Test("The result uses the value at the return point and requires a waiting caller")
