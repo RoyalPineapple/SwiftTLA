@@ -47,7 +47,7 @@ extension SwiftEmitter {
         let call = plan.turns[index]
         var written: Set<FieldID> = []
         var slots: [FieldID: VariableID] = [:]
-        let locals = plan.storedLocals
+        let locals = plan.locals
         let storage = plan.forwarded.merging(locals.map { ($0.field, $0.storageName) }) { name, _ in name }
         for (id, name) in storage {
             guard let field = program.layout.variables.first(where: { $0.declaration.name == name }) else {
@@ -151,11 +151,11 @@ extension SwiftEmitter {
             progresses = false
         }
         var body = ""
-        if let decision = plan.immediateDecision(call) {
+        if let absent = call.absent, let negative = call.otherwise {
             body = """
             if let _present = \(result) {
-                if _present { \(try move(decision.yes)) } else { \(try move(decision.no)) }
-            } else { \(try move(decision.absent)) }
+                if _present { \(try move(call.completed)) } else { \(try move(negative)) }
+            } else { \(try move(absent)) }
             """
         } else {
             if let field = saved {

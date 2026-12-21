@@ -21,7 +21,7 @@ extension ParserSession {
             }
             return found.turn
         }
-        let locals = plan.storedLocals
+        let locals = plan.locals
         for local in locals {
             var initial: StateExpr
             var type: CompiledValueType
@@ -51,11 +51,10 @@ extension ParserSession {
             let label = AlgorithmLabelModel(name: action.formalName)
             let bindings = CheckedCall(process: process, locals: locals, source: action.function, index: index,
                 frames: frames, names: names)
-            let decision = plan.immediateDecision(call)
-            let completed = try bindings.move(decision?.yes ?? call.completed)
-            let other = try (decision?.no ?? call.otherwise).map(bindings.move) ?? completed
+            let completed = try bindings.move(call.completed)
+            let other = try call.otherwise.map(bindings.move) ?? completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
-                onFalse: other, onNil: decision.map { try bindings.move($0.absent) })
+                onFalse: other, onNil: call.absent.map(bindings.move))
             let inputs = try StructModelSyntax.parameters(of: action.function)
             var scope = sourceScope
             let arguments = try bindings.arguments(call.bindings).suffix(inputs.count)
@@ -65,7 +64,7 @@ extension ParserSession {
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
             if let field = call.result, plan.forwarded[field] != nil {
                 save = { value in value == nil ? other : completed }
-            } else if let field = call.result, decision == nil {
+            } else if let field = call.result {
                 let storage = try bindings.target(field)
                 save = { value in
                     let stored = AlgorithmStatementModel.set(target: storage, value: .tupleLiteral(value.map { [$0] } ?? []))
