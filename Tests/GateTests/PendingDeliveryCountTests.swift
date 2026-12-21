@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
@@ -49,18 +50,22 @@ struct PendingDeliveryCountTests {
         Set(expression.readFields.map { model.fields[$0].name.swift })
     }
 
-    @Test func aSharedServiceCountsItsInboxAndReplyOnlyOutboxOnce() throws {
-        let model = try Self.read(Self.service + """
+    static func tickets(bound: Int) throws -> Model {
+        try read(service + """
 
             @TLAModel struct TicketOwner {
                 @Linked(capacity: 2) var service = TicketService()
                 @Owned private(set) var first = TicketClient(service: \\Self.$service)
                 @Owned private(set) var second = TicketClient(service: \\Self.$service)
-                @Invariant var pendingBound: Bool { pendingDeliveries.count <= 4 }
+                @Invariant var pendingBound: Bool { pendingDeliveries.count <= \(bound) }
                 @Reachable var waiting: Bool { !self.pendingDeliveries.isEmpty }
                 @Temporal var drained: TemporalProperty { .eventually(pendingDeliveries.isEmpty) }
             }
             """, model: "TicketOwner")
+    }
+
+    @Test func aSharedServiceCountsItsInboxAndReplyOnlyOutboxOnce() throws {
+        let model = try Self.tickets(bound: 2)
         let count = try Self.count(model)
         let expected: Set<String> = ["$service.inbox", "$service.outbox"]
         let terms = Self.queueLengths(count)
@@ -80,8 +85,8 @@ struct PendingDeliveryCountTests {
         #expect(exported.configuration.contains("PROPERTY drained"))
     }
 
-    @Test func ordinaryEventsAndDirectedReturnsShareOneObservedOutbox() throws {
-        let model = try Self.read("""
+    static func meter(bound: Int) throws -> Model {
+        try read("""
             @Outputs enum MeterNotice: Hashable, Sendable { case measured(value: Int) }
             @TLAModel(outputs: MeterNotice.self) struct Meter {
                 @Action mutating func measure() -> Int {
@@ -103,9 +108,13 @@ struct PendingDeliveryCountTests {
                 @Outputs(of: \\Self.$service) private mutating func notice(_ output: MeterNotice) {
                     switch output { case .measured(let value): events += value }
                 }
-                @Invariant var pendingBound: Bool { pendingDeliveries.count <= 2 }
+                @Invariant var pendingBound: Bool { pendingDeliveries.count <= \(bound) }
             }
             """, model: "MeterOwner")
+    }
+
+    @Test func ordinaryEventsAndDirectedReturnsShareOneObservedOutbox() throws {
+        let model = try Self.meter(bound: 2)
         let count = try Self.count(model)
         #expect(Self.queueLengths(count).count == 2)
         #expect(Self.queueNames(count, in: model) == ["$service.inbox", "$service.outbox"])
@@ -113,6 +122,33 @@ struct PendingDeliveryCountTests {
         guard case .array(.enumeration(let delivery)) = outbox.type else { throw ShapeError.malformedClaim }
         #expect(delivery.cases.map(\.name) == ["measured", "_return_measure"])
         #expect(try model.exported().tla.contains("Len(service_outbox) + Len(service_inbox)"))
+    }
+
+    @Test func unusedReturnDoesNotCreateReplyTransport() throws {
+        let model = try Self.read("""
+            @TLAModel struct Service {
+                private(set) var value = 0
+                @Action mutating func tick() { value = 1 - value }
+                @Action mutating func fetch() -> Int { return value }
+            }
+            @TLAModel struct Root {
+                @Linked var meter = Service()
+                @Action mutating func tick() throws { try $meter.send(.tick) }
+                @Invariant var pendingBound: Bool { pendingDeliveries.count <= 1 }
+            }
+            """, model: "Root")
+        let count = try Self.count(model)
+        #expect(Self.queueNames(count, in: model) == ["$meter.inbox"])
+        guard case .apply(.arrayCount, _) = count.kind else { throw ShapeError.malformedClaim }
+        #expect(!model.fields.contains { $0.name.swift == "$meter.outbox" })
+        #expect(!model.actions.contains { $0.name.swift == "$meter.outputs" })
+        let exported = try model.exported()
+        #expect(exported.tla.contains("pendingBound == Len(meter_inbox) <= 1"))
+        #expect(exported.tla.contains("WF_vars(meter_receive)"))
+        #expect(!exported.tla.contains("meter_outbox"))
+        #expect(!exported.tla.contains("meter_outputs"))
+        #expect(!exported.tla.contains("_return_fetch"))
+        #expect(!exported.configuration.contains("meter_outputs"))
     }
 
     @Test func copyQueuesCountLiveKeysAndExcludeDescendantWires() throws {
@@ -176,5 +212,91 @@ struct PendingDeliveryCountTests {
         let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
         #expect(result.diagnostics.contains { $0.message.contains("in a claim of a model with its own wires") })
         #expect(!result.models.contains { $0.name.swift == "TicketOwner" })
+    }
+}
+
+extension CheckedOutputTLCTests {
+    enum PendingScenario: String, CaseIterable, Sendable {
+        case tickets, meter
+
+        func model(bound: Int) throws -> Model {
+            switch self {
+            case .tickets: try PendingDeliveryCountTests.tickets(bound: bound)
+            case .meter: try PendingDeliveryCountTests.meter(bound: bound)
+            }
+        }
+
+        var request: String { self == .tickets ? "reserve" : "measure" }
+        var replies: [String] { self == .tickets ? ["_return_reserve"] : ["measured", "_return_measure"] }
+
+        // The two clients can leave one request each in either queue. The meter's
+        // one request is exchanged atomically for an event followed by its reply.
+        var occupancies: Set<QueueOccupancy> {
+            switch self {
+            case .tickets: [
+                .init(inbox: 0, outbox: 0), .init(inbox: 1, outbox: 0), .init(inbox: 0, outbox: 1),
+                .init(inbox: 2, outbox: 0), .init(inbox: 1, outbox: 1), .init(inbox: 0, outbox: 2)
+            ]
+            case .meter: [
+                .init(inbox: 0, outbox: 0), .init(inbox: 1, outbox: 0), .init(inbox: 0, outbox: 2),
+                .init(inbox: 0, outbox: 1)
+            ]
+            }
+        }
+    }
+
+    struct QueueOccupancy: Hashable {
+        let inbox: Int
+        let outbox: Int
+    }
+
+    private static func occurrences(of tags: [String], in value: String) -> Int {
+        // These fixtures have no recursively nested messages. Count the tag of each
+        // actual envelope in TLC's sequence, without using the compiled predicate.
+        let compact = value.filter { !$0.isWhitespace }
+        return tags.reduce(0) { count, tag in
+            count + compact.components(separatedBy: "[\(tag)|->").count - 1
+        }
+    }
+
+    @Test(arguments: PendingScenario.allCases)
+    func thePendingBoundCountsActualMessagesInBothQueues(_ scenario: PendingScenario) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = try scenario.model(bound: 2)
+        let (status, log, path) = try runTLC(model, in: directory)
+        try #require(status == 0, "\(log)")
+        let events = try Data(contentsOf: path).split(separator: 10).map { try JSONDecoder().decode(Event.self, from: Data($0)) }
+        let states = events.compactMap { $0.state ?? $0.target }
+        var actual: Set<QueueOccupancy> = []
+        for state in states {
+            let inbox = try #require(state.bindings.first { $0.name == "service_inbox" }?.tla)
+            let outbox = try #require(state.bindings.first { $0.name == "service_outbox" }?.tla)
+            actual.insert(.init(inbox: Self.occurrences(of: [scenario.request], in: inbox),
+                                outbox: Self.occurrences(of: scenario.replies, in: outbox)))
+        }
+        #expect(actual == scenario.occupancies)
+    }
+
+    @Test(arguments: PendingScenario.allCases)
+    func aBoundOfOneFailsAtTheFirstTwoPendingMessages(_ scenario: PendingScenario) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = try scenario.model(bound: 1)
+        let (status, log, _) = try runTLC(model, in: directory)
+        try #require(status != 0 && log.contains("Invariant pendingBound is violated"), "\(log)")
+        // Start, first send, then either the second send or the meter's service turn.
+        let last = try #require(log.range(of: "State 3:"), "\(log)")
+        let witness = String(log[last.upperBound...])
+        #expect(!witness.contains("State 4:"))
+        switch scenario {
+        case .tickets:
+            #expect(Self.occurrences(of: ["reserve"], in: witness) == 2)
+        case .meter:
+            #expect(Self.occurrences(of: ["measured"], in: witness) == 1)
+            #expect(Self.occurrences(of: ["_return_measure"], in: witness) == 1)
+        }
     }
 }
