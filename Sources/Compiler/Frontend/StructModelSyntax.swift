@@ -28,7 +28,9 @@ package struct StructModelSyntax {
         let fairness: String?
         /// `@Fair(on: \Self.value)`: fair only to steps that change the value.
         let fairnessProjection: ExprSyntax?
-        var isProcessTurn = false
+        var processTurn: SwiftTLACheckedModel.Model.Process.Plan.Turn?
+        var isProcessTurn: Bool { processTurn != nil }
+        var caseName: String { processTurn?.action ?? formalName }
         var turnResult = Gate.StepResult.unit
         var actionReturn: String? {
             guard !isProcessTurn, let result = function.signature.returnClause?.type.trimmedDescription,
@@ -285,7 +287,7 @@ package struct StructModelSyntax {
                 throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
         }
-        let process = processMethod(header, in: model, checked: checked)
+        let process = try processMethod(header, in: model, checked: checked)
         let nextFairness: FairnessCondition? = header.nextFairness == .none ? nil
             : header.nextFairness == .strong ? .strongFairnessNext : .weakFairnessNext
         let procedures = try procedureMethods(in: model, process: process)
@@ -345,7 +347,7 @@ package struct StructModelSyntax {
             }
         }
         if let process {
-            for method in process.implicitMethods {
+            for method in try process.implicitMethods() {
                 let normalized = ThrowingActionSyntax<StructDeclSyntax>.normalizedRegion(method)
                 actions.append(try process.turn(normalized, primitives: primitives))
             }
@@ -425,7 +427,7 @@ package struct StructModelSyntax {
 
     var actionCases: [ActionMethod] {
         actions + procedures.flatMap(\.turns).map { turn in
-            let name = process?.checked?.turns.first { $0.name == turn.swiftName }?.action ?? turn.formalName
+            let name = turn.caseName
             return ActionMethod(function: turn.function, formalName: name,
                 swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
                 parameters: turn.parameters, fairness: nil, fairnessProjection: nil)
@@ -433,7 +435,7 @@ package struct StructModelSyntax {
     }
 
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
-    package func generatedDeclarations() -> [DeclSyntax] {
+    package func generatedDeclarations() throws -> [DeclSyntax] {
         let access = model.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
         func members(_ declarations: [DeclSyntax]) -> String {
             declarations.map { "    " + $0.trimmedDescription }.joined(separator: "\n")
@@ -480,7 +482,7 @@ package struct StructModelSyntax {
                 procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
-            + (process?.executableImplicitMethods.map(DeclSyntax.init) ?? [])
+            + (try process?.executableImplicitMethods().map(DeclSyntax.init) ?? [])
     }
 
     static func attribute(named name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {

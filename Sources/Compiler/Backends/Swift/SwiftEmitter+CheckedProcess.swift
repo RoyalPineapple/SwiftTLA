@@ -11,8 +11,8 @@ extension SwiftEmitter {
 
     /// The ordinary machine and the in-place loop select the same physical label.
     func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: SwiftTLACheckedModel.Model.Process) throws -> String {
-        guard case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
-        if index == process.steps.count { return try processDestination(nil) }
+        guard let plan = process.plan, case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
+        if index == plan.turns.count { return try processDestination(nil) }
         return try processDestination(checkedAction(at: index, in: process))
     }
 
@@ -134,7 +134,8 @@ extension SwiftEmitter {
             result = receiving ? "_received" : ""
             progresses = false
         case .progressUnit, .progressBoolean, .progressValue:
-            entry = "var _turn = SwiftTLA.Progress<\(call.payload ?? "Void")>.pending"
+            guard let payload = call.payload else { throw unsupported("a progress step without its checked payload") }
+            entry = "var _turn = SwiftTLA.Progress<\(payload)>.pending"
             method = "_turn = try SwiftTLA._authoredResult(\(invoke))"
             result = "_value"
             progresses = true
