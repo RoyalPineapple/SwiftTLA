@@ -101,5 +101,7 @@ extension Gate {
 }
 
 extension Gate.ModelHeader {
+    package func copyType(of name: String) -> TypeSyntax? { members.targets[Name.unescaped(name)]?.copies }
+
     package var outputHandlers: [Int: Gate.OutputHandler] { members.handlers }
 }

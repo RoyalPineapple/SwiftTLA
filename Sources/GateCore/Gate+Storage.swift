@@ -96,6 +96,21 @@ extension Gate {
         package let setting: Bool
         package var name: String { Name.unescaped(identifier.text) }
 
+        /// Validate storage before binding handlers. A malformed collection
+        /// must not be mistaken for a singleton with a one-argument handler.
+        func checkedCopies() throws(HeaderError) -> TypeSyntax? {
+            let type = binding.typeAnnotation?.type
+            let initial = binding.initializer?.value
+            guard type?.is(DictionaryTypeSyntax.self) == true || type?.is(ArrayTypeSyntax.self) == true
+                || initial?.is(DictionaryExprSyntax.self) == true || initial?.is(ArrayExprSyntax.self) == true else { return nil }
+            guard let model = Gate.copyModel(in: binding), let empty = initial?.as(DictionaryExprSyntax.self),
+                  empty.content.is(TokenSyntax.self) else {
+                throw HeaderError(message: "Hold many copies of one model in a dictionary keyed by the ids the app makes, starting empty: "
+                    + "`@Owned private(set) var \(name): [MemberID<Device>: Device] = [:]`.", source: variable)
+            }
+            return model
+        }
+
         package init?(_ member: MemberBlockItemSyntax) {
             guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
                   let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }

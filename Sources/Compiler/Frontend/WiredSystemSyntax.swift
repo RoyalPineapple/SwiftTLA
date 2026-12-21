@@ -366,7 +366,8 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
         let members = try marked.map {
-            try member($0.variable, binding: $0.binding, name: $0.name, role: $0.role, in: system, built: built.members[$0.name])
+            try member($0.variable, binding: $0.binding, name: $0.name, role: $0.role,
+                copiesOf: header.copyType(of: $0.name), in: system, built: built.members[$0.name])
         }
         let requirements = members.filter(\.requiresLink)
         let instances = members.filter { !$0.requiresLink }
@@ -439,16 +440,14 @@ package enum WiredSystemSyntax {
 
     /// A stored property that holds one member model: `private(set) var phone = Phone()`.
     private static func member(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String, role: Gate.MemberRole,
-                               in system: StructDeclSyntax, built: FunctionCallExprSyntax?) throws -> System.Member {
+                               copiesOf: TypeSyntax?, in system: StructDeclSyntax, built: FunctionCallExprSyntax?) throws -> System.Member {
         let notState = "'\(name)' is marked as a member, but it does not hold a model."
         guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
               binding.accessorBlock == nil else {
             throw SourceParseDiagnostic(message: notState + " " + shapeMessage, source: variable)
         }
-        let many = "Hold many copies of one model in a dictionary keyed by the ids the app makes, starting empty: "
-            + "`@Owned private(set) var \(name): [MemberID<Device>: Device] = [:]`."
-        if binding.typeAnnotation?.type.is(DictionaryTypeSyntax.self) == true {
-            var result = try copies(variable, binding: binding, name: name, role: role, many: many)
+        if let copiesOf {
+            var result = try copies(variable, model: copiesOf.trimmedDescription, name: name, role: role)
             var previous: [String: String]?
             for construction in Gate.linkedConstructors(in: system, copies: name) {
                 var links: [String: String] = [:]
@@ -466,11 +465,6 @@ package enum WiredSystemSyntax {
                 result.bindings = references
             }
             return result
-        }
-        if binding.typeAnnotation?.type.is(ArrayTypeSyntax.self) == true || binding.initializer.map({
-            $0.value.is(DictionaryExprSyntax.self) || $0.value.is(ArrayExprSyntax.self)
-        }) == true {
-            throw SourceParseDiagnostic(message: many, source: variable)
         }
         // The member's type is the type its initial value is built with. Swift checks that the type is a model.
         if built != nil, binding.initializer != nil {
@@ -542,13 +536,8 @@ package enum WiredSystemSyntax {
     }
 
     /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.
-    private static func copies(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax,
-                               name: String, role: Gate.MemberRole, many: String) throws -> System.Member {
-        guard let model = Gate.copyModel(in: binding)?.trimmedDescription,
-              let value = binding.initializer?.value.as(DictionaryExprSyntax.self),
-              value.content.is(TokenSyntax.self) else {
-            throw SourceParseDiagnostic(message: many, source: variable)
-        }
+    private static func copies(_ variable: VariableDeclSyntax, model: String, name: String,
+                               role: Gate.MemberRole) throws -> System.Member {
         guard role.isLinked || variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
         }) else {

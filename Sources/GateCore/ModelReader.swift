@@ -166,11 +166,10 @@ struct ModelReader {
                         let member: Member
                         let key: ModelType?
                         var constructor: FunctionCallExprSyntax?
-                        if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
-                            guard let held = dictionary.value.as(IdentifierTypeSyntax.self), held.genericArgumentClause == nil,
-                                try types.read(dictionary.key) == .identifier(held.name.text),
-                                let empty = binding.initializer?.value.as(DictionaryExprSyntax.self), empty.content.is(TokenSyntax.self)
-                            else { throw expressions.refuse(variable, "Hold copies of a member as `[MemberID<Model>: Model] = [:]`.") }
+                        if let copy = header.copyType(of: name) {
+                            guard let held = copy.as(IdentifierTypeSyntax.self), held.genericArgumentClause == nil else {
+                                throw expressions.refuse(copy, "Name the model held by these copies.")
+                            }
                             guard let found = members[held.name.text] else {
                                 throw expressions.refuse(held, "'\(held.name.text)' is not a model the gate accepted.")
                             }

@@ -76,7 +76,7 @@ extension Gate {
                 members.roles[index] = mark
                 if let field = StoredProperty(member) {
                     members.targets[field.name] = HandlerTarget(role: mark, identifier: field.identifier,
-                        copies: copyModel(in: field.binding), constructed: field.binding.initializer != nil)
+                        copies: try field.checkedCopies(), constructed: field.binding.initializer != nil)
                 }
                 if mark.isLinked, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
                     members.linkedNames.insert(name)
