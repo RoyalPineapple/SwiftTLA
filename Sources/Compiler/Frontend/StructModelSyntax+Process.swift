@@ -52,7 +52,14 @@ extension StructModelSyntax {
                         service: \(literal: call.role), process: \(literal: processName), site: \(literal: index), family: \(family))
                     """
                 let record: ExprSyntax = "_ = SwiftTLA._recordAuthoredEffect(\(request), requester: 0, arriving: nil)"
-                body.statements.append(CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline))
+                var statements = Array(body.statements)
+                let requestItem = CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline)
+                if !turn.captures.isEmpty, statements.last?.item.is(ReturnStmtSyntax.self) == true {
+                    statements.insert(requestItem, at: statements.count - 1)
+                } else {
+                    statements.append(requestItem)
+                }
+                body.statements = CodeBlockItemListSyntax(statements)
                 method.body = body
                 return method
             }
