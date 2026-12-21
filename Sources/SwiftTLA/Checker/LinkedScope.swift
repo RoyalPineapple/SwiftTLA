@@ -95,6 +95,7 @@ struct LinkedScope: Sendable {
     }
 
     func restore(_ data: Data, node: LinkedNode, children: LinkedSearch, captured: LinkedMaterial? = nil) throws -> LinkedSearch.Table {
+        try Task.checkCancellation()
         let decoded = try JSONDecoder().decode(Payload.self, from: data)
         let archive = decoded.archive
         guard decoded.key == key, archive.rows.count <= limit, let first = node.starts.first?.base else {
@@ -128,6 +129,7 @@ struct LinkedScope: Sendable {
 
     private func restoreKeys<M: SystemMemberMachine>(_ first: M, _ states: [TLAStateProjection]) throws -> [SystemMemberState] {
         try states.map { state in
+            try Task.checkCancellation()
             guard let restored = try first._restoringReductionState(state),
                   restored.hasSameConfiguration(as: first),
                   try restored.formalProjection(of: restored.snapshot) == state else { throw LinkedPlanError.invalid }

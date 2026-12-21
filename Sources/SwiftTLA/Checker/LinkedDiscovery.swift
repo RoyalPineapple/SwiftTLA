@@ -16,6 +16,10 @@ public struct LinkedCheckScope: Codable, Equatable, Sendable {
 }
 
 package struct LinkedSearch: Sendable {
+    /// A nondefault request needs a count of concrete states. The ordinary
+    /// checker passes its actual state budget through to each open graph.
+    static let defaultMaximumStates = 1_000_000
+
     struct Table: Sendable {
         let ordered: [SystemMemberState]
         let mapping: [Int]
@@ -108,7 +112,7 @@ package struct LinkedSearch: Sendable {
 
     /// Intern closed leaf problems before doing any work. The queue, address and current
     /// position stay at the declaration. A composite still executes its own scheduler.
-    init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = 64, storage: (any LinkedReductionStore)? = nil,
+    init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = LinkedSearch.defaultMaximumStates, storage: (any LinkedReductionStore)? = nil,
          workers: Int = LinkedPreparation.defaultWorkers, observe: (@Sendable (LinkedPreparation.Event) -> Void)? = nil) throws {
         var groups = LeafGroups()
         if reason == nil { try groups.collect(nodes) }
@@ -285,7 +289,6 @@ func discoverMember<M: SystemMemberMachine>(
         return id
     }
     graph.starts = try Set(node.starts.map(admit))
-    var work = 0
     var names: [FormalActionCall: M.Action] = [:]
     while graph.rows.count < states.count {
         try Task.checkCancellation()
@@ -294,7 +297,7 @@ func discoverMember<M: SystemMemberMachine>(
         var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
         var edges = [LinkedGraph.Edge]()
         try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
-                        names: &names, work: &work, limit: limit, refused: &row.observation.refused) { label, next in
+                        names: &names, refused: &row.observation.refused) { label, next in
             edges.append(.init(label: label, target: try admit(next)))
         }
         row.edges = edges
@@ -307,7 +310,7 @@ func discoverMember<M: SystemMemberMachine>(
 /// Binding a stored witness and exploring an open graph use the same typed transitions.
 func visitMember<M: SystemMemberMachine>(
     _ machine: M, input: (FormalActionCall) -> Bool, inside: (Int) -> Bool,
-    names: inout [FormalActionCall: M.Action], work: inout Int, limit: Int, refused: inout Set<FormalActionCall>,
+    names: inout [FormalActionCall: M.Action], refused: inout Set<FormalActionCall>,
     visit: (LinkedInteraction, SystemMemberState) throws -> Void
 ) throws {
     for action in try machine.actionCandidates() {
@@ -319,20 +322,20 @@ func visitMember<M: SystemMemberMachine>(
         guard input(call) else { continue }
         if let other = names[call], other != action { throw LinkedPlanError.unsupported }
         names[call] = action
+        try Task.checkCancellation()
         let outcomes = try machine._systemSteps(for: action)
-        work += 1 + outcomes.count
-        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
         if outcomes.isEmpty { refused.insert(call) }
         for outcome in outcomes {
+            try Task.checkCancellation()
             let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
             try visit(label, SystemMemberState(outcome.member))
         }
     }
     for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
+        try Task.checkCancellation()
         let outcomes = try machine._systemInsideSteps(number)
-        work += 1 + outcomes.count
-        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
         for outcome in outcomes {
+            try Task.checkCancellation()
             let call = try machine.formalCall(for: outcome.action)
             let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
             try visit(label, SystemMemberState(outcome.member))
@@ -355,7 +358,7 @@ extension CheckRequest {
         let reason: String?
         if recovery {
             reason = "concrete recovery"
-        } else if maximumStates != 1_000_000 {
+        } else if maximumStates != LinkedSearch.defaultMaximumStates {
             reason = "concrete state limit"
         } else if usesView || selectedSymmetry != nil || fairnessGroup != nil || globalFreeze != nil ||
                     !Set(expectations.keys).isSubset(of: safety) {
@@ -369,7 +372,7 @@ extension CheckRequest {
         guard let first = snapshots.first else { return try LinkedSearch() }
         return try MemberIDPools.$current.withValue(first.configuration.pools) {
             let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
-            return try LinkedSearch(nodes, reason: reason, limit: min(64, maximumStates), storage: storage, workers: workers, observe: observe)
+            return try LinkedSearch(nodes, reason: reason, limit: maximumStates, storage: storage, workers: workers, observe: observe)
         }
     }
 }

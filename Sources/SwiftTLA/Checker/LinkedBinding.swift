@@ -108,11 +108,10 @@ extension LinkedArchive {
         func bind<M: SystemMemberMachine>(_ machine: M, edges: [Edge]) throws {
             var names: [FormalActionCall: M.Action] = [:]
             var refused: Set<FormalActionCall> = []
-            var work = 0
             let inputs = Set(edges.filter { $0.inside == nil }.map { $0.call.restored })
             let steps = Set(edges.compactMap(\.inside))
             try visitMember(machine, input: inputs.contains, inside: steps.contains, names: &names,
-                            work: &work, limit: rows.count, refused: &refused) { label, next in
+                            refused: &refused) { label, next in
                 let key = try children.project(next)
                 let value = try children.archiveKey(key)
                 let effects = try node.visible(label.outputs).map(Effect.init)
