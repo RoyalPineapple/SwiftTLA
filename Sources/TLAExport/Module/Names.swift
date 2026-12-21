@@ -146,14 +146,21 @@ struct Names {
         symmetries = try names(model.symmetries.map(\.name))
         groups = try names(model.fairnessGroups.map(\.name))
         actions = try Self.declarations(model.actions.map(\.name), role: .action)
+        takes = try names(model.takes.map(\.name))
+        var wantedHelpers = try Self.declarations(model.helpers.map(\.name), role: .helper)
         let propertyNames = model.claims.map(\.name) + model.temporals.map(\.name) + model.refinements.map(\.name)
-        let properties = try Self.declarations(propertyNames, role: .property)
+        let declarations = [Prelude.names, constants, keys, settings, pools, actions, takes, symmetries, groups, wantedFields, wantedHelpers]
+        let behaviorReservations = Set(declarations.flatMap { $0 }.map(\.text)).union(model.modelValueNames)
+        let preservesRefinement = model.refinements.contains { ($0.name.tla ?? $0.name.unescapedSwift) == "Spec" }
+        let behavior = DeclarationNames.behaviorOperatorName(
+            preservingRefinementSpec: model.processes.isEmpty && preservesRefinement,
+            reserving: behaviorReservations, avoiding: Set(propertyNames.map { $0.tla ?? $0.unescapedSwift }))
+        let properties = try Self.declarations(propertyNames, role: .property, specification: behavior)
         claims = Array(properties.prefix(model.claims.count))
         temporals = Array(properties.dropFirst(model.claims.count).prefix(model.temporals.count))
         temporalsDefined = temporals.map { TLAName($0.text + "_defined")! }
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
-        takes = try names(model.takes.map(\.name))
         // The parser accepts TRUE and the other predefined names as identifiers.
         // An exact refinement name must not replace their standard definitions.
         for refinement in model.refinements {
@@ -175,7 +182,6 @@ struct Names {
         }
         // Swift permits a helper and an action to overload one another. Keep the
         // externally visible action name and reserve both operators for the helper.
-        var wantedHelpers = try Self.declarations(model.helpers.map(\.name), role: .helper)
         func defined(_ name: TLAName) -> TLAName { TLAName(name.text + "_defined")! }
         let actionNames = Set(actions)
         var reservedHelpers = Set(authored + wantedFields + wantedHelpers + wantedHelpers.map(defined))
@@ -274,7 +280,7 @@ struct Names {
         }
         initial = own("Init")
         next = own("Next")
-        specification = own("Spec")
+        specification = own(behavior)
         variables = own("vars")
         typeInvariant = own("TypeOK")
         terminating = own("Terminating")
