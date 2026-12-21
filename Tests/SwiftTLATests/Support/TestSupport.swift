@@ -365,39 +365,16 @@ private func runExternalConsumerProcess(_ command: [String]) throws -> (status: 
 }
 
 extension CompiledModel {
-    /// Legacy source fixtures exercise internal lowering without using the public authoring boundary.
-    init<D: DeclGroupSyntax & NamedDeclSyntax>(fixtureDeclaration: D, fileName: String = "<source>",
-        fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
-    ) throws {
-        do {
-            try ModelSourceCompiler.requireStructAuthoring(fixtureDeclaration)
-        } catch {
-            try self.init(uncheckedDeclaration: fixtureDeclaration, fileName: fileName, fileID: fileID, linked: linked)
-            return
-        }
-        try self.init(declaration: fixtureDeclaration, fileName: fileName, fileID: fileID, linked: linked)
-    }
-
     init(fixtureSource source: String, declarationNamed name: String, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
-        self = try AuthoredSwiftSource.withCompilerStack {
-            let declaration = try Self.sourceDeclaration(in: source, named: name)
-            return try Self(fixtureDeclaration: declaration, fileName: fileName, fileID: fileID, linked: linked)
-        }
-    }
-
-    init(fixtureContentsOf file: URL, declarationNamed name: String,
-        fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
-    ) throws {
-        try self.init(fixtureSource: String(contentsOf: file, encoding: .utf8), declarationNamed: name,
-            fileName: file.path, fileID: fileID, linked: linked)
+        try self.init(source: source, declarationNamed: name, fileName: fileName, fileID: fileID, linked: linked)
     }
 }
 
 func compiledFixture<Model>(_ model: Model.Type, in path: String) throws -> CompiledModel {
     let source = testSourceFile(path)
-    return try CompiledModel(fixtureContentsOf: source, declarationNamed: String(describing: model))
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }
 
 /// The compilation a fixture model's generated machine was built from: the syntax parser's

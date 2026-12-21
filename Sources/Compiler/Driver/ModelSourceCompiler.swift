@@ -294,14 +294,6 @@ public struct CompiledModel: Sendable {
         try self.init(complete: declaration, original: original, fileName: fileName, fileID: fileID, linked: linked)
     }
 
-    /// Compiles a declaration whose authoring form the caller has already selected.
-    package init<D: DeclGroupSyntax & NamedDeclSyntax>(
-        uncheckedDeclaration original: D, fileName: String, fileID: String?, linked: [any TLALinked.Type]
-    ) throws {
-        let declaration = try AuthoredSwiftSource.complete(original)
-        try self.init(complete: declaration, original: original, fileName: fileName, fileID: fileID, linked: linked)
-    }
-
     private init<D: DeclGroupSyntax & NamedDeclSyntax>(
         complete declaration: D, original: D, fileName: String, fileID: String?, linked: [any TLALinked.Type]
     ) throws {
