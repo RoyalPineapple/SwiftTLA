@@ -245,3 +245,17 @@ import SwiftTLAMacros
     @Step private mutating func write(_ text: String, _ include: Bool) { if include { received = text } }
     @Step private func finish() {}
 }
+
+@TLAModel struct CheckedLookupArgument {
+    static let people = Set(1...2)
+    private(set) var totals: [Int: Int] = [:]
+    private(set) var values = [1: 11, 2: 22]
+
+    @Process private static func run(@In(people) id: Int) async throws {
+        let saved = try await sample()
+        try await record(id, saved[1]!)
+    }
+
+    @Step private func sample() -> [Int: Int] { values }
+    @Step private mutating func record(_ id: Int, _ value: Int) { totals[id] = value }
+}

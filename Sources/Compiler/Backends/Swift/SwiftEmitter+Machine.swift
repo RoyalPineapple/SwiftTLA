@@ -1572,8 +1572,9 @@ extension SwiftEmitter {
     /// the checked frames at the destination of the author's turn.
     private func procedureVariables(
         _ slots: [String: Int], process: SwiftTLACheckedModel.Model.Process,
-        destination: String, member: String?, key: String?
+        destination: String, binding: BinderID?
     ) throws -> [VariableID: String] {
+        let member = binding.map(binder)
         guard let plan = process.plan else { throw unsupported("a procedure without a checked plan") }
         let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
         let reached = try plan.turns.indices.compactMap { index -> (location: ControlLocationID, frames: [ProcedureFrame])? in
@@ -1581,24 +1582,14 @@ extension SwiftEmitter {
             guard let frames = plan.frames(at: index) else { throw unsupported("cyclic return sites") }
             return (try location(ofAction: checkedAction(at: index, in: process)), frames)
         }
-        let counterType = program.layout.variables.first { $0.declaration.origin == .programCounter }
-            .flatMap { program.variableTypes[$0.id] }
         var values: [VariableID: String] = [:]
         for variable in program.layout.variables {
             let isStack = variable.declaration.origin == .procedureStack
             let slot = variable.declaration.origin == .compiler ? slots[variable.declaration.name] : nil
             guard isStack || slot != nil, let stored = program.variableTypes[variable.id] else { continue }
             var type = stored
-            // The counter can store its members in another form than a slot does, for example an enum by its raw value.
-            // So a variable whose keys are not the counter's keys takes the member itself as its key.
-            var entry = key
-            if key != nil {
-                guard case .dictionary(let keys, let element) = stored else {
-                    throw unsupported("a procedure variable without a process entry")
-                }
-                type = element
-                if case .dictionary(let counterKeys, _)? = counterType, keys != counterKeys { entry = member }
-            }
+            let entry = try processKey(binding, for: variable.id)
+            if entry != nil, case .dictionary(_, let element) = stored { type = element }
             func value(_ frames: [ProcedureFrame]) throws -> String {
                 if isStack {
                     return try procedureStack(frames, slots: slots, process: process, type: type, done: done?.id, member: member)
@@ -1648,33 +1639,9 @@ extension SwiftEmitter {
         return "[\(records.joined(separator: ", "))]"
     }
 
-    /// The key under which the position of the process that takes `action` is stored: what the turn's own entry guard reads.
-    /// Nil for a model with one process, whose position is one value.
-    private mutating func processKey(of action: CompiledAction, counter: VariableID) throws -> String? {
-        var work = [action.body]
-        while let node = work.popLast() {
-            switch node {
-            case .and(let left, let right):
-                work.append(right)
-                work.append(left)
-            case .guard_(let value):
-                guard value.operation == .equal, let position = value.children.first else { continue }
-                if position.operation == .stateVariable(counter) { return nil }
-                if position.children.count == 2, position.children[0].operation == .stateVariable(counter) {
-                    return try expression(position.children[1])
-                }
-            default:
-                continue
-            }
-        }
-        throw unsupported("a process turn without the guard that reads its position")
-    }
-
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels) = authoredMethod(of: action.id) else { return nil }
-        let processMember = model.surface.authoredStruct?.process?.hasParameter == true
-            ? action.bindings.first.map { binder($0.binder) } : nil
         let checked = model.surface.authoredStruct?.process.flatMap { process in
             process.turns.contains(where: { $0.name == name }) ? process.checked : nil
         }
@@ -1701,19 +1668,21 @@ extension SwiftEmitter {
             let slot = "state." + variable(counter.id)
             if let index = process.turns.firstIndex(where: { $0.name == name }) {
                 let here = "_ControlLocation.location\(try location(ofAction: process.turns[index].action).ordinal)"
-                let key = try processKey(of: action, counter: counter.id)
+                guard let checked, action.bindings.count == (checked.family == nil ? 0 : 1) else {
+                    throw unsupported("a process turn without its checked family binding")
+                }
+                let binding = action.bindings.first?.binder
+                let key = try processKey(binding, for: counter.id)
                 let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
-                guard let checked else { throw unsupported("a process turn without a checked plan") }
-                let step = try checkedTurn(process.turns[index], process: checked, member: processMember,
-                    key: key, here: here, kept: &kept)
+                let step = try checkedTurn(process.turns[index], process: checked, binding: binding, here: here, kept: &kept)
                 entry += "\n" + step.entry
                 call = step.call
                 destination = step.destination
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
                 // The procedure stack and the parameter slots follow the location the turn leads to.
                 if let slots = process.procedureSlots {
-                    kept.merge(try procedureVariables(slots, process: checked, destination: "_to", member: processMember, key: key)) { $1 }
+                    kept.merge(try procedureVariables(slots, process: checked, destination: "_to", binding: binding)) { $1 }
                 }
             } else {
                 kept[counter.id] = slot

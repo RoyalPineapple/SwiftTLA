@@ -80,6 +80,13 @@ import Testing
         #expect(machine.state.observed == [5, 4])
     }
 
+    @Test func anAuthoredLookupUsesItsOwnKeyInsideTheMembersSavedResult() throws {
+        var machine = try CheckedLookupArgument.Machine.makeMachine()
+        try machine.step(.sample(process: 2))
+        try machine.step(.record(process: 2))
+        #expect(machine.state.totals == [2: 11])
+    }
+
     @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
         var machine = try CheckedFramedRead.Machine.makeMachine()
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))

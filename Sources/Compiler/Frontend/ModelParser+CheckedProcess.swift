@@ -172,7 +172,11 @@ private struct CheckedCall {
         case .apply(let operation, let operands):
             let parts = try operands.map { try expression($0, in: bound) }
             switch operation {
-            case .dictValue: return parts[0]
+            case .dictValue:
+                // A field target is already indexed by the process. A lookup
+                // inside its returned value still has the author's own key.
+                if case .field = operands[0].kind, process.family != nil { return parts[0] }
+                return .functionApply(parts[0], parts[1])
             case .optionalUnwrap: return .tupleHead(parts[0])
             case .intLess: return .lessThan(parts[0], parts[1])
             case .intAdd: return .add(parts[0], parts[1])

@@ -24,29 +24,40 @@ extension SwiftEmitter {
         return to.action
     }
 
+    /// One family member indexes every per-process field. A position can
+    /// store its enum key by raw value while a result map uses the enum itself.
+    func processKey(_ binding: BinderID?, for field: VariableID) throws -> String? {
+        guard let binding else { return nil }
+        guard let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
+              case .dictionary(let key, _)? = program.variableTypes[field] else {
+            throw unsupported("a process field without its family key")
+        }
+        return try projected(binder(binding), from: type, to: key)
+    }
+
     /// The gate has already followed the procedure calls and assigned every
     /// step to its position. Call the original method once for each choice and
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
         _ turn: GeneratedSurface.ProcessTurn, process: SwiftTLACheckedModel.Model.Process,
-        member: String?, key: String?, here: String, kept: inout [VariableID: String]
+        binding: BinderID?, here: String, kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         guard let plan = process.plan, let index = process.positions.cases.firstIndex(where: { $0.name == turn.name }),
               plan.turns.indices.contains(index) else { throw unsupported("a process turn with no checked call") }
         let call = plan.turns[index]
         var written: Set<FieldID> = []
-        var slots: [FieldID: String] = [:]
+        var slots: [FieldID: VariableID] = [:]
         let locals = plan.storedLocals
         let storage = plan.forwarded.merging(locals.map { ($0.field, $0.storageName) }) { name, _ in name }
         for (id, name) in storage {
             guard let field = program.layout.variables.first(where: { $0.declaration.name == name }) else {
                 throw unsupported("a missing process local")
             }
-            slots[id] = try stateValue(field.id)
+            slots[id] = field.id
         }
         func slot(_ id: FieldID, before: Bool) throws -> String {
             guard let value = slots[id] else { throw unsupported("a process argument outside the saved locals") }
-            return before || !written.contains(id) ? value : "_kept\(id.index)"
+            return before || !written.contains(id) ? try stateValue(value) : "_kept\(id.index)"
         }
         func read(_ value: SwiftTLACheckedModel.Expr, bound: [LocalID: String]? = nil) throws -> String {
             switch value.kind {
@@ -54,8 +65,8 @@ extension SwiftEmitter {
             case .bool(let flag): return String(flag)
             case .string(let text): return String(reflecting: text)
             case .parameter:
-                guard let member else { throw unsupported("a process identifier outside a family") }
-                return member
+                guard let binding else { throw unsupported("a process identifier outside a family") }
+                return binder(binding)
             case .field(let field): return try slot(field, before: bound != nil)
             case .local(let local):
                 guard let name = bound?[local] else { throw unsupported("an unbound process argument") }
@@ -63,7 +74,14 @@ extension SwiftEmitter {
             case .apply(let operation, let operands):
                 let parts = try operands.map { try read($0, bound: bound) }
                 switch operation {
-                case .dictValue: return "(try SwiftTLA._nativeFunctionValue(at: \(key ?? parts[1]), in: \(parts[0])))"
+                case .dictValue:
+                    let key: String
+                    if case .field(let field) = operands[0].kind, let slot = slots[field] {
+                        key = try processKey(binding, for: slot) ?? parts[1]
+                    } else {
+                        key = parts[1]
+                    }
+                    return "(try SwiftTLA._nativeFunctionValue(at: \(key), in: \(parts[0])))"
                 case .optionalUnwrap: return "(try SwiftTLA._nativeSequenceHead(\(parts[0])))"
                 case .intLess: return "(\(parts[0]) < \(parts[1]))"
                 case .intAdd: return "(\(parts[0]) + \(parts[1]))"
@@ -78,6 +96,7 @@ extension SwiftEmitter {
         func write(_ field: FieldID, _ value: String) throws -> String {
             written.insert(field)
             let name = try slot(field, before: false)
+            let key = try slots[field].flatMap { try processKey(binding, for: $0) }
             return key.map { "\(name) = SwiftTLA._nativeFunctionUpdated(\(name), at: \($0), to: \(value))" }
                 ?? "\(name) = \(value)"
         }
@@ -158,9 +177,7 @@ extension SwiftEmitter {
         for local in locals where written.contains(local.field) {
             let name = try slot(local.field, before: false)
             destination += "var \(name) = \(try slot(local.field, before: true))\n"
-            if let field = program.layout.variables.first(where: { $0.declaration.name == local.storageName }) {
-                kept[field.id] = name
-            }
+            if let field = slots[local.field] { kept[field] = name }
         }
         return CheckedTurn(entry: entry, call: method, destination: destination + body)
     }
