@@ -551,10 +551,14 @@ struct NativeCodeGenerationTests {
                           "CompiledState", "CompiledValue", "Decoder", "_GeneratedMachineStorage"] {
             #expect(!generated.contains(forbidden), "Execution unexpectedly references \(forbidden)")
         }
-        // The checker hooks, view keys and the formal call table are the export surface, not execution. A model holding
-        // this one names its actions by the same table (`_systemFormalCall`).
+        // Cache restoration must compare the rebuilt projection with the saved one.
+        // Stepping the machine must never restore a cache entry or project a state.
+        let restoration = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "_restoringReductionState" }
+        #expect(restoration.count == 1)
+        #expect(restoration.first?.description.contains("formalProjection(of: _result.snapshot) == _saved") == true)
         let exportMethods: Set<String> = ["formalProjection", "formalCall", "_formalCall", "_search", "_capture", "_viewProjection",
-                                          "_formalInteractions", "_checkInteractions", "__swifttlaInteractionProjection", "_systemFormalCall"]
+                                          "_formalInteractions", "_checkInteractions", "__swifttlaInteractionProjection", "_systemFormalCall",
+                                          "_restoringReductionState"]
         let execution = members.filter {
             if let scenario = $0.as(StructDeclSyntax.self) { return !scenario.name.text.hasPrefix("__SwiftTLAViewKey") }
             guard let function = $0.as(FunctionDeclSyntax.self) else { return true }
@@ -581,6 +585,7 @@ struct NativeCodeGenerationTests {
             }
             #expect(nativeOnly == expectedNative)
         }
+        #expect(!execution.contains("_restoringReductionState("))
         #expect(!execution.contains("formalProjection("))
         #expect(!execution.contains("formalCall("))
         #expect(generated.contains("switch action"))
