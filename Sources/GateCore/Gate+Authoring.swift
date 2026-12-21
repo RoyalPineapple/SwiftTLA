@@ -271,7 +271,10 @@ private struct Pass {
         let procedures = steps.filter { isAsync($0) && !marked($0.attributes, "Process") && !marked($0.attributes, "Step") }
         if !procedures.isEmpty {
             let declarations = Dictionary(grouping: functions) { $0.name.spelling }
-            let empty = Set(procedures.filter { awaited[$0.name.spelling]?.isEmpty == true }.map { $0.name.spelling })
+            // The process reader diagnoses a missing return-await at the returning procedure itself.
+            let empty = Set(procedures.filter {
+                $0.signature.returnClause == nil && awaited[$0.name.spelling]?.isEmpty == true
+            }.map { $0.name.spelling })
             for procedure in procedures where declarations[procedure.name.spelling]?.count != 1 {
                 report(.procedure, at: procedure.signature, "A procedure is an async instance method with one definition.")
             }
