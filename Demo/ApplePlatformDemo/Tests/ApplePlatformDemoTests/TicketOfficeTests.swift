@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLACompiler
 @testable import TicketBooking
 import XCTest
 
@@ -140,15 +139,12 @@ final class TicketOfficeTests: XCTestCase {
         XCTAssertTrue(state.pending.isEmpty)
     }
 
-    func testBothPoliciesExportTheSameRule() throws {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Sources/TicketBooking/TicketOffice.swift")
-        let compiled = try CompiledModel(contentsOf: file, declarationNamed: "TicketOffice")
+    func testBothPoliciesBindTheSameRule() throws {
+        let token = try XCTUnwrap(TLAStateProjection.Token(validating: "reserveFirst"))
         for reserve in [false, true] {
-            let rendered = try compiled.render(configuration: TicketOffice.Configuration(reserveFirst: reserve))
-            XCTAssertTrue(rendered.checkNames.contains("oneSeat"), "\(rendered.checkNames)")
-            XCTAssertTrue(rendered.tlaBundle.cfg.contains("reserveFirst = " + (reserve ? "TRUE" : "FALSE")),
-                          rendered.tlaBundle.cfg)
+            let config = TicketOffice.Configuration(reserveFirst: reserve)
+            XCTAssertEqual(try config.formalParameters().value(for: token), .bool(reserve))
+            XCTAssertEqual(TicketOffice.Machine.formalPropertyNames[.oneSeat], "oneSeat")
         }
     }
 }

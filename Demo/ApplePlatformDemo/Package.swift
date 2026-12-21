@@ -129,7 +129,6 @@ let package = Package(
         .testTarget(
             name: "ApplePlatformDemoTests",
             dependencies: [
-                .product(name: "SwiftTLACompiler", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
                 .product(name: "SwiftTLATesting", package: "SwiftTLA"),
                 "AccessoryReset", "Bluetooth", "AVPipeline", "AVPipelineDemo", "MergeAlgorithm", "SortVisualizer", "TicketBooking"
