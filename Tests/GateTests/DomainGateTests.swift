@@ -124,6 +124,23 @@ struct DomainGateTests {
         #expect(tla.contains("n \\in 0..b"))
     }
 
+    @Test func zeroBasedOperatorsUseTheLinkedSwiftLibrary() throws {
+        let model = try checked("""
+            @TLAModel struct Rotated {
+                private(set) var word: [Int: Int] = #anyOf(ZSequences.words(over: 0..<2, maximumLength: 3))
+                @Invariant var identity: Bool {
+                    let original = ZeroBasedSequence<Int>(uniqueKeysWithValues: word.keys.map { key in (key, word[key]!) })
+                    let rotated = ZeroBasedSequenceOperators.rotation(of: original, leftBy: 0)
+                    return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(original, rotated)
+                }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("ZeroBasedSequenceOperators_rotation"))
+        #expect(tla.contains("ZeroBasedSequenceOperators_isLexLeq"))
+        #expect(tla.contains("SwiftWords"))
+    }
+
     @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
         let source = """
             @TLAModel struct SumSequence {
