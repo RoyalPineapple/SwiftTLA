@@ -15,7 +15,10 @@ struct ProcedureDonePositionTests {
             #expect(machine._hasUnfinishedProcess == (position != .finished))
             #expect(try machine.enabledActions() == [action])
             let projection = try machine.formalProjection(of: machine.snapshot)
-            let location = try #require(projection.value(for: pc))
+            guard let location = projection.value(for: pc) else {
+                Issue.record("Expected a program counter at every step")
+                return
+            }
             #expect(locations.insert(location).inserted)
             guard case .tuple(let frames)? = projection.value(for: stack) else {
                 Issue.record("Expected the saved procedure frames")
