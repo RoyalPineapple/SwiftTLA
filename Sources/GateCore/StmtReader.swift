@@ -451,6 +451,9 @@ struct TypeReader {
             case ("Bool", nil): return .bool
             case ("String", nil), ("FormalString", nil): return .string
             case ("Set", .type(let element)?): return .set(try read(element))
+            case ("FormalSet", .type(let element)?) where named.genericArgumentClause?.arguments.count == 1
+                && expressions.enums["FormalSet"] == nil && expressions.records["FormalSet"] == nil && expressions.aliases["FormalSet"] == nil:
+                return .set(try read(element))
             case ("ZeroBasedSequence", .type(let element)?) where named.genericArgumentClause?.arguments.count == 1:
                 return .dictionary(.int, try read(element))
             case ("TotalMap", _): return try totalMap(named.genericArgumentClause, at: node)

@@ -1,13 +1,13 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
+import UpstreamParity
 
 struct ConfiguredSequenceTests {
     @Test("Lexical aliases in an action retain configured sequence expressions")
     func algorithmBindings() throws {
         let scenarios = try ConfiguredAlgorithmBindingMachine.scenarios()
-        #expect(scenarios.count == 2)
+        try #require(scenarios.count == 2)
+        let reference = try checkedScenario(scenarios[0], in: "ConfiguredSequenceFixtures.swift")
         for scenario in scenarios {
             let machine = try #require(scenario.initialMachines().first)
             let successors = try machine.successors(for: .adopt)
@@ -16,7 +16,9 @@ struct ConfiguredSequenceTests {
             let graph = try scenario.explore(maximumStates: 10)
             #expect(graph.safetyViolations.isEmpty)
             #expect(Set(graph.transitions.keys.map { $0.state.row }) == expected.union([[]]))
-            #expect(try compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenario).tlaBundle.tla == compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenarios[0]).tlaBundle.tla)
+            let rendered = try checkedScenario(scenario, in: "ConfiguredSequenceFixtures.swift")
+            #expect(rendered.tlaBundle.tla == reference.tlaBundle.tla)
+            #expect(rendered.checkNames == ["Bounded"])
         }
     }
 
@@ -38,7 +40,9 @@ struct ConfiguredSequenceTests {
                 edges.count == 1 && edges[0].target == source && edges[0].action == .stay
             })
             #expect(graph.safetyViolations.isEmpty)
-            #expect(try compiledFixture(ConfiguredSequenceDomainMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenario).tlaBundle.tla.contains(" -> members]"))
+            let rendered = try checkedScenario(scenario, in: "ConfiguredSequenceFixtures.swift")
+            #expect(rendered.tlaBundle.tla.contains("SwiftArrays(members, lengths)"))
+            #expect(rendered.tlaBundle.tla.contains("SwiftSortedArrays(members, lengths)"))
         }
     }
 
@@ -48,12 +52,15 @@ struct ConfiguredSequenceTests {
             "nominal", label: "Nominal", configuration: .init(members: [.one, .two], limit: 2), checking: [.Bounded])
         let rows: Set<[NominalSequenceMachine.Choice]> = Set(try scenario.initialMachines().map { $0.state.row })
         #expect(rows == [[], [.one], [.two], [.one, .one], [.one, .two], [.two, .one], [.two, .two]])
+        let reference = try checkedScenario(scenario, in: "ConfiguredSequenceFixtures.swift")
         for limit in 0...2 {
             let configuration = NominalSequenceMachine.Configuration(members: [.one, .two], limit: limit)
             let initial = try NominalSequenceMachine.Machine.initialMachines(configuration: configuration)
             #expect(Set(initial.map { $0.state.row }) == rows.filter { $0.count <= limit })
-            #expect(try compiledFixture(NominalSequenceMachine.self, in: "ConfiguredSequenceFixtures.swift").render(configuration: configuration).tlaBundle.tla
-                == compiledFixture(NominalSequenceMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenario).tlaBundle.tla)
+            let request = CheckRequest<NominalSequenceMachine.Machine>("limited", configuration: configuration, checking: [.Bounded])
+            let rendered = try checkedScenario(request, in: "ConfiguredSequenceFixtures.swift")
+            #expect(rendered.tlaBundle.tla == reference.tlaBundle.tla)
+            #expect(rendered.tlaBundle.cfg.contains("CONSTANT limit = \(limit)"))
         }
     }
 
