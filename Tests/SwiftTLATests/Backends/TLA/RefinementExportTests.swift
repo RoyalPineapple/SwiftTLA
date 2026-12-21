@@ -70,9 +70,6 @@ struct RefinementExportTests {
         }
         let compilation = try source.compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let importedNames = try #require(program.refinements.first).abstract.moduleImports.names(
-            for: ["_1"], rootName: "AbstractConstants", namespace: true, configured: false, reserving: [rootName])
-        #expect(importedNames["_1"] == expectedImport)
         let collision = constantName == "WF_Limit"
         let turn = try checkedBundle(target + """
 

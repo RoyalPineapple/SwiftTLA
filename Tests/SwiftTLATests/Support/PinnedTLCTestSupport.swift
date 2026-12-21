@@ -1,4 +1,3 @@
-import CompilerComparison
 import Foundation
 import SwiftTLA
 import Testing

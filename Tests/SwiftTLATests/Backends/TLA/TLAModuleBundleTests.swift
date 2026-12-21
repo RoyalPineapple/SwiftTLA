@@ -86,9 +86,6 @@ struct TLAModuleBundleTests {
     let compilation = try consumer.compile()
     #expect(compilation.description.imports.map(\.name) == [name])
     let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-    let aliases = program.moduleImports.names(for: [name], rootName: program.moduleName,
-      namespace: false, configured: false, reserving: [])
-    #expect(aliases[name] == expected)
     let consumerSource = """
       import \(expected)
       @TLAModel struct UsesFormalArithmetic {

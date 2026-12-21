@@ -249,8 +249,6 @@ if hasPorts {
 }
 
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
-    package.targets.append(.target(name: "CompilerComparison", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"],
-        path: "Tests/CompilerComparison", swiftSettings: settings))
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
@@ -276,7 +274,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
-            "UpstreamParity", "ParityModels", "CompilerComparison",
+            "UpstreamParity", "ParityModels",
             // The composed graph comparison reads fixtures through the gate and the export.
             "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
