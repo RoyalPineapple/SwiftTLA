@@ -319,7 +319,7 @@
     "replace": "                        throw CompiledValueType.diagnostic(\"expression\", \"operator reference \\(id.ordinal)\")\n",
     "expect_layer": "tests",
     "expect_test": "LocalOperatorNameExportTests",
-    "why": "A LET operator without parameters, named in an invariant, is a call with no arguments. Checked as a plain value it falls outside the native subset and the whole product export throws (G3)."
+    "why": "A local without parameters can be named in value position inside an invariant. Treating its name as an ordinary value rejects the native expression before it can return true at count 1 and false at count 2."
   },
   {
     "id": "export-root-without-behavior-writes-an-empty-module",
@@ -423,13 +423,13 @@
   },
   {
     "id": "fold-export-swaps-base-and-sequence",
-    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "schedule([head, .expression(fold.body), .text(\", \"), .expression(fold.sequence), .text(\", \"),\n                                  .expression(fold.initial), .text(\")\")])",
-    "replace": "schedule([head, .expression(fold.body), .text(\", \"), .expression(fold.initial), .text(\", \"),\n                                  .expression(fold.sequence), .text(\")\")])",
+    "construct": "Checked sequence fold arguments",
+    "file": "Sources/GateCore/FoldReader.swift",
+    "find": "return .call(id, [input, seed] + captures.map(\\.value), result: seed.type, at: at)",
+    "replace": "return .call(id, [seed, input] + captures.map(\\.value), result: seed.type, at: at)",
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
-    "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
+    "why": "The recursive operator receives its starting value where the sequence belongs. The Boolean fold must call SwiftSequenceFold0(values, FALSE)."
   },
   {
     "id": "key-ordering-accepted-by-type-checker",
@@ -513,13 +513,13 @@
   },
   {
     "id": "fold-export-prints-fold-left",
-    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let head = StateRenderingTask.text(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
-    "replace": "let head = StateRenderingTask.text(\"FoldLeft(LAMBDA",
+    "construct": "Checked right fold traversal",
+    "file": "Sources/GateCore/FoldReader.swift",
+    "find": "let input = left ? try apply(.arrayReversed, [array], call, at) : array",
+    "replace": "let input = try apply(.arrayReversed, [array], call, at)",
     "expect_layer": "tests",
-    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
-    "why": "The export calls the fold FoldLeft. Swift Fold is a right fold, so for an order-dependent body such as element - accumulated the name promises the other order: TypedCollectionOperatorTests pins the machine's right-fold result (2 for <<1, 2, 2, 3>> from base 4) beside the exported FoldRight call."
+    "expect_test": "SequenceFoldExportTests",
+    "why": "Reversing the input of a right fold processes its head first. The checked sum must pass values unchanged for sumRight. The remainder test also distinguishes the two traversal orders."
   },
   {
     "id": "operator-parameter-call-written-as-callback-copy",
@@ -1313,23 +1313,23 @@
   },
   {
     "id": "left-fold-checks-wrong-end",
-    "construct": "TLA+ checked left reduction",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let position = foldPosition(fold.direction, index: index, sequence: \"\\(setup)[1]\")",
-    "replace": "let position = foldPosition(.right, index: index, sequence: \"\\(setup)[1]\")",
+    "construct": "Checked left fold traversal",
+    "file": "Sources/GateCore/FoldReader.swift",
+    "find": "let input = left ? try apply(.arrayReversed, [array], call, at) : array",
+    "replace": "let input = array",
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
-    "why": "The action combines the first element first but the overflow observer starts at the last. With [Int.max, 1, -1] it misses the first overflowing prefix."
+    "why": "A left fold needs the reversed sequence because the recursive call evaluates the suffix first. The sumLeft guard must use SwiftReversed(values) to detect the overflowing prefix of [Int.max, 1, -1]."
   },
   {
     "id": "checked-sequence-fold-stores-base",
-    "construct": "TLA+ checked intrinsic fold: successful assignment uses the returned cell",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let success: TLASpelling = \"[site |-> 0, operands |-> <<>>, value |-> \\(body)]\"",
-    "replace": "let success: TLASpelling = \"[site |-> 0, operands |-> <<>>, value |-> \\(base)]\"",
+    "construct": "Checked fold returns the combined value",
+    "file": "Sources/GateCore/SpecializedFold.swift",
+    "find": ".binding(accumulated, value: suffix, body: value, at: at)",
+    "replace": ".binding(accumulated, value: suffix, body: seed, at: at)",
     "expect_layer": "tests",
-    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
-    "why": "A successful combination stores the starting value in the outcome cell instead of its actual result. The emitted action then picks up the wrong value despite running the same guard. The right-to-left success oracle expects 11 % (8 % 3) = 1, and the zero-divisor case depends on the inner combination producing zero."
+    "expect_test": "SequenceFoldExportTests|FoldGateTests",
+    "why": "Every successful combination discards its result and returns the starting value. The exported Boolean fold must return item = total2, and the product fold must return factor * total. The remainder fixture expects 11 % (8 % 3) = 1."
   },
   {
     "id": "authored-string-selected-read-throws",
