@@ -77,7 +77,7 @@ struct GraphEngineTLCTests {
         // An input sends at most two messages, so capacity two never permits the intentional overfill finding.
         let scenario = CheckRequest<Model.Machine>("systemSchedulingFIFO", configuration: .init(
             boxes: 1, senders: [1], receivers: [1], processes: 0, capacities: [2], oldestFirst: true), checking: Set(Model.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "SystemScheduling", id: "engine-system-scheduling-fifo")
+        try compareEngineWithTLC(scenario, declaration: "SystemScheduling", id: "engine-system-scheduling-fifo", importing: ["AdmissionRules"])
     }
 
     @Test("TLC distinguishes a refused continuation from a matching first interaction", .enabled(if: pinnedTLCIsInstalled))

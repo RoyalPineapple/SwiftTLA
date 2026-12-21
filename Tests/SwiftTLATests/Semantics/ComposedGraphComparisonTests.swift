@@ -47,6 +47,16 @@ struct ComposedGraphComparisonTests {
         try compare(ClaimReview.Machine.self, "ClaimReview", result: Gate.check(sources: sources), copies: [:])
     }
 
+    @Test("The production call router agrees with the independent graph for both slots and every retired delivery")
+    func callRouting() throws {
+        let directory = packageRoot().appendingPathComponent("Sources/EngineModels")
+        let sources = try ["AdmissionRules", "CallSlot", "CallRouting"].map { name in
+            let file = directory.appendingPathComponent(name + ".swift")
+            return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
+        }
+        try compare(CallRouting.Machine.self, "CallRouting", result: Gate.check(sources: sources), copies: [:])
+    }
+
     func compare<Spec: SystemSpecification>(
         _ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
     ) throws

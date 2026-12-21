@@ -264,10 +264,10 @@ struct SystemSchedulingModelTests {
 
     @Test("Retirement matches the exact role and copy, and a live address collision blocks a new call")
     func callerLifetimeIsTheRule() {
-        #expect(SystemScheduling.retiresCaller(sameRole: true, sameCopy: true))
-        #expect(!SystemScheduling.retiresCaller(sameRole: true, sameCopy: false))
-        #expect(!SystemScheduling.retiresCaller(sameRole: false, sameCopy: true))
-        #expect(!SystemScheduling.retiresCaller(sameRole: false, sameCopy: false))
+        #expect(AdmissionRules.retiresCaller(sameRole: true, sameCopy: true))
+        #expect(!AdmissionRules.retiresCaller(sameRole: true, sameCopy: false))
+        #expect(!AdmissionRules.retiresCaller(sameRole: false, sameCopy: true))
+        #expect(!AdmissionRules.retiresCaller(sameRole: false, sameCopy: false))
         for collisions in [[], [false], [false, false], [true], [true, false], [false, true], [true, true]] {
             let count = collisions.filter { $0 }.count
             #expect(SystemScheduling.admitsCaller(collisions: collisions) == (count == 0))
@@ -441,7 +441,8 @@ struct SystemSchedulingModelTests {
     // MARK: Export and TLC
 
     private static func rendered(_ scenario: CheckRequest<Machine>) throws -> any GraphSpecification {
-        try checkedScenario(scenario, in: "../../Sources/EngineModels/SystemScheduling.swift")
+        try checkedScenario(scenario, in: "../../Sources/EngineModels/SystemScheduling.swift",
+                            importing: ["../../Sources/EngineModels/AdmissionRules.swift"])
     }
 
     @Test("The model renders to TLA+ with every claim")

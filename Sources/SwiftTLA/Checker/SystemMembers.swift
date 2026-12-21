@@ -298,8 +298,9 @@ extension SystemSpecification {
                 let index = destination - 1
                 if let caller = request.address, !caller.retired {
                     let collisions = queues.joined().compactMap(\.address).map { pending in
-                        !pending.retired && pending.process == caller.process && pending.family == caller.family
-                            && pending.hops.map(\.role) == caller.path && pending.hops.map(\.copy) == caller.hops.map(\.copy)
+                        AdmissionRules.collides(retired: pending.retired,
+                            sameCaller: pending.path == caller.path && pending.hops.map(\.copy) == caller.hops.map(\.copy),
+                            sameProcess: pending.process == caller.process, sameFamily: pending.family == caller.family)
                     }
                     guard SystemScheduling.admitsCaller(collisions: collisions) else { throw SystemMachineError.memberMismatch }
                 }
