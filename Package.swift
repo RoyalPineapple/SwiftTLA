@@ -278,7 +278,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLACompilerSupport",
             "UpstreamParity", "ParityModels", "CompilerComparison",
             // The composed graph comparison reads fixtures through the gate and the export.
-            "SwiftTLAGateCore", "SwiftTLAExport",
+            "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),

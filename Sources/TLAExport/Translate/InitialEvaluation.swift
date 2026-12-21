@@ -102,7 +102,7 @@ extension ExportedModule {
     /// not prevent TLC from exploring valid sibling states in the original module.
     package func initialProbe(capturingRecord: Bool = false) -> Probe? {
         guard let failure = checks.initialFailure else { return nil }
-        var prefix = identifiers.module.text + "__InitialFailureCheck"
+        var prefix = DeclarationNames.tlaDeclarationStem(identifiers.module.text + "__InitialFailureCheck")
         while tla.contains(prefix) || imports.values.contains(where: { $0.tla.contains(prefix) }) { prefix += "_" }
         let name = TLAName(prefix)!
         let start = TLAName(prefix + "__ProbeInit")!
