@@ -90,8 +90,7 @@ package enum ModelSourceCompiler {
         }
         let moduleNames = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
             .filter { SourceDeclarationTypes.attributeName($0) == "TLAName" }
-        if var model = try StructModelSyntax.read(declaration) {
-            model.checkedModel = checkedModel
+        if let model = try StructModelSyntax.read(declaration, checkedModel: checkedModel) {
             let moduleName = try structModuleName(moduleNames, defaultName: typeName)
             return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
