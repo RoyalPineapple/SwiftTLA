@@ -22,6 +22,35 @@ struct ExportNameTests {
         #expect(table["actions"] as? [String: String] == ["number": "numberNode"])
     }
 
+    @Test func anOverloadedHelperKeepsItsOwnDefinitionAndDoesNotHideTheAction() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Counter {
+                private(set) var count = 0
+                private(set) var add__defined = 2
+                static func add(_ value: Int) -> Int { value + 1 }
+                @Action mutating func add() { count = Self.add(count) }
+            }
+            """, file: "Counter.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.tla.contains("add__(value) == value + 1"))
+        #expect(module.tla.contains("count' = add__(count)"))
+        #expect(module.tla.contains("add__defined = 2"))
+        #expect(module.identifiers.actions.map { $0.key.text } == ["add"])
+    }
+
+    @Test func anExplicitHelperAndActionCannotShareAName() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Conflict {
+                private(set) var count = 0
+                @TLAName("change") static func increment(_ value: Int) -> Int { value + 1 }
+                @TLAName("change") @Action mutating func add() { count = Self.increment(count) }
+            }
+            """, file: "Conflict.swift")
+        let model = try #require(result.models.first)
+        #expect(throws: ExportDefect.self) { try model.exported() }
+    }
+
     @Test func twoExplicitNamesCannotDisplaceEachOther() throws {
         let result = Gate.check(source: """
             @TLAModel struct Duplicate {

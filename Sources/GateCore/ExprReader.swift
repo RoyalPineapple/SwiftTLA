@@ -546,9 +546,9 @@ struct ExprReader {
         // `Set(1...3)` and `Set(array)` take the members, ignoring order.
         if isSet(call.calledExpression), call.trailingClosure == nil,
             call.arguments.count == 1, let only = call.arguments.first, only.label == nil {
-            if let result = try mappedSet(only.expression, &scope) { return result }
             var wanted: ModelType?
             if case .set = expecting { wanted = expecting }
+            if let result = try mappedSet(only.expression, &scope, element: wanted?.element) { return result }
             if only.expression.is(ArrayExprSyntax.self), wanted == nil {
                 // No word from the place: read the elements as an array to learn their type.
                 let listed = try read(only.expression, &scope)
@@ -698,7 +698,9 @@ struct ExprReader {
                 if case .set = receiver.type {
                     throw refuse(access.declName, "`.\(name)` on a set gives an array in no fixed order; write `Set(values.\(name) { ... })`.")
                 }
-                if name == "compactMap" { return try compactMap(call, over: receiver, closure, &scope) }
+                if name == "compactMap" {
+                    return try compactMap(call, over: receiver, closure, &scope, element: expecting?.element)
+                }
                 return try mapped(over: receiver, closure, scope: &scope, whole: ExprSyntax(call), flatten: name == "flatMap")
             }
             guard let quantifier = Subset.closures[name] else { throw refuse(access.declName, "`.\(name) { }` is not in the subset.") }
@@ -824,7 +826,7 @@ struct ExprReader {
         if let element, let call = node.as(FunctionCallExprSyntax.self), let maps = try totalMaps(call, &scope, element: element) {
             return maps
         }
-        if let result = try mappedSet(node, &scope) { return result }
+        if let result = try mappedSet(node, &scope, element: element) { return result }
         return try asSet(read(node, &scope), at: node)
     }
 
@@ -840,12 +842,14 @@ struct ExprReader {
     }
 
     /// When a set is the result, neither the outer order nor a nested map's order is observed.
-    private func mappedSet(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
+    private func mappedSet(_ node: ExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {
         guard let call = node.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
             ["map", "flatMap", "compactMap"].contains(access.declName.baseName.text), let base = access.base,
             let closure = call.trailingClosure ?? call.arguments.first?.expression.as(ClosureExprSyntax.self) else { return nil }
         let receiver = try asSet(read(base, &scope), at: base)
-        if access.declName.baseName.text == "compactMap" { return try compactMap(call, over: receiver, closure, &scope) }
+        if access.declName.baseName.text == "compactMap" {
+            return try compactMap(call, over: receiver, closure, &scope, element: element)
+        }
         return try mapped(over: receiver, closure, scope: &scope, whole: node, flatten: access.declName.baseName.text == "flatMap")
     }
 
