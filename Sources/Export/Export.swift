@@ -28,11 +28,11 @@ extension Model {
     }
 
     /// The comparison asks separately about invalid starts and every valid successor.
-    package func exportedForComparison() throws(ExportDefect) -> ExportedModule {
-        try exported(forComparison: true)
+    package func exportedForComparison(freezing selection: FreezeSelection? = nil) throws(ExportDefect) -> ExportedModule {
+        try exported(forComparison: true, freezing: selection)
     }
 
-    private func exported(forComparison: Bool) throws(ExportDefect) -> ExportedModule {
+    private func exported(forComparison: Bool, freezing selection: FreezeSelection? = nil) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
         let translate = try Translator(self, names, reportingFailures: forComparison)
         let sequencer = Sequencer(translate: translate)
@@ -122,6 +122,7 @@ extension Model {
             }
         }
         for condition in assumed { declarations.append(.assume(condition)) }
+        let freeze = try translate.freezeClauses(selection, declarations: &declarations)
         if !checks.assumptionsOnly { declarations.append(.define(names.initial, as: .conjunction(starts))) }
 
         guard let order = Self.actionOrder(actions, queries: queries) else { throw ExportDefect("cyclic enabledness queries") }
@@ -149,10 +150,10 @@ extension Model {
                     }
                 }
                 let allowed = TLA.call(predicate, parameters.map { .name($0) })
-                let transition = formula(body.transition, names, bulleted: false)
+                let transition = formula(body.transition, names, bulleted: false, appending: freeze)
                 declarations.append(.define(actionName, parameters: parameters, as: .ifThenElse(allowed, transition, .bool(false))))
             } else {
-                declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names)))
+                declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names, appending: freeze)))
             }
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
@@ -373,7 +374,7 @@ extension Model {
         declarations.insert(contentsOf: prelude, at: preludeAt)
         if translate.usesNone { declarations.insert(.constants([names.none]), at: 0) }
         var modules = translate.modules
-        if !symmetries.isEmpty { modules.insert(.tlc) }
+        if !symmetries.isEmpty || !freeze.isEmpty { modules.insert(.tlc) }
         let extending = modules.sorted().map { TLAName($0.rawValue)! }
         if translate.usesNone { checks.constants.append(.init(name: names.none, value: names.none.text)) }
         for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
@@ -404,7 +405,7 @@ extension Model {
     /// The outermost list is bulleted, one conjunct per line. The arms of an `IF` are written on
     /// one line with `/\\`: a bulleted list inside another is placed by column, and laying that
     /// out is the formatter's job, which this path does not use yet.
-    private func formula(_ transition: Transition, _ names: Names, bulleted: Bool = true) -> TLA {
+    private func formula(_ transition: Transition, _ names: Names, bulleted: Bool = true, appending filters: [TLA] = []) -> TLA {
         var conjuncts: [TLA] = []
         var current = transition
         while case .guarded(let condition, let rest) = current {
@@ -429,6 +430,7 @@ extension Model {
                 conjuncts.append(.prefix(.unchanged, untouched.count == 1 ? untouched[0] : .tuple(untouched)))
             }
         }
+        conjuncts += filters
         if bulleted { return .conjunction(conjuncts) }
         guard let first = conjuncts.first else { return .bool(true) }
         return conjuncts.dropFirst().reduce(first) { .infix(.and, $0, $1) }
