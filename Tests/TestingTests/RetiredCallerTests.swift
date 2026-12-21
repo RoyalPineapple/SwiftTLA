@@ -26,7 +26,7 @@ struct RetiredCallerTests {
     private func take(_ action: Machine.Action, on machine: inout Machine, recording turns: inout [RecordedTurn]) throws {
         let before = machine.snapshot
         try machine.step(action)
-        turns.append(try #require(machine._recordedTurn(action, from: before, to: machine.snapshot)))
+        turns.append(try #require(try machine._recordedTurn(action, from: before, to: machine.snapshot)))
     }
 
     private func takeInside(_ machine: inout Machine, recording turns: inout [RecordedTurn],
@@ -48,7 +48,7 @@ struct RetiredCallerTests {
         let id = MemberID<Checkout>(number: 1)
         let start = try #require(Machine.initialMachines(copies: ["buyers": 1]).first)
         var machine = start
-        var turns = [try #require(start._recordedTurn(nil, from: nil, to: start.snapshot))]
+        var turns = [try #require(try start._recordedTurn(nil, from: nil, to: start.snapshot))]
         try take(.add(id: id), on: &machine, recording: &turns)
         try takeInside(&machine, recording: &turns) { self.messages($0, replies: false).count == 1 }
         let sent = try #require(messages(machine, replies: false).first?.address)
