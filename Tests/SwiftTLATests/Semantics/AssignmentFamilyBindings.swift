@@ -28,7 +28,7 @@ struct AssignmentFamilyBindings {
     static let actions = ["equalWrites", "differentWrites"]
 
     static func tla(_ text: String, actionName: (String) throws -> String) throws -> Self {
-        let pattern = #/\bLET (__atomic_[A-Za-z0-9_]+) == ([^\r\n]+?) IN\b/#
+        let pattern = #/\bLET (__write[0-9]*) == ([^\r\n]+?) IN\b/#
         var edits: [String: ReadEdit] = [:]
         for action in actions {
             let header = "\n\(try actionName(action)) == "

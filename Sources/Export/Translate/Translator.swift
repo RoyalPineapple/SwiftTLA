@@ -408,7 +408,7 @@ final class Translator {
         if op == .optionalUnwrap, let payload = operands[0].unionProjection {
             return try self.expression(payload, scope)
         }
-        let optional = op == .dictLookup ? expression.type : operands[0].type
+        let optional = op == .dictLookup ? expression.type : operands.first?.type ?? expression.type
         let rule = op.rule(none: NilEncoding(name: names.none, isString: optional.usesStringNil))
         if let module = rule.module { modules.insert(module) }
         if let needed = rule.prelude, !(words != nil && op == .intAbsolute) { prelude.insert(needed) }

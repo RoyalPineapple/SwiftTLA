@@ -145,7 +145,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         case .initialAndNext: lines = ["INIT \((partition?.initial ?? initial).text)", "NEXT \(next.text)"]
         }
         if assumptionsOnly { lines = [] }
-        if hasUnboundedInitialDomain { lines = ["\\* Init uses unbounded sequences. Supply a length domain for a finite search."] }
+        if hasUnboundedInitialDomain { lines = ["\\* Init uses an unbounded domain. Supply a finite domain for a search."] }
         lines += constantLines
         if assumptionsOnly || hasUnboundedInitialDomain { return lines.map { $0 + "\n" }.joined() }
         lines += invariants.filter(include).map { "INVARIANT \($0.text)" }

@@ -20,11 +20,11 @@ public struct Model: Hashable, Sendable {
         return result
     }
     public let fields: [Field]
-    /// A symbolic Seq(S) in Init can be checked for membership but cannot be enumerated.
+    /// Membership in Int or Seq(S) is meaningful even when Init cannot be enumerated.
     public var hasUnboundedInitialDomain: Bool {
         fields.contains { field in
-            guard case .anyOf(let choices) = field.start, case .apply(.sequences, _) = choices.kind else { return false }
-            return true
+            guard case .anyOf(let choices) = field.start, case .apply(let operation, _) = choices.kind else { return false }
+            return operation == .sequences || operation == .integerDomain
         }
     }
 

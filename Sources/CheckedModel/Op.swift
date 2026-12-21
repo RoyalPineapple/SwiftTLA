@@ -10,6 +10,8 @@
 public enum Op: String, Hashable, Sendable, CaseIterable {
     /// Observations made only while evaluating comparison fixtures with assumptions and no machine.
     case recordObservation, recordReturning
+    /// The unbounded mathematical domain in an initializer written for proof.
+    case integerDomain
     case intAdd, intSubtract, intMultiply, intDivide, intRemainder, intNegate
     /// The free functions `min(a, b)`, `max(a, b)` and `abs(x)` on `Int`.
     case intMinimum, intMaximum, intAbsolute
@@ -71,6 +73,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// ill-typed application cannot be built.
     public func resultType(for operands: [ModelType]) -> ModelType? {
         switch self {
+        case .integerDomain: operands.isEmpty ? .set(.int) : nil
         case .recordObservation: operands.count == 1 ? .bool : nil
         case .recordReturning: operands.count == 2 ? operands[1] : nil
         case .intAdd, .intSubtract, .intMultiply, .intDivide, .intRemainder, .intMinimum, .intMaximum:

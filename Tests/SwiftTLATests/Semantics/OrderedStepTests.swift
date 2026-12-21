@@ -1,4 +1,7 @@
 import SwiftTLACompilerSupport
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Foundation
 import Testing
 import SwiftBasicFormat
@@ -63,10 +66,9 @@ import SwiftSyntax
         #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
 
         // The machine runs the author's method, so only the TLA+ export has its own read declarations to check.
-        let rendered = try compiledFixture(EqualWriteReadModel.self, in: "OrderedStepFixtures.swift").render()
-        let action = try #require(rendered.actions.first { $0.sourceName == "copy" })
-        let module = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla)
-        let definition = try #require(module.split(separator: "\n").first { $0.hasPrefix("\(action.emittedBaseName) == ") })
+        let turn = try CheckedTurn(EqualWriteReadModel.self, in: "OrderedStepFixtures.swift")
+        let action = try turn.action("copy")
+        let definition = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(action) == ") })
         let lets = #/\bLET ([A-Za-z_][A-Za-z_0-9]*) == ([A-Za-z_0-9]+) IN\b/#
         let tlaCaptures = definition.matches(of: lets).map { (name: String($0.1), value: String($0.2)) }
         try #require(tlaCaptures.count == 4)
@@ -76,21 +78,34 @@ import SwiftSyntax
 
     @Test("The checked repeated-write module matches normalized generated TLA")
     func renderedRepeatedWriteProofInput() throws {
-        let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render().tlaBundle.root.tla
+        let turn = try CheckedTurn(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
+        #expect(try turn.arithmetic("repeatWrites") == [.intAdd, .intAdd])
+        #expect(turn.bundle.tla.contains("LET __write"))
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
-        let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered)
+
+        // The small model uses ordinary integers. Spell its same start as a difference
+        // of two wide literals as well, so the wire format remains covered.
+        let source = try String(contentsOf: testSourceFile("OrderedStepFixtures.swift"), encoding: .utf8)
+        let wide = source.replacingOccurrences(of: "private(set) var x = 1\n    private(set) var y = 0",
+            with: "private(set) var x = 9_223_372_036_854_775_807 - 9_223_372_036_854_775_806\n    private(set) var y = 0")
+        try #require(source != wide)
+        let result = Gate.check(source: wide, file: "OrderedStepFixtures.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.declarations.first { $0.record.name == "OrderedCopyModel" }).model
+        let physicalModule = try ConfiguredInt64.checkingModuleComponents(model.exportedForComparison().tla)
         _ = try #require(physicalModule.wire)
     }
 
     @Test("A later checked addition exports its failing operands")
     func laterAdditionFailure() throws {
-        let rendered = try compiledFixture(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift").render()
-        let lines = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
-        let laterFailure = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowFailure0_1 ==") })
-        let operands = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") })
-        #expect(laterFailure.contains("LET __atomic_0 == (count + 1)"))
-        #expect(operands.contains("<<__atomic_0, 1>>"))
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        let turn = try CheckedTurn(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
+        let failure = try turn.failure("advance")
+        let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
+        let before = try turn.before("advance")
+        #expect(turn.bundle.tla.contains("\(before) == IF __SwiftIntCanAdd(count,"))
+        #expect(report.contains("\"integerOverflow.addition\", <<__SwiftIntAdd(count,"))
+        #expect(try turn.arithmetic("advance") == [.intAdd, .intAdd])
+        #expect(turn.exported.checks.invariants.map(\.text).contains("advance_defined"))
     }
 
     #if os(macOS) || os(Linux)
@@ -105,11 +120,13 @@ import SwiftSyntax
 
     @Test("Nested checked additions retain the selected failure in both outputs")
     func nestedAdditionFailure() throws {
-        let rendered = try compiledFixture(NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift").render()
-        let definitions = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
-        #expect(definitions.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") }.count == 2)
-        #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") && $0.contains("count + 1") })
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        let turn = try CheckedTurn(NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift")
+        let failure = try turn.failure("advance")
+        let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
+        #expect(try turn.arithmetic("advance") == [.intAdd, .intAdd])
+        #expect(report.components(separatedBy: "integerOverflow.addition").count == 3)
+        #expect(report.contains("<<__SwiftIntAdd(count,"))
+        #expect(turn.exported.checks.invariants.map(\.text).contains("advance_defined"))
     }
 
     @Test("Choices and following statements read their current branch values")
