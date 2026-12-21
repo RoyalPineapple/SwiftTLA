@@ -95,6 +95,8 @@ public struct TLAModule: Sendable {
     init(name: TLAName, extending modules: [TLAName], _ declarations: [TLADeclaration],
          wordDefinitions: [DeclSyntax], inheritsWords: Bool = false) {
         let marker: Trivia = wordDefinitions.isEmpty && !inheritsWords ? [] : [.newlines(1), .lineComment(ConfiguredInteger.declaration)]
+        var seen = Set<TLAName>()
+        let modules = modules.filter { seen.insert($0).inserted }
         let last = modules.count - 1
         let extends = modules.isEmpty ? nil : ExtendsClauseSyntax(
             extendsKeyword: .keyword(.EXTENDS, leadingTrivia: .newline, trailingTrivia: .space),
