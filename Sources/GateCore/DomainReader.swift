@@ -2,6 +2,19 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
+    /// ZSequences.words includes the empty function at length zero. A negative maximum
+    /// leaves the family empty. Both cases follow from the interval of lengths in TLA+.
+    func words(_ call: FunctionCallExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "words",
+            let base = access.base, ["ZSequences", "SwiftTLA.ZSequences"].contains(base.trimmedDescription) else { return nil }
+        guard call.arguments.count == 2, let first = call.arguments.first, first.label?.text == "over",
+            let last = call.arguments.last, last.label?.text == "maximumLength", call.trailingClosure == nil,
+            call.additionalTrailingClosures.isEmpty else { throw refuse(call, "Give the alphabet and maximum word length.") }
+        let alphabet = try collection(first.expression, &scope, element: element?.mapTypes?.value)
+        let maximum = try read(last.expression, &scope, expecting: .int)
+        return try apply(.zeroBasedWords, [alphabet, maximum], call, span(call))
+    }
+
     /// A fixed-domain function has the same formal choices as a dictionary,
     /// but only the latter permits adding a key later.
     func totalMaps(_ call: FunctionCallExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {

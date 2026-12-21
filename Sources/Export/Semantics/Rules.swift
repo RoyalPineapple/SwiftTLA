@@ -184,6 +184,7 @@ extension Op {
         case .foldSum: Rule(tla: { .call(Prelude.foldSum.name, $0) }, module: .sequences, prelude: .foldSum)
         case .foldProduct: Rule(tla: { .call(Prelude.foldProduct.name, $0) }, module: .sequences, prelude: .foldProduct)
         case .sequences: Rule(tla: { .call(TLAName("Seq")!, $0) }, module: .sequences)
+        case .zeroBasedWords: Rule(tla: { .call(Prelude.zeroBasedWords.name, $0) }, module: .integers, prelude: .zeroBasedWords)
         case .arrays, .sortedArrays:
             Rule(tla: { .call(self == .arrays ? Prelude.arrays.name : Prelude.sortedArrays.name, $0) }, module: .integers,
                 definedWhen: { .infix(.subsetOrEqual, $0[1], .name(TLAName("Nat")!)) },

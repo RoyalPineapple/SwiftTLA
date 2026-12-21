@@ -518,6 +518,7 @@ struct ExprReader {
         }
         if let sum = try mapSum(call, &scope) { return sum }
         if let maps = try totalMaps(call, &scope, element: expecting?.element) { return maps }
+        if let words = try words(call, &scope, element: expecting?.element) { return words }
         if let lists = try arrays(call, &scope, element: expecting?.element) { return lists }
         if let made = try totalMap(call, &scope, expecting: expecting) { return made }
         if let made = try dictionary(call, &scope) { return made }

@@ -56,6 +56,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// All sequences over a set, for membership tests.
     case sequences
     /// All arrays of the supplied lengths, optionally in nondecreasing order.
+    case zeroBasedWords
     case arrays, sortedArrays
     /// A finite sum over map keys, and right folds over integer arrays.
     case mapSum, foldSum, foldProduct
@@ -176,6 +177,10 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             operands == [.array(.int), .int] ? .int : nil
         case .sequences:
             if operands.count == 1, case .set(let element) = operands[0] { .set(.array(element)) } else { nil }
+        case .zeroBasedWords:
+            if operands.count == 2, case .set(let element) = operands[0], operands[1] == .int {
+                .set(.dictionary(.int, element))
+            } else { nil }
         case .arrays, .sortedArrays:
             if operands.count == 2, case .set(let element) = operands[0], operands[1] == .set(.int),
                 self == .arrays || element == .int {

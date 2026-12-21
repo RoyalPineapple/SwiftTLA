@@ -110,6 +110,20 @@ struct DomainGateTests {
         }
     }
 
+    @Test func wordChoicesStartAtZeroAndIncludeEveryLengthUpToTheLimit() throws {
+        let model = try checked("""
+            @TLAModel struct Words {
+                private(set) var word: [Int: Int] = #anyOf(ZSequences.words(over: [2, 4], maximumLength: 3))
+                private(set) var absent: [Int: Bool] = #anyOf(ZSequences.words(over: [], maximumLength: -1))
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("word \\in SwiftWords({2, 4}, 3)"))
+        #expect(tla.contains("absent \\in SwiftWords({}, -1)"))
+        #expect(tla.contains("0..(n - 1)") || tla.contains("0..n - 1"))
+        #expect(tla.contains("n \\in 0..b"))
+    }
+
     @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
         let source = """
             @TLAModel struct SumSequence {
