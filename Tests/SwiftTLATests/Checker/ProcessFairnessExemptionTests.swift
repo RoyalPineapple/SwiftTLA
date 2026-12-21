@@ -120,8 +120,7 @@ struct ProcessFairnessExemptionTests {
         #expect(strictRender.tlaBundle.tla == relaxedRender.tlaBundle.tla)
         #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec\n"))
         #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION mayWait\n"))
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
-            in: syntaxSpecification(ScenarioFairnessSelectionModel.self, in: fixture)))
+        let program = try compiledFixture(ScenarioFairnessSelectionModel.self, in: fixture).program
         let profile = try #require(program.behavior.fairnessProfiles.first)
         #expect(profile.name == "mayWait")
         let module = strictRender.tlaBundle.tla
