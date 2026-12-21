@@ -403,10 +403,10 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("macro compilation uses the explicit formal module name")
     func macroUsesExplicitFormalModuleName() throws {
-        let compilation = try syntaxSpecification(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineModels.swift")
-        let repeated = try syntaxSpecification(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineModels.swift")
+        let compilation = try compiledFixture(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineModels.swift").program
+        let repeated = try compiledFixture(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineModels.swift").program
 
-        #expect(compilation.description.name == "CompilerPipelineExplicitFormalName")
+        #expect(compilation.moduleName == "CompilerPipelineExplicitFormalName")
         #expect(compilation.identity == repeated.identity)
     }
 
@@ -998,8 +998,8 @@ struct CompilerPipelineCanonicalizationTests {
     func scopedAlgorithmMatchesGeneratedExecution() throws {
         let model = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift")
         let repeatedModel = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift")
-        let compilation = model.specification
-        let repeated = repeatedModel.specification
+        let compilation = model.program
+        let repeated = repeatedModel.program
         let rendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
         let repeatedRendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
@@ -1301,8 +1301,8 @@ struct CompilerPipelineCanonicalizationTests {
     func macroGeneratedConsumersUseCompiledPayload() throws {
         let model = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift")
         let repeatedModel = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift")
-        let compilation = model.specification
-        let repeated = repeatedModel.specification
+        let compilation = model.program
+        let repeated = repeatedModel.program
         let rendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
         let repeatedRendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
@@ -1313,17 +1313,27 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("lowering preserves each typed variable initialization form")
     func specMacroRetainsInitializationForms() throws {
-        let source = try syntaxSource(CompilerPipelineInitializationModel.self, in: "CompilerPipelineModels.swift").loweredSourceModel()
-        let compilation = try source.compile()
-        let seed = try #require(source.variables.first { $0.name == "seed" })
-        let computed = try #require(source.variables.first { $0.name == "computed" })
-        let choice = try #require(source.variables.first { $0.name == "choice" })
-        let repeated = try syntaxSpecification(CompilerPipelineInitializationModel.self, in: "CompilerPipelineModels.swift")
-
-        #expect(seed.initialization == .value(.int(0)))
-        #expect(computed.initialization == .expression(.add(.variable("seed"), .int(1))))
-        #expect(choice.initialization == .memberOf(.setLiteral([.value(.int(1)), .value(.int(2))])))
-        #expect(repeated.identity == compilation.identity)
+        let program = try compiledFixture(CompilerPipelineInitializationModel.self, in: "CompilerPipelineModels.swift").program
+        let repeated = try compiledFixture(CompilerPipelineInitializationModel.self, in: "CompilerPipelineModels.swift").program
+        let seedID = try #require(program.layout.variables.first { $0.declaration.name == "seed" }?.id)
+        let computedID = try #require(program.layout.variables.first { $0.declaration.name == "computed" }?.id)
+        let choiceID = try #require(program.layout.variables.first { $0.declaration.name == "choice" }?.id)
+        let initializations = program.behavior.initializations
+        guard case .value(let seed)? = initializations.first(where: { $0.variable == seedID })?.initialization,
+              case .value(let computed)? = initializations.first(where: { $0.variable == computedID })?.initialization,
+              case .memberOf(let choice)? = initializations.first(where: { $0.variable == choiceID })?.initialization else {
+            Issue.record("Expected the resolved literal, computed and membership initializers")
+            return
+        }
+        #expect(seed.operation == .value(.integer(0)))
+        #expect(seed.resultType == .int)
+        #expect(computed.operation == .add)
+        #expect(computed.resultType == .int)
+        #expect(computed.children.map(\.operation) == [.stateVariable(seedID), .value(.integer(1))])
+        #expect(choice.operation == .setLiteral)
+        #expect(choice.resultType == .set(.int))
+        #expect(choice.children.map(\.operation) == [.value(.integer(1)), .value(.integer(2))])
+        #expect(repeated.identity == program.identity)
     }
 
     /// The same resolved program with its initializers in the given order, not yet sealed again.

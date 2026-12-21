@@ -66,8 +66,8 @@ struct StateDeclarationNamesTests {
 
     @Test("escaped Swift declarations retain unescaped model identities")
     func resolvesEscapedStateNames() throws {
-        let compiled = try syntaxSpecification(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
-        let names = Set(compiled.layout.variables.map(\.declaration.name))
+        let program = try compiledFixture(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").program
+        let names = Set(program.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["repeat", "default", "case"]))
         #expect(names.allSatisfy { !$0.contains("`") })
         let scenario = try #require(EscapedStateNamesModel.scenarios().first)
@@ -123,11 +123,13 @@ struct StateDeclarationNamesTests {
 
     @Test("state names and display labels derive from the Swift declarations")
     func derivesStateNames() throws {
-        let compiled = try syntaxSpecification(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
-        let names = Set(compiled.layout.variables.map(\.declaration.name))
+        let program = try compiledFixture(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").program
+        let names = Set(program.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["text", "Init", "seen"]))
         #expect(!names.contains("payload"))
-        let displayNames = Dictionary(uniqueKeysWithValues: compiled.description.variables.map { ($0.name, $0.displayName) })
+        let displayNames = Dictionary(uniqueKeysWithValues: program.layout.variables.map { variable in
+            (variable.declaration.name, variable.displayLabel ?? variable.declaration.name)
+        })
         #expect(displayNames["text"] == "Current text")
         #expect(displayNames["Init"] == "Current text")
         #expect(displayNames["seen"] == "Visited?")
@@ -160,15 +162,15 @@ struct StateDeclarationNamesTests {
             """
         }
         let firstSource = source("Count"), secondSource = source("Number of visits")
-        let first = try CompiledModel(source: firstSource, declarationNamed: "LabelIdentity").specification
-        let second = try CompiledModel(source: secondSource, declarationNamed: "LabelIdentity").specification
+        let first = try CompiledModel(source: firstSource, declarationNamed: "LabelIdentity").program
+        let second = try CompiledModel(source: secondSource, declarationNamed: "LabelIdentity").program
         let firstExport = try checkedModel(source: firstSource, declaration: "LabelIdentity").exported()
         let secondExport = try checkedModel(source: secondSource, declaration: "LabelIdentity").exported()
         #expect(first.identity == second.identity)
         #expect(firstExport.tla == secondExport.tla)
         #expect(!secondExport.tla.contains("Number of visits"))
-        #expect(first.description.variables.map(\.name) == second.description.variables.map(\.name))
-        #expect(first.description.variables.first?.displayName == "Count")
-        #expect(second.description.variables.first?.displayName == "Number of visits")
+        #expect(first.layout.variables.map(\.declaration.name) == second.layout.variables.map(\.declaration.name))
+        #expect(first.layout.variables.first?.displayLabel == "Count")
+        #expect(second.layout.variables.first?.displayLabel == "Number of visits")
     }
 }
