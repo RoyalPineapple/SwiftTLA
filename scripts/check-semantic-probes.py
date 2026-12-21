@@ -156,6 +156,12 @@ def cases():
            "Semantic probe · linked-copy-lifetime · TLC=reinsertion preserves the graph, replacement clears both queues")
     yield ("CheckedOutputTLCTests/roomForTwoAtOneAddress",
            "Semantic probe · linked-copy-capacity · TLC=19 states and 51 labeled edges with room for two")
+    yield ("CheckedOutputTLCTests/processCopies",
+           "Semantic probe · process-copies · TLC=10 owned states, 50 linked states, exact labeled edges for 2 ids")
+    yield ("CheckedOutputTLCTests/singletonRunsBeforeHire",
+           "Semantic probe · mixed-process-copies · TLC=owned singleton runs before the first hire")
+    yield ("CheckedOutputTLCTests/unfinishedCopiesCanDeadlock",
+           "Semantic probe · stalled-process-copies · TLC=deadlock for blocked owned and linked workers")
     yield ("CheckedOutputTLCTests/refusedMessageIsAFinding",
            "Semantic probe · refused-linked-message · TLC=NoUnacceptedMessage violated where the chime refuses a ring")
     for probe, result in (("unicode-choice", "native=z · TLC=completed"),
