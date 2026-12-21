@@ -56,6 +56,7 @@ struct ReductionStorage: LinkedReductionStore {
     func resolveBatch(
         keys: [Data?], accept: ([(Int, Data)]) throws -> Set<Int>, build: ([Int]) throws -> [Int: Data]
     ) throws -> [(handle: String?, loaded: Bool, bytes: Int)] {
+        try Task.checkCancellation()
         let handles = keys.map { key in key.map { digest($0) + ".reduction" } }
         let directory = openDirectory()
         defer { if directory >= 0 { close(directory) } }
@@ -63,7 +64,7 @@ struct ReductionStorage: LinkedReductionStore {
         defer { for descriptor in locks.values { close(descriptor) } }
         if directory >= 0 {
             for handle in Set(handles.compactMap { $0 }).sorted() {
-                let lock = acquire(handle + ".lock", in: directory)
+                let lock = try acquire(handle + ".lock", in: directory)
                 if lock >= 0 { locks[handle] = lock }
             }
         }
@@ -73,6 +74,7 @@ struct ReductionStorage: LinkedReductionStore {
             guard let name, locks[name] != nil, let payload = readEntry(name, in: directory) else { return nil }
             return (index, payload)
         }
+        try Task.checkCancellation()
         let accepted = try accept(entries)
         for (index, payload) in entries where accepted.contains(index) {
             results[index] = (handles[index], true, Self.headerSize + payload.count)
@@ -116,7 +118,7 @@ struct ReductionStorage: LinkedReductionStore {
     }
 
     /// Keep a separate, stable lock file. Replacing the entry must not release waiters on a different inode.
-    private func acquire(_ name: String, in directory: Int32) -> Int32 {
+    private func acquire(_ name: String, in directory: Int32) throws -> Int32 {
         let flags = O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC
         // Darwin can return ENOENT to a concurrent creator of the same lock.
         // One caller creates it. Everyone else opens the winner's stable inode.
@@ -129,10 +131,22 @@ struct ReductionStorage: LinkedReductionStore {
             close(descriptor)
             return -1
         }
-        while flock(descriptor, LOCK_EX) != 0 {
-            if errno == EINTR { continue }
-            close(descriptor)
-            return -1
+        // O_NONBLOCK governs open, not flock. A lock held by another
+        // process must not prevent a cancelled check from leaving the wait.
+        var delay: useconds_t = 250
+        while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
+            let code = errno
+            if Task.isCancelled {
+                close(descriptor)
+                throw CancellationError()
+            }
+            if code == EINTR { continue }
+            guard code == EWOULDBLOCK else {
+                close(descriptor)
+                return -1
+            }
+            usleep(delay)
+            delay = min(delay * 2, 10_000)
         }
         return descriptor
     }

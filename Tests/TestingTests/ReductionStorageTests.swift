@@ -1,4 +1,10 @@
+import Dispatch
 import Foundation
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 @testable import SwiftTLATesting
 import Testing
 
@@ -139,6 +145,101 @@ struct ReductionStorageTests {
         #expect(builds.filter { !$0.isEmpty }.count == 1)
         #expect(builds.flatMap { $0 }.count == 2)
         #expect(Set(builds.flatMap { $0 }) == [first, second])
+    }
+
+    private final class LockWait: Sendable {
+        struct State: Sendable {
+            var holderEntered = false
+            var holderFinished = false
+            var waiterStarted = false
+            var waiterFinished = false
+            var waiterCancelled = false
+            var waiterAccessed = false
+        }
+
+        #if canImport(os)
+        private let storage = OSAllocatedUnfairLock(initialState: State())
+        #else
+        private let storage = Mutex(State())
+        #endif
+        let release = DispatchSemaphore(value: 0)
+
+        var state: State { storage.withLock { $0 } }
+
+        func update(_ body: @Sendable (inout State) -> Void) {
+            storage.withLock(body)
+        }
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async -> Bool {
+        let deadline = Date().addingTimeInterval(3)
+        while !condition() && Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return condition()
+    }
+
+    @Test("Cancelling a reader releases its wait for a held cache key before the holder finishes")
+    func cancelledLockWait() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = ReductionStorage(root: root)
+        let identity = key
+        let bytes = payload
+        let gate = LockWait()
+        let holder = Task.detached {
+            defer { gate.update { $0.holderFinished = true } }
+            return try storage.resolve(key: identity, accept: { _ in false }, build: {
+                // resolve invokes build while retaining this exact key's lock.
+                gate.update { $0.holderEntered = true }
+                guard gate.release.wait(timeout: .now() + 10) == .success else { throw Failure.discovery }
+                return bytes
+            })
+        }
+        let holderEntered = await waitUntil { gate.state.holderEntered }
+        let waiter = Task.detached {
+            gate.update { $0.waiterStarted = true }
+            defer { gate.update { $0.waiterFinished = true } }
+            do {
+                _ = try storage.resolve(key: identity, accept: { _ in
+                    gate.update { $0.waiterAccessed = true }
+                    return true
+                }, build: {
+                    gate.update { $0.waiterAccessed = true }
+                    return bytes
+                })
+                return false
+            } catch is CancellationError {
+                gate.update { $0.waiterCancelled = true }
+                return true
+            }
+        }
+        let waiterStarted = await waitUntil { gate.state.waiterStarted }
+        // Give the started reader a turn to enter the contended storage call.
+        // The holder remains inside build until the test signals release.
+        try? await Task.sleep(for: .milliseconds(50))
+        let blocked = gate.state
+        waiter.cancel()
+        let cancelledBeforeRelease = await waitUntil { gate.state.waiterFinished }
+        let beforeRelease = gate.state
+
+        // Always release and join both tasks, even if the cancellation deadline
+        // was missed. A blocking-lock regression must fail without hanging.
+        gate.release.signal()
+        let waiterResult = await waiter.result
+        let holderResult = await holder.result
+        #expect(holderEntered && waiterStarted)
+        #expect(!blocked.holderFinished && !blocked.waiterFinished && !blocked.waiterAccessed)
+        #expect(cancelledBeforeRelease && beforeRelease.waiterCancelled)
+        #expect(!beforeRelease.holderFinished && !beforeRelease.waiterAccessed)
+        let cancelled = try waiterResult.get()
+        let published = try holderResult.get()
+        #expect(cancelled)
+        #expect(published.handle != nil && !published.loaded)
+        let hit = try storage.resolve(key: identity, accept: { $0 == bytes }, build: {
+            Issue.record("The cancelled waiter disturbed the holder's complete entry")
+            return nil
+        })
+        #expect(hit.loaded && hit.handle == published.handle)
     }
 
     @Test("A batch validates every hit first and publishes the missing keys independently")
