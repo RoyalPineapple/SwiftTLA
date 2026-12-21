@@ -204,3 +204,32 @@ extension PositionProjectionTests {
         }
     }
 }
+
+extension PositionProjectionTests {
+    @Test func aProcedureTraceUsesTheExportedStepAndReplaysTheNativeCall() throws {
+        let scenario = OrderedCallChecks.complete
+        let graph = try renderCorpusValidation(scenario)
+        let parser = TLCTraceParser(position: graph.positionProjection)
+        let states: [[Any]] = [
+            [1, ["input": 0, "output": 0, "position": "start"]],
+            [2, ["input": 7, "output": 0, "position": "enter"]],
+            [3, ["input": 7, "output": 7, "position": "finished"]]
+        ]
+        func replay(_ label: String) throws -> GraphTrace {
+            let actions: [[Any]] = [
+                [states[0], ["name": "start"], states[1]],
+                [states[1], ["name": label], states[2]]
+            ]
+            let document: [String: Any] = [
+                "vars": ["input", "output", "position"],
+                "counterexample": ["state": states, "action": actions]
+            ]
+            let data = try JSONSerialization.data(withJSONObject: document)
+            return try parser.replayCounterexample(data, initialMachines: scenario.initialMachines(),
+                renderedActions: graph.actions, maximumStates: 4, checkingDeadlock: false).trace
+        }
+        let trace = try replay("enter")
+        #expect(trace.steps.map(\.action) == [nil, "start", "enter"])
+        #expect(throws: TLCTraceError.invalidAction(1)) { try replay("procedure.copy.enter") }
+    }
+}
