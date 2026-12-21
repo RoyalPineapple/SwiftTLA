@@ -49,6 +49,14 @@ struct RenamedLinkedOperationTests {
         #expect(call.arguments.map(\.type) == [.int])
         #expect(plan.locals.first { $0.field == call.result }?.type == .int)
         let owner = try #require(result.models.first { $0.name.swift == "RenamedLinkedOwner" })
+        let inbox = try #require(owner.fields.first { $0.name.swift == "$device.inbox" })
+        guard case .array(.enumeration(let inputs)) = inbox.type,
+              let request = inputs.cases.first(where: { $0.name == "measure" }),
+              case .enumeration(let addresses)? = request.fields.first(where: { $0.name == "_caller" })?.type else {
+            Issue.record("Expected a directed measurement request")
+            return
+        }
+        #expect(addresses.cases.map(\.name) == ["client.ReadMeasurement.0"])
         let tla = try owner.exported().tla
         #expect(tla.contains("device_receive"))
         #expect(tla.contains("device_inbox' = Append(device_inbox, [measure |->"))

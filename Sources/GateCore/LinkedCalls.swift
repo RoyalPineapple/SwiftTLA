@@ -93,7 +93,7 @@ struct LinkedCalls {
             service = call.role
             operation = call.sourceOperation
             arguments = call.arguments
-            self.process = process.name.swift
+            self.process = process.formalName
             self.site = site
             family = process.family
             position = Storage(field: process.position)

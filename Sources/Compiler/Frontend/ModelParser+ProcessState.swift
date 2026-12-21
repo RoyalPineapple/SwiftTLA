@@ -30,7 +30,7 @@ extension ParserSession {
             let name = member.declName.baseName.sourceIdentifierName
             let positions = process.checked.positions.cases
             guard let index = positions.firstIndex(where: { Name.unescaped($0.name) == name }) else { return nil }
-            let algorithm = process.algorithmName
+            let algorithm = process.checked.formalName
             if index == process.plan.turns.count {
                 let done = CompilerControlSymbol.done.rawValue
                 return .equal(counter, .controlLocation(.init(owner: .generated(algorithm: algorithm, purpose: done), sourceName: done)))
