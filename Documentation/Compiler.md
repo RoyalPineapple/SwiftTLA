@@ -14,6 +14,21 @@ The macro and the plugin both call `Gate` in `Sources/GateCore`. The macro can d
 
 `Sources/CheckedModel` holds the resolved declarations. A process plan records each awaited step, the arguments it receives and where execution resumes. The macro uses that plan when it generates a machine. Export uses the checked actions, including their guards and position changes, to write TLA+.
 
+## Component names during migration
+
+The checked model records what a step means. Swift generation calls the author's methods. TLA+ export describes those same steps for independent comparison. Applications and the native checker run the same generated machine.
+
+| Component | Current source | Responsibility |
+|---|---|---|
+| Compiler | `Sources/GateCore` | Read model declarations, resolve names and diagnose unsupported SwiftTLA constructs |
+| CheckedModel | `Sources/CheckedModel` | Store the resolved fields, domains, actions, process continuations, outputs, claims and fairness |
+| SwiftGeneration | `Sources/ModelExpansion` and the Swift backend in `Sources/Compiler` | Generate typed storage, argument loading, calls, continuations and snapshots |
+| TLAExport | `Sources/Export` | Write TLA+ modules and configurations using TLAPlusSyntax |
+| EngineModels | `Sources/EngineModels` | Specify search and scheduling decisions |
+| Testing | `Sources/Testing` | Integrate checks and reports with Swift Testing |
+
+Package targets use the `SwiftTLA` prefix. The existing `SwiftTLACompiler` target still serves native generation and tests. Its remaining callers must move before the model reader can take that name. Keep the current imports until the corresponding target moves. The build plugin is still named `SwiftTLAGate`.
+
 ## Native generation and compiler tests
 
 The migration is in progress. Native generation still uses the compiler passes below to resolve types, choose storage and emit Swift. Tests that construct or mutate compiler IR also exercise the original TLA+ backend. The plugin and the registered comparison tool use `Sources/Export` for their TLA+.
