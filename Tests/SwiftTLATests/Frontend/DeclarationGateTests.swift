@@ -1,3 +1,4 @@
+import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLAExport
@@ -62,6 +63,37 @@ struct DeclarationGateTests {
         #expect(plan.locals.map(\.name) == ["saved"])
         #expect(plan.turns.count == 2)
         #expect(Gate.check(source: source, file: "Source.swift").models.isEmpty)
+    }
+
+    @Test func aMissingLibraryPreservesThePlanWithoutAcceptingTheModel() throws {
+        let source = """
+            @TLAModel struct Transfer {
+                private(set) var value = 2
+                @Process private static func run() async throws {
+                    let saved = try await sample()
+                    try await consume(saved)
+                }
+                @Step private func sample() throws -> Int {
+                    try #when(Limits.allowed(value))
+                    return value
+                }
+                @Step private mutating func consume(_ n: Int) { value = n + 1 }
+            }
+            """
+        let declaration = try read(source)
+        #expect(declaration.model == nil)
+        #expect(!declaration.unresolved.isEmpty)
+        let plan = try #require(declaration.process?.plan)
+        #expect(plan.locals.map(\.name) == ["saved"])
+        #expect(plan.turns.count == 2)
+        #expect(Gate.check(source: source, file: "Transfer.swift").models.isEmpty)
+        let library = "@TLALibrary enum Limits { static func allowed(_ n: Int) -> Bool { n > 0 } }"
+        let linked = Gate.check(sources: [("Transfer.swift", source), ("Limits.swift", library)])
+        try #require(linked.diagnostics.isEmpty, "\(linked.diagnostics)")
+        #expect(linked.models.count == 1)
+
+        let invalid = source.replacingOccurrences(of: "await consume(saved)", with: "await consume(true)")
+        #expect(try read(invalid).process == nil)
     }
 
     @Test func explicitOptionalResultsSurviveABranch() throws {
