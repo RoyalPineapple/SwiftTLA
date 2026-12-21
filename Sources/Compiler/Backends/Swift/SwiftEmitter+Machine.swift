@@ -1896,6 +1896,13 @@ extension SwiftEmitter {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         """ : ""
+        // A validation pass can retain the result of the same execution that
+        // produced its successor. Capture the observer before borrowing context.
+        let validationVisit = hasReplies ? """
+        let _recordReply = context?._linkedReplyRecorder
+        failures = try _visitOutcomes(for: action, \(walkedModel)checking: &context) { execution, reply in
+            _recordReply?(reply)
+        """ : "failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in"
         let bridge = hasReplies ? """
             try _visitOutcomes(for: action, \(walkedModel)checking: &context) { snapshot, _ in try visit(snapshot) }
         }
@@ -2022,7 +2029,7 @@ extension SwiftEmitter {
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in
+                        \(validationVisit)
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution\(configurationArguments))) {
