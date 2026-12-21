@@ -103,6 +103,7 @@ struct ProcessReader {
         let process: FunctionDeclSyntax
         let name: Name
         let family: Model.Parameter?
+        let population: Expr?
         let fairness: Model.Fairness
         let sites: [Site]
         let labels: [Name]
@@ -120,6 +121,7 @@ struct ProcessReader {
         family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
         procedures: [String: FunctionDeclSyntax], name: Name, state: Scope
     ) throws(Refusal) -> Shape {
+        let population = try family.map { parameter throws(Refusal) in try copies(parameter) }
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
         var flow = ProcessControl(reader: self, steps: steps, procedures: procedures, state: state)
@@ -249,7 +251,8 @@ struct ProcessReader {
             while occupied.contains("process_" + storage) || occupied.contains("process." + storage) { storage += "_" }
             waitingStorageName = "process_" + storage
         }
-        return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, labels: labels, entry: first,
+        return Shape(process: process, name: name, family: family, population: population, fairness: fairness,
+            sites: sites, labels: labels, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges, waitingStorageName: waitingStorageName)
     }
 
@@ -402,16 +405,22 @@ struct ProcessReader {
         return result
     }
 
-    /// The position each copy starts at, and the set of copies for a family.
-    func start(_ shape: Shape, _ scope: inout Scope) throws(Refusal) -> Model.Start {
-        let at = expressions.span(shape.process.name)
-        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
-        // The member is named only inside this expression.
+    /// The position, waiting flag and saved locals share one fixed population.
+    private func start(
+        _ shape: Shape, _ scope: inout Scope, at: SourceSpan, initial: () throws(Expr.Malformed) -> Expr
+    ) throws(Refusal) -> Model.Start {
         let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
         return try built(at) { () throws(Expr.Malformed) -> Model.Start in
-            let entry = try Expr.enumCase(shape.positions, shape.entry ?? shape.sites.count, at: at)
-            guard let all, let member else { return .value(entry) }
-            return .value(try .dictionaryFrom(member, over: all, value: entry, at: at))
+            let value = try initial()
+            guard let all = shape.population, let member else { return .value(value) }
+            return .value(try .dictionaryFrom(member, over: all, value: value, at: at))
+        }
+    }
+
+    func start(_ shape: Shape, _ scope: inout Scope) throws(Refusal) -> Model.Start {
+        let at = expressions.span(shape.process.name)
+        return try start(shape, &scope, at: at) { () throws(Expr.Malformed) in
+            try .enumCase(shape.positions, shape.entry ?? shape.sites.count, at: at)
         }
     }
 
@@ -428,44 +437,28 @@ struct ProcessReader {
 
     func startWaiting(_ shape: Shape, _ scope: inout Scope) throws(Refusal) -> Model.Start {
         let at = expressions.span(shape.process.name)
-        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
-        let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
-        return try built(at) { () throws(Expr.Malformed) -> Model.Start in
-            let initial = Expr.bool(false, at: at)
-            guard let all, let member else { return .value(initial) }
-            return .value(try .dictionaryFrom(member, over: all, value: initial, at: at))
-        }
+        return try start(shape, &scope, at: at) { .bool(false, at: at) }
     }
 
     /// A loop starts at its lower bound. A value from a step starts as `nil`.
     func start(_ shape: Shape, local: Int, _ scope: inout Scope) throws(Refusal) -> Model.Start {
         let at = shape.locals[local].span
-        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
-        let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
-        return try built(at) { () throws(Expr.Malformed) -> Model.Start in
+        return try start(shape, &scope, at: at) { () throws(Expr.Malformed) in
             let type = shape.locals[local].wrapped
-            let initial: Expr
-            if shape.ranges.indices.contains(local) {
-                initial = .int(shape.ranges[local].lower, at: at)
-            } else if type.isOptional {
-                initial = try .arrayLiteral([], of: type, at: at)
-            } else {
-                initial = try .none(type, at: at)
-            }
-            guard let all, let member else { return .value(initial) }
-            return .value(try .dictionaryFrom(member, over: all, value: initial, at: at))
+            if shape.ranges.indices.contains(local) { return .int(shape.ranges[local].lower, at: at) }
+            if type.isOptional { return try .arrayLiteral([], of: type, at: at) }
+            return try .none(type, at: at)
         }
     }
 
     /// True once every copy has returned.
     func finished(_ shape: Shape, position: FieldID, _ scope: inout Scope) throws(Refusal) -> Expr {
         let at = expressions.span(shape.process.name)
-        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
         let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
         return try built(at) { () throws(Expr.Malformed) -> Expr in
             let held = Expr.field(position, fieldType(shape), at: at)
             let end = try Expr.enumCase(shape.positions, shape.sites.count, at: at)
-            guard let family = shape.family, let all, let member else { return try .apply(.equal, [held, end], at: at) }
+            guard let family = shape.family, let all = shape.population, let member else { return try .apply(.equal, [held, end], at: at) }
             let one = try Expr.apply(.dictValue, [held, .local(member, family.type, at: at)], at: at)
             return try .quantified(.allSatisfy, member, over: all, body: try .apply(.equal, [one, end], at: at), at: at)
         }
@@ -476,13 +469,20 @@ struct ProcessReader {
     }
 
     /// The values a family's parameter takes, as a set.
-    private func copies(_ family: Model.Parameter, at: SourceSpan) throws(Refusal) -> Expr {
-        try built(at) { () throws(Expr.Malformed) -> Expr in
-            switch (family.domain, family.type) {
-            case (.members(let members), _): members
-            case (.wholeType, .enumeration(let declared)): try .apply(.arrayElements, [.allCases(declared, at: at)], at: at)
-            case (.wholeType, _): try .setLiteral([.bool(false, at: at), .bool(true, at: at)], of: .bool, at: at)
+    private func copies(_ family: Model.Parameter) throws(Refusal) -> Expr {
+        let at = family.span
+        switch (family.domain, family.type) {
+        case (.members(let members), _): return members
+        case (.wholeType, .enumeration(let declared)):
+            return try built(at) { () throws(Expr.Malformed) in try .apply(.arrayElements, [.allCases(declared, at: at)], at: at) }
+        case (.wholeType, .bool):
+            return try built(at) { () throws(Expr.Malformed) in
+                try .setLiteral([.bool(false, at: at), .bool(true, at: at)], of: .bool, at: at)
             }
+        case (.wholeType, _):
+            // A check supplies a pool for action inputs. The running machine needs
+            // to create the process positions before any such input can arrive.
+            throw Refusal(message: "A process family needs a fixed population. Give it a domain with `@In(...)`.", span: at)
         }
     }
 
@@ -547,7 +547,7 @@ struct ProcessReader {
         }
         if let parameter = process.family {
             let item = scope.block { $0.bind("instance", parameter.type, at: at) }
-            domains.append((item, try copies(parameter, at: at)))
+            domains.append((item, try copies(parameter)))
             arguments.append(.local(item, parameter.type, at: at))
         }
         return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
