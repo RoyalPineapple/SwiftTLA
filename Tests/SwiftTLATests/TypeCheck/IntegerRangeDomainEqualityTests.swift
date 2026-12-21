@@ -44,8 +44,7 @@ struct IntegerRangeDomainEqualityTests {
 
     @Test("domain equality agrees with complete, sparse, and empty integer ranges")
     func agreesWithEnumeration() throws {
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
-            in: syntaxSpecification(IntegerRangeDomainEqualityModel.self, in: "IntegerRangeDomainEqualityFixtures.swift")))
+        let program = try compiledFixture(IntegerRangeDomainEqualityModel.self, in: "IntegerRangeDomainEqualityFixtures.swift").program
         let queries = try ["check", "reversed"].map { try query(named: $0, program: program) }
         let populations: [Set<Int>] = [[], [1, 2], [1, 3]]
         for members in populations {

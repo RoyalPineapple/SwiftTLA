@@ -29,8 +29,8 @@ struct PositiveReachabilityTests {
 
     @Test("positive predicates and parameter bindings survive typed lowering")
     func retainsPositivePredicate() throws {
-        let compilation = try syntaxSpecification(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try compiledFixture(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
+        let program = model.program
         let goal = try #require(program.behavior.reachabilityProperties.first)
         #expect(goal.name == "Target")
         #expect(goal.predicate.expression.operation == .equal)
@@ -38,7 +38,7 @@ struct PositiveReachabilityTests {
         #expect(goal.predicate.expression.children.map(\.resultType) == [.int, .int])
         let target = try #require(program.layout.parameters.first { $0.reference.name == "target" })
         #expect(goal.predicate.expression.children.last?.operation == .boundValue(target.binder))
-        #expect(compilation.description.reachabilityProperties == ["Target"])
+        #expect(model.specification.description.reachabilityProperties == ["Target"])
         #expect(program.layout.stateProperties.map(\.declaration.kind) == [.invariant, .reachability])
     }
 

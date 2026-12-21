@@ -3,8 +3,6 @@ import SwiftTLAGateCore
 import SwiftTLAExport
 import Foundation
 import Testing
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -14,20 +12,14 @@ import UpstreamParity
 struct InitialBranchFailureTests {
     @Test("A later initial overflow remains visible after an earlier checked addition")
     func preservesFailureAfterFallibleInitialPrefix() throws {
-        let sourceCompilation = try syntaxSpecification(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
-        let sourceFile = testSourceFile("../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
-            .standardizedFileURL
+        let file = "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift"
+        let program = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: file).program
+        let sourceFile = testSourceFile(file).standardizedFileURL
         let source = try String(contentsOf: sourceFile, encoding: .utf8)
-        let syntax = Parser.parse(source: source)
-        let declaration = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "CheckedAdditionPrefixInitialModel" })
-        let parsedModel = try ModelSourceCompiler.parseForExpansion(declaration).model
-        for layout in [sourceCompilation.layout, parsedModel.program.layout] {
-            let intNames = Set(layout.variables.filter {
-                $0.resolvedValueType.map { $0 == .int } ?? ($0.generatedSwiftType == "Int")
-            }.map { $0.declaration.name })
-            #expect(intNames == ["first", "second", "last"])
-        }
+        let intNames = Set(program.layout.variables.filter {
+            $0.resolvedValueType.map { $0 == .int } ?? ($0.generatedSwiftType == "Int")
+        }.map { $0.declaration.name })
+        #expect(intNames == ["first", "second", "last"])
         let checked = Gate.check(source: source, file: sourceFile.path)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let exported = try #require(checked.models.first).exportedForComparison()
@@ -61,10 +53,8 @@ struct InitialBranchFailureTests {
         #expect(aggregate.contains("THEN LET initial_second"))
         #expect(aggregate.contains("__SwiftIntCanAdd(initial_second"))
         #expect(!rendered.contains("ASSUME ~\(aggregateName)"))
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: sourceCompilation))
-        let site = try #require(parsedModel.program.layout.variables.first { $0.declaration.name == "last" })
-        #expect(record.components(separatedBy: "site |-> \(site.id.ordinal)").count == 2)
         let last = try #require(program.layout.variables.first { $0.declaration.name == "last" })
+        #expect(record.components(separatedBy: "site |-> \(last.id.ordinal)").count == 2)
         #expect(generated.firstFailureInitializerOrdinal == last.id.ordinal)
     }
 

@@ -55,8 +55,8 @@ struct TypedSelectionTests {
 
     @Test("Integer selection retains its compiled choice and exact formal output")
     func renderedSelectionUsesLeastMember() throws {
-        let compilation = try syntaxSpecification(IncreasingSelection.self, in: "TypedSelectionFixtures.swift")
-        let action = try #require(compilation.semantics.behavior.actions.first)
+        let program = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").program
+        let action = try #require(program.behavior.actions.first)
         guard case .define(_, let choice, _) = action.body,
               case .choose = choice.operation else {
             Issue.record("The authored selection no longer lowers to the proved choice rule")
@@ -194,8 +194,8 @@ struct TypedSelectionTests {
 
     @Test("Closed sequence selection retains the lexicographically first complete value")
     func sequenceSelectionUsesLeastMember() throws {
-        let compilation = try syntaxSpecification(SequenceSelection.self, in: "TypedSelectionFixtures.swift")
-        let action = try #require(compilation.semantics.behavior.actions.first)
+        let program = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").program
+        let action = try #require(program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
               case .choose = choice.operation else {
