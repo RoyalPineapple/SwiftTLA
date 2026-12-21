@@ -207,7 +207,7 @@ Both writes become visible together. A private synchronous `@Step` gives you a n
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
 - A procedure is a private `async` instance method. Await it in one place.
-- The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
+- The generated `position` tells you where a process is. Its enum contains the steps in reading order, plus `.finished`. For a family it’s `position[id]`. Compare it to a Swift case such as `.start` or `Position.start`, even when `@TLAName` gives that step a different formal name. You can read it. The machine sets it.
 - The machine tracks progress and schedules internal turns. Call the machine’s public inputs from your app.
 - Use `if let` or `guard let` to unwrap an awaited step’s optional value.
 - Use `for i in 0..<3` to run the same steps in order. The bounds can be integer literals or static integer constants. Each iteration must await a step.
@@ -399,10 +399,10 @@ Each member carries one of two marks:
 Rules
 
 - Every member is marked. A stored model without a mark is a compile error at its line. Members can be declared anywhere: another file, another module, or nested right inside.
-- Each member with outputs has one `@Outputs(of: \Self.member)` method: a plain `switch` over the member's `@Outputs` enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. A case that only says `break` drops those outputs on purpose. There's no ignore-everything.
+- Each member with outputs has one handler, `@Outputs(of: \Self.member)` for an owned member or `@Outputs(of: \Self.$member)` for a linked one. Write a plain `switch` over the member's output enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. An explicit named case whose only statement is `break` and that ignores the whole payload drops the output on purpose. The sender still evaluates its arguments, including any expression that can trap.
 - The model's inputs are its own `@Action` methods. A forwarding action is one line: `@Action mutating func tapPair() throws { try phone.tapPair() }`.
 - An owned member's outputs are handled inside the step that made them. If the handler refuses, the whole step is refused.
-- A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A linked member's inbox (its door) and its outbox (its outputs) each hold one message, or as many as `@Linked(capacity: 2)` says. Deliveries don't need a fairness mark: the runtime keeps them fair.
+- A linked member's retained outputs and the messages at its door wait for later delivery steps. The checker tries every permitted order. Its inbox and outbox each hold one message, or as many as `@Linked(capacity: 2)` says. Explicitly dropped outputs never enter the outbox. A default arm or a payload-dependent match can still require space in the outbox. The runtime keeps deliveries fair.
 - A linked member exposes typed messages and results. Its state stays private. Claims follow the same rule. Check private state inside the member and record replies in the parent.
 - A model that holds other models can still have its own state, actions and effects.
 - Every member's invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.

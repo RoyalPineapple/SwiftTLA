@@ -89,6 +89,25 @@ Within these passes, `IRExpr` carries expressions from lowering through type che
 
 `IREvaluator` interprets IR expressions. Lowering uses it to evaluate closed expressions. The generated machine supplies the transitions explored by the native checker.
 
+## Routing member outputs
+
+`Gate.ModelHeader` resolves each `@Outputs(of:)` handler against its member
+declaration. It records the owned property or linked door, the handler's
+parameters (including the speaker ID for copies), and which named output
+cases the handler wholly ignores. The module reader binds the checked output
+and any speaker ID to locals when carrying the handler's statements. Native
+generation uses the same resolved handler and drop information.
+
+An explicit named case whose entire body is `break`, with no payload
+inspection or condition, drops the output before any enqueue. The sender
+still evaluates the output arguments at the authored call. A trapping payload
+still traps in Swift, and the checked body retains its evaluation so
+TLAExport records the corresponding definedness condition. Only retained
+linked outputs enter the outbox and require a subsequent delivery step.
+A default arm or a payload-dependent match can still cause delivery and
+consume capacity. Directed replies use their checked return addresses and
+remain subject to the queue rules.
+
 ## How a process runs and exports
 
 Gate resolves the process and records its control flow in
@@ -97,8 +116,14 @@ region of ordinary Swift statements takes one inferred turn. A branch, a
 return or the end of a loop adds no empty turn. Each process instance has its
 own position and storage for the values it needs after suspension. When a
 procedure reuses a formal label from its caller, each position retains the
-checked turn's owner. A claim that compares `position` to a step resolves that
-exact location, including the procedure or process to which it belongs.
+checked turn's owner. A claim that compares `position` to a step uses the
+checked position enumeration and resolves that exact location, including the
+procedure or process to which it belongs. Both readers use this enumeration
+for shorthand cases and qualified cases such as `Position.start`, including
+comparisons through `self.position`. The Swift case keeps its authored name,
+and the formal location uses the checked label, which accounts for
+`@TLAName` and name collisions. The terminal case `.finished` is a distinct
+location even when a step has that formal label.
 A suspended procedure keeps both its Swift name and its formal name from
 `@TLAName`. Its frame records where the caller resumes, even when every
 turn in the procedure is implicit. The [linked procedure test](../Tests/SwiftTLATests/Frontend/FramedLinkedProcedureTests.swift)

@@ -126,12 +126,16 @@ call, at the call: call it first, or split the step. A debug build runs such an
 action both ways on every state it checks, and names the call if the two
 differ.
 
-For a **linked** member, the member's outputs wait in its outbox, and the method
-runs later, as a step of its own. A linked member has two queues: its inbox
-(what `$chime.send` sends) and its outbox (its outputs). Each holds one
-message, or as many as `@Linked(capacity: 2) var chime = Chime()` says. A step
-that would overfill either is held back until there is room. An owned member's
-outputs never wait, so it has no capacity.
+For a **linked** member, retained outputs wait in its outbox, and the method
+runs later, as a step of its own. The inbox holds what `$chime.send` sends.
+Each queue holds one message, or as many as
+`@Linked(capacity: 2) var chime = Chime()` says. A case such as
+`case .battery: break` that ignores the entire output drops it before
+enqueue. Its arguments still evaluate in the sender, so a payload that
+traps fails the check. A default arm or a payload-dependent match can still
+require an outbox entry and a delivery step. Capacity applies to the inbox
+messages and the retained outputs, so a full queue can delay a step.
+An owned member's outputs never wait, so it has no capacity.
 
 ## Linked members
 
@@ -492,8 +496,8 @@ The model keeps no outputs in its state: what it says leaves it.
 
 A linked member is a record variable too, with two queues beside it:
 `chime_inbox` for what the model sent through `$chime.send`, and
-`chime_outbox` for what the chime said back. The chime takes the next message
-in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
+`chime_outbox` for the chime's retained outputs and replies. The chime takes
+the next message in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
 takes the next answer in a later step of the model (`chimeSaid`). Both steps
 are weakly fair. A step that adds to a queue that already holds messages may
 not leave more than its room, and `NoQueueOverfill` reports a step that fills

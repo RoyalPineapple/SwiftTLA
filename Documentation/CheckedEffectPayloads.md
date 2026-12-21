@@ -24,19 +24,26 @@ step with no requests clears them. An arrival claim such as `wasOnlyRequest`
 compares the value with that list. A composed member hands its requests to the
 system once and clears its copy.
 
-The member reader supplies a resolved route and a checked handler body with
-the output parameter bound to a local. `OutputRoute` builds ordinary action
-statements for the sequencer.
+Gate resolves the `@Outputs(of:)` declaration against the owned property or
+linked door and records the named cases to drop. The member reader binds the
+handler's output parameter and the speaker ID for copies to locals in the
+checked statements. Native generation uses the same handler information.
 
 - **Owned** binds the output and runs the handler in the emitting step. It
   adds no storage or intermediate state.
-- **Linked** appends the value to a bounded FIFO. A full queue blocks the
-  send. A separate parent step binds the head, removes it and runs the
-  handler. Only a successful step commits the changes.
+- **Linked** appends retained outputs to a bounded FIFO. A separate parent
+  step binds the head, removes it and runs the handler. Queue capacity can
+  delay a step that emits retained outputs. Only a successful step
+  commits the changes.
 
-PR #520 owns the member declarations, the handler reader and scheduling.
-The route tests start with checked bodies. The native wire test uses the
-existing `@Wiring` surface.
+An explicit named case that ignores every payload and whose only statement
+is `break` drops the output before enqueue. The output arguments still
+evaluate in the sender, so a dropped payload can trap. TLAExport retains the
+definedness obligation even when the value never enters a queue. A default
+arm or a payload-dependent match still allows the output to be queued.
+
+The route tests use authored `@Owned`, `@Linked` and `@Outputs(of:)`
+declarations through Gate.
 
 ## TLA+ and evidence
 
@@ -52,7 +59,7 @@ flag. The receiver starts empty and saves the exact payload.
 | --- | --- | ---: |
 | Standalone array or batch | Initial plus two distinct arrivals | 3 each |
 | Owned batch | Initial plus two receiver values | 3 |
-| Linked batch, capacity one | Initial plus two queued plus two delivered | 5 |
+| Linked batch, capacity one | Initial plus two queued inputs, two queued outputs and two delivered | 7 |
 
 `CheckedPayloadTests` checks the native snapshots, deliveries and formal
 projections. `CheckedOutputTLCTests` compares pinned TLC’s initial state and
