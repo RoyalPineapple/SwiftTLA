@@ -183,12 +183,6 @@ public struct RenderedSpecification: Sendable {
         }
     }
 
-    package func linkingGeneratedRefinement(_ name: String, instance: String, target renderedTarget: Self,
-        behavior: ModelBehavior, parameters: [(String, String)], state stateBindings: [(String, String)]) throws -> Self {
-        try linkingRefinement(name, instance: instance, target: renderedTarget, behavior: behavior,
-            parameters: parameters.map { ($0.0, try .parsed($0.1)) }, state: stateBindings.map { ($0.0, try .parsed($0.1)) })
-    }
-
     func linkingRefinement(_ name: String, instance: String, target renderedTarget: Self, behavior: ModelBehavior,
                            parameters: [(String, TLAExpressionSource)], state stateBindings: [(String, TLAExpressionSource)]) throws -> Self {
         guard !configuration.assumptionsOnly, isTLADeclarationName(name), isTLADeclarationName(instance),

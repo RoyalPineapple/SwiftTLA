@@ -1,4 +1,6 @@
 import SwiftTLACompilerSupport
+import SwiftTLAExport
+import UpstreamParity
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 @testable import SwiftTLA
@@ -14,7 +16,23 @@ struct TypedFiniteConstantTests {
             actions: [], invariants: [])
         spec.constants = [ConstantDecl(name, .set([.int(1), .int(2)])), ConstantDecl(sibling, .set([.int(3)]))]
         let compilation = try spec.compile()
-        let bundle = try compilation.productExport().tlaBundle
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        #expect(program.moduleName == "TypedFiniteConstant")
+        #expect(program.moduleMetadata.constants == spec.constants)
+
+        let swift = name == "_" ? "`_`" : name
+        let source = """
+            @TLAModel struct TypedFiniteConstant {
+                let \(swift): Set<Int>
+                let \(sibling): Set<Int>
+                private(set) var count = \(swift).count
+                @Assumption var fixed: Bool { \(swift) == Set([1, 2]) }
+                @Action mutating func stay() {}
+            }
+            """
+        let module = try checkedModel(source: source, declaration: "TypedFiniteConstant",
+            values: [swift: "Set([1, 2])", sibling: "Set([3])"]).exported()
+        let bundle = try module.comparisonBundle(checking: [], checkDeadlock: false)
         let binding = try #require(bundle.cfg.split(separator: "\n").first {
             $0.hasPrefix("CONSTANT ") && $0.hasSuffix(" = {1, 2}")
         })
@@ -27,12 +45,13 @@ struct TypedFiniteConstantTests {
         let declaration = try #require(bundle.tla.split(separator: "\n").first { $0.hasPrefix("CONSTANTS ") })
         let names = declaration.dropFirst("CONSTANTS ".count).split(separator: ",").map { String($0.filter { !$0.isWhitespace }) }
         #expect(names.count == 2 && names.contains(formalName) && names.contains(sibling))
-        #expect(bundle.tla.contains("ASSUME \(formalName) = {1, 2}"))
+        #expect(bundle.tla.contains("Init == count = Cardinality(\(formalName))"))
+        #expect(bundle.tla.contains("fixed == \(formalName) = {1, 2}"))
+        #expect(bundle.tla.contains("ASSUME fixed"))
         #expect(bundle.cfg.contains("CONSTANT \(sibling) = {3}"))
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let module = try program.renderModule()
-        let cfgLines = try module.configuration.render(usesSymmetryReduction: false).split(separator: "\n").map(String.init)
+        let cfgLines = module.configuration.split(separator: "\n").map(String.init)
         #expect(cfgLines.contains("CONSTANT \(formalName) = {1, 2}"))
-        #expect(module.renderedModuleSource.contains("ASSUME \(formalName) = {1, 2}"))
+        #expect(module.tla.contains("fixed == \(formalName) = {1, 2}"))
+        #expect(module.tla.contains("ASSUME fixed"))
     }
 }

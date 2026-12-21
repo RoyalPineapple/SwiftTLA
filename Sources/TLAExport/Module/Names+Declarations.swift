@@ -15,7 +15,7 @@ extension Names {
             reserved.formUnion(["Init", "Next", "Spec"])
             if role != .field { reserved.insert("vars") }
         }
-        let originals = names.map { $0.tla ?? $0.swift }
+        let originals = names.map { $0.tla ?? Name.unescaped($0.swift) }
         guard Set(originals).count == originals.count else { throw ExportDefect("two declarations share a TLA+ name") }
         var used = reserved.union(originals)
         var result: [TLAName] = []
