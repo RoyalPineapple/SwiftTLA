@@ -118,8 +118,12 @@ struct Names {
                 try properties(key)
                 try properties(value)
             case .record(let declared):
+                var keys: Set<String> = []
                 for field in declared.fields {
-                    guard TLAName(field.name) != nil else { throw ExportDefect("`\(field.name)` is not a TLA+ identifier") }
+                    guard keys.insert(Name.unescaped(field.name)).inserted else { throw ExportDefect("Duplicate record field \(field.name)") }
+                    guard DeclarationNames.isFormalIdentifier(Name.unescaped(field.name)) else {
+                        throw ExportDefect("Invalid record field \(field.name)")
+                    }
                     try properties(field.type)
                 }
             }

@@ -28,7 +28,7 @@ extension Translator {
         for record in records.reversed() where selected.contains(.record(record)) {
             let keys = Set(record.fields.map(\.name))
             guard seen.insert(keys).inserted else { continue }
-            let matches = TLA.infix(.equal, .prefix(.domain, value), .set(record.fields.map { .string($0.name) }))
+            let matches = TLA.infix(.equal, .prefix(.domain, value), .set(record.fields.map { .string(Name.unescaped($0.name)) }))
             // For a literal initial choice with identical keys, only the common fields
             // have one type TLC can test. Swift checked every payload at construction.
             let peers = records.filter { Set($0.fields.map(\.name)) == keys }

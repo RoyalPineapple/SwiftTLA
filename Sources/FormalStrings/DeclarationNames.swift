@@ -28,6 +28,13 @@ package enum DeclarationNames {
         isFormalIdentifier(name) && tlaReservedWords.contains(name) == false
     }
 
+    package static func isTLARecordFieldName(_ name: String) -> Bool {
+        guard isFormalIdentifier(name) else { return false }
+        if name == "_" || name == "WF_" || name == "SF_" { return true }
+        return !name.hasPrefix("WF_") && !name.hasPrefix("SF_")
+            && name.utf8.contains { (65...90).contains($0) || (97...122).contains($0) }
+    }
+
     // Escape lexer restrictions here without changing accepted source names.
     package static func tlaDeclarationStem(_ name: String) -> String {
         if tlaReservedWords.contains(name) || name.hasPrefix("WF_") || name.hasPrefix("SF_") {
