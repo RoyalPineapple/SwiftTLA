@@ -1,4 +1,3 @@
-import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACheckedModel
@@ -34,47 +33,25 @@ extension StructModelSyntax {
             mapsPosition: Bool, checked: SwiftTLACheckedModel.Model.Process?
         ) -> String {
             var source = "\n"
-            // A procedure is an instance method that awaits steps. Swift type-checks it as written, so each step gets an async
-            // instance overload. The machine never runs these: the process function calls the static twins below.
-            if !procedures.isEmpty {
-                for turn in turns + procedureTurns {
-                    let function = turn.function
-                    let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
-                    let effects = throwing.contains(function.name.text) ? " async throws" : " async"
-                    let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
-                    source += """
-                    private func \(head)\(effects)\(result) {
-                        SwiftTLA._unavailableProcessCall()
-                    }
-
-                    """
-                }
-                // The static process function type-checks against the static overload of each procedure. The overload
-                // retains the procedure body so its awaited steps are type-checked too.
-                for function in procedures {
-                    let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
-                    let result = function.signature.returnClause?.trimmedDescription ?? ""
-                    let body = function.body.map { AwaitsWithTry().rewrite($0.statements).trimmedDescription } ?? ""
-                    source += """
-                    private static func \(head) async throws \(result) {
-                        \(body)
-                    }
-
-                    """
-                }
-            }
-            // The static async overloads let Swift type-check each await in the process. The generated machine runs
-            // the author's synchronous methods and takes the compiler-resolved continuations of their results.
-            for turn in turns + procedureTurns {
-                let function = turn.function
-                let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
-                let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
-                source += """
-                private static func \(head) async throws\(result) {
+            // Swift checks the original instance procedures and static process
+            // against these signatures. No generated overload executes a body.
+            func overload(_ method: FunctionDeclSyntax, result: TypeSyntax?, instance: Bool = false) -> String {
+                let head = method.name.trimmedDescription + method.signature.parameterClause.trimmedDescription
+                let effect = instance && !throwing.contains(method.name.text) ? "" : " throws"
+                let output = result.map { " -> " + $0.trimmedDescription } ?? ""
+                return """
+                private \(instance ? "" : "static ")func \(head) async\(effect)\(output) {
                     SwiftTLA._unavailableProcessCall()
                 }
 
                 """
+            }
+            for procedure in procedures {
+                source += overload(procedure, result: procedure.signature.returnClause?.type)
+            }
+            for turn in turns + procedureTurns {
+                if !procedures.isEmpty { source += overload(turn.function, result: turn.payloadType, instance: true) }
+                source += overload(turn.function, result: turn.payloadType)
             }
             // The first step in source order can be unreachable, for example in an empty range.
             let order = checked?.positions.cases.map(\.name) ?? []
@@ -127,17 +104,6 @@ extension StructModelSyntax {
                 """
             }
             return source
-        }
-    }
-
-    /// Writes `try` before each `await` that has none. A procedure's body awaits steps that cannot throw, and the static
-    /// twins it awaits in its copy can.
-    private final class AwaitsWithTry: SyntaxRewriter {
-        override func visit(_ node: AwaitExprSyntax) -> ExprSyntax {
-            let visited = super.visit(node)
-            if node.parent?.is(TryExprSyntax.self) == true { return visited }
-            return ExprSyntax(TryExprSyntax(tryKeyword: .keyword(.try, leadingTrivia: node.leadingTrivia, trailingTrivia: .space),
-                expression: visited.with(\.leadingTrivia, [])))
         }
     }
 
