@@ -88,6 +88,57 @@ struct StructFairnessTests {
         #expect(tla.contains("WF_"))
     }
 
+    @Test("A process family can explicitly group its steps without losing its default fairness")
+    func processStepGroup() throws {
+        let machine = try FairStep.Machine.makeMachine()
+        let conditions = try machine.fairnessConditions()
+        #expect(conditions.count == 4)
+        for id in 1...2 {
+            for strong in [false, true] {
+                let matching = conditions.filter { $0.isStrong == strong && $0.matches(.begin(process: id)) }
+                try #require(matching.count == 1)
+                let obligation = matching[0]
+                #expect(obligation.matches(.end(process: id)))
+                let other = 3 - id
+                #expect(!obligation.matches(.begin(process: other)))
+                #expect(!obligation.matches(.end(process: other)))
+            }
+        }
+
+        let source = try fixtureDeclaration(of: "FairStep", in: fixture)
+        let model = try checkedModel(source: source.description, declaration: "FairStep")
+        let group = try #require(model.fairnessGroups.first { $0.name.swift == "progress" })
+        #expect(group.strong)
+        guard case .each = group.target else {
+            Issue.record("Expected one explicit obligation per process member")
+            return
+        }
+        #expect(group.actions.map { model.actions[$0].name.swift } == ["begin", "end"])
+        #expect(group.actions.allSatisfy { model.actions[$0].fairness == .weakEach })
+        let tla = try model.exported().tla
+        let header = try #require(tla.split(separator: "\n").first { $0.hasPrefix("progress(") })
+        let binder = try #require(header.firstMatch(of: #/\((\w+)\) ==/#)).1
+        #expect(tla.contains("\(header)\n    \\/ begin(\(binder))\n    \\/ end(\(binder))\n"))
+        #expect(tla.contains("SF_vars(progress(\(binder)))"))
+        let weak = try #require(tla.split(separator: "\n").first { $0.contains("WF_vars(") })
+        #expect(weak.contains("begin(") && weak.contains("end("))
+    }
+
+    @Test(arguments: [
+        (".begin(process: id)", ".begin(id: id)", "first argument"),
+        ("@Fairness func progress(@In(1...2)", "@Fairness func progress(@In(1...3)", "same population")
+    ])
+    func rejectsWrongProcessStepGroup(original: String, replacement: String, message: String) throws {
+        let source = try fixtureDeclaration(of: "FairStep", in: fixture).description
+        let invalid = source.replacingOccurrences(of: original, with: replacement)
+        try #require(invalid != source)
+        let result = Gate.check(source: invalid, file: fixture)
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains(message) }, "\(result.diagnostics)")
+        let reason = rejection(invalid, model: "FairStep")
+        #expect(reason?.contains(message) == true, "\(reason ?? "accepted")")
+    }
+
     @Test("Selecting an exclusion changes the per-seat group and keeps the global obligation")
     func selectedProfile() throws {
         let config = FairGroup.Configuration(seats: [1, 2])
