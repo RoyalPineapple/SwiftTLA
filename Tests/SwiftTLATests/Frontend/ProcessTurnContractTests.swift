@@ -199,12 +199,33 @@ struct ProcessTurnContractTests {
         #expect(machine.state.total == 3)
     }
 
-    @Test("The compiler rejects a process that can overwrite a peer's pending result")
+    @Test("A peer can overwrite the source entry but cannot replace the returned result")
+    func preservesSharedResultSlot() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedSharedSource.Machine.initialMachines(), maximumStates: 20)
+        let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
+        // Member 2 always contributes zero. Member 1 contributes its own reservation number.
+        #expect(Set(terminal.keys.map { $0.state.total }) == [1, 2])
+        var machine = try CheckedSharedSource.Machine.makeMachine()
+        try machine.step(.reserve(process: 1))
+        try machine.step(.reserve(process: 2))
+        #expect(machine.state.saved[1] == 2)
+        try machine.step(.record(process: 1))
+        #expect(machine.state.total == 1)
+    }
+
+    @Test("A procedure using the source entry as its result slot must not overwrite a peer's result")
     func rejectSharedResultSlot() throws {
         let source = try String(contentsOf: testSourceFile("ProcessTurnFixtures.swift"), encoding: .utf8)
-        let changed = source.replacingOccurrences(of: "saved[id] = count", with: "saved[1] = count")
-        try #require(source != changed)
-        _ = try CompiledModel(source: source, declarationNamed: "InterleavedTurns")
+        let procedure = source.replacingOccurrences(of: "try await record(id, value: contribution)",
+            with: "try await record(id, value: contribution)\n        try await finish()")
+            .replacingOccurrences(of: "    @Step private mutating func reserve", with: """
+                private func finish() async throws { try await check() }
+                @Step private func check() {}
+                @Step private mutating func reserve
+            """)
+        let changed = procedure.replacingOccurrences(of: "saved[id] = count", with: "saved[1] = count")
+        try #require(procedure != changed)
+        _ = try CompiledModel(source: procedure, declarationNamed: "InterleavedTurns")
         do {
             _ = try CompiledModel(source: changed, declarationNamed: "InterleavedTurns")
             Issue.record("A process may not overwrite another process's saved result")

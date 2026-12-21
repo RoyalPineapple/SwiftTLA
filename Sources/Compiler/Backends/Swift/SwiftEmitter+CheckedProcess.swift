@@ -20,7 +20,8 @@ extension SwiftEmitter {
         let call = plan.turns[index]
         var written: Set<FieldID> = []
         var slots: [FieldID: String] = [:]
-        for local in plan.locals {
+        let locals = plan.storedLocals
+        for local in locals {
             guard let field = program.layout.variables.first(where: { $0.declaration.name == local.storageName }) else {
                 throw unsupported("a missing process local")
             }
@@ -108,22 +109,30 @@ extension SwiftEmitter {
             progresses = false
         }
         var body = ""
-        if let field = call.result {
-            let stored = call.conditional ? "\(result).map { [$0] } ?? []" : "[\(result)]"
-            body += try write(field, stored) + "\n"
-        }
-        if let otherwise = call.otherwise {
-            let condition = call.conditional ? "\(result) != nil" : result
-            body += "if \(condition) {\n\(try move(call.completed))\n} else {\n\(try move(otherwise))\n}"
+        if let decision = plan.immediateDecision(call) {
+            body = """
+            if let _present = \(result) {
+                if _present { \(try move(decision.yes)) } else { \(try move(decision.no)) }
+            } else { \(try move(decision.absent)) }
+            """
         } else {
-            body += try move(call.completed)
+            if let field = call.result {
+                let stored = call.conditional ? "\(result).map { [$0] } ?? []" : "[\(result)]"
+                body += try write(field, stored) + "\n"
+            }
+            if let otherwise = call.otherwise {
+                let condition = call.conditional ? "\(result) != nil" : result
+                body += "if \(condition) {\n\(try move(call.completed))\n} else {\n\(try move(otherwise))\n}"
+            } else {
+                body += try move(call.completed)
+            }
         }
         if progresses {
             let pattern = call.result != nil || call.otherwise != nil ? ".completed(let _value)" : ".completed"
             body = "if case \(pattern) = _turn {\n\(body)\n} else { _to = \(here) }"
         }
         var destination = "let _to: _ControlLocation\n"
-        for local in plan.locals where written.contains(local.field) {
+        for local in locals where written.contains(local.field) {
             let name = try slot(local.field, before: false)
             destination += "var \(name) = \(try slot(local.field, before: true))\n"
             if let field = program.layout.variables.first(where: { $0.declaration.name == local.storageName }) {

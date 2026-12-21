@@ -7,6 +7,31 @@ extension SwiftTLACheckedModel.Model.Process.Plan.Local {
     var storageName: String { "process_\(name)" }
 }
 
+extension SwiftTLACheckedModel.Model.Process.Plan {
+    /// An optional Boolean tested immediately has three exits. It needs no
+    /// storage unless the process also reads the value in another expression.
+    func immediateDecision(_ turn: Turn) -> (yes: [Stmt], no: [Stmt], absent: [Stmt])? {
+        guard turn.conditional, let result = turn.result, let absent = turn.otherwise,
+              turn.completed.count == 1, case .branch(let test, let yes, let no, _) = turn.completed[0],
+              case .apply(.optionalUnwrap, _) = test.kind, test.readFields == [result.index] else { return nil }
+        var reads = 0
+        for other in turns {
+            for statement in other.bindings + other.completed + (other.otherwise ?? []) {
+                for value in statement.expressions where value.readFields.contains(result.index) {
+                    reads += 1
+                    if reads > 1 { return nil }
+                }
+            }
+        }
+        return (yes, no, absent)
+    }
+
+    var storedLocals: [Local] {
+        let immediate: Set<FieldID> = Set(turns.compactMap { immediateDecision($0) == nil ? nil : $0.result })
+        return locals.filter { !immediate.contains($0.field) }
+    }
+}
+
 extension ParserSession {
     /// Keep a step result even if the field it came from changes before its next use.
     /// The machine stores the optional as an empty or one-element sequence in its snapshot.
@@ -23,7 +48,8 @@ extension ParserSession {
             }
             return found.turn
         }
-        for local in plan.locals {
+        let locals = plan.storedLocals
+        for local in locals {
             var initial: StateExpr
             var type: CompiledValueType
             if let lower = local.start {
@@ -49,11 +75,12 @@ extension ParserSession {
             let action = try turn(index)
             recordProcessTurn(action, procedure: nil)
             let label = AlgorithmLabelModel(name: action.formalName)
-            let bindings = CheckedCall(process: process, locals: plan.locals, source: action.function)
-            let completed = try bindings.move(call.completed)
-            let other = try call.otherwise.map(bindings.move) ?? completed
-            let paths = ProcessFlow.Continuations(pending: [.goto(label)], completed: completed, onTrue: completed,
-                onFalse: other, onNil: nil)
+            let bindings = CheckedCall(process: process, locals: locals, source: action.function)
+            let decision = plan.immediateDecision(call)
+            let completed = try bindings.move(decision?.yes ?? call.completed)
+            let other = try (decision?.no ?? call.otherwise).map(bindings.move) ?? completed
+            let paths = try ProcessFlow.Continuations(pending: [.goto(label)], completed: completed, onTrue: completed,
+                onFalse: other, onNil: decision.map { try bindings.move($0.absent) })
             processContinuations[action.formalName] = paths
             let inputs = try StructModelSyntax.parameters(of: action.function)
             var scope = sourceScope
@@ -62,7 +89,7 @@ extension ParserSession {
                 scope = scope.extending(binding: input.name, to: value, shape: try sourceTypeResolver.resolve(input.type))
             }
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
-            if let field = call.result {
+            if let field = call.result, decision == nil {
                 let storage = try bindings.target(field)
                 save = { value in
                     let stored = AlgorithmStatementModel.set(target: storage, value: .tupleLiteral(value.map { [$0] } ?? []))
