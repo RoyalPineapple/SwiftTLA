@@ -91,8 +91,29 @@ struct SymbolicActionExportTests {
 
         let immutable = try Pipeline.typedIR(spec(bound: .int(2)).compile(), types: SourceTypeResolver())
         let action = try #require(immutable.behavior.actions.first)
-        #expect(try immutable.renderModule().symbolicActions == [action.id])
-        #expect(try immutable.render(validation: nil).actions.map(\.arguments) == [[.int(1)], [.int(2)]])
+        let member = try #require(immutable.binderNames[action.bindings[0].binder])
+        func input(_ bound: String) throws -> Gate.Result {
+            let result = Gate.check(source: """
+                @TLAModel struct Bounds {
+                    private(set) var value = 2
+                    private var innerBound: Int { \(bound) }
+                    private var outerBound: Int { innerBound }
+                    @Action mutating func select(@In(1...outerBound) member: Int) { value = member }
+                }
+                """, file: "Bounds.swift")
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            return result
+        }
+        let fixed = try CheckedGraphSpecification(result: input("2"), declaration: "Bounds")
+        #expect(fixed.tlaBundle.tla.contains("Next == \\E \(member) \\in 1..outerBound : select(\(member))"))
+        #expect(fixed.actions.map(\.arguments) == [[.int(1)], [.int(2)]])
+
+        // A state-dependent domain can be quantified in Next, but it cannot
+        // supply one fixed list of labels for the comparison's trace reader.
+        let changing = try input("value")
+        #expect(throws: EvidenceFormatError.invalidField(record: "member", field: "finite action domain")) {
+            try CheckedGraphSpecification(result: changing, declaration: "Bounds")
+        }
 
         let lowered = try spec(bound: .variable("value")).compile()
         do {
