@@ -75,7 +75,7 @@ package final class CheckingContextObservations: Sendable {
     }
 
     package func recordLevelRead() { state.withLock { $0.access.readsLevel = true } }
-    package func recordQueueCapacityRejection() { state.withLock { $0.queueCapacityRejections += 1 } }
+    package func recordQueueCapacityRejection(_ count: Int = 1) { state.withLock { $0.queueCapacityRejections += count } }
 
     package var observed: NativeCheckingContextAccess { state.withLock { $0.access } }
     package var queueCapacityRejections: Int { state.withLock { $0.queueCapacityRejections } }
@@ -156,6 +156,10 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
 
     @_documentation(visibility: internal)
     public func _recordQueueCapacityRejection() { observations?.recordQueueCapacityRejection() }
+
+    func _recordQueueCapacityRejections(_ count: Int) {
+        if count > 0 { observations?.recordQueueCapacityRejection(count) }
+    }
 
     private(set) var currentLevel: Int = 0
 

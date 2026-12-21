@@ -43,6 +43,8 @@ extension FairCycleSearch.Machine: TerminatingAlgorithm {}
 extension FairCycleSearch.Configuration: StepBoundedConfiguration {}
 extension InitializationCertificate.Machine: TerminatingAlgorithm {}
 extension InitializationCertificate.Configuration: StepBoundedConfiguration {}
+extension LinkedPartition.Machine: TerminatingAlgorithm {}
+extension LinkedPartition.Configuration: StepBoundedConfiguration {}
 extension PostOrderClosure.Machine: TerminatingAlgorithm {}
 extension PostOrderClosure.Configuration: StepBoundedConfiguration {}
 extension ShortestTraceSearch.Machine: TerminatingAlgorithm {}

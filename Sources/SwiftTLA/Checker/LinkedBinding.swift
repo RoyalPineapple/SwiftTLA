@@ -76,7 +76,7 @@ extension LinkedArchive.Validated {
               Set(graph.starts.map { targets[$0] }) == Set(archive.starts) else { throw LinkedPlanError.invalid }
         var order = targets
         for (index, position) in targets.enumerated() {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             var row = graph.rows[index]
             row.edges = try row.edges.map { edge in
                 guard targets.indices.contains(edge.target) else { throw LinkedPlanError.invalid }
@@ -108,11 +108,10 @@ extension LinkedArchive {
         func bind<M: SystemMemberMachine>(_ machine: M, edges: [Edge]) throws {
             var names: [FormalActionCall: M.Action] = [:]
             var refused: Set<FormalActionCall> = []
-            var work = 0
             let inputs = Set(edges.filter { $0.inside == nil }.map { $0.call.restored })
             let steps = Set(edges.compactMap(\.inside))
             try visitMember(machine, input: inputs.contains, inside: steps.contains, names: &names,
-                            work: &work, limit: rows.count, refused: &refused) { label, next in
+                            refused: &refused) { label, next in
                 let key = try children.project(next)
                 let value = try children.archiveKey(key)
                 let effects = try node.visible(label.outputs).map(Effect.init)
@@ -123,7 +122,7 @@ extension LinkedArchive {
         }
 
         for index in rows.indices {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             guard let machine = bound[index]?.base else { throw LinkedPlanError.invalid }
             let missing = rows[index].edges.filter { bound[$0.target] == nil }
             if !missing.isEmpty { try bind(machine, edges: missing) }

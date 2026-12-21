@@ -92,7 +92,7 @@ extension LinkedSearch {
             } else {
                 _ = try build(Array(nodes.indices))
             }
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             return results
         }
 
@@ -125,14 +125,16 @@ extension LinkedSearch {
                     union.route?.operations = nil
                 }
             }
-            var graph = LinkedGraph(starts: [], rows: [], complete: false)
+            // A row can discover many states before expansion of that row finishes.
+            // Recovery charges admitted keys even when no complete graph is returned.
+            var keys: [SystemMemberState] = []
             do {
-                let keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
+                let graph = try discoverMember(machine, node: union, children: children, limit: limit, keys: &keys)
                 return .complete(.init(graph: graph, keys: keys))
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                return .failed(String(describing: error), graph.rows.count)
+                return .failed(String(describing: error), keys.count)
             }
         }
 
@@ -162,8 +164,9 @@ extension LinkedGraph {
         let inputs = node.route?.operations
         func permits(_ call: FormalActionCall) -> Bool { inputs?.contains(call.name) ?? true }
         guard complete, !starts.isEmpty else { throw LinkedPlanError.incomplete }
-        let outgoing = rows.map { row in
-            row.edges.filter { edge in
+        let outgoing = try rows.map { row in
+            try LinkedPreparation.checkCancellation()
+            return row.edges.filter { edge in
                 if case .input(let call) = edge.label.move { return permits(call) }
                 return true
             }
@@ -172,6 +175,7 @@ extension LinkedGraph {
         let ids = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
         var local = LinkedGraph(starts: Set(0..<starts.count), rows: [], complete: true)
         for source in order {
+            try LinkedPreparation.checkCancellation()
             var row = rows[source]
             row.observation.refused = row.observation.refused.filter(permits)
             row.observation.failed.formIntersection(node.selection)

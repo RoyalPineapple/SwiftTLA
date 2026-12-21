@@ -42,6 +42,7 @@ struct LinkedGraph: Sendable {
             throw LinkedPlanError.incomplete
         }
         for (index, row) in rows.enumerated() {
+            try LinkedPreparation.checkCancellation()
             if observations[row.observation] == nil { observations[row.observation] = index }
             colors.append(observations[row.observation] ?? index)
             for edge in row.edges {
@@ -103,35 +104,27 @@ struct LinkedRelation: Sendable {
         for (source, original) in graph.rows.enumerated() {
             let candidate = rows[mapping[source]]
             guard original.observation == candidate.observation else { return .observation(source) }
+            if original.edges.count == 1, candidate.edges.count == 1 {
+                let edge = original.edges[0]
+                guard mapping.indices.contains(edge.target),
+                      candidate.edges[0] == LinkedGraph.Edge(label: edge.label, target: mapping[edge.target]) else {
+                    return .missing(source, edge)
+                }
+                continue
+            }
+            let candidateEdges = Set(candidate.edges)
+            var projected: Set<LinkedGraph.Edge> = []
             for edge in original.edges {
-                guard mapping.indices.contains(edge.target), candidate.edges.contains(where: {
-                    $0.label == edge.label && $0.target == mapping[edge.target]
-                }) else { return .missing(source, edge) }
+                guard mapping.indices.contains(edge.target) else { return .missing(source, edge) }
+                let projectedEdge = LinkedGraph.Edge(label: edge.label, target: mapping[edge.target])
+                guard candidateEdges.contains(projectedEdge) else { return .missing(source, edge) }
+                projected.insert(projectedEdge)
             }
             for edge in candidate.edges {
-                guard original.edges.contains(where: {
-                    $0.label == edge.label && mapping[$0.target] == edge.target
-                }) else { return .invented(source, edge) }
+                guard projected.contains(edge) else { return .invented(source, edge) }
             }
         }
         return nil
-    }
-}
-
-extension LinkedPartition {
-    /// Each reachable nonterminal state has exactly one enabled step.
-    static func run(_ configuration: Configuration) throws -> State {
-        var machine = try Machine.makeMachine(configuration: configuration)
-        var steps = 0
-        while !machine.state.done {
-            try Task.checkCancellation()
-            guard steps < configuration.stepBound else { throw LinkedPlanError.incomplete }
-            let choices = try machine.successors()
-            guard choices.count == 1 else { throw LinkedPlanError.invalid }
-            machine = choices[0].machine
-            steps += 1
-        }
-        return machine.state
     }
 }
 
