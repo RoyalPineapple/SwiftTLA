@@ -78,10 +78,15 @@ package final class LinkedCapture<Machine: StateMachine> {
         guard valid else { return }
         do {
             guard let member = machine as? any SystemMemberMachine else { throw LinkedPlanError.invalid }
-            let state = SystemMemberState(try member._systemStep().member)
+            let step = try member._systemStep()
+            let state = SystemMemberState(step.member)
             current = try admit(state)
             var observation = try node.observe(state)
+            if !step.requests.isEmpty, try node.observe(SystemMemberState(member)) != observation {
+                throw LinkedPlanError.unsupported
+            }
             let candidates = try machine.actionCandidates()
+            guard candidates.count <= 16 * limit - work else { throw LinkedPlanError.incomplete }
             let calls = try candidates.map(input)
             guard Set(calls).count == Set(candidates).count,
                   calls.allSatisfy({ names.contains($0.name) }) else { throw LinkedPlanError.invalid }
@@ -120,7 +125,7 @@ package final class LinkedCapture<Machine: StateMachine> {
     }
 
     package func publish(storage: any LinkedReductionStore) throws -> LinkedReductionSummary? {
-        guard valid, current == nil, keys.count == rows.count else { return nil }
+        guard valid, work <= 16 * limit, current == nil, keys.count == rows.count else { return nil }
         let graph = LinkedGraph(starts: Set(node.starts.compactMap { ids[$0] }), rows: keys.indices.compactMap { rows[$0] }, complete: true)
         let result = try LinkedSearch.Analysis.prepare([node], children: LinkedSearch(), limit: limit,
                                                        storage: storage, captured: .init(graph: graph, keys: keys))[0]
