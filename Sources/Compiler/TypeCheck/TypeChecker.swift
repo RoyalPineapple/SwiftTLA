@@ -378,27 +378,6 @@ package struct TypeChecker: Sendable {
             }
         }
         var initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)] = []
-        let scenarios = try inputs.semantics.behavior.validationScenarios.map { scenario in
-            var values: [BinderID: IRExpr] = [:]
-            for (binder, value) in scenario.bindings {
-                guard let type = bindings[binder],
-                      let parameter = inputs.layout.parameters.first(where: { $0.binder == binder }) else {
-                    throw CompiledValueType.unresolvedDiagnostic(.unknown, at: "validation.\(scenario.name)")
-                }
-                do {
-                    values[binder] = try checkOperand(value, expected: type)
-                } catch let diagnostic as CompilationDiagnostic {
-                    throw Self.contextualDiagnostic("validation.\(scenario.name).\(parameter.reference.name)",
-                        causedBy: diagnostic)
-                }
-            }
-            return CompiledValidationScenario(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
-                bindings: values,
-                expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
-                behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
-                fairnessProfileIndex: scenario.fairnessProfileIndex,
-                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") })
-        }
         var invariants: [CompiledStatePredicate] = []
         var reachabilityProperties: [CompiledStatePredicate] = []
         var temporalProperties: [CompiledTemporal<CompiledStateQuery>] = []
@@ -534,7 +513,6 @@ package struct TypeChecker: Sendable {
             parameterDomains: parameterDomains,
             checkingRegisterInitializations: checkingRegisterInitializations,
             namedViews: try inputs.semantics.behavior.namedViews.map { ($0.name, try checkView($0.expression, at: "views.\($0.name)")) },
-            validationScenarios: scenarios,
             initializations: initializations,
             actions: actions,
             enabledActionIndices: inputs.semantics.behavior.enabledActionIndices,

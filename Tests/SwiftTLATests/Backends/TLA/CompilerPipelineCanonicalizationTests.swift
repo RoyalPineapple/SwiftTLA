@@ -1345,7 +1345,6 @@ struct CompilerPipelineCanonicalizationTests {
         let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
             parameterDomains: source.parameterDomains,
             checkingRegisterInitializations: source.checkingRegisterInitializations,
-            validationScenarios: source.validationScenarios,
             initializations: reorderedInitials,
             actions: source.actions,
             enabledActionIndices: source.enabledActionIndices,

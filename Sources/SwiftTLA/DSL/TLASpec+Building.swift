@@ -38,17 +38,12 @@ extension TLASpec {
           bindings: a.bindings
         ))
       } else if let algorithm = comp as? Algorithm {
-        validationScenarios += algorithm.validations
         initialInvariantSelections += algorithm.initialSelections.map(\.invariant)
         sourceAlgorithms.append(algorithm)
       } else if let step = comp as? AtomicStep {
         sourceAtomicSteps.append(step)
-      } else if let action = comp as? any PublicActionDeclaration {
-        register(publicAction: action)
       } else if let view = comp as? StateView {
         stateViews.append(view)
-      } else if let scenario = comp as? ValidationDeclaration {
-        validationScenarios.append(scenario)
       } else if let profile = comp as? FairnessProfileDecl {
         fairnessProfiles.append(profile)
       } else if let i = comp as? InvDecl {

@@ -6,13 +6,6 @@ package struct CompiledBehavior: Sendable {
     package let parameterDomains: [BinderID: IRExpr]
     package let checkingRegisterInitializations: [CheckingRegisterID: IRExpr]
     package var namedViews: [(name: String, expression: IRExpr)] = []
-    package var validationViews: [(index: Int, expression: IRExpr)] {
-        let inline = validationScenarios.enumerated().compactMap { index, scenario in
-            scenario.view.map { (index, $0) }
-        }
-        return inline + namedViews.enumerated().map { (validationScenarios.count + $0.offset, $0.element.expression) }
-    }
-    package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
     package private(set) var actions: CompiledActionCatalog
     /// Indices into actions, with ENABLED dependencies before their users.
@@ -65,17 +58,6 @@ package struct CompiledBehavior: Sendable {
             let value = try expression(view.expression, root, .view)
             return (view.name, value)
         }
-        let scenarios = try mode.map(validationScenarios) { scenario in
-            let scope = IRStructuralScope(.scenario(scenario.name))
-            let bindings = try mode.mapValues(scenario.bindings) { try expression($0, scope, .value) }
-            let view = try scenario.view.map { try expression($0, scope, .view) }
-            return mode.assemble(scenario) {
-                .init(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
-                    bindings: bindings, expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
-                    behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
-                    fairnessProfileIndex: scenario.fairnessProfileIndex, view: view)
-            }
-        }
         let initializations = try mode.map(initializations) { entry in
             let initialization = try entry.initialization.map { try expression($0, root, .initializer) }
             return (variable: entry.variable, initialization: initialization)
@@ -125,7 +107,7 @@ package struct CompiledBehavior: Sendable {
         return mode.assemble(self) {
             .init(checkDeadlock: checkDeadlock, parameterDomains: parameterDomains,
                 checkingRegisterInitializations: registerInitializations, namedViews: views,
-                validationScenarios: scenarios, initializations: initializations, actions: actions,
+                initializations: initializations, actions: actions,
                 enabledActionIndices: enabledActionIndices, enabledActionDependencies: enabledActionDependencies,
                 invariants: invariants, reachabilityProperties: reachability, temporalProperties: temporals,
                 fairness: fairness, fairnessProfiles: profiles, constraints: constraints,
@@ -140,20 +122,6 @@ package struct CompiledFairnessProfile: Sendable {
     package let operatorName: String
     package let excludedActions: Set<ActionID>
     package let fairness: [CompiledFairnessCondition]
-}
-
-package struct CompiledValidationScenario: Sendable {
-    package let publicActionNames: [String]
-    package let name: String
-    package let displayLabel: String?
-    package let bindings: [BinderID: IRExpr]
-    package let expectations: [PropertyID: ValidationExpectation]
-    package let deadlockExpectation: ValidationExpectation?
-    package let behavior: ModelBehavior
-    package let checkingMode: ValidationCheckingMode
-    package let symmetry: SymmetrySet?
-    package let fairnessProfileIndex: Int?
-    package let view: IRExpr?
 }
 
 extension CompiledFairnessCondition {

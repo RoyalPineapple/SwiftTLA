@@ -55,34 +55,6 @@ struct CanonicalSpecificationEncoder {
             let views = spec.stateViews.map { node("view", [$0.name, canonicalExpression($0.expression)]) }
             list("views", views) { $0 }
         }
-        if !spec.validationScenarios.isEmpty {
-            let properties = layout.properties
-            let scenarios = spec.validationScenarios.map { scenario in
-                node("scenario", [scenario.name,
-                    canonicalList(scenario.bindings.map { node("binding", [$0.parameter.name, canonicalExpression($0.value)]) }),
-                    canonicalList(scenario.expectations.map { expectation in
-                        let property = properties.first { $0.reference == expectation.property }
-                        return node("expect", [canonicalOptional(property.map { String($0.id.ordinal) }), expectation.expected.rawValue])
-                    }),
-                    canonicalList(scenario.deadlockExpectations.map(\.rawValue)),
-                    canonicalList(scenario.propertySelections.map { selected in
-                        canonicalList(selected.map { reference in
-                            canonicalOptional(properties.first { $0.reference == reference }.map { String($0.id.ordinal) })
-                        })
-                    }),
-                    canonicalList(scenario.deadlockSelections.map { String($0) }),
-                    canonicalList(scenario.behaviorSelections.map(\.rawValue)),
-                    canonicalList(scenario.fairnessProfileSelections.map { reference in
-                        String(spec.fairnessProfiles.firstIndex(where: { $0.reference == reference }) ?? -1)
-                    }),
-                    canonicalList(scenario.checkingModeSelections.map(\.rawValue)),
-                    canonicalList(scenario.symmetrySelections.map { reference in
-                        String(spec.symmetrySets.firstIndex(where: { $0.reference == reference }) ?? -1)
-                    }),
-                    canonicalList(scenario.viewSelections.map(canonicalExpression))])
-            }
-            list("validation", scenarios) { $0 }
-        }
         if !spec.fairnessProfiles.isEmpty {
             let profiles = spec.fairnessProfiles.map { profile in
                 node("fairnessProfile", [profile.name,

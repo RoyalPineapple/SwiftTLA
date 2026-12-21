@@ -1,30 +1,11 @@
-import Foundation
-
-package struct SymmetryReference: Hashable, Sendable {
-  private let identity = UUID()
-}
-
 package enum SymmetryDomain: Hashable, Sendable {
   case finite(Set<TLAValue>)
   case parameter(ParameterReference)
   case independentParameters(ParameterReference, ParameterReference)
-
-  package func renderedPermutations(parameterNames: [ParameterReference: String]) -> String? {
-    switch self {
-    case .finite(let values):
-      return "Permutations({\(values.sorted().map(\.description).joined(separator: ", "))})"
-    case .parameter(let reference):
-      return parameterNames[reference].map { "Permutations(\($0))" }
-    case .independentParameters(let first, let second):
-      guard let a = parameterNames[first], let b = parameterNames[second] else { return nil }
-      return "Permutations(\(a)) \\union Permutations(\(b))"
-    }
-  }
 }
 
 package struct SymmetrySetDecl: SpecComponent, Sendable {
   package let variableName: String
-  package let reference: SymmetryReference
   package let domain: SymmetryDomain
   package let sourceIssue: SourceModelIssue?
 
@@ -34,13 +15,12 @@ package struct SymmetrySetDecl: SpecComponent, Sendable {
 
   package init(_ variableName: String, domain: SymmetryDomain, sourceIssue: SourceModelIssue? = nil) {
     self.variableName = variableName
-    reference = .init()
     self.domain = domain
     self.sourceIssue = sourceIssue
   }
 
   package func resolved() -> SymmetrySet {
-    return SymmetrySet(variableName: variableName, domain: domain, reference: reference, sourceIssue: sourceIssue)
+    SymmetrySet(variableName: variableName, domain: domain, sourceIssue: sourceIssue)
   }
 }
 

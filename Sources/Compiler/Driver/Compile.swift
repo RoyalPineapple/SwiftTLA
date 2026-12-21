@@ -126,7 +126,7 @@ extension TLASpec {
             unavailable.formUnion(compiled.metadata.symmetrySets.map { "Symm\($0.variableName)" })
             unavailable.formUnion(compiled.semantics.formalModuleReplacements.map(\.definitionName))
             unavailable.formUnion(compiled.semantics.behavior.fairnessProfiles.map(\.operatorName))
-            for view in compiled.semantics.behavior.validationViews { unavailable.insert("__SwiftTLAView\(view.index)") }
+            for index in compiled.semantics.behavior.namedViews.indices { unavailable.insert("__SwiftTLAView\(index)") }
         }
         var instanceReservations = unavailable.union(tlaPredefinedIdentifierNames)
             .union(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
@@ -297,7 +297,7 @@ extension TLASpec {
         if hasAlgorithm { operatorReservations.insert("Terminating") }
         if !semantics.behavior.constraints.isEmpty { operatorReservations.insert("StateConstraint") }
         if !semantics.behavior.actionConstraints.isEmpty { operatorReservations.insert("ActionConstraint") }
-        for view in semantics.behavior.validationViews { operatorReservations.insert("__SwiftTLAView\(view.index)") }
+        for index in semantics.behavior.namedViews.indices { operatorReservations.insert("__SwiftTLAView\(index)") }
         operatorReservations.formUnion(knownModelValues)
         // A requested parameter name owns the TLA symbol. The model value keeps
         // its name in data and gets a separate declaration for use in expressions.
@@ -315,7 +315,7 @@ extension TLASpec {
             .union(symmetrySets.map { "Symm\($0.variableName)" })
             .union(incomingModuleParameters.map(\.operatorName))
             .union(semantics.behavior.fairnessProfiles.map(\.operatorName))
-        for view in semantics.behavior.validationViews { occupied.insert("__SwiftTLAView\(view.index)") }
+        for index in semantics.behavior.namedViews.indices { occupied.insert("__SwiftTLAView\(index)") }
         if !semantics.behavior.constraints.isEmpty { occupied.insert("StateConstraint") }
         if !semantics.behavior.actionConstraints.isEmpty { occupied.insert("ActionConstraint") }
         var propertyReservations = occupied

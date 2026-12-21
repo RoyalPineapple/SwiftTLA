@@ -32,7 +32,6 @@ extension CompiledDeclarations {
         case .program: "program"
         case .action(let id): "actions.\(behavior.actions[id.ordinal].declaration.name).body"
         case .property(let id): "properties[\(id.ordinal)]"
-        case .scenario(let name): "validation.\(name)"
         case .refinement(let name): "refinements.\(name)"
         case .function(let id): "function[\(id.ordinal)]"
         }

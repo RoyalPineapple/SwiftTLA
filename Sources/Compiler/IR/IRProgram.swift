@@ -153,7 +153,6 @@ package struct IRProgram: Sendable {
     package var binderNames: [BinderID: String] { storage.binderNames }
     package var functions: [ResolvedFunction] { storage.functions }
 
-    package var symmetryNames: [String] { moduleMetadata.symmetrySets.map(\.variableName) }
     package var moduleName: String { moduleMetadata.name }
     package func canProject(source: CompiledValueType, to target: CompiledValueType) -> Bool {
         resolvedProjection(source: source, to: target) != .rejected

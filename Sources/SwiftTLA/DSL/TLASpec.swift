@@ -313,9 +313,7 @@ public struct TLASpec: Sendable {
   package var constants: [ConstantDecl]
   package var parameters: [ModelParameterDeclaration] = []
   package var checkingRegisters: [CheckingRegisterDeclaration] = []
-  package var publicActionDeclarations: [(reference: PropertyReference, declaration: any PublicActionDeclaration)] = []
   package var stateViews: [StateView] = []
-  package var validationScenarios: [ValidationDeclaration] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
   package var formalParameters: [FormalModuleParameter]
@@ -674,9 +672,7 @@ package enum SpecBuilder {
   package static func buildExpression(_ expr: InvDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: some PublicActionDeclaration & SpecComponent) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FairnessDecl) -> [SpecComponent] { [expr] }
@@ -898,19 +894,15 @@ package func StrongFairness(_ step: AtomicStep, on projection: some TypedExpress
 package struct SymmetrySet: Hashable, Sendable, CustomStringConvertible {
   package let variableName: String
   package let domain: SymmetryDomain
-  package let reference: SymmetryReference?
   package let sourceIssue: SourceModelIssue?
   package init(variableName: String, values: Set<TLAValue>) {
     self.variableName = variableName
     domain = .finite(values)
-    reference = nil
     sourceIssue = nil
   }
-  package init(variableName: String, domain: SymmetryDomain, reference: SymmetryReference,
-    sourceIssue: SourceModelIssue? = nil) {
+  package init(variableName: String, domain: SymmetryDomain, sourceIssue: SourceModelIssue? = nil) {
     self.variableName = variableName
     self.domain = domain
-    self.reference = reference
     self.sourceIssue = sourceIssue
   }
   package static func == (lhs: Self, rhs: Self) -> Bool {

@@ -66,7 +66,7 @@ package struct DeclarationLocations: Sendable {
         var key = String(path[..<end])
         guard key.hasPrefix("invariants.") || key.hasPrefix("reachabilityProperties.")
             || key.hasPrefix("temporalProperties.") || key.hasPrefix("generatedRefinements.")
-            || key.hasPrefix("validation.") || key.hasPrefix("fairnessProfiles.") else { return nil }
+            || key.hasPrefix("fairnessProfiles.") else { return nil }
         while true {
             if let offsets = properties[key] {
                 return offsets.count == 1 ? offsets[0] : nil

@@ -6,7 +6,6 @@ struct IRStructuralScope {
         case program
         case action(ActionID)
         case property(PropertyID)
-        case scenario(String)
         case refinement(String)
         case function(ResolvedFunctionID)
     }

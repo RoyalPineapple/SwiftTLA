@@ -48,9 +48,6 @@ extension SwiftEmitter {
                 prints: _evaluatedValues)
         }
         """)
-        guard program.behavior.validationScenarios.isEmpty else {
-            throw unsupported("an inline validation scenario of an assumption-only module")
-        }
         declarations += try fragments.declarations("""
         public static var _modelDeclarationName: String { \(String(reflecting: model.typeName)) }
         public static var _compilationIdentity: String { \(String(reflecting: program.identity.value)) }

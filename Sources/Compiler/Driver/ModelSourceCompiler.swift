@@ -193,7 +193,7 @@ package enum ModelSourceCompiler {
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>,
         locate: ((Syntax, Syntax) -> String?)?
     ) -> GeneratedSurface {
-        let facts = read.parsed, metadata = read.sourceMetadata, parsed = read.specification
+        let facts = read.parsed, metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
         surface.implementationDependencies = facts.reachedLibrarySources
         // The resolver already followed these type references transitively.
@@ -205,7 +205,6 @@ package enum ModelSourceCompiler {
             }
         }
         surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
-        surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
             declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
@@ -246,9 +245,6 @@ package enum ModelSourceCompiler {
         surface.invariantLocations = facts.invariantLocations
         surface.effectsType = read.effects
         surface.authoredHeader = read.header
-        surface.publicActionArguments = Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
-            (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
-        }, uniquingKeysWith: { first, _ in first })
         return surface
     }
 }
