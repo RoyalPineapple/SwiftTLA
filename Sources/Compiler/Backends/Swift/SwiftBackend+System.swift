@@ -270,12 +270,12 @@ extension SwiftBackend {
             let copy = copies.contains(box.handle) ? "_, " : ""
             return "if case .\(inside)(\(copy)let value) = action { return (\(position), value) }"
         }
-        let claims = system.claims.map { claim in
+        let claims = system.claims.enumerated().map { index, claim in
             let kind: String
             switch claim.kind {
             case .invariant:
                 return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
-                    + "swiftName: \(String(reflecting: claim.name))) { $0.\(name(claim.name)) }"
+                    + "swiftName: \(String(reflecting: claim.name))) { Self._readInvariant\(index)($0) }"
             case .reachable: kind = "reachable"
             case .temporal: kind = "temporal"
             case .refinement(let target, let behavior, let roles, let formalName):

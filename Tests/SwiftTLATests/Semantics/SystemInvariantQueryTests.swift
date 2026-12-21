@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SwiftTLA
 
@@ -31,7 +32,9 @@ struct SystemInvariantQueryTests {
         try machine.step(.begin)
         let state = try machine.ownedState
         #expect(state.resolution.pending && state.inspection.phase == .reachability)
-        #expect(try machine.satisfies(.exactlyOneReview))
+        let ownerSelector: ReviewOwner.Invariant = .exactlyOneReview
+        #expect(try machine.satisfies(ownerSelector))
+        #expect(state.satisfies(ownerSelector))
         #expect(try machine.satisfiesAll)
         #expect(Machine.formalPropertyNames[.exactlyOneReview] == "ConsistentReview")
         #expect(Machine.claimSwiftNames[.exactlyOneReview] == "exactlyOneReview")
@@ -63,6 +66,33 @@ struct SystemInvariantQueryTests {
         #expect(try machine.ownedState.own.confirmed)
         #expect(try !machine.satisfies(.awaitingReply))
         #expect(try machine.satisfies(.replyRequiresSend))
+    }
+
+    @Test("Linked storage, private verdicts, goals, aliases and foreign tokens stay out of public queries")
+    func hiddenSelectors() throws {
+        let models = try String(contentsOf: testSourceFile("SystemInvariantQueryFixtures.swift"), encoding: .utf8)
+        let client = """
+            import SwiftTLA
+
+            @main struct Client {
+                static func main() throws {
+                    let owner = try ReviewOwner.Machine.makeMachine()
+                    let linked = try ReplyOwner.Machine.makeMachine()
+                    let state = try linked.ownedState
+                    _ = state.device.received
+                    _ = try linked.satisfies(.recordedSend)
+                    _ = try linked.satisfiesAll
+                    _ = try owner.satisfies(.reviewing)
+                    _ = try owner.satisfies(.ConsistentReview)
+                    _ = try owner.satisfies(ReviewOwner.Inspection.Invariant.probeWasRequested)
+                }
+            }
+            """
+        let build = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("InvalidOwners.swift", client)], run: false)
+        try #require(build.status != 0)
+        for (index, line) in client.components(separatedBy: "\n").enumerated() where line.contains("_ = ") {
+            #expect(build.output.contains("InvalidOwners.swift:\(index + 1):"), "\(line)\n\(build.output)")
+        }
     }
 
     @Test("A dictionary of owned processes preserves its actual IDs")

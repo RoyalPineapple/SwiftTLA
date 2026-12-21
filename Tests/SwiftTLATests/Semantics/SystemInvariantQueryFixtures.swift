@@ -77,6 +77,7 @@ struct ReplyOwner {
         }
     }
 
+    @Invariant private var recordedSend: Bool { sent || !confirmed }
     @Invariant var awaitingReply: Bool { sent && !confirmed }
     @Invariant var replyRequiresSend: Bool { !confirmed || sent }
 }

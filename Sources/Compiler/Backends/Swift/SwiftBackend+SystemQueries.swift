@@ -11,49 +11,53 @@ extension SwiftBackend {
 
         init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?) {
             let ownerName = host.name.text
-            let invariants = system.claims.compactMap { claim -> String? in
-                guard case .invariant = claim.kind else { return nil }
-                return claim.name
+            var readers: [String] = []
+            var invariants: [InvariantQueries.Selection] = []
+            for (index, claim) in system.claims.enumerated() {
+                guard case .invariant = claim.kind else { continue }
+                readers.append("""
+                    fileprivate static func _readInvariant\(index)(_ model: Model) -> \(nativeBoolType) {
+                        model.`\(claim.name)`
+                    }
+                    """)
+                guard let access = InvariantQueries.access(claim.declaration.modifiers) else { continue }
+                invariants.append(.init(getter: claim.name, property: "`\(claim.name)`", access: access,
+                    read: "\(systemSpecificationName)._readInvariant\(index)"))
             }
             let facts = model?.claimDependencies.filter { $0.role == .invariant } ?? []
             let ordinary = Set(facts.compactMap { fact -> String? in
                 guard fact.isAuthored, !fact.requirements.needsMachine, !fact.requirements.needsSnapshot else { return nil }
                 return fact.name.swift
             })
-            let accessible = invariants.filter(ordinary.contains)
+            let accessible = invariants.filter { ordinary.contains($0.getter) }
             let complete = model.map { model in
-                model.settings.isEmpty && model.fields.allSatisfy { Self.owned($0.storage) }
+                model.settings.isEmpty && system.members.allSatisfy { $0.configuration == nil }
+                    && model.fields.allSatisfy { Self.owned($0.storage) }
             } ?? false
             let projection = Self.projection(system, owner: ownerName, own: own, complete: complete, queries: !accessible.isEmpty)
             var ownerParts = [projection.owner]
-            var specParts = [projection.specification]
+            var specParts = readers + [projection.specification]
             var protocols = [complete ? "SwiftTLA._OwnedSystemLoading" : "SwiftTLA._OwnedSystemProjection"]
-            if complete && !facts.isEmpty { protocols.append("SwiftTLA._SystemInvariantAggregate") }
+            if complete && !facts.isEmpty && Self.visibleClaims(host, to: InvariantQueries.access(host.modifiers) ?? "") {
+                protocols.append("SwiftTLA._SystemInvariantAggregate")
+            }
             if !accessible.isEmpty {
-                ownerParts.append(Self.selector("Invariant", accessible))
-                let cases = accessible.map { "case .`\($0)`: return self.`\($0)`" }.joined(separator: "\n")
+                ownerParts.append(InvariantQueries.selector("Invariant", for: accessible, owner: ownerName, readable: true))
                 ownerParts.append("""
-                    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        switch invariant {
-                        \(cases)
-                        }
+                    public func satisfies(_ invariant: Invariant) -> \(nativeBoolType) {
+                        invariant._read(self)
                     }
                     """)
             }
             if !invariants.isEmpty {
-                let selector = accessible == invariants ? "Invariant" : "MachineInvariant"
+                let selector = accessible.count == invariants.count ? "Invariant" : "MachineInvariant"
                 if selector != "Invariant" {
-                    ownerParts.append(Self.selector(selector, invariants))
+                    ownerParts.append(InvariantQueries.selector(selector, for: invariants, owner: ownerName, readable: false))
                 }
                 protocols.append("SwiftTLA._SystemInvariantQueries")
-                let cases = invariants.map { "case .`\($0)`: return .`\($0)`" }.joined(separator: "\n")
                 specParts.append("""
                     public typealias _Invariant = \(ownerName).\(selector)
-                    public static func _property(_ invariant: _Invariant) -> Property {
-                        switch invariant {
-                        \(cases)
-                        }
-                    }
+                    public static func _property(_ invariant: _Invariant) -> Property { invariant._property }
                     """)
             }
             owner = ownerParts.joined(separator: "\n")
@@ -61,8 +65,19 @@ extension SwiftBackend {
             conformances = protocols.joined(separator: ", ")
         }
 
-        private static func selector(_ name: String, _ cases: [String]) -> String {
-            "public enum \(name): Swift.Sendable {\n" + cases.map { "case `\($0)`" }.joined(separator: "\n") + "\n}"
+        /// The aggregate is a public method on the machine. Keep it only
+        /// when no carried or authored private verdict could become visible.
+        private static func visibleClaims(_ owner: StructDeclSyntax, to access: String) -> Bool {
+            for member in owner.memberBlock.members {
+                if let child = member.decl.as(StructDeclSyntax.self),
+                   StructModelSyntax.attribute(named: "TLAModel", in: child.attributes) != nil,
+                   !visibleClaims(child, to: access) { return false }
+                guard let variable = member.decl.as(VariableDeclSyntax.self),
+                      StructModelSyntax.attribute(named: "Invariant", in: variable.attributes) != nil else { continue }
+                guard let visibility = InvariantQueries.access(variable.modifiers),
+                      access.isEmpty || visibility == "public " || visibility == access else { return false }
+            }
+            return true
         }
 
         /// A nested link stays private even under another owned role.
