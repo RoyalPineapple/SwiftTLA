@@ -6,22 +6,11 @@ The SwiftTLA product owns the DSL, compiler, generated Swift machine, TLA+ expor
 and native checker. An application can generate and check a machine without TLC,
 the upstream examples, this pipeline, or GitHub Actions.
 
-The authored ports live in the `Ports` Swift package. The `tlc-validate` checker
-uses their registered scenarios for native and TLC comparisons. Validation infrastructure owns the TLC bridge, evidence caches, and hosted comparison.
-It consumes generated machines, rendered TLA+ bundles, and native check events.
-It does not define transitions, property predicates, or native check results.
-SwiftTLA does not depend on these targets.
+The authored ports live in `Examples/Sources/UpstreamPorts`. The `tlc-validate` tool uses registered scenarios to compare native execution with TLC.
 
-SwiftTLA exports the resolved check kinds and formal names as a
-`RenderedCheckSelection`. The parity target alone combines those selections
-with upstream reference declarations; no upstream reference bundle is
-constructed by the product. The module bundle's public configuration-copy
-operation preserves the original source, imports, and provenance.
+Before rendering, the tool checks the registered machine identity and the SHA-256 digests of the Swift sources recorded by the build plugin. Changing a refinement target or a linked library also requires a rebuild. A matching digest establishes which source was compiled. The graph comparison checks its behavior.
 
-Parity adapters read SwiftTLA's public rendered actions, check metadata, and
-selected TLA+ bundles. The private configuration and compiler representation
-remain inside SwiftTLA. The adapter may select and compare checks, but it may
-not supply their model semantics.
+`CorpusRenderBatch` passes the verified files to the gate. `CheckedGraphSpecification` applies the scenario settings and asks Export for a comparison bundle. Export supplies the formal identifiers and the operators for claims, assertions and failures. The tool uses these names to select checks and relate counterexamples to native events. It reads each upstream reference configuration separately.
 
 The native checker and TLC use separate transition and property logic. Their
 output adapters write the same evidence format for comparison. If the parity

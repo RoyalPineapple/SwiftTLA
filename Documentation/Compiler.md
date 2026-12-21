@@ -1,15 +1,26 @@
 # The compiler
 
-SwiftTLA's compiler reads a `@TLAModel` struct and produces two outputs from one typed IR:
+An app and `#check` run the same generated Swift machine. Its steps call the methods on the author's `@TLAModel` struct. A separate tool can compare that machine with the TLA+ module written by Export.
 
-- **Swift**: the generated machine that apps run and `#check` explores. Its steps call the author's own methods.
-- **TLA+**: a module and its configuration, for a separate comparison tool.
+## Reading a model
 
-This page is the map. It names each phase, its input and output types and the folder that holds it.
+| Entry point | What it sees | What it produces |
+|---|---|---|
+| The attached macro | One Swift declaration | Swift types, initializers and a machine |
+| The `SwiftTLAGate` build plugin | The model target, including sibling files and linked libraries | Checked models, TLA+ files and a Swift record of the inputs |
+| The comparison tool | Registered sources and the selected scenario | A configured module bundle and the mapping between Swift and formal names |
+
+The macro and the plugin both call `Gate` in `Sources/GateCore`. The macro can diagnose a misplaced step immediately. A reference to a sibling type may need the whole target. Put the plugin on the target that declares the model so those references can be resolved. See [setting up the plugin](GettingStarted.md#try-it-in-swift).
+
+`Sources/CheckedModel` holds the resolved declarations. A process plan records each awaited step, the arguments it receives and where execution resumes. The macro uses that plan when it generates a machine. Export uses the checked actions, including their guards and position changes, to write TLA+.
+
+## Native generation and compiler tests
+
+The migration is in progress. Native generation still uses the compiler passes below to resolve types, choose storage and emit Swift. Tests that construct or mutate compiler IR also exercise the original TLA+ backend. The plugin and the registered comparison tool use `Sources/Export` for their TLA+.
 
 See [Compiler invariants](../Sources/Compiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
 
-## Pipeline
+### Compiler passes
 
 ```mermaid
 flowchart TD
@@ -43,19 +54,15 @@ flowchart TD
 
 `Driver/Pipeline.swift` runs these steps in this order. Start reading there.
 
-There is one IR. `IRExpr` is the expression form from lowering through type checking to every backend; checking fills in the types in place. The Swift backend adds one lower level of its own, `SwiftLowering`, which fixes evaluation order before `SwiftEmitter` writes text.
+Within these passes, `IRExpr` carries expressions from lowering through type checking to emission. Checking fills in the types in place. The Swift backend adds one lower level of its own, `SwiftLowering`, which fixes evaluation order before `SwiftEmitter` writes text.
 
 `IREvaluator` interprets IR expressions. Lowering and the TLA+ backend call it to evaluate closed expressions such as configuration values. It is not a checker: the generated Swift is the only thing that explores states.
 
 ## How a process is written to TLA+
 
-The process function is ordinary Swift control flow between awaited steps. The
-desugaring pass reads it once and turns each step into one TLA+ action. A
-hidden control location records where the process stands: each action is
-enabled at its own location and moves the process to the next one. A process
-family gets one location for each member. `SourceTypeResolver` supplies the
-Swift types the author declared to the IR type checker, and `GeneratedSurface`
-carries Swift names, payload labels and source locations.
+The gate turns each awaited step into an action. A position field records which step can run next. Each member of a process family has its own position. The process also keeps values it needs after an `await`.
+
+Export walks a step in execution order. If a method assigns `x += 1` and then `y = x`, both new fields receive the previous value of `x` plus one. Before an operation that can trap, Export records the condition under which it is safe. A guard also determines whether the method reaches that operation.
 
 ## Modules
 
@@ -64,7 +71,10 @@ carries Swift names, payload labels and source locations.
 | `SwiftTLA` | The compiler's input AST (`DSL/`), runtime values (`Values/`), generated-machine support (`Runtime/`), the checker (`Checker/`), the TLA+ spelling shared by values and the compiler (`Formal/`), standard libraries (`StdLib/`) and the engine machines (`Engine/`) | Apps |
 | `SwiftTLAMacros` | Model and authoring attributes, including `@TLAModel`, `@Action`, `@Process`, `@Step`, `@Owned`, `@Linked`, `@Outputs`, and the model words `#when`, `#oneOf`, `#anyOf` and `#choose` | Apps |
 | `SwiftTLATesting` | `#check` and its report | Test targets |
-| `SwiftTLACompiler` | Every phase above | Macro plugins, `swifttla-generate`, tests |
+| `SwiftTLAGateCore` | Source reading, checks and process plans | Model expansion, the export tool and comparison |
+| `SwiftTLACheckedModel` | Typed declarations, expressions and statements | The gate, native generation and Export |
+| `SwiftTLAExport` | TLA+ declarations, configuration and comparison metadata | The export tool and comparison |
+| `SwiftTLACompiler` | The compiler passes listed above | Macro plugins, `swifttla-generate`, tests |
 | `SwiftTLACompilerSupport` | The few Swift syntax readers that the declaration macros share with the compiler. It stays separate because the compiler depends on the standard libraries, which the declaration macros build | The compiler and the declaration macros |
 
 The source parser constructs `TLASpec`, the compiler's input AST defined
@@ -74,9 +84,11 @@ The compiler also runs some engine machines (dependency order, strongly connecte
 
 ## Diagnostics
 
-`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Expressions do not carry source locations yet; locations exist for declarations.
+`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing plugin record appears in `report.gateNotice` and lets the test continue.
 
 ## Entry points
 
 - `@TLAModel` and plugins declared with `@TLAModelPlugin` run the pipeline at build time through `SwiftTLAModelExpansion`.
 - `swifttla-generate` runs it outside the compiler to generate the engine machines.
+- `swifttla-export` reads a whole target and writes the module, configuration and formal names for each checked model.
+- `tlc-validate` checks the registered input files and applies the scenario settings before calling Export. See [independent validation](FiniteGraphComparison.md).
