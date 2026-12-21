@@ -2,6 +2,7 @@ import SwiftOperators
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 import SwiftTLAOutputGraph
 
 /// One `@TLAModel` struct to a checked model. A member that is refused is reported and left out;
@@ -788,7 +789,9 @@ struct ModelReader {
                 defer { scope.library = nil }
                 var reader = expressions
                 if scope.library == nil { reader.selectedActions = steps }
-                let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
+                let qualified = scope.library.map { _ in
+                    DeclarationNames.tlaDeclarationStem(declared.name.split(separator: ".").joined(separator: "_"))
+                }
                 let name = Name(declared.name, tla: tla ?? qualified)
                 let read = try LocalFunctions.value(of: body, at: node, name: name, result: declared.result, reader: reader, scope: &scope)
                 let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }

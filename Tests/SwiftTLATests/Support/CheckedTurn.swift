@@ -9,11 +9,17 @@ import TLAPlusSyntax
 import UpstreamParity
 
 func checkedModel(source: String, declaration: String, file: String = "Model.swift", values: [String: String] = [:]) throws -> Model {
+    try checkedDeclaration(source: source, declaration: declaration, file: file, values: values).model
+}
+
+private func checkedDeclaration(
+    source: String, declaration: String, file: String, values: [String: String]
+) throws -> (model: Model, record: Gate.Record) {
     let result = Gate.check(source: source, file: file, values: values)
     try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
     let matches = result.declarations.filter { $0.record.name == declaration }
     try #require(matches.count == 1)
-    return try #require(matches.first).model
+    return try #require(matches.first)
 }
 
 /// Formal turn controls use the same checked file as the native model.
@@ -30,9 +36,13 @@ struct CheckedTurn {
 
     init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil,
          values: [String: String] = [:]) throws {
-        checked = try checkedModel(source: source, declaration: declaration, file: file, values: values)
+        let match = try checkedDeclaration(source: source, declaration: declaration, file: file, values: values)
+        checked = match.model
         exported = try checked.exportedForComparison()
-        bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: identity)
+        // Inline fixtures have no native machine. Their checked declaration owns the
+        // generated module, including its integer encoding and probe dependencies.
+        let owner = identity ?? CompilationIdentity(value: match.record.digest)
+        bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: owner)
     }
 
     private func identifier(_ name: String) throws -> TLAName {
