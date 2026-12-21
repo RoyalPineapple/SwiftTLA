@@ -240,8 +240,10 @@ struct StmtReader {
     private func choice(
         _ value: ExprSyntax, as name: String, expecting type: ModelType?, _ scope: inout Scope
     ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
-        guard let attempt = value.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil,
-            let choice = attempt.expression.as(MacroExpansionExprSyntax.self), choice.macroName.text == Vocabulary.oneOf else { return nil }
+        let attempt = value.as(TryExprSyntax.self)
+        guard attempt?.questionOrExclamationMark == nil,
+              let choice = (attempt?.expression ?? value).as(MacroExpansionExprSyntax.self),
+              choice.macroName.text == Vocabulary.oneOf else { return nil }
         guard choice.arguments.count == 1, let only = choice.arguments.first, only.label == nil, choice.trailingClosure == nil else {
             throw expressions.refuse(choice, "Write `let name = try #oneOf(values)`.")
         }
