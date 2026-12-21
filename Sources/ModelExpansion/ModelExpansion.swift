@@ -103,10 +103,11 @@ extension ModelExpansion {
     /// Initializers and the methods that read each `@In` domain belong to the author's struct so
     /// `Self` and the names of stored properties resolve as they do where the author wrote them.
     private static func authoringMembers(
-        of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, compiled: MacroCompilation, ownPart: Bool
+        of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, compiled: MacroCompilation, ownPart: Bool,
+        system: WiredSystemSyntax.System?
     ) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let initializers = try modelInitializers(model, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
+        let initializers = try modelInitializers(model, system: system, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
             positionType: !ownPart && compiled.carriesStorage ? syntax.refinementPositionType : nil,
             carriesStorage: compiled.carriesStorage)
         return initializers + operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
@@ -238,12 +239,12 @@ extension ModelExpansion {
                 })
                 guard let own = system.own else {
                     return try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
-                        own: nil, sites: sites) + modelInitializers(host)
+                        own: nil, sites: sites) + modelInitializers(host, system: system)
                 }
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
+                    includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
                     try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
@@ -276,7 +277,8 @@ extension ModelExpansion {
     /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
     private static func compiledMembers(
         model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, includeSurface: Bool,
-        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil, in context: any MacroExpansionContext,
+        ownPart: Bool = false, system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
+        in context: any MacroExpansionContext,
         emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
@@ -284,7 +286,7 @@ extension ModelExpansion {
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart) : []
-            let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart)
+            let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
             return try surface + emit(compiled) + authoring
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
