@@ -11,7 +11,11 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
     public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
-        try initialMachines(configuration: configuration, copies: [:])
+        if let parent = SystemLinkReference.enclosing {
+            try refuseOwnedOutputLoops()
+            return try starts(configuration: configuration, pools: parent.pools)
+        }
+        return try initialMachines(configuration: configuration, copies: [:])
     }
 
     /// The check's bound on each of the model's dictionary members, by name.
@@ -51,7 +55,8 @@ extension SystemMachine {
             guard bindings.count == names.count, bindings.allSatisfy({ targets.contains($0.target) }) else {
                 throw SystemMachineError.unresolvedLink(member.role)
             }
-            return try SystemLinkReference.$supplied.withValue(names) { try member.initial(configuration) }
+            let start = SystemLinkReference.Start(supplied: names, pools: pools)
+            return try SystemLinkReference.$enclosing.withValue(start) { try member.initial(configuration) }
         }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.filter { $0.bind == nil }.count)
