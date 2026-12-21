@@ -35,7 +35,9 @@ struct BakeryPopulationBoundaryTests {
         let edges = try #require(graph.transitions[before])
         #expect(edges.map(\.action) == [.Terminating])
         #expect(edges.map(\.target) == [before])
-        try machine.send(.Terminating)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.Terminating) }
+        #expect(machine.snapshot == before)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == before)
 
         let absentMember = BakeryModel.Action.outside(process: 1)
