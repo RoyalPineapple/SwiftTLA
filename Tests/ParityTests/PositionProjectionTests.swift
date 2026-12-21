@@ -62,6 +62,29 @@ struct PositionProjectionTests {
         }
     }
 
+    @Test(arguments: [
+        ("try await stay()", ""),
+        ("while true { try await stay() }", "@Invariant var waiting: Bool { position != .finished }")
+    ])
+    func aRequiredCounterCannotDisappearFromTheNativeStart(_ body: String, _ claim: String) throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Counter {
+                private(set) var value = 0
+                @Process private static func run() async throws { \(body) }
+                @Step private func stay() {}
+                \(claim)
+            }
+            """, file: "Counter.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let plan = try #require(result.models.first?.processes.first?.plan)
+        #expect(!plan.canOmitPosition)
+        #expect(throws: EvidenceFormatError.invalidField(record: "Counter", field: "ambiguous process position")) {
+            _ = try CheckedGraphSpecification(result: result, declaration: "Counter", nativeStart: {
+                try TLAStateProjection(validating: [.init(token: .init(validating: "value")!, value: .int(0))])
+            })
+        }
+    }
+
     @Test func anOmittedConstantPositionMustStillHaveTheOnlyLegalValue() throws {
         let scenario = try #require(ConstantStateClaims.scenarios().first)
         let projection = try #require(try renderCorpusValidation(scenario).positionProjection)

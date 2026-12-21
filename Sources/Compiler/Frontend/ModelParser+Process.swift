@@ -43,10 +43,7 @@ extension ParserSession {
                 fairness: .none, components: instructions, resolvedElementType: population.element)
             components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, startsFinished: startsFinished,
                 components: declarations + [.process(family)])))
-        } else if !startsFinished, declarations.isEmpty, steps.count == 1, let step = steps.first,
-                  model.checkedProcess?.plan?.turns.first?.bindings.isEmpty != false,
-                  step.statements.last == .goto(step.label),
-                  !model.definitionNodes.contains(where: Self.readsFinishedPosition) {
+        } else if plan.canOmitPosition, let step = steps.first, step.statements.last == .goto(step.label) {
             let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
                 loopCondition: .value(.bool(true)))
             components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
@@ -55,17 +52,6 @@ extension ParserSession {
             components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, startsFinished: startsFinished,
                 components: declarations + instructions)))
         }
-    }
-
-    /// Whether `node` names `.finished`, the position after the process function returns. A process with one step that
-    /// always loops becomes one looping step only when nothing reads `.finished`.
-    private static func readsFinishedPosition(_ node: Syntax) -> Bool {
-        var previous: TokenSyntax?
-        for token in node.tokens(viewMode: .sourceAccurate) {
-            if token.text == "finished", previous?.tokenKind == .period { return true }
-            previous = token
-        }
-        return false
     }
 
     func recordProcessTurn(_ action: StructModelSyntax.ActionMethod, procedure: String?) {
