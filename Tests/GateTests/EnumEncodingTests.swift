@@ -5,7 +5,7 @@ import Testing
 
 struct EnumEncodingTests {
     @Test func modelValuesAndStringsWithTheSameSpellingRemainDistinct() throws {
-        let result = Gate.check(source: """
+        let source = """
             @TLAModel struct Encoded {
                 enum Value: String, CaseIterable {
                     case symbol = "busy"
@@ -26,14 +26,23 @@ struct EnumEncodingTests {
                     @TLAName("busy") case engaged
                 }
                 let allowed: Set<Value>
+                @Symmetry var symbols: Set<Value> { allowed }
                 private(set) var chosen: Value = .symbol
                 private(set) var token: Token = .engaged
                 @Action mutating func busy() { chosen = .text }
                 @Invariant var valid: Bool { chosen.rawValue == "text" || chosen == .symbol }
             }
-            """, file: "Encoded.swift", values: ["allowed": "[.symbol, .text]"])
+            """
+        let result = Gate.check(source: source, file: "Encoded.swift", values: ["allowed": "[.symbol, .text]"])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let module = try #require(result.models.first).exported()
+        let symbols = try #require(TLAName("symbols"))
+        #expect(throws: ExportedConfiguration.SelectionError.primitiveSymmetry(symbols)) {
+            try module.checks.selecting([], checkDeadlock: false, symmetry: symbols)
+        }
+        let onlySymbols = Gate.check(source: source, file: "Encoded.swift", values: ["allowed": "[.symbol]"])
+        let supported = try #require(onlySymbols.models.first).exported()
+        #expect(try supported.checks.selecting([], checkDeadlock: false, symmetry: symbols).contains("SYMMETRY symbols"))
         #expect(module.configuration.split(separator: "\n").filter { $0.hasSuffix(" = busy") }.count == 1)
         #expect(module.configuration.contains("CONSTANT busy_ = busy"))
         #expect(module.configuration.contains("CONSTANT allowed = {busy, \"busy\"}"))
