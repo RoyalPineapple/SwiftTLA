@@ -3,197 +3,23 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftSyntax
 
-private enum AlgorithmSourceConstruct: Equatable {
-    case formalDefinition
-    case macro
-    case scopedLocal(scope: String)
-    case procedure
-    case each
-    case fixedProcess
-    case doStep
-    case whileStep
-    case loopStep
-    case invariant
-    case reachable
-    case leadsTo
-    case eventually
-    case always
-    case alwaysEventually
-    case eventuallyAlways
-    case fairness
-    case assume
-    case stateConstraint
-    case actionConstraint
-    case choiceArm
-    case whenCondition
-    case assert
-    case assign
-    case call
-    case `return`
-    case stop
-    case skip
-    case ifElse
-    case either
-    case choose
-    case with
-    case letBinding
-
-    var invalidPlacement: InvalidAlgorithmComponent? {
-        switch self {
-        case .fairness: .genericFairness
-        case .assume: .assumption
-        default: nil
-        }
-    }
-
-    // A collection update assigns the corresponding expression to the same location.
-    static let collectionUpdateExpressions = [
-        "append": "appending", "insert": "inserting", "remove": "removing", "formUnion": "union",
-        "updateValue": "updatingValue", "removeValue": "removingValue"
-    ]
-
-    init?(_ expression: ExprSyntax) {
-        if let reference = Self.reference(in: expression) {
-            self.init(reference)
-            return
-        }
-        guard let member = expression.as(MemberAccessExprSyntax.self) else { return nil }
-        let name = member.declName.baseName.sourceIdentifierName
-        if name == "ElseIf", member.base?.is(FunctionCallExprSyntax.self) == true {
-            self = .ifElse
-            return
-        }
-        if member.declName.argumentNames == nil, member.base != nil,
-           name == "set" || name == "swapAt" || Self.collectionUpdateExpressions[name] != nil {
-            self = .assign
-            return
-        }
-        guard let scope = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
-        switch member.declName.baseName.sourceIdentifierName {
-        case "localVar": self = .scopedLocal(scope: scope)
-        default: return nil
-        }
-    }
-
-    static func referenceName(in expression: ExprSyntax) -> String? {
-        reference(in: expression)?.baseName.sourceIdentifierName
-    }
-
-    private init?(_ reference: DeclReferenceExprSyntax) {
-        switch reference.baseName.sourceIdentifierName {
-        case "FormalDefinition": self = .formalDefinition
-        case "Macro": self = .macro
-        case "Procedure": self = .procedure
-        case "Each": self = .each
-        case "Process": self = .fixedProcess
-        case "Do": self = .doStep
-        case "While": self = .whileStep
-        case "Loop": self = .loopStep
-        case "Invariant": self = .invariant
-        case "Reachable": self = .reachable
-        case "LeadsTo": self = .leadsTo
-        case "Eventually": self = .eventually
-        case "Always": self = .always
-        case "AlwaysEventually": self = .alwaysEventually
-        case "EventuallyAlways": self = .eventuallyAlways
-        case "WeakFairness", "StrongFairness", "WeakFairnessNext", "StrongFairnessNext":
-            self = .fairness
-        case "Assume": self = .assume
-        case "StateConstraint": self = .stateConstraint
-        case "ActionConstraint": self = .actionConstraint
-        case "When": self = .choiceArm
-        case "Guard": self = .whenCondition
-        case "Assert": self = .assert
-        case "Assign": self = .assign
-        case "Call": self = .call
-        case "Return": self = .return
-        case "Stop": self = .stop
-        case "Skip": self = .skip
-        case "If": self = .ifElse
-        case "Either": self = .either
-        case "Choose": self = .choose
-        case "With": self = .with
-        case "Let": self = .letBinding
-        default: return nil
-        }
-    }
-
-    private static func reference(in expression: ExprSyntax) -> DeclReferenceExprSyntax? {
-        expression.as(DeclReferenceExprSyntax.self)
-            ?? expression.as(GenericSpecializationExprSyntax.self)?
-                .expression.as(DeclReferenceExprSyntax.self)
-    }
-}
-
 extension ParserSession {
-    private func unsupportedAlgorithmSourceDiagnostic<Node: SyntaxProtocol>(
-        named sourceName: String,
-        source: Node
-    ) -> SourceParseDiagnostic {
-        let sourceText = source.description.trimmingCharacters(in: .whitespacesAndNewlines)
-        let structModel = authoredState.namesFieldsBare
-        let construct = structModel ? "model statement" : "Algorithm declaration"
-        return .init(
-            code: .unsupportedLanguageConstruct,
-            message: "\(structModel ? "Model statement" : "Algorithm declaration") '\(sourceName)' is not supported.",
-            source: sourceText,
-            sourcePath: [structModel ? "turn" : "Algorithm", sourceName],
-            sourceSpan: .init(
-                location: .utf8Offset(source.positionAfterSkippingLeadingTrivia.utf8Offset),
-                utf8Length: sourceText.utf8.count
-            ),
-            expected: "a supported \(construct)",
-            actual: "unknown \(construct) '\(sourceName)'",
-            nextSafeAction: structModel
-                ? "Write the turn using supported Swift statements or move shared calculations into a pure helper method."
-                : "Use a declaration supported by Algorithm."
-        )
-    }
-
-    private func unsupportedAlgorithmSourceDiagnostic<Node: SyntaxProtocol>(
-        in expression: ExprSyntax,
-        source: Node
-    ) -> SourceParseDiagnostic? {
-        guard let sourceName = AlgorithmSourceConstruct.referenceName(in: expression) else { return nil }
-        return unsupportedAlgorithmSourceDiagnostic(named: sourceName, source: source)
-    }
-
-    private func recordAlgorithmSourceDiagnostic<Node: SyntaxProtocol>(
-        named sourceName: String,
-        source: Node
-    ) {
-        if algorithmSourceDiagnostic == nil {
-            algorithmSourceDiagnostic = unsupportedAlgorithmSourceDiagnostic(
-                named: sourceName,
-                source: source
-            )
-        }
-    }
-
-    private func recordInvalidAlgorithmPlacement<Node: SyntaxProtocol>(
-        _ component: InvalidAlgorithmComponent,
-        named sourceName: String,
-        source: Node
-    ) {
+    private func rejectUnknownStatement(_ call: FunctionCallExprSyntax) {
         guard algorithmSourceDiagnostic == nil else { return }
-        let sourceText = source.description.trimmingCharacters(in: .whitespacesAndNewlines)
-        let structModel = authoredState.namesFieldsBare
-        let attribute = component == .assumption ? "@Assumption" : "@Fairness"
+        let callee = call.calledExpression
+        guard let reference = callee.as(DeclReferenceExprSyntax.self)
+            ?? callee.as(GenericSpecializationExprSyntax.self)?.expression.as(DeclReferenceExprSyntax.self) else { return }
+        let name = reference.baseName.sourceIdentifierName
+        let text = call.trimmedDescription
         algorithmSourceDiagnostic = .init(
-            code: .invalidLanguagePlacement,
-            message: structModel ? "'\(sourceName)' is not a statement in a model turn."
-                : "Algorithm declaration '\(sourceName)' is not valid in this position.",
-            source: sourceText,
-            sourcePath: [structModel ? "turn" : "Algorithm", sourceName],
-            sourceSpan: .init(
-                location: .utf8Offset(source.positionAfterSkippingLeadingTrivia.utf8Offset),
-                utf8Length: sourceText.utf8.count
-            ),
-            expected: structModel ? "a \(attribute) declaration on the model struct" : component.expectedPlacement,
-            actual: structModel ? "a call inside a model turn" : component.actualPlacement,
-            nextSafeAction: structModel
-                ? "Declare the rule on the model struct using \(attribute)."
-                : component.nextSafeAction
+            code: .unsupportedLanguageConstruct,
+            message: "Model statement '\(name)' is not supported.",
+            source: text,
+            sourcePath: ["turn", name],
+            sourceSpan: .init(location: .utf8Offset(call.positionAfterSkippingLeadingTrivia.utf8Offset), utf8Length: text.utf8.count),
+            expected: "a supported model statement",
+            actual: "unknown model statement '\(name)'",
+            nextSafeAction: "Write the turn using supported Swift statements or move shared calculations into a pure helper method."
         )
     }
 
@@ -237,7 +63,7 @@ extension ParserSession {
                 value = .tupleLiteral([])
                 type = .tuple([])
             } else {
-                guard let expression = decodeAlgorithmStateExpression(argument.expression, scope: scope),
+                guard let expression = decodeTypedFacadeValue(argument.expression, scope: scope),
                       let resolved = typedFacadeValueType(argument.expression, scope: scope) else { return nil }
                 value = expression
                 type = resolved
@@ -303,7 +129,7 @@ extension ParserSession {
     func parseAlgorithmStatements(
         _ statements: some Sequence<CodeBlockItemSyntax>,
         scope: TypedFacadeScope,
-        helpers: StructActionHelpers? = nil,
+        helpers: StructActionHelpers,
         ending: ((TypedFacadeScope) -> [AlgorithmStatementModel]?)? = nil
     ) -> [AlgorithmStatementModel]? {
         var block = AlgorithmParseBlock(statements, scope: scope)
@@ -359,7 +185,7 @@ extension ParserSession {
                 }
                 let saved = structuralBinderName(.statement, of: variable)
                 do {
-                    if let choice = try parseChoiceLet(variable, scope: block.scope, primitives: helpers?.primitives) {
+                    if let choice = try parseChoiceLet(variable, scope: block.scope, primitives: helpers.primitives) {
                         block.bindings.append((block.parsed, saved, choice.source, true))
                         block.parsed = []
                         block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape,
@@ -393,7 +219,7 @@ extension ParserSession {
             default: return fail(block)
             }
             if let choice = expression.as(IfExprSyntax.self) {
-                guard let parsed = planIfStatement(choice, scope: block.scope, primitives: helpers?.primitives)
+                guard let parsed = planIfStatement(choice, scope: block.scope, primitives: helpers.primitives)
                 else { return fail(block) }
                 next = parsed
                 continue
@@ -419,7 +245,7 @@ extension ParserSession {
                 block.parsed.append(effect.append)
                 continue
             }
-            if let helpers, let name = Self.instanceMethodName(call.calledExpression), let methods = helpers.methods[name] {
+            if let name = Self.instanceMethodName(call.calledExpression), let methods = helpers.methods[name] {
                 if call.calledExpression.is(DeclReferenceExprSyntax.self), block.scope.containsBinding(named: name) {
                     rejectActionStatement(call, "The local '\(name)' shadows this model's helper. Qualify the call with self.")
                     return fail(block)
@@ -434,8 +260,7 @@ extension ParserSession {
                 block = helper
                 continue
             }
-            let construct: AlgorithmSourceConstruct
-            if let helpers, let reference = ModelPrimitive.when.call(in: call.calledExpression)
+            if let reference = ModelPrimitive.when.call(in: call.calledExpression)
                 ?? ModelPrimitive.assert.call(in: call.calledExpression) {
                 do {
                     try helpers.primitives.validate(reference, at: call.calledExpression,
@@ -444,30 +269,23 @@ extension ParserSession {
                     algorithmSourceDiagnostic = error
                     return fail(block)
                 }
-                construct = reference.primitive == .when ? .whenCondition : .assert
-            } else if let parsed = AlgorithmSourceConstruct(call.calledExpression) {
-                construct = parsed
+                guard call.arguments.count == 1, call.arguments.first?.label == nil, call.trailingClosure == nil,
+                      call.additionalTrailingClosures.isEmpty, let expression = call.arguments.first?.expression,
+                      let condition = decodeTypedFacadeValue(expression, scope: block.scope) else { return fail(block) }
+                block.parsed.append(reference.primitive == .when ? .when(condition) : .assert(condition))
+                continue
+            }
+            if let update = collectionMutation(call, scope: block.scope) {
+                block.parsed.append(update)
+                continue
+            }
+            if let callee = Self.instanceMethodName(call.calledExpression), callee.first?.isLowercase == true {
+                rejectActionStatement(call, "A step cannot call '\(callee)': each action is its own step. "
+                    + "Write the shared statements in this step, or move a shared value into a helper function.")
             } else {
-                if let callee = Self.instanceMethodName(call.calledExpression), callee.first?.isLowercase == true {
-                    rejectActionStatement(call, "A step cannot call '\(callee)': each action is its own step. "
-                        + "Write the shared statements in this step, or move a shared value into a helper function.")
-                    return failNestedStatement()
-                }
-                guard let sourceName = AlgorithmSourceConstruct.referenceName(in: call.calledExpression) else { return failNestedStatement() }
-                recordAlgorithmSourceDiagnostic(named: sourceName, source: call)
-                return failNestedStatement()
+                rejectUnknownStatement(call)
             }
-            if let invalidPlacement = construct.invalidPlacement {
-                recordInvalidAlgorithmPlacement(
-                    invalidPlacement,
-                    named: AlgorithmSourceConstruct.referenceName(in: call.calledExpression) ?? "Algorithm declaration",
-                    source: call
-                )
-                return failNestedStatement()
-            }
-            guard let parsed = planAlgorithmStatement(call, construct: construct, scope: block.scope)
-            else { return fail(block) }
-            next = parsed
+            return failNestedStatement()
         }
     }
 
@@ -527,7 +345,7 @@ extension ParserSession {
 
     /// For `let x = #oneOf(s)`, evaluate the rest of the block once for every member of `s`.
     private func parseChoiceLet(
-        _ declaration: VariableDeclSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
+        _ declaration: VariableDeclSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings
     ) throws(SourceParseDiagnostic) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
         guard declaration.bindings.count == 1, let binding = declaration.bindings.first,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
@@ -543,9 +361,9 @@ extension ParserSession {
     }
 
     private func parseChoiceArgument(
-        _ expression: ExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
+        _ expression: ExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings
     ) throws(SourceParseDiagnostic) -> ExprSyntax? {
-        try (primitives ?? .init(model: nil)).oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
+        try primitives.oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
     }
 
     /// The members `#oneOf(s)` chooses among must have a resolved element type.
@@ -663,257 +481,49 @@ extension ParserSession {
         return nil
     }
 
-    private func parseAlgorithmLeaf(
-        _ call: FunctionCallExprSyntax,
-        construct: AlgorithmSourceConstruct,
-        scope: TypedFacadeScope
-    ) -> AlgorithmStatementModel? {
-        switch construct {
-        case .whenCondition:
-            guard call.arguments.count == 1, call.arguments.first?.label == nil, call.trailingClosure == nil,
-                  call.additionalTrailingClosures.isEmpty, let expression = call.arguments.first?.expression,
-                  let condition = decodeAlgorithmStateExpression(expression, scope: scope)
-            else { return nil }
-            return .when(condition)
-        case .assert:
-            guard call.arguments.count == 1, call.arguments.first?.label == nil,
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                  let expression = call.arguments.first?.expression,
-                  let condition = decodeAlgorithmStateExpression(expression, scope: scope)
-            else { return nil }
-            return .assert(condition)
-        case .assign:
-            if call.arguments.count == 2,
-               let targetArgument = call.arguments.first, targetArgument.label == nil,
-               let readArgument = call.arguments.last, readArgument.label?.text == "to",
-               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-               let copy = parseCopyAssignment(targetArgument.expression, readArgument.expression, scope: scope) {
-                return copy
-            }
-            let targetSyntax: ExprSyntax?
-            let valueSyntax: ExprSyntax?
-            if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-               member.declName.baseName.sourceIdentifierName == "swapAt" {
-                // A swap assigns the receiver the sequence with two elements exchanged.
-                guard call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
-                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                      let receiver = member.base, case .array(let element) = typedFacadeValueType(receiver, scope: scope),
-                      let target = algorithmTarget(receiver, scope: scope),
-                      let first = call.arguments.first.flatMap({
-                          typedSelection(of: target.expression, type: .array(element), at: $0.expression, scope: scope)
-                      }),
-                      let second = call.arguments.last.flatMap({
-                          typedSelection(of: target.expression, type: .array(element), at: $0.expression, scope: scope)
-                      })
+    private func collectionMutation(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementModel? {
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              let receiver = member.base, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              let target = algorithmTarget(receiver, scope: scope) else { return nil }
+        let method = member.declName.baseName.sourceIdentifierName
+        let type = typedFacadeValueType(receiver, scope: scope)
+        if method == "swapAt" {
+            guard case .array(let element) = type, call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
+                  let first = call.arguments.first.flatMap({
+                      typedSelection(of: target.expression, type: .array(element), at: $0.expression, scope: scope)
+                  }),
+                  let second = call.arguments.last.flatMap({
+                      typedSelection(of: target.expression, type: .array(element), at: $0.expression, scope: scope)
+                  }) else { return nil }
+            return .set(target: target, value: .tupleSwapping(target.expression, first.selector, second.selector))
+        }
+        if method == "updateValue" || method == "removeValue" {
+            let update = method == "updateValue" ? "updatingValue" : "removingValue"
+            guard let value = decodeDictionaryKeyChange(update, base: target.expression, arguments: call.arguments,
+                type: type, scope: scope) else { return nil }
+            return .set(target: target, value: value)
+        }
+        guard call.arguments.count == 1, let argument = call.arguments.first else { return nil }
+        if let label = argument.label {
+            guard case .array(let element) = type else { return nil }
+            switch (method, label.text) {
+            case ("remove", "at"):
+                guard let index = typedSelection(of: target.expression, type: .array(element),
+                    at: argument.expression, scope: scope) else { return nil }
+                return .set(target: target, value: .tupleRemoving(target.expression, index.selector))
+            case ("append", "contentsOf"):
+                guard case .array = typedFacadeValueType(argument.expression, scope: scope),
+                      let batch = decodeTypedFacadeValue(argument.expression, scope: scope, expectedType: .array(element))
                 else { return nil }
-                return .set(target: target, value: .tupleSwapping(target.expression, first.selector, second.selector))
-            }
-            if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
-                guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
-                let update = AlgorithmSourceConstruct.collectionUpdateExpressions[member.declName.baseName.sourceIdentifierName]
-                if decodesHelperBody, call.arguments.count == 1, let argument = call.arguments.first, argument.label != nil,
-                   let receiver = member.base, case .array(let element) = typedFacadeValueType(receiver, scope: scope),
-                   let target = algorithmTarget(receiver, scope: scope) {
-                    switch (update, argument.label?.text) {
-                    case ("removing", "at"):
-                        guard let selection = typedSelection(of: target.expression, type: .array(element),
-                            at: argument.expression, scope: scope) else { return nil }
-                        return .set(target: target, value: .tupleRemoving(target.expression, selection.selector))
-                    case ("appending", "contentsOf"):
-                        guard case .array = typedFacadeValueType(argument.expression, scope: scope),
-                              let batch = decodeTypedFacadeValue(argument.expression, scope: scope, expectedType: .array(element))
-                        else { return nil }
-                        return .set(target: target, value: .tupleConcatenate(target.expression, batch))
-                    default: break
-                    }
-                }
-                if let update, ["updatingValue", "removingValue"].contains(update) {
-                    guard let receiver = member.base, let target = algorithmTarget(receiver, scope: scope),
-                          let value = decodeDictionaryKeyChange(update, base: target.expression, arguments: call.arguments,
-                            type: typedFacadeValueType(receiver, scope: scope), scope: scope)
-                    else { return nil }
-                    return .set(target: target, value: value)
-                }
-                guard call.arguments.count == 1, call.arguments.first?.label == nil else { return nil }
-                targetSyntax = member.base
-                valueSyntax = call.arguments.first?.expression
-                if let name = update {
-                    guard let receiver = member.base, let target = algorithmTarget(receiver, scope: scope),
-                          let valueSyntax, let value = decodeCollectionUpdate(name, base: target.expression,
-                            operand: valueSyntax, type: typedFacadeValueType(receiver, scope: scope), scope: scope)
-                    else { return nil }
-                    return .set(target: target, value: value)
-                }
-            } else {
-                targetSyntax = call.arguments.first?.expression
-                valueSyntax = call.arguments.first(where: { $0.label?.text == "to" })?.expression
-            }
-            guard let targetSyntax, let valueSyntax else { return nil }
-            return parseValueAssignment(targetSyntax, valueSyntax, scope: scope)
-        case .call:
-            guard let target = procedureName(call.arguments.first?.expression, construct: "Call") else { return nil }
-            let arguments = call.arguments.dropFirst().compactMap { argument in
-                decodeAlgorithmStateExpression(argument.expression, scope: scope)
-            }
-            guard arguments.count == call.arguments.count - 1 else {
-                algorithmParseFailure = "Call '\(target)' has an argument that is not a formal expression."
-                return nil
-            }
-            return .call(target: target, arguments: arguments)
-        case .return:
-            guard call.arguments.isEmpty else {
-                algorithmParseFailure = "Return takes no arguments."
-                return nil
-            }
-            return .return
-        case .stop:
-            return .stop
-        case .skip:
-            return .skip
-        default:
-            return nil
-        }
-    }
-
-    private func planAlgorithmStatement(
-        _ call: FunctionCallExprSyntax,
-        construct: AlgorithmSourceConstruct,
-        scope: TypedFacadeScope
-    ) -> AlgorithmStatementParse? {
-        switch construct {
-        case .ifElse:
-            return planConditional(call, scope: scope)
-        case .either:
-            return planEither(call, scope: scope)
-        case .choose:
-            guard let closure = call.trailingClosure,
-                  !call.arguments.isEmpty
-            else { return nil }
-            let choices = closureParameterNames(in: closure)
-            guard choices.count == call.arguments.count else { return nil }
-            let domains = call.arguments.map(\.expression).compactMap { syntax -> StateExpr? in
-                finiteAlgorithmDomain(syntax).map { .setLiteral($0.values.map(StateExpr.value)) }
-                    ?? parseIntegerClosedRange(syntax).map { .integerRange(.int($0.lowerBound), .int($0.upperBound)) }
-            }
-            guard domains.count == choices.count else { return nil }
-            let replacements = choices.indices.map { structuralBinderName(.statement, of: call, ordinal: $0) }
-            let choiceBindings = choices.indices.map { index in
-                (sourceName: choices[index], value: StateExpr.variable(replacements[index]))
-            }
-            return .body(closure.statements, scope.extending(bindings: choiceBindings)) { body in
-                var nested = body
-                for index in choices.indices.reversed() {
-                    nested = [.choose(variable: replacements[index], domain: domains[index], nested)]
-                }
-                return .complete(nested[0])
-            }
-        case .with:
-            guard let closure = call.trailingClosure
-            else { return nil }
-            let sources = call.arguments.compactMap { algorithmWithSource($0.expression, scope: scope) }
-            guard sources.count == call.arguments.count else { return nil }
-            let selectedShapes = call.arguments.map {
-                typedFacadeValueType($0.expression, scope: scope)?.selectedElement
-            }
-            let bindings = closureParameterNames(in: closure)
-            switch (sources.count, bindings.count) {
-            case (1, 1):
-                let replacement = structuralBinderName(.statement, of: call)
-                let boundScope = scope.extending(binding: bindings[0], to: .variable(replacement), shape: selectedShapes[0])
-                return .body(closure.statements, boundScope) { .complete(.with(variable: replacement, source: sources[0], $0)) }
-            case (1, 2):
-                // `With(SetExpr<Pair<A, B>>) { first, second in ... }` is
-                // PlusCal's `with <<first, second>> \in Pairs`. Keep one
-                // formal selection, then bind both tuple positions inside its
-                // scope so every source path retains the same tuple binding.
-                let tupleBinding = structuralBinderName(.statement, of: call)
-                let firstBinding = structuralBinderName(.statement, of: call, ordinal: 1)
-                let secondBinding = structuralBinderName(.statement, of: call, ordinal: 2)
-                let pairScope = scope.extending(bindings: [
-                        (sourceName: bindings[0], value: .variable(firstBinding)),
-                        (sourceName: bindings[1], value: .variable(secondBinding))
-                    ])
-                return .body(closure.statements, pairScope) { body in
-                    let second = AlgorithmStatementModel.letBinding(variable: .local(secondBinding),
-                        value: .tupleAccess(.variable(tupleBinding), 2), body)
-                    let first = AlgorithmStatementModel.letBinding(variable: .local(firstBinding),
-                        value: .tupleAccess(.variable(tupleBinding), 1), [second])
-                    return .complete(.with(variable: tupleBinding, source: sources[0], [first]))
-                }
-            default:
-                guard sources.count == bindings.count, (1...4).contains(sources.count) else {
-                    algorithmParseFailure = "What failed: With binding pattern. Where: With closure. "
-                        + "Expected one binding, a two-member Pair pattern, or one formal source per binding (up to four); "
-                        + "found \(bindings.count) binding(s) and \(sources.count) source(s). "
-                        + "Next safe action: use independent With sources or a Pair."
-                    return nil
-                }
-                let replacements = bindings.indices.map { structuralBinderName(.statement, of: call, ordinal: $0) }
-                var boundScope = scope
-                for (index, binding) in bindings.enumerated() {
-                    boundScope = boundScope.extending(binding: binding,
-                        to: .variable(replacements[index]),
-                        shape: selectedShapes[index])
-                }
-                return .body(closure.statements, boundScope) { body in
-                    var nested = body
-                    for index in bindings.indices.reversed() {
-                        nested = [.with(variable: replacements[index], source: sources[index], nested)]
-                    }
-                    return .complete(nested[0])
-                }
-            }
-        case .letBinding:
-            guard let valueSyntax = call.arguments.first?.expression,
-                  let value = decodeAlgorithmStateExpression(valueSyntax, scope: scope),
-                  let closure = call.trailingClosure,
-                  let bound = closureParameterNames(in: closure).first
-            else { return nil }
-            let replacement = structuralBinderName(.statement, of: call)
-            let shape = typedFacadeValueType(valueSyntax, scope: scope)
-            let boundScope = scope.extending(binding: bound, to: .variable(replacement), shape: shape)
-            return .body(closure.statements, boundScope) { .complete(.letBinding(variable: .local(replacement), value: value, $0)) }
-        default:
-            return parseAlgorithmLeaf(call, construct: construct, scope: scope)
-                .map(AlgorithmStatementParse.complete)
-        }
-    }
-
-    private func planConditional(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementParse? {
-        var calls = [call]
-        var first = call
-        while let member = first.calledExpression.as(MemberAccessExprSyntax.self),
-              member.declName.baseName.text == "ElseIf",
-              let previous = member.base?.as(FunctionCallExprSyntax.self) {
-            calls.append(previous)
-            first = previous
-        }
-        guard AlgorithmSourceConstruct.referenceName(in: first.calledExpression) == "If" else { return nil }
-        let ordered = Array(calls.reversed())
-        var arms: [(StateExpr, [AlgorithmStatementModel])] = []
-
-        func nextArm(_ index: Int) -> AlgorithmStatementParse? {
-            let arm = ordered[index]
-            guard let argument = arm.arguments.first, argument.label == nil,
-                  let condition = decodeAlgorithmStateExpression(argument.expression, scope: scope),
-                  let closure = arm.trailingClosure else { return nil }
-            return .body(closure.statements, scope) { statements in
-                arms.append((condition, statements))
-                let extra = arm.arguments.dropFirst()
-                guard extra.allSatisfy({ $0.label?.text == "else" }),
-                      arm.additionalTrailingClosures.allSatisfy({ $0.label.text == "else" }),
-                      extra.count + arm.additionalTrailingClosures.count <= 1 else { return nil }
-                if !extra.isEmpty || !arm.additionalTrailingClosures.isEmpty {
-                    guard arms.count == ordered.count,
-                          let fallback = arm.additionalTrailingClosures.first?.closure ?? extra.first?.expression.as(ClosureExprSyntax.self)
-                    else { return nil }
-                    return .body(fallback.statements, scope) { .complete(.conditional(arms, otherwise: $0)) }
-                }
-                if arms.count < ordered.count { return nextArm(index + 1) }
-                return .complete(.conditional(arms, otherwise: []))
+                return .set(target: target, value: .tupleConcatenate(target.expression, batch))
+            default: return nil
             }
         }
-        return nextArm(0)
+        let updates = ["append": "appending", "insert": "inserting", "remove": "removing", "formUnion": "union"]
+        guard let update = updates[method],
+              let value = decodeCollectionUpdate(update, base: target.expression, operand: argument.expression,
+                type: type, scope: scope) else { return nil }
+        return .set(target: target, value: value)
     }
 
     struct SwiftIfConditions {
@@ -929,7 +539,7 @@ extension ParserSession {
     }
 
     func parseSwiftIfConditions(
-        _ elements: ConditionElementListSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
+        _ elements: ConditionElementListSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings
     ) -> SwiftIfConditions? {
         var prefix: StateExpr?
         var choices: [(variable: String, source: StateExpr)] = []
@@ -958,7 +568,7 @@ extension ParserSession {
                 algorithmSourceDiagnostic = error
                 return nil
             }
-            guard let predicate = decodeAlgorithmStateExpression(syntax, scope: scope) else {
+            guard let predicate = decodeTypedFacadeValue(syntax, scope: scope) else {
                 rejectActionStatement(element, "An `if` in a step tests Boolean conditions; it binds no value.")
                 return nil
             }
@@ -978,7 +588,7 @@ extension ParserSession {
 
     /// Keep a later arm's choices inside the preceding arm's fallback.
     private func planIfStatement(
-        _ statement: IfExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
+        _ statement: IfExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings
     ) -> AlgorithmStatementParse? {
         var arms: [(SwiftIfConditions, [AlgorithmStatementModel])] = []
 
@@ -1031,7 +641,7 @@ extension ParserSession {
                   only.is(BreakStmtSyntax.self) else { return statements }
             return []
         }
-        guard let subject = decodeAlgorithmStateExpression(choice.subject, scope: scope) else { return nil }
+        guard let subject = decodeTypedFacadeValue(choice.subject, scope: scope) else { return nil }
         let subjectType = typedFacadeValueType(choice.subject, scope: scope)
         var variant: CompiledVariantType?
         if case .named(let name)? = subjectType { variant = sourceTypeResolver.enums.variants[name] }
@@ -1119,62 +729,13 @@ extension ParserSession {
         return nextArm(0)
     }
 
-    private func planEither(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementParse? {
-        if call.arguments.isEmpty, call.additionalTrailingClosures.isEmpty, let alternatives = call.trailingClosure {
-            var items = alternatives.statements.makeIterator()
-            var branches: [[AlgorithmStatementModel]] = []
-
-            func nextBranch() -> AlgorithmStatementParse? {
-                guard let item = items.next() else {
-                    guard branches.count >= 2, alternatives.signature == nil else {
-                        algorithmSourceDiagnostic = .init(message: "Give Either at least two When alternatives.", source: alternatives)
-                        return nil
-                    }
-                    return .complete(.guardedChoice(branches[0], branches[1], remaining: Array(branches.dropFirst(2))))
-                }
-                guard let branch = item.item.as(FunctionCallExprSyntax.self),
-                      AlgorithmSourceConstruct(branch.calledExpression) == .choiceArm,
-                      let body = branch.trailingClosure, body.signature == nil,
-                      branch.additionalTrailingClosures.isEmpty, !branch.arguments.isEmpty,
-                      branch.arguments.allSatisfy({ $0.label == nil }) else {
-                    algorithmSourceDiagnostic = .init(message: "Each alternative in Either needs a When condition and a body.", source: item)
-                    return nil
-                }
-                var guards: [AlgorithmStatementModel] = []
-                for argument in branch.arguments {
-                    guard let predicate = decodeAlgorithmStateExpression(argument.expression, scope: scope) else { return nil }
-                    guards.append(.when(predicate, armOffset: guards.isEmpty ? locateArm(branch) : nil))
-                }
-                return .body(body.statements, scope) { updates in
-                    branches.append(guards + updates)
-                    return nextBranch()
-                }
-            }
-            return nextBranch()
-        }
-        guard let first = call.trailingClosure else { return nil }
-        return .body(first.statements, scope) { first in
-            guard let second = call.additionalTrailingClosures.first?.closure
-                ?? call.arguments.first(where: { $0.label?.text == "or" })?.expression.as(ClosureExprSyntax.self)
-            else { return nil }
-            return .body(second.statements, scope) { .complete(.either(first, $0)) }
-        }
-    }
-
     private func algorithmWithSource(
         _ syntax: ExprSyntax,
         scope: TypedFacadeScope
     ) -> StateExpr? {
         finiteAlgorithmDomain(syntax).map { domain in
             StateExpr.setLiteral(domain.values.map(StateExpr.value))
-        } ?? decodeAlgorithmStateExpression(syntax, scope: scope)
-    }
-
-    private func decodeAlgorithmStateExpression(
-        _ syntax: ExprSyntax,
-        scope: TypedFacadeScope
-    ) -> StateExpr? {
-        decodeTypedFacadeValue(syntax, scope: scope)
+        } ?? decodeTypedFacadeValue(syntax, scope: scope)
     }
 
     private func algorithmTarget(
@@ -1222,37 +783,6 @@ extension ParserSession {
             let name = access.declName.baseName.sourceIdentifierName
             if let field = type.recordFields?.first(where: { $0.name == name }) { return .field(target, field.name) }
         }
-        if let access = expression.as(MemberAccessExprSyntax.self),
-           access.declName.baseName.sourceIdentifierName == "algorithmLValue",
-           let base = access.base?.as(DeclReferenceExprSyntax.self) {
-            if let bound = scope.value(for: base) {
-                guard case .variable(let root) = bound else { return nil }
-                return .root(root)
-            }
-            return .root(base.baseName.sourceIdentifierName)
-        }
-        return nil
-    }
-
-    private func procedureName(_ expression: ExprSyntax?, construct: String) -> String? {
-        if let name = registeredStringEnumCase(expression) { return name }
-        guard let expression,
-              let access = expression.as(MemberAccessExprSyntax.self),
-              let type = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else {
-            let source = expression?.description.trimmingCharacters(in: .whitespacesAndNewlines) ?? "missing"
-            algorithmParseFailure = "\(construct) procedure name '\(source)' must be a qualified enum case."
-            return nil
-        }
-        guard let definition = enumDefinition(named: type) else {
-            algorithmParseFailure = "\(construct) procedure-name enum '\(type)' is not registered."
-            return nil
-        }
-        let member = access.declName.baseName.sourceIdentifierName
-        guard let value = definition.value(named: member) else {
-            algorithmParseFailure = "\(construct) procedure name '\(member)' is not declared in registered enum '\(type)'."
-            return nil
-        }
-        algorithmParseFailure = "\(construct) procedure name '\(type).\(member)' must have a String raw value; found \(value)."
         return nil
     }
 
