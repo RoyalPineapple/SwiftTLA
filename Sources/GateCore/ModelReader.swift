@@ -1258,6 +1258,23 @@ struct ModelReader {
                     body: action.body + [enqueue], span: action.span, fairnessProjection: action.fairnessProjection, result: action.result)
             } catch { refusals.append(error) }
         }
+        // A carried handler named receive can already own e.g. relay_receive.
+        // Keep authored names and wire identities, moving only generated labels.
+        var deliveryNames = Set(actions.map { $0.name.tla ?? $0.name.unescapedSwift })
+        var handlerNames: [String: String] = [:]
+        for role in holding.linkedHandlers {
+            guard let method = holding.handlers[role] else { continue }
+            do throws(Refusal) {
+                let label = try ModelReader.rename(method.attributes, expressions) ?? method.name.text
+                handlerNames[role] = label
+                deliveryNames.insert(label)
+            } catch { refusals.append(error) }
+        }
+        func deliveryLabel(_ proposed: String) -> String {
+            var label = proposed
+            while !deliveryNames.insert(label).inserted { label += "_" }
+            return label
+        }
         for (held, queue, index, takeIndex) in ownTakes {
             do throws(Refusal) {
                 guard let queues = held.queues else { continue }
@@ -1303,7 +1320,8 @@ struct ModelReader {
                 }
                 return taken + result
             }
-            return .init(name: Name("\(held.name).receive", tla: "\(name)_receive"), parameters: [], fairness: .weak, body: body, span: at)
+            return .init(name: Name("\(held.name).receive", tla: deliveryLabel("\(name)_receive")), parameters: [],
+                fairness: .weak, body: body, span: at)
         }
         func answer(_ held: Held, _ outbox: FieldID) throws(Refusal) -> Model.Action {
             let at = fields[outbox.index].span
@@ -1358,9 +1376,7 @@ struct ModelReader {
                 alternatives = try delivery.dispatch(message, recipients: recipients, otherwise: alternatives, at: at)
                 return taken + alternatives
             }
-            let formal = try method.map { method throws(Refusal) in
-                try ModelReader.rename(method.attributes, expressions) ?? method.name.text
-            } ?? String(held.name.dropFirst()) + "_outputs"
+            let formal = handlerNames[held.name] ?? deliveryLabel(String(held.name.dropFirst()) + "_outputs")
             return .init(name: Name("\(held.name).outputs", tla: formal), parameters: [], fairness: .weak, body: body,
                 span: method.map { expressions.span($0) } ?? at)
         }
