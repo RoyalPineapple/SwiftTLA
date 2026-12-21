@@ -53,7 +53,7 @@ Next ==
     \/ \E id \in people : record(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(first(id))) /\ (\A id \in people : WF_vars(small(id))) /\ (\A id \in people : WF_vars(large(id))) /\ (\A id \in people : WF_vars(record(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(first(id) \/ small(id) \/ large(id) \/ record(id)))
 
 eachPath == <>(totals = 0 :> 2 @@ 1 :> 5)
 

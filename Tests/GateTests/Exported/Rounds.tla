@@ -36,7 +36,7 @@ Next ==
     \/ unreachable
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(append) /\ WF_vars(stop) /\ WF_vars(unreachable)
+Spec == Init /\ [][Next]_vars /\ WF_vars(append \/ stop \/ unreachable)
 
 ordered == <>(values = <<10, 11, 20, 21>>)
 

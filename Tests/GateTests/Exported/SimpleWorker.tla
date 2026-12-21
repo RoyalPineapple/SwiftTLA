@@ -28,7 +28,7 @@ Next ==
     \/ finish
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(begin) /\ WF_vars(finish)
+Spec == Init /\ [][Next]_vars /\ WF_vars(begin \/ finish)
 
 TypeOK ==
     /\ value \in Int

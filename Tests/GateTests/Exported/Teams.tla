@@ -57,7 +57,7 @@ Next ==
     \/ start
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in 0..1 : SF_vars(left_workers_issue(id))) /\ (\A id \in 0..1 : SF_vars(left_workers_finish(id))) /\ (\A id \in 0..1 : SF_vars(right_workers_issue(id))) /\ (\A id \in 0..1 : SF_vars(right_workers_finish(id))) /\ WF_vars(start)
+Spec == Init /\ [][Next]_vars /\ (\A id \in 0..1 : SF_vars(left_workers_issue(id) \/ left_workers_finish(id))) /\ (\A id \in 0..1 : SF_vars(right_workers_issue(id) \/ right_workers_finish(id))) /\ WF_vars(start)
 
 TypeOK ==
     /\ left.workers.done \in SUBSET Int /\ (\A key \in DOMAIN left.workers.position : key \in Int /\ left.workers.position[key] \in {"issue", "finish", "finished"}) /\ (\A key2 \in DOMAIN left.workers.ticket : key2 \in Int /\ left.workers.ticket[key2] \in Int \union {None})

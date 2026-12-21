@@ -28,7 +28,7 @@ Next ==
     \/ \E id \in 0..1 : workers_finish(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_workers /\ (\A id \in 0..1 : SF_workers(workers_issue(id))) /\ (\A id \in 0..1 : SF_workers(workers_finish(id)))
+Spec == Init /\ [][Next]_workers /\ (\A id \in 0..1 : SF_workers(workers_issue(id) \/ workers_finish(id)))
 
 TypeOK == workers.done \in SUBSET Int /\ (\A key \in DOMAIN workers.position : key \in Int /\ workers.position[key] \in {"issue", "finish", "finished"}) /\ (\A key2 \in DOMAIN workers.ticket : key2 \in Int /\ workers.ticket[key2] \in Int \union {None})
 ====

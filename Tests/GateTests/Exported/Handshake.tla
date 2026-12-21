@@ -40,7 +40,7 @@ Next ==
     \/ \E id \in sides : finish(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in sides : WF_vars(wave(id))) /\ (\A id \in sides : WF_vars(waitForOther(id))) /\ (\A id \in sides : WF_vars(finish(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in sides : WF_vars(wave(id) \/ waitForOther(id) \/ finish(id)))
 
 doneOnlyAfterBothGreet == done = {} \/ Cardinality(greeted) = 2
 

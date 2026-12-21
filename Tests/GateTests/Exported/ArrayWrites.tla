@@ -7,9 +7,9 @@ Init == pair = <<1, 2>>
 
 reverse ==
     /\ pair = <<1, 2>>
-    /\ pair' = [[pair EXCEPT ![0 + 1] = pair[1 + 1]] EXCEPT ![1 + 1] = pair[0 + 1]]
+    /\ pair' = (LET leftIndex == 0 IN LET rightIndex == 1 IN [[pair EXCEPT ![rightIndex + 1] = pair[leftIndex + 1]] EXCEPT ![leftIndex + 1] = pair[rightIndex + 1]])
 
-reverse_defined == pair = <<1, 2>> => 1 \in 0..Len(pair) - 1 /\ 0 \in 0..Len(pair) - 1 /\ 0 \in 0..Len(pair) - 1 /\ 1 \in 0..Len([pair EXCEPT ![0 + 1] = pair[1 + 1]]) - 1
+reverse_defined == pair = <<1, 2>> => (LET leftIndex == 0 IN LET rightIndex == 1 IN leftIndex \in 0..Len(pair) - 1 /\ rightIndex \in 0..Len(pair) - 1 /\ rightIndex \in 0..Len(pair) - 1 /\ leftIndex \in 0..Len([pair EXCEPT ![rightIndex + 1] = pair[leftIndex + 1]]) - 1)
 
 increment ==
     /\ pair = <<2, 1>>

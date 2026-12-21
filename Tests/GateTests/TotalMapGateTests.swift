@@ -11,6 +11,35 @@ struct TotalMapGateTests {
         return result.models
     }
 
+    @Test(arguments: ["FormalDictionary<Int, Bool>", "SwiftTLA.FormalDictionary<Int, Bool>"])
+    func aFormalDictionaryKeepsPartialLookup(_ type: String) throws {
+        let held = try models("""
+            @TLAModel struct Flags {
+                private(set) var flags: \(type) = [1: true]
+                @Invariant var present: Bool { flags[2] == nil }
+            }
+            """)
+        let model = try #require(held.first)
+        #expect(model.fields.first?.type == .dictionary(.int, .bool))
+        #expect(try model.exported().tla.contains("present == 2 \\notin DOMAIN flags"))
+    }
+
+    @Test(arguments: [
+        ("", "FormalDictionary<Int>"), ("", "SwiftTLA.FormalDictionary<Int, Bool, String>"),
+        ("", "Other.FormalDictionary<Int, Bool>"), ("typealias FormalDictionary = Int", "FormalDictionary<Int, Bool>"),
+        ("struct SwiftTLA { let value: Int }", "SwiftTLA.FormalDictionary<Int, Bool>")
+    ])
+    func malformedAndShadowedDictionaryAliasesAreRefused(_ declaration: String, _ type: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct Flags {
+                \(declaration)
+                private(set) var flags: \(type) = [1: true]
+            }
+            """, file: "Flags.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
+    }
+
     @Test func nestedGridUsesTheExistingSwiftModel() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("SwiftTLATests/Frontend/TotalMapFixtures.swift")

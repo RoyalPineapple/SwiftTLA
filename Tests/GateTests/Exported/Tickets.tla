@@ -36,7 +36,7 @@ Next ==
     \/ \E id \in people : use(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(take(id))) /\ (\A id \in people : WF_vars(use(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(take(id) \/ use(id)))
 
 ticketsAreIssued == \A each \in {used[i] : i \in DOMAIN used} : each >= 1 /\ each <= issued
 

@@ -29,7 +29,7 @@ Next ==
     \/ ring
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(tick) /\ WF_vars(ring)
+Spec == Init /\ [][Next]_vars /\ WF_vars(tick \/ ring)
 
 ringsOnlyAtZero == ~rung \/ left = 0
 

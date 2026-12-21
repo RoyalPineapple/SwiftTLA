@@ -57,7 +57,7 @@ Next ==
     \/ \E id \in people : skip(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(begin(id))) /\ (\A id \in people : WF_vars(read(id))) /\ (\A id \in people : WF_vars(confirm(id))) /\ (\A id \in people : WF_vars(record(id))) /\ (\A id \in people : WF_vars(skip(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(begin(id) \/ read(id) \/ confirm(id) \/ record(id) \/ skip(id)))
 
 eachPath == <>(seen = 0 :> -1 @@ 1 :> 0 @@ 2 :> 3)
 
