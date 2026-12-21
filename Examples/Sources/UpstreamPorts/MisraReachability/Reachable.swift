@@ -4,15 +4,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAName("MCReachable") @TLAModel
 package struct ReachableModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4
-    }
-
-    package enum Location: String, CaseIterable {
-        case explore = "a"
-        case done = "Done"
     }
 
     @TLAName("Nodes") package let nodes: Set<Node>
@@ -20,7 +16,6 @@ package struct ReachableModel {
 
     private(set) package var marked: Set<Node> = []
     @TLAName("vroot") private(set) package var frontier: Set<Node>
-    @TLAName("pc") private(set) package var location: Location = .explore
 
     init(nodes: Set<Node>, start: Node) {
         self.nodes = nodes
@@ -54,10 +49,15 @@ package struct ReachableModel {
         }, in: graph, nodes: nodes, remaining: remaining - 1)
     }
 
-    @TLAName("a") @Action mutating func processFrontierOrFinish() throws {
-        try #when(location == .explore)
+    @TLAName("Reachable") @Process
+    private static func explore() async throws {
+        try await processFrontierOrFinish()
+    }
+
+    @TLAName("a")
+    @Step private mutating func processFrontierOrFinish() throws -> Progress<Void> {
         if frontier.isEmpty {
-            location = .done
+            return .completed()
         } else {
             let node = try #oneOf(frontier)
             if marked.contains(node) {
@@ -66,20 +66,15 @@ package struct ReachableModel {
                 marked.insert(node)
                 frontier.formUnion(successors[node])
             }
+            return .pending
         }
     }
-
-    @TLAName("Terminating") @Action mutating func terminating() throws {
-        try #when(location == .done)
-    }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.processFrontierOrFinish, .terminating]) }
 
     var discovered: Set<Node> { marked.union(frontier) }
     var reachable: Set<Node> { Self.reachableFrom(root, in: successors, nodes: nodes) }
     var remaining: Set<Node> { Self.reachableFrom(frontier, in: successors, nodes: nodes) }
     var wellTyped: Bool {
-        marked.isSubset(of: nodes) && frontier.isSubset(of: nodes) && (location != .done || frontier.isEmpty)
+        marked.isSubset(of: nodes) && frontier.isSubset(of: nodes) && (position != .finished || frontier.isEmpty)
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
@@ -90,6 +85,6 @@ package struct ReachableModel {
         marked.union(remaining) == Self.reachableFrom(discovered, in: successors, nodes: nodes)
     }
     @TLAName("Inv3") @Invariant var rootReachability: Bool { reachable == marked.union(remaining) }
-    @TLAName("PartialCorrectness") @Invariant var partialCorrectness: Bool { location != .done || marked == reachable }
-    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(location == .done) }
+    @TLAName("PartialCorrectness") @Invariant var partialCorrectness: Bool { position != .finished || marked == reachable }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
