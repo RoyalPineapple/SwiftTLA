@@ -196,9 +196,9 @@ package enum ModelSourceCompiler {
                     ownPart: true, checked: checked.forOwnPart(own.view),
                     compile: compile)
             }
-            throw SourceParseDiagnostic(message: "A system is checked through its generated machine "
-                + "`\(system.name.text).Interleaving`. Compiling a system to one formal model, such as its TLA+ export, "
-                + "is not supported yet.", source: system.name)
+            throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
+                + "through its generated `\(system.name.text).Machine`. For TLA+ export, use the module gate through "
+                + "`swifttla-export`.", source: system.name)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation, checked: checked, throwingMethods: throwingMethods)
