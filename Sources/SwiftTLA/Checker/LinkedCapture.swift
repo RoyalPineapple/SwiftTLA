@@ -35,10 +35,9 @@ package final class LinkedCapture<Machine: StateMachine> {
     }
 
     private init<M: SystemMemberMachine>(_ first: M, initial: [Machine], selection: Set<Int>, plan: LinkedSearch) throws {
-        let provider = first as? any LinkedProvider
-        system = provider != nil
+        system = first is any LinkedProvider
         children = plan
-        names = provider?.reductionInputs ?? Set(M._inputNames.values)
+        names = Set(M._inputNames.values)
         guard system || (!names.isEmpty && !M.hasProcess && M._systemInsideStepCount == 0),
               M._systemCopyRoles.isEmpty, M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil,
               !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,

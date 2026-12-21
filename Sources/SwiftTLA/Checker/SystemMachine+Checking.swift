@@ -433,6 +433,15 @@ extension SystemMachine: SystemMemberMachine {
     @_documentation(visibility: internal)
     public func _reductionConfiguration() throws -> TLAStateProjection? { try configuration.formalParameters() }
 
+    /// A system's public action and its door message use the same passthrough name.
+    /// The underlying box can have a different name. Its outputs are never inputs.
+    @_documentation(visibility: internal)
+    public static var _inputNames: [String: String] {
+        var names: [String: String] = [:]
+        for entry in Spec.passthroughs where entry.input != nil { names[entry.name] = entry.name }
+        return names
+    }
+
     public typealias SystemModel = Spec.Model
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions

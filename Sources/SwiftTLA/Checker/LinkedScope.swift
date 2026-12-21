@@ -79,7 +79,7 @@ struct LinkedScope {
             guard machine.hasSameConfiguration(as: initial) else { throw LinkedPlanError.invalid }
             return try encoder.encode(fields(children.archiveKey(children.project(state))))
         }
-        let operations = node.route?.operations ?? (machine as? any LinkedProvider)?.reductionInputs
+        let operations = node.route?.operations ?? (machine is any LinkedProvider ? Set(M._inputNames.values) : nil)
         let identity = Identity(implementation: digest, configuration: try fields(settings),
                                 selection: node.selection.sorted(), operations: operations?.sorted(),
                                 discarded: node.discarded.sorted(), copies: node.copies, bounds: MemberIDPools.current.bounds,
