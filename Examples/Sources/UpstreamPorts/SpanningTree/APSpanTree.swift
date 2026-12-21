@@ -1,5 +1,4 @@
-// Nodes update their parent and distance toward a root in the Apalache version of the spanning-
-// tree exercise.
+// Each node can shorten its route to the root through a neighbor.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpanningTree/APSpanTree.tla
 
 import SwiftTLA
@@ -21,7 +20,7 @@ package struct APSpanTreeModel {
         self.root = root
         self.maxCardinality = maxCardinality
         self.edges = edges
-        parent = TotalMap(keys: nodes) { node in node }
+        parent = TotalMap(keys: nodes) { $0 }
         distanceFromRoot = TotalMap(keys: nodes) { node in node == root ? 0 : maxCardinality }
     }
 
@@ -31,18 +30,18 @@ package struct APSpanTreeModel {
     @TLAName("Next") @Action mutating func relax() throws {
         let node = try #oneOf(nodes)
         let neighbor = try #oneOf(nodes)
-        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor] < 1 + distanceFromRoot[node])
-        // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
-        let lower = distanceFromRoot[neighbor] + 1
-        let upper = distanceFromRoot[node] - 1
-        try #when(lower <= upper)
-        let distance = try #oneOf(lower...upper)
+        try #when(edges.contains(Set([node, neighbor])))
+
+        let current = distanceFromRoot[node]
+        let viaNeighbor = distanceFromRoot[neighbor]
+        try #when(viaNeighbor < current - 1)
+        let distance = try #oneOf((viaNeighbor + 1)..<current)
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]) }
-            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node] >= 0 }
+        Set(parent.keys) == nodes && parent.values.allSatisfy { nodes.contains($0) }
+            && Set(distanceFromRoot.keys) == nodes && distanceFromRoot.values.allSatisfy { $0 >= 0 }
     }
 }

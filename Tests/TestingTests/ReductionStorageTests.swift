@@ -174,7 +174,7 @@ struct ReductionStorageTests {
         }
 
         func update(_ body: @Sendable (inout State) -> Void) {
-            storage.withLock(body)
+            storage.withLock { body(&$0) }
         }
     }
 

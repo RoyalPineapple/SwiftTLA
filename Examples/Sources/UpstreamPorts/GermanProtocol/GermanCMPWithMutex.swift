@@ -127,10 +127,7 @@ package struct GermanCMPWithMutexModel {
     }
 
     @TLAName("Coherence") @Invariant var coherence: Bool {
-        nodes.allSatisfy { node in nodes.allSatisfy { peer in
-            node == peer || ((cache[node] != .exclusive || cache[peer] == .invalid)
-                && (cache[node] != .shared || cache[peer] == .invalid || cache[peer] == .shared))
-        } }
+        !cache.values.contains(.exclusive) || nodes.filter { cache[$0] != .invalid }.count == 1
     }
 
     @TLAName("Lemma_1") @Invariant var lemma: Bool {

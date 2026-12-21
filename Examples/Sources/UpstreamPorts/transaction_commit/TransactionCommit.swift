@@ -31,23 +31,19 @@ package struct TransactionCommitModel {
     }
 
     var canCommit: Bool {
-        resourceManagers.allSatisfy { manager in
-            resourceManagerStates[manager] == .prepared || resourceManagerStates[manager] == .committed
-        }
+        resourceManagerStates.values.allSatisfy { $0 == .prepared || $0 == .committed }
     }
 
     var noManagerHasCommitted: Bool {
-        !resourceManagers.contains { manager in resourceManagerStates[manager] == .committed }
+        !resourceManagerStates.values.contains(.committed)
     }
 
-    @TLAName("Prepare") @Action mutating func prepare(manager: Manager) throws {
-        try #when(resourceManagers.contains(manager))
+    @TLAName("Prepare") @Action mutating func prepare(@In(\Self.resourceManagers) manager: Manager) throws {
         try #when(resourceManagerStates[manager] == .working)
         resourceManagerStates[manager] = .prepared
     }
 
-    @TLAName("Decide") @Action mutating func commitOrAbort(manager: Manager) throws {
-        try #when(resourceManagers.contains(manager))
+    @TLAName("Decide") @Action mutating func commitOrAbort(@In(\Self.resourceManagers) manager: Manager) throws {
         if try #oneOf([true, false]) {
             try #when(resourceManagerStates[manager] == .prepared && canCommit)
             resourceManagerStates[manager] = .committed
@@ -63,6 +59,6 @@ package struct TransactionCommitModel {
     }
 
     @TLAName("TCConsistent") @Invariant var consistent: Bool {
-        noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == .aborted }
+        noManagerHasCommitted || !resourceManagerStates.values.contains(.aborted)
     }
 }

@@ -27,8 +27,8 @@ package struct GuerraouiAtomicCommitModel {
 
     var processes: ClosedRange<Int> { 1...processCount }
     var crashed: Set<Int> { Set(processes.filter { process in phases[process] == .byz }) }
-    var committed: Bool { processes.contains { process in phases[process] == .commit } }
-    var aborted: Bool { processes.contains { process in phases[process] == .abort } }
+    var committed: Bool { phases.values.contains(.commit) }
+    var aborted: Bool { phases.values.contains(.abort) }
 
     init(processCount: Int) {
         self.processCount = processCount
@@ -84,23 +84,20 @@ package struct GuerraouiAtomicCommitModel {
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashed) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        // Phase and Bool values need no test: the Swift types hold only those. The keys are tested.
         let counts = 0...processCount
         let processSet = Set(processes)
         return counts.contains(yesVotesSent) && counts.contains(noVotesSent)
             && counts.contains(faultyYesVotes) && counts.contains(faultyNoVotes)
             && Set(yesVotesReceived.keys) == processSet && Set(noVotesReceived.keys) == processSet
             && Set(phases.keys) == processSet && Set(suspectsFailure.keys) == processSet
-            && processes.allSatisfy { process in
-                (0...(yesVotesSent + faultyYesVotes)).contains(yesVotesReceived[process])
-                    && (0...(noVotesSent + faultyNoVotes)).contains(noVotesReceived[process])
-            }
+            && yesVotesReceived.values.allSatisfy { (0...(yesVotesSent + faultyYesVotes)).contains($0) }
+            && noVotesReceived.values.allSatisfy { (0...(noVotesSent + faultyNoVotes)).contains($0) }
     }
 
     @TLAName("AgrrLtl") @Temporal var agreement: TemporalProperty { .always(!(committed && aborted)) }
 
     @TLAName("AbortValidityLtl") @Temporal var abortValidity: TemporalProperty {
-        .conditional(processes.contains { process in phases[process] == .no }, then: .always(!committed), else: .always(true))
+        .conditional(phases.values.contains(.no), then: .always(!committed), else: .always(true))
     }
 
     @TLAName("CommitValidityLtl") @Temporal var commitValidity: TemporalProperty {

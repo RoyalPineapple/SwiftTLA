@@ -18,7 +18,7 @@ Each generated machine exposes these `Sendable` value types:
 The generated state keeps the authored collection types, including Swift
 `Set`, `Array` and `Dictionary` and the modeled `ZeroBasedSequence`.
 Set members and dictionary keys use formal identity. `ZeroBasedSequence` uses
-contiguous offsets from zero. Pairs and records use generated immutable
+contiguous offsets from zero. Records use generated immutable
 structs, and finite unions use generated enums.
 [Collection and indexing guide](../../../Documentation/ModelAuthoring.md)
 
