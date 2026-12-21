@@ -86,7 +86,9 @@ extension Model.Process {
         /// field and enable the continuation. A nil continuation terminates.
         package struct Call: Hashable, Sendable {
             package let role: String
-            package let operation: String
+            package let action: Name
+            package var operation: String { action.tla ?? Name.unescaped(action.swift) }
+            package var sourceOperation: String { Name.unescaped(action.swift) }
             package let arguments: [Expr]
             package let result: FieldID
             package let waiting: FieldID
@@ -94,10 +96,10 @@ extension Model.Process {
             package let span: SourceSpan
 
             package init(
-                role: String, operation: String, arguments: [Expr], result: FieldID, waiting: FieldID, continuation: Int?, span: SourceSpan
+                role: String, action: Name, arguments: [Expr], result: FieldID, waiting: FieldID, continuation: Int?, span: SourceSpan
             ) {
                 self.role = role
-                self.operation = operation
+                self.action = action
                 self.arguments = arguments
                 self.result = result
                 self.waiting = waiting

@@ -36,6 +36,7 @@ extension Gate {
         let conditional: Bool
         let node: Syntax
         var generated = false
+        var capturedLocal = false
         var name: String { identifier.text }
 
         /// A binding may outlive its Swift scope in the checked state. Only the body that
@@ -94,41 +95,25 @@ extension ProcessControl {
     ) throws(Refusal) -> Gate.ProcessNext {
         var next = next
         var synchronous: [CodeBlockItemSyntax] = []
-        var fuseRequest = false
         for item in items.reversed() {
             if isSynchronous(item) {
                 synchronous.append(item)
             } else {
-                next = try region(Array(synchronous.reversed()), then: next, attachToRequest: fuseRequest)
+                next = try region(Array(synchronous.reversed()), then: next)
                 synchronous.removeAll()
                 next = try statement(item, then: next, breakTo: breakTo)
-                fuseRequest = directLinkedAwait(item)
             }
         }
-        next = try region(Array(synchronous.reversed()), then: next, attachToRequest: fuseRequest)
+        next = try region(Array(synchronous.reversed()), then: next)
         return next
-    }
-
-    private func directLinkedAwait(_ item: CodeBlockItemSyntax) -> Bool {
-        if let source = item.item.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value {
-            return Gate.AwaitedCall(source)?.receiver != nil
-        }
-        if let source = item.item.as(ReturnStmtSyntax.self)?.expression { return Gate.AwaitedCall(source)?.receiver != nil }
-        guard let expression = expression(item) else { return false }
-        if let assignment = expression.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self) {
-            return Gate.AwaitedCall(assignment.rightOperand)?.receiver != nil
-        }
-        return Gate.AwaitedCall(expression)?.receiver != nil
-    }
-
-    private func expression(_ item: CodeBlockItemSyntax) -> ExprSyntax? {
-        item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
     }
 
     private func isSynchronous(_ item: CodeBlockItemSyntax) -> Bool {
         // Loops with no suspension would never return control to the checker.
         guard !item.item.is(WhileStmtSyntax.self), !item.item.is(ForStmtSyntax.self),
-              !item.item.is(GuardStmtSyntax.self), !Gate.AwaitedCalls(in: item).foundAwait else { return false }
+              !Gate.AwaitedCalls(in: item).foundAwait else { return false }
+        if let guarded = item.item.as(GuardStmtSyntax.self),
+           let last = guarded.body.statements.last?.item.as(ReturnStmtSyntax.self), last.expression == nil { return true }
         return !item.tokens(viewMode: .sourceAccurate).contains {
             $0.tokenKind == .keyword(.return) || $0.tokenKind == .keyword(.break)
         }
@@ -180,7 +165,10 @@ extension ProcessControl {
                 let source = binding.initializer?.value
             else { throw expressions.refuse(declaration, "A process keeps a value from a step: `let name = try await step()`.") }
             let kept = Gate.ProcessBinding(identifier: name.identifier, conditional: false, node: Syntax(name))
-            return try wait(source, kept: kept, exit: .plain(next))
+            let expected = try binding.typeAnnotation.map { annotation throws(Refusal) in
+                try TypeReader(expressions: expressions).read(annotation.type)
+            }
+            return try wait(source, kept: kept, exit: .plain(next), expecting: expected)
         }
         var expression = item.item.as(ExprSyntax.self)
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
@@ -192,9 +180,11 @@ extension ProcessControl {
             let update = assignment.with(\.rightOperand, ExprSyntax(DeclReferenceExprSyntax(baseName: kept.identifier)))
             // Make the assignment part of the resumed region, which may also
             // perform more synchronous writes or issue a second request.
-            let resumed = try region([CodeBlockItemSyntax(item: .expr(ExprSyntax(update)))], then: next,
-                attachToRequest: true, attachToRegion: true)
-            return try wait(assignment.rightOperand, kept: kept, exit: .plain(resumed))
+            let resumed = try region([CodeBlockItemSyntax(item: .expr(ExprSyntax(update)))], then: next)
+            let target = assignment.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text
+                ?? assignment.leftOperand.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+            let expected = target.flatMap { state.field($0)?.1 }
+            return try wait(assignment.rightOperand, kept: kept, exit: .plain(resumed), expecting: expected)
         }
         return try wait(expression, kept: nil, exit: .plain(next))
     }

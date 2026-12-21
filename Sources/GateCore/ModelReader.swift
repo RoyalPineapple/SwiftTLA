@@ -9,6 +9,7 @@ import SwiftTLAOutputGraph
 /// the model is returned only when nothing was refused.
 struct ModelReader {
     let file: String
+    var declarationOnly = false
     private(set) var refusals: [Refusal] = []
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
@@ -818,7 +819,8 @@ struct ModelReader {
         initializeFields()
 
         // The process: where it waits is a field of the state, named `position`.
-        let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding)
+        let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
+            declarationOnly: declarationOnly)
         var process: (shape: ProcessReader.Shape, position: FieldID)?
         if let function = processFunction, let body = function.body, let signature = header.process {
             do throws(Refusal) {
@@ -853,9 +855,9 @@ struct ModelReader {
                 for (index, local) in shape.locals.enumerated() {
                     let type = processes.fieldType(shape, local: index)
                     let start = try processes.start(shape, local: index, &scope)
-                    fields.append(.init(name: Name("process.\(local.name)", tla: local.name), type: type, start: start, span: local.span,
+                    fields.append(.init(name: Name("process.\(local.storage)", tla: local.storage), type: type, start: start, span: local.span,
                         storage: .carried))
-                    scope.declare(field: "process.\(local.name)", type)
+                    scope.declare(field: "process.\(local.storage)", type)
                 }
                 if shape.sites.contains(where: { $0.linked != nil }) {
                     let type = processes.waitingType(shape)
