@@ -141,6 +141,10 @@ extension ExprReader {
         if let array = type.as(ArrayTypeSyntax.self), case .array(let element) = actual {
             return try infer(array.element, from: element, generics: generics, bindings: &bindings)
         }
+        if let dictionary = type.as(DictionaryTypeSyntax.self), case .dictionary(let key, let value) = actual {
+            try infer(dictionary.key, from: key, generics: generics, bindings: &bindings)
+            return try infer(dictionary.value, from: value, generics: generics, bindings: &bindings)
+        }
         if let named = type.as(IdentifierTypeSyntax.self) {
             let name = named.name.text
             if let argument = named.genericArgumentClause?.arguments, argument.count == 1,
