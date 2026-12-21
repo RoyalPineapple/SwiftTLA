@@ -49,12 +49,23 @@ struct Sequencer {
     func step(_ body: [Stmt], _ scope: Translator.Scope, action: Int = 0) throws(ExportDefect) -> Step {
         // Keep physical bindings for repeated assignments and direct copies.
         // Equal values alone cannot identify which write a later read used.
-        var fields: Set<Int> = []
-        let bindWrites = translate.reportingFailures && body.contains { statement in
-            guard case .assign(let field, let value, _) = statement else { return false }
-            if case .field(let source) = value.kind, fields.contains(source.index) { return true }
-            return !fields.insert(field.index).inserted
+        func needsBindings(_ statements: [Stmt], written: inout Set<Int>) -> Bool {
+            for statement in statements {
+                switch statement {
+                case .assign(let field, let value, _):
+                    if case .field(let source) = value.kind, written.contains(source.index) { return true }
+                    if !written.insert(field.index).inserted { return true }
+                case .branch(_, let yes, let no, _):
+                    var other = written
+                    if needsBindings(yes, written: &written) || needsBindings(no, written: &other) { return true }
+                    written.formUnion(other)
+                default: continue
+                }
+            }
+            return false
         }
+        var fields: Set<Int> = []
+        let bindWrites = translate.reportingFailures && needsBindings(body, written: &fields)
         func hasChoice(_ statement: Stmt) -> Bool {
             switch statement {
             case .pick: true
