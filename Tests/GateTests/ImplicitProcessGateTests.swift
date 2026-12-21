@@ -72,6 +72,8 @@ extension ImplicitProcessGateTests {
         #expect(slot.type == .int)
         #expect(slot.field.index != 0)
         #expect(plan.turns[0].captures.map(\.field) == [slot.field])
+        #expect(plan.turns[0].inputs.isEmpty)
+        #expect(plan.turns[0].bindings.isEmpty)
         #expect(plan.turns[2].inputs.map(\.name) == ["saved"])
         let final = try #require(model.actions.last)
         #expect(final.body.contains { statement in
@@ -197,6 +199,8 @@ extension ImplicitProcessGateTests {
         let request = try #require(plan.turns.first?.call)
         let capture = try #require(plan.turns.first?.captures.first)
         #expect(request.result != capture.field)
+        #expect(plan.turns[0].inputs.isEmpty)
+        #expect(plan.turns[0].bindings.isEmpty)
         #expect(request.continuation == 1)
         #expect(plan.turns[1].inputs.map(\.name).sorted() == ["accepted", "count"])
     }

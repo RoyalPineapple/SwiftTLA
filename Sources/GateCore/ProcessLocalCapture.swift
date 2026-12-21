@@ -11,7 +11,7 @@ extension ProcessReader {
         for index in order {
             guard let items = sites[index].region else { continue }
             let source = items.map { expressions.span($0).utf8 }
-            let later = order.filter { $0 != index }.flatMap { siteUses[$0] }.filter { token in
+            let later = (order.filter { $0 != index }.flatMap { siteUses[$0] } + controlUses(sites[index])).filter { token in
                 !source.contains { $0.contains(token.positionAfterSkippingLeadingTrivia.utf8Offset) }
             }
             var carried: [(Kept, PatternBindingSyntax)] = []
@@ -28,6 +28,9 @@ extension ProcessReader {
                 }
             }
             guard !carried.isEmpty else { continue }
+            guard sites[index].linked != nil || sites[index].result.given == nil else {
+                throw expressions.refuse(carried[0].1, "A region that can finish early must keep its values after the suspension.")
+            }
             var scope = state
             for prior in order {
                 let at = carried[0].1.positionAfterSkippingLeadingTrivia.utf8Offset
@@ -100,7 +103,7 @@ extension ProcessReader {
         return (type, modelType, expression, [[0]] + tail.paths.map { [1] + $0 })
     }
 
-    private func uses(_ site: Site) -> [TokenSyntax] {
+    private func controlUses(_ site: Site) -> [TokenSyntax] {
         func tests(_ next: Next) -> [TokenSyntax] {
             switch next {
             case .test(let token, let yes, let no): [token] + tests(yes) + tests(no)
@@ -108,11 +111,13 @@ extension ProcessReader {
             case .site, .finished, .loop, .advance: []
             }
         }
-        let control: [TokenSyntax]
         switch site.exit {
-        case .plain(let next): control = tests(next)
-        case .decision(let yes, let no): control = tests(yes) + tests(no)
+        case .plain(let next): return tests(next)
+        case .decision(let yes, let no): return tests(yes) + tests(no)
         }
+    }
+
+    private func uses(_ site: Site) -> [TokenSyntax] {
         let nodes = (site.region ?? []).map(Syntax.init) + (site.linked.map { [Syntax($0.source.invocation.call)] } ?? [])
         let references = nodes.flatMap { node in
             node.tokens(viewMode: .sourceAccurate).filter { token in
@@ -120,14 +125,14 @@ extension ProcessReader {
                 return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
             }
         }
-        return references + control + site.calls.flatMap { $0 }.flatMap(\.references)
+        return references + controlUses(site) + site.calls.flatMap { $0 }.flatMap(\.references)
     }
 }
 
 /// A later reference to a same-spelled, inner declaration does not make an
 /// outer binding live. Resolve each occurrence to the declaration whose
 /// lexical scope contains it and whose declaration is innermost/latest.
-private final class ProcessLexicalBindings: SyntaxVisitor {
+final class ProcessLexicalBindings: SyntaxVisitor {
     private var bindings: [Gate.ProcessBinding] = []
 
     init(in declaration: StructDeclSyntax) {
@@ -140,13 +145,17 @@ private final class ProcessLexicalBindings: SyntaxVisitor {
         return .visitChildren
     }
 
-    func resolves(_ token: TokenSyntax, to binding: Gate.ProcessBinding) -> Bool {
+    private func innermost(_ token: TokenSyntax) -> Gate.ProcessBinding? {
         let location = token.positionAfterSkippingLeadingTrivia.utf8Offset
-        guard token.text == binding.name, binding.visible.contains(location) else { return false }
-        let innermost = bindings.filter { $0.name == binding.name && $0.visible.contains(location) }.max {
+        return bindings.filter { $0.name == token.text && $0.visible.contains(location) }.max {
             $0.visible.lowerBound < $1.visible.lowerBound
         }
-        return innermost?.identifier.id == binding.identifier.id
+    }
+
+    func isLocal(_ token: TokenSyntax) -> Bool { innermost(token) != nil }
+
+    func resolves(_ token: TokenSyntax, to binding: Gate.ProcessBinding) -> Bool {
+        innermost(token)?.identifier.id == binding.identifier.id
     }
 }
 

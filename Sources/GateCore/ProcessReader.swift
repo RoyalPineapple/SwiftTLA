@@ -256,7 +256,8 @@ struct ProcessReader {
                 expression: ExprSyntax(reference))
             inputs.append(.init(name: name, type: type, parameter: parameter, actual: argument, references: references))
         }
-        for local in locals {
+        let produced = Set(site.captures.compactMap(\.local))
+        for (index, local) in locals.enumerated() where !produced.contains(index) {
             let uses = references.filter { $0.text == local.name && local.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset) }
             capture(local.name, local.wrapped, local.typeSyntax, uses)
         }
@@ -1009,7 +1010,12 @@ struct ProcessControl {
                 let method = sites[index].step.name.text
                 sites[index].region = merged
                 sites[index].step = regionMethod(merged, name: method)
-                sites[index].result = try regionResult(merged)
+                if next.step.signature.returnClause != nil {
+                    sites[index].step.signature.returnClause = next.step.signature.returnClause
+                    sites[index].result = try reader.result(of: sites[index].step)
+                } else {
+                    sites[index].result = try regionResult(merged)
+                }
                 sites[index].kept = next.kept
                 sites[index].linked = next.linked
                 sites[index].exit = next.exit
@@ -1050,19 +1056,38 @@ struct ProcessControl {
            sites[index].calls.count == calls.count + 1 {
             tail = sites[index]
         }
-        let merged = items + (tail?.region ?? [])
-        if merged.contains(where: { $0.item.is(GuardStmtSyntax.self) }) {
-            let end = tail?.exit ?? .plain(next)
-            guard end == .plain(returnTo ?? .finished), tail?.linked == nil else {
-                throw expressions.refuse(merged.first ?? items[0], "A guard that returns must finish its synchronous process region.")
+        var merged = items + (tail?.region ?? [])
+        var exit = tail?.exit ?? .plain(next)
+        let ending = returnTo ?? .finished
+        var method = regionMethod(merged, name: regionName())
+        let result: ProcessReader.Result
+        if let returnClause = tail?.step.signature.returnClause {
+            // A suffix already resolved its early exits; keep their shape.
+            guard !ProcessRegionReturns(in: items).found else {
+                throw expressions.refuse(items[0], "This region has overlapping early returns before a suspension.")
             }
+            method.signature.returnClause = returnClause
+            result = try reader.result(of: method)
+        } else if ProcessRegionReturns(in: merged).found, exit != .plain(ending) {
+            guard case .plain(let following) = exit, tail?.linked == nil else {
+                throw expressions.refuse(items[0], "An early return before a linked request needs its own completed region.")
+            }
+            let rewrites = ProcessRegionReturns(in: merged)
+            if let value = rewrites.value {
+                throw expressions.refuse(value, "A process region returns without a value.")
+            }
+            merged = try rewrites.booleanRegion(merged, at: items[0], expressions: expressions)
+            method = regionMethod(merged, name: regionName())
+            method.signature.returnClause = ReturnClauseSyntax(type: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Bool"))))
+            exit = .decision(onTrue: following, onFalse: ending)
+            result = try reader.result(of: method)
+        } else {
+            result = try regionResult(merged)
         }
-        let method = regionMethod(merged, name: regionName())
-        // A join may have more than one predecessor. Sharing the same suffix
-        // means sharing its authored statements, not mutating the existing
-        // location so that an unrelated predecessor executes our prefix.
-        sites.append(.init(step: method, result: try regionResult(merged), kept: tail?.kept,
-            calls: calls + [[]], region: merged, linked: tail?.linked, frame: frame, exit: tail?.exit ?? .plain(next)))
+        // A join may have more than one predecessor. Build an executable
+        // location for this path without mutating its shared successor.
+        sites.append(.init(step: method, result: result, kept: tail?.kept,
+            calls: calls + [[]], region: merged, linked: tail?.linked, frame: frame, exit: exit))
         return .site(sites.count - 1)
     }
 
