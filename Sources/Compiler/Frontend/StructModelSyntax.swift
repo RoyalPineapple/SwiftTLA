@@ -1,5 +1,6 @@
 import SwiftParser
 import SwiftSyntax
+import SwiftSyntaxBuilder
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
@@ -541,9 +542,17 @@ package struct StructModelSyntax {
         if kept.count != variable.modifiers.count {
             variable = variable.with(\.modifiers, kept).with(\.leadingTrivia, variable.leadingTrivia)
         }
-        if field.binding.initializer != nil, initialDomains[field.name] != nil {
-            variable.bindings = PatternBindingListSyntax([field.binding.with(\.initializer, nil)])
+        var binding = field.binding
+        // The nested State macro sees only this declaration. Carry the checked
+        // type when its initializer is not a self-typing integer or Boolean.
+        if !field.setting, binding.typeAnnotation == nil,
+           let checked = checkedModel?.fields.first(where: { $0.name.swift == field.identifier.text }),
+           let type = CompiledValueType.checkedStorage(checked.type), type != .int, type != .bool {
+            let spelling = TypeSyntax(stringLiteral: type.inferredSpelling).with(\.trailingTrivia, .space)
+            binding.typeAnnotation = TypeAnnotationSyntax(colon: .colonToken(trailingTrivia: .space), type: spelling)
         }
+        if initialDomains[field.name] != nil { binding.initializer = nil }
+        variable.bindings = PatternBindingListSyntax([binding])
         return DeclSyntax(variable)
     }
 
