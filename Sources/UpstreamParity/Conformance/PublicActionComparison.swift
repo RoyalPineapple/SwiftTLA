@@ -9,12 +9,21 @@ extension CheckedGraphSpecification {
     ) throws -> [RenderedPublicActionCheck] {
         func state(_ projection: TLAStateProjection) throws -> [TLAName: Literal] {
             var values = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
-            if let position { try position.restore(in: &values) }
-            guard Set(values.keys) == Set(exported.identifiers.variables.keys.map(\.text)) else {
+            var required = Set(exported.identifiers.variables.keys.map(\.text))
+            if let position {
+                if let native = position.native, values[native] == nil {
+                    // A public State omits the private program counter. Init still
+                    // chooses its real start and the action controls its successor.
+                    required.remove(position.exported)
+                } else {
+                    try position.restore(in: &values)
+                }
+            }
+            guard Set(values.keys) == required else {
                 throw EvidenceFormatError.invalidField(record: model.name.swift, field: "public action state")
             }
             var result: [TLAName: Literal] = [:]
-            for (name, swift) in exported.identifiers.variables {
+            for (name, swift) in exported.identifiers.variables where required.contains(name.text) {
                 guard let field = model.fields.first(where: { $0.name.swift == swift }), let value = values[name.text] else {
                     throw EvidenceFormatError.invalidField(record: model.name.swift, field: name.text)
                 }
