@@ -4,6 +4,28 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct TypedSelectionTests {
+    private func selection<Fixture>(_ model: Fixture.Type, step: String = "select") throws -> CheckedTurn {
+        let turn = try CheckedTurn(model, in: "TypedSelectionFixtures.swift")
+        let safe = try turn.safety(step)
+        let failure = try turn.failure(step)
+        #expect(turn.bundle.cfg.contains("INVARIANT \(step)_defined"))
+        #expect(turn.bundle.tla.contains("\(step) == IF \(safe) THEN "))
+        #expect(turn.bundle.tla.contains("\(failure) == "))
+        #expect(turn.bundle.tla.contains(#"<<"noSatisfyingChoice", <<>>>>"#))
+        #expect(!turn.bundle.tla.contains("Cardinality("))
+        return turn
+    }
+
+    private func checkStringOrder(_ turn: CheckedTurn, domain: String) throws {
+        let action = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("select == ") })
+        #expect(action.contains(#"\in \#(domain) : TRUE}"#))
+        #expect(action.contains(#"\A other"#))
+        #expect(action.contains("SwiftUTF8(first"))
+        #expect(action.contains("SwiftUTF8(other"))
+        #expect(action.contains("] < right"))
+        #expect(action.contains(#"\subseteq DOMAIN right"#))
+    }
+
     @Test("Selection reads the current generated state")
     func selectionUsesCurrentState() throws {
         var machine = try IncreasingSelection.Machine.makeMachine()
@@ -27,12 +49,11 @@ struct TypedSelectionTests {
             return
         }
         #expect(choice.children.count == 2)
-        let module = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        // Binder names are normalised: the parser names them after the model's structure.
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
-        let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
-            .first { $0.hasPrefix("advance ==") })
-        #expect(renderedAction == #"advance == (IF (\E __SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)) THEN (LET __atomic_0 == (LET __IncreasingSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)} IN (CHOOSE __SELECT_MEMBER__ \in __IncreasingSelection_choiceCandidates0 : (\A __IncreasingSelection_choiceOther1 \in __IncreasingSelection_choiceCandidates0 : __SELECT_MEMBER__ <= __IncreasingSelection_choiceOther1))) IN (TRUE /\ position' = __atomic_0)) ELSE FALSE)"#)
+        let turn = try selection(IncreasingSelection.self, step: "advance")
+        let safe = try turn.safety("advance")
+        #expect(turn.bundle.tla.contains(#"SwiftMin(s) == CHOOSE x \in s : \A y \in s : x <= y"#))
+        #expect(turn.bundle.tla.contains(#"\#(safe) == position2 = "advance" => {each \in {1, 2, 3} : each > position} /= {}"#))
+        #expect(turn.bundle.tla.contains(#"advance == IF \#(safe) THEN position2 = "advance" /\ position' = SwiftMin({each \in {1, 2, 3} : each > position}) /\ position2' = "advance" ELSE FALSE"#))
     }
 
     @Test("Boolean selection prefers false in both generated outputs")
@@ -65,12 +86,10 @@ struct TypedSelectionTests {
         try machine.step(.Terminating)
         #expect(machine.snapshot == completed)
 
-        let module = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        // Binder names are normalised: the parser names them after the model's structure.
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
-        let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
-            .first { $0.hasPrefix("select ==") })
-        #expect(renderedAction == #"select == (((pc = "select")) = TRUE /\ (IF (\E __SELECT_MEMBER__ \in {FALSE, TRUE} : TRUE) THEN (LET __atomic_0 == (LET __BooleanSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {FALSE, TRUE} : TRUE} IN (CHOOSE __SELECT_MEMBER__ \in __BooleanSelection_choiceCandidates0 : (\A __BooleanSelection_choiceOther1 \in __BooleanSelection_choiceCandidates0 : (__SELECT_MEMBER__ = FALSE \/ __BooleanSelection_choiceOther1 = TRUE)))) IN ((TRUE /\ flag' = __atomic_0) /\ pc' = "Done")) ELSE FALSE))"#)
+        let turn = try selection(BooleanSelection.self)
+        let safe = try turn.safety("select")
+        #expect(turn.bundle.tla.contains(#"\#(safe) == position = "select" => {each \in {TRUE, FALSE} : TRUE} /= {}"#))
+        #expect(turn.bundle.tla.contains(#"select == IF \#(safe) THEN position = "select" /\ flag' = (IF FALSE \in {each \in {TRUE, FALSE} : TRUE} THEN FALSE ELSE TRUE) /\ position' = "finished" ELSE FALSE"#))
     }
 
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
@@ -97,10 +116,8 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == .alpha)
 
-        let module = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
-        #expect(renderedAction.contains("= \"alpha\" -> 0 []"))
-        #expect(renderedAction.contains("= \"zed\" -> 1"))
+        let turn = try selection(EnumSelection.self)
+        #expect(turn.bundle.tla.contains(#"selected' = (LET candidates == {each \in {"zed", "alpha"} : TRUE} IN IF "alpha" \in candidates THEN "alpha" ELSE "zed")"#))
     }
 
     @Test("Closed String selection uses the same least value in Swift and TLA+")
@@ -122,10 +139,8 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == "alpha")
 
-        let module = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
-        #expect(renderedAction.contains("= \"alpha\" -> 0 []"))
-        #expect(renderedAction.contains("= \"zed\" -> 1"))
+        let turn = try selection(StringSelection.self)
+        try checkStringOrder(turn, domain: #"{"zed", "alpha"}"#)
     }
 
     @Test("Canonical Unicode selection has the same least value in Swift and TLA+")
@@ -146,10 +161,8 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == "z")
 
-        let module = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
-        #expect(renderedAction.contains("= \"z\" -> 0 []"))
-        #expect(renderedAction.contains("= \"__SwiftTLA_UTF8_V1__C3A9\" -> 1"))
+        let turn = try selection(CanonicalUnicodeStringSelection.self)
+        try checkStringOrder(turn, domain: #"{"__SwiftTLA_UTF8_V1__C3A9", "z"}"#)
     }
 
     @Test("String selection from a state set selects its least UTF-8 member")
@@ -158,10 +171,9 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == "z")
 
-        let module = try compiledFixture(StateDependentUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root
-        let action = try #require(module.tla.split(separator: "\n").first { $0.hasPrefix("select ==") })
-        #expect(action.contains(#"\in candidates :"#))
-        #expect(action.contains(#"\A "#) && action.contains("__SwiftTLAStringLE("))
+        let turn = try selection(StateDependentUnicodeStringSelection.self)
+        try checkStringOrder(turn, domain: "candidates")
+        let module = turn.bundle.root
         Attachment.record(Array(module.tla.utf8), named: "\(module.name).tla")
         Attachment.record(Array(try #require(module.cfg).utf8), named: "\(module.name).cfg")
     }
@@ -182,12 +194,9 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == [1])
 
-        let module = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        // Binder names are normalised: the parser names them after the model's structure.
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
-        let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
-            .first { $0.hasPrefix("select ==") })
-        #expect(renderedAction == #"select == (((pc = "select")) = TRUE /\ (IF (\E __SELECT_MEMBER__ \in {<<1, 0>>, <<1>>, <<2>>} : TRUE) THEN (LET __atomic_0 == (LET __SequenceSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {<<1, 0>>, <<1>>, <<2>>} : TRUE} IN (CHOOSE __SELECT_MEMBER__ \in __SequenceSelection_choiceCandidates0 : (\A __SequenceSelection_choiceOther1 \in __SequenceSelection_choiceCandidates0 : (CASE __SELECT_MEMBER__ = <<1>> -> 0 [] __SELECT_MEMBER__ = <<1, 0>> -> 1 [] __SELECT_MEMBER__ = <<2>> -> 2) <= (CASE __SequenceSelection_choiceOther1 = <<1>> -> 0 [] __SequenceSelection_choiceOther1 = <<1, 0>> -> 1 [] __SequenceSelection_choiceOther1 = <<2>> -> 2)))) IN ((TRUE /\ selected' = __atomic_0) /\ pc' = "Done")) ELSE FALSE))"#)
+        let turn = try selection(SequenceSelection.self)
+        let safe = try turn.safety("select")
+        #expect(turn.bundle.tla.contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first2 \in candidates : \A other3 \in candidates : (\E index4 \in DOMAIN first2 \intersect DOMAIN other3 : first2[index4] < other3[index4] /\ (\A earlier5 \in 1..index4 - 1 : first2[earlier5] = other3[earlier5])) \/ (DOMAIN first2 \subseteq DOMAIN other3 /\ (\A index4 \in DOMAIN first2 \intersect DOMAIN other3 : first2[index4] = other3[index4]))) /\ position' = "finished" ELSE FALSE"#))
     }
 
     @Test("An empty matching domain fails when the choice is evaluated")
@@ -198,35 +207,33 @@ struct TypedSelectionTests {
 
     @Test("A missing String selection is an evaluation failure in TLA+")
     func missingStringSelectionHasMatchingFailure() throws {
-        let rendered = try compiledFixture(MissingStringSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
+        let turn = try selection(MissingStringSelection.self)
+        #expect(turn.bundle.tla.contains(#"{each \in {"alpha"} : FALSE} /= {}"#))
     }
 
     @Test("A nested empty selection emits a TLA failure check")
     func nestedMissingSelectionHasNoTransition() throws {
-        let rendered = try compiledFixture(NestedMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
-        let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
-        #expect(declarations.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
+        let turn = try selection(NestedMissingSelection.self, step: "advance")
+        #expect(turn.bundle.tla.contains(#"{each \in {1} : FALSE} /= {}"#))
+        #expect(turn.bundle.tla.contains(#"position' = SwiftMin({each \in {1} : FALSE}) + 1"#))
     }
 
     @Test("An empty choice inside a sequence fails the TLA check")
     func aggregateMissingSelectionHasMatchingFailure() throws {
-        let rendered = try compiledFixture(AggregateMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
-        let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
-        #expect(lines.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
-        #expect(lines.contains { $0.hasPrefix("select == (IF ") })
+        let turn = try selection(AggregateMissingSelection.self)
+        #expect(turn.bundle.tla.contains(#"selected' = <<SwiftMin({each \in {1} : FALSE}), 0>>"#))
+        #expect(turn.bundle.tla.contains(#"{each \in {1} : FALSE} /= {}"#))
     }
 
     @Test("A successful nested selection emits a check for subsequent addition overflow")
     func nestedSelectionOverflowHasNoTransition() throws {
-        let rendered = try compiledFixture(NestedOverflowSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
-        let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
-        #expect(declarations.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
-        #expect(declarations.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0 ==") })
-        #expect(declarations.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0 ==") })
+        let turn = try selection(NestedOverflowSelection.self, step: "advance")
+        let failure = try turn.failure("advance")
+        let branch = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == IF ") })
+        #expect(branch.contains(#"TRUE} /= {} THEN <<"integerOverflow.addition", <<LET candidates =="#))
+        #expect(branch.contains("32767, 65535, 65535, 65535"))
+        #expect(branch.contains(#"0, 0, 0, 1>>>>>> ELSE <<"noSatisfyingChoice", <<>>>>"#))
+        #expect(turn.bundle.tla.contains("__SwiftIntCanAdd("))
     }
 
     @Test("The branch that skips an empty choice takes its step")
@@ -239,16 +246,17 @@ struct TypedSelectionTests {
             #expect(machine.state.selected == 2)
         }
 
-        let rendered = try compiledFixture(ConditionalSelectionFailure.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
+        let turn = try selection(ConditionalSelectionFailure.self)
+        #expect(turn.bundle.tla.contains(#"attempt => {each \in {1} : FALSE} /= {}"#))
+        #expect(turn.bundle.tla.contains("ELSE selected' = 2"))
     }
 
     @Test("An empty choice in an If condition is an evaluation failure in TLA+")
     func conditionalChoiceConditionFailureHasNoTransition() throws {
         #expect(try ConditionalChoiceConditionFailure.Machine.makeMachine().state.selected == 0)
 
-        let rendered = try compiledFixture(ConditionalChoiceConditionFailure.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
+        let turn = try selection(ConditionalChoiceConditionFailure.self)
+        #expect(turn.bundle.tla.contains(#"{each \in {TRUE} : FALSE} /= {}"#))
     }
 
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
@@ -257,8 +265,9 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == [1])
 
-        let rendered = try compiledFixture(DynamicSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
+        let turn = try selection(DynamicSequenceSelection.self)
+        #expect(turn.bundle.tla.contains(#"first3[index5] < other4[index5]"#))
+        #expect(turn.bundle.tla.contains(#"DOMAIN first3 \subseteq DOMAIN other4"#))
     }
 
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
@@ -267,8 +276,9 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == [false])
 
-        let rendered = try compiledFixture(DynamicBooleanSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
+        let turn = try selection(DynamicBooleanSequenceSelection.self)
+        #expect(turn.bundle.tla.contains(#"first3[index5] = FALSE /\ other4[index5] = TRUE"#))
+        #expect(turn.bundle.tla.contains(#"DOMAIN first3 \subseteq DOMAIN other4"#))
     }
 }
 

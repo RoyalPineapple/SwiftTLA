@@ -34,6 +34,12 @@ extension TLA {
         TLA(StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)), .closed)
     }
 
+    /// The decoder compares the on-wire prefix itself. Passing this marker through
+    /// string(_:) would escape it as a user value beginning with that prefix.
+    static var formalStringPrefix: TLA {
+        TLA(StringLiteralExprSyntax(content: FormalStringEncoding.prefix), .closed)
+    }
+
     // MARK: Operators
 
     public static func infix(_ op: TLAInfixOperator, _ left: TLA, _ right: TLA) -> TLA {

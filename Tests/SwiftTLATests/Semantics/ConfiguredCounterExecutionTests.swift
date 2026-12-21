@@ -18,7 +18,7 @@ struct ConfiguredCounterExecutionTests {
         #expect(four.tlaBundle.cfg.contains("CONSTANT stopAtLimit = FALSE"))
         #expect(two.checkNames == ["OrderedCopy", "Bounded", "AtLimit", "__pcal_assert_0"])
         let assertion = two.violationOperator(for: "__pcal_assert_0")
-        #expect(assertion == "advance_defined")
+        #expect(assertion.hasPrefix("advance_assertion0"))
         #expect(two.tlaBundle.cfg.contains("INVARIANT \(assertion)"))
         #expect(two.reachabilityNames == ["AtLimit"])
         #expect(two.checksDeadlock && four.checksDeadlock)

@@ -18,12 +18,21 @@ extension Translator {
                 result = .ifThenElse(.infix(.isIn, value, .name(candidates)), value, result)
             }
             return .letIn(candidates, matches, result)
-        case .int, .array(.int):
+        case .int, .string, .array(.int), .array(.bool):
             let candidates = fresh("candidates"), first = fresh("first"), other = fresh("other")
             let lhs = TLA.name(first), rhs = TLA.name(other)
             let order: TLA
-            if case .array = element {
-                order = lexicographic(lhs, rhs)
+            if element == .string {
+                let left = fresh("left"), right = fresh("right")
+                let bytes = lexicographic(.name(left), .name(right)) { .infix(.less, $0, $1) }
+                order = .letIn(left, .call(Prelude.utf8.name, [lhs]), .letIn(right, .call(Prelude.utf8.name, [rhs]), bytes))
+            } else if case .array(let item) = element {
+                order = lexicographic(lhs, rhs) { a, b in
+                    if item == .bool {
+                        return .infix(.and, .infix(.equal, a, .bool(false)), .infix(.equal, b, .bool(true)))
+                    }
+                    return words.map { .call(TLAName($0.less)!, [a, b]) } ?? .infix(.less, a, b)
+                }
             } else if let words {
                 order = .call(TLAName(words.lessEqual)!, [lhs, rhs])
             } else {
@@ -37,7 +46,7 @@ extension Translator {
 
     /// The first different element decides. Only a shared prefix is ordered
     /// by length. Quantify over common positions so neither subscript can fail.
-    private func lexicographic(_ lhs: TLA, _ rhs: TLA) -> TLA {
+    private func lexicographic(_ lhs: TLA, _ rhs: TLA, less: (TLA, TLA) -> TLA) -> TLA {
         let index = fresh("index"), earlier = fresh("earlier")
         let common = TLA.infix(.intersection, .prefix(.domain, lhs), .prefix(.domain, rhs))
         func equal(_ position: TLAName) -> TLA {
@@ -46,8 +55,7 @@ extension Translator {
         let prefix = TLA.infix(.range, .int(1), .infix(.minus, .name(index), .int(1)))
         let equalBefore = TLA.quantified(.forAll, earlier, in: prefix, equal(earlier))
         let left = TLA.apply(lhs, [.name(index)]), right = TLA.apply(rhs, [.name(index)])
-        let less = words.map { TLA.call(TLAName($0.less)!, [left, right]) } ?? .infix(.less, left, right)
-        let firstDifference = TLA.quantified(.exists, index, in: common, .infix(.and, less, equalBefore))
+        let firstDifference = TLA.quantified(.exists, index, in: common, .infix(.and, less(left, right), equalBefore))
         let noLonger = TLA.infix(.subsetOrEqual, .prefix(.domain, lhs), .prefix(.domain, rhs))
         return .infix(.or, firstDifference, .infix(.and, noLonger, .quantified(.forAll, index, in: common, equal(index))))
     }
