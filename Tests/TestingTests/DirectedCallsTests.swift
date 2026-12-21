@@ -6,10 +6,10 @@ struct DirectedCallsTests {
     @Test("The result uses the value at the return point and requires a waiting caller")
     func results() throws {
         let start = try Inventory.Machine.makeMachine()
-        let first = try #require(start._systemSteps(for: .reserve).first)
+        let first = try #require(try start._systemSteps(for: .reserve).first)
         #expect(try first.requests.first?.value(as: Bool.self) == true)
         #expect(first.member.state.available == false)
-        let second = try #require(first.member._systemSteps(for: .reserve).first)
+        let second = try #require(try first.member._systemSteps(for: .reserve).first)
         #expect(try second.requests.first?.value(as: Bool.self) == false)
         let door = LinkedDoor(Inventory(), role: "inventory")
         #expect(throws: LinkedDoorError.requiresCaller) { try door.send(.reserve) }

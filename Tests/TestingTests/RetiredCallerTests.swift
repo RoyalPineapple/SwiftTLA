@@ -26,7 +26,8 @@ struct RetiredCallerTests {
     private func take(_ action: Machine.Action, on machine: inout Machine, recording turns: inout [RecordedTurn]) throws {
         let before = machine.snapshot
         try machine.step(action)
-        turns.append(try #require(try machine._recordedTurn(action, from: before, to: machine.snapshot)))
+        let recorded = try machine._recordedTurn(action, from: before, to: machine.snapshot)
+        turns.append(try #require(recorded))
     }
 
     private func takeInside(_ machine: inout Machine, recording turns: inout [RecordedTurn],
@@ -46,9 +47,10 @@ struct RetiredCallerTests {
     @Test("An old result is retired when its caller ID is reused", arguments: [false, true])
     func retiredResult(servedBeforeRemoval: Bool) throws {
         let id = MemberID<Checkout>(number: 1)
-        let start = try #require(Machine.initialMachines(copies: ["buyers": 1]).first)
+        let start = try #require(try Machine.initialMachines(copies: ["buyers": 1]).first)
         var machine = start
-        var turns = [try #require(try start._recordedTurn(nil, from: nil, to: start.snapshot))]
+        let initial = try start._recordedTurn(nil, from: nil, to: start.snapshot)
+        var turns = [try #require(initial)]
         try take(.add(id: id), on: &machine, recording: &turns)
         try takeInside(&machine, recording: &turns) { self.messages($0, replies: false).count == 1 }
         let sent = try #require(messages(machine, replies: false).first?.address)
@@ -140,7 +142,7 @@ struct RetiredCallerTests {
         #expect(checked.claims["reinserted"] == .reached)
         #expect(concrete.claims == checked.claims)
         let witness = try #require(checked.witnesses["reinserted"])
-        let start = try #require(Machine.initialMachines(copies: ["buyers": 1]).first)
+        let start = try #require(try Machine.initialMachines(copies: ["buyers": 1]).first)
         let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
                                       turns: witness.steps.compactMap(\.turn), cycleStart: nil,
                                       property: Machine.Property.reinserted)
