@@ -32,6 +32,10 @@ extension ModelExpansion {
         providingAttributesFor member: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AttributeSyntax] {
+        // A member-attribute callback runs once per declaration. Only nested
+        // types and asynchronous procedures can receive an attribute here.
+        guard member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self)
+            || member.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil else { return [] }
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads"
                   || (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
@@ -64,21 +68,20 @@ extension ModelExpansion {
            WiredSystemSyntax.recognizes(declaration) {
             return ["@_TLAProcessWitness"]
         }
-        // The types of a model with members and an own part are the own part's. A model declared inside is a member.
-        if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
-            if let model = member.as(StructDeclSyntax.self), ModelSourceCompiler.modelAttribute(in: model) != nil { return [] }
-            // A member and an @Outputs method are no part of the own part. Swift's expansion of the member attributes
-            // runs on a copy of the struct, so they are told apart by their marks, not by where they stand.
-            if let variable = member.as(VariableDeclSyntax.self), WiredSystemSyntax.isMarkedMember(variable) { return [] }
-            if let function = member.as(FunctionDeclSyntax.self), WiredSystemSyntax.isHandler(function) { return [] }
-            return try expandMemberAttributes(of: node, attachedTo: own.view, providingAttributesFor: member)
-        }
         if let record = member.as(StructDeclSyntax.self) {
             // Swift can present a generic parameter as a synthetic struct to a member-attribute macro.
             guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   declaration.memberBlock.members.contains(where: {
                       $0.decl.as(StructDeclSyntax.self)?.name.sourceIdentifierName == record.name.sourceIdentifierName
                   }) else { return [] }
+            // A nested model owns its declarations. For a record the own
+            // view determines whether SwiftTLA supplies value conformance.
+            if WiredSystemSyntax.recognizes(declaration) {
+                guard ModelSourceCompiler.modelAttribute(in: record) == nil else { return [] }
+                if let own = (try? WiredSystemSyntax.read(declaration))?.own {
+                    return ModelSourceCompiler.isStructModel(own.view) ? ["@_TLARecordValue"] : []
+                }
+            }
             return ModelSourceCompiler.isStructModel(declaration) ? ["@_TLARecordValue"] : []
         }
         guard let enumeration = member.as(EnumDeclSyntax.self),
