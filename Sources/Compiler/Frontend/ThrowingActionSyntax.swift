@@ -53,6 +53,13 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
         return effects.tokens(viewMode: .sourceAccurate).map(\.text) == ["throws"]
     }
 
+    /// Apply the same lexical normalization to a synchronous region supplied by Gate.
+    static func normalizedRegion(_ method: FunctionDeclSyntax) -> FunctionDeclSyntax {
+        let blanking = Blanking(methods: [method.id])
+        let words = ModelWordCalls(viewMode: .sourceAccurate)
+        return words.rewrite(blanking.rewrite(method)).as(FunctionDeclSyntax.self) ?? method
+    }
+
     /// The node of `root` with the kind and the trimmed source range of `target`, which belongs to another tree
     /// with the same offsets. A node that began with `try` in one tree begins after it in the other, so words
     /// `try` before the start of `target` are part of the match.

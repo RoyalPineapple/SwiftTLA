@@ -10,9 +10,14 @@ extension StructModelSyntax {
         let parameter: Parameter?
         let awaited: [String: Set<String>]
         let stepResults: [String: Gate.StepResult]
+        let implicitSteps: [String: FunctionDeclSyntax]
         let checked: SwiftTLACheckedModel.Model.Process?
         let diagnostic: SourceParseDiagnostic?
         var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
+
+        var implicitMethods: [FunctionDeclSyntax] {
+            checked?.turns.compactMap { implicitSteps[$0.method.swift] } ?? []
+        }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
             let result: Gate.StepResult
@@ -58,8 +63,11 @@ extension StructModelSyntax {
             for procedure in procedures {
                 source += overload(procedure, result: procedure.signature.returnClause?.type)
             }
-            for turn in turns + procedureTurns {
-                if !procedures.isEmpty { source += overload(turn.function, result: turn.payloadType, instance: true) }
+            let instanceProcess = !function.modifiers.contains { $0.name.text == "static" }
+            for turn in turns + procedureTurns where implicitSteps[turn.swiftName] == nil {
+                if instanceProcess || !procedures.isEmpty {
+                    source += overload(turn.function, result: turn.payloadType, instance: true)
+                }
                 source += overload(turn.function, result: turn.payloadType)
             }
             // The checked order includes the terminal case and disambiguates
@@ -125,6 +133,7 @@ extension StructModelSyntax {
         let parameter = header.parameters(of: method, in: model).first
         return ProcessMethod(function: method, parameter: parameter,
             awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:],
+            implicitSteps: checked?.implicitSteps ?? [:],
             checked: checked?.process, diagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {
                 SourceParseDiagnostic(message: $0.message, source: $0.node)
             })
