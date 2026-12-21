@@ -1589,7 +1589,7 @@
         "entryDisposition": "supported",
         "entryRule": "Type parameters and constraints are admitted through the generic model reader. Equality-only keys and ordered keys permit different operations.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelTypeParameters.swift#read",
+          "Sources/GateCore/Gate+KeyParameters.swift#keyParameters",
           "Sources/Compiler/Frontend/SourceTypeResolver.swift#resolveType"
         ],
         "relatedConstructs": [],
@@ -3130,7 +3130,7 @@
         "entryRule": "The admitted symmetry scope is a declared model-value set, independent sets, or a supported derived key domain. Liveness and the selected TLC checking mode restrict reduction.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#case .symmetry",
-          "Sources/Compiler/Frontend/ModelTypeParameters.swift#read"
+          "Sources/GateCore/Gate+KeyParameters.swift#keyParameters"
         ],
         "relatedConstructs": [
           "M7.7"
