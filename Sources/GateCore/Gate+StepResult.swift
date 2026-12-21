@@ -71,11 +71,18 @@ extension Gate {
         package let payload: TypeSyntax?
         package let kind: ProcessTurnKind
         package var qualified = false
+        package private(set) var body: StepBody?
 
         package static var unit: Self { .init(payload: nil, kind: .unit) }
 
         package static func read(_ step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
-            _ = try awaitedBody(step, as: .step)
+            let block = try awaitedBody(step, as: .step)
+            var result = try signature(of: step, in: model)
+            result.body = try StepBody.read(Array(block.statements), result: result, at: block, implicit: true)
+            return result
+        }
+
+        private static func signature(of step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
             guard (step.name.identifier?.name ?? step.name.text) != "finished" else {
                 throw HeaderError(message: "`finished` is the position after the last step; name the step something else.", source: step.name)
             }

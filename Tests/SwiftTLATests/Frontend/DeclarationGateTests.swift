@@ -118,6 +118,23 @@ struct DeclarationGateTests {
         #expect(result.payload?.trimmedDescription == "Void")
     }
 
+    @Test func aProcedureCannotRequestAnOutputBetweenTurns() throws {
+        let declaration = try read("""
+            @TLAModel(outputs: Report.self) struct Reporter {
+                private(set) var count = 0
+                @Process private static func run() async throws { try await report() }
+                private func report() async throws {
+                    try await step()
+                    outputs.done()
+                }
+                @Step private mutating func step() { count += 1 }
+            }
+            """)
+        let issue = try #require(declaration.diagnostics.first)
+        #expect(issue.message == "Request an output inside a step. Code between steps is only order.")
+        #expect(issue.node.trimmedDescription == "outputs.done()")
+    }
+
     @Test func explicitOptionalResultsSurviveABranch() throws {
         let source = """
             @TLAModel struct Choice {

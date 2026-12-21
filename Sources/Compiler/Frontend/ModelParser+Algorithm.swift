@@ -270,11 +270,7 @@ extension ParserSession {
     }
 
     private struct AlgorithmParseBlock {
-        var iterator: CodeBlockItemListSyntax.Iterator
-        var isAtEnd: Bool {
-            var remaining = iterator
-            return remaining.next() == nil
-        }
+        var iterator: [CodeBlockItemSyntax].Iterator
         var scope: TypedFacadeScope
         var parsed: [AlgorithmStatementModel] = []
         /// A `let` binds the rest of its block: to one value, or to each element of a `#oneOf` source.
@@ -284,10 +280,10 @@ extension ParserSession {
         let finish: (([AlgorithmStatementModel]) -> AlgorithmStatementParse?)?
         let helperName: String?
 
-        init(_ statements: CodeBlockItemListSyntax, scope: TypedFacadeScope,
+        init(_ statements: some Sequence<CodeBlockItemSyntax>, scope: TypedFacadeScope,
              helperName: String? = nil,
              finish: (([AlgorithmStatementModel]) -> AlgorithmStatementParse?)? = nil) {
-            iterator = statements.makeIterator()
+            iterator = Array(statements).makeIterator()
             self.scope = scope
             self.finish = finish
             self.helperName = helperName
@@ -304,10 +300,10 @@ extension ParserSession {
     }
 
     func parseAlgorithmStatements(
-        _ statements: CodeBlockItemListSyntax,
+        _ statements: some Sequence<CodeBlockItemSyntax>,
         scope: TypedFacadeScope,
         helpers: StructActionHelpers? = nil,
-        processReturn: ((ExprSyntax, TypedFacadeScope) -> [AlgorithmStatementModel]?)? = nil
+        ending: ((TypedFacadeScope) -> [AlgorithmStatementModel]?)? = nil
     ) -> [AlgorithmStatementModel]? {
         var block = AlgorithmParseBlock(statements, scope: scope)
         var parents: [AlgorithmParseBlock] = []
@@ -339,6 +335,10 @@ extension ParserSession {
                 continue
             }
             guard let statement = block.iterator.next() else {
+                if parents.isEmpty, let ending {
+                    guard let tail = ending(block.scope) else { return fail(block) }
+                    block.parsed += tail
+                }
                 block.completeBindings()
                 guard let finish = block.finish else { return block.parsed }
                 let parsed = block.parsed
@@ -349,29 +349,6 @@ extension ParserSession {
             }
             block.position += 1
             block.statement = statement
-            if let processReturn, let condition = statement.item.as(GuardStmtSyntax.self) {
-                var remaining: [CodeBlockItemSyntax] = []
-                while let item = block.iterator.next() { remaining.append(item) }
-                guard block.helperName == nil, parents.allSatisfy({ $0.helperName == nil && $0.isAtEnd }),
-                      let test = parseSwiftIfConditions(condition.conditions, scope: block.scope, primitives: helpers?.primitives),
-                      let yes = parseAlgorithmStatements(CodeBlockItemListSyntax(remaining), scope: block.scope,
-                          helpers: helpers, processReturn: processReturn),
-                      let no = parseAlgorithmStatements(condition.body.statements, scope: block.scope,
-                          helpers: helpers, processReturn: processReturn) else { return fail(block) }
-                block.parsed.append(test.branch(yes, otherwise: no))
-                continue
-            }
-            if let processReturn, let returned = statement.item.as(ReturnStmtSyntax.self) {
-                guard block.helperName == nil, block.isAtEnd,
-                      parents.allSatisfy({ $0.helperName == nil && $0.isAtEnd }),
-                      let value = returned.expression,
-                      let result = processReturn(value, block.scope) else {
-                    rejectActionStatement(returned, "Return the step result at the end of each branch.")
-                    return fail(block)
-                }
-                block.parsed += result
-                continue
-            }
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self) {
                 guard variable.bindingSpecifier.text == "let" else {
@@ -932,7 +909,7 @@ extension ParserSession {
         return nextArm(0)
     }
 
-    private struct SwiftIfConditions {
+    struct SwiftIfConditions {
         let predicate: StateExpr
         let choices: [(variable: String, source: StateExpr)]
         let observesChoice: Bool
@@ -944,7 +921,7 @@ extension ParserSession {
         }
     }
 
-    private func parseSwiftIfConditions(
+    func parseSwiftIfConditions(
         _ elements: ConditionElementListSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
     ) -> SwiftIfConditions? {
         var prefix: StateExpr?

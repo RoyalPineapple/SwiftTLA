@@ -73,6 +73,7 @@ extension Gate {
         case referenceState = "reference-type-state"
         case nestedReferenceType = "nested-reference-type"
         case processAccess = "process-access"
+        case outputBetweenSteps = "output-between-steps"
         case actionCallsAction = "action-calls-action"
         case unsafeConstruct = "unsafe-construct"
         case hiddenInput = "hidden-input"
@@ -255,6 +256,9 @@ private struct Pass {
             let awaitsInside = next.signature.effectSpecifiers?.asyncSpecifier != nil || marked(next.attributes, "Process")
             guard awaitsInside, let body = next.body else { continue }
             let calls = Gate.AwaitedCalls(in: body)
+            if let request = calls.output, (try? Gate.outputDeclaration(in: model, names: modelNames)) != nil {
+                report(.outputBetweenSteps, at: request, "Request an output inside a step. Code between steps is only order.")
+            }
             allowed.formUnion(calls.calls)
             awaited[next.name.spelling, default: []].formUnion(calls.names)
             for name in calls.names { work += byName[name] ?? [] }

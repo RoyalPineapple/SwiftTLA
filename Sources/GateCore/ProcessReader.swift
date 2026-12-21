@@ -409,7 +409,13 @@ struct ProcessReader {
         for (index, site) in shape.sites.enumerated() {
             let step = site.step
             let at = expressions.span(step)
-            guard let code = step.body else { throw expressions.refuse(step.name, "A step has a body.") }
+            guard let code = step.body, let exits = site.result.signature.body else {
+                throw expressions.refuse(step.name, "A step has a body.")
+            }
+            let block: Gate.StepBody.Block
+            do { block = try exits.bind(Array(code.statements)) } catch {
+                throw expressions.refuse(error.source, error.message)
+            }
             scope.parameters = family.map { ($0.name.swift, $0.type) }
             let held = Expr.field(position, fieldType(shape), at: at)
             let here = Expr.parameter(ParameterID(0), shape.family?.type ?? .bool, at: at)
@@ -526,7 +532,7 @@ struct ProcessReader {
                 guard bodyIssue == nil || absent != nil else { return nil }
                 do throws(Refusal) {
                     result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
-                        try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
+                        try stepBody(block, result: site.result, statements, &stepScope, leave)
                     }
                 } catch {
                     if bodyIssue == nil { bodyIssue = error }
@@ -661,110 +667,43 @@ struct ProcessReader {
         case stay
     }
 
-    /// The statements of a step. A `return` ends the step there; an `if` or `guard` that holds a
-    /// `return` takes the statements after it into the arm that goes on.
+    /// Resolve a shared continuation in the enclosing scope, before a local
+    /// declared by either arm can shadow a name used after the branch.
     private func stepBody(
-        _ items: [CodeBlockItemSyntax], result: Result, _ statements: StmtReader, _ scope: inout Scope,
+        _ block: Gate.StepBody.Block, result: Result, _ statements: StmtReader, _ scope: inout Scope,
         _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
-        // `{ value }`: a step that gives a value with one expression returns it, as in Swift.
-        if continuation == nil, result.signature.kind != .unit, items.count == 1, let item = items.first?.item,
-            let only = item.as(ExprSyntax.self) ?? item.as(ExpressionStmtSyntax.self)?.expression,
-            !only.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
-            return try leave(try outcome(only, at: only, result, &scope))
-        }
         var read: [Stmt] = []
-        for (index, item) in items.enumerated() {
-            let rest = Array(items[(index + 1)...])
-            if let returned = item.item.as(ReturnStmtSyntax.self) {
-                return read + (try leave(try outcome(returned.expression, at: returned, result, &scope)))
+        for item in block.statements { read += try statements.statement(item, &scope) }
+        switch block.exit {
+        case .continuation:
+            guard let continuation else { throw expressions.refuse(declaration, "Missing a checked step continuation.") }
+            return read + continuation
+        case .pending: return read + (try leave(.stay))
+        case .advance(nil): return read + (try leave(.advance(nil)))
+        case .advance(let syntax?):
+            guard let type = result.given else { throw expressions.refuse(syntax, "This step returns nothing.") }
+            let value = try expressions.read(syntax, &scope, expecting: type)
+            guard value.type == type else { throw expressions.refuse(syntax, "This is \(value.type), not \(type).") }
+            return read + (try leave(.advance(value)))
+        case .branch(let tests, let yes, let no, let after, let source):
+            guard case .expression(let test)? = tests.first?.condition else {
+                throw expressions.refuse(tests, "Missing a checked step condition.")
             }
-            if let guarded = item.item.as(GuardStmtSyntax.self) {
-                let test = try condition(guarded.conditions, &scope)
-                let otherwise = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(Array(guarded.body.statements), result: result, statements, &inner, leave)
+            let condition = try expressions.read(test, &scope, expecting: .bool)
+            guard condition.type == .bool else { throw expressions.refuse(test, "This is \(condition.type), not a Bool.") }
+            func arm(_ block: Gate.StepBody.Block, continuing next: [Stmt]?) throws(Refusal) -> [Stmt] {
+                try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                    try stepBody(block, result: result, statements, &inner, leave, continuing: next)
                 }
-                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(rest, result: result, statements, &inner, leave, continuing: continuation)
-                }
-                return read + [.branch(test, then: then, else: otherwise, expressions.span(guarded))]
             }
-            var expression = item.item.as(ExprSyntax.self)
-            if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
-            if let branch = expression?.as(IfExprSyntax.self),
-                branch.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
-                let test = try condition(branch.conditions, &scope)
-                // Resolve the continuation outside either arm. A let in one arm may
-                // shadow a field, but its name ends at the closing brace.
-                let after = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt]? in
-                    if rest.isEmpty { return continuation }
-                    return try stepBody(rest, result: result, statements, &inner, leave, continuing: continuation)
-                }
-                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(Array(branch.body.statements), result: result, statements, &inner, leave, continuing: after)
-                }
-                let otherwise: [CodeBlockItemSyntax]
-                switch branch.elseBody {
-                case .none: otherwise = []
-                case .codeBlock(let block): otherwise = Array(block.statements)
-                case .ifExpr(let chained): otherwise = [CodeBlockItemSyntax(item: .expr(ExprSyntax(chained)))]
-                }
-                let other = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(otherwise, result: result, statements, &inner, leave, continuing: after)
-                }
-                return read + [.branch(test, then: then, else: other, expressions.span(branch))]
-            }
-            read += try statements.statement(item, &scope)
-        }
-        if let continuation { return read + continuation }
-        // The end of a step that returns nothing goes on, as `return` would.
-        if result.signature.kind != .unit, let last = items.last {
-            throw expressions.refuse(last, "This way through the step returns nothing.")
-        }
-        return read + (try leave(.advance(nil)))
-    }
-
-    private func condition(_ conditions: ConditionElementListSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
-        guard conditions.count == 1, let only = conditions.first, case .expression(let test) = only.condition else {
-            throw expressions.refuse(conditions, "Before a `return` in a step, a condition is one Bool; join several with `&&`.")
-        }
-        let read = try expressions.read(test, &scope, expecting: .bool)
-        guard read.type == .bool else { throw expressions.refuse(test, "This is \(read.type), not a Bool.") }
-        return read
-    }
-
-    /// What `return value` gives; `node` is the `return`, or the lone expression of a step that
-    /// returns it without the word.
-    private func outcome(_ value: ExprSyntax?, at node: some SyntaxProtocol, _ result: Result, _ scope: inout Scope) throws(Refusal) -> Outcome {
-        func given(_ value: ExprSyntax, _ type: ModelType) throws(Refusal) -> Expr {
-            let read = try expressions.read(value, &scope, expecting: type)
-            guard read.type == type else { throw expressions.refuse(value, "This is \(read.type), not \(type).") }
-            return read
-        }
-        let type = result.given
-        if !result.signature.kind.mayPend {
-            guard let type else {
-                guard value == nil else { throw expressions.refuse(node, "This step returns nothing.") }
-                return .advance(nil)
-            }
-            guard let value else { throw expressions.refuse(node, "This step returns \(type).") }
-            return .advance(try given(value, type))
-        }
-        let form = type == nil ? "Return `.pending` or `.completed()`." : "Return `.pending` or `.completed(value)`."
-        guard let value else { throw expressions.refuse(node, form) }
-        guard let progress = Gate.ProgressReturn(value) else { throw expressions.refuse(value, form) }
-        switch progress {
-        case .pending: return .stay
-        case .completed(let payload):
-            guard let type, let payload else {
-                guard type == nil, payload == nil else { throw expressions.refuse(value, form) }
-                return .advance(nil)
-            }
-            return .advance(try given(payload, type))
+            let next: [Stmt]?
+            if let after { next = try arm(after, continuing: continuation) } else { next = continuation }
+            return try read + [.branch(condition, then: arm(yes, continuing: next), else: arm(no, continuing: next),
+                expressions.span(source))]
         }
     }
 
-    /// What a step returns, from its signature.
     func result(of step: FunctionDeclSyntax) throws(Refusal) -> Result {
         let result: Gate.StepResult
         do { result = try Gate.StepResult.read(step, in: declaration) } catch {
