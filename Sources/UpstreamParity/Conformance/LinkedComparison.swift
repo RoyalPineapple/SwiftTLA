@@ -24,7 +24,7 @@ extension Gate.Result {
         guard let start = initial.first else { return try model.exported() }
         for type in start.comparisonTypes {
             guard let expected = type.declaration,
-                  declarations.contains(where: { $0.record.name == expected.name && $0.record.digest == expected.digest }) else {
+                  memberRecords.contains(where: { $0.name == expected.name && $0.digest == expected.digest }) else {
                 throw EvidenceFormatError.invalidField(record: Spec.name, field: "member declaration")
             }
         }

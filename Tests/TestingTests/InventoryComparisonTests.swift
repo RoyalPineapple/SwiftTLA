@@ -22,6 +22,9 @@ struct InventoryComparisonTests {
     @Test("The generated machine supplies the same two inventory classes checked by TLC")
     func stateChecks() throws {
         let (result, model) = try inventoryModel("ReducedInventoryStore")
+        let clients = Set(["ReducedCheckout", "ReducedWarehouse"])
+        #expect(clients.isSubset(of: Set(result.memberRecords.map(\.name))))
+        #expect(clients.isDisjoint(with: Set(result.models.map(\.name.swift))))
         let inventory = try #require(model.fields.first { $0.name.swift == "$inventory" })
         guard case .record(let schema) = inventory.type else {
             Issue.record("Expected an inventory record, found \(inventory.type)")
