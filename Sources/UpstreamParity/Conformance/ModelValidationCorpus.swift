@@ -2,6 +2,7 @@ import Foundation
 @_exported import ParityModels
 import SwiftTLA
 import SwiftTLACompiler
+import SwiftTLAGateCore
 
 private let checkedFixtures: [PortModel] = [
     .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
@@ -131,25 +132,43 @@ package struct CorpusRenderBatch {
             identity: authored.model.validatedIdentity(for: scenario), assumptions: scenario)
     }
 
-    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
-        let owner = Scenario.modelDeclarationName
+    private mutating func inputs(for owner: String) throws -> (root: AuthoredModel, targets: [AuthoredModel]) {
         let authored = try loadRegisteredModel(owner)
-        let compiled = authored.model
-        // The comparison fixtures exercise the complete path from source to TLC.
-        // Both readers see the same bytes. Failure in either reader stops the run.
-        if (checkedFixtures + comparisonFixtures).contains(where: { $0.declaration == owner }) {
-            return try CheckedGraphSpecification(source: authored.source, file: authored.file.path,
-                compiled: compiled, scenario: scenario)
-        }
-        var pending = compiled.refinementTargetNames
-        var targets: [String: CompiledModel] = [:]
+        var pending = authored.model.refinementTargetNames
+        var targets: [String: AuthoredModel] = [:]
         while let name = pending.popLast() {
             guard targets[name] == nil else { continue }
-            let target = try loadRegisteredModel(name).model
+            let target = try loadRegisteredModel(name)
             targets[name] = target
-            pending.append(contentsOf: target.refinementTargetNames)
+            pending.append(contentsOf: target.model.refinementTargetNames)
         }
-        return try compiled.render(validation: scenario, linking: Array(targets.values))
+        return (authored, Array(targets.values))
+    }
+
+    mutating func renderChecked<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> CheckedGraphSpecification {
+        let owner = Scenario.modelDeclarationName
+        let (authored, targets) = try inputs(for: owner)
+        var files = [authored.file.path: authored.source]
+        for target in targets { files[target.file.path] = target.source }
+        let directory = root.appendingPathComponent(catalog.modelDirectory)
+        let libraries = catalog.models.contains { $0.declaration == owner } ? try catalog.librarySources.mapValues { paths in
+            try paths.map { path in
+                let file = directory.appendingPathComponent(path).standardizedFileURL
+                return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
+            }
+        } : [:]
+        let sources = files.keys.sorted().map { (file: $0, source: files[$0]!) }
+        let result = Gate.check(sources: sources, libraries: libraries)
+        return try CheckedGraphSpecification(result: result, compiled: authored.model, scenario: scenario)
+    }
+
+    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
+        let owner = Scenario.modelDeclarationName
+        if (checkedFixtures + comparisonFixtures).contains(where: { $0.declaration == owner }) {
+            return try renderChecked(scenario)
+        }
+        let (authored, targets) = try inputs(for: owner)
+        return try authored.model.render(validation: scenario, linking: targets.map(\.model))
     }
 }
 

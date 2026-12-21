@@ -96,7 +96,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         try self.init(source: source, file: file, declaration: declaration)
     }
 
-    init<Scenario: ModelValidationScenario>(source: String, file: String, compiled: CompiledModel, scenario: Scenario) throws {
+    init<Scenario: ModelValidationScenario>(result: Gate.Result, compiled: CompiledModel, scenario: Scenario) throws {
         let names = Scenario.Machine.formalPropertyNames
         let selection = Set(scenario.checking.properties.compactMap { names[$0] })
         guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
@@ -105,27 +105,31 @@ struct CheckedGraphSpecification: GraphSpecification {
               let settings = try scenario.externalRunParameters() else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "unsupported comparison options")
         }
-        try self.init(source: source, file: file, declaration: Scenario.modelDeclarationName,
+        try self.init(result: result, declaration: Scenario.modelDeclarationName,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
             validation: (scenario.name, compiled.validatedIdentity(for: scenario)), settings: settings, program: compiled.program,
             symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName, profile: scenario.selectedFairnessProfileName)
     }
 
     init(source: String, file: String, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
-        try self.init(source: source, file: file, declaration: assumptions.modelDeclarationName,
+        try self.init(result: Gate.check(source: source, file: file), declaration: assumptions.modelDeclarationName,
             selection: [], deadlock: false, validation: (assumptions.name, identity), settings: assumptions.formalParameters())
         guard isAssumptionsOnly else { throw AssumptionValidationError.invalidScenario(assumptions.name) }
     }
 
-    init(source: String, file: String, declaration: String, selection: Set<String>? = nil, deadlock: Bool = true,
+    init(source: String, file: String, declaration: String, symmetry: String? = nil, view: String? = nil, profile: String? = nil) throws {
+        try self.init(result: Gate.check(source: source, file: file), declaration: declaration, symmetry: symmetry, view: view, profile: profile)
+    }
+
+    private init(
+         result: Gate.Result, declaration: String, selection: Set<String>? = nil, deadlock: Bool = true,
          behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil,
          settings: TLAStateProjection? = nil, program: IRProgram? = nil,
          symmetry: String? = nil, view: String? = nil, profile: String? = nil) throws {
-        let result = Gate.check(source: source, file: file)
         guard result.diagnostics.isEmpty else {
             throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
         }
-        let matches = result.models.filter { $0.name.swift == declaration }
+        let matches = result.declarations.filter { $0.record.name == declaration }.map(\.model)
         guard matches.count == 1, let checked = matches.first else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "expected one checked model")
         }
