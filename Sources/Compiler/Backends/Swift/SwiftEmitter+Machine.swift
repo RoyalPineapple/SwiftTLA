@@ -1429,30 +1429,6 @@ extension SwiftEmitter {
         return "\(build.contains("try ") ? "try " : "")SwiftTLA._buildAuthoredModel { \(build) }"
     }
 
-    /// A claim that reads the author's own property: the value of the property on `_model`, the author's struct that the
-    /// caller loaded from the state. Nil when the reader did not record the claim.
-    func authoredClaimValue(property: String?, enabledActions: Set<ActionID>, configurationArguments: String) -> String? {
-        authoredClaimRead(properties: property.map { [$0] } ?? []).map {
-            authoredModelValue($0, enabledActions: enabledActions, configurationArguments: configurationArguments)
-        }
-    }
-
-    /// A predicate the author writes as several properties, `@Constraint` or `@Assumption`: the conjunction of the
-    /// properties in source order, as the compiled predicate conjoins its clauses. Nil when the clauses of the compiled
-    /// predicate are not the recorded properties one for one.
-    func authoredClaimBody(properties: [String], of query: CompiledStateQuery, configurationArguments: String) -> String? {
-        guard properties.count == query.clauseSourceOffsets.count else { return nil }
-        return authoredClaimRead(properties: properties).map {
-            authoredModelRead($0, enabledActions: query.enabledActions, configurationArguments: configurationArguments)
-        }
-    }
-
-    /// The conjunction of the author's `properties` on `_model`.
-    private func authoredClaimRead(properties: [String]) -> String? {
-        guard !properties.isEmpty else { return nil }
-        return properties.map { "_model.`\($0)`" }.joined(separator: " && ")
-    }
-
     /// Loads `state` into the author's struct as `_model` and returns `read`.
     func authoredModelRead(_ read: String, enabledActions: Set<ActionID>, configurationArguments: String) -> String {
         """
@@ -2049,39 +2025,26 @@ extension SwiftEmitter {
                 checking context: inout CheckingContext<CheckingRegisters>) throws -> \(nativeBoolType) { true }
             """)
         }
-        // Whether a claim of a group reads the author's struct, which the group then loads once for the state.
-        var invariantsLoadModel = false
+        // Load the authored struct once per group. Every selected claim calls its Swift getter.
         for invariant in program.behavior.invariants {
-            let ordinal = invariant.id.ordinal
-            let signature = "private static func _invariant\(ordinal)(in state: Snapshot, atLevel level: \(nativeIntType)"
-                + "\(configurationParameters)) throws -> \(nativeBoolType)"
-            var call = "_invariant\(ordinal)(in: _execution, atLevel: level\(arguments))"
-            // A model that steps through its methods checks the author's own property, on the struct its caller loaded.
-            // A claim the reader did not record keeps the generated evaluation, which reads the level from `level`.
-            if let value = authoredClaimValue(property: model.surface.authoredStruct?.invariants[invariant.name],
-                enabledActions: invariant.predicate.enabledActions, configurationArguments: arguments) {
-                declarations += try fragments.declarations("""
-                private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
-                    atLevel level: \(nativeIntType)\(configurationParameters)) throws -> \(nativeBoolType) {
-                    return \(value)
-                }
-                """)
-                call = "_invariant\(ordinal)(in: _execution, model: _loaded.get(), atLevel: level\(arguments))"
-                invariantsLoadModel = true
-            } else {
-                let previousCheckingLevelName = checkingLevelName
-                checkingLevelName = "level"
-                defer { checkingLevelName = previousCheckingLevelName }
-                let statements = try invariantStatements(invariant.predicate.expression).flatMap {
-                    fragments.statements($0).map { $0.with(\.leadingTrivia, .newline) }
-                }
-                declarations.append(DeclSyntax(try FunctionDeclSyntax("\(raw: signature)") { CodeBlockItemListSyntax(statements) }))
+            guard let propertyName = model.surface.authoredStruct?.invariants[invariant.name] else {
+                throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
             }
+            let ordinal = invariant.id.ordinal
+            let value = authoredModelValue("_model.`\(propertyName)`", enabledActions: invariant.predicate.enabledActions,
+                configurationArguments: arguments)
+            declarations += try fragments.declarations("""
+            private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
+                atLevel level: \(nativeIntType)\(configurationParameters)) throws -> \(nativeBoolType) {
+                return \(value)
+            }
+            """)
+            let call = "_invariant\(ordinal)(in: _execution, model: _loaded.get(), atLevel: level\(arguments))"
             checks.append(
                 "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[invariant.id]!)), try !Self.\(call) "
                 + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[invariant.id]!)) }")
         }
-        if invariantsLoadModel { checks.insert(loadedModel(of: "_execution", arguments), at: 0) }
+        if !checks.isEmpty { checks.insert(loadedModel(of: "_execution", arguments), at: 0) }
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func violatedInvariants(\(checking), atLevel level: \(nativeIntType)) throws -> [Property] {
@@ -2089,31 +2052,25 @@ extension SwiftEmitter {
         }
         """)
         var reachabilityChecks: [String] = []
-        var reachabilityLoadsModel = false
         for property in program.behavior.reachabilityProperties {
-            let ordinal = property.id.ordinal
-            let signature = "private static func _reachable\(ordinal)(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType)"
-            var call = "_reachable\(ordinal)(in: _execution\(arguments))"
-            if let value = authoredClaimValue(property: model.surface.authoredStruct?.reachable[property.name],
-                enabledActions: property.predicate.enabledActions, configurationArguments: arguments) {
-                // The claim reads the struct its caller loaded.
-                declarations += try fragments.declarations("""
-                private static func _reachable\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName)\(configurationParameters))
-                    throws -> \(nativeBoolType) {
-                    return \(value)
-                }
-                """)
-                call = "_reachable\(ordinal)(in: _execution, model: _loaded.get()\(arguments))"
-                reachabilityLoadsModel = true
-            } else {
-                let body = try projectingStateOnce { emitter in try emitter.expression(property.predicate.expression) }
-                declarations += try fragments.declarations("\(signature) {\n\(body)\n}")
+            guard let propertyName = model.surface.authoredStruct?.reachable[property.name] else {
+                throw unsupported("the checked reachable claim \(property.name) has no Swift property")
             }
+            let ordinal = property.id.ordinal
+            let value = authoredModelValue("_model.`\(propertyName)`", enabledActions: property.predicate.enabledActions,
+                configurationArguments: arguments)
+            declarations += try fragments.declarations("""
+            private static func _reachable\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName)\(configurationParameters))
+                throws -> \(nativeBoolType) {
+                return \(value)
+            }
+            """)
+            let call = "_reachable\(ordinal)(in: _execution, model: _loaded.get()\(arguments))"
             reachabilityChecks.append(
                 "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[property.id]!)), try Self.\(call) "
                 + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[property.id]!)) }")
         }
-        if reachabilityLoadsModel { reachabilityChecks.insert(loadedModel(of: "_execution", arguments), at: 0) }
+        if !reachabilityChecks.isEmpty { reachabilityChecks.insert(loadedModel(of: "_execution", arguments), at: 0) }
         declarations += try fragments.declarations("""
         public static var reachabilityProperties: [Property] { \
         [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
@@ -2153,15 +2110,13 @@ extension SwiftEmitter {
                 configurationParameters: configurationParameters, arguments: arguments,
                 captureList: captureList)
         }
+        let assumptions = model.surface.authoredStruct?.assumptions ?? []
+        guard assumptions.count == (program.behavior.assume?.clauseSourceOffsets.count ?? 0) else {
+            throw unsupported("the checked assumptions do not match the model's declarations")
+        }
         if let assume = program.behavior.assume {
-            // A model that steps through its methods checks the author's own `@Assumption` properties.
-            let body: String
-            if let authored = authoredClaimBody(properties: model.surface.authoredStruct?.assumptions ?? [], of: assume,
-                configurationArguments: arguments) {
-                body = authored
-            } else {
-                body = try projectingStateOnce { emitter in try emitter.expression(assume.expression) }
-            }
+            let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
+            let body = authoredModelRead(read, enabledActions: assume.enabledActions, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(body)

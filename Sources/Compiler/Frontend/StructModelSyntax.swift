@@ -141,8 +141,7 @@ package struct StructModelSyntax {
         Dictionary(claimNames(role).map { ($0.formalName, $0.swiftName) }) { first, _ in first }
     }
 
-    /// The claims of `role` the machine reads from the author's struct, in source order. Empty when the model keeps
-    /// its generated claims.
+    /// The claims of `role` the machine reads from the author's struct, in source order.
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
         if let checkedModel {
             func names(_ name: SwiftTLACheckedModel.Name) -> (String, String) {

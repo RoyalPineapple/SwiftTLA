@@ -73,7 +73,6 @@ package struct GeneratedSurface: Sendable {
         /// The process function and the continuations the parser resolved for both backends.
         package var process: Process?
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
-        /// A claim missing here keeps its generated evaluation.
         package var invariants: [String: String] = [:]
         package var reachable: [String: String] = [:]
         /// The Swift name of each `@Invariant`, `@Reachable` and `@Temporal` claim, by formal name, whether or not the
