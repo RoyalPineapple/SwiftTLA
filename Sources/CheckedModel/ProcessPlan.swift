@@ -62,6 +62,7 @@ extension Model.Process {
         package struct Turn: Hashable, Sendable {
             /// The step's formal label inside its procedure, before disambiguation.
             package let sourceLabel: String
+            package let fairness: Model.Fairness
             package let frame: Frame?
             /// The last bindings are the arguments of the author's method, in order.
             package let bindings: [Stmt]
@@ -71,10 +72,11 @@ extension Model.Process {
             package let otherwise: [Stmt]?
 
             package init(
-                sourceLabel: String, frame: Frame?, bindings: [Stmt], result: FieldID?,
+                sourceLabel: String, fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
                 conditional: Bool, completed: [Stmt], otherwise: [Stmt]?
             ) {
                 self.sourceLabel = sourceLabel
+                self.fairness = fairness
                 self.frame = frame
                 self.bindings = bindings
                 self.result = result

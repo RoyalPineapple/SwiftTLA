@@ -10,8 +10,6 @@ extension StructModelSyntax {
         let name: String
         let parameter: Parameter?
         let names: Set<String>
-        /// A process advances while enabled. A strong mark also covers repeated opportunities.
-        var stronglyFair = false
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
             let result: Gate.StepResult
@@ -117,8 +115,8 @@ extension StructModelSyntax {
                 throw SourceParseDiagnostic(message: "Declare one @Process on a static async method with no result.",
                     source: method.signature)
             }
-            let header: (body: CodeBlockSyntax, strong: Bool)
-            do { header = try Gate.processHeader(method) } catch {
+            let body: CodeBlockSyntax
+            do { body = try Gate.processHeader(method).body } catch {
                 throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
             let name = try formalName(in: method.attributes, swiftName: method.name.sourceIdentifierName)
@@ -128,11 +126,11 @@ extension StructModelSyntax {
                 }
                 return Parameter(label: "process", name: id.name, type: id.type, domain: domain, syntax: id.syntax)
             }
-            let names = Gate.AwaitedCalls(in: header.body).names
+            let names = Gate.AwaitedCalls(in: body).names
             guard !names.isEmpty else {
-                throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: header.body)
+                throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
             }
-            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, stronglyFair: header.strong)
+            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names)
         }
         return result
     }

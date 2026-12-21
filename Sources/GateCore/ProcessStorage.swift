@@ -123,8 +123,8 @@ extension Scope {
             }
         }
         let turns = plan.turns.map { turn in
-            Model.Process.Plan.Turn(sourceLabel: turn.sourceLabel, frame: nil, bindings: rewrite(turn.bindings, &self),
-                result: turn.result.flatMap { sources[$0] }, conditional: turn.conditional,
+            Model.Process.Plan.Turn(sourceLabel: turn.sourceLabel, fairness: turn.fairness, frame: nil,
+                bindings: rewrite(turn.bindings, &self), result: turn.result.flatMap { sources[$0] }, conditional: turn.conditional,
                 completed: turn.completed, otherwise: turn.otherwise)
         }
         let updated = actions.map { action in

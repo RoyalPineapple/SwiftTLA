@@ -385,10 +385,11 @@ struct ProcessReader {
             }
             let label = shape.labels[index]
             let source = label.tla ?? label.swift
-            turns.append(.init(sourceLabel: source, frame: frame, bindings: bindings, result: site.local.map { kept($0).field },
-                conditional: site.kept?.conditional == true, completed: completed, otherwise: otherwise))
-            guard let body else { continue }
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
+            turns.append(.init(sourceLabel: source, fairness: fairness, frame: frame, bindings: bindings,
+                result: site.local.map { kept($0).field }, conditional: site.kept?.conditional == true,
+                completed: completed, otherwise: otherwise))
+            guard let body else { continue }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
                 parameters: family, fairness: fairness, body: reset + body, span: at))
