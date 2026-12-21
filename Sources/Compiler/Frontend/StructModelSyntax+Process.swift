@@ -1,4 +1,5 @@
 import SwiftSyntax
+import SwiftSyntaxBuilder
 import SwiftTLA
 import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
@@ -11,12 +12,44 @@ extension StructModelSyntax {
         let awaited: [String: Set<String>]
         let stepResults: [String: Gate.StepResult]
         let implicitSteps: [String: FunctionDeclSyntax]
+        let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process?
         let diagnostic: SourceParseDiagnostic?
         var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
         var implicitMethods: [FunctionDeclSyntax] {
             checked?.turns.compactMap { implicitSteps[$0.method.swift] } ?? []
+        }
+
+        var linkedReturns: [String: String] {
+            linkedCalls.mapValues { call in
+                "\(call.serviceType.trimmedDescription).Machine._LinkedResult_\(call.invocation.name)"
+            }
+        }
+
+        /// Preserve the source prefix and append the resolved call's request in
+        /// its lexical scope, so a candidate evaluates its inputs once, after
+        /// the prefix's own writes. The ordinary authored-step runner collects it.
+        var executableImplicitMethods: [FunctionDeclSyntax] {
+            guard let process = checked else { return [] }
+            return process.turns.enumerated().compactMap { index, turn in
+                guard var method = implicitSteps[turn.method.swift] else { return nil }
+                guard let linked = linkedCalls[turn.method.swift], let call = turn.call, var body = method.body else { return method }
+                let invocation = linked.invocation
+                let member = ExprSyntax(MemberAccessExprSyntax(declName: invocation.reference.trimmed))
+                let action = invocation.call.arguments.isEmpty ? member
+                    : ExprSyntax(invocation.call.with(\.calledExpression, member))
+                let processName = process.name.tla ?? process.name.unescapedSwift
+                let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
+                let request: ExprSyntax = """
+                    try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed).Machine.self, \(action.trimmed),
+                        service: \(literal: call.role), process: \(literal: processName), site: \(literal: index), family: \(family))
+                    """
+                let record: ExprSyntax = "_ = SwiftTLA._recordAuthoredEffect(\(request), requester: 0, arriving: nil)"
+                body.statements.append(CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline))
+                method.body = body
+                return method
+            }
         }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
@@ -134,6 +167,7 @@ extension StructModelSyntax {
         return ProcessMethod(function: method, parameter: parameter,
             awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:],
             implicitSteps: checked?.implicitSteps ?? [:],
+            linkedCalls: checked?.linkedCalls ?? [:],
             checked: checked?.process, diagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {
                 SourceParseDiagnostic(message: $0.message, source: $0.node)
             })
