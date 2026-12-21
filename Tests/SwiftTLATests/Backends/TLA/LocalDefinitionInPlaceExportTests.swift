@@ -1,128 +1,135 @@
-import SwiftTLACompilerSupport
+import SwiftTLAExport
 import Testing
-@testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 
-/// The expected text in this suite is written by hand from the models declared here.
+/// The checked exporter lifts local functions and passes each captured parameter explicitly.
 struct LocalDefinitionInPlaceExportTests {
-    private func call(_ name: String, _ arguments: StateExpr...) -> StateExpr {
-        .operatorApplication(.reference(name, arity: arguments.count), arguments.map { .value($0) })
+    private func export(_ helper: String, assigning value: String) throws -> String {
+        try checkedModel(source: """
+            @TLAModel struct LocalDefinitions {
+                private(set) var count = 0
+                \(helper)
+                @Action mutating func advance() { count = \(value) }
+            }
+            """, declaration: "LocalDefinitions").exported().tla
     }
 
-    /// One integer variable `count` and one action `advance` that assigns `value` to it.
-    private func source(
-        named module: String, assigning value: StateExpr, definitions: [FormalOperatorDefinition]
-    ) throws -> String {
-        let spec = TLASpec(name: module, variables: [.init(name: "count", initial: .int(0))],
-            actions: [.init(name: "advance", body: .assign(.named("count"), value))],
-            invariants: [], formalOperatorDefinitions: definitions)
-        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-            .renderModule().renderedModuleSource
-    }
-
-    private func definition(
-        _ name: String, _ parameters: [String], _ body: StateExpr
-    ) -> FormalOperatorDefinition {
-        FormalOperatorDefinition(name: name, parameters: parameters.map { .value($0, typeName: "Int") }, body: body)
-    }
-
-    @Test("a local operator is written as a LET in the definition that declares it")
-    func writesLocalInPlace() throws {
-        let atLeast = definition("AtLeast", ["minimum"], .letIn([
-            LocalOperator("Raise", parameters: ["n"], body: .ifThenElse(
-                .lessThan(.variable("n"), .variable("minimum")), .variable("minimum"), .variable("n")))
-        ], call("Raise", .int(2))))
-        let source = try source(named: "InPlace", assigning: call("AtLeast", .variable("count")), definitions: [atLeast])
-        #expect(source.contains("\nRECURSIVE AtLeast(_)\n"
-            + "AtLeast(minimum) == (LET Raise(n) == (IF (n < minimum) THEN minimum ELSE n) IN Raise(2))\n"))
+    @Test("a local operator receives its enclosing definition’s parameter")
+    func capturedParameter() throws {
+        let source = try export("""
+            private func AtLeast(_ minimum: Int) -> Int {
+                func Raise(_ n: Int) -> Int { n < minimum ? minimum : n }
+                return Raise(2)
+            }
+            """, assigning: "AtLeast(count)")
+        #expect(source.contains("\nAtLeast_Raise(n, minimum) == IF n < minimum THEN minimum ELSE n\n"))
+        #expect(source.contains("\nAtLeast(minimum) == AtLeast_Raise(2, minimum)\n"))
         #expect(source.contains("\nadvance == count' = AtLeast(count)\n"))
-        #expect(!source.contains("Raise(n, minimum)"))
     }
 
-    @Test("several locals of one definition share one LET")
-    func writesSeveralLocalsInOneLet() throws {
-        let both = definition("Both", ["base"], .letIn([
-            LocalOperator("Up", parameters: ["n"], body: .add(.variable("n"), .variable("base"))),
-            LocalOperator("Down", parameters: ["m"], body: .subtract(.variable("m"), .int(1)))
-        ], .add(call("Up", .int(1)), call("Down", .int(2)))))
-        let source = try source(named: "Pair", assigning: call("Both", .variable("count")), definitions: [both])
-        #expect(source.contains("\nRECURSIVE Both(_)\n"
-            + "Both(base) == (LET Up(n) == (n + base)\n     Down(m) == (m - 1) IN (Up(1) + Down(2)))\n"))
+    @Test("two local operators in one definition have distinct bodies")
+    func severalLocals() throws {
+        let source = try export("""
+            private func Both(_ base: Int) -> Int {
+                func Up(_ n: Int) -> Int { n + base }
+                func Down(_ m: Int) -> Int { m - 1 }
+                return Up(1) + Down(2)
+            }
+            """, assigning: "Both(count)")
+        #expect(source.contains("\nBoth_Up(n, base) == n + base\n"))
+        #expect(source.contains("\nBoth_Down(m, base) == m - 1\n"))
+        #expect(source.contains("\nBoth(base) == Both_Up(1, base) + Both_Down(2, base)\n"))
     }
 
-    @Test("a local of a local is written in the LET of the local that declares it")
-    func writesNestedLocalsInPlace() throws {
-        let outer = definition("Outer", ["x"], .letIn([
-            LocalOperator("Middle", parameters: ["y"], body: .letIn([
-                LocalOperator("Inner", parameters: ["z"], body: .add(.variable("z"), .variable("x")))
-            ], call("Inner", .variable("y"))))
-        ], call("Middle", .int(3))))
-        let source = try source(named: "Nested", assigning: call("Outer", .variable("count")), definitions: [outer])
-        #expect(source.contains("\nRECURSIVE Outer(_)\n"
-            + "Outer(x) == (LET Middle(y) == (LET Inner(z) == (z + x) IN Inner(y)) IN Middle(3))\n"))
+    @Test("nested locals pass the outer value through the middle definition")
+    func nestedLocals() throws {
+        let source = try export("""
+            private func Outer(_ x: Int) -> Int {
+                func Middle(_ y: Int) -> Int {
+                    func Inner(_ z: Int) -> Int { z + x }
+                    return Inner(y)
+                }
+                return Middle(3)
+            }
+            """, assigning: "Outer(count)")
+        #expect(source.contains("\nOuter_Middle_Inner(z, y, x) == z + x\n"))
+        #expect(source.contains("\nOuter_Middle(y, x) == Outer_Middle_Inner(y, y, x)\n"))
+        #expect(source.contains("\nOuter(x) == Outer_Middle(3, x)\n"))
     }
 
-    @Test("a local that calls itself is written as a LET RECURSIVE")
-    func writesSelfRecursiveLocalInPlace() throws {
-        let down = LocalOperator("Down", parameters: ["number"], domain: .integerRange(.int(0), .int(4)),
-            body: .ifThenElse(.equal(.variable("number"), .int(0)), .variable("floor"),
-                .recursiveCall("Down", [.subtract(.variable("number"), .int(1))])))
-        let start = definition("Start", ["floor"], .letIn([down], .recursiveCall("Down", [.int(4)])))
-        let source = try source(named: "Recursive", assigning: call("Start", .variable("count")), definitions: [start])
-        #expect(source.contains("\nRECURSIVE Start(_)\nStart(floor) == (LET RECURSIVE Down(_)\n"
-            + "     Down(number) == CASE (number \\in 0..4) -> ((IF (number = 0) THEN floor ELSE Down((number - 1))))"
-            + " IN Down(4))\n"))
+    @Test("a self-recursive local captures the floor unchanged at every call")
+    func recursiveLocal() throws {
+        let source = try export("""
+            private func Start(_ floor: Int) -> Int {
+                func Down(_ number: Int) -> Int { number == 0 ? floor : Down(number - 1) }
+                return Down(4)
+            }
+            """, assigning: "Start(count)")
+        #expect(source.contains("\nRECURSIVE Start_Down(_, _)\n"))
+        #expect(source.contains("\nStart_Down(number, floor) == IF number = 0 THEN floor ELSE "
+            + "IF number > 0 THEN Start_Down(number - 1, floor) ELSE Assert(FALSE, \"No progress in Start_Down\")\n"))
+        #expect(source.contains("\nStart(floor) == Start_Down(4, floor)\n"))
     }
 
-    @Test("two locals that call each other stay top-level definitions")
-    func keepsMutuallyRecursiveLocalsLifted() throws {
-        let even = LocalOperator("Even", parameters: ["n"], domain: .integerRange(.int(0), .int(4)),
-            body: .ifThenElse(.equal(.variable("n"), .int(0)), .bool(true),
-                .recursiveCall("Odd", [.subtract(.variable("n"), .int(1))])))
-        let odd = LocalOperator("Odd", parameters: ["m"], domain: .integerRange(.int(0), .int(4)),
-            body: .ifThenElse(.equal(.variable("m"), .int(0)), .bool(false),
-                .recursiveCall("Even", [.subtract(.variable("m"), .int(1))])))
-        let parity = definition("Parity", ["unused"], .ifThenElse(.letIn([even, odd], .recursiveCall("Even", [.int(4)])),
-            .int(1), .int(0)))
-        let source = try source(named: "Mutual", assigning: call("Parity", .variable("count")), definitions: [parity])
-        #expect(source.contains("\nRECURSIVE Parity(_), Even(_), Odd(_)\n"))
-        #expect(source.contains("\nParity(unused) == (IF Even(4) THEN 1 ELSE 0)\n"))
-        #expect(!source.contains("LET RECURSIVE"))
+    @Test("mutually recursive locals use each other’s qualified names")
+    func mutuallyRecursiveLocals() throws {
+        let source = try export("""
+            private func Parity(_ unused: Int) -> Int {
+                func Even(_ n: Int) -> Bool { n == 0 ? true : Odd(n - 1) }
+                func Odd(_ m: Int) -> Bool { m == 0 ? false : Even(m - 1) }
+                return Even(4) ? 1 : 0
+            }
+            """, assigning: "Parity(count)")
+        #expect(source.contains("Parity_Even(_, _)"))
+        #expect(source.contains("Parity_Odd(_, _)"))
+        #expect(source.contains("\nParity_Even(n, unused) == IF n = 0 THEN TRUE ELSE "))
+        #expect(source.contains("Parity_Odd(n - 1, unused)"))
+        #expect(source.contains("\nParity_Odd(m, unused) == IF m = 0 THEN FALSE ELSE "))
+        #expect(source.contains("Parity_Even(m - 1, unused)"))
+        #expect(source.contains("\nParity(unused) == IF Parity_Even(4, unused) THEN 1 ELSE 0\n"))
     }
 
-    @Test("a local that captures a value bound inside the definition stays a top-level definition")
-    func keepsLocalCapturingInnerBinderLifted() throws {
-        let any = definition("AnyAbove", ["x"], .exists(.setLiteral([.int(1), .int(2)]), "y", .letIn([
-            LocalOperator("Plus", parameters: ["n"], body: .add(.variable("n"), .variable("y")))
-        ], .lessThan(.variable("x"), call("Plus", .int(1))))))
-        let source = try source(named: "Inner", assigning: .ifThenElse(call("AnyAbove", .variable("count")),
-            .int(1), .int(0)), definitions: [any])
-        #expect(source.contains("\nRECURSIVE AnyAbove(_), Plus(_, _)\n"
-            + "AnyAbove(x) == (\\E y \\in {1, 2} : (x < Plus(1, y)))\nPlus(n, y) == (n + y)\n"))
+    @Test("a local operator captures the value supplied by an inner quantifier")
+    func capturesInnerBinder() throws {
+        let source = try export("""
+            private func AnyAbove(_ x: Int) -> Bool {
+                func Above(_ y: Int) -> Bool {
+                    func Plus(_ n: Int) -> Int { n + y }
+                    return x < Plus(1)
+                }
+                return Set([1, 2]).contains { y in Above(y) }
+            }
+            """, assigning: "AnyAbove(count) ? 1 : 0")
+        #expect(source.contains("\nAnyAbove_Above_Plus(n, y, x) == n + y\n"))
+        #expect(source.contains("\nAnyAbove_Above(y, x) == x < AnyAbove_Above_Plus(1, y, x)\n"))
+        #expect(source.contains("\nAnyAbove(x) == \\E y \\in {1, 2} : AnyAbove_Above(y, x)\n"))
     }
 
-    @Test("a local declared in an action stays a top-level definition")
-    func keepsActionLocalLifted() throws {
-        let source = try source(named: "Root", assigning: .letIn([
-            LocalOperator("ChooseCount", parameters: ["number"], body: .ifThenElse(
-                .lessThan(.variable("number"), .variable("count")), .variable("count"), .variable("number")))
-        ], call("ChooseCount", .int(41))), definitions: [])
-        #expect(source.contains("\nRECURSIVE ChooseCount(_)\n"
-            + "ChooseCount(number) == (IF (number < count) THEN count ELSE number)\n"))
-        #expect(source.contains("\nadvance == count' = ChooseCount(41)\n"))
+    @Test("a local declared in an action reads the current state")
+    func actionLocal() throws {
+        let source = try checkedModel(source: """
+            @TLAModel struct Root {
+                private(set) var count = 0
+                @Action mutating func advance() {
+                    func ChooseCount(_ number: Int) -> Int { number < count ? count : number }
+                    count = ChooseCount(41)
+                }
+            }
+            """, declaration: "Root").exported().tla
+        #expect(source.contains("\nadvance_ChooseCount(number) == IF number < count THEN count ELSE number\n"))
+        #expect(source.contains("\nadvance == count' = advance_ChooseCount(41)\n"))
     }
 
-    @Test("a definition called from two places keeps its local in place")
-    func keepsLocalInPlaceForSharedDefinition() throws {
-        let outer = definition("Outer", ["x"], .letIn([
-            LocalOperator("AtLeastTwo", parameters: ["n"], body: .ifThenElse(
-                .lessThan(.variable("n"), .int(2)), .int(2), .variable("n")))
-        ], call("AtLeastTwo", .variable("x"))))
-        let source = try source(named: "Shared", assigning: .ifThenElse(
-            .lessThan(call("Outer", .variable("count")), call("Outer", .int(3))), .int(1), .int(0)), definitions: [outer])
-        #expect(source.contains("\nRECURSIVE Outer(_)\n"
-            + "Outer(x) == (LET AtLeastTwo(n) == (IF (n < 2) THEN 2 ELSE n) IN AtLeastTwo(x))\n"))
-        #expect(source.contains("\nadvance == count' = (IF (Outer(count) < Outer(3)) THEN 1 ELSE 0)\n"))
+    @Test("a definition called from two places exports its local once")
+    func sharedDefinition() throws {
+        let source = try export("""
+            private func Outer(_ x: Int) -> Int {
+                func AtLeastTwo(_ n: Int) -> Int { n < 2 ? 2 : n }
+                return AtLeastTwo(x)
+            }
+            """, assigning: "Outer(count) < Outer(3) ? 1 : 0")
+        #expect(source.split(separator: "\n").filter { $0.hasPrefix("Outer_AtLeastTwo(") }
+            == ["Outer_AtLeastTwo(n, x) == IF n < 2 THEN 2 ELSE n"])
+        #expect(source.contains("\nOuter(x) == Outer_AtLeastTwo(x, x)\n"))
+        #expect(source.contains("\nadvance == count' = (IF Outer(count) < Outer(3) THEN 1 ELSE 0)\n"))
     }
 }
