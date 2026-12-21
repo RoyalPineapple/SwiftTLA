@@ -35,6 +35,7 @@ package enum WiredSystemSyntax {
             /// the app makes.
             package var isCopies = false
             package var requiresLink = false
+            package var initializedInInit = false
             package var bindings: [Binding] = []
         }
 
@@ -104,6 +105,7 @@ package enum WiredSystemSyntax {
         package let passthroughs: [Passthrough]
         package let claims: [Claim]
         package let own: Own?
+        package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.carriesConfiguration != true }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
     }
@@ -646,7 +648,8 @@ package enum WiredSystemSyntax {
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
-            isLinked: isLinked(variable), capacity: try linkedCapacity(variable), bindings: links)
+            isLinked: isLinked(variable), capacity: try linkedCapacity(variable),
+            initializedInInit: built != nil, bindings: links)
     }
 
     /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.

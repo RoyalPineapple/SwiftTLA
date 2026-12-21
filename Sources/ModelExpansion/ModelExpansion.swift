@@ -338,11 +338,14 @@ extension ModelExpansion {
         _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
         let implicitMethods = Set(model.surface.authoredStruct?.process?.plan?.turns.filter(\.isImplicit).map(\.name) ?? [])
-        return try declarations.map { generated in
+        return try declarations.compactMap { generated in
+            // The system declares Configuration once. Its process consumes the same type.
+            if ownPart, let record = generated.as(StructDeclSyntax.self),
+               record.name.text == model.surface.authoredHeader?.configuration { return nil }
             if let method = generated.as(FunctionDeclSyntax.self), implicitMethods.contains(method.name.sourceIdentifierName) {
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
-            guard let attribute = generatedAttribute(for: generated, in: model, ownPart: ownPart) else { return generated }
+            guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
             var declaration = generated
             if !ownPart, var state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
                 for query in try model.stateQueries() {
@@ -354,7 +357,7 @@ extension ModelExpansion {
         }
     }
 
-    private static func generatedAttribute(for member: DeclSyntax, in model: MacroCompilation, ownPart: Bool) -> AttributeSyntax? {
+    private static func generatedAttribute(for member: DeclSyntax, in model: MacroCompilation) -> AttributeSyntax? {
         guard let header = model.surface.authoredHeader else { return nil }
         // A generated Action has cases and selectors. The model declares the
         // payload types alongside it, so they receive their own member attributes.
@@ -380,8 +383,7 @@ extension ModelExpansion {
         }
         if let record = member.as(StructDeclSyntax.self) {
             if record.name.text == header.configuration {
-                let machine = ownPart ? SwiftBackend.ownMachineName : "Machine"
-                let owner = model.surface.typeName + (header.state != nil ? "." + machine : "")
+                let owner = model.surface.typeName + (header.state != nil ? ".Machine" : "")
                 let fields = model.authoredConfigurationIdentityFields
                 let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                 let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
@@ -586,7 +588,7 @@ extension ModelExpansion {
             let system = try? WiredSystemSyntax.read(declaration)
             // A system with a configuration is built at each state with its configuration and its members, without
             // running the author's init, which builds the members from the start.
-            if let system, !system.configuration.isEmpty, system.own?.carriesConfiguration != true {
+            if let system, system.loadsWholeSystem {
                 func name(_ identifier: String) -> String { "`" + identifier + "`" }
                 let parameters = ["_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"]
                     + (system.own == nil ? [] : ["_state _swiftTLAState: State"])
@@ -604,14 +606,14 @@ extension ModelExpansion {
                     "fileprivate init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
                 ]))
             }
-            if let own = system?.own {
+            if let system, let own = system.own {
                 // Process turns load their settings and position through the ordinary machine loader.
                 // Other configured systems load from the whole set of members.
-                let separateConfiguration = !(system?.configuration.isEmpty ?? true) && !own.carriesConfiguration
-                let loading = separateConfiguration
+                let loading = system.loadsWholeSystem
                     ? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) { "
                         + "fatalError(\"A configured model is loaded with its configuration.\") }"
-                    : loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)))
+                    : loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
+                                         members: system.members)
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions

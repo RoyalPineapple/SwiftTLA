@@ -24,7 +24,7 @@ extension SwiftBackend {
     /// The name of the generated specification type.
     static let systemSpecificationName = "_SwiftTLASystem"
     /// The name of the machine of a model's own part, its box `self`.
-    package static let ownMachineName = "OwnMachine"
+    static let ownMachineName = "OwnMachine"
 
     /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
     /// members are emitted next to the system's.
@@ -318,7 +318,6 @@ extension SwiftBackend {
 
         // A member built with arguments takes its Configuration from the system's: each argument is a field of the
         // member's Configuration, and Swift checks the labels against it.
-        let separateConfiguration = !system.configuration.isEmpty && system.own?.carriesConfiguration != true
         var memberConfigurations = Dictionary(uniqueKeysWithValues: system.members.compactMap { member in
             member.configuration.map { arguments in
                 (member.handle, "configuration: { _configuration in \(member.typeName).Configuration("
@@ -332,7 +331,7 @@ extension SwiftBackend {
             }
         })
         if system.own?.carriesConfiguration == true {
-            memberConfigurations[ownRole] = "configuration: { $0 },"
+            memberConfigurations[ownRole] = "configuration: { (_configuration: Configuration) in _configuration },"
         }
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
@@ -408,12 +407,12 @@ extension SwiftBackend {
             }
             return (handle: member.handle, value: value)
         }
-        let start = separateConfiguration
+        let start = system.loadsWholeSystem
             ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
                 + (system.own == nil ? "" : ", _state: try _models._ownMachine(as: \(typeName).\(ownMachineName).self).state")
                 + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
             : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
-        let loads = separateConfiguration ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
+        let loads = system.loadsWholeSystem ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
         let parameters = system.configuration.map { field in
             "SwiftTLA._systemParameter(\(String(reflecting: field.name)), self.\(name(field.name)))"
         }
@@ -423,7 +422,7 @@ extension SwiftBackend {
                 Configuration(\(projection))
             }
             """ : ""
-        let configurationType = separateConfiguration ? """
+        let configurationType = configured ? """
             /// The model's own configuration: its `let` fields without a value, from which it builds its members.
             public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
                 \(system.configuration.map { "public let \(name($0.name)): \($0.type)" }.joined(separator: "\n"))

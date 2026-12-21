@@ -160,12 +160,17 @@ private struct InitializerField {
 extension ModelExpansion {
     /// Load a snapshot without running the authored initializer or choosing a new start.
     /// The extension preserves Swift's memberwise initializer on the original struct.
-    static func loadingInitializer(_ storage: Gate.NativeStorage) -> String {
+    static func loadingInitializer(_ storage: Gate.NativeStorage, members: [WiredSystemSyntax.System.Member] = []) -> String {
         var parameters = ["_swiftTLALoading _swiftTLAState: State"]
         var assignments = storage.state.map { "self.`\($0)` = _swiftTLAState.`\($0)`" }
         if !storage.settings.isEmpty {
             parameters.append("configuration _swiftTLAConfiguration: Configuration")
             assignments += storage.settings.map { "self.`\($0)` = _swiftTLAConfiguration.`\($0)`" }
+        }
+        // A process turn can only send through a door. The enclosing system
+        // installs the actual service from its snapshot when loading the full model.
+        for member in members where member.isLinked && member.initializedInInit {
+            assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")
         }
         if let position = storage.position {
             let type = switch position {
