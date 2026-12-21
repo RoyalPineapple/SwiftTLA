@@ -21,9 +21,9 @@ struct Member {
     let returningInputs: [(index: Int, type: ModelType)]
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
-    let authored: Int
+    var authored: Int { inputLabels.count }
     /// Swift call labels in the order of the explicitly authored actions.
-    var inputLabels: [[String?]] = []
+    private let inputLabels: [[String?]]
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
     var requirements: [String: String] = [:]
@@ -35,20 +35,20 @@ struct Member {
     let outputGraph: OwnedOutputGraph
 
     func input(named operation: String) -> (action: Model.Action, labels: [String?])? {
-        guard let index = model.actions.prefix(authored).firstIndex(where: { $0.name.unescapedSwift == Name.unescaped(operation) }),
-              inputLabels.indices.contains(index) else { return nil }
-        return (model.actions[index], inputLabels[index].map { $0.map(Name.unescaped) })
+        let name = Name.unescaped(operation)
+        guard let index = inputs.cases.firstIndex(where: { $0.name == name }) else { return nil }
+        return (model.actions[index], inputLabels[index])
     }
 
-    init(_ model: Model, authored: Int, outputGraph: OwnedOutputGraph) {
+    init(_ model: Model, actions headers: [Gate.ActionHeader], outputGraph: OwnedOutputGraph) {
         self.model = model
-        self.authored = authored
+        inputLabels = headers.map { action in action.parameters.map { $0.callLabel.map(Name.unescaped) } }
         self.outputGraph = outputGraph
-        let actions = model.actions.prefix(authored)
+        let actions = model.actions.prefix(headers.count)
         returningInputs = actions.enumerated().compactMap { index, action in action.result.map { (index, $0.type) } }
-        inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: actions.map { action in
-            .init(name: Name.unescaped(action.name.swift), text: Name.unescaped(action.name.swift),
-                fields: action.parameters.map { .init(name: $0.name.swift, type: $0.type) })
+        inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: zip(actions, headers).map { action, header in
+            .init(name: action.name.unescapedSwift, text: action.name.unescapedSwift,
+                fields: zip(action.parameters, header.parameters).map { .init(name: Name.unescaped($1.label), type: $0.type) })
         }, effects: true)
         outputs = model.fields.firstIndex { $0.name.swift == "$effects" }.map { FieldID($0) }
         var fields: [ModelType.Record.Field] = []
@@ -305,22 +305,33 @@ extension StmtReader {
         guard held.copies == nil else {
             throw expressions.refuse(call, "Call a copy's action through its id: `\(held.name)[id]?.\(Self.method(of: call))()`.")
         }
-        let at = expressions.span(call)
+        return try invoke(call, access, on: held, &scope)
+    }
+
+    /// The caller evaluates every argument in its own scope. The callee's
+    /// parameter names must not shadow the next argument or a later statement.
+    private func invoke(_ call: FunctionCallExprSyntax, _ access: MemberAccessExprSyntax, on held: Held,
+                        _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let method = access.declName.baseName.text
-        guard let action = held.member.model.actions.prefix(held.member.authored).first(where: { $0.name.swift == method }) else {
+        guard let (action, labels) = held.member.input(named: method) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
         }
-        guard call.arguments.count == action.parameters.count, call.trailingClosure == nil else {
+        guard call.arguments.count == labels.count, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
             throw expressions.refuse(call, "Pass each parameter of `\(method)`.")
         }
+        let at = expressions.span(call)
         var statements: [Stmt] = []
         var arguments: [LocalID] = []
-        for (parameter, argument) in zip(action.parameters, call.arguments) {
+        for (index, argument) in call.arguments.enumerated() {
+            guard argument.label.map({ Name.unescaped($0.text) }) == labels[index] else {
+                throw expressions.refuse(argument, "Use the declared argument label of `\(method)`.")
+            }
+            let parameter = action.parameters[index]
             let value = try expressions.read(argument.expression, &scope, expecting: parameter.type)
             guard value.type == parameter.type else {
                 throw expressions.refuse(argument.expression, "`\(parameter.name.swift)` is \(parameter.type), not \(value.type).")
             }
-            let id = scope.bind(parameter.name.swift, parameter.type, at: value.span)
+            let id = scope.block { $0.bind(parameter.name.swift, parameter.type, at: value.span) }
             statements.append(.local(id, value, at))
             arguments.append(id)
         }
@@ -408,31 +419,14 @@ extension StmtReader {
                 let sent = try send(call, name: held.name, service: held.member, to: held, &inner)
                 return [.local(id, key, at), .branch(present, then: sent, else: [], at)]
             }
-            guard let action = held.member.model.actions.prefix(held.member.authored).first(where: { $0.name.swift == method }) else {
-                throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
-            }
-            guard call.arguments.count == action.parameters.count, call.trailingClosure == nil else {
-                throw expressions.refuse(call, "Pass each parameter of `\(method)`.")
-            }
-            var statements: [Stmt] = [.local(id, key, at)]
-            var arguments: [LocalID] = []
-            for (parameter, argument) in zip(action.parameters, call.arguments) {
-                let value = try expressions.read(argument.expression, &inner, expecting: parameter.type)
-                guard value.type == parameter.type else {
-                    throw expressions.refuse(argument.expression, "`\(parameter.name.swift)` is \(parameter.type), not \(value.type).")
-                }
-                let bound = inner.bind(parameter.name.swift, parameter.type, at: value.span)
-                statements.append(.local(bound, value, at))
-                arguments.append(bound)
-            }
-            let body = try carry(action, of: held, arguments: arguments, &inner)
+            let body = try invoke(call, access, on: held, &inner)
             let present: Expr
             do throws(Expr.Malformed) {
                 let whole = Expr.field(held.field, held.fieldType, at: at)
                 let lookup = try Expr.apply(.dictLookup, [whole, .local(id, copies.type, at: at)], at: at)
                 present = try .apply(.not, [try .apply(.optionalIsNil, [lookup], at: at)], at: at)
             } catch { throw expressions.refuse(call, error.description) }
-            return statements + [.branch(present, then: body, else: [], at)]
+            return [.local(id, key, at), .branch(present, then: body, else: [], at)]
         }
     }
 

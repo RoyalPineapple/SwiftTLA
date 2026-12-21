@@ -1556,8 +1556,7 @@ struct ModelReader {
                     nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools, keyParameters: header.keyParameters)
             }
             let model = try made(admitted)
-            var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)
-            member.inputLabels = steps.map { $0.parameters.map(\.callLabel) }
+            var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements
             member.pendingCalls = pendingCalls
