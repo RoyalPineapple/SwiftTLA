@@ -31,7 +31,8 @@ struct ReductionStateTests {
     @Test func scalarRestoresANoninitialSnapshot() throws {
         typealias Machine = ReductionScalar.Machine
         let start = try Machine.makeMachine()
-        let configuration = try #require(try start._reductionConfiguration())
+        let projectedConfiguration = try start._reductionConfiguration()
+        let configuration = try #require(projectedConfiguration)
         #expect(configuration.entries.isEmpty)
 
         var reached = start
@@ -40,10 +41,12 @@ struct ReductionStateTests {
         let projection = try reached.formalProjection(of: reached.snapshot)
         let token = try #require(TLAStateProjection.Token(validating: "count"))
         #expect(projection.value(for: token) == .int(2))
-        let restored = try #require(try start._restoringReductionState(projection))
+        let restoredMachine = try start._restoringReductionState(projection)
+        let restored = try #require(restoredMachine)
         #expect(restored.snapshot == reached.snapshot)
         #expect(restored.state.count == 2)
-        #expect(try restored._reductionConfiguration() == configuration)
+        let restoredConfiguration = try restored._reductionConfiguration()
+        #expect(restoredConfiguration == configuration)
         #expect(start.state.count == 0)
         try expectDigest(Machine._compiledSwiftDigest)
     }
@@ -53,36 +56,73 @@ struct ReductionStateTests {
         let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
         let differentAmount = try Machine.makeMachine(configuration: .init(amount: 5, permitsAdvance: true))
         let differentPermission = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: false))
-        let configuration = try #require(try start._reductionConfiguration())
+        let projectedConfiguration = try start._reductionConfiguration()
+        let configuration = try #require(projectedConfiguration)
         let amount = try #require(TLAStateProjection.Token(validating: "amount"))
         let permission = try #require(TLAStateProjection.Token(validating: "permitsAdvance"))
         #expect(configuration.value(for: amount) == .int(3))
         #expect(configuration.value(for: permission) == .bool(true))
         #expect(configuration.entries.count == 2)
-        let otherAmount = try #require(try differentAmount._reductionConfiguration())
-        let otherPermission = try #require(try differentPermission._reductionConfiguration())
+        let projectedOtherAmount = try differentAmount._reductionConfiguration()
+        let projectedOtherPermission = try differentPermission._reductionConfiguration()
+        let otherAmount = try #require(projectedOtherAmount)
+        let otherPermission = try #require(projectedOtherPermission)
         #expect(configuration != otherAmount)
         #expect(configuration != otherPermission)
         #expect(otherAmount != otherPermission)
 
-        let outcome = try #require(try start._systemSteps(for: .advance).first)
+        let steps = try start._systemSteps(for: .advance)
+        let outcome = try #require(steps.first)
         let reply = try #require(outcome.requests.first)
-        #expect(try reply.value(as: Int.self) == 3)
+        let result = try reply.value(as: Int.self)
+        #expect(result == 3)
         let projection = try outcome.member.formalProjection(of: outcome.member.snapshot)
-        let restored = try #require(try start._restoringReductionState(projection))
+        let restoredMachine = try start._restoringReductionState(projection)
+        let restored = try #require(restoredMachine)
         #expect(restored.snapshot == outcome.member.snapshot)
         #expect(restored.configuration == start.configuration)
         #expect(restored.state.count == 3)
         #expect(restored.state.advanced)
-        #expect(try restored._reductionConfiguration() == configuration)
+        let restoredConfiguration = try restored._reductionConfiguration()
+        #expect(restoredConfiguration == configuration)
         #expect(start.state.count == 0)
         #expect(!start.state.advanced)
 
         // The restored machine retains its configuration for future action execution.
-        let next = try #require(try restored._systemSteps(for: .advance).first)
+        let nextSteps = try restored._systemSteps(for: .advance)
+        let next = try #require(nextSteps.first)
         #expect(next.member.state.count == 6)
-        #expect(try #require(next.requests.first).value(as: Int.self) == 6)
+        let nextReply = try #require(next.requests.first)
+        let nextResult = try nextReply.value(as: Int.self)
+        #expect(nextResult == 6)
+
+        // Decode false and zero into a machine currently holding true and a nonzero value.
+        let original = try start.formalProjection(of: start.snapshot)
+        let resetMachine = try next.member._restoringReductionState(original)
+        let reset = try #require(resetMachine)
+        #expect(reset.snapshot == start.snapshot)
+        #expect(reset.state.count == 0)
+        #expect(!reset.state.advanced)
+        #expect(reset.configuration == start.configuration)
         try expectDigest(Machine._compiledSwiftDigest)
+    }
+
+    @Test func configurationProjectionRetainsFalseAndZero() throws {
+        typealias Machine = ReductionConfiguredLeaf.Machine
+        let machine = try Machine.makeMachine(configuration: .init(amount: 0, permitsAdvance: false))
+        let projectedConfiguration = try machine._reductionConfiguration()
+        let configuration = try #require(projectedConfiguration)
+        let amount = try #require(TLAStateProjection.Token(validating: "amount"))
+        let permission = try #require(TLAStateProjection.Token(validating: "permitsAdvance"))
+        #expect(configuration.value(for: amount) == .int(0))
+        #expect(configuration.value(for: permission) == .bool(false))
+        let projection = try machine.formalProjection(of: machine.snapshot)
+        let restoredMachine = try machine._restoringReductionState(projection)
+        let restored = try #require(restoredMachine)
+        let restoredConfiguration = try restored._reductionConfiguration()
+        #expect(restoredConfiguration == configuration)
+        let wrongFields = try? machine._restoringReductionState(configuration)
+        #expect(wrongFields == nil)
     }
 
     @Test func rejectsInvalidRestoredFieldSetsAndTypes() throws {
@@ -102,7 +142,8 @@ struct ReductionStateTests {
         ]
         for entries in invalid {
             let projection = try TLAStateProjection(validating: entries)
-            #expect((try? start._restoringReductionState(projection)) == nil)
+            let restored = try? start._restoringReductionState(projection)
+            #expect(restored == nil)
         }
     }
 
