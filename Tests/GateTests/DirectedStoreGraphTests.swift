@@ -12,10 +12,26 @@ struct DirectedStoreGraphTests {
     static let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("TestingTests/DirectedCallsFixtures.swift")
 
-    static func store(mutating mutate: (String) -> String = { $0 }) throws -> Model {
+    enum Variant: String, CaseIterable, Sendable {
+        case store = "Store"
+        case mixed = "MixedStore"
+        case counters = "TwoCounters"
+
+        var callers: [(role: String, operation: String, businessField: String)] {
+            switch self {
+            case .store, .mixed: [("checkout", "reserve", "reserved"), ("warehouse", "remove", "removed")]
+            case .counters: [("first", "reserve", "reserved"), ("second", "reserve", "reserved")]
+            }
+        }
+
+        var fixture: String { self == .counters ? "DirectedTwoCounters" : "DirectedStore" }
+        var doubleAllocation: String { self == .counters ? "oneWinner" : "noDoubleAllocation" }
+    }
+
+    static func read(_ variant: Variant, mutating mutate: (String) -> String = { $0 }) throws -> Model {
         let source = try String(contentsOf: Self.source, encoding: .utf8)
         let result = Gate.check(source: mutate(source), file: Self.source.path)
-        return try #require(result.models.first { $0.name.swift == "Store" }, "\(result.diagnostics)")
+        return try #require(result.models.first { $0.name.swift == variant.rawValue }, "\(result.diagnostics)")
     }
 
     /// In this fixture, the only values inside the records are Booleans,
@@ -83,33 +99,55 @@ struct DirectedStoreGraphTests {
     enum FixtureError: Error { case shape }
 
     struct Message {
-        let operation: String
         let caller: String
         let result: Bool?
     }
 
-    struct Projected {
-        let first: String
-        let reserve: Int
-        let remove: Int
-        var phases: [Int] { [reserve, remove] }
-        var text: String { "first=\(first),reserve=\(reserve),remove=\(remove)" }
+    struct Projected: Equatable {
+        let first: String?
+        let phases: [Int]
     }
 
     struct Projector {
+        let variant: Variant
         let clients: [Client]
         let receive: String
         let answer: String
-        let terminating: String?
+        let terminating: String
+        let none: String
 
-        init(_ model: Model) throws {
+        init(_ model: Model, variant: Variant) throws {
+            self.variant = variant
             let module = try model.exported()
-            clients = try [("checkout", "reserve", "reserved"), ("warehouse", "remove", "removed")].map { role, operation, field in
+            clients = try variant.callers.map { role, operation, field in
                 try Client(role: role, operation: operation, businessField: field, model: model, exported: module)
             }
+            try #require(Set(clients.map(\.address)).count == clients.count)
             receive = try #require(module.identifiers.actions.first { $0.value == "$inventory.receive" }).key.text
             answer = try #require(module.identifiers.actions.first { $0.value == "$inventory.outputs" }).key.text
-            terminating = module.identifiers.terminating?.text
+            terminating = try #require(module.identifiers.terminating).text
+            none = module.identifiers.none.text
+
+            // TLC must check the actual progress claim under the two process
+            // promises and the promises to dequeue each physical wire.
+            #expect(module.configuration.contains("PROPERTY completed\n"))
+            #expect(module.tla.contains("completed == <>") || module.tla.contains("completed ==\n    <>"))
+            #expect(module.tla.contains("WF_vars(\(receive))"))
+            #expect(module.tla.contains("WF_vars(\(answer))"))
+            for client in clients {
+                #expect(module.tla.contains("WF_vars(\(client.send) \\/ \(client.resume))"), "fair turns of \(client.role)")
+            }
+        }
+
+        func key(_ role: String) throws -> String {
+            if variant == .counters { return role }
+            return try #require(clients.first { $0.role == role }).operation
+        }
+
+        func text(_ state: Projected) throws -> String {
+            let winner = try state.first.map(key) ?? "none"
+            if variant == .counters { return "winner=\(winner),first=\(state.phases[0]),second=\(state.phases[1])" }
+            return "first=\(winner),reserve=\(state.phases[0]),remove=\(state.phases[1])"
         }
 
         func readQueue(_ value: String, replies: Bool) throws -> [Message] {
@@ -120,13 +158,15 @@ struct DirectedStoreGraphTests {
                 let (tag, body) = try #require(envelope.first)
                 let operation = replies ? String(tag.dropFirst("_return_".count)) : tag
                 try #require(!replies || tag.hasPrefix("_return_"))
-                let client = try #require(clients.first { $0.operation == operation })
                 let payload = try record(body)
+                #expect(Set(payload.keys) == Set(replies ? ["_caller", "result"] : ["_caller"]))
                 let address = try record(#require(payload["_caller"]))
                 try #require(address.count == 1)
                 let (caller, identity) = try #require(address.first)
-                #expect(caller == client.address, "\(operation) sent to \(caller), expected \(client.address)")
+                let client = try #require(clients.first { $0.address == caller })
+                #expect(client.operation == operation, "\(operation) sent to \(client.role), expected \(client.operation)")
                 let site = try record(identity)
+                #expect(Set(site.keys) == ["site", "retired"])
                 #expect(site["site"] == "0")
                 #expect(site["retired"] == "FALSE")
                 let result: String?
@@ -137,14 +177,14 @@ struct DirectedStoreGraphTests {
                     result = nil
                 }
                 if let result { try #require(result == "TRUE" || result == "FALSE") }
-                return Message(operation: operation, caller: caller, result: result.map { $0 == "TRUE" })
+                return Message(caller: client.role, result: result.map { $0 == "TRUE" })
             }
         }
 
         func project(_ state: String) throws -> Projected {
             // Top-level variable values may contain commas in either physical queue.
             var bindings: [String: String] = [:]
-            let names = ["checkout", "warehouse", "inventory", "inventory_inbox", "inventory_outbox"]
+            let names = clients.map(\.role) + ["inventory", "inventory_inbox", "inventory_outbox"]
             let starts = try names.map { name in (name, try #require(state.range(of: name + "="))) }
                 .sorted { $0.1.lowerBound < $1.1.lowerBound }
             for (index, binding) in starts.enumerated() {
@@ -162,25 +202,27 @@ struct DirectedStoreGraphTests {
                 let result = state[client.resultField]
                 let business = try #require(state[client.businessField])
                 let position = try #require(state["position"])
-                let request = inbox.first { $0.operation == client.operation }
-                let reply = outbox.first { $0.operation == client.operation }
+                let request = inbox.first { $0.caller == client.role }
+                let reply = outbox.first { $0.caller == client.role }
                 let phase: Int
                 if answered {
                     phase = 4
-                    if business == "TRUE" { positive.append(client.operation) }
+                    if business == "TRUE" { positive.append(client.role) }
                 } else if let reply {
                     phase = 2
-                    if reply.result == true { positive.append(client.operation) }
+                    if reply.result == true { positive.append(client.role) }
                 } else if request != nil {
                     phase = 1
                 } else if position == client.positions[1] {
                     phase = 3
                     try #require(result == "TRUE" || result == "FALSE")
-                    if result == "TRUE" { positive.append(client.operation) }
+                    if result == "TRUE" { positive.append(client.role) }
                 } else {
                     phase = 0
                 }
                 #expect(answered || business == "FALSE", "business write before resume: \(state)")
+                if phase <= 2 { #expect(result == none, "the result is absent before delivery: \(state)") }
+                if phase == 4 { #expect(result == business, "the business write consumed the delivered result: \(state)") }
                 #expect(state["process_waiting"] == ([1, 2].contains(phase) ? "TRUE" : "FALSE"))
                 #expect(position == client.positions[phase <= 2 ? 0 : phase - 2])
                 #expect((phase == 1) == (request != nil))
@@ -190,17 +232,17 @@ struct DirectedStoreGraphTests {
             let anyService = phases.contains { $0 >= 2 }
             #expect(inventory["available"] == (anyService ? "FALSE" : "TRUE"))
             #expect(positive.count == (anyService ? 1 : 0))
-            let first = positive.first ?? inbox.first?.operation ?? "none"
-            let ordered = clients.sorted { $0.operation == first && $1.operation != first }
-            let byOperation = Dictionary(uniqueKeysWithValues: zip(clients.map(\.operation), phases))
-            #expect(inbox.map(\.operation) == ordered.filter { byOperation[$0.operation] == 1 }.map(\.operation))
-            #expect(outbox.map(\.operation) == ordered.filter { byOperation[$0.operation] == 2 }.map(\.operation))
-            return Projected(first: first, reserve: phases[0], remove: phases[1])
+            let first = positive.first ?? inbox.first?.caller
+            let ordered = clients.sorted { $0.role == first && $1.role != first }
+            let byRole = Dictionary(uniqueKeysWithValues: zip(clients.map(\.role), phases))
+            #expect(inbox.map(\.caller) == ordered.filter { byRole[$0.role] == 1 }.map(\.role))
+            #expect(outbox.map(\.caller) == ordered.filter { byRole[$0.role] == 2 }.map(\.role))
+            return Projected(first: first, phases: phases)
         }
 
         func edge(_ source: Projected, _ target: Projected, action: String) throws -> String? {
             if action == terminating {
-                #expect(source.text == target.text && source.phases == [4, 4])
+                #expect(source == target && source.phases == [4, 4])
                 return nil
             }
             let changed = clients.indices.filter { source.phases[$0] != target.phases[$0] }
@@ -209,17 +251,21 @@ struct DirectedStoreGraphTests {
             let client = clients[index]
             let phase = source.phases[index]
             let expected = [client.send, receive, answer, client.resume][phase]
-            #expect(action == expected, "the labeled edge \(source.text) to \(target.text)")
+            let from = try text(source)
+            let to = try text(target)
+            #expect(action == expected, "the labeled edge \(from) to \(to)")
             let kind = ["enqueue", "serve", "return", "resume"][phase]
-            return "\(source.text) -\(kind).\(client.operation)-> \(target.text)"
+            let role = variant == .counters ? "." + client.role : ""
+            return "\(from) -\(kind).\(client.operation)\(role)-> \(to)"
         }
     }
 }
 
 extension CheckedOutputTLCTests {
-    @Test func directedStoreMatchesIndependentPartialOrder() throws {
-        let model = try DirectedStoreGraphTests.store()
-        let projector = try DirectedStoreGraphTests.Projector(model)
+    @Test(arguments: DirectedStoreGraphTests.Variant.allCases)
+    func directedStoreMatchesIndependentPartialOrder(_ variant: DirectedStoreGraphTests.Variant) throws {
+        let model = try DirectedStoreGraphTests.read(variant)
+        let projector = try DirectedStoreGraphTests.Projector(model, variant: variant)
         let actual = try graph(model, count: 31)
         var projected: Set<String> = []
         for line in actual {
@@ -229,18 +275,24 @@ extension CheckedOutputTLCTests {
                 let target = try projector.project(String(line[arrow.upperBound...]))
                 if let edge = try projector.edge(source, target, action: action) { projected.insert(edge) }
             } else {
-                projected.insert(try projector.project(line).text)
+                projected.insert(try projector.text(projector.project(line)))
             }
         }
-        #expect(try projected == composed("DirectedStore", projected))
+        #expect(projected.count == 45)
+        #expect(try projected == composed(variant.fixture, projected))
     }
 
-    @Test(arguments: ["return", "refuse"])
-    func directedStoreMutations(_ mutation: String) throws {
-        let model = try DirectedStoreGraphTests.store { source in
+    @Test(arguments: DirectedStoreGraphTests.Variant.allCases, ["return", "refuse"])
+    func directedStoreMutations(_ variant: DirectedStoreGraphTests.Variant, _ mutation: String) throws {
+        let model = try DirectedStoreGraphTests.read(variant) { source in
             switch mutation {
-            case "return": source.replacingOccurrences(of: "return accepted", with: "return true")
-            default: source.replacingOccurrences(of: "let accepted = available", with: "try #when(available)\n        let accepted = available")
+            case "return":
+                source.replacingOccurrences(of: "        let accepted = available\n", with: "")
+                    .replacingOccurrences(of: "return accepted", with: "return true")
+            default:
+                source.replacingOccurrences(of: "func reserve() -> Bool", with: "func reserve() throws -> Bool")
+                    .replacingOccurrences(of: "func remove() -> Bool", with: "func remove() throws -> Bool")
+                    .replacingOccurrences(of: "let accepted = available", with: "try #when(available)\n        let accepted = available")
             }
         }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -248,7 +300,7 @@ extension CheckedOutputTLCTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let (status, output, _) = try runTLC(model, in: directory)
         #expect(status != 0)
-        #expect(output.contains(mutation == "return" ? "Invariant noDoubleAllocation is violated" : "Invariant NoUnacceptedMessage is violated"),
-            "\(output)")
+        let expected = mutation == "return" ? variant.doubleAllocation : "NoUnacceptedMessage"
+        #expect(output.contains("Invariant \(expected) is violated"), "\(output)")
     }
 }
