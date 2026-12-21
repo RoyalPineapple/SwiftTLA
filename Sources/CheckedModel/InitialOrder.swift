@@ -9,16 +9,7 @@ extension Model.Start {
 extension Model {
     /// Each helper reads its own fields and those of every helper it calls.
     package var helperReads: [Set<Int>] {
-        var reads = helpers.map(\.value.readFields)
-        var changed = true
-        while changed {
-            changed = false
-            for (index, helper) in helpers.enumerated() {
-                let wider = helper.value.calledHelpers.reduce(reads[index]) { $0.union(reads[$1]) }
-                if wider != reads[index] { (reads[index], changed) = (wider, true) }
-            }
-        }
-        return reads
+        Self.helperDependencies(helpers, direct: \.readFields)
     }
 
     /// The order of stored properties need not match the order of assignments

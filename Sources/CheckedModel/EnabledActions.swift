@@ -7,7 +7,7 @@ extension Expr {
 }
 
 extension Model.Action {
-    private var inputs: [Expr] {
+    var inputs: [Expr] {
         body.flatMap(\.expressions) + parameters.compactMap {
             if case .members(let values) = $0.domain { return values }
             return nil
@@ -26,20 +26,7 @@ extension Model.Action {
 extension Model {
     /// Follow calls through computed properties as well as direct queries.
     package static func helperQueries(_ helpers: [Helper]) -> [Set<Int>] {
-        var queries = helpers.map { $0.value.queriedActions }
-        var changed = true
-        while changed {
-            changed = false
-            for (index, helper) in helpers.enumerated() {
-                let previous = queries[index]
-                for called in helper.value.calledHelpers where queries.indices.contains(called) {
-                    let child = queries[called]
-                    queries[index].formUnion(child)
-                }
-                if previous != queries[index] { changed = true }
-            }
-        }
-        return queries
+        helperDependencies(helpers, direct: \.queriedActions)
     }
 
     /// An action must be defined before a query about it. A cycle has no first query to answer.

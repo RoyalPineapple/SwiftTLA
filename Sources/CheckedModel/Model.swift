@@ -148,6 +148,16 @@ public struct Model: Hashable, Sendable {
     }
 
     public struct Field: Hashable, Sendable {
+        /// Kept through composition, where a child field becomes a record component.
+        package enum Storage: Hashable, Sendable {
+            case state, position, carried, effects, queue, linked
+            case owned([Storage])
+        }
+        package private(set) var storage = Storage.state
+        package init(name: Name, type: ModelType, start: Start, span: SourceSpan, preferred: Expr? = nil, storage: Storage) {
+            self.init(name: name, type: type, start: start, span: span, preferred: preferred)
+            self.storage = storage
+        }
         public let name: Name, type: ModelType, start: Start, span: SourceSpan
         /// The application may prefer one of the checked starts. This never narrows Init.
         public let preferred: Expr?
@@ -197,6 +207,15 @@ public struct Model: Hashable, Sendable {
     }
 
     public struct Claim: Hashable, Sendable {
+        package enum Origin: Hashable, Sendable {
+            case authored, scheduler
+            indirect case member(field: FieldID, owner: Name, claim: Int, origin: Origin)
+        }
+        package private(set) var origin = Origin.authored
+        package init(name: Name, role: Role, condition: Expr, span: SourceSpan, origin: Origin) {
+            self.init(name: name, role: role, condition: condition, span: span)
+            self.origin = origin
+        }
         /// An invariant holds in every state. A constraint tells the checker which states to
         /// go on from; it says nothing about the app.
         public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption, actionConstraint, reachable }
