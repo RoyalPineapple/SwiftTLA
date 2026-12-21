@@ -259,3 +259,17 @@ import SwiftTLAMacros
     @Step private func sample() -> [Int: Int] { values }
     @Step private mutating func record(_ id: Int, _ value: Int) { totals[id] = value }
 }
+
+@TLAModel struct CheckedProgressLoop {
+    private(set) var value = 0
+
+    @Process private static func run() async throws {
+        while true { try await advance() }
+    }
+
+    @Step private mutating func advance() throws -> Progress<Void> {
+        try #when(value < 2)
+        value += 1
+        return .pending
+    }
+}
