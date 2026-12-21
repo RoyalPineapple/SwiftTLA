@@ -16,17 +16,20 @@ final class Driver {
 enum ContractError: Error { case failed }
 
 // Type-check the public contract from a client that knows only the model.
-func checkTypes<M: ModelDefinition>(_ model: M.Type, _ machine: M.Machine, action: M.Action,
-                                    configuration: M.Configuration, effects: M.Effects.Type) throws -> M.State {
-    _ = try machine.formalCall(for: action)
-    return machine.state
+enum CheckTypes<M: ModelDefinition> {
+    static func state(of machine: M.Machine, action: M.Action, configuration: M.Configuration,
+                      effects: M.Effects.Type) throws -> M.State {
+        _ = try machine.formalCall(for: action)
+        return machine.state
+    }
 }
 
 @MainActor
 func exercise() async throws {
     let driver = Driver()
     let session = try Recorder.Machine.makeMachine().connect { command, _ in driver.record(command) }
-    let initial: Recorder.State = try checkTypes(Recorder.self, session.machine, action: .cancel, configuration: .init(), effects: DeviceCommand.self)
+    let initial: Recorder.State = try CheckTypes<Recorder>.state(of: session.machine, action: .cancel,
+        configuration: .init(), effects: DeviceCommand.self)
     guard initial.attempt == 7 else { throw ContractError.failed }
     guard try session.machine.isEnabled(.cancel), driver.received.isEmpty else { throw ContractError.failed }
     do {
