@@ -38,11 +38,13 @@ extension StructModelSyntax {
         var ownedTurns = process.names.subtracting(procedureNames)
         return try declarations.map { method in
             let sourceName = method.name.sourceIdentifierName
-            guard grouped[sourceName]?.count == 1, method.signature.effectSpecifiers?.throwsClause == nil,
-                  method.genericParameterClause == nil, method.genericWhereClause == nil,
-                  let body = method.body else {
+            guard grouped[sourceName]?.count == 1 else {
                 throw SourceParseDiagnostic(message: "A procedure is an async instance method with one definition.",
                     source: method.signature)
+            }
+            let body: CodeBlockSyntax
+            do { body = try Gate.awaitedBody(method, as: .procedure) } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
             let name = try ParserSession.structHelperName(method)
             guard formalNames.insert(name).inserted else {

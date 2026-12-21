@@ -45,7 +45,7 @@ extension Gate {
     package static func processHeader(_ method: FunctionDeclSyntax) throws(HeaderError) -> (body: CodeBlockSyntax, strong: Bool) {
         let effects = method.signature.effectSpecifiers
         guard let body = method.body, effects?.asyncSpecifier != nil,
-              effects?.throwsClause.map({ $0.type == nil && $0.throwsSpecifier.tokenKind == .keyword(.throws) }) ?? true,
+              hasPlainThrows(method),
               method.signature.returnClause == nil, method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
               method.genericParameterClause == nil, method.genericWhereClause == nil else {
             throw HeaderError(message: "Declare one @Process on a static async method with no result.", source: method.signature)

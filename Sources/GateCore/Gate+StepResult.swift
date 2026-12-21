@@ -1,6 +1,38 @@
 import SwiftSyntax
 
 extension Gate {
+    /// The macro sees the same signatures after plain `throws` has been stripped.
+    static func hasPlainThrows(_ method: FunctionDeclSyntax) -> Bool {
+        guard let clause = method.signature.effectSpecifiers?.throwsClause else { return true }
+        return clause.type == nil && clause.throwsSpecifier.tokenKind == .keyword(.throws)
+    }
+
+    package enum AwaitedMethod { case step, procedure }
+
+    package static func awaitedBody(_ method: FunctionDeclSyntax, as kind: AwaitedMethod) throws(HeaderError) -> CodeBlockSyntax {
+        let isAsync = method.signature.effectSpecifiers?.asyncSpecifier != nil
+        if let clause = method.signature.effectSpecifiers?.throwsClause, !hasPlainThrows(method) {
+            throw HeaderError(message: "Use plain `throws` on a step or procedure that can throw.", source: clause)
+        }
+        guard let body = method.body, isAsync == (kind == .procedure),
+              method.genericParameterClause == nil, method.genericWhereClause == nil,
+              !method.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) else {
+            if kind == .procedure {
+                throw HeaderError(message: "A procedure is a `private func name() async throws` and may return a value.", source: method.name)
+            }
+            throw HeaderError(message: "An awaited step must be a synchronous instance method. Give its inputs at the call site.",
+                source: method.signature)
+        }
+        for parameter in method.signature.parameterClause.parameters {
+            guard parameter.attributes.isEmpty, parameter.defaultValue == nil, parameter.ellipsis == nil,
+                  (parameter.secondName ?? parameter.firstName).text != "_" else {
+                throw HeaderError(message: "Name each input and pass its value at the await, without a default or a domain.",
+                    source: parameter)
+            }
+        }
+        return body
+    }
+
     package static func underlyingType(of written: TypeSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> TypeSyntax {
         guard let model else { return written }
         var type = written
@@ -42,8 +74,12 @@ extension Gate {
 
         package static var unit: Self { .init(payload: nil, kind: .unit) }
 
-        package static func read(_ written: TypeSyntax?, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
-            guard let written else { return .unit }
+        package static func read(_ step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
+            _ = try awaitedBody(step, as: .step)
+            guard (step.name.identifier?.name ?? step.name.text) != "finished" else {
+                throw HeaderError(message: "`finished` is the position after the last step; name the step something else.", source: step.name)
+            }
+            guard let written = step.signature.returnClause?.type else { return .unit }
             let type = try underlyingType(of: written, in: model)
             let arguments: GenericArgumentListSyntax?
             let qualified: Bool

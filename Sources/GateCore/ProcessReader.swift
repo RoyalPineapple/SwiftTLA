@@ -171,9 +171,6 @@ struct ProcessReader {
         var cases: [ModelType.Enumeration.Case] = []
         for site in sites {
             let swift = site.step.name.text
-            guard swift != "finished" else {
-                throw expressions.refuse(site.step.name, "`finished` is the position after the last step; name the step something else.")
-            }
             cases.append(.init(name: swift, text: try ModelReader.rename(site.step.attributes, expressions) ?? swift))
         }
         cases.append(.init(name: "finished", text: Gate.finishedLabel(among: cases.map(\.text))))
@@ -572,7 +569,7 @@ struct ProcessReader {
     /// What a step returns, from its signature.
     func result(of step: FunctionDeclSyntax) throws(Refusal) -> Result {
         let result: Gate.StepResult
-        do { result = try Gate.StepResult.read(step.signature.returnClause?.type, in: declaration) } catch {
+        do { result = try Gate.StepResult.read(step, in: declaration) } catch {
             throw expressions.refuse(error.source, error.message)
         }
         guard let payload = result.payload else { return .void }
@@ -664,7 +661,10 @@ struct ProcessControl {
         _ procedure: FunctionDeclSyntax, _ call: FunctionCallExprSyntax, kept: ProcessReader.Kept?, exit: ProcessReader.Exit
     ) throws(Refusal) -> ProcessReader.Next {
         let name = procedure.name.text
-        guard let body = procedure.body else { throw expressions.refuse(procedure.name, "A procedure has a body.") }
+        let body: CodeBlockSyntax
+        do { body = try Gate.awaitedBody(procedure, as: .procedure) } catch {
+            throw expressions.refuse(error.source, error.message)
+        }
         let saved = (returnTo, returning, frame)
         calls.append(try reader.arguments(procedure, call))
         defer {
