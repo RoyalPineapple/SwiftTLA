@@ -49,7 +49,7 @@ extension ExprReader {
         guard signature.capture == nil, case .simpleInput(let parameters) = signature.parameterClause,
             parameters.count == 2 else { return nil }
         let names = parameters.map { $0.name.text }
-        return names[0] == names[1] || names.contains("_") ? nil : names
+        return names[0] == names[1] ? nil : names
     }
 
     private static func forwardsFold(_ body: CodeBlockItemListSyntax, _ parameters: [String], _ combine: String) -> Bool {
