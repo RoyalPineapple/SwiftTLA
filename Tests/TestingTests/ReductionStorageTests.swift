@@ -167,6 +167,12 @@ struct ReductionStorageTests {
 
         var state: State { storage.withLock { $0 } }
 
+        func enterReader() throws {
+            started.signal()
+            guard holderEntered.wait(timeout: .now() + 10) == .success else { throw Failure.discovery }
+            waiterEntered.signal()
+        }
+
         func update(_ body: @Sendable (inout State) -> Void) {
             storage.withLock(body)
         }
@@ -180,10 +186,8 @@ struct ReductionStorageTests {
         let bytes = payload
         let gate = LockWait()
         let waiter = Task.detached {
-            gate.started.signal()
-            guard gate.holderEntered.wait(timeout: .now() + 10) == .success else { throw Failure.discovery }
+            try gate.enterReader()
             defer { gate.waiterFinished.signal() }
-            gate.waiterEntered.signal()
             do {
                 _ = try storage.resolve(key: identity, accept: { _ in
                     gate.update { $0.waiterAccessed = true }
