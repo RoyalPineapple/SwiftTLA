@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 import SwiftTLAExport
 import SwiftTLAGateCore
@@ -149,11 +150,23 @@ for (model, identity) in result.declarations {
 if refused > 0 { exit(1) }
 if let record, let module {
     let names = result.declarations.map(\.record.key).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
+    // A client that reopens the sources must compare the exact inputs of this build.
+    // Swift requires distinct basenames within each module, including imported libraries.
+    var digests: [String: String] = [:]
+    for (owner, files) in [(module, target)] + libraries.map({ ($0.key, $0.value) }) {
+        for (file, source) in files {
+            let key = owner + "/" + URL(fileURLWithPath: file).lastPathComponent
+            guard digests[key] == nil else { fail("duplicate Swift source \(key)") }
+            digests[key] = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+    }
+    let inputs = digests.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: digests[$0]!))" }.joined(separator: ", ")
     let text = """
         \(recordHeader)
         import SwiftTLA
         extension SwiftTLAGateRecord {
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }
+            package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
         }
 
         """

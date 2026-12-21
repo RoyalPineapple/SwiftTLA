@@ -190,6 +190,22 @@ struct Refusal: Error {
 }
 
 extension Gate {
+    /// A client loading one declaration at a time can ask for its sibling sources
+    /// before checking those files together. The gate resolves the names in context.
+    package static func dependencies(in source: String) -> Set<String> {
+        var names: Set<String> = []
+        func collect(_ declaration: StructDeclSyntax) {
+            names.formUnion(heldTypes(declaration))
+            for member in declaration.memberBlock.members {
+                if let child = member.decl.as(StructDeclSyntax.self) { collect(child) }
+            }
+        }
+        for item in Parser.parse(source: source).statements {
+            if let declaration = item.item.as(StructDeclSyntax.self) { collect(declaration) }
+        }
+        return names
+    }
+
     /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name
     /// them, and of the models its refinements return.
     private static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {
