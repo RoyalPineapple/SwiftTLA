@@ -14,12 +14,14 @@ extension ModelExpansion {
         let members = model.memberBlock.members
         let links = system?.requirements ?? []
         let required = Set(links.map(\.handle))
+        let held = system?.members ?? []
+        let heldNames = Set(held.map(\.handle)).union(required)
         let authored = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         let stored = members.compactMap(Gate.StoredProperty.init)
         // A handwritten init suppresses Swift's memberwise init. A private stored property restricts
         // access to it, and an owned or linked property stores its value in a private backing field.
         let needsInitializer = positionType != nil || !authored.isEmpty || stored.contains { field in
-            WiredSystemSyntax.isMarkedMember(field.variable) || field.variable.modifiers.contains {
+            heldNames.contains(field.name) || field.variable.modifiers.contains {
                 $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
             }
         }
@@ -27,14 +29,14 @@ extension ModelExpansion {
 
         var fields: [InitializerField] = []
         for property in stored {
-            let variable = property.variable, binding = property.binding, name = property.identifier
-            if required.contains(name.sourceIdentifierName) { continue }
-            let held = WiredSystemSyntax.isMarkedMember(variable)
+            let binding = property.binding, name = property.identifier
+            if required.contains(property.name) { continue }
+            let member = held.first { $0.handle == property.name }
             let type: String
             if let annotation = binding.typeAnnotation {
                 type = annotation.type.trimmedDescription
-            } else if held, let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) {
-                type = call.calledExpression.trimmedDescription
+            } else if let member {
+                type = member.typeName
             } else {
                 let read = try AuthoredStateField.read(members: [property.member], ownerName: model.name.text,
                     source: Syntax(model), model: syntax)
@@ -43,16 +45,16 @@ extension ModelExpansion {
             }
             // The authored getter stays locked. Only the initializer copies the value through
             // the door. The gate carries the matching queues as part of the checked state.
-            let linked = WiredSystemSyntax.isLinked(variable)
             let input: String, value: String
-            if linked, let element = Gate.copyModel(in: binding) {
-                input = "SwiftTLA.LinkedCopies<\(element.trimmedDescription)>"
+            if let member, member.isLinked {
+                let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
+                input = "SwiftTLA.\(wrapper)<\(member.typeName)>"
                 value = "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))"
             } else {
-                input = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
-                value = linked ? "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))" : name.text
+                input = type
+                value = name.text
             }
-            let storage = held ? "_" + name.sourceIdentifierName : name.text
+            let storage = member != nil ? "_" + name.sourceIdentifierName : name.text
             fields.append(InitializerField(name: name, type: input, setting: property.setting,
                 assignment: "self.\(storage) = \(value)"))
         }
