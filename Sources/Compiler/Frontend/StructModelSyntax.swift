@@ -107,7 +107,21 @@ package struct StructModelSyntax {
         facts.constraints = claimNames(.constraint)
         facts.actionConstraints = claimNames(.actionConstraint)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
-        facts.views = claimProperties(.stateView)
+        if let checkedModel {
+            let helpers = checkedModel.helpers
+            if helpers.contains(where: \.isStateView) {
+                let queries = SwiftTLACheckedModel.Model.helperQueries(helpers)
+                for (id, helper) in helpers.enumerated() where helper.isStateView {
+                    let swift = helper.name.unescapedSwift
+                    facts.views[helper.name.tla ?? swift] = (swift, !queries[id].isEmpty)
+                }
+            }
+        } else {
+            // A sibling may hide an action query. Supply its context without guessing from source text.
+            for property in properties where property.role == .stateView {
+                facts.views[property.name] = (property.check.name.unescapedSwift, !actions.isEmpty)
+            }
+        }
         facts.fairnessGroups = claimProperties(.fairness)
         facts.claimSwiftNames = facts.invariants
         facts.claimSwiftNames.merge(facts.reachable) { first, _ in first }
@@ -134,8 +148,6 @@ package struct StructModelSyntax {
                 return (name.tla ?? swift, swift)
             }
             switch role {
-            case .stateView:
-                return checkedModel.helpers.filter { $0.isStateView && $0.value.queriedActions.isEmpty }.map { names($0.name) }
             case .fairness:
                 // Fairness methods are called with their population, not as zero-argument getters.
                 let getters = Set(properties.filter { $0.declaration.is(VariableDeclSyntax.self) }.map(\.name))
@@ -151,10 +163,6 @@ package struct StructModelSyntax {
         // checks the body, while Swift still needs call sites for the declared properties.
         return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if property.declaration.is(FunctionDeclSyntax.self), role == .fairness { return nil }
-            // A view has no answer for `isEnabled(.action(...))`: the machine wraps only Bool claims with its enabledness.
-            if role == .stateView, property.declaration.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "isEnabled" }) {
-                return nil
-            }
             return (property.name, property.check.name.unescapedSwift)
         }
     }

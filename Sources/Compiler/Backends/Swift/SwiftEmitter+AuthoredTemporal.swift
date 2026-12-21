@@ -32,7 +32,7 @@ extension SwiftEmitter {
         private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) \
         throws -> TemporalCondition<\(nativeBoolType)> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                \(authoredModelRead(read, enabledActions: enabled, configurationArguments: arguments))
+                \(authoredModelRead(read, needsEnabledness: !enabled.isEmpty, configurationArguments: arguments))
             }
         }
         """
