@@ -61,6 +61,14 @@ struct ProcessReader {
         let references: [TokenSyntax]
     }
 
+    struct Capture {
+        let kept: Kept
+        let type: ModelType
+        let syntax: TypeSyntax
+        let path: [Int]
+        var local: Int?
+    }
+
     /// The arguments of each enclosing procedure call, outermost first,
     /// followed by those of this step. Each list has a separate Swift scope.
     struct Site {
@@ -70,6 +78,7 @@ struct ProcessReader {
         var calls: [[Argument]]
         var region: [CodeBlockItemSyntax]?
         var linked: LinkedCall?
+        var captures: [Capture] = []
         var frame: (procedure: Name, next: Next)?
         var exit: Exit
         var absent: Next?
@@ -148,33 +157,41 @@ struct ProcessReader {
                 typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))), storage: $0.name, capturedLocal: false)
         }
         var bindings: [SyntaxIdentifier: Int] = [:]
+        func allocate(_ kept: Kept, type: ModelType, syntax: TypeSyntax) throws(Refusal) -> Int {
+            if let index = bindings[kept.node.id] { return index }
+            var wrapped = type
+            var typeSyntax = syntax
+            if kept.conditional, case .optional(let inner) = wrapped {
+                wrapped = inner
+                if let optional = typeSyntax.as(OptionalTypeSyntax.self) { typeSyntax = optional.wrappedType }
+            }
+            guard family?.name.swift != kept.name else {
+                throw expressions.refuse(kept.identifier, "A process result cannot shadow its process identifier.")
+            }
+            guard !locals.contains(where: { $0.name == kept.name }) else {
+                throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
+            }
+            let index = locals.count
+            bindings[kept.node.id] = index
+            var storage = kept.name
+            if kept.capturedLocal {
+                while state.field(storage) != nil || storage == "position" || locals.contains(where: { $0.storage == storage }) {
+                    storage += "_captured"
+                }
+            }
+            locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
+                visible: kept.visible, typeSyntax: typeSyntax, storage: storage, capturedLocal: kept.capturedLocal))
+            return index
+        }
         for old in order {
             var site = flow.sites[old]
-            if let kept = site.kept, let index = bindings[kept.node.id] {
-                // All returns from a procedure write the caller's single binding.
-                site.local = index
-            } else if let kept = site.kept, var wrapped = site.linked?.returnType ?? site.result.given,
-                      var typeSyntax = site.linked?.syntax ?? site.result.signature.payload {
-                if kept.conditional, case .optional(let inner) = wrapped {
-                    wrapped = inner
-                    if let optional = typeSyntax.as(OptionalTypeSyntax.self) { typeSyntax = optional.wrappedType }
-                }
-                guard family?.name.swift != kept.name else {
-                    throw expressions.refuse(kept.identifier, "A process result cannot shadow its process identifier.")
-                }
-                guard !locals.contains(where: { $0.name == kept.name }) else {
-                    throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
-                }
-                bindings[kept.node.id] = locals.count
-                site.local = locals.count
-                var storage = kept.name
-                if kept.capturedLocal {
-                    while state.field(storage) != nil || storage == "position" || locals.contains(where: { $0.storage == storage }) {
-                        storage += "_captured"
-                    }
-                }
-                locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
-                    visible: kept.visible, typeSyntax: typeSyntax, storage: storage, capturedLocal: kept.capturedLocal))
+            if let kept = site.kept, let wrapped = site.linked?.returnType ?? site.result.given,
+               let typeSyntax = (kept.conditional ? site.linked?.source.presentTypeSyntax : site.linked?.syntax) ?? site.result.signature.payload {
+                site.local = try allocate(kept, type: wrapped, syntax: typeSyntax)
+            }
+            for index in site.captures.indices {
+                let capture = site.captures[index]
+                site.captures[index].local = try allocate(capture.kept, type: capture.type, syntax: capture.syntax)
             }
             if let frame = site.frame { site.frame = (frame.procedure, moved(frame.next)) }
             switch site.exit {
@@ -302,6 +319,9 @@ struct ProcessReader {
         let retained = locals.indices.filter { !immediate.contains($0) }
         for index in sites.indices {
             sites[index].local = sites[index].local.flatMap { retained.firstIndex(of: $0) }
+            for capture in sites[index].captures.indices {
+                sites[index].captures[capture].local = sites[index].captures[capture].local.flatMap { retained.firstIndex(of: $0) }
+            }
         }
         locals = retained.map { locals[$0] }
     }
@@ -341,7 +361,8 @@ struct ProcessReader {
 
     /// The type of the field that keeps a value, one for each copy in a family.
     func fieldType(_ shape: Shape, local: Int) -> ModelType {
-        let held = shape.ranges.indices.contains(local) ? ModelType.int : .optional(shape.locals[local].wrapped)
+        let type = shape.locals[local].wrapped
+        let held: ModelType = shape.ranges.indices.contains(local) ? .int : (type.isOptional ? .array(type) : .optional(type))
         return shape.family.map { .dictionary($0.type, held) } ?? held
     }
 
@@ -366,8 +387,15 @@ struct ProcessReader {
         let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
         let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
         return try built(at) { () throws(Expr.Malformed) -> Model.Start in
-            let initial = shape.ranges.indices.contains(local)
-                ? Expr.int(shape.ranges[local].lower, at: at) : try Expr.none(shape.locals[local].wrapped, at: at)
+            let type = shape.locals[local].wrapped
+            let initial: Expr
+            if shape.ranges.indices.contains(local) {
+                initial = .int(shape.ranges[local].lower, at: at)
+            } else if type.isOptional {
+                initial = try .arrayLiteral([], of: type, at: at)
+            } else {
+                initial = try .none(type, at: at)
+            }
             guard let all, let member else { return .value(initial) }
             return .value(try .dictionaryFrom(member, over: all, value: initial, at: at))
         }
@@ -484,7 +512,7 @@ struct ProcessReader {
     /// that case a reference to .finished needs a real terminal location.
     private func canOmitPosition(_ shape: Shape, turns: [Model.Process.Plan.Turn]) -> Bool {
         guard shape.family == nil, shape.entry == 0, shape.sites.count == 1,
-              shape.sites[0].exit == .plain(.site(0)), turns[0].bindings.isEmpty else { return false }
+              shape.sites[0].exit == .plain(.site(0)), turns[0].call == nil, turns[0].bindings.isEmpty else { return false }
         return !declaration.tokens(viewMode: .sourceAccurate).contains { token in
             guard token.text == "finished", let member = token.parent?.parent?.as(MemberAccessExprSyntax.self),
                   member.declName.baseName.id == token.id else { return false }
@@ -529,7 +557,9 @@ struct ProcessReader {
                 let whole = kept(local).value
                 return try built(at) { () throws(Expr.Malformed) -> Expr in
                     let held = shape.family == nil ? whole : try .apply(.dictValue, [whole, here], at: at)
-                    return shape.ranges.indices.contains(local) ? held : try .apply(.optionalUnwrap, [held], at: at)
+                    if shape.ranges.indices.contains(local) { return held }
+                    if shape.locals[local].wrapped.isOptional { return try .apply(.arraySubscript, [held, .int(0, at: at)], at: at) }
+                    return try .apply(.optionalUnwrap, [held], at: at)
                 }
             }
             func write(_ local: Int, _ value: Expr) throws(Refusal) -> Stmt {
@@ -541,9 +571,29 @@ struct ProcessReader {
             func store(_ value: Expr) throws(Refusal) -> [Stmt] {
                 guard let local = site.local, let conditional = site.kept?.conditional else { return [] }
                 let held = try built(at) { () throws(Expr.Malformed) -> Expr in
-                    conditional ? value : try .apply(.optionalSome, [value], at: at)
+                    if conditional { return value }
+                    if shape.locals[local].wrapped.isOptional { return try .arrayLiteral([value], of: value.type, at: at) }
+                    return try .apply(.optionalSome, [value], at: at)
                 }
                 return [try write(local, held)]
+            }
+            let captureID = site.result.given.flatMap { type in
+                site.captures.isEmpty ? nil : scope.block { $0.bind("capturedValues", type, at: at) }
+            }
+            func saveCaptures(_ value: Expr) throws(Refusal) -> [Stmt] {
+                guard let captureID else { return [] }
+                var saved: [Stmt] = [.local(captureID, value, at)]
+                for capture in site.captures {
+                    guard let local = capture.local else { throw expressions.refuse(step.name, "Missing a captured process local.") }
+                    let projected = try built(at) { () throws(Expr.Malformed) -> Expr in
+                        var part = Expr.local(captureID, value.type, at: at)
+                        for index in capture.path { part = try .recordField(part, index, at: at) }
+                        if shape.locals[local].wrapped.isOptional { return try .arrayLiteral([part], of: part.type, at: at) }
+                        return try .apply(.optionalSome, [part], at: at)
+                    }
+                    saved.append(try write(local, projected))
+                }
+                return saved
             }
             var resume: Next?
             func move(_ next: Next) throws(Refusal) -> [Stmt] {
@@ -589,7 +639,7 @@ struct ProcessReader {
             var callArguments: [Expr] = []
             func leave(_ outcome: Outcome) throws(Refusal) -> [Stmt] {
                 guard case .advance(let value) = outcome else { return [] }
-                let stored = try value.map { value throws(Refusal) in try store(value) } ?? []
+                let stored = try value.map { value throws(Refusal) in try store(value) + saveCaptures(value) } ?? []
                 guard let otherwise else { return stored + completed }
                 guard let value else {
                     throw expressions.refuse(step.name, "The process tests what this step returns, so it returns a value.")
@@ -654,6 +704,10 @@ struct ProcessReader {
                                 body.append(.local(id, actual, actual.span))
                                 callArguments.append(.local(id, actual.type, at: actual.span))
                             }
+                            if !site.captures.isEmpty, case .advance(let payload?) = block.exit {
+                                let value = try expressions.read(payload, &stepScope, expecting: site.result.given)
+                                body += try saveCaptures(value)
+                            }
                             let flag = Expr.field(waitingField, waitingType(shape), at: at)
                             let pending = try built(at) { () throws(Expr.Malformed) -> Expr in
                                 let active = Expr.bool(true, at: at)
@@ -696,7 +750,10 @@ struct ProcessReader {
                 result: site.linked == nil ? site.local.map { kept($0).field } : nil,
                 conditional: site.kept?.conditional == true,
                 completed: completed, otherwise: otherwise, absent: absent, callReturnsHere: resume == .site(index),
-                isImplicit: site.region != nil, call: request))
+                isImplicit: site.region != nil, call: request,
+                captures: site.captures.compactMap { capture in
+                    capture.local.map { .init(field: kept($0).field, path: capture.path) }
+                }, capturePayload: site.captures.isEmpty ? nil : site.result.signature.payload?.trimmedDescription))
             guard let body else { continue }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
@@ -1008,6 +1065,8 @@ struct ProcessControl {
                 result = expected
             } else if case .decision = exit, kept == nil {
                 result = .bool
+            } else if kept?.conditional == true {
+                result = .optional(.key(source.presentTypeSyntax.trimmedDescription))
             } else {
                 result = .key(source.returnTypeSyntax.trimmedDescription)
             }
@@ -1017,8 +1076,8 @@ struct ProcessControl {
         if let expected, result != expected { throw expressions.refuse(invocation.call, "This action must give \(expected).") }
         var binding = kept
         if let kept {
-            guard kept.conditional == result.isOptional else {
-                throw expressions.refuse(invocation.call, "Bind an optional result in a condition, and a nonoptional result with let.")
+            guard !kept.conditional || result.isOptional else {
+                throw expressions.refuse(invocation.call, "A conditional binding needs an optional result.")
             }
         } else if case .decision = exit {
             guard result == .bool else { throw expressions.refuse(invocation.call, "Test a Boolean linked result.") }
