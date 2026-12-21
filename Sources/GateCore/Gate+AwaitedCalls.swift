@@ -43,9 +43,12 @@ extension Gate {
         package let invocation: AwaitedCall
         package let serviceType: TypeSyntax
 
-        package var returnTypeSyntax: TypeSyntax {
+        package var returnTypeSyntax: TypeSyntax { associatedType("_LinkedResult_") }
+        package var presentTypeSyntax: TypeSyntax { associatedType("_LinkedPresent_") }
+
+        private func associatedType(_ prefix: String) -> TypeSyntax {
             let machine = TypeSyntax(MemberTypeSyntax(baseType: serviceType.trimmed, name: .identifier("Machine")))
-            return TypeSyntax(MemberTypeSyntax(baseType: machine, name: .identifier("_LinkedResult_" + invocation.name)))
+            return TypeSyntax(MemberTypeSyntax(baseType: machine, name: .identifier(prefix + invocation.name)))
         }
 
         init(_ invocation: AwaitedCall, in declaration: StructDeclSyntax) throws(HeaderError) {
