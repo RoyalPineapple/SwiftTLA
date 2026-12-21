@@ -29,7 +29,8 @@ struct TransitionPlacementTests {
                 _ = try ModelSourceCompiler.parseAndVerify(declaration)
                 Issue.record("Ignored a misplaced @\(role) marker")
             } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message == "Put @\(role) on an instance method of a @TLAModel struct.")
+                let kind = role == "Process" ? "async" : "instance"
+                #expect(diagnostic.message == "Put @\(role) on an \(kind) method of a @TLAModel struct.")
                 #expect(diagnostic.source.contains(marker))
             }
         }
