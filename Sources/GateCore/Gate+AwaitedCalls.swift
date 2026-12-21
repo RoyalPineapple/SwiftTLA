@@ -89,11 +89,11 @@ extension Gate {
     }
 
     /// Read the two return forms of a Progress step before checking the payload.
-    package enum ProgressReturn {
+    enum ProgressReturn {
         case pending
         case completed(ExprSyntax?)
 
-        package init?(_ expression: ExprSyntax) {
+        init?(_ expression: ExprSyntax) {
             if let member = expression.as(MemberAccessExprSyntax.self), member.base == nil,
                member.declName.argumentNames == nil, member.declName.baseName.text == "pending" {
                 self = .pending

@@ -258,6 +258,16 @@ import Testing
             + "private func p(_ n: [Int]) async throws { try await a(n) }\n"
             + "@Step private func begin() {}\n@Step private func a(_ n: [Int]) {}",
             "Use an Int, Bool or String procedure parameter without a domain.", "_ n: [Int]"),
+        ("@Process private static func run() async throws { try await p() }\n"
+            + "private func p() async throws { try await a() }\n"
+            + "private func p(_ n: Int) async throws { try await a() }\n@Step private func a() {}",
+            "A procedure is an async instance method with one definition.", "() async throws"),
+        ("@Process private static func run() async throws { try await p(1, 2) }\n"
+            + "private func p(_ n: Int, _ n: Int) async throws { try await a(n) }\n@Step private func a(_ x: Int) {}",
+            "Give each procedure parameter a distinct name.", "n"),
+        ("@Process private static func run() async throws { try await p() }\n"
+            + "private func p() async throws { try await wait() }\nprivate func wait() async throws {}",
+            "A procedure awaits only the model's synchronous steps and other procedures.", "{ try await wait() }"),
         ("@Process private static func run() async throws { try await p(); try await p() }\n"
             + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
             "`p` is awaited in one place in the process.", "p()"),

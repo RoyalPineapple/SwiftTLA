@@ -56,10 +56,10 @@ struct LanguageExecutionBoundaryTests {
     func rejectsSuspension() throws {
         let source = """
             @TLAModel struct SuspendedTurn {
-                var value: Int = 0
-                @Process static func run() async throws { try await update() }
-                mutating func update() async { await wait() }
-                func wait() async {}
+                private(set) var value: Int = 0
+                @Process private static func run() async throws { try await update() }
+                private mutating func update() async { await wait() }
+                private func wait() async {}
             }
             """
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
