@@ -324,12 +324,12 @@
   {
     "id": "export-root-without-behavior-writes-an-empty-module",
     "construct": "export: a root that declares only definitions",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "                || behavior.assume != nil else {\n",
-    "replace": "                || behavior.assume != nil || true else {\n",
+    "file": "Sources/UpstreamParity/Conformance/GraphSpecification.swift",
+    "find": "let matches = result.declarations.filter { $0.record.name == declaration }.map(\\.model)",
+    "replace": "var matches = result.declarations.filter { $0.record.name == declaration }.map(\\.model)\n        if matches.isEmpty {\n            matches.append(try Model(name: Name(declaration), span: SourceSpan(file: declaration, utf8: 0..<0),\n                constants: [], fields: [], locals: [], actions: [], claims: []))\n        }",
     "expect_layer": "tests",
-    "expect_test": "TLAModuleBundleTests",
-    "why": "A library module exported as a root has no behaviour and no reachable definition: the export is an empty module that TLC accepts and checks nothing. It must be refused with a diagnostic."
+    "expect_test": "TLAModuleBundleTests/libraryRootIsRefused",
+    "why": "Substituting an empty model for an absent model lets a library masquerade as an executable specification. The comparison must reject the missing declaration."
   },
   {
     "id": "export-repeated-author-name-loses-its-suffix",
@@ -354,12 +354,12 @@
   {
     "id": "export-refinement-of-module-without-behavior-names-nothing",
     "construct": "refinement: an abstract module that declares no behaviour",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {\n",
-    "replace": "            guard true else {\n",
+    "file": "Sources/GateCore/ModelReader.swift",
+    "find": "guard let target = targets[type] else {\n                throw expressions.refuse(\n                    annotation, \"`\\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.\")\n            }",
+    "replace": "let target: Model\n            if let found = targets[type] { target = found }\n            else {\n                target = try! Model(name: Name(type), span: expressions.span(annotation),\n                    constants: [], fields: [], locals: [], actions: [], claims: [])\n            }",
     "expect_layer": "tests",
-    "expect_test": "RefinementDeclarationTests",
-    "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
+    "expect_test": "RefinementDeclarationTests/rendersLinkedTarget",
+    "why": "Inventing a target with no behavior hides the fact that a library supplies no model to refine. The checked reader must reject it at the type annotation."
   },
   {
     "id": "export-suffixed-copy-counts-as-instance-call",
@@ -614,12 +614,12 @@
   {
     "id": "typeok-drops-a-record-field",
     "construct": "TLA+ export: TypeOK from the state variables' resolved types",
-    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
-    "find": "let names = try fields.map { try Operand.literal(.string($0.name)) }",
-    "replace": "let names = try fields.dropLast().map { try Operand.literal(.string($0.name)) }",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "return .recordSet(declared.fields.map { (TLAName(Name.unescaped($0.name))!, values(of: $0.type)) })",
+    "replace": "return .recordSet(declared.fields.dropLast().map { (TLAName(Name.unescaped($0.name))!, values(of: $0.type)) })",
     "expect_layer": "tests",
-    "expect_test": "ExportedTypeOKTests",
-    "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
+    "expect_test": "ExportedTypeOKTests/predicateForEachType",
+    "why": "Removing the last field from the record set changes the accepted domain. The test requires the complete Note record with both count and label."
   },
   {
     "id": "shared-type-qualified-by-model",
@@ -774,12 +774,12 @@
   {
     "id": "variant-typeok-skips-payload",
     "construct": "TypeOK of an enum with payloads",
-    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
-    "find": "            conjuncts += try zip(reads, item.payload).compactMap { read, type in",
-    "replace": "            conjuncts += try zip(reads, item.payload).dropFirst(item.payload.count).compactMap { read, type in",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "checks += tupleChecks(tuple, fields: fields)",
+    "replace": "checks.append(.infix(.equal, .call(TLAName(\"Len\")!, [tuple]), .int(fields.count)))",
     "expect_layer": "tests",
-    "expect_test": "RecursiveDataContractTests",
-    "why": "The RECURSIVE TypeOK predicate checks a case's tag and shape but not its payload values, so a subtree of the wrong type passes."
+    "expect_test": "RecursiveDataContractTests/searchTreeTypeOK",
+    "why": "Checking only the payload length admits ill-typed trees. The recursive predicate must check both subtrees and the integer between them."
   },
   {
     "id": "variant-start-from-every-value",
@@ -1114,12 +1114,12 @@
   {
     "id": "type-ok-omits-nested-variant-declaration",
     "construct": "TypeOK predicates for variants nested in payloads",
-    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
-    "find": "recursiveDeclaration(names.map(variantPredicateName))",
-    "replace": "recursiveDeclaration(names.prefix(1).map(variantPredicateName))",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "guard declared.recursive else { return tagged(value, declared) }",
+    "replace": "guard declared.recursive else { return .bool(true) }",
     "expect_layer": "tests",
-    "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKDeclaresPayloadFirst",
-    "why": "The outer predicate names the nested payload predicate before its definition without first declaring it. Single-variant models emit the same declaration."
+    "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKChecksPayloadInline",
+    "why": "Nonrecursive variants are checked inline. Omitting that check lets an invalid nested number payload pass the outer tag check."
   },
   {
     "id": "ordered-call-forgets-scheduled-binding",

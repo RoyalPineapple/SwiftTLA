@@ -116,8 +116,9 @@ struct InvariantQueryTests {
                 @TLAName("OnlyOne") @Invariant var one: Bool { sales <= 1 }
             }
             @main struct Client {
-                static func main() throws {
-                    let expected = \#(!mutated)
+                static func main() throws { try verify(expected: \#(!mutated)) }
+
+                static func verify(expected: Bool) throws {
                     let model = Booking(sales: 1)
                     precondition(model.one == expected && model.satisfies(.one) == expected)
                     precondition(Booking.State(sales: 1).satisfies(.one) == expected)
