@@ -416,36 +416,7 @@ package struct AtomicStep: SpecComponent {
     }
 }
 
-private extension SharedVariable {
-    func specificationDeclaration(tlaName: String?) -> VarDecl {
-        VarDecl(name, initialization: initialization, tlaName: tlaName, displayLabel: displayLabel,
-            generatedSwiftType: swiftSurfaceTypeName(for: Value.self))
-    }
-}
-
-/// The starting value or possible starting values of one authored field.
-package struct FieldInitialValue<Value: TLAValueType>: Sendable {
-    fileprivate let initialization: VariableInitialization
-
-    public static func value(_ value: some TypedExpression<Value>) -> Self {
-        Self(initialization: .expression(value.stateExpr))
-    }
-
-    public static func oneOf<Domain: FormalSetValue>(_ domain: some TypedExpression<Domain>) -> Self
-    where Domain.Element == Value {
-        Self(initialization: .memberOf(domain.stateExpr))
-    }
-
-    /// A function space supplies the same keys and values to a formal dictionary field.
-    public static func oneOf<Key: FormalCollectionElement & Hashable, Element: FormalCollectionElement>(
-        _ domain: some TypedExpression<SetExpr<[Key: Element]>>
-    ) -> Self where Value == _NativeDictionary<Key, Element> {
-        Self(initialization: .memberOf(domain.stateExpr))
-    }
-}
-
 package final class SpecificationScope {
-    package var declarations: [VarDecl] = []
     package var parameters: [ModelParameterDeclaration] = []
 
     package init() {}
@@ -477,95 +448,6 @@ package final class SpecificationScope {
         parameters.append(.init(reference: reference, swiftType: swiftSurfaceTypeName(for: Value.self), domain: domain))
         return ModelParameter(reference: reference)
     }
-
-    @_documentation(visibility: internal)
-    public func _registerField<Value>(
-        _ name: String, tlaName: String?, label: String?, initial: FieldInitialValue<Value>
-    ) -> SharedVariable<Value> {
-        registerField(SharedVariable(name: name, initialization: initial.initialization, displayLabel: label), tlaName: tlaName)
-    }
-
-    @_documentation(visibility: internal)
-    public func _registerField<Value>(
-        _ name: String, tlaName: String?, label: String?, fixedValue: Value
-    ) -> SharedVariable<Value> {
-        registerField(SharedVariable(name: name, initial: fixedValue, displayLabel: label), tlaName: tlaName)
-    }
-
-    private func registerField<Value>(_ variable: SharedVariable<Value>, tlaName: String?) -> SharedVariable<Value> {
-        declarations.append(variable.specificationDeclaration(tlaName: tlaName))
-        return variable
-    }
-}
-
-package final class AlgorithmScope {
-    package init() {}
-}
-
-package final class ProcessScope {
-    fileprivate var declarations: [AlgorithmElement] = []
-
-    package init() {}
-
-    public func localVar<Value: TLAValueType>(
-        _name name: String = "",
-        label: String? = nil,
-        initial: Value,
-        exposed: Bool = false
-    ) -> LocalVariable<Value> {
-        let variable = LocalVariable(name: name, initial: initial, displayLabel: label, exposed: exposed)
-        declarations.append(localDeclaration(variable))
-        return variable
-    }
-
-    public func localVar<Value: TLAValueType>(_name name: String = "", label: String? = nil,
-                                               initial: some TypedExpression<Value>, exposed: Bool = false)
-        -> LocalVariable<Value> {
-        let variable = LocalVariable(name: name, initial: initial, displayLabel: label, exposed: exposed)
-        declarations.append(localDeclaration(variable))
-        return variable
-    }
-
-    public func localVar<Domain: FormalSetValue>(
-        _name name: String = "", label: String? = nil, in values: some TypedExpression<Domain>,
-        exposed: Bool = false
-    ) -> LocalVariable<Domain.Element> {
-        let variable = LocalVariable(name: name, in: values, displayLabel: label, exposed: exposed)
-        declarations.append(localDeclaration(variable))
-        return variable
-    }
-}
-
-package final class ProcedureScope {
-    fileprivate var declarations: [AlgorithmElement] = []
-
-    package init() {}
-
-    public func localVar<Value: TLAValueType>(
-        _name name: String = "",
-        label: String? = nil,
-        initial: Value
-    ) -> LocalVariable<Value> {
-        let variable = LocalVariable(name: name, initial: initial, displayLabel: label)
-        declarations.append(localDeclaration(variable))
-        return variable
-    }
-
-    package func localVar<Value: TLAValueType>(_name name: String = "", label: String? = nil, initial: some TypedExpression<Value>) -> LocalVariable<Value> {
-        let variable = LocalVariable(name: name, initial: initial, displayLabel: label)
-        declarations.append(localDeclaration(variable))
-        return variable
-    }
-}
-
-private func localDeclaration<Value>(_ variable: LocalVariable<Value>) -> AlgorithmElement {
-    AlgorithmElement(model: .local(.init(
-        root: variable.name,
-        initialization: variable.initialization,
-        displayLabel: variable.displayLabel,
-        swiftTypeName: swiftSurfaceTypeName(for: Value.self),
-        exposed: variable.exposed
-    )))
 }
 
 package struct StepStatement: Sendable {
@@ -626,10 +508,6 @@ package enum AlgorithmBuilder {
 
     package static func buildExpression(_ component: TemporalDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .temporal(.init(name: component.name, expr: component.expr, bindings: component.bindings, reference: component.reference)))]
-    }
-
-    package static func buildExpression(_ component: FairnessDecl) -> [AlgorithmElement] {
-        [AlgorithmElement(model: .invalidPlacement(.genericFairness))]
     }
 
     package static func buildExpression(_ component: AssumeDecl) -> [AlgorithmElement] {
@@ -697,59 +575,12 @@ package struct Algorithm: Sendable, SpecComponent {
     package private(set) var model: AlgorithmModel
 
     public init(
-        label: String? = nil,
-        fairness: SequentialAlgorithmFairness = .none,
-        @AlgorithmBuilder _ body: () -> [AlgorithmElement]
-    ) {
-        preconditionFailure("An unnamed Algorithm must be bound to let inside #spec.")
-    }
-
-    public init(
-        label: String? = nil,
-        fairness: SequentialAlgorithmFairness = .none,
-        @AlgorithmBuilder scoped body: (AlgorithmScope) -> [AlgorithmElement]
-    ) {
-        preconditionFailure("An unnamed Algorithm must be bound to let inside #spec.")
-    }
-
-    /// Used by `#spec` after it supplies the enclosing immutable binding name.
-    public init(
-        _name name: String,
-        label: String? = nil,
-        fairness: SequentialAlgorithmFairness = .none,
-        @AlgorithmBuilder _ body: () -> [AlgorithmElement]
-    ) {
-        self.init(name, label: label, fairness: fairness, body)
-    }
-
-    /// Used by `#spec` after it supplies the enclosing immutable binding name.
-    public init(
-        _name name: String,
-        label: String? = nil,
-        fairness: SequentialAlgorithmFairness = .none,
-        @AlgorithmBuilder scoped body: (AlgorithmScope) -> [AlgorithmElement]
-    ) {
-        self.init(name, label: label, fairness: fairness, scoped: body)
-    }
-
-    public init(
         _ name: String,
         label: String? = nil,
         fairness: SequentialAlgorithmFairness = .none,
         @AlgorithmBuilder _ body: () -> [AlgorithmElement]
     ) {
         self.init(name: name, label: label, fairness: fairness, elements: body())
-    }
-
-    public init(
-        _ name: String,
-        label: String? = nil,
-        fairness: SequentialAlgorithmFairness = .none,
-        @AlgorithmBuilder scoped body: (AlgorithmScope) -> [AlgorithmElement]
-    ) {
-        let scope = AlgorithmScope()
-        let bodyElements = body(scope)
-        self.init(name: name, label: label, fairness: fairness, elements: bodyElements)
     }
 
     /// This algorithm without the procedures that no step calls, directly or through another procedure. Like a
@@ -845,42 +676,6 @@ package func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: Form
     @AlgorithmBuilder _ body: (ProcessIdentifier<Domain.Element>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
     process(domain, name: name.rawValue, fairness: fairness, body)
-}
-
-package func Each<Domain: FormalSetValue>(
-    _ domain: some TypedExpression<Domain>,
-    fairness: ProcessFairness = .none,
-    @AlgorithmBuilder scoped body: (ProcessIdentifier<Domain.Element>, ProcessScope) -> [AlgorithmElement]
-) -> AlgorithmElement {
-    let scope = ProcessScope()
-    let identifier = ProcessIdentifier<Domain.Element>(expression: .currentProcess)
-    let components = body(identifier, scope)
-    return processElement(scope.declarations + components) { models in .init(
-        typeName: swiftSurfaceTypeName(for: Domain.Element.self),
-        population: .family(domain.stateExpr),
-        fairness: fairness.model,
-        components: models,
-        fairnessExcludedLabels: fairness.excludedLabels
-    ) }
-}
-
-package func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
-    _ domain: some TypedExpression<Domain>,
-    named name: Name,
-    fairness: ProcessFairness = .none,
-    @AlgorithmBuilder scoped body: (ProcessIdentifier<Domain.Element>, ProcessScope) -> [AlgorithmElement]
-) -> AlgorithmElement where Name.RawValue == String {
-    let scope = ProcessScope()
-    let identifier = ProcessIdentifier<Domain.Element>(expression: .currentProcess)
-    let components = body(identifier, scope)
-    return processElement(scope.declarations + components) { models in .init(
-        typeName: swiftSurfaceTypeName(for: Domain.Element.self),
-        name: name.rawValue,
-        population: .family(domain.stateExpr),
-        fairness: fairness.model,
-        components: models,
-        fairnessExcludedLabels: fairness.excludedLabels
-    ) }
 }
 
 private func process<Domain: FormalSetValue>(
@@ -1114,21 +909,6 @@ package func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: 
     @AlgorithmBuilder _ body: (ProcedureParameter<Value>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
     procedure(name: name.rawValue, body: body, parameters)
-}
-
-package func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
-    _ name: Name,
-    parameters: Value.Type,
-    @AlgorithmBuilder scoped body: (ProcedureParameter<Value>, ProcedureScope) -> [AlgorithmElement]
-) -> AlgorithmElement where Name.RawValue == String {
-    let parameterName = AlgorithmProcedureParameterModel.rootName(at: 0)
-    let scope = ProcedureScope()
-    let body = body(ProcedureParameter(name: parameterName), scope)
-    return procedure(
-        name: name.rawValue,
-        parameters: [procedureParameter(parameters, named: parameterName)],
-        components: scope.declarations + body
-    )
 }
 
 private func procedureParameter<Value: TLAValueType>(
@@ -1417,12 +1197,6 @@ package func At<Label: CaseIterable & RawRepresentable & Sendable, Value: TLAVal
 }
 
 extension TypedExpression {
-    /// True when the process is at any of the named algorithm steps.
-    package func isAt<Label: CaseIterable & RawRepresentable & Sendable>(
-        anyOf first: Label, _ rest: Label...
-    ) -> Expr<Bool> where Label.RawValue == String {
-        rest.reduce(At(first, self)) { $0 || At($1, self) }
-    }
 }
 
 /// A writable model location with a statically known value type.

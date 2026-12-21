@@ -369,12 +369,6 @@ package final class ParserSession {
             let authored: AuthoredSwiftType?
             let input: ExprSyntax
             let isDomain: Bool
-
-            /// The field is a `TotalMap`, whose reads need no unwrap.
-            var isTotalMap: Bool {
-                if case .totalMap? = authored { return true }
-                return false
-            }
         }
         package init() {}
         /// A struct model names its own properties without a receiver: `msgs`, not `state.msgs`.

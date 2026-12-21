@@ -16,9 +16,7 @@ extension TLASpec {
     @SpecBuilder scoped builder: (SpecificationScope) -> [SpecComponent]
   ) {
     let scope = SpecificationScope()
-    let body = builder(scope)
-    let components = scope.declarations + body
-    self.init(name, components: components)
+    self.init(name, components: builder(scope))
     parameters = scope.parameters
   }
 
@@ -51,16 +49,12 @@ extension TLASpec {
         reachabilityProperties.append(.init(name: property.name, body: property.body, reference: property.reference))
       } else if let t = comp as? TemporalDecl {
         temporalProperties.append(NamedTemporal(name: t.name, expr: t.expr, bindings: t.bindings, reference: t.reference))
-      } else if let f = comp as? FairnessDecl {
-        fairness.append(f.condition)
       } else if let c = comp as? ConstantDecl {
         constants.append(c)
       } else if let parameter = comp as? FormalModuleParameter {
         formalParameters.append(parameter)
       } else if let a = comp as? AssumeDecl {
         assumptions.append(.init(a.expr))
-      } else if let e = comp as? ExtendsDecl {
-        extendsModules.append(contentsOf: e.modules)
       } else if let c = comp as? ConstraintDecl {
         constraints.append(.init(c.body))
       } else if let c = comp as? ActionConstraintDecl {

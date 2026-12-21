@@ -53,17 +53,6 @@ package enum SourceDeclarationTypes {
         }
     }
 
-    /// Payload declarations eligible for a generated `Action.Delivery` member.
-    package static func payloadDeliveryCases(in action: EnumDeclSyntax) -> [EnumCaseElementSyntax] {
-        let members = action.memberBlock.members
-        guard !actionLabelCases(in: action).isEmpty, !declaresMember(named: "Delivery", in: members) else { return [] }
-        let cases = members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap(\.elements)
-        let byName = Dictionary(grouping: cases, by: { $0.name.sourceIdentifierName })
-        return cases.filter { item in
-            item.parameterClause?.parameters.isEmpty == false && byName[item.name.sourceIdentifierName]?.count == 1
-        }
-    }
-
     package static func declaresMember(named name: String, in members: MemberBlockItemListSyntax) -> Bool {
         members.contains { member in
             if member.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name { return true }

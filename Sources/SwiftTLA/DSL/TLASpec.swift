@@ -316,8 +316,6 @@ public struct TLASpec: Sendable {
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
   package var formalParameters: [FormalModuleParameter]
-  /// A linked authored library requires its consumers to supply every declared parameter.
-  package var requiresCompleteInstanceBindings = false
   package var actions: [NamedAction]
   package var invariants: [NamedStatePredicate]
   package var reachabilityProperties: [NamedStatePredicate]
@@ -499,10 +497,6 @@ public struct TemporalDecl: ModelProperty, SpecComponent {
     self.expr = expr
   }
 }
-package struct FairnessDecl: SpecComponent {
-  package let condition: FairnessCondition
-  package init(_ condition: FairnessCondition) { self.condition = condition }
-}
 package struct ConstantDecl: SpecComponent, Sendable, Equatable {
   package let name: String
   package let value: TLAValue
@@ -573,10 +567,6 @@ package struct AssumeDecl: SpecComponent, Equatable {
   package let expr: StateExpr
   package init(_ expr: StateExpr) { self.expr = expr }
 }
-package struct ExtendsDecl: SpecComponent, Equatable {
-  package let modules: [StandardModule]
-  package init(_ modules: [StandardModule]) { self.modules = modules }
-}
 package struct ConstraintDecl: SpecComponent, Equatable {
   package let body: StateExpr
   package init(_ body: StateExpr) { self.body = body }
@@ -619,12 +609,10 @@ package enum SpecBuilder {
   package static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: FairnessDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ConstantDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalModuleParameter) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalOperatorDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: AssumeDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: ExtendsDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ImportDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalModuleInstance) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ConstraintDecl) -> [SpecComponent] { [expr] }
@@ -797,44 +785,6 @@ package func EventuallyAlways(label: String? = nil, _ expr: some TypedExpression
 package func EventuallyAlways(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
   TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .eventuallyAlways(expr.stateExpr))
 }
-package func WeakFairness(_ action: ActionDecl) -> FairnessDecl {
-  FairnessDecl(.weakFairness(action.name))
-}
-package func StrongFairness(_ action: ActionDecl) -> FairnessDecl {
-  FairnessDecl(.strongFairness(action.name))
-}
-package func WeakFairness(_ step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.weakFairness(step.model.label.name))
-}
-package func WeakFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.weakFairnessActionGroup(steps.map { $0.model.label.name }))
-}
-/// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
-package func WeakFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.weakFairnessEachActionGroup(steps.map { $0.model.label.name }))
-}
-package func StrongFairness(_ step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.strongFairness(step.model.label.name))
-}
-package func StrongFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.strongFairnessActionGroup(steps.map { $0.model.label.name }))
-}
-/// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
-package func StrongFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.strongFairnessEachActionGroup(steps.map { $0.model.label.name }))
-}
-package func WeakFairness(each step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.weakFairnessEachAction(step.model.label.name))
-}
-package func StrongFairness(each step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.strongFairnessEachAction(step.model.label.name))
-}
-package func WeakFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.projected(.weakFairness(step.model.label.name), projection.stateExpr))
-}
-package func StrongFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.projected(.strongFairness(step.model.label.name), projection.stateExpr))
-}
 package struct SymmetrySet: Hashable, Sendable, CustomStringConvertible {
   package let variableName: String
   package let domain: SymmetryDomain
@@ -863,9 +813,6 @@ package func Constant(_ name: String, _ value: some TLAValueConvertible) -> Cons
 }
 package func Assume(_ expr: some StateExprConvertible) -> AssumeDecl {
   AssumeDecl(expr.stateExpr)
-}
-package func Extends(_ modules: StandardModule...) -> ExtendsDecl {
-  ExtendsDecl(modules)
 }
 package func Constraint(_ expr: some StateExprConvertible) -> ConstraintDecl {
   ConstraintDecl(expr.stateExpr)
