@@ -242,7 +242,8 @@ extension ModelExpansion {
                 guard let own = system.own else {
                     let members = try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                         own: nil, sites: sites) + modelInitializers(host, system: system)
-                    return identified(members, model: host, system: system, dependencies: [:])
+                    return identified(members, model: host, system: system,
+                        effects: checked?.header?.output.map { $0.name + "Requests" }, dependencies: [:])
                 }
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
@@ -292,10 +293,12 @@ extension ModelExpansion {
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
             let members = try emit(compiled) + authoring
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
-                  checked?.model != nil || system != nil || !dependencies.isEmpty else { return surface + members }
+                  checked?.model != nil || system != nil || compiled.surface.effectsType != nil || !dependencies.isEmpty
+            else { return surface + members }
             // The engine host emits the surface separately. Hash the same declaration
             // inputs in both hosts without invoking either generator a second time.
-            return surface + identified(members, model: source, system: system, declarations: declarations, dependencies: dependencies)
+            return surface + identified(members, model: source, system: system, declarations: declarations,
+                effects: compiled.surface.effectsType, dependencies: dependencies)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return []
