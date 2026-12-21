@@ -78,3 +78,24 @@ struct FilteredSetImages {
         image = Self.filteredImage()
     }
 }
+
+
+@TLAModel
+struct GenericPermutationImage {
+    let members: Set<Int>
+    private(set) var orderings: Set<[Int]> = []
+
+    private static func permutations<Element: Hashable>(_ members: Set<Element>) -> Set<[Element]> {
+        func permutationsOf(_ remaining: Set<Element>) -> Set<[Element]> {
+            guard !remaining.isEmpty else { return Set([[]]) }
+            return Set(remaining.flatMap { last in
+                permutationsOf(remaining.subtracting([last])).map { ordering in ordering + [last] }
+            })
+        }
+        return permutationsOf(members)
+    }
+
+    @Action mutating func collect() {
+        orderings = Self.permutations(members)
+    }
+}

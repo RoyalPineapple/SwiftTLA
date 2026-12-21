@@ -3038,14 +3038,14 @@ package final class ParserSession {
     private func flattenedSet(_ map: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard let access = map.calledExpression.as(MemberAccessExprSyntax.self),
               access.declName.baseName.text == "flatMap", let values = access.base,
-              let input = choiceDomain(values, scope: scope),
+              let input = collectionMembers(values, scope: scope),
               let closure = collectionClosure(in: map, scope: scope) else { return nil }
         let inner = scope.extending(binding: closure.sourceName, to: .variable(closure.binder), shape: input.element)
         let members: StateExpr
         if let nested = closure.body.as(FunctionCallExprSyntax.self),
            let member = nested.calledExpression.as(MemberAccessExprSyntax.self),
            member.declName.baseName.text == "map", let keys = member.base,
-           let source = choiceDomain(keys, scope: inner),
+           let source = collectionMembers(keys, scope: inner),
            let transform = collectionClosure(in: nested, scope: inner) {
             let leaf = inner.extending(binding: transform.sourceName, to: .variable(transform.binder), shape: source.element)
             guard let body = decodeTypedFacadeValue(transform.body, scope: leaf) else { return nil }
@@ -3055,7 +3055,7 @@ package final class ParserSession {
             guard values.count == literals.elements.count else { return nil }
             members = .setLiteral(values)
         } else {
-            guard let image = choiceDomain(closure.body, scope: inner) else { return nil }
+            guard let image = collectionMembers(closure.body, scope: inner) else { return nil }
             members = image.domain
         }
         return .unionAll(.setMap(members, closure.binder, input.domain))
