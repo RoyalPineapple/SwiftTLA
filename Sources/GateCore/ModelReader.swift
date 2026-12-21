@@ -180,26 +180,17 @@ struct ModelReader {
                     }
                     var declared: ModelType?
                     if let annotation = binding.typeAnnotation { declared = try types.read(annotation.type) }
-                    let isStatic = variable.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
                     let label = try ModelReader.propertyName(name, variable.attributes, expressions)
-                    if isStatic {
-                        guard variable.bindingSpecifier.tokenKind == .keyword(.let), let value = binding.initializer?.value else {
-                            throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
-                        }
+                    switch Gate.Storage(variable, binding) {
+                    case nil:
+                        throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
+                    case .state: break
+                    case .constant(let value):
                         let read = try expressions.read(value, &scope, expecting: declared)
                         constants.append(.init(name: label, value: read, span: at))
                         scope.declare(constant: name, read.type)
                         continue
-                    }
-                    if variable.bindingSpecifier.tokenKind == .keyword(.let) {
-                        // `let name = value` never changes: a constant. `let name: Type` is given
-                        // when the model is made: a setting.
-                        if let value = binding.initializer?.value {
-                            let read = try expressions.read(value, &scope, expecting: declared)
-                            constants.append(.init(name: label, value: read, span: at))
-                            scope.declare(constant: name, read.type)
-                            continue
-                        }
+                    case .setting:
                         guard let declared else { throw expressions.refuse(variable, "Write the type: `let \(name): Type`.") }
                         var given: Expr?
                         if let text = values[name] {

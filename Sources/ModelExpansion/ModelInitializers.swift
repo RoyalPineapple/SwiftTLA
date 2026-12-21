@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLACompiler
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension ModelExpansion {
     /// A refinement builds a value of another model in the module, with each setting and state property
@@ -12,10 +13,9 @@ extension ModelExpansion {
         let members = model.memberBlock.members
         let authored = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         let stored = members.compactMap { member -> (MemberBlockItemSyntax, VariableDeclSyntax, PatternBindingSyntax)? in
-            guard let variable = member.decl.as(VariableDeclSyntax.self),
-                  !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
-                  let binding = variable.bindings.first, binding.accessorBlock == nil,
-                  variable.bindingSpecifier.tokenKind == .keyword(.var) || binding.initializer == nil else { return nil }
+            guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
+                  let storage = Gate.Storage(variable, binding) else { return nil }
+            if case .constant = storage { return nil }
             return (member, variable, binding)
         }
         // A handwritten init suppresses Swift's memberwise init. A private stored property restricts

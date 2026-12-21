@@ -4,6 +4,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
+import enum SwiftTLAGateCore.Gate
 import enum SwiftTLAGateCore.InPlaceStepSyntax
 
 /// A model written as one Swift struct. Stored properties declare configuration and state,
@@ -469,12 +470,9 @@ package struct StructModelSyntax {
                 properties.append(property)
                 continue
             }
-            // A `static let` with a value is a constant; it can also name a parameter's domain, `@In(ballots)`.
             if variable.modifiers.contains(where: { $0.name.text == "static" }) {
-                if variable.bindingSpecifier.text == "let", variable.bindings.count == 1,
-                   variable.bindings.first?.initializer != nil {
-                    constants.append(variable)
-                }
+                if variable.bindings.count == 1, let binding = variable.bindings.first,
+                   case .constant = Gate.Storage(variable, binding) { constants.append(variable) }
                 continue
             }
             guard variable.bindings.count == 1, let binding = variable.bindings.first else {
@@ -488,16 +486,11 @@ package struct StructModelSyntax {
                 derived.append((name, body))
                 continue
             }
-            if binding.accessorBlock != nil {
-                throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
-            }
-            if variable.bindingSpecifier.text == "var" {
-                state.append(member)
-            } else if binding.initializer == nil {
-                configuration.append(member)
-            } else {
-                throw SourceParseDiagnostic(message: "A model constant is a `static let`; an instance `let` is a configuration "
-                    + "input, given when the model is checked.", source: variable)
+            switch Gate.Storage(variable, binding) {
+            case .state: state.append(member)
+            case .setting: configuration.append(member)
+            case .constant: constants.append(variable)
+            case nil: throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
             }
         }
         // A model with state and no steps is valid: it is checked on its starting states.

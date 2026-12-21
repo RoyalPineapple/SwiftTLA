@@ -27,3 +27,17 @@ struct HiddenCounter {
 
     @Reachable var aboveLimit: Bool { count > limit }
 }
+
+@TLAModel
+struct FixedStride {
+    let stride = 2
+    let limit: Int
+    private(set) var value = 0
+
+    init(limit: Int) { self.limit = limit }
+
+    @Action mutating func advance() throws {
+        try #when(value + stride <= limit)
+        value += stride
+    }
+}
