@@ -66,7 +66,11 @@ struct CheckVerdictModelTests {
         #expect(machine.state.selectedRequirements == 0)
         try machine.send(.finish)
         var wrong = machine.state
+        #expect(try machine.satisfies(.firstFindingIsSelectedInNameOrder))
+        #expect(try machine.snapshot.satisfies(.firstFindingIsSelectedInNameOrder, configuration: configuration))
         wrong.firstViolation = 1
+        #expect(!wrong.satisfies(.firstFindingIsSelectedInNameOrder, configuration: configuration))
+        #expect(!wrong.satisfiesAll(configuration: configuration))
         let corrupted = CheckVerdict.Machine._machineForRefinement(wrong, configuration: configuration)
         #expect(try corrupted.violatedInvariants(checking: [.firstFindingIsSelectedInNameOrder], atLevel: 1)
             == [.firstFindingIsSelectedInNameOrder])

@@ -432,6 +432,33 @@ package struct VisibleSymbols {
         package var probe: Int = 0
         package var clash: Int = 0
         package var pc: Location = .nextModule
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = VisibleSymbols(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = VisibleSymbols(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(start: [Int], members: [Int] = [], pairAtoms: [Int] = [], pairSymbols: [Int] = [], module: Int = 0, local: Int = 0, edge: Int = 0, member: Int = 0, fromEdge: Bool = false, value: Int = 0, position: Int = 0, low: Int = 0, probe: Int = 0, clash: Int = 0, pc: Location = .nextModule) {
             self.start = start
@@ -675,6 +702,33 @@ package struct VisibleSymbols {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1534,29 +1588,47 @@ package struct VisibleSymbols {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorsStayInRange`
+        }
         private static func _invariant0(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`internTableHoldsEachPairOnce`
         }
         private static func _invariant1(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`internTableHoldsEachPairOnce`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`eachModuleShowsEachSymbolOnce`
         }
         private static func _invariant2(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`eachModuleShowsEachSymbolOnce`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`foldedModuleShowsExactly`
         }
         private static func _invariant3(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`foldedModuleShowsExactly`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`clashIsFirstDuplicate`
         }
         private static func _invariant4(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`clashIsFirstDuplicate`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedRunHasTheSymbolsOrTheFirstClash`
         }
         private static func _invariant5(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunHasTheSymbolsOrTheFirstClash`
+            return Self._readInvariant5(_model)
         }
         public static var invariantProperties: [Property] {
             [.cursorsStayInRange, .internTableHoldsEachPairOnce, .eachModuleShowsEachSymbolOnce, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols, .clashIsFirstDuplicate, .finishedRunHasTheSymbolsOrTheFirstClash]
@@ -1630,6 +1702,14 @@ package struct VisibleSymbols {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
 
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1796,6 +1876,74 @@ package struct VisibleSymbols {
                 return 8
             }
         }
+    }
+
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `internTableHoldsEachPairOnce`: Self {
+            Self(.internTableHoldsEachPairOnce, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `eachModuleShowsEachSymbolOnce`: Self {
+            Self(.eachModuleShowsEachSymbolOnce, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `foldedModuleShowsExactly`: Self {
+            Self(.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `clashIsFirstDuplicate`: Self {
+            Self(.clashIsFirstDuplicate, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `finishedRunHasTheSymbolsOrTheFirstClash`: Self {
+            Self(.finishedRunHasTheSymbolsOrTheFirstClash, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        return _all
     }
 
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int], edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int], start: [Int], members: [Int], pairAtoms: [Int], pairSymbols: [Int], module: Int, local: Int, edge: Int, member: Int, fromEdge: Bool, value: Int, position: Int, low: Int, probe: Int, clash: Int, pc: Location) {

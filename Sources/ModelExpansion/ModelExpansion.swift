@@ -312,7 +312,9 @@ extension ModelExpansion {
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
             var declaration = generated
             if includeQueries, var state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
-                for query in try model.stateQueries() { state.memberBlock.members.append(MemberBlockItemSyntax(decl: query)) }
+                for query in try model.stateQueries() {
+                    state.memberBlock.members.append(MemberBlockItemSyntax(decl: query.with(\.leadingTrivia, .newline)))
+                }
                 declaration = DeclSyntax(state)
             }
             return DeclSyntax(stringLiteral: attribute.trimmedDescription + " " + declaration.trimmedDescription)
