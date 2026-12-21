@@ -25,7 +25,7 @@ package enum UpstreamTLCParityError: Error, Equatable {
 /// the Swift machine or native checker.
 package enum UpstreamTLCParity {
     package static func sampledCacheKey(
-        id: String, rendered: RenderedSpecification, reference: TLAModuleBundle,
+        id: String, rendered: any GraphSpecification, reference: TLAModuleBundle,
         expectedModuleSHA256: String, expectedCFGSHA256: String,
         maximumStates: Int, traces: Int, maximumDepth: Int, pin: TLCReferencePin
     ) throws -> String {
@@ -57,7 +57,7 @@ package enum UpstreamTLCParity {
     }
 
     package static func runSampled(
-        id: String, rendered: RenderedSpecification, reference: TLAModuleBundle,
+        id: String, rendered: any GraphSpecification, reference: TLAModuleBundle,
         expectedModuleSHA256: String, expectedCFGSHA256: String,
         maximumStates: Int, timeout: TimeInterval, traces: Int, maximumDepth: Int,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
@@ -89,7 +89,7 @@ package enum UpstreamTLCParity {
     }
 
     package static func recompareCachedSampled(
-        id: String, rendered: RenderedSpecification, reference: TLAModuleBundle,
+        id: String, rendered: any GraphSpecification, reference: TLAModuleBundle,
         expectedModuleSHA256: String, expectedCFGSHA256: String,
         maximumStates: Int, timeout: TimeInterval, traces: Int, maximumDepth: Int,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, in directory: URL
@@ -123,7 +123,7 @@ package enum UpstreamTLCParity {
     }
 
     private static func sampledBundles(
-        id: String, rendered: RenderedSpecification, reference: TLAModuleBundle,
+        id: String, rendered: any GraphSpecification, reference: TLAModuleBundle,
         maximumStates: Int, timeout: TimeInterval,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, work: URL
     ) throws -> (name: String, generated: TLAModuleBundle, reference: TLAModuleBundle) {
@@ -236,7 +236,7 @@ package enum UpstreamTLCParity {
     }
 
     package static func cacheKey(
-        id: String, rendered: RenderedSpecification, reference: TLAModuleBundle,
+        id: String, rendered: any GraphSpecification, reference: TLAModuleBundle,
         expectedModuleSHA256: String, expectedCFGSHA256: String,
         maximumStates: Int, decisive: Bool, pin: TLCReferencePin, referenceSupplement: PinnedTLCModuleJar? = nil
     ) throws -> String {
@@ -265,7 +265,7 @@ package enum UpstreamTLCParity {
     }
 
     package static func run(
-        id: String, rendered: RenderedSpecification, reference: TLAModuleBundle,
+        id: String, rendered: any GraphSpecification, reference: TLAModuleBundle,
         expectedModuleSHA256: String, expectedCFGSHA256: String,
         maximumStates: Int, timeout: TimeInterval, decisive: Bool,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
@@ -723,7 +723,7 @@ package enum UpstreamTLCParity {
         name: String, bundles: [TLAModuleBundle], id: String,
         maximumStates: Int, timeout: TimeInterval, tools: ResolvedTLCToolchain,
         pin: TLCReferencePin, work: URL, output: URL,
-        rendered: RenderedSpecification, process: TLCProcessAdapter,
+        rendered: any GraphSpecification, process: TLCProcessAdapter,
         supplementalJar: PinnedTLCModuleJar? = nil, referenceCache: ReferenceCachePolicy = .disabled
     ) throws -> ValidationVerdict {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
@@ -745,7 +745,7 @@ package enum UpstreamTLCParity {
     }
 
     private static func deadlockVerdict(
-        graphOutcome: TLCExecutionOutcome, rendered: RenderedSpecification,
+        graphOutcome: TLCExecutionOutcome, rendered: any GraphSpecification,
         reference: TLAModuleBundle?, declarations: String, id: String,
         maximumStates: Int, timeout: TimeInterval, tools: ResolvedTLCToolchain,
         pin: TLCReferencePin, work: URL, output: URL, process: TLCProcessAdapter,

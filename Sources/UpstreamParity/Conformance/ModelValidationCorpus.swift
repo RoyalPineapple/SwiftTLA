@@ -70,7 +70,12 @@ package struct CorpusRenderBatch {
         let declaration: String
         let withImports: Bool
     }
-    private var models: [Input: (bytes: Data, model: CompiledModel)] = [:]
+    private struct AuthoredModel {
+        let file: URL
+        let source: String
+        let model: CompiledModel
+    }
+    private var models: [Input: AuthoredModel] = [:]
 
     package init(root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
         self.root = root
@@ -78,20 +83,21 @@ package struct CorpusRenderBatch {
         registrations = fixtureModelRegistrations + comparisonFixtures + catalog.models
     }
 
-    private mutating func compile(_ file: URL, declaration: String, withImports: Bool) throws -> CompiledModel {
+    private mutating func compile(_ file: URL, declaration: String, withImports: Bool) throws -> AuthoredModel {
         let key = Input(file: file, declaration: declaration, withImports: withImports)
         let bytes = try Data(contentsOf: file)
-        if let prior = models[key], prior.bytes == bytes { return prior.model }
+        if let prior = models[key], bytes.elementsEqual(prior.source.utf8) { return prior }
         guard let source = String(data: bytes, encoding: .utf8) else {
             throw CocoaError(.fileReadInapplicableStringEncoding)
         }
         let model = try CompiledModel(source: source, declarationNamed: declaration, fileName: file.path,
             linked: withImports ? catalog.linked : TLAStandardLibrary.linked)
-        models[key] = (bytes, model)
-        return model
+        let authored = AuthoredModel(file: file, source: source, model: model)
+        models[key] = authored
+        return authored
     }
 
-    private mutating func loadRegisteredModel(_ name: String) throws -> CompiledModel {
+    private mutating func loadRegisteredModel(_ name: String) throws -> AuthoredModel {
         let declaration = name.hasSuffix(".Machine") ? String(name.dropLast(".Machine".count)) : name
         let file = registrations.first { $0.declaration == declaration }?.file
             ?? fixtureRefinementSources[declaration]
@@ -117,17 +123,24 @@ package struct CorpusRenderBatch {
         guard matches.count == 1, let scenario = matches.first else {
             throw EvidenceFormatError.invalidField(record: id, field: "assumption validation selection")
         }
-        return try compile(file, declaration: entry.declaration, withImports: false).render(validation: scenario)
+        return try compile(file, declaration: entry.declaration, withImports: false).model.render(validation: scenario)
     }
 
-    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> RenderedSpecification {
+    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
         let owner = Scenario.modelDeclarationName
-        let compiled = try loadRegisteredModel(owner)
+        let authored = try loadRegisteredModel(owner)
+        let compiled = authored.model
+        // The comparison fixtures exercise the complete path from source to TLC.
+        // Both readers see the same bytes. Failure in either reader stops the run.
+        if comparisonFixtures.contains(where: { $0.declaration == owner }) {
+            return try CheckedGraphSpecification(source: authored.source, file: authored.file.path,
+                identity: compiled.validatedIdentity(for: scenario), scenario: scenario)
+        }
         var pending = compiled.refinementTargetNames
         var targets: [String: CompiledModel] = [:]
         while let name = pending.popLast() {
             guard targets[name] == nil else { continue }
-            let target = try loadRegisteredModel(name)
+            let target = try loadRegisteredModel(name).model
             targets[name] = target
             pending.append(contentsOf: target.refinementTargetNames)
         }
@@ -137,9 +150,9 @@ package struct CorpusRenderBatch {
 
 /// The native registration and the source file select the same declaration independently.
 package func renderCorpusValidation<Scenario: ModelValidationScenario>(
-    _ scenario: Scenario, rendered: RenderedSpecification? = nil,
+    _ scenario: Scenario, rendered: (any GraphSpecification)? = nil,
     root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-) throws -> RenderedSpecification {
+) throws -> any GraphSpecification {
     if let rendered {
         guard let selection = rendered.compiledValidation, selection.name == scenario.name,
               selection.model.value == scenario.compilationIdentity,

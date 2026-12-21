@@ -10,6 +10,9 @@ import SwiftTLAGateCore
 package protocol GraphSpecification: Sendable {
     var tlaBundle: TLAModuleBundle { get }
     var actions: [RenderedAction] { get }
+    var compiledValidation: (name: String, model: CompilationIdentity)? { get }
+    var publicActionChecks: [RenderedPublicActionCheck] { get }
+    func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle?
     var checkNames: Set<String> { get }
     var invariantNames: Set<String> { get }
     var reachabilityNames: Set<String> { get }
@@ -32,6 +35,10 @@ extension RenderedSpecification: GraphSpecification {
 }
 
 extension GraphSpecification {
+    package func initialEvaluationFailureBundle() throws -> TLAModuleBundle? {
+        try initialEvaluationFailureBundle(capturingRecord: false)
+    }
+
     package func tlaBundle(
         checking checks: Set<String>, checkDeadlock: Bool, symmetryReduction: SymmetryReduction = .disabled) throws -> TLAModuleBundle {
         try tlaBundle(checking: checks, checkDeadlock: checkDeadlock, symmetryReduction: symmetryReduction, behavior: nil)
@@ -47,20 +54,44 @@ struct CheckedGraphSpecification: GraphSpecification {
     private let module: ExportedModule
     let tlaBundle: TLAModuleBundle
     let actions: [RenderedAction]
-    let checksDeadlock = true
-    let behavior = ModelBehavior.specification
-    var checkNames: Set<String> { Set(module.checks.claims.keys.map(\.text)) }
+    let checksDeadlock: Bool
+    let behavior: ModelBehavior
+    let checkNames: Set<String>
+    let compiledValidation: (name: String, model: CompilationIdentity)?
+    let publicActionChecks: [RenderedPublicActionCheck] = []
+
+    func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle? { nil }
+
     var invariantNames: Set<String> { names { $0 == .invariant } }
     var reachabilityNames: Set<String> { names { if case .reachable = $0 { return true }; return false } }
     var temporalNames: Set<String> { names { $0 == .temporal } }
     var refinementNames: Set<String> { names { if case .refinement = $0 { return true }; return false } }
 
     private func names(_ include: (ExportedConfiguration.Claim) -> Bool) -> Set<String> {
-        Set(module.checks.claims.compactMap { include($0.value) ? $0.key.text : nil })
+        Set(module.checks.claims.compactMap { include($0.value) ? $0.key.text : nil }).intersection(checkNames)
     }
 
     init(file: String, declaration: String) throws {
         let source = try String(contentsOfFile: file, encoding: .utf8)
+        try self.init(source: source, file: file, declaration: declaration)
+    }
+
+    init<Scenario: ModelValidationScenario>(source: String, file: String, identity: CompilationIdentity, scenario: Scenario) throws {
+        let names = Scenario.Machine.formalPropertyNames
+        let selection = Set(scenario.checking.properties.compactMap { names[$0] })
+        guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
+              scenario.selectedSymmetry == nil, !scenario.usesView, scenario.selectedFairnessProfileName == nil,
+              scenario.checking.globalFreeze == nil, try scenario.formalInteractions().isEmpty,
+              try scenario.externalRunParameters()?.entries.isEmpty == true else {
+            throw EvidenceFormatError.invalidField(record: scenario.name, field: "unsupported comparison options")
+        }
+        try self.init(source: source, file: file, declaration: Scenario.modelDeclarationName,
+            selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
+            validation: (scenario.name, identity))
+    }
+
+    private init(source: String, file: String, declaration: String, selection: Set<String>? = nil, deadlock: Bool = true,
+                 behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil) throws {
         let result = Gate.check(source: source, file: file)
         guard result.diagnostics.isEmpty else {
             throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
@@ -69,10 +100,28 @@ struct CheckedGraphSpecification: GraphSpecification {
         guard matches.count == 1, let model = matches.first else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "expected one checked model")
         }
+        guard model.settings.isEmpty, model.processes.isEmpty, model.fields.allSatisfy({ field in
+            switch field.start {
+            case .value(let value), .anyOf(let value): !value.canTrapItself && value.calledHelpers.isEmpty
+            }
+        }) else {
+            throw EvidenceFormatError.invalidField(record: declaration, field: "unsupported comparison start")
+        }
         let exported = try model.exported()
+        let available = Set(exported.checks.claims.keys.map(\.text))
+        let selected = selection ?? available
+        guard selected.isSubset(of: available) else {
+            throw EvidenceFormatError.invalidField(record: declaration, field: "unknown selected property")
+        }
+        compiledValidation = validation
+        checkNames = selected
+        checksDeadlock = deadlock
+        self.behavior = behavior
         module = exported
         actions = try Self.actions(model, exported)
-        tlaBundle = try exported.comparisonBundle(checking: Set(exported.checks.claims.keys), checkDeadlock: true)
+        tlaBundle = try exported.comparisonBundle(checking: Set(exported.checks.claims.keys.filter { selected.contains($0.text) }),
+            checkDeadlock: deadlock, behavior: behavior == .specification ? .specification : .initialAndNext,
+            identity: validation?.model)
     }
 
     private static func actions(_ model: Model, _ exported: ExportedModule) throws -> [RenderedAction] {
@@ -94,6 +143,14 @@ struct CheckedGraphSpecification: GraphSpecification {
                         case .integer(let value): .int(value)
                         }
                     }
+                case (.members(let members), .int):
+                    guard case .apply(.rangeMembers, let ranges) = members.kind,
+                          case .apply(let op, let limits) = ranges[0].kind, op == .closedRange || op == .halfOpenRange,
+                          case .int(let lower) = limits[0].kind, case .int(let upper) = limits[1].kind,
+                          lower <= upper, lower >= Int32.min, upper <= Int32.max else {
+                        throw EvidenceFormatError.invalidField(record: name, field: "finite integer action domain")
+                    }
+                    values = (lower..<(op == .closedRange ? upper + 1 : upper)).map(TLAValue.int)
                 default: throw EvidenceFormatError.invalidField(record: name, field: "finite action domain")
                 }
                 calls = calls.flatMap { arguments in values.map { arguments + [$0] } }
@@ -119,7 +176,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         }
         return try module.comparisonBundle(checking: Set(module.checks.claims.keys.filter { checks.contains($0.text) }),
             checkDeadlock: checkDeadlock, behavior: (behavior ?? self.behavior) == .specification ? .specification : .initialAndNext,
-            symmetry: symmetry)
+            symmetry: symmetry, identity: compiledValidation?.model)
     }
 
     func referenceChecks(_ names: Set<String>, checkDeadlock: Bool) throws -> (invariants: [String], properties: [String]) {

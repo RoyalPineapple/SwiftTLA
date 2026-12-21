@@ -7,7 +7,7 @@ import SwiftTLACompiler
 package enum TLCWitnessVerification {
     package static func verifySampled<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, caseID: String,
-        oracle: URL, rendered: RenderedSpecification
+        oracle: URL, rendered: any GraphSpecification
     ) throws {
         guard case .simulation(_, let maximumDepth) = scenario.checkingMode,
               !report.graphComplete, report.caseID == caseID,
@@ -43,7 +43,7 @@ package enum TLCWitnessVerification {
     @discardableResult
     package static func verifyPartial<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, exitStatus: Int,
-        oracle: URL, rendered: RenderedSpecification
+        oracle: URL, rendered: any GraphSpecification
     ) throws -> Int {
         guard !report.graphComplete else {
             throw ValidationEvidenceComparisonError.invalidEvidence("partial witness selection")
@@ -54,7 +54,7 @@ package enum TLCWitnessVerification {
 
     package static func verifyChecked<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, caseID: String,
-        oracle: URL, rendered: RenderedSpecification
+        oracle: URL, rendered: any GraphSpecification
     ) throws {
         guard report.graphComplete else {
             throw ValidationEvidenceComparisonError.invalidEvidence("checked witness selection")
@@ -92,7 +92,7 @@ package enum TLCWitnessVerification {
 
     private static func verify<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, exitStatus: Int,
-        root: URL, rendered: RenderedSpecification
+        root: URL, rendered: any GraphSpecification
     ) throws -> Int {
         let names = scenario.formalPropertyNames
         guard report.scenario == scenario.name,
