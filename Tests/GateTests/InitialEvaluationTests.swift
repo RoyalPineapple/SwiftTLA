@@ -74,7 +74,7 @@ struct InitialEvaluationTests {
             @TLAModel struct Mixed {
                 private(set) var divisor = 0
                 private(set) var result: Int
-                init() { result = (1 / divisor) + 1 }
+                init() { result = [1][divisor - 1] + 1 }
             }
             """)
         let exported = try model.exportedForComparison()

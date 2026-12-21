@@ -19,7 +19,7 @@ final class Translator {
     private var helperFailures: [Int: TLAName] = [:]
     private var partialReports: Set<Int> = []
     private var unorderedHelpers: Set<Int> = []
-    private let reportingFailures: Bool
+    let reportingFailures: Bool
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
 
@@ -433,7 +433,17 @@ final class Translator {
         if expression.hasOrderedBounds {
             return Translated(tla: rule.tla(values), defined: operandsDefined)
         }
-        return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, rule.definedWhen?(values)]))
+        var safe = rule.definedWhen?(values)
+        if reportingFailures {
+            switch op {
+            case .intDivide, .intRemainder:
+                safe = safe?.reporting(.record(TLA.tuple([.string("divisionByZero"), .tuple([values[1]])]).syntax))
+            case .dictValue:
+                safe = safe?.reporting(.record(TLA.tuple([.string("missingKey"), .tuple([values[1]])]).syntax))
+            default: break
+            }
+        }
+        return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, safe]))
     }
 
     private func quantified(

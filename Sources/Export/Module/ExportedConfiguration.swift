@@ -110,8 +110,9 @@ package struct ExportedConfiguration: Equatable, Sendable {
     var initialFailure: TLAName?
     var initialFailureRecord: TLAName?
     /// Unlike the safety invariant over all inputs, these take the actual arguments of a send.
-    var actionSafety: [TLAName: TLAName] = [:]
-    var actionFailure: [TLAName: TLAName] = [:]
+    package internal(set) var actionBefore: [TLAName: TLAName] = [:]
+    package internal(set) var actionSafety: [TLAName: TLAName] = [:]
+    package internal(set) var actionFailure: [TLAName: TLAName] = [:]
     var unorderedFailures: Set<TLAName> = []
 
     var constantLines: [String] {
