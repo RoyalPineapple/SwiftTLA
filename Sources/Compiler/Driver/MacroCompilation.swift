@@ -120,6 +120,10 @@ extension SwiftTLACheckedModel.Model.Process {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
+    /// The same checked calls select the process's service interfaces and reply wires.
+    package var calledServices: Set<String> {
+        Set(surface.authoredStruct?.process?.turns.compactMap { $0.call?.role } ?? [])
+    }
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
     /// neither (the own part of a model whose only own steps are `@Outputs` methods),
     /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a

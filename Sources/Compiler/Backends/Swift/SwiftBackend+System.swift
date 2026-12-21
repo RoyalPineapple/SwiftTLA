@@ -32,7 +32,7 @@ extension SwiftBackend {
         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:]
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
-        let calls = Set(own?.surface.authoredStruct?.process?.plan?.turns.compactMap { $0.call?.role } ?? [])
+        let calls = own?.calledServices ?? []
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
