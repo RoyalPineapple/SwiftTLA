@@ -2,16 +2,25 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
-    func fairness(_ attributes: AttributeListSyntax, hasParameters: Bool) throws(Refusal) -> Model.Fairness {
-        guard let mark = attributes.attribute(Vocabulary.fair) else { return .none }
-        let arguments = mark.argumentList?.map { $0.label == nil ? $0.expression.trimmedDescription : "" } ?? []
-        switch arguments {
-        case []: return .weak
-        case [".strong"]: return .strong
-        case [".each"] where hasParameters: return .weakEach
-        case [".strong", ".each"] where hasParameters: return .strongEach
-        default: throw refuse(mark, "Use `@Fair` or `@Fair(.strong)`. Add `.each` only for an action with parameters.")
+    func fairness(
+        _ attributes: AttributeListSyntax, hasParameters: Bool, actionScope: Scope? = nil
+    ) throws(Refusal) -> (kind: Model.Fairness, projection: Expr?) {
+        let mark: Gate.FairMark
+        do {
+            guard let read = try Gate.fairMark(in: attributes) else { return (.none, nil) }
+            mark = read
+        } catch { throw refuse(error.source, error.message) }
+        guard !mark.each || hasParameters else {
+            throw refuse(mark.attribute, "Use `@Fair` or `@Fair(.strong)`. Add `.each` only for an action with parameters.")
         }
+        let kind: Model.Fairness = mark.each ? (mark.strong ? .strongEach : .weakEach) : (mark.strong ? .strong : .weak)
+        guard let written = mark.projection else { return (kind, nil) }
+        guard let scope = actionScope, let path = written.as(KeyPathExprSyntax.self),
+            path.root == nil || path.root?.trimmedDescription == "Self" || path.root?.trimmedDescription == modelName,
+            path.components.count == 1, let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
+            let value = scope.member(property.declName.baseName.text, at: span(written))
+        else { throw refuse(written, "Use a key path to a property of the model for action fairness.") }
+        return (kind, value)
     }
 
     /// Resolve whole action families after the process has added its steps.

@@ -297,3 +297,42 @@ extension RefinementGateTests {
         #expect(result.diagnostics.contains { $0.message.contains("one owned member") })
     }
 }
+
+extension RefinementGateTests {
+    @Test func narrowingAFormalProjectionChecksTheTargetDomain() throws {
+        let source = """
+            @TLAModel struct Abstract {
+                enum Mode: String, CaseIterable { case on, off }
+                enum Member: CaseIterable { case first, second }
+                struct Entry: Hashable { let member: Member; let enabled: Bool }
+                private(set) var mode: Mode = .off
+                private(set) var selected: Entry = Entry(member: .first, enabled: false)
+                @Action mutating func start() { mode = .on }
+            }
+            @TLAModel struct Concrete {
+                enum Atom: CaseIterable { case first, second, third }
+                struct Item: Hashable { let enabled: Bool; let member: Atom }
+                private(set) var mode = "off"
+                private(set) var item: Item = Item(enabled: false, member: .first)
+                @Action mutating func start() { mode = "on" }
+                @Refinement var simpler: Abstract {
+                    Abstract(mode: SwiftTLA.formalProjection(mode), selected: SwiftTLA.formalProjection(item))
+                }
+            }
+            """
+        let accepted = Gate.check(source: source, file: "Projection.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let model = try #require(accepted.models.last)
+        let exported = try model.exported()
+        #expect(exported.tla.contains("mode \\in {\"on\", \"off\"}"))
+        #expect(exported.configuration.contains("INVARIANT simpler_defined"))
+        for change in [
+            source.replacingOccurrences(of: "Mode: String, CaseIterable", with: "Mode: CaseIterable"),
+            source.replacingOccurrences(of: "let member: Atom", with: "let key: Atom")
+                .replacingOccurrences(of: "false, member:", with: "false, key:"),
+            source.replacingOccurrences(of: "SwiftTLA.formalProjection(mode)", with: "mode")
+        ] {
+            #expect(!Gate.check(source: change, file: "InvalidProjection.swift").diagnostics.isEmpty)
+        }
+    }
+}

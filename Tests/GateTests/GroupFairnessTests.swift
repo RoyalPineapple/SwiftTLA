@@ -63,7 +63,7 @@ extension GroupFairnessTests {
             """)
         let tla = try model.exported().tla
         #expect(tla.contains("progress == WF_done(Next /\\ UNCHANGED failed)"))
-        #expect(tla.contains("fail == "))
+        #expect(tla.contains("fail =="))
     }
 
     @Test func separateSettingsAreNotTheSamePopulation() {
@@ -79,5 +79,20 @@ extension GroupFairnessTests {
             }
             """#, file: "Mismatch.swift")
         #expect(result.diagnostics.contains { $0.message.contains("same population") })
+    }
+}
+
+extension GroupFairnessTests {
+    @Test func anActionPromiseCanObserveOnePartOfTheState() throws {
+        let model = try GateTests.model(#"""
+            @TLAModel struct Transfer {
+                private(set) var busy = false
+                private(set) var last = 0
+                @Fair(.strong, .each, on: \Self.busy)
+                @Action mutating func begin(@In(1...2) job: Int) { busy = true; last = job }
+            }
+            """#)
+        let exported = try model.exported()
+        #expect(exported.tla.contains("\\A job \\in 1..2 : SF_busy(begin(job))"))
     }
 }

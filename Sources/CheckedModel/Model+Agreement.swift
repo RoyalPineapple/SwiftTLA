@@ -74,6 +74,10 @@ extension Model {
             "A starting value can read earlier values, but cannot form a cycle or ask whether an action is enabled")
         try require(Self.actionOrder(actions, queries: queries) != nil, "a cycle in enabledness queries")
         for action in actions {
+            if let projection = action.fairnessProjection {
+                try require(action.fairness != .none, "A projection needs a fairness promise")
+                try check(projection, parameters: [])
+            }
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {
                 case .wholeType:

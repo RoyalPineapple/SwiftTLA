@@ -187,13 +187,26 @@ extension ModelType {
             return usesStringNil == target.usesStringNil && from.canProject(to: to)
         case (.set(let from), .set(let to)), (.array(let from), .array(let to)):
             return from.canProject(to: to)
+        case (.record(let from), .record(let to)):
+            guard from.fields.count == to.fields.count else { return false }
+            return from.fields.allSatisfy { field in
+                guard let destination = to.fields.first(where: { $0.name == field.name }) else { return false }
+                return field.type.canProject(to: destination.type)
+            }
+        case (.string, .enumeration(let family)), (.enumeration(let family), .string):
+            return !family.tagged && family.cases.allSatisfy { $0.encoding == .string }
         case (.int, .enumeration(let family)), (.enumeration(let family), .int):
             return family.cases.allSatisfy { if case .integer = $0.encoding { true } else { false } }
         case (.enumeration(let from), .enumeration(let to)):
             guard !from.tagged && !to.tagged else { return false }
-            return from.cases.allSatisfy { source in
-                to.cases.contains { $0.encoding == source.encoding && $0.text == source.text }
+            // Either domain may be narrower. A model value and a string with the
+            // same spelling remain distinct. Export checks the actual value at each state.
+            func subset(_ left: Enumeration, _ right: Enumeration) -> Bool {
+                left.cases.allSatisfy { source in
+                    right.cases.contains { $0.encoding == source.encoding && $0.text == source.text }
+                }
             }
+            return subset(from, to) || subset(to, from)
         default: return false
         }
     }
