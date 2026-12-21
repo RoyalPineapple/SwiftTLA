@@ -25,6 +25,21 @@ struct SpecializationTests {
         #expect(tla.contains("first_2(numbers)"))
     }
 
+    @Test func anUnqualifiedGenericHelperTakesPrecedenceOverTheStandardFunction() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Shadow {
+                private(set) var value = 0
+                private static func min<T>(_ x: T, _ y: T) -> T { x }
+                private static func test() -> Int { min(3, 1) }
+                @Action mutating func mutate() { value = Self.test() + Self.min(4, 2) }
+            }
+            """, file: "Shadow.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let tla = try model.exported().tla
+        #expect(tla.contains("test == min(3, 1)"))
+    }
+
     @Test func librarySpecializationsKeepTheirOwner() throws {
         let helpers = """
             @TLALibrary enum Lists {
