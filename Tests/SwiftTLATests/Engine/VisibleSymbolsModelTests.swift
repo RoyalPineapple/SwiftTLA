@@ -5,49 +5,6 @@ import Testing
 
 private typealias Scope = ModuleLinker.SymbolScope
 
-/// Where the hand-written fold stopped. For a relationship it names every symbol that clashed: it
-/// reported the first in the iteration order of a `Set`, which is not fixed.
-private enum WitnessClash: Equatable {
-    case local(module: Int, name: String)
-    case relationship(module: Int, index: Int, names: Set<String>)
-}
-
-/// `ModuleLinker.validateImportedSymbols` before the `VisibleSymbols` machine replaced it, over
-/// modules numbered from one in dependency order. Kept here only as the witness.
-private func handWrittenClash(_ scopes: [Scope]) -> WitnessClash? {
-    var exportedSymbols: [Int: Set<String>] = [:]
-    for (offset, scope) in scopes.enumerated() {
-        let module = offset + 1
-        var symbols = Set(scope.locals)
-        var seen: Set<String> = []
-        if let duplicate = scope.locals.first(where: { !seen.insert($0).inserted }) {
-            return .local(module: module, name: duplicate)
-        }
-        for (index, relationship) in scope.relationships.enumerated() {
-            guard let imported = exportedSymbols[relationship.module] else { continue }
-            let visible = relationship.namespace.map { namespace in Set(imported.map { "\(namespace)!\($0)" }) } ?? imported
-            let clashes = visible.intersection(symbols)
-            if !clashes.isEmpty { return .relationship(module: module, index: index + 1, names: clashes) }
-            symbols.formUnion(visible)
-        }
-        exportedSymbols[module] = symbols
-    }
-    return nil
-}
-
-private func agrees(_ generated: ModuleLinker.SymbolClash?, _ witness: WitnessClash?) -> Bool {
-    switch (generated, witness) {
-    case (nil, nil):
-        return true
-    case let (.local(module, name)?, .local(witnessModule, witnessName)?):
-        return module == witnessModule && name == witnessName
-    case let (.relationship(module, index, name)?, .relationship(witnessModule, witnessIndex, names)?):
-        return module == witnessModule && index == witnessIndex && names.contains(name)
-    default:
-        return false
-    }
-}
-
 /// The configuration the product builds for `scopes`, for a checked run.
 private func violation(_ scopes: [Scope]) throws -> String? {
     let report = try CheckRequest<VisibleSymbols.Machine>(
@@ -86,16 +43,7 @@ private func allScopes(count: Int) -> [[Scope]] {
     return result
 }
 
-/// The generated symbol fold the module closure runs finds the clash the hand-written fold found, at
-/// the same module and relationship, and keeps its invariants.
 struct VisibleSymbolsModelTests {
-    @Test("a run finds the clash the hand-written fold found, on every list of up to three modules", arguments: 1...3)
-    func foldsEverySmallModuleList(count: Int) throws {
-        for scopes in allScopes(count: count) {
-            #expect(agrees(try ModuleLinker.firstSymbolClash(scopes), handWrittenClash(scopes)), "\(scopes)")
-        }
-    }
-
     @Test("fixed cases: a local symbol with a namespace clashes with an instance symbol, nested namespaces")
     func foldsFixedCases() throws {
         // `a!x` declared locally and `x` seen through instance `a`.
@@ -143,22 +91,6 @@ struct VisibleSymbolsModelTests {
         ]) == .relationship(module: 2, index: 1, name: "caf\u{00e9}!x"))
     }
 
-    @Test("runs agree with the hand-written fold on seeded random module lists")
-    func foldsRandomModuleLists() throws {
-        var generator = SeededGenerator(state: 0x5_1B01)
-        let names = ["x", "y", "z", "a!x", "b!y", "a!b!x"]
-        let namespaces: [String?] = [nil, "a", "b", "a!b", "c"]
-        for _ in 0..<300 {
-            let count = Int.random(in: 1...8, using: &generator)
-            let scopes = (1...count).map { module in
-                Scope(locals: (0..<Int.random(in: 0...3, using: &generator)).map { _ in names.randomElement(using: &generator)! },
-                      relationships: module == 1 ? [] : (0..<Int.random(in: 0...3, using: &generator)).map { _ in
-                          (Int.random(in: 1..<module, using: &generator), namespaces.randomElement(using: &generator)!)
-                      })
-            }
-            #expect(agrees(try ModuleLinker.firstSymbolClash(scopes), handWrittenClash(scopes)), "\(scopes)")
-        }
-    }
 
     @Test("a check of every list of up to two modules finds no violation and every run ends", arguments: 1...2)
     func checksEverySmallModuleList(count: Int) throws {

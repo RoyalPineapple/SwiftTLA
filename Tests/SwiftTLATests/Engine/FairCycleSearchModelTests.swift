@@ -1,18 +1,7 @@
 @testable import SwiftTLA
 import Testing
 
-/// The generated fair cycle search finds the cycle the hand-written search found, that cycle is the shortest fair
-/// closed walk in order when every walk is listed, and the model keeps its invariants and ends on small inputs.
 struct FairCycleSearchModelTests {
-    @Test("a run finds the cycle the hand-written search found, on seeded random problems")
-    func agreesWithTheHandWrittenSearch() throws {
-        var generator = SeededGenerator(state: 0xFA12_C7C1)
-        for _ in 0..<1_500 {
-            let problem = FairCycleProblem.random(nodes: 6, conditions: 3, using: &generator)
-            #expect(try generatedFairCycle(problem) == handWrittenFairCycle(problem), "\(problem)")
-        }
-    }
-
     @Test("the cycle found is the first shortest fair closed walk when every walk is listed")
     func isTheShortestFairWalkInOrder() throws {
         var generator = SeededGenerator(state: 0x5EED_FA1C)

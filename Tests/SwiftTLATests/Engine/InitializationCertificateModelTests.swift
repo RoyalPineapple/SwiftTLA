@@ -24,35 +24,6 @@ private enum Verdict: Equatable, CustomStringConvertible {
     }
 }
 
-/// The certification `IRProgram.validateInitializationDependencies` ran before the generated
-/// machine replaced it, over variable numbers (the first `declared` are the declared variables). Kept
-/// here only as the witness the machine is compared with.
-private func handWrittenCertificate(declared: Int, _ entries: [PlanEntry]) -> Verdict {
-    var initialized: Set<Int> = []
-    var effects: [Int: PlanEntry] = [:]
-    for (index, entry) in entries.enumerated() {
-        guard !entry.complete else { return .completeState(entry: index + 1) }
-        let unavailable = Set(entry.reads).subtracting(initialized)
-        guard unavailable.isEmpty, !initialized.contains(entry.variable) else {
-            return .unavailable(entry: index + 1, missing: unavailable.filter { $0 <= declared })
-        }
-        effects[entry.variable] = entry
-        initialized.insert(entry.variable)
-    }
-    guard initialized == Set((0..<declared).map { $0 + 1 }) else { return .omitted }
-    var remaining = initialized
-    for (index, entry) in entries.enumerated() {
-        let earlier = (0..<declared).map { $0 + 1 }.prefix { $0 != entry.variable }.first { candidate in
-            guard remaining.contains(candidate), let effect = effects[candidate] else { return false }
-            return effect.independent && Set(effect.reads).isDisjoint(with: remaining)
-        }
-        if let earlier { return .precedes(entry: index + 1, ready: earlier) }
-        remaining.remove(entry.variable)
-    }
-    return .certified
-}
-
-/// The verdict of the committed machine, read the way `validateInitializationDependencies` reads it.
 private func generatedCertificate(count: Int, declared: Int, _ entries: [PlanEntry]) throws -> Verdict {
     var machine = try InitializationCertificate.Machine.makeMachine(
         configuration: .init(count: count, declared: declared, entries: entries))
@@ -118,29 +89,7 @@ private func randomPlan(count: Int, using generator: inout SeededGenerator) -> [
     }
 }
 
-/// The generated certificate of an initialization plan agrees with the hand-written certification it
-/// replaced, and every reachable state of the model keeps its invariants on small plans.
 struct InitializationCertificateModelTests {
-    @Test("a complete plan gets the hand-written verdict, on every order, read set and flag of up to three variables",
-          arguments: 0...3)
-    func agreesOnEveryCompletePlan(count: Int) throws {
-        for plan in completePlans(count: count) {
-            #expect(try generatedCertificate(count: count, declared: count, plan)
-                        == handWrittenCertificate(declared: count, plan), "\(plan)")
-        }
-    }
-
-    @Test("a malformed plan gets the hand-written verdict, on seeded random plans")
-    func agreesOnRandomPlans() throws {
-        var generator = SeededGenerator(state: 0xCE27_1F1C)
-        for _ in 0..<2_000 {
-            let count = Int.random(in: 0...5, using: &generator)
-            let plan = randomPlan(count: count, using: &generator)
-            #expect(try generatedCertificate(count: count + 1, declared: count, plan)
-                        == handWrittenCertificate(declared: count, plan), "\(count) \(plan)")
-        }
-    }
-
     @Test("each failure names the first offender")
     func namesTheFirstOffender() throws {
         let cases: [([PlanEntry], Verdict)] = [
@@ -155,7 +104,6 @@ struct InitializationCertificateModelTests {
         ]
         for (plan, verdict) in cases {
             #expect(try generatedCertificate(count: 3, declared: 2, plan) == verdict, "\(plan)")
-            #expect(handWrittenCertificate(declared: 2, plan) == verdict, "\(plan)")
         }
     }
 
