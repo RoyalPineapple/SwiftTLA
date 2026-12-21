@@ -1,3 +1,4 @@
+// This basename also checks that the plugin can add a record alongside a file named like its usual output.
 import SwiftTLA
 import SwiftTLAMacros
 
