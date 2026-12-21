@@ -270,7 +270,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
-            "SwiftTLA", "SwiftTLACompilerStack",
+            "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",

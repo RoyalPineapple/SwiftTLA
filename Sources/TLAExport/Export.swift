@@ -25,10 +25,15 @@ extension Model {
     /// Writes the model as TLA+. Every model the gate accepts can be written; a thrown
     /// `ExportDefect` is a defect in this package.
     public func exported() throws(ExportDefect) -> ExportedModule {
-        try write(forComparison: false)
+        try exported(linked: nil)
     }
 
     package func exported(linked: LinkedEncoding?) throws(ExportDefect) -> ExportedModule {
+        try structuredExport(linked: linked).module
+    }
+
+    /// Keep the writer's tree for consumers that inspect formal definitions before serialization.
+    package func structuredExport(linked: LinkedEncoding? = nil) throws(ExportDefect) -> (tree: TLAModule, module: ExportedModule) {
         try write(forComparison: false, linked: linked?.model == self ? linked : nil)
     }
 
@@ -36,13 +41,13 @@ extension Model {
     package func exportedForComparison(
         freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
     ) throws(ExportDefect) -> ExportedModule {
-        try write(forComparison: true, freezing: selection, temporalBindings: temporalBindings, keyClasses: keyClasses)
+        try write(forComparison: true, freezing: selection, temporalBindings: temporalBindings, keyClasses: keyClasses).module
     }
 
     private func write(
         forComparison: Bool, linked: LinkedEncoding? = nil, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
-    ) throws(ExportDefect) -> ExportedModule {
-        let result: Result<ExportedModule, ExportDefect> = CompilerStack.run {
+    ) throws(ExportDefect) -> (tree: TLAModule, module: ExportedModule) {
+        let result: Result<(TLAModule, ExportedModule), ExportDefect> = CompilerStack.run {
             do throws(ExportDefect) {
                 return .success(try exported(forComparison: forComparison, linked: linked, freezing: selection,
                     temporalBindings: temporalBindings, keyClasses: keyClasses))
@@ -54,7 +59,7 @@ extension Model {
     private func exported(
         forComparison: Bool, linked: LinkedEncoding? = nil, inheritedWords: Bool = false, freezing selection: FreezeSelection? = nil,
         temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
-    ) throws(ExportDefect) -> ExportedModule {
+    ) throws(ExportDefect) -> (tree: TLAModule, module: ExportedModule) {
         let names = try Names(self)
         let translate = try Translator(self, names, reportingFailures: forComparison, inheritedWords: inheritedWords, linked: linked)
         let sequencer = Sequencer(translate: translate)
@@ -409,7 +414,7 @@ extension Model {
             }
             for pool in targetNames.pools { substitutions.append((pool, .name(pool))) }
             // The target's own `None` is this module's.
-            let imported = try target.exported(forComparison: false, inheritedWords: translate.words != nil)
+            let imported = try target.exported(forComparison: false, inheritedWords: translate.words != nil).module
             imports[names.refinementTargets[index]] = imported
             if imported.declaresNone {
                 translate.needsNone()
@@ -487,8 +492,8 @@ extension Model {
             throw ExportDefect("Cannot write the 64-bit integer operators: \(error)")
         }
         let source = FormalStringEncoding.declare(in: module.text, configuration: checks.configuration)
-        return ExportedModule(tla: source, checks: checks, identifiers: ExportedNames(names, self),
-            imports: imports, declaresNone: translate.usesNone)
+        return (module, ExportedModule(tla: source, checks: checks, identifiers: ExportedNames(names, self),
+            imports: imports, declaresNone: translate.usesNone))
     }
 
     /// One formula for a step: its guards, the new value of each assigned field, and the rest

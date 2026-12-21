@@ -1,12 +1,10 @@
 import Foundation
 @testable import SwiftTLA
 import SwiftTLACheckedModel
-import SwiftTLACompilerStack
 import SwiftTLAExport
 import SwiftTLAGateCore
 import UpstreamParity
 import Testing
-import TLAPlusParser
 import TLAPlusSyntax
 
 struct LinkedBoundaryTests {
@@ -80,17 +78,10 @@ struct LinkedBoundaryTests {
 }
 
 extension LinkedBoundaryTests {
-    private func refusalBody(_ source: String) throws -> String {
-        // A decoded class can contain deeply nested record and sequence expressions.
-        // Parse and walk the syntax on the compiler's parser stack.
-        let body: String? = CompilerStack.run(required: CompilerStack.parserStack) {
-            let parsed = TLAPlusParser.Parser.parse(source: source)
-            guard !parsed.hasError else { return nil }
-            let operators = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
-            let refusal = operators.first { $0.definedName == "NoUnacceptedMessage" }
-            return refusal?.body.trimmedDescription.filter { !$0.isWhitespace }
-        }
-        return try #require(body)
+    private func refusalBody(_ tree: TLAModule) throws -> String {
+        let operators = tree.syntax.units.compactMap { $0.as(OperatorDeclSyntax.self) }
+        let refusal = try #require(operators.first { $0.definedName == "NoUnacceptedMessage" })
+        return refusal.body.trimmedDescription.filter { !$0.isWhitespace }
     }
 
     @Test("The reduced relay's nested refusal checks decode the member before reading its queues")
@@ -152,8 +143,8 @@ extension LinkedBoundaryTests {
         try #require(rows.count == 11)
         let table = LinkedEncoding(model: model, rows: ["relay": rows])
         let encoding = try #require(table, "Every independently listed relay state has the checked record shape")
-        let concrete = try model.exported()
-        let reduced = try model.exported(linked: encoding)
+        let (originalTree, concrete) = try model.structuredExport()
+        let (projectedTree, reduced) = try model.structuredExport(linked: encoding)
         // The carried chime handler is called receive. It is a different step
         // from the outer relay's inbox, even though both prefer relay_receive.
         for module in [concrete, reduced] {
@@ -166,10 +157,10 @@ extension LinkedBoundaryTests {
         try #require(reduced.tla != concrete.tla)
         #expect(reduced.configuration.contains("INVARIANT NoUnacceptedMessage\n"))
 
-        let original = try refusalBody(concrete.tla)
+        let original = try refusalBody(originalTree)
         #expect(original.contains("relay.chime_inbox"))
         #expect(original.contains("relay.chime_outbox"))
-        let projected = try refusalBody(reduced.tla)
+        let projected = try refusalBody(projectedTree)
         #expect(!projected.contains("relay.chime_inbox"))
         #expect(!projected.contains("relay.chime_outbox"))
         #expect(projected.contains("IFrelay=0THEN"))
