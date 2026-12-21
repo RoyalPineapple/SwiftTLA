@@ -9,7 +9,8 @@ import SwiftTLAGateCore
 //     swifttla-export --check --output Exported Sources/MyModels
 //     swifttla-export --set size=3 --set "members=[.a, .b]" --output Exported Sources/MyModels
 //
-// `--set name=value` gives the model's `let name` its value for the exported configuration.
+// `--set name=value` gives the model's `let name` its value for the exported configuration. `--copies name=count` bounds a
+// property that holds copies of a member, as `#check(..., copies: [\.name: count])` does.
 // This way of passing values is provisional.
 //
 // `--record <file>` writes a small Swift file when nothing was refused. The build plugin compiles it
@@ -28,6 +29,7 @@ var checkOnly = false
 var output: URL?
 var inputs: [URL] = []
 var values: [String: String] = [:]
+var copies: [String: Int] = [:]
 var record: URL?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
@@ -43,6 +45,12 @@ while !arguments.isEmpty {
         guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "=") else { fail("--set needs name=value") }
         let pair = arguments.removeFirst()
         values[String(pair[..<equals])] = String(pair[pair.index(after: equals)...])
+    case "--copies":
+        // `--copies lights=3`, as `#check(..., copies: [\.lights: 3])`.
+        guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "="),
+            let size = Int(arguments[0][arguments[0].index(after: equals)...]), size >= 0 else { fail("--copies needs name=count") }
+        let pair = arguments.removeFirst()
+        copies[String(pair[..<equals])] = size
     default: inputs.append(URL(fileURLWithPath: argument))
     }
 }
@@ -70,7 +78,7 @@ let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
     return (source.path, text)
 }
-let result = Gate.check(sources: target, values: values)
+let result = Gate.check(sources: target, values: values, copies: copies)
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1

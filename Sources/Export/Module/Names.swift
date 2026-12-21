@@ -7,6 +7,8 @@ struct Names {
     let constants: [TLAName]
     let fields: [TLAName]
     let settings: [TLAName]
+    /// The pool of ids of each model held in copies: `LightIDs`.
+    let pools: [TLAName]
     let locals: [TLAName]
     let helpers: [TLAName]
     let helperParameters: [[TLAName]]
@@ -64,7 +66,7 @@ struct Names {
         // the export can take these names as given.
         func properties(_ type: ModelType) throws(ExportDefect) {
             switch type {
-            case .bool, .int, .string: break
+            case .bool, .int, .string, .identifier: break
             case .enumeration(let declared):
                 for item in declared.cases where declared.tagged {
                     guard TLAName(item.text) != nil else { throw ExportDefect("Invalid case name \(item.text)") }
@@ -86,6 +88,7 @@ struct Names {
         constants = try names(model.constants.map(\.name))
         fields = try names(model.fields.map(\.name))
         settings = try names(model.settings.map(\.name))
+        pools = try names(model.pools.map { Name($0.model + "IDs") })
         helpers = try names(model.helpers.map(\.name))
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
         actions = try names(model.actions.map(\.name))
@@ -97,7 +100,7 @@ struct Names {
         takes = try names(model.takes.map(\.name))
         var authored: [TLAName] = []
         let declaredLists = [
-            Prelude.names, constants, fields, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            Prelude.names, constants, fields, settings, pools, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
             temporalsDefined, takes
         ]
         for list in declaredLists {
