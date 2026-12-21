@@ -63,6 +63,7 @@ package enum MacroExpansionHost {
     package struct AuthoredStateMacro: AuthoredStateExpansion {}
     package struct FormalNameMacro: FormalNameExpansion {}
     package struct ProcessMacro: ProcessExpansion {}
+    package struct ProcessWitnessMacro: ProcessWitnessExpansion {}
     package struct LinkedMacro: LinkedExpansion {}
     package struct OwnedMacro: OwnedExpansion {}
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
@@ -88,6 +89,7 @@ package enum MacroExpansionHost {
         "TLAName": MacroSpec(type: FormalNameMacro.self),
         "TLATag": MacroSpec(type: FormalNameMacro.self),
         "Process": MacroSpec(type: ProcessMacro.self),
+        "_TLAProcessWitness": MacroSpec(type: ProcessWitnessMacro.self),
         "StateView": MacroSpec(type: FormalNameMacro.self),
         "Action": MacroSpec(type: FormalNameMacro.self),
         "Step": MacroSpec(type: FormalNameMacro.self),

@@ -58,6 +58,12 @@ extension ModelExpansion {
             }
             return []
         }
+        if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
+           !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
+           let body = method.body, !Gate.linkedAwaits(in: body).isEmpty,
+           WiredSystemSyntax.recognizes(declaration) {
+            return ["@_TLAProcessWitness"]
+        }
         // The types of a model with members and an own part are the own part's. A model declared inside is a member.
         if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
             if let model = member.as(StructDeclSyntax.self), ModelSourceCompiler.modelAttribute(in: model) != nil { return [] }
@@ -239,7 +245,7 @@ extension ModelExpansion {
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
                     try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
-                        + serviceInterfaces(system, for: model.calledServices)
+                        + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))

@@ -120,7 +120,7 @@ extension SwiftTLACheckedModel.Model.Process {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
-    /// The same checked calls select the process's service interfaces and reply wires.
+    /// Only reachable calls require a reply wire. Swift also checks unreachable source.
     package var calledServices: Set<String> {
         Set(surface.authoredStruct?.process?.turns.compactMap { $0.call?.role } ?? [])
     }

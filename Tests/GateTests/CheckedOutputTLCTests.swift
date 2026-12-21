@@ -68,7 +68,9 @@ struct CheckedOutputTLCTests {
     }
 
     /// Keep TLC's values and action names. Two bad transfers can still give the right count.
-    func graph(_ model: Model, count: Int) throws -> Set<String> {
+    func graph(
+        _ model: Model, count: Int, projecting stateValue: (Event.State) throws -> String = { $0.value }
+    ) throws -> Set<String> {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -80,10 +82,10 @@ struct CheckedOutputTLCTests {
         for line in try Data(contentsOf: events).split(separator: 10) {
             let event = try JSONDecoder().decode(Event.self, from: Data(line))
             switch event.type {
-            case "initial": result.insert(try #require(event.state).value)
+            case "initial": result.insert(try stateValue(#require(event.state)))
             case "transition":
-                let from = try #require(event.source).value
-                let to = try #require(event.target).value
+                let from = try stateValue(#require(event.source))
+                let to = try stateValue(#require(event.target))
                 let action = try #require(event.action).name
                 result.insert("\(from) -\(action)-> \(to)")
             default: break

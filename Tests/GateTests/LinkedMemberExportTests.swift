@@ -73,21 +73,49 @@ struct LinkedMemberExportTests {
 }
 
 extension CheckedOutputTLCTests {
+    /// Render named record fields in canonical order. The linked house holds
+    /// nested records and at most one message in each nested queue. Sequences
+    /// keep the original message values and order, including in the roomy model.
+    private static func linkedState(_ state: Event.State) throws -> String {
+        func normalizeRecord(_ value: String) throws -> String {
+            guard value.hasPrefix("[") else { return value }
+            let fields = try DirectedStoreGraphTests.record(value).mapValues(normalizeRecord)
+            return linkedRecord(fields)
+        }
+        return try state.bindings.sorted { $0.name < $1.name }.map { binding in
+            let value = try normalizeRecord(binding.tla.filter { !$0.isWhitespace })
+            return binding.name + "=" + value
+        }.joined(separator: ",")
+    }
+
+    private static func linkedRecord(_ fields: [String: String]) -> String {
+        "[" + fields.sorted { $0.key < $1.key }.map { "\($0.key)|->\($0.value)" }.joined(separator: ",") + "]"
+    }
+
     @Test func linkedMessagesWaitInFlight() throws {
         func state(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
-            "bell=[rings|->\(rings)],chime=[accepted|->\(heard),heard|->\(heard)],chime_inbox=\(door),chime_outbox=\(answer),confirmed=\(heard - (answer == "<<>>" ? 0 : 1)),deliveries=\(heard - (answer == "<<>>" ? 0 : 1))"
+            let bell = Self.linkedRecord(["rings": String(rings)])
+            let chime = Self.linkedRecord(["heard": String(heard), "accepted": String(heard)])
+            let confirmed = heard - (answer == "<<>>" ? 0 : 1)
+            return "bell=\(bell),chime=\(chime),chime_inbox=\(door),chime_outbox=\(answer),confirmed=\(confirmed),deliveries=\(confirmed)"
         }
-        let doorbell = try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8)
+        let doorbell = try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8, projecting: Self.linkedState)
         #expect(doorbell == Self.doorbell(state, prefix: ""))
         #expect(try doorbell == composed("LinkedDoorbell", doorbell))
         // Room for two each way: both rings at the door at once, and both answers waiting at once.
-        let roomy = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10)
+        let roomy = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10, projecting: Self.linkedState)
         #expect(try roomy == composed("RoomyLinkedDoorbell", roomy))
         // Held by a house, the doorbell's steps that move the chime's messages are the house's.
         func held(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
-            "door=[bell|->[rings|->\(rings)],chime|->[accepted|->\(heard),heard|->\(heard)],chime_inbox|->\(door),chime_outbox|->\(answer),confirmed|->\(heard - (answer == "<<>>" ? 0 : 1)),deliveries|->\(heard - (answer == "<<>>" ? 0 : 1))]"
+            let confirmed = String(heard - (answer == "<<>>" ? 0 : 1))
+            return "door=" + Self.linkedRecord([
+                "bell": Self.linkedRecord(["rings": String(rings)]),
+                "chime": Self.linkedRecord(["heard": String(heard), "accepted": String(heard)]),
+                "chime_inbox": door, "chime_outbox": answer, "confirmed": confirmed, "deliveries": confirmed
+            ])
         }
-        #expect(try graph(LinkedMemberExportTests.model("LinkedDoorbellHouse"), count: 8) == Self.doorbell(held, prefix: "door_"))
+        let house = try graph(LinkedMemberExportTests.model("LinkedDoorbellHouse"), count: 8, projecting: Self.linkedState)
+        #expect(house == Self.doorbell(held, prefix: "door_"))
         print("Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two, eight held")
     }
 
