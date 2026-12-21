@@ -1,0 +1,105 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+// The last step of an iteration moves straight to the next value or out of the loop.
+@TLAModel struct CheckedRounds {
+    static let rounds = 2
+    private(set) var values: [Int] = []
+
+    @Process private static func run() async throws {
+        for round in 1...Self.rounds {
+            for index in 0..<3 {
+                try await append(round, index)
+                if try await stop(index) { break }
+            }
+        }
+        for unused in 3..<3 {
+            try await unreachable(unused)
+        }
+    }
+
+    @Step private mutating func append(_ round: Int, _ index: Int) { values.append(round * 10 + index) }
+    @Step private mutating func stop(_ index: Int) -> Bool { index == 1 }
+    @Step private mutating func unreachable(_ unused: Int) { values.append(unused) }
+
+    @Temporal var ordered: TemporalProperty { .eventually(values == [10, 11, 20, 21]) }
+}
+
+// Take one optional value, then require a second. Each copy follows a different path.
+@TLAModel struct CheckedSelection {
+    static let people: Set<Int> = Set(0...2)
+    private(set) var seen: [Int: Int] = [:]
+
+    @Process private static func run(@In(people) id: Int) async throws {
+        if let first = try await request(id) {
+            guard let second = try await confirm(first) else { return }
+            try await record(id, second)
+        } else {
+            try await skip(id)
+        }
+    }
+
+    private func request(_ who: Int) async throws -> Int? {
+        try await begin(who)
+        return try await read(who)
+    }
+
+    @Step private mutating func begin(_ id: Int) { seen[id] = 0 }
+    @Step private mutating func read(_ id: Int) -> Int? {
+        guard id > 0 else { return nil }
+        return id
+    }
+    @Step private mutating func confirm(_ value: Int) -> Progress<Int?> {
+        guard value == 2 else { return .completed(nil) }
+        return .completed(value + 1)
+    }
+    @Step private mutating func record(_ id: Int, _ value: Int) { seen[id] = value }
+    @Step private mutating func skip(_ id: Int) { seen[id] = -1 }
+
+    @Temporal var eachPath: TemporalProperty { .eventually(seen == [0: -1, 1: 0, 2: 3]) }
+}
+
+// Both return sites fill the same binding. Only one runs in each copy.
+@TLAModel struct CheckedAlternatives {
+    static let people = Set(0...1)
+    private(set) var totals: [Int: Int] = [:]
+
+    @Process private static func run(@In(people) id: Int) async throws {
+        let amount = try await request(id)
+        try await record(id, amount)
+    }
+
+    private func request(_ id: Int) async throws -> Int {
+        if try await first(id) { return try await small() }
+        return try await large()
+    }
+
+    @Step private mutating func first(_ id: Int) -> Bool { id == 0 }
+    @Step private mutating func small() -> Int { 2 }
+    @Step private mutating func large() -> Int { 5 }
+    @Step private mutating func record(_ id: Int, _ amount: Int) { totals[id] = amount }
+
+    @Temporal var eachPath: TemporalProperty { .eventually(totals == [0: 2, 1: 5]) }
+}
+
+@TLAModel struct CheckedInterference {
+    private(set) var value = 2
+    private(set) var observed = 0
+
+    @Process private static func run() async throws {
+        let saved = try await read()
+        try await consume(saved)
+    }
+    @Step private func read() -> Int { value }
+    @Step private mutating func consume(_ saved: Int) { observed = saved }
+    @Action mutating func clear() { value = 0 }
+}
+
+@TLAModel struct CheckedEmptyRange {
+    private(set) var value = 0
+
+    @Process private static func run() async throws {
+        for unused in 3..<3 { try await unreachable(unused) }
+    }
+    @Step private mutating func unreachable(_ input: Int) { value = input }
+}

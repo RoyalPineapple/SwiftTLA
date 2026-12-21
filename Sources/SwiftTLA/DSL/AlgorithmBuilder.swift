@@ -794,7 +794,8 @@ package struct Algorithm: Sendable, SpecComponent {
         guard procedures.contains(where: { !called.contains($0.name) }) else { return self }
         var copy = self
         copy.model = AlgorithmModel(name: model.name, displayLabel: model.displayLabel,
-            sequentialFairness: model.sequentialFairness, components: model.components.filter { component in
+            sequentialFairness: model.sequentialFairness, startsFinished: model.startsFinished,
+            components: model.components.filter { component in
                 guard case .procedure(let procedure) = component else { return true }
                 return called.contains(procedure.name)
             })
