@@ -15,11 +15,11 @@ struct LinkedProcessWitnessTests {
         #expect(deliveries.last?.arguments == [.bool(true)])
     }
 
-    @Test func anUnreachableAwaitNeedsNoReplyWire() async throws {
-        let report = try await #check(UnreachableLinkedWitnessStore.self)
+    @Test func anUnusedServiceNeedsNoReplyWire() async throws {
+        let report = try await #check(UnusedLinkedWitnessStore.self)
         #expect(report.claims["atomicCompletion"] == .held)
         #expect(report.claims["complete"] == .reached)
-        #expect(UnreachableLinkedWitnessStore.Machine.capacities.count == 3)
+        #expect(UnusedLinkedWitnessStore.Machine.capacities.count == 3)
         let witness = try #require(report.witnesses["complete"])
         let deliveries = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)
         #expect(deliveries.count == 2)

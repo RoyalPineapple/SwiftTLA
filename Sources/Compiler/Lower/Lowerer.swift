@@ -911,15 +911,6 @@ struct Lowerer {
             }
     }
 
-    private mutating func lowerOptional(
-        _ expression: StateExpr?,
-        at path: String,
-        scope: BindingScope
-    ) throws -> IRExpr? {
-        guard let expression else { return nil }
-        return try lower(expression, at: path, scope: scope)
-    }
-
     private mutating func lower(
         _ expression: StateExpr,
         at path: String,

@@ -12,15 +12,14 @@ extension ParserSession {
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
         let checked = process.checked, plan = process.plan
-        let name = checked.name.tla ?? Name.unescaped(checked.name.swift)
+        let name = process.algorithmName
         let turns = try checkedTurns(model, process: checked, plan: plan, population: population,
             helpers: helpers, captures: captures, into: &components)
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
         // Preserve declaration order for position numbering. A stored procedure
         // has at least one turn of its own, all sharing the same checked frame.
         let declarations = try (plan.storesFrames ? model.procedures : []).map { procedure -> AlgorithmComponentModel in
-            guard let step = procedure.turns.first,
-                  let frame = plan.turns.first(where: { $0.name == step.swiftName })?.frame else {
+            guard let frame = procedure.turns.first?.processTurn?.frame else {
                 throw SourceParseDiagnostic(message: "Missing a checked procedure frame.", source: procedure.function.name)
             }
             let parameters = try frame.arguments.enumerated().map { index, argument -> AlgorithmProcedureParameterModel in

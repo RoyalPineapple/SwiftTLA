@@ -496,27 +496,6 @@ package indirect enum IRAction: Sendable {
 }
 
 extension IRAction {
-    func hasOnlyTotalFrameOperations(reading binder: BinderID) -> Bool {
-        var pending = [self]
-        while let node = pending.popLast() {
-            switch node {
-            case .and(let left, let right):
-                pending.append(right)
-                pending.append(left)
-            case .unchanged: break
-            case .guard_(let test) where test.children.isEmpty && test.booleanConstant != nil: break
-            case .assign(_, let rhs) where rhs.children.isEmpty:
-                switch rhs.operation {
-                case .value, .stateVariable, .controlLocation: break
-                case .boundValue(let id) where id == binder: break
-                default: return false
-                }
-            default: return false
-            }
-        }
-        return true
-    }
-
     func verifyBranchwiseContinuation(at path: String) throws {
         var pending: [(IRAction, Bool)] = [(self, false)]
         while let (node, withinConjunctionLeft) = pending.popLast() {

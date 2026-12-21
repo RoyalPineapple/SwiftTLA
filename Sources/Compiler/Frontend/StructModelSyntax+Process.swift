@@ -15,6 +15,7 @@ extension StructModelSyntax {
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process
         let plan: SwiftTLACheckedModel.Model.Process.Plan
+        var algorithmName: String { checked.name.tla ?? Name.unescaped(checked.name.swift) }
         var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
         func implicitMethods() throws -> [FunctionDeclSyntax] {
@@ -108,7 +109,7 @@ extension StructModelSyntax {
                 source += overload(procedure, result: procedure.signature.returnClause?.type)
             }
             let instanceProcess = !function.modifiers.contains { $0.name.text == "static" }
-            for turn in turns + procedureTurns where implicitSteps[turn.swiftName] == nil {
+            for turn in turns + procedureTurns where turn.processTurn?.isImplicit == false {
                 if instanceProcess || !procedures.isEmpty {
                     source += overload(turn.function, result: turn.payloadType, instance: true)
                 }
