@@ -278,7 +278,7 @@ struct NativeCodeGenerationTests {
             #expect(try turn.definition("Read") == "raw.\(field) = 0")
             #expect(try turn.definition("update").contains("[raw EXCEPT !.\(field) = count]"))
         } else {
-            #expect(equal == "(\"\(field)\" :> count) @@ (\"a\" :> __RecordIdentity_record0) = raw")
+            #expect(equal == "\"\(field)\" :> count @@ \"a\" :> __RecordIdentity_record0 = raw")
             #expect(try turn.definition("Read") == "raw[\"\(field)\"] = 0")
             #expect(try turn.definition("update").contains("[raw EXCEPT ![\"\(field)\"] = count]"))
             #expect(!turn.bundle.tla.contains("\(field) |-> "))
