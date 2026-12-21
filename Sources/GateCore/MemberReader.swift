@@ -27,6 +27,8 @@ struct Member {
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
     var requirements: [String: String] = [:]
+    /// Invocations whose required link is bound by an enclosing model.
+    var pendingCalls: [LinkedCalls.Invocation] = []
     /// Every queue in its state, at any depth: the path through its record, and the room.
     var queues: [(path: [Int], room: Int)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
@@ -392,7 +394,13 @@ extension StmtReader {
 
     /// A called action reads its arguments from locals. A carried process step keeps its family parameter.
     func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
-        let locals = Held.fresh(Stmt.locals(in: action.body), of: held.member.model, &scope)
+        try carry(action, of: held, arguments: arguments, returning: [], &scope).statements
+    }
+
+    func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, returning values: [Expr],
+               _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], values: [Expr]) {
+        let reads = values.map { Stmt.when($0, $0.span) }
+        let locals = Held.fresh(Stmt.locals(in: action.body + reads), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
         let move = held.move(parameter: { id, span in
             let type = types[id.index]
@@ -401,13 +409,13 @@ extension StmtReader {
             }
             return .local(arguments[id.index], type, at: span)
         }, local: { locals[$0]! })
-        return try carry(action.body, held, move, pending: [], &scope)
+        return (try carry(action.body, held, move, pending: [], &scope), values.map { $0.moved(move) })
     }
 
     /// Keep a member's process independent of the holder's inputs and queue takes.
     func carry(
         _ process: Model.Process, of held: Held, startingAt first: Int, reset: [Stmt], _ scope: inout Scope
-    ) throws(Refusal) -> (Model.Process, [Model.Action]) {
+    ) throws(Refusal) -> (Model.Process, [Model.Action], [LinkedCalls.Invocation]) {
         let model = held.member.model
         let prefix = held.queues == nil ? held.name : String(held.name.dropFirst())
         func qualified(_ name: Name) -> Name { Name("\(prefix).\(name.swift)", tla: "\(prefix)_\(name.tla ?? name.swift)") }
@@ -423,13 +431,18 @@ extension StmtReader {
         defer { scope.parameters = saved }
         scope.parameters = parameters.map { ($0.name.swift, $0.type) }
         var steps: [Model.Action] = []
+        var calls: [LinkedCalls.Invocation] = []
         for index in process.steps {
             let action = model.actions[index]
-            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                try carry(action, of: held, arguments: nil, &inner)
+            let invocation = held.member.pendingCalls.first(where: { $0.action == index })
+            let carried = try scope.block { (inner: inout Scope) throws(Refusal) -> (statements: [Stmt], values: [Expr]) in
+                try carry(action, of: held, arguments: nil, returning: invocation?.arguments ?? [], &inner)
+            }
+            if let invocation {
+                calls.append(try invocation.carried(by: held, action: first + steps.count, arguments: carried.values))
             }
             steps.append(try held.addressed(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
-                body: reset + body, span: action.span)))
+                body: reset + carried.statements, span: action.span)))
         }
         var finished = held.carried(process.finished, &scope)
         if let copies = held.copies {
@@ -441,7 +454,7 @@ extension StmtReader {
         let copy = held.copies == nil ? process.copy : steps.first?.parameters.first
         return (.init(name: qualified(process.name), family: family, position: held.field, path: [position] + process.path,
             copy: copy, linked: held.queues != nil || process.linked, positions: process.positions, steps: Array(first..<(first + steps.count)),
-            finished: finished, span: process.span), steps)
+            finished: finished, span: process.span), steps, calls)
     }
 
     /// `try $chime.send(.hear)`: the message joins the end of the linked member's inbox.
@@ -450,10 +463,19 @@ extension StmtReader {
             call.trailingClosure == nil else { throw expressions.refuse(call, "Send one message: `\(held.name).send(.action)`.") }
         let at = expressions.span(call)
         let message = try expressions.read(only.expression, &scope, expecting: .enumeration(held.member.inputs))
-        let type = ModelType.array(.enumeration(held.member.inputs))
+        let type = ModelType.array(.enumeration(held.member.requests))
         return [try malformed(call) { () throws(Expr.Malformed) -> Stmt in
             let list = try held.queue(queues.inbox, type: type, at: at)
-            return try held.writing(.apply(.arrayAppending, [list, message], at: at), to: queues.inbox, at: at)
+            let request: Expr
+            if held.member.requests == held.member.inputs {
+                request = message
+            } else {
+                guard case .enumCase(let index, let arguments) = message.kind, held.member.model.actions[index].result == nil else {
+                    throw Expr.Malformed(description: "A linked value action must be awaited by a process")
+                }
+                request = try Expr.enumCase(held.member.requests, index, values: arguments, at: at)
+            }
+            return try held.writing(.apply(.arrayAppending, [list, request], at: at), to: queues.inbox, at: at)
         }]
     }
 
@@ -477,8 +499,11 @@ extension StmtReader {
                     if let outbox = held.queues?.outbox {
                         // A linked member's output waits in its outbox for the holder's later step.
                         do {
-                            let list = try held.queue(outbox, type: value.type, at: at)
-                            let appended = try Expr.apply(.arrayAppending, [list, operands[1].moved(move)], at: at)
+                            guard let replies = held.member.replies else { throw Expr.Malformed(description: "Missing output queue type") }
+                            let list = try held.queue(outbox, type: .array(.enumeration(replies)), at: at)
+                            let output = operands[1].moved(move)
+                            let message = try held.member.routedOutput(output, replies: replies, at: at)
+                            let appended = try Expr.apply(.arrayAppending, [list, message], at: at)
                             result.append(try held.writing(appended, to: outbox, at: at))
                         } catch {
                             throw Refusal(message: "The reader could not carry a member's output: \(error.description).", span: at)
