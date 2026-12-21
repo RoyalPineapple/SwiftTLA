@@ -21,8 +21,8 @@ struct EngineSourceLayoutTests {
             struct EngineCounter {
                 enum Phase: String, CaseIterable, Sendable { case ready }
                 let bound: Int
-                var count = 0
-                var phase: Phase = .ready
+                private(set) var count = 0
+                private(set) var phase: Phase = .ready
 
                 @TLAName("Advance") @Action mutating func advance(@In(1...2) delta: Int) throws {
                     try #when(count < bound)
