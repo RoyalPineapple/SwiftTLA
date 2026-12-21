@@ -102,6 +102,30 @@ struct ModelReader {
             return variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
         })
 
+        /// One immutable binding map for a constructed member role. A copy's
+        /// runtime ID does not change the service referenced by its constructor.
+        func links(_ made: FunctionCallExprSyntax, of member: Member, role: String) throws(Refusal) -> [String: String] {
+            var resolved: [String: String] = [:]
+            for argument in made.arguments {
+                guard let link = Gate.LinkedBinding(argument), let expected = member.requirements[link.label],
+                      resolved[link.label] == nil, link.target != role, linkedNames.contains(link.target),
+                      declaration.memberBlock.members.contains(where: {
+                          guard let property = $0.decl.as(VariableDeclSyntax.self)?.bindings.first,
+                                property.pattern.trimmedDescription == link.target else { return false }
+                          let actual = property.typeAnnotation?.type.trimmedDescription
+                              ?? property.initializer?.value.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription
+                          return actual == expected
+                      }) else {
+                    throw expressions.refuse(argument, "Bind a required link to a projected @Linked role of the requested type.")
+                }
+                resolved[link.label] = "$" + link.target
+            }
+            guard resolved.count == member.requirements.count else {
+                throw expressions.refuse(made, "Supply every required @Linked argument of '\(member.model.name.swift)'.")
+            }
+            return resolved
+        }
+
         // Stored properties first, so a body can name a property declared below it.
         var computed: [VariableDeclSyntax] = []
         var functions: [FunctionDeclSyntax] = []
@@ -134,6 +158,19 @@ struct ModelReader {
                             }
                             member = found
                             key = .identifier(held.name.text)
+                            if !found.requirements.isEmpty {
+                                let constructors = Gate.linkedConstructors(in: declaration, copies: name)
+                                guard let first = constructors.first else {
+                                    throw expressions.refuse(variable, "Insert copies with each of their required @Linked arguments.")
+                                }
+                                let routes = try links(first, of: found, role: name)
+                                for made in constructors.dropFirst() {
+                                    guard try links(made, of: found, role: name) == routes else {
+                                        throw expressions.refuse(made, "Every copy of `\(name)` uses the same service bindings.")
+                                    }
+                                }
+                                bindings[name] = routes
+                            }
                         } else {
                             if binding.initializer == nil, let linked, let type = binding.typeAnnotation?.type.trimmedDescription {
                                 guard linked.argumentList == nil, members[type] != nil else {
@@ -148,28 +185,7 @@ struct ModelReader {
                             guard let found = members[type] else {
                                 throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
                             }
-                            var links: [String: String] = [:]
-                            for argument in made.arguments {
-                                guard let label = argument.label?.text, let expected = found.requirements[label], links[label] == nil,
-                                      let path = argument.expression.as(KeyPathExprSyntax.self),
-                                      path.root?.trimmedDescription == "Self", path.components.count == 1,
-                                      let target = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self)?.declName.baseName.text,
-                                      target.hasPrefix("$"), target != "$" + name, linkedNames.contains(String(target.dropFirst())),
-                                      declaration.memberBlock.members.contains(where: {
-                                          guard let field = $0.decl.as(VariableDeclSyntax.self)?.bindings.first,
-                                                "$" + field.pattern.trimmedDescription == target else { return false }
-                                          let actual = field.typeAnnotation?.type.trimmedDescription
-                                              ?? field.initializer?.value.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription
-                                          return actual == expected
-                                      }) else {
-                                    throw expressions.refuse(argument, "Bind a required link to a projected @Linked role of the requested type.")
-                                }
-                                links[label] = target
-                            }
-                            guard links.count == found.requirements.count else {
-                                throw expressions.refuse(made, "Supply every required @Linked argument of '\(type)'.")
-                            }
-                            bindings[name] = links
+                            bindings[name] = try links(made, of: found, role: name)
                             member = found
                             key = nil
                         }
