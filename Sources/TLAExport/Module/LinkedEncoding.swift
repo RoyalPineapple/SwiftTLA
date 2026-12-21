@@ -15,9 +15,9 @@ package struct LinkedEncoding: Sendable {
 
         func literal(for type: ModelType) -> TLA? {
             switch (self, type) {
-            case (.int(let value), .int): return .int(value)
+            case (.int(let value), .int): return Int32(exactly: value) == nil ? nil : .int(value)
             case (.bool(let value), .bool): return .bool(value)
-            case (.record(let values), .record(let record)):
+            case (.record(let values), .record(let record)) where !record.isTuple:
                 return Self.recordLiteral(values, record.fields)
             case (.sequence(let values), .array(let element)):
                 let items = values.compactMap { $0.literal(for: element) }
@@ -56,8 +56,9 @@ package struct LinkedEncoding: Sendable {
     let model: Model
     private let records: [Int: [(state: TLA, block: Int)]]
 
-    package init?(model: Model, rows: [String: [Row]]) {
-        guard model.settings.isEmpty, model.pools.isEmpty, model.processes.isEmpty, model.temporals.isEmpty,
+    /// Without an explicit selection of state checks the full temporal search remains concrete.
+    package init?(model: Model, rows: [String: [Row]], stateChecksOnly: Bool = false) {
+        guard model.settings.isEmpty, model.pools.isEmpty, stateChecksOnly || model.temporals.isEmpty,
               model.refinements.isEmpty, model.symmetries.isEmpty, !rows.isEmpty else { return nil }
         var result: [Int: [(state: TLA, block: Int)]] = [:]
         for (role, entries) in rows {

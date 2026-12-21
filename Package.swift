@@ -96,6 +96,8 @@ let package = Package(
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "GateRecordFixtures", "ParityModels",
+            // Compare a native class table with the export of the same directed model.
+            "UpstreamParity", "SwiftTLAGateCore", "SwiftTLACheckedModel", "SwiftTLAExport",
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),

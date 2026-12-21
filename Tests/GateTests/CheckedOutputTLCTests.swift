@@ -23,9 +23,10 @@ struct CheckedOutputTLCTests {
 
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
     func runTLC(
-        _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:]
+        _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:],
+        linked: LinkedEncoding? = nil
     ) throws -> (status: Int32, stdout: String, events: URL) {
-        let module = try model.exported()
+        let module = try model.exported(linked: linked)
         let configuration: String
         if let goal {
             configuration = try #require(module.reachability[goal])
@@ -69,13 +70,13 @@ struct CheckedOutputTLCTests {
 
     /// Keep TLC's values and action names. Two bad transfers can still give the right count.
     func graph(
-        _ model: Model, count: Int, projecting stateValue: (Event.State) throws -> String = { $0.value }
+        _ model: Model, count: Int, linked: LinkedEncoding? = nil, projecting stateValue: (Event.State) throws -> String = { $0.value }
     ) throws -> Set<String> {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let (status, stdout, events) = try runTLC(model, in: directory)
-        let tla = try model.exported().tla
+        let (status, stdout, events) = try runTLC(model, in: directory, linked: linked)
+        let tla = try model.exported(linked: linked).tla
         try #require(status == 0, "\(stdout)\n\(tla)")
         try #require(stdout.contains(" \(count) distinct states found"), "\(stdout)")
         var result: Set<String> = []
