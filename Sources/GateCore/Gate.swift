@@ -196,6 +196,13 @@ struct Refusal: Error {
 }
 
 extension Gate {
+    /// Identify a replaced source file without resolving its sibling declarations.
+    package static func declares(_ name: String, in source: String) -> Bool {
+        Parser.parse(source: source).statements.contains { item in
+            item.item.as(StructDeclSyntax.self)?.name.text == name
+        }
+    }
+
     /// A client loading one declaration at a time can ask for its sibling sources
     /// before checking those files together. The gate resolves the names in context.
     package static func dependencies(in source: String) -> Set<String> {

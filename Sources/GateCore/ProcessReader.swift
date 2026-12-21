@@ -70,6 +70,7 @@ struct ProcessReader {
         let family: Model.Parameter?
         let fairness: Model.Fairness
         let sites: [Site]
+        let labels: [Name]
         let entry: Int?
         let positions: ModelType.Enumeration
         /// Kept in the fields right after `position`, in this order.
@@ -168,14 +169,35 @@ struct ProcessReader {
         case .finished where !ranges.isEmpty && !sites.isEmpty: first = nil
         default: throw expressions.refuse(process.name, "A process awaits at least one `@Step`.")
         }
-        var cases: [ModelType.Enumeration.Case] = []
-        for site in sites {
-            let swift = site.step.name.text
-            cases.append(.init(name: swift, text: try ModelReader.rename(site.step.attributes, expressions) ?? swift))
+        let labels = try sites.map { site throws(Refusal) in
+            Name(site.step.name.text, tla: try ModelReader.rename(site.step.attributes, expressions))
         }
+        let casesBySite = try positionLabels(labels, sites: sites, procedures: procedures)
+        var cases = zip(labels, casesBySite).map { ModelType.Enumeration.Case(name: $0.swift, text: $1) }
         cases.append(.init(name: "finished", text: Gate.finishedLabel(among: cases.map(\.text))))
-        return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, entry: first,
+        return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, labels: labels, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
+    }
+
+    /// Native layouts number the process's own steps first, then each procedure in
+    /// declaration order. The plan interleaves them in the order they execute.
+    private func positionLabels(
+        _ labels: [Name], sites: [Site], procedures: [String: FunctionDeclSyntax]
+    ) throws(Refusal) -> [String] {
+        var result = labels.map { $0.tla ?? $0.swift }
+        guard Set(result).count < result.count else { return result }
+        let owners = procedures.values.sorted { $0.position < $1.position }.map { $0.name.text }
+        let groups = Dictionary(grouping: sites.indices, by: { sites[$0].frame?.procedure })
+        let order = (groups[nil] ?? []) + owners.flatMap { groups[$0] ?? [] }
+        for indices in groups.values {
+            var used: Set<String> = []
+            for index in indices where !used.insert(result[index]).inserted {
+                throw expressions.refuse(sites[index].step.name, "Each step in the same procedure needs a distinct formal label.")
+            }
+        }
+        let names = Model.Process.formalLocations(order.map { result[$0] })
+        for (index, label) in zip(order, names) { result[index] = label }
+        return result
     }
 
     /// The position each copy starts at, and the set of copies for a family.
@@ -361,11 +383,14 @@ struct ProcessReader {
                 }
                 return result
             }
-            turns.append(.init(frame: frame, bindings: bindings, result: site.local.map { kept($0).field },
+            let label = shape.labels[index]
+            let source = label.tla ?? label.swift
+            turns.append(.init(sourceLabel: source, frame: frame, bindings: bindings, result: site.local.map { kept($0).field },
                 conditional: site.kept?.conditional == true, completed: completed, otherwise: otherwise))
             guard let body else { continue }
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
-            actions.append(.init(name: Name(step.name.text, tla: try ModelReader.rename(step.attributes, expressions)),
+            let position = shape.positions.cases[index].text
+            actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
                 parameters: family, fairness: fairness, body: reset + body, span: at))
         }
         let locals = shape.locals.enumerated().map { index, local in

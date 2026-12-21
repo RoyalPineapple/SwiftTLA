@@ -111,6 +111,8 @@ package struct ExportedConfiguration: Equatable, Sendable {
     var initialFailureRecord: TLAName?
     /// Unlike the safety invariant over all inputs, these take the actual arguments of a send.
     package internal(set) var actionBefore: [TLAName: TLAName] = [:]
+    /// The invariant covering every parameter and choice of a step containing an assertion.
+    package internal(set) var assertionChecks: [TLAName: TLAName] = [:]
     package internal(set) var actionSafety: [TLAName: TLAName] = [:]
     package internal(set) var actionFailure: [TLAName: TLAName] = [:]
     var unorderedFailures: Set<TLAName> = []

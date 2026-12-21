@@ -43,7 +43,7 @@ extension StructModelSyntax {
                     source: method.signature)
             }
             let body: CodeBlockSyntax
-            do { body = try Gate.awaitedBody(method, as: .procedure) } catch {
+            do throws(Gate.HeaderError) { body = try Gate.awaitedBody(method, as: .procedure) } catch {
                 throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
             let name = try ParserSession.structHelperName(method)

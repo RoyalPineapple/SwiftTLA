@@ -48,6 +48,7 @@ extension GraphSpecification {
 /// Read the authored declarations, including their domains and formal names, independently of the native machine.
 struct CheckedGraphSpecification: GraphSpecification {
     private let module: ExportedModule
+    private let assertions: [String: TLAName]
     let tlaBundle: TLAModuleBundle
     let actions: [RenderedAction]
     let positionProjection: PositionProjection?
@@ -68,10 +69,12 @@ struct CheckedGraphSpecification: GraphSpecification {
 
     func violationOperator(for name: String) -> String {
         if let key = TLAName(name), case .reachable(let probe) = module.checks.claims[key] { return probe.text }
-        return name
+        return assertions[name]?.text ?? name
     }
 
-    var invariantNames: Set<String> { names { $0 == .invariant } }
+    var invariantNames: Set<String> {
+        names { $0 == .invariant }.union(checkNames.intersection(assertions.keys))
+    }
     var reachabilityNames: Set<String> { names { if case .reachable = $0 { return true }; return false } }
     var temporalNames: Set<String> { names { $0 == .temporal } }
     var refinementNames: Set<String> { names { if case .refinement = $0 { return true }; return false } }
@@ -139,7 +142,8 @@ struct CheckedGraphSpecification: GraphSpecification {
         let exported = try model.exportedForComparison(freezing: freeze.map { policy in
             (policy.fields.map { ($0.sourceName, $0.formalName) }, policy.goal)
         })
-        let available = Set(exported.checks.claims.keys.map(\.text))
+        assertions = try model.assertionOperators(in: exported)
+        let available = Set(exported.checks.claims.keys.map(\.text)).union(assertions.keys)
         let selected = selection ?? available
         guard selected.isSubset(of: available) else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "unknown selected property")
