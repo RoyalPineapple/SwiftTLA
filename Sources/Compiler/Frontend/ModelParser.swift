@@ -410,12 +410,9 @@ package final class ParserSession {
            let field = authoredStateFields.prefix(position).first(where: { $0.field.name == name }) {
             return (field.field.name, field.type)
         }
-        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
-              let receiver = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
-        // An explicit self selects a stored field even when a local shadows its bare name.
-        guard authoredState.namesFieldsBare, receiver.baseName.tokenKind == .keyword(.self) else { return nil }
+        guard authoredState.namesFieldsBare, let token = Gate.explicitField(expression) else { return nil }
         let fields = authoredStateFields.prefix(initializingStateField ?? authoredStateFields.count)
-        let name = member.declName.baseName.sourceIdentifierName
+        let name = token.sourceIdentifierName
         guard let field = fields.first(where: { $0.field.name.utf8.elementsEqual(name.utf8) }) else { return nil }
         return (field.field.name, field.type)
     }

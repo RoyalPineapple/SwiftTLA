@@ -1,7 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
-import struct SwiftTLACheckedModel.Name
+import enum SwiftTLAGateCore.Gate
 
 extension ParserSession {
     /// `position == .step` for a single process and `position[member] == .step` for a family, or `!=`. `.finished` is the
@@ -9,12 +9,12 @@ extension ParserSession {
     func decodeProcessPositionComparison(
         _ operation: String, _ left: ExprSyntax, _ right: ExprSyntax, scope: TypedFacadeScope
     ) -> StateExpr? {
-        guard operation == "==" || operation == "!=", !scope.containsBinding(named: "position"),
-              let process = structProcess else { return nil }
+        guard operation == "==" || operation == "!=", let process = structProcess else { return nil }
         func standing(_ position: ExprSyntax) -> StateExpr? {
             func isPosition(_ expression: ExprSyntax) -> Bool {
-                guard let reference = expression.as(DeclReferenceExprSyntax.self) else { return false }
-                return reference.baseName.text == "position" && reference.argumentNames == nil
+                if let field = Gate.explicitField(expression) { return field.sourceIdentifierName == "position" }
+                guard let reference = expression.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil else { return false }
+                return reference.baseName.sourceIdentifierName == "position" && !scope.containsBinding(named: "position")
             }
             if process.checked.family == nil { return isPosition(position) ? .programCounter : nil }
             guard let subscripted = position.as(SubscriptCallExprSyntax.self), isPosition(subscripted.calledExpression),
@@ -24,12 +24,12 @@ extension ParserSession {
             return .functionApply(.programCounter, member)
         }
         func at(_ position: ExprSyntax, _ label: ExprSyntax) -> StateExpr? {
+            let positions = process.checked.positions
             guard let member = label.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
-                  member.base == nil || member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Position",
+                  member.base == nil || (member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == positions.name
+                      && !scope.containsBinding(named: positions.name)),
+                  let index = positions.emptyCaseIndex(named: member.declName.baseName.text),
                   let counter = standing(position) else { return nil }
-            let name = member.declName.baseName.sourceIdentifierName
-            let positions = process.checked.positions.cases
-            guard let index = positions.firstIndex(where: { Name.unescaped($0.name) == name }) else { return nil }
             let algorithm = process.checked.formalName
             if index == process.plan.turns.count {
                 let done = CompilerControlSymbol.done.rawValue

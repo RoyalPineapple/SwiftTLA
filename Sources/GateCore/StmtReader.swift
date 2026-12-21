@@ -391,18 +391,13 @@ struct StmtReader {
 
     private func place(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Place {
         let refusal = expressions.refuse(node, "A step changes only the model's own stored properties, written `name = value`.")
-        var name: String?
-        if let reference = node.as(DeclReferenceExprSyntax.self) { name = reference.baseName.text }
-        if let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
-            if base.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-                name = access.declName.baseName.text
-            } else {
-                let outer = try place(base, &scope)
-                guard case .record(let declared) = outer.type, !declared.isTuple,
-                    let index = declared.fields.firstIndex(where: { $0.name == access.declName.baseName.text })
-                else { throw refusal }
-                return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
-            }
+        let name = node.as(DeclReferenceExprSyntax.self)?.baseName.text ?? Gate.explicitField(node)?.text
+        if name == nil, let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
+            let outer = try place(base, &scope)
+            guard case .record(let declared) = outer.type, !declared.isTuple,
+                let index = declared.fields.firstIndex(where: { $0.name == access.declName.baseName.text })
+            else { throw refusal }
+            return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
         }
         // `d[k]` as the whole target, and `d[k]!` on the way to a part of the value.
         var keyed = node.as(SubscriptCallExprSyntax.self)

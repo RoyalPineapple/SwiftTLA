@@ -884,6 +884,8 @@ struct ModelReader {
                 fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at,
                     storage: .position))
                 scope.declare(field: "position", processes.fieldType(shape))
+                // The generated nested Position is in scope for the same claims as the field.
+                expressions.enums[shape.positions.name] = .init(type: shape.positions, isCaseIterable: true, isFiniteDomain: false)
                 if shape.family != nil {
                     let field = Expr.field(FieldID(fields.count - 1), processes.fieldType(shape), at: at)
                     scope.positionDomain = try expressions.apply(.dictKeys, [field], function.name, at)

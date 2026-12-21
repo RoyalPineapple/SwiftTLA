@@ -2,6 +2,13 @@ import struct SwiftTLACheckedModel.Name
 import SwiftSyntax
 
 extension Gate {
+    /// An explicit receiver bypasses a local binding with the field's name.
+    package static func explicitField(_ expression: ExprSyntax) -> TokenSyntax? {
+        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              let base = member.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self) else { return nil }
+        return member.declName.baseName
+    }
+
     /// Resolve ownership and the optional queue bound before looking up the
     /// held type. A required link inherits its capacity from its owner.
     package enum MemberRole: Sendable {

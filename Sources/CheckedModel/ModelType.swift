@@ -77,6 +77,12 @@ public indirect enum ModelType: Hashable, Sendable {
             }
         }
         public let name: String, cases: [Case]
+
+        package func emptyCaseIndex(named name: String) -> Int? {
+            let identifier = Name.unescaped(name)
+            return cases.firstIndex { $0.fields.isEmpty && Name.unescaped($0.name) == identifier }
+        }
+
         /// An authored payload case uses a flat tagged record. Output and input
         /// messages keep their own one-key representation.
         public let tagField: String?

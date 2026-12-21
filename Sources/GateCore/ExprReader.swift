@@ -260,7 +260,7 @@ struct ExprReader {
     }
 
     private func enumCase(_ declared: ModelType.Enumeration, _ name: String, _ node: some SyntaxProtocol) throws(Refusal) -> Expr {
-        guard let index = declared.cases.firstIndex(where: { Name.unescaped($0.name) == Name.unescaped(name) && $0.fields.isEmpty }) else {
+        guard let index = declared.emptyCaseIndex(named: name) else {
             throw refuse(node, "`\(declared.name)` has no case `\(name)`.")
         }
         let at = span(node)
