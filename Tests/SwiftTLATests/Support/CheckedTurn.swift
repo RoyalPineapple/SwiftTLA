@@ -9,8 +9,8 @@ import TLAPlusParser
 import TLAPlusSyntax
 import UpstreamParity
 
-func checkedModel(source: String, declaration: String, file: String = "Model.swift") throws -> Model {
-    let result = Gate.check(source: source, file: file)
+func checkedModel(source: String, declaration: String, file: String = "Model.swift", values: [String: String] = [:]) throws -> Model {
+    let result = Gate.check(source: source, file: file, values: values)
     try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
     let matches = result.declarations.filter { $0.record.name == declaration }
     try #require(matches.count == 1)
@@ -29,8 +29,9 @@ struct CheckedTurn {
             identity: CompilationIdentity(value: Fixture.Machine._compilationIdentity))
     }
 
-    init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil) throws {
-        checked = try checkedModel(source: source, declaration: declaration, file: file)
+    init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil,
+         values: [String: String] = [:]) throws {
+        checked = try checkedModel(source: source, declaration: declaration, file: file, values: values)
         exported = try checked.exportedForComparison()
         let origin = try identity ?? CompiledModel(source: source, declarationNamed: declaration).program.identity
         bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: origin)
