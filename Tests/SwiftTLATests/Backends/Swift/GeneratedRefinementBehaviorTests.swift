@@ -1,11 +1,42 @@
 import Foundation
-import SwiftTLACompiler
-import Testing
+import SwiftParser
+import SwiftSyntax
 import SwiftTLA
-import UpstreamParity
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+@testable import UpstreamParity
 
 @Suite("Generated refinement behavior")
 struct GeneratedRefinementBehaviorTests {
+    private let fixture = "GeneratedRefinementBehaviorFixtures.swift"
+    private let counter = "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift"
+
+    private func source(_ file: String) throws -> String {
+        try String(contentsOf: testSourceFile(file), encoding: .utf8)
+    }
+
+    /// Check additional mappings on the original source model. The same reader checks
+    /// the setting and field order, types and target ownership as for a written property.
+    private func mapping(
+        _ model: String, in file: String, configuration: some GeneratedModelConfiguration,
+        importing files: [String], properties: String
+    ) throws -> TLAModuleBundle {
+        let text = try source(file)
+        let parsed = Parser.parse(source: text)
+        let original = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == model })
+        let extra = Parser.parse(source: "struct Added {\n" + properties + "\n}")
+        let members = try #require(extra.statements.first?.item.as(StructDeclSyntax.self)?.memberBlock.members)
+        var declaration = original
+        declaration.memberBlock.members.append(contentsOf: members)
+        let changed = text.replacingOccurrences(of: original.description, with: declaration.description)
+        let inputs = try [(file, changed)] + files.map { ($0, try source($0)) }
+        let result = Gate.check(sources: inputs)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let checked = try #require(result.declarations.first { $0.record.name == model }).model
+        let exported = try checked.configured(with: configuration.formalParameters()).exported()
+        return try exported.comparisonBundle(checking: Set(exported.checks.claims.keys), checkDeadlock: false)
+    }
 
     @Test("generated refinement imports retain abstract model values in the root module and configuration")
     func retainsAbstractModelValues() throws {
@@ -13,92 +44,124 @@ struct GeneratedRefinementBehaviorTests {
         let initial = try #require(try ArrayValueMachine.Machine.initialMachines(configuration: configuration).first)
         #expect(initial.state.row.isEmpty)
         #expect(initial.state.choices == [.one, .two, .one])
-        let arrayCompiler = try compiledFixture(ArrayValueMachine.self, in: "ArrayValueFixtures.swift")
-        let target = try arrayCompiler.render(configuration: configuration)
-        try #require(target.tlaBundle.cfg.contains("CONSTANT one = one\n"))
-        try #require(target.tlaBundle.cfg.contains("CONSTANT two = two\n"))
+        let first = try #require(try ArrayValueMachine.scenarios().first)
+        let target = try checkedScenario(first, in: "ArrayValueFixtures.swift").tlaBundle
+        try #require(target.cfg.contains("CONSTANT one = one\n"))
+        try #require(target.cfg.contains("CONSTANT two = two\n"))
 
-        let arrayState = [("row", "<<>>"), ("choices", "<<>>")]
-        func importingValues(_ source: RenderedSpecification, name: String) throws -> RenderedSpecification {
-            try source.linkingGeneratedRefinement(name, instance: "collection", target: target, behavior: .initialAndNext,
-                parameters: [("input", "<<>>")], state: arrayState)
+        let arrays = """
+            @Refinement(behavior: .initialAndNext) var CollectionSafety: ArrayValueMachine {
+                ArrayValueMachine(input: [], row: [], choices: [])
+            }
+            @Refinement(behavior: .initialAndNext) var RepeatedInputSafety: ArrayValueMachine {
+                ArrayValueMachine(input: [2, 1, 2], row: [], choices: [])
+            }
+            @Refinement(behavior: .initialAndNext) var CollectionSafetyAgain: ArrayValueMachine {
+                ArrayValueMachine(input: [], row: [], choices: [])
+            }
+            """
+        let occupied = """
+            @Refinement(behavior: .initialAndNext) var one: FairRefinementTarget {
+                FairRefinementTarget(N: 1, value: value)
+            }
+
+            """ + arrays
+        let settings = StutteringRefinementSource.Configuration(flag: true)
+        let plain = try mapping("StutteringRefinementSource", in: fixture, configuration: settings,
+            importing: ["ArrayValueFixtures.swift"], properties: arrays)
+        let collision = try mapping("StutteringRefinementSource", in: fixture, configuration: settings,
+            importing: ["ArrayValueFixtures.swift"], properties: occupied)
+        let configured = try mapping("ConfiguredCounter", in: counter,
+            configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true),
+            importing: [fixture, "ArrayValueFixtures.swift"], properties: occupied)
+        for (bundle, symbol) in [(plain, "one"), (collision, "one_"), (configured, "one_")] {
+            #expect(bundle.tla.contains("CONSTANTS \(symbol), two\n"))
+            #expect(bundle.tla.contains("one <- \(symbol), two <- two"))
+            #expect(bundle.tla.contains("input <- <<2, 1, 2>>"))
+            #expect(bundle.imports.filter { $0.name == "ArrayValueMachine" }.count == 1)
+            #expect(!bundle.imports.contains { $0.tla.contains("__SwiftTLAParameter") })
+            for claim in ["CollectionSafety", "CollectionSafetyAgain", "RepeatedInputSafety"] {
+                #expect(bundle.tla.split(separator: "\n").filter { $0.hasPrefix("\(claim)_target == INSTANCE ArrayValueMachine ") }.count == 1)
+                #expect(bundle.tla.contains("\(claim) == \(claim)_target!Init"))
+            }
+            for binding in ["\(symbol) = one", "two = two"] {
+                #expect(bundle.cfg.split(separator: "\n").filter { $0 == "CONSTANT \(binding)" }.count == 1)
+            }
+            if symbol == "one_" {
+                #expect(bundle.tla.contains("one_target == INSTANCE FairRefinementTarget "))
+                #expect(bundle.tla.contains("one == one_target!Init"))
+            }
+            #expect(!bundle.cfg.contains("CONSTANT input"))
+            #expect(!bundle.cfg.contains("INVARIANT Shape\n"))
         }
-        let rendered = try importingValues(compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")]), name: "CollectionSafety")
-        #expect(rendered.tlaBundle.root.tla.contains("CONSTANTS one, two\n"))
-        #expect(rendered.tlaBundle.root.tla.contains("one <- (one)"))
-        #expect(rendered.tlaBundle.root.tla.contains("two <- (two)"))
-        #expect(rendered.tlaBundle.cfg.contains("CONSTANT one = one\n"))
-        #expect(rendered.tlaBundle.cfg.contains("CONSTANT two = two\n"))
-
-        let repeatedInput = try arrayCompiler.render(configuration: ArrayValueMachine.Configuration(input: [2, 1, 2]))
-        let differentlyConfigured = try rendered.linkingGeneratedRefinement("RepeatedInputSafety", instance: "collection",
-            target: repeatedInput, behavior: .initialAndNext, parameters: [("input", "<<2, 1, 2>>")], state: arrayState)
-        #expect(differentlyConfigured.tlaBundle.imports.filter { $0.name == "ArrayValueMachine" }.count == 1)
-        #expect(differentlyConfigured.tlaBundle.root.tla.contains("input <- (<<2, 1, 2>>)"))
-        #expect(!differentlyConfigured.tlaBundle.imports.contains {
-            $0.tla.contains("__SwiftTLAParameter")
-        })
-
-        let repeated = try importingValues(rendered, name: "CollectionSafetyAgain")
-        #expect(repeated.tlaBundle.root.tla.split(separator: "\n").filter {
-            $0.hasPrefix("collection == INSTANCE ")
-        }.count == 1)
-        for name in ["one", "two"] {
-            #expect(repeated.tlaBundle.cfg.split(separator: "\n").filter {
-                $0 == "CONSTANT \(name) = \(name)"
-            }.count == 1)
-        }
-
-        let fairCompiler = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
-        let fairTarget = try fairCompiler.render(configuration: FairRefinementTarget.Configuration(N: 1))
-        let occupied = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift")
-            .render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [fairCompiler])
-            .linkingGeneratedRefinement("OneSafety", instance: "one", target: fairTarget, behavior: .initialAndNext,
-                parameters: [("N", "1")], state: [("value", "value")])
-        try #require(occupied.tlaBundle.root.tla.contains("one == INSTANCE FairRefinementTarget "))
-        let collision = try importingValues(occupied, name: "CollisionSafety")
-        #expect(collision.tlaBundle.root.tla.contains("CONSTANTS one_, two\n"))
-        #expect(collision.tlaBundle.root.tla.contains("one <- (one_)"))
-        #expect(collision.tlaBundle.cfg.contains("CONSTANT one_ = one\n"))
-        #expect(collision.tlaBundle.root.tla.contains("one == INSTANCE FairRefinementTarget "))
-        let repeatedCollision = try importingValues(collision, name: "CollisionSafetyAgain")
-        #expect(repeatedCollision.tlaBundle.cfg.split(separator: "\n").filter {
-            $0 == "CONSTANT one_ = one"
-        }.count == 1)
-        #expect(repeatedCollision.tlaBundle.root.tla.split(separator: "\n").filter {
-            $0.hasPrefix("collection == INSTANCE ")
-        }.count == 1)
-
-        let configured = try importingValues(
-            compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true)),
-            name: "ConfiguredCollectionSafety")
-        let bundle = configured.tlaBundle
-        #expect(bundle.tla.contains("CONSTANTS one_, two\n"))
-        #expect(bundle.tla.contains("one <- (one_)"))
-        #expect(bundle.cfg.contains("CONSTANT one_ = one\n"))
-        #expect(!bundle.cfg.contains("CONSTANT input"))
-        #expect(!bundle.cfg.contains("INVARIANT Shape\n"))
     }
 
     @Test("safety refinement frames cover the complete abstract declaration")
     func retainsCompleteAbstractFrame() throws {
-        let source = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")])
-        let sequences = try compiledFixture(ConfiguredSequenceDomainMachine.self, in: "ConfiguredSequenceFixtures.swift")
-            .render(configuration: ConfiguredSequenceDomainMachine.Configuration(members: [], lengths: [0]))
-        let mapped = try source.linkingGeneratedRefinement("SequenceSafety", instance: "sequences",
-            target: sequences, behavior: .initialAndNext, parameters: [("members", "{}"), ("lengths", "{0}")],
-            state: [("sorted", "<<>>"), ("row", "<<>>")])
-        #expect(mapped.tlaBundle.root.tla.contains(
-            "SequenceSafety == sequences!Init /\\ [][sequences!Next]_<<(<<>>), (<<>>)>>"))
+        let mapped = try mapping("StutteringRefinementSource", in: fixture,
+            configuration: StutteringRefinementSource.Configuration(flag: true), importing: ["ConfiguredSequenceFixtures.swift"],
+            properties: """
+                @Refinement(behavior: .initialAndNext) var SequenceSafety: ConfiguredSequenceDomainMachine {
+                    ConfiguredSequenceDomainMachine(members: [], lengths: [0], row: [], sorted: [])
+                }
+                """)
+        #expect(mapped.tla.contains("members <- {}, lengths <- {0}, row <- <<>>, sorted <- <<>>"))
+        #expect(mapped.tla.contains("SequenceSafety_state == <<<<>>, <<>>>>"))
+        #expect(mapped.tla.contains("SequenceSafety == SequenceSafety_target!Init /\\ [][SequenceSafety_target!Next]_SequenceSafety_state"))
 
-        let binding = try compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift")
-            .render(configuration: ConfiguredAlgorithmBindingMachine.Configuration(limit: 1))
-        let hidden = try source.linkingGeneratedRefinement("HiddenSafety", instance: "hidden", target: binding,
-            behavior: .initialAndNext, parameters: [("limit", "1")], state: [("row", "<<>>")])
-        let target = try #require(hidden.tlaBundle.imports.first { $0.name == "ConfiguredAlgorithmBindingMachine" })
-        try #require(target.tla.contains("vars == <<row, pc>>\n"), "The guard case must include hidden control state")
-        #expect(hidden.tlaBundle.root.tla.contains(
-            "HiddenSafety == hidden!Init /\\ [][hidden!Next]_hidden!vars"))
+        let targetSource = try source("ConfiguredSequenceFixtures.swift")
+        let process = """
+            @Process private static func run() async throws { try await adopt() }
+            @Step private mutating func adopt() { row = [7] }
+            """
+        let source = """
+            @TLAModel struct Detailed {
+                private(set) var row: [Int] = []
+                \(process)
+                @Refinement(behavior: .initialAndNext) var HiddenSafety: ConfiguredAlgorithmBindingMachine {
+                    ConfiguredAlgorithmBindingMachine(limit: 1, row: [])
+                }
+            }
+            """
+        let hidden = try checkedModel(source: targetSource + "\n" + source, declaration: "Detailed").exported()
+        let target = try #require(hidden.imports.first?.value)
+        try #require(target.tla.contains("vars == <<row, position>>\n"), "The guard case must include hidden control state")
+        #expect(hidden.tla.contains("row <- <<>>, position <- position"))
+        #expect(hidden.tla.contains("HiddenSafety_state == <<<<>>, position>>"))
+        #expect(hidden.tla.contains("HiddenSafety == HiddenSafety_target!Init /\\ [][HiddenSafety_target!Next]_HiddenSafety_state"))
+        let missing = source.replacingOccurrences(of: process, with: "@Action mutating func adopt() { row = [7] }")
+        let rejected = Gate.check(source: targetSource + "\n" + missing, file: "Missing.swift")
+        #expect(rejected.diagnostics.contains { $0.message.contains("matching generated state") })
+    }
+
+    @Test("each shifted mapping keeps a distinct owner and dependency, sharing the target module")
+    func shiftedMappings() throws {
+        let run = CheckRequest<ShiftedRefinementSource.Machine>("shifted", checking: [.Safety],
+            expectingViolations: [.ShiftedSafety, .RepeatedSafety])
+        let initial = try #require(try run.initialMachines().first)
+        var graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 2)
+        let failures = try initial.refinementFailures(in: &graph)
+        #expect(failures[.Safety] == nil)
+        #expect(failures[.ShiftedSafety] == .initialState(initial.snapshot))
+        #expect(failures[.RepeatedSafety] == .initialState(initial.snapshot))
+        let bundle = try checkedScenario(run, in: fixture).tlaBundle
+        #expect(bundle.tla.contains("ShiftedSafety_target == value = 0"))
+        #expect(bundle.tla.contains("Safety_state == <<value>>"))
+        #expect(bundle.tla.contains("ShiftedSafety_state == <<value + 1>>"))
+        #expect(bundle.tla.contains("RepeatedSafety_state == <<value + 1>>"))
+        #expect(bundle.tla.contains("ShiftedSafety == ShiftedSafety_target2!Init"))
+        #expect(bundle.imports.filter { $0.name == "FairRefinementTarget" }.count == 1)
+        guard case .compiled(_, let ownership, let dependencies) = bundle.provenance else {
+            Issue.record("Generated refinement exports must retain compiled provenance")
+            return
+        }
+        let instances = bundle.tla.split(separator: "\n").filter { $0.contains(" == INSTANCE FairRefinementTarget ") }
+        #expect(instances.count == 3)
+        for path in ["Safety_target", "ShiftedSafety_target2", "RepeatedSafety_target"] {
+            #expect(instances.filter { $0.hasPrefix(path + " == ") }.count == 1)
+            #expect(ownership.filter { $0.structuralPath == [path] }.count == 1)
+            #expect(dependencies.filter { $0.structuralPath == [path] }.count == 1)
+        }
     }
 
     @Test("generated refinement maps non-initial states and respects selected abstract fairness")
@@ -113,57 +176,34 @@ struct GeneratedRefinementBehaviorTests {
             return
         }
 
-        let rendered = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")])
-        let fixtures = testSourceFile("GeneratedRefinementBehaviorFixtures.swift")
-        let declarationSource = try String(contentsOf: fixtures, encoding: .utf8)
-        let model = try CompiledModel(fixtureSource: declarationSource, declarationNamed: "StutteringRefinementSource")
-        let target = try CompiledModel(fixtureSource: declarationSource, declarationNamed: "FairRefinementTarget")
+        func render(_ flag: Bool) throws -> TLAModuleBundle {
+            let run = CheckRequest<StutteringRefinementSource.Machine>("stutter", configuration: .init(flag: flag),
+                checking: [.Safety], expectingViolations: [.Full])
+            return try checkedScenario(run, in: fixture).tlaBundle
+        }
+        let rendered = try render(true)
+        let text = try source(fixture)
         let flag = try #require(TLAStateProjection.Token(validating: "flag"))
         let config = try TLAStateProjection(validating: [.init(token: flag, value: .bool(true))])
-        let linked = try model.render(configuration: config, linking: [target])
-        #expect(linked.tlaBundle.root == rendered.tlaBundle.root)
-        #expect(linked.tlaBundle.imports == rendered.tlaBundle.imports)
-        #expect(linked.tlaBundle.provenance == rendered.tlaBundle.provenance)
-        #expect(throws: CompilationDiagnostic.self) { try model.render(configuration: config) }
-        // Each struct refinement owns the instance `RefinementTarget_<property>`.
-        #expect(rendered.tlaBundle.root.tla.contains("Full == RefinementTarget_full!Spec"))
-        #expect(rendered.tlaBundle.root.tla.contains(
-            "Safety == RefinementTarget_safety!Init /\\ [][RefinementTarget_safety!Next]_(value)"))
-        for instance in ["RefinementTarget_full", "RefinementTarget_safety"] {
-            #expect(rendered.tlaBundle.root.tla.split(separator: "\n").filter {
-                $0.hasPrefix("\(instance) == INSTANCE ")
-            }.count == 1)
+        let linked = try CheckedGraphSpecification(result: Gate.check(source: text, file: fixture),
+            declaration: "StutteringRefinementSource", validation: ("stutter", .init(value: StutteringRefinementSource.Machine._compilationIdentity)),
+            settings: config).tlaBundle
+        #expect(linked.root == rendered.root)
+        #expect(linked.imports == rendered.imports)
+        #expect(linked.provenance == rendered.provenance)
+        let model = try #require(Parser.parse(source: text).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "StutteringRefinementSource" })
+        let missing = Gate.check(source: model.description, file: fixture)
+        #expect(missing.models.isEmpty)
+        #expect(missing.diagnostics.contains { $0.message.contains("`FairRefinementTarget` is not a `@TLAModel`") })
+        #expect(rendered.tla.contains("Full == Full_target!Spec"))
+        #expect(rendered.tla.contains("Safety_state == <<value>>"))
+        #expect(rendered.tla.contains("Safety == Safety_target!Init /\\ [][Safety_target!Next]_Safety_state"))
+        for instance in ["Full_target", "Safety_target"] {
+            #expect(rendered.tla.split(separator: "\n").filter { $0.hasPrefix("\(instance) == INSTANCE ") }.count == 1)
         }
 
-        let fairTarget = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
-            .render(configuration: FairRefinementTarget.Configuration(N: 1))
-        // Linking under an instance name the model already owns renames the new instance.
-        let shifted = try rendered.linkingGeneratedRefinement("ShiftedSafety", instance: "RefinementTarget_safety", target: fairTarget,
-            behavior: .initialAndNext, parameters: [("N", "1")], state: [("value", "(value + 1)")])
-        let shiftedInstances = shifted.tlaBundle.root.tla.split(separator: "\n").filter {
-            $0.contains(" == INSTANCE FairRefinementTarget ")
-        }
-        #expect(shiftedInstances.count == 3)
-        #expect(Set(shiftedInstances.map { $0.components(separatedBy: " == ")[0] }).count == 3)
-        #expect(shifted.tlaBundle.root.tla.contains(
-            "Safety == RefinementTarget_safety!Init /\\ [][RefinementTarget_safety!Next]_(value)"))
-        #expect(shifted.tlaBundle.root.tla.contains("_((value + 1))"))
-
-        let repeated = try shifted.linkingGeneratedRefinement("RepeatedSafety", instance: "RefinementTarget_safety", target: fairTarget,
-            behavior: .initialAndNext, parameters: [("N", "1")], state: [("value", "(value + 1)")])
-        #expect(repeated.tlaBundle.root.tla.split(separator: "\n").filter {
-            $0.contains(" == INSTANCE FairRefinementTarget ")
-        } == shiftedInstances)
-        if case .compiled(_, let ownership, let dependencies) = repeated.tlaBundle.provenance {
-            for path in ["RefinementTarget_safety", "RefinementTarget_safety_"] {
-                #expect(ownership.filter { $0.structuralPath == [path] }.count == 1)
-                #expect(dependencies.filter { $0.structuralPath == [path] }.count == 1)
-            }
-        } else {
-            Issue.record("Generated refinement exports must retain compiled provenance")
-        }
-
-        let alternate = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: false), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")])
+        let alternate = try render(false)
         let alternateInitial = try #require(try StutteringRefinementSource.Machine.initialMachines(
             configuration: .init(flag: false)).first)
         #expect(alternateInitial.state.value == 0)
@@ -175,22 +215,28 @@ struct GeneratedRefinementBehaviorTests {
             Issue.record("The alternate configuration must retain the full-behavior fairness failure")
             return
         }
-        #expect(rendered.tlaBundle.cfg.contains("CONSTANT flag = TRUE\n"))
-        #expect(alternate.tlaBundle.cfg.contains("CONSTANT flag = FALSE\n"))
-        #expect(rendered.tlaBundle.root.tla == alternate.tlaBundle.root.tla)
+        #expect(rendered.cfg.contains("CONSTANT flag = TRUE\n"))
+        #expect(alternate.cfg.contains("CONSTANT flag = FALSE\n"))
+        #expect(rendered.root.tla == alternate.root.tla)
         let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
-        let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
-        let nested = try source.linkingGeneratedRefinement("NestedSafety", instance: "nested", target: rendered,
-            behavior: .initialAndNext, parameters: [("flag", "TRUE")], state: [("value", concreteField)])
-        let nestedAgain = try nested.linkingGeneratedRefinement("AlternateNestedSafety", instance: "nested", target: alternate,
-            behavior: .initialAndNext, parameters: [("flag", "FALSE")], state: [("value", concreteField)])
-        #expect(nestedAgain.tlaBundle.imports.filter { $0.name == "StutteringRefinementSource" }.count == 1)
-        #expect(nestedAgain.tlaBundle.root.tla.contains("flag <- (TRUE)"))
-        #expect(nestedAgain.tlaBundle.root.tla.contains("flag <- (FALSE)"))
-
-        let collision = try source.linkingGeneratedRefinement("__SwiftTLAParameter0_", instance: "__SwiftTLAParameter0",
-            target: fairTarget, behavior: .initialAndNext, parameters: [("N", "1")], state: [("value", concreteField)])
-        #expect(collision.tlaBundle.root.tla.contains("__SwiftTLAParameter0__ == INSTANCE FairRefinementTarget "))
-        #expect(collision.tlaBundle.root.tla.contains("__SwiftTLAParameter0_ == __SwiftTLAParameter0__!Init"))
+        let nested = try mapping("ConfiguredCounter", in: counter,
+            configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true), importing: [fixture],
+            properties: """
+                @Refinement(behavior: .initialAndNext) var NestedSafety: StutteringRefinementSource {
+                    StutteringRefinementSource(flag: true, value: value)
+                }
+                @Refinement(behavior: .initialAndNext) var AlternateNestedSafety: StutteringRefinementSource {
+                    StutteringRefinementSource(flag: false, value: value)
+                }
+                @TLAName("__SwiftTLAParameter0_target") @Invariant var occupied: Bool { value >= 0 }
+                @TLAName("__SwiftTLAParameter0") @Refinement(behavior: .initialAndNext)
+                var collision: FairRefinementTarget { FairRefinementTarget(N: 1, value: value) }
+                """)
+        #expect(nested.imports.filter { $0.name == "StutteringRefinementSource" }.count == 1)
+        #expect(nested.imports.filter { $0.name == "FairRefinementTarget" }.count == 1)
+        #expect(nested.tla.contains("flag <- TRUE, value <- \(concreteField)"))
+        #expect(nested.tla.contains("flag <- FALSE, value <- \(concreteField)"))
+        #expect(nested.tla.contains("__SwiftTLAParameter0_target2 == INSTANCE FairRefinementTarget "))
+        #expect(nested.tla.contains("__SwiftTLAParameter0 == __SwiftTLAParameter0_target2!Init"))
     }
 }
