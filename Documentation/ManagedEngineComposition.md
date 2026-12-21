@@ -20,15 +20,11 @@ The approved components are `Compiler`, `CheckedModel`, `SwiftGeneration`, `TLAE
 
 The engine comparison helper [compareEngineWithTLC](../Tests/SwiftTLATests/Engine/EngineTLCComparison.swift) calls [checkedScenario](../Tests/SwiftTLATests/Support/CheckedScenario.swift) with the authored engine source and any linked source dependencies. This path reads through Gate, then exports the checked model via the same TLA+ writer used for other scenarios. The composed review and call-routing comparison use the same source-based Gate path. Engine model checks, graph comparisons, replay and mutation tests continue independently of compiler proofs, which are shelved indefinitely.
 
-## Parallel root search
+## Root search
 
-[RootExpansion](../Sources/SwiftTLA/Checker/RootExpansion.swift) reads a window from the current level of the generated exploration controller. The window contains at most one source per worker. Each worker calls the machine's validation visitor with its own checking context. It records actions, successors, step observations, capacity rejections and evaluation failures in callback order. The system visitor indexes the scheduler's enabled steps once per source. It still uses the generated action order and visits every distinct outcome of each action.
+The composed root search is serial. The generated exploration controller hands out one source at a time, and the checker admits keys, allocates state IDs, records predecessors and decides claims in that order. The system visitor indexes the scheduler's enabled steps once per source. It still uses the generated action order and visits every distinct outcome of each action.
 
-The coordinator joins the window before consuming those rows in order. Only it can admit a key, allocate a state ID, record a predecessor, commit a cache observation or decide a claim. This works with concrete snapshots and validated linked classes. Views, traversal-dependent register evidence and special history capture keep serial traversal. A single worker and a single remaining source use the synchronous visitor directly. Independent source expansion can help on wide levels. Narrow levels, cheap transitions and heavy admission work can limit speedup.
-
-A failure on an outgoing edge can be one step longer than a stopped sibling at the same depth. When checking stops without a global freeze, the checker inspects remaining sources for a shorter stop before returning the edge failure. Equal lengths keep the earlier rank. A terminated process is distinct from a blocked process. [RootShortestStopTests](../Tests/TestingTests/RootShortestStopTests.swift) exercises both findings and [RootSearchTests](../Tests/TestingTests/RootSearchTests.swift) forces reverse completion.
-
-Speculation can reach code after the first decisive result. The isolated [checker child](../Sources/Testing/ModelCheckChild.swift) marks the speculative interval. A signal there causes the parent to retry on a serial concrete child, so an earlier finding still wins and a real trap remains observable. Recovery after a projection or replay mismatch also uses one worker. This protection depends on child isolation. Direct in-process validation cannot recover from a Swift trap.
+A failure on an outgoing edge can be one step longer than a stopped sibling at the same depth. When checking stops without a global freeze, the checker inspects remaining sources for a shorter stop before returning the edge failure. Equal lengths keep the earlier rank. A terminated process is distinct from a blocked process. [RootShortestStopTests](../Tests/TestingTests/RootShortestStopTests.swift) exercises both findings.
 
 ## Directed calls and retirement
 

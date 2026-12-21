@@ -33,9 +33,8 @@ struct ShortestStopOwner {
 struct RootShortestStopTests {
     private typealias Machine = ShortestStopOwner.Machine
 
-    @Test("An unfinished sibling stops one turn before the first source can violate the invariant",
-          arguments: [1, 2, 4])
-    func shorterStop(workers: Int) throws {
+    @Test("An unfinished sibling stops one turn before the first source can violate the invariant")
+    func shorterStop() throws {
         let starts = try Machine.initialMachines()
         try #require(starts.count == 1)
         let root = starts[0]
@@ -45,7 +44,7 @@ struct RootShortestStopTests {
 
         let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
         let request = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: .satisfied)
-        let search = try request.checkReport(initial: starts, maximumStates: 100, rootWorkers: workers)
+        let search = try request.checkReport(initial: starts, maximumStates: 100)
         guard case .counterexample(let witness) = search.outcome else {
             Issue.record("Expected a stopped process")
             return
@@ -76,7 +75,7 @@ struct RootShortestStopTests {
 
         // With stopping unselected, the first source's next turn really does fail.
         let safety = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: nil)
-        let longer = try safety.checkReport(initial: starts, maximumStates: 100, rootWorkers: workers)
+        let longer = try safety.checkReport(initial: starts, maximumStates: 100)
         let violation = try SwiftTLATesting.CheckReport(model: safety.name, search: longer, describedBy: root, claims: selection)
         #expect(violation.outcome == .violated("neverFinished"))
         #expect(violation.trace?.steps.count == 3)
