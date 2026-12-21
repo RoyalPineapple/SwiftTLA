@@ -134,7 +134,8 @@ extension SwiftEmitter {
                 (.controlLocation($0.id), ".location\($0.id.ordinal)", $0.renderedName)
             }
         } else {
-            guard let field = program.layout.variables.first(where: { $0.declaration.name == "pc" }),
+            guard model.surface.authoredStruct?.process == nil,
+                  let field = program.layout.variables.first(where: { $0.declaration.name == "pc" }),
                   case .named(let type) = program.variableTypes[field.id],
                   let cases = program.enums.cases[type], !cases.isEmpty,
                   Set(cases.map(\.value)).count == cases.count else { return .unavailable(.noControlLocation) }
@@ -148,7 +149,21 @@ extension SwiftEmitter {
             let name = actionName(action.id)
             let terminal = action.isTermination
                 || (counters.isEmpty && name == CompilerControlSymbol.terminatingAction.rawValue)
-            guard let location = controlEntry(of: action, counter: counter, terminal: terminal && counters.isEmpty),
+            let position: CompiledValue?
+            if model.surface.authoredStruct?.process?.plan != nil {
+                // A checked turn already names its entry. Never infer one for
+                // an independent input from the conditions in its body.
+                if terminal {
+                    position = finishedLocation.map { .controlLocation($0.id) }
+                } else if authoredMethod(of: action.id)?.turnIndex != nil, let id = try? location(ofAction: name) {
+                    position = .controlLocation(id)
+                } else {
+                    position = nil
+                }
+            } else {
+                position = controlEntry(of: action, counter: counter, terminal: terminal && counters.isEmpty)
+            }
+            guard let location = position,
                   let entry = locations.first(where: { $0.value == location }),
                   let api = model.api.actions.first(where: { $0.compiledAction == action.id }) else {
                 return .unavailable(.actionOutsideControl(name))
@@ -262,11 +277,11 @@ extension SwiftEmitter {
     /// it can refuse or throw after it writes, it makes a choice, it takes an argument, or it asks `isEnabled`.
     func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
-              let (name, labels) = authoredMethod(of: step.compiledAction), labels.isEmpty,
+              let (name, labels, index) = authoredMethod(of: step.compiledAction), labels.isEmpty,
               authored.inPlaceSteps.contains(name),
               program.behavior.enabledActionDependencies[step.compiledAction]?.isEmpty != false else { return nil }
         guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
-        guard let index = process.turns.firstIndex(where: { $0.name == name }) else { return nil }
+        guard let index else { return nil }
         switch process.turns[index].resultKind {
         case .unit: return InPlaceTurn(method: name, turn: (index, false))
         case .boolean: return InPlaceTurn(method: name, turn: (index, true))

@@ -1315,12 +1315,13 @@ extension SwiftEmitter {
     /// the parameter's `@In(values)` (`StructModelSyntax.domainFunctions`), which evaluate the author's own expression, or
     /// the values of the parameter's type for a Bool or finite enum parameter written without one.
     func authoredDomain(_ binding: CompiledActionBinding, of action: CompiledAction, loaded: String) throws -> AuthoredDomain {
-        guard let authored = model.surface.authoredStruct, let name = authoredMethod(of: action.id)?.name,
+        guard let authored = model.surface.authoredStruct, let method = authoredMethod(of: action.id),
               let index = action.bindings.firstIndex(where: { $0.binder == binding.binder }) else {
             throw unsupported("a parameter of '\(action.renderedName)' whose values the machine cannot read from the author's struct")
         }
+        let name = method.name
         let function: String?
-        if let process = authored.process, process.turns.contains(where: { $0.name == name }) {
+        if let process = authored.process, method.turnIndex != nil {
             // The family ID has the same finite domains as an action parameter.
             guard let family = process.family, index == 0 else {
                 throw unsupported("a parameter of turn '\(name)' that is not the process identifier")
@@ -1443,7 +1444,7 @@ extension SwiftEmitter {
             // The loader and the turn use the same conversion from a member to the stored position key.
             var key = ""
             if process.family != nil, let turn = process.turns.first,
-               let action = emittedActions.first(where: { authoredMethod(of: $0.id)?.0 == turn.name }),
+               let action = emittedActions.first(where: { $0.declaration.name == turn.action }),
                let binding = action.bindings.first?.binder,
                let read = try processKey(binding, for: counter.id), read != binder(binding) {
                 key = ", key: { \(binder(binding)) in \(read) }"
@@ -1508,7 +1509,7 @@ extension SwiftEmitter {
     /// The author's `Position` for each location the process can stand at: a step or `.finished`.
     func authoredProcessDeclarations() throws -> String? {
         guard let process = model.surface.authoredStruct?.process else { return nil }
-        let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
+        let done = finishedLocation
         var positions = try process.turns.map { turn in
             (try location(ofAction: turn.action), ".`\(turn.name)`")
         }
@@ -1526,13 +1527,17 @@ extension SwiftEmitter {
         """
     }
 
+    var finishedLocation: CompiledControlLocation? {
+        program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
+    }
+
     /// The physical location of a checked process destination.
     func processDestination(_ action: String?) throws -> String {
         let location: ControlLocationID
         if let action {
             location = try self.location(ofAction: action)
         } else {
-            guard let done = program.layout.controlLocations.first(where: { $0.sourceName == CompilerControlSymbol.done.rawValue }) else {
+            guard let done = finishedLocation else {
                 throw unsupported("a process return without a finished position")
             }
             location = done.id
@@ -1542,7 +1547,7 @@ extension SwiftEmitter {
 
     /// The control location at which the process stands before the turn whose action is named `formal` runs. A step inside a
     /// procedure has the location the procedure's name qualifies, as its action has.
-    private func location(ofAction formal: String) throws -> ControlLocationID {
+    func location(ofAction formal: String) throws -> ControlLocationID {
         let matches = program.layout.controlLocations.filter { $0.renderedName == formal }
         guard matches.count == 1, let location = matches.first else {
             throw unsupported("process turn '\(formal)' has no single control location")
@@ -1551,19 +1556,20 @@ extension SwiftEmitter {
     }
 
     /// The author's method that `action` runs, when the machine steps through it.
-    func authoredMethod(of action: ActionID) -> (name: String, labels: [String?])? {
+    func authoredMethod(of action: ActionID) -> (name: String, labels: [String?], turnIndex: Int?)? {
         guard let authored = model.surface.authoredStruct,
               let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
         // A checked turn gets arguments from the call site. Only the family ID is an action binding.
         if let process = authored.process,
-           let turn = process.turns.first(where: { $0.action == program[action].declaration.name }) {
-            return (turn.name, turn.inputs.map(\.label))
+           let index = process.turns.firstIndex(where: { $0.action == program[action].declaration.name }) {
+            let turn = process.turns[index]
+            return (turn.name, turn.inputs.map(\.label), index)
         }
         // A process's `Terminating` step is the stutter after it finished, which the expansion writes as a method.
-        if program[action].isTermination, authored.process != nil { return ("_swiftTLATerminating", []) }
+        if program[action].isTermination, authored.process != nil { return ("_swiftTLATerminating", [], nil) }
         let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
         guard let method = authored.actions[name], method.labels.count == program[action].bindings.count else { return nil }
-        return (name, method.labels)
+        return (name, method.labels, nil)
     }
 
     private typealias ProcedureFrame = SwiftTLACheckedModel.Model.Process.Plan.Frame
@@ -1598,7 +1604,7 @@ extension SwiftEmitter {
     ) throws -> [VariableID: String] {
         let member = binding.map(binder)
         guard let plan = process.plan else { throw unsupported("a procedure without a checked plan") }
-        let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
+        let done = finishedLocation
         let reached = try plan.turns.indices.compactMap { index -> (location: ControlLocationID, frames: [ProcedureFrame])? in
             guard plan.turns[index].frame != nil else { return nil }
             guard let frames = plan.frames(at: index) else { throw unsupported("cyclic return sites") }
@@ -1663,8 +1669,8 @@ extension SwiftEmitter {
 
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
-        guard let (name, labels) = authoredMethod(of: action.id) else { return nil }
-        let turn = model.surface.authoredStruct?.process?.turns.first { $0.name == name }
+        guard let (name, labels, index) = authoredMethod(of: action.id) else { return nil }
+        let turn = index.flatMap { model.surface.authoredStruct?.process?.turns[$0] }
         let arguments = turn != nil ? "" : zip(labels, action.bindings).map { label, binding in
             let value = binder(binding.binder)
             return label.map { "\($0): \(value)" } ?? value
@@ -1890,6 +1896,13 @@ extension SwiftEmitter {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         """ : ""
+        // A validation pass can retain the result of the same execution that
+        // produced its successor. Capture the observer before borrowing context.
+        let validationVisit = hasReplies ? """
+        let _recordReply = context?._linkedReplyRecorder
+        failures = try _visitOutcomes(for: action, \(walkedModel)checking: &context) { execution, reply in
+            _recordReply?(reply)
+        """ : "failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in"
         let bridge = hasReplies ? """
             try _visitOutcomes(for: action, \(walkedModel)checking: &context) { snapshot, _ in try visit(snapshot) }
         }
@@ -2016,7 +2029,7 @@ extension SwiftEmitter {
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in
+                        \(validationVisit)
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution\(configurationArguments))) {
@@ -2078,7 +2091,7 @@ extension SwiftEmitter {
         if let process = model.surface.authoredStruct?.process {
             declarations += try fragments.declarations("public static var hasProcess: \(nativeBoolType) { true }")
             let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }
-            let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
+            let done = finishedLocation
             let unfinished: String
             if let counter, let done {
                 let slot = "_execution." + variable(counter.id)

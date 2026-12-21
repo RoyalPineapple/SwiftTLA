@@ -1,13 +1,33 @@
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLACompiler
+import SwiftTLA
 
 extension ModelExpansion {
     /// Hash the members already being emitted. Only a directly executed
     /// dependency belongs here. A linked service supplies its checked behavior.
     static func identified(_ members: [DeclSyntax], model: StructDeclSyntax, system: WiredSystemSyntax.System?,
                            declarations: [DeclSyntax] = [], dependencies: [String: String]) -> [DeclSyntax] {
-        let local = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: declarations + members, dependencies: dependencies)
+        // A macro has no reliable view of the client's custom conditions or
+        // the implementations supplied for generic parameters.
+        guard model.genericParameterClause == nil,
+              !model.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .poundIf }) else { return members }
+        var inputs = dependencies
+        if system != nil {
+            // Handlers and member-using actions are absent from the lowered own
+            // view. Account for the plugin's Swift helper environment here. A
+            // linked machine is never a helper or a shared value declaration.
+            for item in linked {
+                let key = "plugin:" + item.tlaSwiftName
+                switch item.tlaLinkage {
+                case .source(let source), .librarySource(let source):
+                    if let previous = inputs[key], previous != source { return members }
+                    inputs[key] = source
+                case .formalModule: continue
+                }
+            }
+        }
+        let local = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: declarations + members, dependencies: inputs)
         let children = (system?.members ?? []).filter { !$0.isLinked }.map { $0.typeName + ".self" }
         let witness: DeclSyntax = """
             @_documentation(visibility: internal)

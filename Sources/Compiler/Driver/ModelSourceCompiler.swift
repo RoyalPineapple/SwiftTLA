@@ -84,6 +84,7 @@ package enum ModelSourceCompiler {
         let sourceMetadata: SourceTypeMetadata
         /// The shared declarations of linked modules that the model's types name: top-level Swift types.
         let sharedTypeNames: Set<String>
+        let sharedDeclarations: [DeclSyntax]
         let parsed: ModelParser.ParsedSource
         var specification: TLASpec { parsed.specification }
         var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
@@ -144,7 +145,7 @@ package enum ModelSourceCompiler {
             sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
                 .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
-            parsed: try ModelParser.parse(input))
+            sharedDeclarations: shared, parsed: try ModelParser.parse(input))
     }
 
     private static func validateActionNamePlacement(in members: MemberBlockItemListSyntax, registeredAction: String?) throws {
@@ -230,7 +231,15 @@ package enum ModelSourceCompiler {
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
-        surface.reachedLibrarySources = facts.reachedLibrarySources
+        surface.implementationDependencies = facts.reachedLibrarySources
+        // The resolver already followed these type references transitively.
+        for shared in read.sharedDeclarations {
+            if let name = shared.asProtocol(NamedDeclSyntax.self)?.name.text {
+                surface.implementationDependencies?["type:" + name] = shared.trimmedDescription
+            } else {
+                surface.implementationDependencies = nil
+            }
+        }
         surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
