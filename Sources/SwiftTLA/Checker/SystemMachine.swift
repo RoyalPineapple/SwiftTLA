@@ -283,9 +283,16 @@ extension SystemMachine: LiveMachine {
 
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
+        try turnOutcomes(action, inputOnly: true)
+    }
+
+    /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
+    func turnOutcomes(_ action: Action, inputOnly: Bool) throws
+        -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
         guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
+            guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
             return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
         }
         guard try !insideSteps(checking: &context).busy else { return [] }

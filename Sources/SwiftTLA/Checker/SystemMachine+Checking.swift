@@ -78,7 +78,7 @@ extension SystemMachine {
     /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
     /// application sends an input with `send(_:)`, which takes the inside steps after it too.
     public mutating func step(_ action: Action) throws {
-        self = try MachineRun<Self>.only(_liveInputOutcomes(action)).machine
+        self = try MachineRun<Self>.only(turnOutcomes(action, inputOnly: false)).machine
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {
@@ -127,13 +127,18 @@ extension SystemMachine {
         return try successors(checking: &context)
     }
 
-    /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
-    /// of each member's inside steps.
-    public func actionCandidates() throws -> [Action] {
+    func inputCandidates() throws -> [Action] {
         var result: [Action] = []
         for passthrough in Spec.passthroughs {
             result += try withIDPools { try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? [] }
         }
+        return result
+    }
+
+    /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
+    /// of each member's inside steps.
+    public func actionCandidates() throws -> [Action] {
+        var result = try inputCandidates()
         for wire in wires {
             result.append(wire.delivery)
         }

@@ -1367,6 +1367,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.delivery = delivery
         deliver = { states, configuration, message in
             let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
+            _ = try Receiver._systemFormalCall(for: action)
             if let copy {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
@@ -1438,13 +1439,14 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         self.name = name
         effect = nil
         let own = entry.action, system = action(own)
+        let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0) == own ? own : nil }
         input = Input(steps: { states, configuration in
             try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own).map { (action: system, step: $0) }
         }, sent: { states, configuration, action in
-            guard memberAction(action) != nil else { return nil }
+            guard selected(action) != nil else { return nil }
             return try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own)
-        }, candidates: { _ in [system] }, memberAction: memberAction, arguments: Self.arguments(Machine.self, memberAction),
-            sentArguments: { action in try memberAction(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+        }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
     }
 
     /// Passes the action with arguments of the member at `member` through as the system's actions `action(_:)`: one
@@ -1461,17 +1463,18 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         @Sendable func candidates(_ machine: Machine) throws -> [Machine.Action] {
             try machine.actionCandidates().filter(matches)
         }
+        let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0).flatMap { matches($0) ? $0 : nil } }
         input = Input(steps: { states, configuration in
             try candidates(states[member].machine(as: Machine.self)).flatMap { own in
                 try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own).map { (action: action(own), step: $0) }
             }
         }, sent: { states, configuration, sent in
-            guard let own = memberAction(sent), matches(own) else { return nil }
+            guard let own = selected(sent) else { return nil }
             return try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own)
         }, candidates: { state in
             try candidates(state.machine(as: Machine.self)).map(action)
-        }, memberAction: memberAction, arguments: Self.arguments(Machine.self, memberAction),
-            sentArguments: { action in try memberAction(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+        }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
     }
 
     /// Passes the effect written `written` of the box at `member` through as the system's effect `name`.

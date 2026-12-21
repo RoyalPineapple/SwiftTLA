@@ -115,7 +115,7 @@ struct NestedChangedBehaviorTests {
                 var replayed = root
                 try replayed.replaySteps(configuration: root, count: trace.count, hasCommand: { $0 > 0 },
                     action: { _, index in trace[index].action }, applying: { machine, action, index in
-                        let outcomes = try machine._liveInputOutcomes(action)
+                        let outcomes = try machine.turnOutcomes(action, inputOnly: false)
                         let matches = outcomes.filter { $0.machine.snapshot == trace[index].state }
                         let outcome = try MachineRun<Machine>.only(matches)
                         machine = outcome.machine

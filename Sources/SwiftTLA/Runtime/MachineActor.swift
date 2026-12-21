@@ -420,7 +420,7 @@ extension SystemMachine: ActorMachine {
     public typealias Actor = MachineActor<Self>
 
     public func _acceptsArguments(_ action: Action) throws -> Bool {
-        try withSentIDs(action) { try actionCandidates().contains(action) }
+        try withSentIDs(action) { try inputCandidates().contains(action) }
     }
 
     func withSentIDs<Result>(_ action: Action, _ body: () throws -> Result) throws -> Result {
