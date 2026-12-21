@@ -11,6 +11,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     }
 
     package enum SelectionError: Error, Equatable {
+        case noStateMachine
         case unknownClaims(Set<TLAName>)
         case unknownProfile(TLAName)
         case unknownView(TLAName)
@@ -29,6 +30,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package internal(set) var views: [TLAName] = []
     package let symmetries: [TLAName]
     package let checksDeadlock: Bool
+    package internal(set) var assumptionsOnly = false
     package internal(set) var claims: [TLAName: Claim] = [:]
     package internal(set) var constraints: [TLAName] = []
     package internal(set) var actionConstraints: [TLAName] = []
@@ -71,6 +73,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification, symmetry: TLAName? = nil, view: TLAName? = nil,
         profile: TLAName? = nil
     ) throws(SelectionError) -> String {
+        if assumptionsOnly && (checkDeadlock || !names.isEmpty || profile != nil || symmetry != nil || view != nil) { throw .noStateMachine }
         let unknown = names.subtracting(claims.keys)
         guard unknown.isEmpty else { throw .unknownClaims(unknown) }
         var witness: TLAName?
@@ -108,6 +111,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         case .specification: lines = ["SPECIFICATION \((profile ?? specification).text)"]
         case .initialAndNext: lines = ["INIT \(initial.text)", "NEXT \(next.text)"]
         }
+        if assumptionsOnly { lines = [] }
         for constant in constants {
             if let value = constant.value {
                 let relation = constant.replacement ? "<-" : "="
@@ -117,6 +121,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
                 lines.append("\\* CONSTANT \(constant.name.text) = (\(request))")
             }
         }
+        if assumptionsOnly { return lines.map { $0 + "\n" }.joined() }
         lines += invariants.filter(include).map { "INVARIANT \($0.text)" }
         lines += properties.filter(include).map { "PROPERTY \($0.text)" }
         lines += constraints.map { "CONSTRAINT \($0.text)" }

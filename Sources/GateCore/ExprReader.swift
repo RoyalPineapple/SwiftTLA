@@ -7,6 +7,7 @@ struct ExprReader {
     let file: String
     var modelName: String?
     var readsArrival = false
+    var recordsEvaluations = false
     /// The authored actions a claim or another action can ask about.
     var selectedActions: [FunctionDeclSyntax] = []
     /// In an action constraint, parameter i is field i after the turn.
@@ -416,6 +417,18 @@ struct ExprReader {
     }
 
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
+        if recordsEvaluations, let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "TLCComparison",
+            member.declName.baseName.text == "record", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+            let first = call.arguments.first, first.label == nil {
+            let value = try read(first.expression, &scope)
+            if call.arguments.count == 1 { return try apply(.recordObservation, [value], call, span(call)) }
+            guard call.arguments.count == 2, let last = call.arguments.last, last.label?.text == "returning" else {
+                throw refuse(call, "Record a value alone or give its result with `returning:`.")
+            }
+            let result = try read(last.expression, &scope, expecting: expecting)
+            return try apply(.recordReturning, [value, result], call, span(call))
+        }
         if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {
             return try enabled(call, &scope)

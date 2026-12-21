@@ -41,6 +41,8 @@ extension Op {
         switch self {
         // Overflow: TLC stops with an error past 32 bits, so a finished run proves no value left
         // that range, which is inside Swift's Int.
+        case .recordObservation: Rule(tla: { .call(TLAName("PrintT")!, $0) }, module: .tlc)
+        case .recordReturning: Rule(tla: { .call(TLAName("Print")!, $0) }, module: .tlc)
         case .intAdd: Rule(tla: { .infix(.plus, $0[0], $0[1]) }, module: .integers)
         case .intSubtract: Rule(tla: { .infix(.minus, $0[0], $0[1]) }, module: .integers)
         case .intMultiply: Rule(tla: { .infix(.times, $0[0], $0[1]) }, module: .integers)
