@@ -267,7 +267,7 @@ Actions and steps are both synchronous, atomic, mutating methods. The only diffe
 | Runs when | The outside world sends it: your app, or the checker at any moment | Its process is at its `await`, and its `#when` conditions pass |
 | Fairness (the promise that it eventually runs) | The caller must keep it | The runtime keeps it |
 
-A process can request a value from a linked member with `try await inventory.reserve()`. It cannot await an action of its own model. Use a helper for work that belongs to the current turn.
+A process can request a value from a linked member with `try await inventory.reserve()`. See [sharing a service](CheckingMachinesTogether.md#sharing-a-service). It cannot await an action of its own model. Use a helper for work that belongs to the current turn.
 
 Example: a device that answers pairing requests.
 
@@ -394,7 +394,7 @@ Each member carries one of two marks:
 | Mark | What it means | Waits? |
 | --- | --- | --- |
 | `@Owned` | Part of this model. Its own code may call the member's actions and read its state. | Never: its outputs are taken inside the same step |
-| `@Linked` | Runs on its own. Reached only through its front door, `$member.send(...)`. | Yes: what is sent to it and what it says is in flight, taken in a later step |
+| `@Linked` | Runs on its own. Accepts one-way messages and typed requests from a process. | Yes: what is sent to it and what it says is in flight, taken in a later step |
 
 Rules
 
@@ -403,7 +403,7 @@ Rules
 - The model's inputs are its own `@Action` methods. A forwarding action is one line: `@Action mutating func tapPair() throws { try phone.tapPair() }`.
 - An owned member's outputs are handled inside the step that made them. If the handler refuses, the whole step is refused.
 - A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A linked member's inbox (its door) and its outbox (its outputs) each hold one message, or as many as `@Linked(capacity: 2)` says. Deliveries don't need a fairness mark: the runtime keeps them fair.
-- Own code never reads or calls a linked member. Claims follow the same rule. Check private state inside the member and record replies in the parent.
+- A linked member exposes typed messages and results. Its state stays private. Claims follow the same rule. Check private state inside the member and record replies in the parent.
 - A model that holds other models can still have its own state, actions and effects.
 - Every member's invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.
 - Checked alone, a model gets every input in every order. Held in a model, it only gets what that model sends it, so it reaches only states it could reach alone. An invariant that holds alone still holds in the composition, and a violation found alone may be one the composition never lets happen. Liveness is different: a temporal claim that holds alone can fail in the composition, if the input it was waiting for never comes.
