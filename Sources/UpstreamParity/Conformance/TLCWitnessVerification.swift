@@ -31,9 +31,9 @@ package enum TLCWitnessVerification {
             maximumDepth: maximumDepth, checkingDeadlock: false)
         let stdout = try String(contentsOf: root.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
         guard stdout.split(whereSeparator: \.isNewline).contains(where: {
-            $0 == "Error: Invariant \(name) is violated."
+            $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
                 || (replay.trace.steps.count == 1
-                    && $0 == "Error: Invariant \(name) is violated by the initial state:")
+                    && $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
         }), try replay.final.violatedInvariants(checking: [property],
             atLevel: replay.trace.steps.count).contains(property) else {
             throw ValidationEvidenceComparisonError.invalidEvidence("false sampled TLC invariant witness")
@@ -121,9 +121,9 @@ package enum TLCWitnessVerification {
         let stdout = try String(contentsOf: root.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
         let reported = rendered.invariantNames.union(rendered.reachabilityNames).filter { name in
             stdout.split(whereSeparator: \.isNewline).contains {
-                $0 == "Error: Invariant \(name) is violated."
+                $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
                     || (replay.trace.steps.count == 1
-                        && $0 == "Error: Invariant \(name) is violated by the initial state:")
+                        && $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
             }
         }
         guard reported.count == 1, let name = reported.first,

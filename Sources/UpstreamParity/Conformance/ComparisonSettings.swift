@@ -1,0 +1,67 @@
+import SwiftTLA
+import SwiftTLACheckedModel
+
+private typealias Literal = SwiftTLACheckedModel.Expr
+
+extension Model {
+    /// Generated configurations project the Swift property name, even for a
+    /// constant renamed by @TLAName. Match names before interpreting values.
+    func configured(with parameters: TLAStateProjection) throws -> Model {
+        let values = Dictionary(uniqueKeysWithValues: parameters.entries.map { ($0.token.description, $0.value) })
+        guard Set(values.keys) == Set(settings.map(\.name.swift)) else {
+            throw EvidenceFormatError.invalidField(record: name.swift, field: "configuration parameters")
+        }
+        if settings.isEmpty { return self }
+        return try bindingSettings { setting in
+            try values[setting.name.swift]!.literal(of: setting.type, at: setting.span)
+        }
+    }
+}
+
+extension ModelType.Enumeration.Case {
+    var formalValue: TLAValue {
+        switch encoding {
+        case .modelValue: .constant(text)
+        case .string: .string(text)
+        case .integer(let value): .int(value)
+        }
+    }
+}
+
+extension TLAValue {
+    /// Keep a typed configuration as data. Punctuation inside strings and model
+    /// values must never be treated as Swift source or TLA+ syntax.
+    private func invalid(_ type: ModelType, at span: SourceSpan) -> EvidenceFormatError {
+        .invalidField(record: span.file, field: "configuration value of type \(type)")
+    }
+
+    fileprivate func literal(of type: ModelType, at span: SourceSpan) throws -> Literal {
+        switch (self, type) {
+        case (.bool(let value), .bool): return .bool(value, at: span)
+        case (.int(let value), .int): return .int(value, at: span)
+        case (.string(let value), .string): return .string(value, at: span)
+        case (_, .enumeration(let family)) where !family.tagged && !family.isUnion:
+            guard let index = family.cases.firstIndex(where: { $0.formalValue == self }) else { throw invalid(type, at: span) }
+            return try .enumCase(family, index, at: span)
+        case (.set(let values), .set(let element)):
+            return try .setLiteral(values.sorted().map { try $0.literal(of: element, at: span) }, of: element, at: span)
+        case (.tuple(let values), .array(let element)):
+            return try .arrayLiteral(values.map { try $0.literal(of: element, at: span) }, of: element, at: span)
+        case (.function(let values), .dictionary(let key, let value)), (.function(let values), .totalMap(let key, let value)):
+            let pairs = try values.sorted { $0.key < $1.key }.map {
+                (key: try $0.key.literal(of: key, at: span), value: try $0.value.literal(of: value, at: span))
+            }
+            let entries = try Literal.dictionaryLiteral(pairs, key: key, value: value, at: span)
+            if case .totalMap = type { return try .apply(.fixedDomain, [entries], at: span) }
+            return entries
+        case (.record(let record), .record(let declared)):
+            guard declared.fields.count == record.fields.count else { throw invalid(type, at: span) }
+            let fields = try declared.fields.map { field in
+                guard let value = record.value(named: field.name) else { throw invalid(type, at: span) }
+                return try value.literal(of: field.type, at: span)
+            }
+            return try .record(declared, fields, at: span)
+        default: throw invalid(type, at: span)
+        }
+    }
+}

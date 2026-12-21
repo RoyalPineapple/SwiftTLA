@@ -7,7 +7,18 @@ public struct Model: Hashable, Sendable {
     public let name: Name
     public let span: SourceSpan
     public let constants: [Constant]
-    public let settings: [Setting]
+    public private(set) var settings: [Setting]
+
+    /// Bind one run's typed values without reading the source again. Preserve
+    /// every other declaration and check the values against their declared types.
+    package func bindingSettings(_ value: (Setting) throws -> Expr) throws -> Self {
+        var result = self
+        result.settings = try settings.map {
+            Setting(name: $0.name, type: $0.type, value: try value($0), span: $0.span)
+        }
+        try result.checkAgreement()
+        return result
+    }
     public let fields: [Field]
     /// A symbolic Seq(S) in Init can be checked for membership but cannot be enumerated.
     public var hasUnboundedInitialDomain: Bool {

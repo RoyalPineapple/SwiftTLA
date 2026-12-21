@@ -71,9 +71,9 @@ package struct NativeCounterexampleRun: Sendable {
             case .safetyViolation:
                 let reported = rendered.invariantNames.union(rendered.reachabilityNames).filter { name in
                     stdout.split(whereSeparator: \.isNewline).contains {
-                        $0 == "Error: Invariant \(name) is violated."
+                        $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
                             || (replay.trace.steps.count == 1
-                                && $0 == "Error: Invariant \(name) is violated by the initial state:")
+                                && $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
                     }
                 }
                 guard reported.count == 1, let name = reported.first else {

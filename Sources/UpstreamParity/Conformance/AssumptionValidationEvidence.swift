@@ -245,7 +245,7 @@ package enum AssumptionValidationEvidence {
         return report
     }
 
-    private static func requireAssumptionsOnly(_ rendered: RenderedSpecification, id: String) throws {
+    private static func requireAssumptionsOnly(_ rendered: any GraphSpecification, id: String) throws {
         guard rendered.isAssumptionsOnly, rendered.actions.isEmpty, rendered.checkNames.isEmpty,
               !rendered.checksDeadlock else {
             throw AssumptionValidationError.invalidScenario(id)

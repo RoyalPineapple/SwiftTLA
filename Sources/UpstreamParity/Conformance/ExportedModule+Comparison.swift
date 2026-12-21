@@ -23,7 +23,8 @@ extension ExportedModule {
                 try visit(target)
             }
         }
-        let configuration = try checks.selecting(names, checkDeadlock: checkDeadlock, behavior: behavior, symmetry: symmetry)
+        let configuration = try checks.selecting(names, checkDeadlock: checkDeadlock, behavior: behavior,
+            symmetry: symmetry, search: .firstViolation)
         try visit(self)
         let root = identifiers.module.text
         let provenance: TLAModuleBundle.Provenance
