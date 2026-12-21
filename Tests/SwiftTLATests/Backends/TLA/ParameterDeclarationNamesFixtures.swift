@@ -17,10 +17,6 @@ struct LabeledParametersModel {
         try #when(enabled && count < limit)
         count += 1
     }
-
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        [.init("oneVisit", label: "One visit", configuration: .init(limit: 1, enabled: true), checking: [])]
-    }
 }
 
 @TLAModel
@@ -37,10 +33,6 @@ struct UpstreamDeclarationNames {
     }
 
     @TLAName("Unpublished") @Invariant var unpublished: Bool { nextSequence == 0 }
-
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        [.init("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
-    }
 }
 
 /// A configured `leader` and the model value `Node.leader` are both written `Leader`. The model has no steps: it is
@@ -64,7 +56,21 @@ struct ParameterAndModelValueNames {
 
     @TLAName("Fixed") @Invariant var fixedIsLeader: Bool { fixed == Node.leader }
     @TLAName("Selected") @Invariant var selectedIsConfigured: Bool { selected == leader }
+}
 
+extension LabeledParametersModel {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("oneVisit", label: "One visit", configuration: .init(limit: 1, enabled: true), checking: [])]
+    }
+}
+
+extension UpstreamDeclarationNames {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
+    }
+}
+
+extension ParameterAndModelValueNames {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
