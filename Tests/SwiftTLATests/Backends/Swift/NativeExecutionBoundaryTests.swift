@@ -199,17 +199,11 @@ import UpstreamParity
 
     @Test("generated TLA export rejects a different target Int width")
     func rejectsCrossWidthExport() throws {
-        let source = TLAModuleSource(name: "WidthMismatch", extends: [], body: [])
-        do {
-            _ = try RenderedSpecification(_generatedModule: source,
-                compilationIdentity: "width-mismatch", declarations: [], _generatedConstants: [], checkDeadlock: false,
-                _generatedIntegerBitWidth: Int.bitWidth - 1, _generatedIntrinsicInvariants: [],
-                invariants: [], reachabilityProperties: [], properties: [], refinements: [],
-                symmetry: [], actions: [])
-            Issue.record("Expected a target-width diagnostic")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .compilationIdentityMismatch)
-            #expect(diagnostic.path == "generatedIntegerBitWidth")
+        let turn = try CheckedTurn(source: "@TLAModel struct WidthMismatch { private(set) var value = 0 }",
+            declaration: "WidthMismatch")
+        let otherWidth = Int.bitWidth == 64 ? 32 : 64
+        #expect(throws: TLAModuleBundleIntegrityError.incompatibleIntegerWidth(exported: Int.bitWidth, target: otherWidth)) {
+            try turn.exported.comparisonBundle(checking: [], checkDeadlock: false, targetIntegerBitWidth: otherWidth)
         }
     }
 

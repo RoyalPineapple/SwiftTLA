@@ -8,8 +8,12 @@ extension ExportedModule {
     package func comparisonBundle(
         checking names: Set<TLAName>, checkDeadlock: Bool,
         behavior: ExportedConfiguration.Behavior = .specification, symmetry: TLAName? = nil,
-        view: TLAName? = nil, profile: TLAName? = nil, identity: CompilationIdentity? = nil
+        view: TLAName? = nil, profile: TLAName? = nil, identity: CompilationIdentity? = nil,
+        targetIntegerBitWidth: Int = Int.bitWidth
     ) throws -> TLAModuleBundle {
+        guard targetIntegerBitWidth == Int.bitWidth else {
+            throw TLAModuleBundleIntegrityError.incompatibleIntegerWidth(exported: Int.bitWidth, target: targetIntegerBitWidth)
+        }
         var modules: [String: TLAModuleFile] = [:]
         var edges: [TLAModuleBundle.ModuleDependency] = []
         func visit(_ current: ExportedModule, path: [String]) throws {

@@ -40,13 +40,17 @@ struct ActionFrameConditionTests {
         }
         #expect(left != right)
 
-        let renderer = TLAEmitter(moduleName: spec.name, reservedNames: [],
-            layout: compiled.layout, bindings: compiled.bindings,
-            operators: compiled.semantics.operators,
-            actions: compiled.semantics.behavior.actions, functions: [])
-        let rendered = try renderer.action(action.body)
-        #expect(rendered.contains("UNCHANGED left"))
-        #expect(rendered.contains("UNCHANGED right"))
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Selection {
+                private(set) var left = 0
+                private(set) var right = 0
+                @Action mutating func stay() throws {
+                    let selected = try #oneOf(Set([0]))
+                    try #when(selected == 0)
+                }
+            }
+            """, declaration: "Selection")
+        #expect(try turn.definition("stay") == #"\E selected \in {0} : selected = 0 /\ UNCHANGED <<left, right>>"#)
     }
 
     @Test("every enabled branch must account for every model variable")

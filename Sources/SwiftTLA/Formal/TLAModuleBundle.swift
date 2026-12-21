@@ -22,6 +22,7 @@ public struct TLAModuleFile: Sendable, Equatable {
 /// Reports a mismatch between emitted files and the linked module closure
 /// staged for TLC.
 package enum TLAModuleBundleIntegrityError: Error, Equatable, Sendable, CustomStringConvertible {
+  case incompatibleIntegerWidth(exported: Int, target: Int)
   case duplicateModule(String)
   case missingModule(module: String, importedBy: String, line: Int)
   case undeclaredModule(module: String, root: String)
@@ -30,6 +31,8 @@ package enum TLAModuleBundleIntegrityError: Error, Equatable, Sendable, CustomSt
 
   package var description: String {
     switch self {
+    case .incompatibleIntegerWidth(let exported, let target):
+      return "The exported model uses \(exported)-bit Int values but the target uses \(target)-bit Int values."
     case .duplicateModule(let name):
       return "The module bundle contains more than one \(name).tla source file."
     case .missingModule(let module, let importedBy, let line):
