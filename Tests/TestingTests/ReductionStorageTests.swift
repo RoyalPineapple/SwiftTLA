@@ -77,10 +77,10 @@ struct ReductionStorageTests {
         _ = try store(key, payload)
     }
 
-    @Test("Concurrent readers build once and all receive the same complete payload")
-    func concurrentMisses() async throws {
-        defer { try? FileManager.default.removeItem(at: root) }
-        let directory = root
+    @Test("Concurrent readers build once and all receive the same complete payload", arguments: 0..<12)
+    func concurrentMisses(_ round: Int) async throws {
+        let directory = root.appendingPathExtension(String(round))
+        defer { try? FileManager.default.removeItem(at: directory) }
         let identity = key
         let results = try await withThrowingTaskGroup(of: (Bool, Data).self) { group in
             for index in 0..<8 {

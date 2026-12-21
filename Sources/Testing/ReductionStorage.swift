@@ -103,7 +103,13 @@ struct ReductionStorage: LinkedReductionStore {
 
     /// Keep a separate, stable lock file. Replacing the entry must not release waiters on a different inode.
     private func acquire(_ name: String, in directory: Int32) -> Int32 {
-        let descriptor = openat(directory, name, O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0o600)
+        let flags = O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC
+        // Darwin can return ENOENT to a concurrent creator of the same lock.
+        // One caller creates it. Everyone else opens the winner's stable inode.
+        var descriptor = openat(directory, name, flags | O_CREAT | O_EXCL, 0o600)
+        if descriptor < 0 && (errno == EEXIST || errno == ENOENT) {
+            descriptor = openat(directory, name, flags)
+        }
         guard descriptor >= 0 else { return -1 }
         guard regularFileSize(descriptor) != nil else {
             close(descriptor)
