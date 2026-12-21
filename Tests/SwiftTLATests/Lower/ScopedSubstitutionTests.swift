@@ -49,13 +49,12 @@ struct ScopedSubstitutionTests {
         let body = StateExpr.add(.variable("number"), .variable("Base"))
         let values: [String: StateExpr] = ["number": .value(.int(99)), "Base": .variable("number")]
         let recursive = RecursiveFunc(name: "AddBase", params: ["number"], body: body).substitutingVariables(values)
-        let definition = FormalOperatorDefinition(name: "AddBase", parameters: [.value("number")], body: body,
-            dependencies: ["Base"]).substitutingVariables(values)
+        let definition = FormalOperatorDefinition(name: "AddBase", parameters: [.value("number")], body: body)
+            .substitutingVariables(values)
         #expect(recursive.params == ["number_1"])
         #expect(definition.parameters == [.value("number_1")])
         #expect(recursive.body == .add(.variable("number_1"), .variable("number")))
         #expect(definition.body == recursive.body)
-        #expect(definition.dependencies == ["Base"])
     }
 
     @Test("Action substitution preserves caller references under existential and local binders")

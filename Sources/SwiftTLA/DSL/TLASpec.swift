@@ -545,60 +545,12 @@ public struct FormalOperatorDecl: SpecComponent, Equatable {
   public init(_ definition: FormalOperatorDefinition) {
     self.definition = definition
   }
+
+  init(_ name: String, parameters: [FormalParameter], body: StateExpr) {
+    self.init(FormalOperatorDefinition(name: name, parameters: parameters, body: body))
+  }
 }
 
-public func FormalDefinition(
-  _ name: String,
-  parameters: [FormalParameter],
-  body: StateExpr,
-  dependsOn: [String] = []
-) -> FormalOperatorDecl {
-  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body, dependencies: dependsOn))
-}
-
-public func FormalDefinition<Body: StateExprConvertible>(
-  _ name: String,
-  parameters: [FormalParameter],
-  body: Body,
-  dependsOn: [String] = []
-) -> FormalOperatorDecl {
-  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body.stateExpr, dependencies: dependsOn))
-}
-
-/// Declares a unary executable formal operator and keeps raw AST values internal.
-public func FormalDefinition<Input: TLAValueType>(
-  _ name: String,
-  taking: Input.Type,
-  dependsOn: [String] = [],
-  body: (Expr<Input>) -> some StateExprConvertible
-) -> FormalOperatorDecl {
-  let parameter = "value0"
-  return FormalOperatorDecl(FormalOperatorDefinition(
-    name: name,
-    parameters: [.value(parameter, typeName: swiftSurfaceTypeName(for: Input.self))],
-    body: body(Expr<Input>(.variable(parameter))).stateExpr,
-    dependencies: dependsOn
-  ))
-}
-
-/// Declares a binary executable formal operator and keeps raw AST values internal.
-public func FormalDefinition<First: TLAValueType, Second: TLAValueType>(
-  _ name: String,
-  taking: First.Type,
-  _ second: Second.Type,
-  dependsOn: [String] = [],
-  body: (Expr<First>, Expr<Second>) -> some StateExprConvertible
-) -> FormalOperatorDecl {
-  let first = "value0"
-  let second = "value1"
-  return FormalOperatorDecl(FormalOperatorDefinition(
-    name: name,
-    parameters: [.value(first, typeName: swiftSurfaceTypeName(for: First.self)),
-                 .value(second, typeName: swiftSurfaceTypeName(for: Second.self))],
-    body: body(Expr<First>(.variable(first)), Expr<Second>(.variable(second))).stateExpr,
-    dependencies: dependsOn
-  ))
-}
 package struct ModelPredicateClause: Sendable, Equatable {
   package let body: PredicateBody<StateExpr>
   package let sourceOffset: Int?

@@ -440,7 +440,6 @@ extension FormalOperatorDefinition {
             updatedParameters[index] = .value(name)
         }
         return Self(name: name, parameters: updatedParameters, body: scoped.body,
-            dependencies: dependencies,
             declaredResultType: declaredResultType, evaluatesArgumentsEagerly: evaluatesArgumentsEagerly)
     }
 }

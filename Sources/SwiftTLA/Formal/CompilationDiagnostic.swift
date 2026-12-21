@@ -71,8 +71,6 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case invalidFormalModuleParameter
         case duplicateFormalModuleParameter
         case unresolvedFormalModuleReplacement
-        case unresolvedDirectModuleDependency
-        case cyclicDirectModuleDependency
         case duplicateRenderedModuleDefinition
         case invalidControlLocationEncoding
         case unknownControlLocation

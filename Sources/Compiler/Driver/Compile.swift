@@ -252,7 +252,7 @@ extension TLASpec {
             code: .duplicateInvariant, path: "properties")
         try validateSymmetryDeclarations()
         try validateGeneratedRefinements()
-        let definitionOrder = try orderedDirectDefinitions()
+        try validateUnique(formalOperatorDefinitions.map(\.name), code: .duplicateRenderedModuleDefinition, path: "definitions")
         var layout = DeclTable(source: self)
         var formalControlNames: Set<String> = []
         if let duplicate = layout.controlLocations.map(\.formalName).first(where: {
@@ -380,49 +380,8 @@ extension TLASpec {
             layout: layout, bindings: resolvedBindings, semantics: semantics,
             generatedRefinements: resolvedGenerated,
             requiredStandardModules: lowerer.requiredStandardModules,
-            definitionsBeforeInstances: definitionOrder.beforeInstances,
-            definitionsAfterInstances: definitionOrder.afterInstances,
             foldedInitializations: lowerer.foldedInitializations
         )
-    }
-
-    /// Resolve declaration order before a renderer consumes the compiled module.
-    private func orderedDirectDefinitions() throws -> (beforeInstances: [Int], afterInstances: [Int]) {
-        let definitions = formalOperatorDefinitions
-        try validateUnique(definitions.map(\.name), code: .duplicateRenderedModuleDefinition, path: "definitions")
-        let instanceNames = Set(moduleInstances.map(\.name))
-        let declaredNames = instanceNames.union(definitions.map(\.name))
-        for definition in definitions {
-            for dependency in definition.dependencies where !declaredNames.contains(dependency) {
-                throw CompilationDiagnostic(
-                    code: .unresolvedDirectModuleDependency,
-                    stage: .linking,
-                    path: "definitions.\(definition.name).dependencies.\(dependency)",
-                    expected: "a definition or INSTANCE declared by this module",
-                    actual: "no declaration named '\(dependency)'",
-                    nextSafeAction: "Declare the dependency or remove it from dependsOn, then compile again."
-                )
-            }
-        }
-        // Definitions are numbered from one in declaration order. A dependency on an instance is met once the
-        // instances are declared, so it only moves the definition to the second group.
-        let numbers = Dictionary(uniqueKeysWithValues: definitions.enumerated().map { ($1.name, $0 + 1) })
-        let order = try ExportGraph.definitionOrder(
-            dependencies: definitions.map { definition in
-                definition.dependencies.filter { !instanceNames.contains($0) }.compactMap { numbers[$0] }
-            },
-            readsInstance: definitions.map { !instanceNames.isDisjoint(with: $0.dependencies) })
-        guard order.unplaced.isEmpty else {
-            throw CompilationDiagnostic(
-                code: .cyclicDirectModuleDependency,
-                stage: .linking,
-                path: "definitions",
-                expected: "an acyclic declaration dependency graph",
-                actual: order.unplaced.map { definitions[$0 - 1].name }.joined(separator: ", "),
-                nextSafeAction: "Break the declaration cycle, then compile again."
-            )
-        }
-        return (order.beforeInstances.map { $0 - 1 }, order.afterInstances.map { $0 - 1 })
     }
 
     private func validateUnique(

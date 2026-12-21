@@ -446,12 +446,12 @@ package final class ParserSession {
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
     /// The helper functions the model calls, by name. Set before the walk starts and not changed by it.
     var helperSignatures: [String: HelperSignature] = [:]
-    /// The linked instances called by the helper currently being decoded, or nil outside a helper body.
-    var helperLibraryDependencies: Set<String>?
+    /// Whether the walk is inside a helper body.
+    var isDecodingHelper = false
 
     /// Swift model bodies and pure helpers use Swift indexing and collection operations. In these bodies,
     /// `values[0]` selects formal sequence element 1, and dictionary reads unwrap with `!`.
-    var decodesHelperBody: Bool { helperLibraryDependencies != nil || authoredState.namesFieldsBare }
+    var decodesHelperBody: Bool { isDecodingHelper || authoredState.namesFieldsBare }
 
     /// Every input of the walk. A whole model is parsed through `ModelParser.parse(_:)`; parser tests decode one
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.

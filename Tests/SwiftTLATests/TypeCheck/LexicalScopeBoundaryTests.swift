@@ -158,9 +158,7 @@ struct LexicalScopeBoundaryTests {
         let module = lowered.module
         let redirected = CompiledModule(metadata: module.metadata, layout: module.layout, bindings: module.bindings,
             semantics: semantics, generatedRefinements: module.generatedRefinements,
-            requiredStandardModules: module.requiredStandardModules,
-            definitionsBeforeInstances: module.definitionsBeforeInstances,
-            definitionsAfterInstances: module.definitionsAfterInstances, foldedInitializations: module.foldedInitializations)
+            requiredStandardModules: module.requiredStandardModules, foldedInitializations: module.foldedInitializations)
         return .init(description: lowered.description, module: redirected, imports: lowered.imports,
             provenance: lowered.provenance)
     }
