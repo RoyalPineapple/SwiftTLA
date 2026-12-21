@@ -49,13 +49,15 @@ public struct Name: Hashable, Sendable {
         return String(name.dropFirst().dropLast())
     }
 
-    /// Keep explicit names fixed. An implicit field that collides with an operator
-    /// moves past every reserved name, including fields declared later.
-    package static func fieldSpellings(_ fields: [(spelling: String, explicit: Bool)], reserving names: Set<String>) -> [String] {
-        let reserved = names.union(fields.compactMap { $0.explicit ? $0.spelling : nil })
-        var taken = reserved.union(fields.map(\.spelling))
-        return fields.map { base, explicit in
-            guard !explicit, reserved.contains(base) else { return base }
+    /// Implicit fields yield to operators, generated storage also yields to explicit
+    /// fields. Keep conflicts between authored fields intact for source diagnostics.
+    package static func fieldSpellings(
+        _ fields: [(spelling: String, explicit: Bool, storage: Model.Field.Storage)], reserving names: Set<String>
+    ) -> [String] {
+        let explicitNames = Set(fields.compactMap { $0.explicit ? $0.spelling : nil })
+        var taken = names.union(fields.map(\.spelling))
+        return fields.map { base, explicit, storage in
+            guard !explicit, names.contains(base) || (storage != .state && explicitNames.contains(base)) else { return base }
             var suffix = 2
             while !taken.insert("\(base)\(suffix)").inserted { suffix += 1 }
             return "\(base)\(suffix)"

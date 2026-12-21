@@ -19,6 +19,17 @@ struct ExportNameTests {
         }
     }
 
+    @Test func anExactStateNameCannotDisplaceAnotherAuthoredField() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Publisher {
+                private(set) var published = -1
+                @TLAName("published") private(set) var nextSequence = 0
+            }
+            """, file: "Publisher.swift")
+        let model = try #require(result.models.first)
+        #expect(throws: ExportDefect.self) { try model.exported() }
+    }
+
     @Test func aProcessPositionYieldsToTheExplicitStateName() throws {
         let result = Gate.check(source: """
             @TLAModel struct Cursor {

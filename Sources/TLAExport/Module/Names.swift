@@ -223,7 +223,7 @@ struct Names {
         modelValueSymbols = symbols
         modelValues = tokens.compactMap { symbols[$0] }
         authored += modelValues
-        let fieldNames = zip(wantedFields, model.fields).map { ($0.text, $1.name.tla != nil) }
+        let fieldNames = zip(wantedFields, model.fields).map { ($0.text, $1.name.tla != nil, $1.storage) }
         fields = Name.fieldSpellings(fieldNames, reserving: Set(authored.map(\.text))).map { TLAName($0)! }
         authored += fields
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }

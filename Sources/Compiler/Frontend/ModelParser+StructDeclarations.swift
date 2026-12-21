@@ -1,4 +1,5 @@
 import SwiftTLA
+import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import SwiftTLACompilerSupport
 import SwiftSyntax
@@ -59,7 +60,7 @@ extension ParserSession {
 
     /// Registers each authored State field as a variable and declares it in the source scope.
     func registerAuthoredFields(into components: inout TLASpec, reserving actions: Set<String>) {
-        let fields = authoredStateFields.map { ($0.field.tlaName ?? $0.field.name, $0.field.tlaName != nil) }
+        let fields = authoredStateFields.map { ($0.field.tlaName ?? $0.field.name, $0.field.tlaName != nil, Model.Field.Storage.state) }
         let spellings = Name.fieldSpellings(fields, reserving: actions)
         defer { initializingStateField = nil }
         for (index, entry) in authoredStateFields.enumerated() {
