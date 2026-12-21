@@ -1,5 +1,6 @@
 import SwiftParser
 import SwiftSyntax
+import SwiftTLA
 import Testing
 @testable import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
