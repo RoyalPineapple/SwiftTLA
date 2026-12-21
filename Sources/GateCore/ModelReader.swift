@@ -1151,7 +1151,7 @@ struct ModelReader {
                 own.plan = plan
                 for (site, turn) in plan.turns.enumerated() {
                     if let call = turn.call {
-                        invocations.append(.init(call, process: own, site: site, action: actions.count + site))
+                        invocations.append(.init(call, turn: turn, process: own, site: site, action: actions.count + site))
                     }
                 }
                 resolvedProcess = own
@@ -1234,7 +1234,7 @@ struct ModelReader {
             }
             let method = holding.handlers[held.name]
             if ordinary != nil, method == nil {
-                throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of:)` method.", span: at)
+                throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
             }
             guard let delivery = held.queues?.delivery, let replies = delivery.outputs else {
                 throw Refusal(message: "The linked service has no output cases.", span: at)

@@ -39,7 +39,7 @@ struct Member {
         self.authored = authored
         self.outputGraph = outputGraph
         inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: model.actions.prefix(authored).map { action in
-            .init(name: action.name.swift, text: action.name.swift,
+            .init(name: Name.unescaped(action.name.swift), text: Name.unescaped(action.name.swift),
                 fields: action.parameters.map { .init(name: $0.name.swift, type: $0.type) })
         }, effects: true)
         outputs = model.fields.firstIndex { $0.name.swift == "$effects" }.map { FieldID($0) }
@@ -293,6 +293,8 @@ extension StmtReader {
                 return try .apply(.optionalIsNil, [lookup], at: at)
             }
             changes = [.branch(absent, then: changes, else: [], at)]
+        } else {
+            changes += try retireCalls(from: held, key: address, at: at, &scope)
         }
         return [.local(id, key, at)] + changes
     }
@@ -369,16 +371,43 @@ extension StmtReader {
         let key = try expressions.read(only.expression, &scope, expecting: copies.type)
         guard key.type == copies.type else { throw expressions.refuse(only, "The key is \(copies.type), not \(key.type).") }
         let whole = Expr.field(held.field, held.fieldType, at: at)
-        var change: (op: Op, operands: [Expr]) = (.dictRemoving, [whole, key])
-        if !infix.rightOperand.is(NilLiteralExprSyntax.self) {
+        let id = scope.block { $0.bind("copyKey", key.type, at: at) }
+        let address = Expr.local(id, key.type, at: at)
+        let insert = !infix.rightOperand.is(NilLiteralExprSyntax.self)
+        var change: (op: Op, operands: [Expr]) = (.dictRemoving, [whole, address])
+        if insert {
             guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.arguments.isEmpty, made.trailingClosure == nil,
                 made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
             else { throw expressions.refuse(infix.rightOperand, form) }
-            change = (.dictSetting, [whole, key, fresh])
+            change = (.dictSetting, [whole, address, fresh])
         }
-        do { return [.assign(held.field, try .apply(change.op, change.operands, at: at), at)] } catch {
-            throw expressions.refuse(infix, error.description)
+        let write = try malformed(infix) { () throws(Expr.Malformed) -> Stmt in
+            .assign(held.field, try .apply(change.op, change.operands, at: at), at)
         }
+        return [.local(id, key, at), write] + (try retireCalls(from: held, key: address, at: at, &scope))
+    }
+
+    /// Removal or replacement of a copy retires its outstanding return routes.
+    /// Each actual service's own queues keep their order and other recipients.
+    private func retireCalls(from held: Held, key: Expr, at: SourceSpan, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        var result: [Stmt] = []
+        for service in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            guard let queues = service.queues, service.copies == nil,
+                  queues.delivery.address.cases.contains(where: { $0.name.hasPrefix(held.role + ".") }) else { continue }
+            for queue in [queues.inbox, queues.outbox].compactMap({ $0 }) {
+                let list = Expr.field(queue, scope.fields[queue.index].type, at: at)
+                guard case .array(let message) = list.type else { continue }
+                let id = scope.block { $0.bind("queuedMessage", message, at: at) }
+                let read = Expr.local(id, message, at: at)
+                let retired = try queues.delivery.retiring(read, role: held.role, copy: key, at: at)
+                guard retired != read else { continue }
+                do throws(Expr.Malformed) {
+                    let updated = try Expr.mapped(id, over: list, body: retired, at: at)
+                    result.append(.assign(queue, updated, at))
+                } catch { throw Refusal(message: error.description, span: at) }
+            }
+        }
+        return result
     }
 
     /// The member `call` reaches: `bell.press()`, `self.bell.press()`, `$chime.send(...)`.
@@ -440,7 +469,17 @@ extension StmtReader {
                 try carry(action, of: held, arguments: nil, returning: invocation?.arguments ?? [], &inner)
             }
             if let invocation {
-                calls.append(invocation.carried(by: held, action: first + steps.count, arguments: carried.values))
+                func move(_ body: [Stmt]) throws(Refusal) -> [Stmt] {
+                    let completion = Model.Action(name: action.name, parameters: action.parameters, fairness: .none,
+                        body: body, span: invocation.span)
+                    let moved = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                        try carry(completion, of: held, arguments: nil, &inner)
+                    }
+                    guard let copies = held.copies else { return moved }
+                    let key = Expr.parameter(ParameterID(0), copies.type, at: invocation.span)
+                    return [.local(copies.key, key, invocation.span)] + moved
+                }
+                calls.append(try invocation.carried(by: held, action: first + steps.count, arguments: carried.values, moving: move))
             }
             steps.append(try held.addressed(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
                 body: reset + carried.statements, span: action.span)))
