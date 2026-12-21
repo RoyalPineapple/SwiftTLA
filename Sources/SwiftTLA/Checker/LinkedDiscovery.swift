@@ -271,11 +271,11 @@ private struct LeafGroups {
 /// Saturate the same typed domain the inbox checks on delivery. Use the first concrete
 /// witness of each child-projected key for execution, including the real scheduler.
 func discoverMember<M: SystemMemberMachine>(
-    _ first: M, node: LinkedNode, children: LinkedSearch, limit: Int, graph: inout LinkedGraph
-) throws -> [SystemMemberState] {
+    _ first: M, node: LinkedNode, children: LinkedSearch, limit: Int, keys: inout [SystemMemberState]
+) throws -> LinkedGraph {
     guard !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,
           M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty, M._systemCopyRoles.isEmpty else { throw LinkedPlanError.unsupported }
-    var states: [SystemMemberState] = [], keys: [SystemMemberState] = [], ids: [SystemMemberState: Int] = [:]
+    var states: [SystemMemberState] = [], ids: [SystemMemberState: Int] = [:]
     func admit(_ state: SystemMemberState) throws -> Int {
         let machine = try state.machine(as: M.self)
         guard machine.hasSameConfiguration(as: first) else { throw LinkedPlanError.unsupported }
@@ -288,11 +288,12 @@ func discoverMember<M: SystemMemberMachine>(
         keys.append(key)
         return id
     }
-    graph.starts = try Set(node.starts.map(admit))
+    let starts = try Set(node.starts.map(admit))
+    var rows: [LinkedGraph.Row] = []
     var names: [FormalActionCall: M.Action] = [:]
-    while graph.rows.count < states.count {
+    while rows.count < states.count {
         try LinkedPreparation.checkCancellation()
-        let state = states[graph.rows.count]
+        let state = states[rows.count]
         let machine = try state.machine(as: M.self)
         var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
         var edges = [LinkedGraph.Edge]()
@@ -301,10 +302,9 @@ func discoverMember<M: SystemMemberMachine>(
             edges.append(.init(label: label, target: try admit(next)))
         }
         row.edges = edges
-        graph.rows.append(row)
+        rows.append(row)
     }
-    graph.complete = true
-    return keys
+    return LinkedGraph(starts: starts, rows: rows, complete: true)
 }
 
 /// Binding a stored witness and exploring an open graph use the same typed transitions.

@@ -125,14 +125,16 @@ extension LinkedSearch {
                     union.route?.operations = nil
                 }
             }
-            var graph = LinkedGraph(starts: [], rows: [], complete: false)
+            // A row can discover many states before expansion of that row finishes.
+            // Recovery charges admitted keys even when no complete graph is returned.
+            var keys: [SystemMemberState] = []
             do {
-                let keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
+                let graph = try discoverMember(machine, node: union, children: children, limit: limit, keys: &keys)
                 return .complete(.init(graph: graph, keys: keys))
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                return .failed(String(describing: error), graph.rows.count)
+                return .failed(String(describing: error), keys.count)
             }
         }
 
