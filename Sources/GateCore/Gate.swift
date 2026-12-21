@@ -48,12 +48,13 @@ public enum Gate {
         var shared: [EnumDeclSyntax] = []
         var plain: [StructDeclSyntax] = []
         var diagnostics: [Diagnostic] = []
-        // A dependency can supply @TLALibrary functions and @TLAShared value enums.
+        // A dependency can supply @TLALibrary functions and @TLAShared enums and records.
         // An import cannot make a replacement for a standard operation visible to the gate.
-        var external: [String: [EnumDeclSyntax]] = [:]
+        var external: [String: (libraries: [EnumDeclSyntax], types: SharedTypes)] = [:]
         var macros = ModelMacros()
         for (module, inputs) in libraries.sorted(by: { $0.key < $1.key }) {
             var declarations: [EnumDeclSyntax] = []
+            var types: [DeclSyntax] = []
             var valid = true
             for (file, source) in inputs {
                 let parsed = Parser.parse(source: source)
@@ -66,21 +67,23 @@ public enum Gate {
                 if !world.refusals.isEmpty || tree.hasError { valid = false }
                 for statement in tree.statements {
                     if statement.item.is(ImportDeclSyntax.self) { continue }
-                    guard let item = statement.item.as(EnumDeclSyntax.self) else {
-                        valid = false
-                        continue
-                    }
-                    if item.attributes.has(Vocabulary.shared) {
-                        // Check every shared type, even if the model never mentions it.
-                        let reader = EnumReader(expressions: ExprReader(file: file))
-                        if item.attributes.has(Vocabulary.library) || (try? reader.read(item)) == nil { valid = false }
-                    } else if !item.attributes.has(Vocabulary.library) { valid = false }
-                    declarations.append(item)
+                    if let item = statement.item.as(StructDeclSyntax.self), item.attributes.has(Vocabulary.shared) {
+                        types.append(DeclSyntax(item))
+                    } else if let item = statement.item.as(EnumDeclSyntax.self) {
+                        if item.attributes.has(Vocabulary.shared) && !item.attributes.has(Vocabulary.library) {
+                            types.append(DeclSyntax(item))
+                        } else if item.attributes.has(Vocabulary.library) && !item.attributes.has(Vocabulary.shared) {
+                            declarations.append(item)
+                        } else { valid = false }
+                    } else { valid = false }
                 }
             }
-            if valid && !declarations.isEmpty { external[module] = declarations }
+            // Check every shared type, even if the model never mentions it.
+            if valid, !declarations.isEmpty || !types.isEmpty, let checked = SharedTypes(module: module, declarations: types) {
+                external[module] = (declarations, checked)
+            }
         }
-        var imported: [String: [EnumDeclSyntax]] = [:]
+        var imported: [String: [String]] = [:]
         for (file, source) in sources {
             let parsed = Parser.parse(source: source)
             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
@@ -99,7 +102,7 @@ public enum Gate {
             world.modelNames = macros.names
             let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
             world.libraries = imports.intersection(external.keys)
-            imported[file] = world.libraries.sorted().flatMap { external[$0] ?? [] }
+            imported[file] = world.libraries.sorted()
             world.scan(tree)
             diagnostics += world.refusals.map { Diagnostic($0, locations[file]!) }
         }
@@ -147,7 +150,9 @@ public enum Gate {
             var ready = waiting.filter { pending.isDisjoint(with: dependencies[$0.declaration.id, default: [:]].values) }
             if ready.isEmpty { ready = waiting }
             for (file, declaration, _) in ready {
-                var reader = ModelReader(file: file, shared: shared + (imported[file] ?? []), sharedStructs: plain)
+                let visible = (imported[file] ?? []).compactMap { external[$0] }
+                var reader = ModelReader(file: file, shared: shared + visible.flatMap(\.libraries), sharedStructs: plain)
+                reader.imports = visible.map(\.types)
                 reader.modelNames = macros.names
                 reader.declarationFiles = files
                 reader.values = values
