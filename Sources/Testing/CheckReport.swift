@@ -125,6 +125,10 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public let maximumStates: Int
     /// The distinct states the search reached. Nil when the check crashed: the search did not finish counting.
     public internal(set) var distinctStates: Int?
+    /// Validated local evidence for this model. The reusable table stays in checker storage.
+    public internal(set) var reduction: LinkedReductionSummary?
+    /// Why the current check did not publish reusable local evidence.
+    public internal(set) var reductionUnavailable: String?
     /// The linked roles considered by this check and the reason each stayed concrete, if any.
     public internal(set) var linkedRoles: [LinkedCheckScope]?
     /// Explored parent keys when the search merged equivalent linked states.

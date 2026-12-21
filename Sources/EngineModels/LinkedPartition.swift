@@ -8,12 +8,23 @@ import SwiftTLAMacros
 @Fair
 @TLAModel
 package struct LinkedPartition {
+    package struct Continuation: Hashable, Sendable, FormalCollectionElement {
+        package let label: Int
+        package let block: Int
+    }
+
+    package struct Signature: Hashable, Sendable, FormalCollectionElement {
+        package let block: Int
+        package let successors: Set<Continuation>
+    }
+
     package let observations: [Int]
     package let offsets: [Int]
     package let labels: [Int]
     package let targets: [Int]
     private(set) package var blocks: [Int]
     private(set) package var next: [Int] = []
+    private(set) package var representatives: [Signature: Int] = [:]
     private(set) package var done = false
 
     init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int]) {
@@ -35,19 +46,21 @@ package struct LinkedPartition {
             }
     }
 
-    func continuations(_ state: Int) -> Set<Int> {
+    func continuations(_ state: Int) -> Set<Continuation> {
         Set((offsets[state]..<offsets[state + 1]).map { edge in
-            labels[edge] * observations.count + blocks[targets[edge]]
+            Continuation(label: labels[edge], block: blocks[targets[edge]])
         })
     }
 
     @Action mutating func classify() throws {
         try #when(!done && next.count < blocks.count)
         let state = next.count
-        let matches = (0..<state + 1).filter { earlier in
-            blocks[earlier] == blocks[state] && continuations(earlier) == continuations(state)
+        let signature = Signature(block: blocks[state], successors: continuations(state))
+        let first = representatives[signature, default: state]
+        if first == state {
+            representatives.updateValue(state, forKey: signature)
         }
-        next.append(matches[0])
+        next.append(first)
     }
 
     @Action mutating func finishRound() throws {
@@ -55,6 +68,7 @@ package struct LinkedPartition {
         done = blocks == next
         blocks = next
         next = []
+        representatives = [:]
     }
 
     @Invariant var stable: Bool {
