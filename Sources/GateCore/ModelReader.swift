@@ -455,7 +455,7 @@ struct ModelReader {
             parts.sort { $0.span.utf8.lowerBound < $1.span.utf8.lowerBound }
             if let position { parts.append(position) }
             let expected = parts.map { "\($0.name):" }.joined()
-            guard projection.fields.map(\.label) == parts.map(\.name) else {
+            guard projection.fields.map(\.label) == parts.map({ Name.unescaped($0.name) }) else {
                 throw expressions.refuse(
                     call, "Give every setting and state property of `\(type)`, by name, in the order declared: `\(type)(\(expected))`.")
             }

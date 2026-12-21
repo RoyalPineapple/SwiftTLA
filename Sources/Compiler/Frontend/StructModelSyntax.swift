@@ -523,10 +523,6 @@ package struct StructModelSyntax {
             throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
     }
-
-    static func formalName(in attributes: AttributeListSyntax, swiftName: String) throws(SourceParseDiagnostic) -> String {
-        try spellings(in: attributes, acceptsLabel: true).formal ?? swiftName
-    }
 }
 
 extension AccessorBlockSyntax {

@@ -83,10 +83,10 @@ extension Gate {
             }
             var seen = Set<String>()
             fields = try call.arguments.map { argument throws(HeaderError) in
-                guard let label = argument.label?.identifier?.name, seen.insert(label).inserted else {
+                guard let label = argument.label.map({ Name.unescaped($0.text) }), seen.insert(label).inserted else {
                     throw HeaderError(message: "Supply each refinement field once with its Swift label.", source: argument)
                 }
-                guard let (_, projected) = Gate.refinementArgument(argument.expression) else {
+                guard let projected = Gate.isProjection(argument.expression) else {
                     throw HeaderError(message: "Give `formalProjection` one field value.", source: argument)
                 }
                 return Field(label: label, projected: projected, member: Gate.refinementMember(argument.expression))
@@ -127,13 +127,13 @@ extension Gate {
 
     /// A projected value is written in the source model's types. The receiving field
     /// determines the type of the conversion.
-    private static func refinementArgument(_ expression: ExprSyntax) -> (ExprSyntax, Bool)? {
+    private static func isProjection(_ expression: ExprSyntax) -> Bool? {
         guard let call = expression.as(FunctionCallExprSyntax.self),
               ["formalProjection", "SwiftTLA.formalProjection"].contains(call.calledExpression.trimmedDescription)
-        else { return (expression, false) }
+        else { return false }
         guard call.arguments.count == 1, let first = call.arguments.first,
               first.label == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
-        return (first.expression, true)
+        return true
     }
 }
 
