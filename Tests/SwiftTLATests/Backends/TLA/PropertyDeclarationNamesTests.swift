@@ -93,6 +93,7 @@ struct PropertyDeclarationNamesTests {
         // The generated machine's `formalPropertyNames` maps the property's case to its formal name.
         let nativeNames = try model.nativeMembers().map(\.description).joined(separator: "\n")
         #expect(nativeNames.contains(".\(name): \"\(formalName)\""))
+        #expect(nativeNames.contains("_model.`\(name)`"))
         #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
     }
 
