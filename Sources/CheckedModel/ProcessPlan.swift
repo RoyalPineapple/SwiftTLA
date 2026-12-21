@@ -84,7 +84,7 @@ extension Model.Process {
 
         /// A request issued at the end of a turn. The enclosing process and
         /// turn index identify its caller. Only delivery may fill the result
-        /// field and enable the continuation. A nil continuation terminates.
+        /// field and follow the enclosing turn's checked continuation.
         package struct Call: Hashable, Sendable {
             package let role: String
             package let action: Name
@@ -93,18 +93,16 @@ extension Model.Process {
             package let arguments: [Expr]
             package let result: FieldID
             package let waiting: FieldID
-            package let continuation: Int?
             package let span: SourceSpan
 
             package init(
-                role: String, action: Name, arguments: [Expr], result: FieldID, waiting: FieldID, continuation: Int?, span: SourceSpan
+                role: String, action: Name, arguments: [Expr], result: FieldID, waiting: FieldID, span: SourceSpan
             ) {
                 self.role = role
                 self.action = action
                 self.arguments = arguments
                 self.result = result
                 self.waiting = waiting
-                self.continuation = continuation
                 self.span = span
             }
         }

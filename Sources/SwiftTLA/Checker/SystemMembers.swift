@@ -910,7 +910,17 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         isCopies = true
-        copyStarts = { try Machine.initialMachines().map { SystemMemberState($0) } }
+        // Defer the lookup until after Spec.members has finished initialization.
+        // Each use site supplies exactly this role's required links, independent of
+        // any enclosing initialization or TaskLocal active during a query.
+        @Sendable func starts() throws -> [Machine] {
+            guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
+                throw SystemMachineError.memberMismatch
+            }
+            let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
+            return try SystemLinkReference.$supplied.withValue(supplied) { try Machine.initialMachines() }
+        }
+        copyStarts = { try starts().map { SystemMemberState($0) } }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
         isLinked = linked
         insideStepCount = Machine._systemInsideStepCount
@@ -940,16 +950,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func path(_ number: Int) -> String {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
-        // A copy's fields, in the order its model declares them, and its claims, read once from the model's start.
-        let template = try? Machine.initialMachines().first
-        let fieldOrder = (try? template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) }) ?? []
         initial = { _ in
             let boundClient = !SystemLinkReference.supplied.isEmpty
                 && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
             guard !(Machine.self is any ScheduledSystem.Type) || boundClient else {
                 throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
             }
-            if !SystemLinkReference.supplied.isEmpty { _ = try Machine.initialMachines() }
+            if !SystemLinkReference.supplied.isEmpty { _ = try starts() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in
@@ -977,14 +984,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         temporal = { _, checking, _ in
             let selected = own(checking)
-            guard try selected.isEmpty || (template?.temporalProperties(checking: selected).isEmpty ?? true) else {
+            guard try selected.isEmpty || (starts().first?.temporalProperties(checking: selected).isEmpty ?? true) else {
                 throw SystemMachineError.copiesNotBuilt(role, "temporal claims of copies")
             }
             return [:]
         }
         // A fair turn of one copy does not discharge another copy's obligation.
-        fairness = { _, index in
-            guard let template, Machine._systemInsideStepCount > 0 else { return [] }
+        fairness = { state, index in
+            guard Machine._systemInsideStepCount > 0 else { return [] }
+            guard let template = try state.copies(as: Machine.self).first?.machine ?? starts().first else { return [] }
             let conditions = try template.fairnessConditions()
             return _memberIDPool(MemberID<Machine.SystemModel>.self).flatMap { id in
                 conditions.map { condition -> MachineFairnessCondition<SystemSnapshot, Spec.Action> in
@@ -1005,6 +1013,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         projection = { state in
             let copies = try state.copies(as: Machine.self)
+            let template = try copies.first?.machine ?? starts().first
+            let fieldOrder = try template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) } ?? []
             var fields: [String: [TLAValue: TLAValue]] = [:]
             for name in fieldOrder { fields[name] = [:] }
             for copy in copies {

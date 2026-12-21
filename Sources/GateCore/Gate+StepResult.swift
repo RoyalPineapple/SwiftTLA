@@ -77,7 +77,7 @@ extension Gate {
             return result
         }
 
-        static func signature(of step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
+        private static func signature(of step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
             guard (step.name.identifier?.name ?? step.name.text) != "finished" else {
                 throw HeaderError(message: "`finished` is the position after the last step; name the step something else.", source: step.name)
             }

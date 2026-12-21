@@ -55,14 +55,27 @@ extension LinkedExpansion {
                 """
             ]
         }
-        let start = declaration.as(VariableDeclSyntax.self)?.bindings.first?.initializer == nil
-            ? " = .init(_requiring: \(String(reflecting: name)))" : ""
-        return [
-            "private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>\(raw: start)",
-            "var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { _\(raw: name) }"
-        ]
+        // A peer expansion cannot see an enclosing init. The host resolves whether
+        // an uninitialized declaration is constructed there or supplied by its parent.
+        let door: DeclSyntax = "var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { _\(raw: name) }"
+        guard declaration.as(VariableDeclSyntax.self)?.bindings.first?.initializer != nil else { return [door] }
+        return ["private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>", door]
     }
+}
 
+extension ModelExpansion {
+    static func linkedStorage(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
+        (system.members + system.requirements).compactMap { member in
+            guard member.isLinked, !member.isCopies,
+                  let variable = member.site.as(VariableDeclSyntax.self),
+                  variable.bindings.first?.initializer == nil else { return nil }
+            let start = member.requiresLink ? " = .init(_requiring: \(String(reflecting: member.handle)))" : ""
+            return "private var _\(raw: member.handle): SwiftTLA.LinkedDoor<\(raw: member.typeName)>\(raw: start)"
+        }
+    }
+}
+
+extension LinkedExpansion {
     /// The property's name and the member's type: its annotation, or the type its initial value builds, `Chime(...)`.
     private static func copyModel(_ declaration: some DeclSyntaxProtocol) -> String? {
         declaration.as(VariableDeclSyntax.self)?.bindings.first?.typeAnnotation?.type

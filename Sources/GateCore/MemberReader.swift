@@ -202,6 +202,31 @@ struct Holding {
     }
     /// `@Outputs(of: \Self.name)` methods, by the member's property name.
     var handlers: [String: FunctionDeclSyntax] = [:]
+    /// Output methods in declaration order. The dictionary above also contains
+    /// inline owned handlers, which have no queue.
+    var linkedHandlers: [String] = []
+
+    /// Resolve each local wire to its actual stored queue once. Nested members
+    /// carry their own queues in their records and never contribute to a
+    /// parent's pending-delivery observations.
+    func localWires() -> [(owner: Held, field: FieldID, capacity: Int)] {
+        let linked = owned.values.filter { $0.queues != nil }.sorted { $0.field.index < $1.field.index }
+        let outputs = Set(linked.compactMap { $0.queues?.outbox == nil ? nil : $0.name })
+        let layout = LinkedWire.layout(handlers: linkedHandlers.filter(outputs.contains),
+                                       inputs: linked.map(\.name), replies: outputs)
+        return layout.compactMap { wire in
+            let role: String
+            let input: Bool
+            switch wire {
+            case .input(let name): (role, input) = (name, true)
+            case .output(let name), .reply(let name): (role, input) = (name, false)
+            }
+            guard let held = owned[role], let queues = held.queues,
+                  let field = input ? queues.inbox : queues.outbox else { return nil }
+            return (held, field, queues.capacity)
+        }
+    }
+
     /// The outputs being taken, outermost first, as `member.output`. `OwnedOutputGraph` has refused every loop
     /// before any body is read, so one met again is a defect here.
     var active: [String] = []

@@ -194,14 +194,19 @@ extension ImplicitProcessGateTests {
         let result = Gate.check(source: source, file: "Ticket.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "Ticket" })
-        let plan = try #require(model.processes.first?.plan)
+        let process = try #require(model.processes.first)
+        let plan = try #require(process.plan)
         #expect(plan.turns.count == 2)
         let request = try #require(plan.turns.first?.call)
         let capture = try #require(plan.turns.first?.captures.first)
         #expect(request.result != capture.field)
         #expect(plan.turns[0].inputs.isEmpty)
         #expect(plan.turns[0].bindings.isEmpty)
-        #expect(request.continuation == 1)
+        #expect(plan.turns[0].completed.contains { statement in
+            if case .assign(let field, let value, _) = statement, field == process.position,
+               case .enumCase(1, _) = value.kind { return true }
+            return false
+        })
         #expect(plan.turns[1].inputs.map(\.name).sorted() == ["accepted", "count"])
     }
 }
@@ -266,7 +271,11 @@ extension ImplicitProcessGateTests {
         let plan = try #require(process.plan)
         #expect(plan.turns.count == 3)
         #expect(plan.turns.compactMap(\.call).count == 2)
-        #expect(plan.turns[1].call?.continuation == 2)
+        #expect(plan.turns[1].completed.contains { statement in
+            if case .assign(let field, let value, _) = statement, field == process.position,
+               case .enumCase(2, _) = value.kind { return true }
+            return false
+        })
         let secondRequest = model.actions[process.steps[1]]
         let first = try #require(model.fields.firstIndex { $0.name.swift == "first" })
         #expect(secondRequest.body.contains { if case .assign(let field, _, _) = $0 { field.index == first } else { false } })

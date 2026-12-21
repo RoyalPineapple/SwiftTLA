@@ -415,14 +415,6 @@ struct ModelReader {
             }
             return parameters
         }
-        func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
-            var value = body.first?.item.as(ExprSyntax.self)
-            if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
-            guard body.count == 1, let value else { throw expressions.refuse(node, TemporalReader.form) }
-            var reader = expressions
-            reader.selectedActions = steps
-            return try TemporalReader(expressions: reader).read(value, &scope)
-        }
         var temporals: [Model.Temporal] = []
         var refinements: [Model.Refinement] = []
         /// `@Refinement var name: Target { Target(setting: value, ..., field: value, ...) }`.
@@ -730,6 +722,7 @@ struct ModelReader {
                 }
                 guard holding.handlers[name] == nil else { throw expressions.refuse(mark, "`\(name)` has one `@Outputs(of:)` method.") }
                 holding.handlers[name] = function
+                if holding.owned[name]?.queues != nil { holding.linkedHandlers.append(name) }
                 return
             }
             if function.attributes.has(Vocabulary.action) {
@@ -1017,6 +1010,18 @@ struct ModelReader {
         }
         if let output = header.output { readOutputs(output) }
 
+        let localWires = holding.localWires()
+        let pendingFields: [FieldID]? = localWires.isEmpty ? nil : localWires.map(\.field)
+        func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
+            var value = body.first?.item.as(ExprSyntax.self)
+            if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
+            guard body.count == 1, let value else { throw expressions.refuse(node, TemporalReader.form) }
+            var reader = expressions
+            reader.selectedActions = steps
+            scope.pendingDeliveryQueues = pendingFields
+            defer { scope.pendingDeliveryQueues = nil }
+            return try TemporalReader(expressions: reader).read(value, &scope)
+        }
         var symmetries: [Model.Symmetry] = []
         var groups: [(CodeBlockItemListSyntax, Name)] = []
         func readClaim(_ variable: VariableDeclSyntax) throws(Refusal) {
@@ -1052,7 +1057,11 @@ struct ModelReader {
             var claim = expressions
             claim.readsArrival = true
             claim.recordsEvaluations = role == .assumption && fields.isEmpty && steps.isEmpty && processFunction == nil
-            if role != .assumption { claim.selectedActions = steps }
+            if role != .assumption {
+                claim.selectedActions = steps
+                scope.pendingDeliveryQueues = pendingFields
+            }
+            defer { scope.pendingDeliveryQueues = nil }
             let condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: claim, scope: &scope)
             // An assumption is about the constants and settings: it is asked once, before any state.
             if role == .assumption {
@@ -1193,16 +1202,15 @@ struct ModelReader {
                         field: held.field, path: [position] + take.path, address: take.address, body: body, span: take.span))
                 }
             } catch { refusals.append(error) }
-            guard let queues = held.queues else { continue }
-            // Reserve the queue action indices before carrying process turns. Returns
-            // use the actual checked invocation records collected from those turns.
-            for queue in [queues.inbox, queues.outbox].compactMap({ $0 }) {
-                let field = fields[queue.index]
-                ownTakes.append((held, queue, actions.count, takes.count))
-                actions.append(.init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span))
-                takes.append(.init(name: Name(field.name.swift + ".takes", tla: (field.name.tla ?? field.name.swift) + "_takes"),
-                    field: queue, path: [], body: [], span: field.span))
-            }
+        }
+        // Reserve local wire indices before carrying process turns. Returns use
+        // the checked invocation records collected from those turns.
+        for wire in localWires {
+            let field = fields[wire.field.index]
+            ownTakes.append((wire.owner, wire.field, actions.count, takes.count))
+            actions.append(.init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span))
+            takes.append(.init(name: Name(field.name.swift + ".takes", tla: (field.name.tla ?? field.name.swift) + "_takes"),
+                field: wire.field, path: [], body: [], span: field.span))
         }
 
         // All process steps follow the queue takes, including those of nested members.
@@ -1391,11 +1399,8 @@ struct ModelReader {
         // is a step, and `NoQueueOverfill` reports it.
         // Every queue in this model's state, its own and its members', at any depth: the field it
         // is in, the path through records to it, and its room.
-        var rooms: [(field: FieldID, path: [Int], room: Int)] = []
+        var rooms: [(field: FieldID, path: [Int], room: Int)] = localWires.map { ($0.field, [], $0.capacity) }
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
-            if let queues = held.queues {
-                rooms += [queues.inbox, queues.outbox].compactMap { $0 }.map { ($0, [], queues.capacity) }
-            }
             rooms += held.member.queues.map { (held.field, $0.path, $0.room) }
         }
         var admitted = actions
