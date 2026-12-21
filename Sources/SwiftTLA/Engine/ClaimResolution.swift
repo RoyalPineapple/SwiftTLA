@@ -827,7 +827,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("0f4737634cf7f7c0b1716fa4ecbb311ab3ffe9a6ddea65711a2ee94421172922", _build, [])
+        return ("0f4737634cf7f7c0b1716fa4ecbb311ab3ffe9a6ddea65711a2ee94421172922", _build + ":" + ReviewDecisionRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -939,6 +939,9 @@ nonisolated struct ReviewDecisionRequests: SwiftTLA.WiredEffects {
     }
     static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
+    }
+    static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
+        "7ca04e9e46852b7cab2709d6e9431ec24a92a1d5bcc4a1752684f26ebdc40960"
     }
 }
 

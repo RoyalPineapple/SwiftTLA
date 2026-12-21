@@ -1538,7 +1538,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("b62391e11879030084defa532492112086398da32b75070ff31fcc34812d7e5e", _build, [ClaimInspection.self, ClaimResolution.self])
+        return ("b62391e11879030084defa532492112086398da32b75070ff31fcc34812d7e5e", _build + ":" + ReviewRequestRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1723,6 +1723,9 @@ nonisolated struct ReviewRequestRequests: SwiftTLA.WiredEffects {
     }
     static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
+    }
+    static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
+        "c1c6dce316e799f82a298a2386a9f64d082f31b0b5813c67f3efd7d58c5e0ebd"
     }
 }
 
