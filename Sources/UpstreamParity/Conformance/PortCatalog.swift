@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLAStandardLibraries
 
 /// One case of the comparison tool: a native search of a port and the TLC configuration it is compared with. The
 /// settings past the claims (`deadlock:`, `behavior:`, `symmetry:`, `checkingMode:`, `freezing:`) are the TLC run's;
@@ -123,8 +122,6 @@ public struct PortCatalog: Sendable {
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
-    /// The declarations the ports' model plugin links, so the corpus compiles each port as its plugin does.
-    package let linked: [any TLALinked.Type]
     /// Inputs checked with the installed port target. Paths are relative to its model directory.
     public struct Sources: Sendable {
         package let module: String
@@ -142,14 +139,13 @@ public struct PortCatalog: Sendable {
     package let sources: Sources?
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
-                refinements: [String: String] = [:], linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
+                refinements: [String: String] = [:],
                 sources: Sources? = nil, referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
         self.refinements = refinements
-        self.linked = linked
         self.sources = sources
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
