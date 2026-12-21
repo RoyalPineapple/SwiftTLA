@@ -183,8 +183,8 @@ struct ChosenAssertionModel {
         assert(value == 1)
     }
 
-    @Step private mutating func choose() {
-        let picked = #oneOf([2, 3])
+    @Step private mutating func choose() throws {
+        let picked = try #oneOf([2, 3])
         value = value + picked
         if picked == 3 {
             check(3)

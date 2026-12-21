@@ -138,7 +138,8 @@ extension SwiftEmitter {
             \(model)
             for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "_model").values) {
                 \(waits.isEmpty ? "" : "guard \(waiting) else { continue }")
-                guard \(answer) else { return false }
+                let _holds = \(answer)
+                guard _holds else { return false }
             }
             return true
         }
