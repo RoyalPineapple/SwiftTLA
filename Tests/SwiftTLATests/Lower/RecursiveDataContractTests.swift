@@ -1,5 +1,6 @@
 import Foundation
 import SwiftParser
+import SwiftTLAExport
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
@@ -10,7 +11,7 @@ import Testing
 /// `switch` over its payloads. A value record that contains itself through a collection is rejected.
 ///
 /// The TLA+ encoding is TLA+'s own for trees: an enum case with a payload is a record tagged with the case name,
-/// `[tag |-> "node", values |-> <<l, k, r>>]`, a case without a payload is the tag alone, a `switch` is a `CASE`
+/// `[tag |-> "node", values |-> <<l, k, r>>]`, a case without a payload is the tag alone, a `switch` is a test
 /// on the tag with a `LET` for each binding, and the exported `TypeOK` checks a recursive value with a `RECURSIVE`
 /// predicate, since the set of all trees is infinite. The expected text below is written by hand.
 @Suite("Recursive data keeps its Swift meaning in the machine and its TLA+ meaning in the export")
@@ -22,7 +23,7 @@ struct RecursiveDataContractTests {
     }
 
     static func searchTreeExport() throws -> String {
-        try compiledFixture(SearchTreeProbe.self, in: fixture).render().tlaBundle.root.tla
+        try checkedModel(source: String(contentsOf: fixtureURL, encoding: .utf8), declaration: "SearchTreeProbe").exported().tla
     }
 
     @Test("an enum with payloads resolves to a named type whose cases the type table holds")
@@ -100,14 +101,13 @@ struct RecursiveDataContractTests {
         #expect(NamedEventProbe.Event.named(label: "go", count: 2).tlaValue == .record(TLARecord([
             .init("tag", .string("named")), .init("label", "go".tlaValue), .init("count", .int(2)),
         ])))
-        let tla = try compiledFixture(NamedEventProbe.self, in: Self.fixture).render().tlaBundle.root.tla
+        let tla = try checkedModel(source: String(contentsOf: Self.fixtureURL, encoding: .utf8), declaration: "NamedEventProbe").exported().tla
         #expect(tla.contains("[tag |-> \"named\", label |-> \"go\", count |-> 1]"), "\(tla)")
         // The helper's parameter shares the state variable's name, so the export renames it (TLA+ does not let a
         // definition's parameter hide a variable); the switch reads the renamed parameter.
         let (label, event) = try Self.definition(of: "label", in: tla)
         #expect(event != "event", "\(tla)")
-        #expect(label.contains("(CASE (\(event)).tag = \"none\" -> \"\" [] (\(event)).tag = \"named\" -> "
-            + "(LET text == (\(event)).label IN text))"), "\(tla)")
+        #expect(label.contains("IF \(event).tag = \"none\" THEN \"\" ELSE LET text == \(event).label IN text"), "\(tla)")
     }
 
     /// An exported definition and the name it gives its first parameter: `name(parameter, ...) == ...`.
@@ -131,7 +131,7 @@ struct RecursiveDataContractTests {
         #expect(Tree(formalValue: .record(TLARecord([.init("tag", .string("node"))]))) == nil)
     }
 
-    @Test("an enum case is a tagged record in the export, and a switch is a CASE on the tag")
+    @Test("an enum case is a tagged record in the export, and a switch tests the tag")
     func searchTreeExport() throws {
         let tla = try Self.searchTreeExport()
         // A case without a payload is the tag alone; the start state holds it.
@@ -139,23 +139,19 @@ struct RecursiveDataContractTests {
         // A case with a payload carries its values in order.
         #expect(tla.contains("[tag |-> \"node\", values |-> <<[tag |-> \"leaf\"], value, [tag |-> \"leaf\"]>>]"), "\(tla)")
         // The helpers recurse, as TLA+ RECURSIVE operators.
-        let recursive = try #require(tla.split(separator: "\n").first { $0.hasPrefix("RECURSIVE ") && $0.contains("insert") },
-            "\(tla)")
         for signature in ["insert(_, _)", "size(_)", "contains(_, _)"] {
-            #expect(recursive.contains(signature), "\(signature) is missing from \(recursive)")
+            #expect(tla.components(separatedBy: "\n").contains("RECURSIVE \(signature)"), "\(tla)")
         }
-        // A switch is a CASE on the tag; each payload binding is a LET over the values. The helper's parameter
-        // shares the state variable's name, so the export renames it.
+        // Each payload binding reads its own position from the renamed parameter.
         let (size, sizeTree) = try Self.definition(of: "size", in: tla)
         #expect(sizeTree != "tree", "\(tla)")
-        #expect(size.contains("size(\(sizeTree)) == (CASE (\(sizeTree)).tag = \"leaf\" -> 0 [] (\(sizeTree)).tag = \"node\" -> "
-            + "(LET left == (\(sizeTree)).values[1] right == (\(sizeTree)).values[3] IN ((size(left) + 1) + size(right))))"),
+        #expect(size.contains("size(\(sizeTree)) == IF \(sizeTree).tag = \"leaf\" THEN 0 ELSE "
+            + "LET left2 == \(sizeTree).values[1] IN LET right2 == \(sizeTree).values[3] IN size(left2) + 1 + size(right2)"),
             "\(tla)")
         let (insert, insertTree) = try Self.definition(of: "insert", in: tla)
         #expect(insertTree != "tree", "\(tla)")
-        #expect(insert.contains("(LET left == (\(insertTree)).values[1] key == (\(insertTree)).values[2] "
-            + "right == (\(insertTree)).values[3] IN"),
-            "\(tla)")
+        #expect(insert.contains("LET left == \(insertTree).values[1] IN LET key == \(insertTree).values[2] IN "
+            + "LET right == \(insertTree).values[3] IN"), "\(tla)")
         // A wildcard binds nothing.
         #expect(!tla.contains("_ == "), "\(tla)")
     }
@@ -163,36 +159,28 @@ struct RecursiveDataContractTests {
     @Test("TypeOK checks a recursive value with a RECURSIVE predicate, not set membership")
     func searchTreeTypeOK() throws {
         let tla = try Self.searchTreeExport()
-        #expect(tla.contains("RECURSIVE __SwiftTLATypeOKIsTree(_)"), "\(tla)")
-        #expect(tla.contains("/\\ __SwiftTLATypeOKIsTree(tree)"), "\(tla)")
-        #expect(tla.contains("""
-            __SwiftTLATypeOKIsTree(__SwiftTLATypeOKValue) ==
-                \\/ __SwiftTLATypeOKValue = [tag |-> "leaf"]
-                \\/ /\\ DOMAIN __SwiftTLATypeOKValue = {"tag", "values"}
-                   /\\ __SwiftTLATypeOKValue["tag"] = "node"
-                   /\\ DOMAIN __SwiftTLATypeOKValue["values"] = {1, 2, 3}
-            """), "\(tla)")
-        // Each payload value is checked by its own type's predicate; the integer one only when integers are TLA+'s.
-        #expect(tla.contains("/\\ (__SwiftTLATypeOKIsTree(__SwiftTLATypeOKValue[\"values\"][1]))"), "\(tla)")
-        #expect(tla.contains("/\\ (__SwiftTLATypeOKIsTree(__SwiftTLATypeOKValue[\"values\"][3]))"), "\(tla)")
+        #expect(tla.contains("RECURSIVE IsRecursiveValue(_)"), "\(tla)")
+        #expect(tla.contains("TypeOK == IsRecursiveValue(tree)"), "\(tla)")
+        let (predicate, item) = try Self.definition(of: "IsRecursiveValue", in: tla)
+        #expect(predicate.contains("IF \(item).tag = \"leaf\" THEN DOMAIN \(item) = {\"tag\"} ELSE "
+            + "IF \(item).tag = \"node\" THEN DOMAIN \(item) = {\"tag\", \"values\"} /\\ Len(\(item).values) = 3 "
+            + "/\\ IsRecursiveValue(\(item).values[1]) /\\ \(item).values[2] \\in Int "
+            + "/\\ IsRecursiveValue(\(item).values[3]) ELSE FALSE"), "\(tla)")
     }
 
-    @Test("TypeOK declares nested payload predicates before their first use")
-    func nestedVariantTypeOKDeclaresPayloadFirst() throws {
+    @Test("TypeOK checks a nonrecursive nested payload inline without a forward reference")
+    func nestedVariantTypeOKChecksPayloadInline() throws {
         typealias Model = NestedVariantTypeOKProbe
         var machine = try Model.Machine.makeMachine()
         #expect(machine.state.envelope == .empty)
         try machine.send(.store)
         #expect(machine.state.envelope == .nested(.number(1)))
 
-        let tla = try compiledFixture(Model.self, in: Self.fixture).render().tlaBundle.root.tla
-        let lines = tla.split(separator: "\n")
-        let payloadDeclaration = try #require(lines.firstIndex {
-            $0.hasPrefix("RECURSIVE ") && $0.contains("__SwiftTLATypeOKIsPayload(_)")
-        })
-        let envelope = try #require(lines.firstIndex { $0.hasPrefix("__SwiftTLATypeOKIsEnvelope(") })
-        #expect(payloadDeclaration < envelope)
-        #expect(tla.contains("__SwiftTLATypeOKIsPayload(__SwiftTLATypeOKValue[\"values\"][1])"))
+        let tla = try checkedModel(source: String(contentsOf: Self.fixtureURL, encoding: .utf8), declaration: "NestedVariantTypeOKProbe").exported().tla
+        #expect(tla.contains("IF envelope.tag = \"nested\" THEN DOMAIN envelope = {\"tag\", \"values\"} "
+            + "/\\ Len(envelope.values) = 1 /\\ (IF envelope.values[1].tag = \"empty\" THEN DOMAIN envelope.values[1] = {\"tag\"} "
+            + "ELSE IF envelope.values[1].tag = \"number\" THEN DOMAIN envelope.values[1] = {\"tag\", \"values\"} "
+            + "/\\ Len(envelope.values[1].values) = 1 /\\ envelope.values[1].values[1] \\in Int ELSE FALSE) ELSE FALSE"))
     }
 
     /// Decision 3. Fails without the rule: `Tree.all` is not a domain the parser reads, and the model is rejected
