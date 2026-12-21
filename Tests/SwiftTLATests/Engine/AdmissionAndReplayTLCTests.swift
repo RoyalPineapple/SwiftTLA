@@ -10,7 +10,8 @@ struct AdmissionAndReplayTLCTests {
             usesView: view, actionPermitted: view, stateAdmitted: view, knownIdentity: view, redirected: view,
             failed: true, reached: true, stopOnViolation: true, stopOnReachability: true, generated: true,
             word64: true, requestedExact: false), checking: Set(SwiftTLAEngineModels.AdmissionPolicy.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "AdmissionPolicy", id: view ? "admission-view" : "admission-boundary")
+        try compareEngineWithTLC(scenario, declaration: "AdmissionPolicy", id: view ? "admission-view" : "admission-boundary",
+                                 importing: ["AdmissionRules"])
     }
 
     @Test("TLC agrees on the two-field first-hit rule, including rejection and same-layer changes",
