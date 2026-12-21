@@ -14,7 +14,7 @@ struct NativeClaimBindingTests {
                 @Assumption var valid: Bool { limit > 0 }
                 @TLAName("Bound") @Invariant var bounded: Bool { value <= limit }
                 @TLAName("End") @Reachable var finished: Bool { value == limit }
-                @Action mutating func increment() { value += 1 }
+                @Action mutating func increment() { value += 1; assert(value > 0) }
             }
             """)
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
@@ -26,6 +26,7 @@ struct NativeClaimBindingTests {
             return try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         }
         let source = try generated(model.surface)
+        #expect(source.contains("func _assertion"))
         for getter in ["valid", "bounded", "finished"] {
             #expect(source.contains("_model.`\(getter)`"))
         }

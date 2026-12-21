@@ -2025,26 +2025,41 @@ extension SwiftEmitter {
                 checking context: inout CheckingContext<CheckingRegisters>) throws -> \(nativeBoolType) { true }
             """)
         }
-        // Load the authored struct once per group. Every selected claim calls its Swift getter.
+        var readsInvariantGetter = false
         for invariant in program.behavior.invariants {
-            guard let propertyName = model.surface.authoredStruct?.invariants[invariant.name] else {
-                throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
-            }
             let ordinal = invariant.id.ordinal
-            let value = authoredModelValue("_model.`\(propertyName)`", enabledActions: invariant.predicate.enabledActions,
-                configurationArguments: arguments)
-            declarations += try fragments.declarations("""
-            private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
-                atLevel level: \(nativeIntType)\(configurationParameters)) throws -> \(nativeBoolType) {
-                return \(value)
+            let call: String
+            // An assertion belongs to the point inside a step where it was written.
+            // Unlike an @Invariant, it has no getter on the author's struct.
+            let layout = program.layout.stateProperties[ordinal]
+            if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
+                let body = try projectingStateOnce { emitter in try emitter.expression(invariant.predicate.expression) }
+                declarations += try fragments.declarations("""
+                private static func _assertion\(ordinal)(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
+                    \(body)
+                }
+                """)
+                call = "_assertion\(ordinal)(in: _execution\(arguments))"
+            } else {
+                guard let propertyName = model.surface.authoredStruct?.invariants[invariant.name] else {
+                    throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
+                }
+                let value = authoredModelValue("_model.`\(propertyName)`", enabledActions: invariant.predicate.enabledActions,
+                    configurationArguments: arguments)
+                declarations += try fragments.declarations("""
+                private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
+                    atLevel level: \(nativeIntType)\(configurationParameters)) throws -> \(nativeBoolType) {
+                    return \(value)
+                }
+                """)
+                readsInvariantGetter = true
+                call = "_invariant\(ordinal)(in: _execution, model: _loaded.get(), atLevel: level\(arguments))"
             }
-            """)
-            let call = "_invariant\(ordinal)(in: _execution, model: _loaded.get(), atLevel: level\(arguments))"
             checks.append(
                 "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[invariant.id]!)), try !Self.\(call) "
                 + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[invariant.id]!)) }")
         }
-        if !checks.isEmpty { checks.insert(loadedModel(of: "_execution", arguments), at: 0) }
+        if readsInvariantGetter { checks.insert(loadedModel(of: "_execution", arguments), at: 0) }
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func violatedInvariants(\(checking), atLevel level: \(nativeIntType)) throws -> [Property] {
