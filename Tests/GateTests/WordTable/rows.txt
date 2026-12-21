@@ -90,6 +90,7 @@
 
 # Dictionaries
 (d: [Int: Int], a: Int) -> Int? : d[a]
+(d: [Int: Int], a: Int) -> Int? : d.mapValues { $0 + 1 }[a]
 (d: [Int: Int], a: Int) -> Int : d[a]!
 (d: [Int: Int], a: Int, b: Int) -> Int : d[a, default: b]
 (d: [Int: Int]) -> Set<Int> : Set(d.keys)
