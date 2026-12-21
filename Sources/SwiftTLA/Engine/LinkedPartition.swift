@@ -232,7 +232,7 @@ package struct LinkedPartition {
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
         fileprivate static var _configurationIdentity: String {
-            "7f5a41c1c44c655fcab2c050a970efb7bbf4c500af197f743deb4d644d5656be"
+            "23ec214edcf1337972133df520942fa335749d2141541e77d4344a4961f640b3"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`observations`: .init(swiftName: "observations", formalName: "observations"),
@@ -278,7 +278,7 @@ package struct LinkedPartition {
             "LinkedPartition"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "7f5a41c1c44c655fcab2c050a970efb7bbf4c500af197f743deb4d644d5656be"
+            "23ec214edcf1337972133df520942fa335749d2141541e77d4344a4961f640b3"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1270,7 +1270,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("6e66399bc9bb92b37cb3875b8498ea1e9eb4562ead3b7cd46ae9830e44ef9df6", _build, [])
+        return ("26dbaada00172fbf930611b21a3248295a20280865babb015bbeb0c7c23f61bd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
