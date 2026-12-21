@@ -162,7 +162,8 @@ struct StmtReader {
         if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
             do {
-                return try OutputRoute.standalone(output.field).emit(output.value, at: at)
+                let list = Expr.field(output.field, .array(output.value.type), at: at)
+                return [.assign(output.field, try .apply(.arrayAppending, [list, output.value], at: at), at)]
             } catch { throw expressions.refuse(call, error.description) }
         }
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, &scope) }
