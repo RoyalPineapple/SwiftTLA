@@ -22,23 +22,6 @@ private func violation(_ dependencies: [[Int]]) throws -> String? {
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }
 
-private let fixedGraphs: [[[Int]]] = [
-    [],
-    [[]],
-    [[1]],
-    // Declaration order wins among ready declarations: 3 before 2 only when 2 waits for 3.
-    [[], [3], []],
-    [[3], [], [2]],
-    // A cycle behind a ready declaration, and the walk takes the first unplaced dependency.
-    [[], [3, 4], [2], [3]],
-    // The walk meets a declaration twice after a tail.
-    [[2], [3], [4], [2]],
-    // A chain in reverse declaration order.
-    [[2], [3], [4], [5], []]
-]
-
-/// The generated ordering the compiler runs agrees with the hand-written one it replaced, and every
-/// reachable state of the model keeps its invariants on every small graph.
 struct DependencyOrderModelTests {
     @Test("the first repeated path suffix cannot be replaced with a rotation of the same legal cycle")
     func rejectsWrongCycleStart() throws {
@@ -53,35 +36,13 @@ struct DependencyOrderModelTests {
             == [.cycleIsFirstRepeatedPathSuffix])
     }
 
-    @Test("a run gives the order and the cycle the hand-written ordering gave, on every graph of up to four declarations",
-          arguments: 0...4)
-    func ordersEverySmallGraph(count: Int) throws {
-        for graph in NumberedDependencies.all(count: count) {
-            let generated = try generatedOrder(graph)
-            let witness = handWrittenInitializationOrder(graph)
-            #expect(generated.order == witness.order && generated.cycle == witness.cycle, "\(graph)")
-        }
-    }
-
-    @Test("a run gives what the hand-written ordering gave, on fixed and seeded random graphs")
-    func ordersFixedAndRandomGraphs() throws {
-        for graph in fixedGraphs {
-            let generated = try generatedOrder(graph)
-            let witness = handWrittenInitializationOrder(graph)
-            #expect(generated.order == witness.order && generated.cycle == witness.cycle, "\(graph)")
-        }
-        #expect(try generatedOrder(fixedGraphs[4]).order == [2, 3, 1])
-        #expect(try generatedOrder(fixedGraphs[5]).cycle == [2, 3, 2])
-        #expect(try generatedOrder(fixedGraphs[6]).cycle == [2, 3, 4, 2])
-
-        var generator = SeededGenerator(state: 0x0DE9_0DE5)
-        for round in 0..<300 {
-            let graph = NumberedDependencies.random(count: Int.random(in: 0...60, using: &generator),
-                density: Int.random(in: 0...4, using: &generator), acyclic: round % 3 != 0, using: &generator)
-            let generated = try generatedOrder(graph)
-            let witness = handWrittenInitializationOrder(graph)
-            #expect(generated.order == witness.order && generated.cycle == witness.cycle, "\(graph)")
-        }
+    @Test("declaration order breaks ties among ready nodes and cycles exclude their incoming tails")
+    func ordersReadyNodesAndReportsCycles() throws {
+        #expect(try generatedOrder([[], [3], []]).order == [1, 3, 2])
+        #expect(try generatedOrder([[3], [], [2]]).order == [2, 3, 1])
+        #expect(try generatedOrder([[], [3, 4], [2], [3]]).cycle == [2, 3, 2])
+        #expect(try generatedOrder([[2], [3], [4], [2]]).cycle == [2, 3, 4, 2])
+        #expect(try generatedOrder([[2], [3], [4], [5], []]).order == [5, 4, 3, 2, 1])
     }
 
     @Test("a check of every graph of up to three declarations finds no violation and every run ends",

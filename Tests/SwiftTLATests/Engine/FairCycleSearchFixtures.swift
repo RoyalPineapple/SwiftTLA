@@ -60,87 +60,8 @@ struct FoundFairCycle: Equatable, CustomStringConvertible {
     var description: String { "\(nodes) \(ranks)" }
 }
 
-/// What `LivenessChecker.makeCycle` returned before the `FairCycleSearch` machine replaced it, over node numbers.
-/// Kept here only as the witness the generated machine is compared with: breadth first over the full configuration,
-/// the state, whether a required state was visited, and the sets of conditions taken, disabled and enabled.
-func handWrittenFairCycle(_ problem: FairCycleProblem) -> FoundFairCycle? {
-    struct Configuration: Hashable {
-        let state: Int
-        let visitedRequiredState: Bool
-        let takenActions: Set<Int>
-        let disabledActions: Set<Int>
-        let enabledActions: Set<Int>
-    }
-    struct Path { let states: [Int]; let ranks: [Int] }
-    let scopes = Set(problem.strong.indices)
-    let root = problem.root
-
-    func cyclePathOrder(_ lhs: Path, _ rhs: Path) -> Bool {
-        if lhs.states != rhs.states { return lhs.states.lexicographicallyPrecedes(rhs.states) }
-        return lhs.ranks.lexicographicallyPrecedes(rhs.ranks)
-    }
-    func advance(_ configuration: Configuration, state: Int, edge: FairCycleProblem.Edge?) -> Configuration {
-        let taken = edge.map { edge in Set(scopes.filter { edge.takes[$0] }) } ?? []
-        let disabled = Set(scopes.filter { !problem.enabled[state - 1][$0] })
-        let present = Set(scopes.filter { problem.enabled[state - 1][$0] })
-        return Configuration(
-            state: state,
-            visitedRequiredState: configuration.visitedRequiredState || problem.required.contains(state),
-            takenActions: configuration.takenActions.union(taken),
-            disabledActions: configuration.disabledActions.union(disabled),
-            enabledActions: configuration.enabledActions.union(present))
-    }
-    func isFair(_ configuration: Configuration) -> Bool {
-        guard problem.required.isEmpty || configuration.visitedRequiredState else { return false }
-        return problem.strong.indices.allSatisfy { scope in
-            problem.strong[scope]
-                ? configuration.takenActions.contains(scope) || !configuration.enabledActions.contains(scope)
-                : configuration.takenActions.contains(scope) || configuration.disabledActions.contains(scope)
-        }
-    }
-
-    let start = Configuration(state: root, visitedRequiredState: false, takenActions: [], disabledActions: [],
-                              enabledActions: [])
-    let initial = advance(start, state: root, edge: nil)
-    var frontier: [Configuration: Path] = [initial: Path(states: [root], ranks: [])]
-    var seen = frontier
-    while !frontier.isEmpty {
-        var next: [Configuration: Path] = [:]
-        var completed: [Path] = []
-        for (configuration, path) in frontier {
-            for edge in problem.edges[configuration.state - 1] {
-                let nextConfiguration = advance(configuration, state: edge.target, edge: edge)
-                let nextPath = Path(states: path.states + [edge.target], ranks: path.ranks + [edge.rank])
-                if nextConfiguration.state == root, isFair(nextConfiguration) {
-                    completed.append(nextPath)
-                    continue
-                }
-                guard let previous = seen[nextConfiguration] else {
-                    seen[nextConfiguration] = nextPath
-                    if let pending = next[nextConfiguration], cyclePathOrder(nextPath, pending) {
-                        next[nextConfiguration] = nextPath
-                    } else if next[nextConfiguration] == nil {
-                        next[nextConfiguration] = nextPath
-                    }
-                    continue
-                }
-                if nextPath.ranks.count == previous.ranks.count, cyclePathOrder(nextPath, previous) {
-                    seen[nextConfiguration] = nextPath
-                    next[nextConfiguration] = nextPath
-                }
-            }
-        }
-        if let shortest = completed.min(by: cyclePathOrder) {
-            return FoundFairCycle(nodes: shortest.states, ranks: shortest.ranks)
-        }
-        frontier = next
-    }
-    return nil
-}
-
 /// The shortest fair closed walk from the root with at most `limit` edges, and of those the first in node order, then
-/// in rank order, found by listing every closed walk. It shares nothing with either search: it reads fairness off the
-/// whole walk, as the definition says.
+/// in rank order, found by checking fairness on each complete walk.
 func enumeratedFairCycle(_ problem: FairCycleProblem, limit: Int) -> FoundFairCycle? {
     func isFair(_ nodes: [Int], _ edges: [FairCycleProblem.Edge]) -> Bool {
         guard problem.required.isEmpty || nodes.contains(where: problem.required.contains) else { return false }
