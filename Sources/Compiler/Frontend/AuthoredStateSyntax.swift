@@ -26,18 +26,8 @@ package struct AuthoredStateField {
 
     /// Generated Swift names inferred primitives explicitly so user declarations cannot shadow them.
     package var emittedType: String {
-        func spelling(_ type: CompiledValueType) -> String {
-            switch type {
-            case .int: nativeIntType
-            case .bool: nativeBoolType
-            case .string: nativeStringType
-            case .array(let element): "[\(spelling(element))]"
-            case .dictionary(let key, let value): "[\(spelling(key)): \(spelling(value))]"
-            default: type.swiftType
-            }
-        }
         guard case .inferred(let value) = fieldType else { return type }
-        return spelling(value)
+        return value.inferredSpelling
     }
 
     package func resolvedType(using resolver: SourceTypeResolver) throws -> CompiledValueType {
@@ -191,6 +181,17 @@ package struct AuthoredStateField {
 }
 
 extension CompiledValueType {
+    var inferredSpelling: String {
+        switch self {
+        case .int: nativeIntType
+        case .bool: nativeBoolType
+        case .string: nativeStringType
+        case .array(let element): "[\(element.inferredSpelling)]"
+        case .dictionary(let key, let value): "[\(key.inferredSpelling): \(value.inferredSpelling)]"
+        default: swiftType
+        }
+    }
+
     /// Preserve the source collection shape for an unannotated literal. The gate
     /// already checked every element, including the keys of a dictionary.
     static func checkedStorage(_ type: ModelType) -> CompiledValueType? {
