@@ -6,13 +6,24 @@ extension Gate {
     /// These facts are independent of sibling declarations. A macro can use
     /// the same header as the module reader even before a service is visible.
     package struct ActionHeader: Sendable {
+        private(set) var method: FunctionDeclSyntax
+        package private(set) var parameters: [InputParameter]
         package let name: Name
         package let fairness: Model.Fairness
         package let projection: (property: TokenSyntax, path: ExprSyntax)?
         package let result: TypeSyntax?
         package let present: TypeSyntax?
 
-        init(_ method: FunctionDeclSyntax, mark: AttributeSyntax, in model: StructDeclSyntax) throws(HeaderError) {
+        func bound(to function: FunctionDeclSyntax) -> Self {
+            var copy = self
+            copy.method = function
+            copy.parameters = zip(parameters, function.signature.parameterClause.parameters).map { $0.bound(to: $1) }
+            return copy
+        }
+
+        init(_ method: FunctionDeclSyntax, mark: AttributeSyntax, parameters: [InputParameter], in model: StructDeclSyntax) throws(HeaderError) {
+            self.method = method
+            self.parameters = parameters
             guard method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), method.body != nil else {
                 throw HeaderError(message: "An action is a `mutating func` with a body.", source: method.name)
             }
@@ -34,7 +45,7 @@ extension Gate {
             }
             name = Name(method.name.text, tla: try spellings(method.attributes, acceptsLabel: false).formal)
             if let fair = try fairMark(in: method.attributes) {
-                if fair.each, method.signature.parameterClause.parameters.isEmpty {
+                if fair.each, parameters.isEmpty {
                     throw HeaderError(message: "`.each` makes an action fair to each choice of its parameters, and "
                         + "this action has none. Write `@Fair\(fair.strong ? "(.strong)" : "")`.", source: fair.attribute)
                 }

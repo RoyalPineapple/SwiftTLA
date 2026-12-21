@@ -303,14 +303,13 @@ package struct StructModelSyntax {
                 continue
             }
             if let function = member.decl.as(FunctionDeclSyntax.self) {
-                let inputs = header.parameters(of: function, in: model)
                 if let action = header.action(of: function, in: model) {
                     guard process?.names.contains(function.name.sourceIdentifierName) != true else {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: actionAttribute(function).map(Syntax.init) ?? Syntax(function.name))
                     }
                     actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
-                        swiftName: action.name.swift, parameters: inputs, input: action))
+                        swiftName: action.name.swift, parameters: action.parameters, input: action))
                 } else if let process, process.names.contains(function.name.sourceIdentifierName),
                           !procedures.contains(where: { $0.swiftName == function.name.sourceIdentifierName }) {
                     actions.append(try process.turn(function, primitives: primitives))

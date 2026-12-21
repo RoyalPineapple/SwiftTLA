@@ -42,7 +42,8 @@ extension Gate {
     /// The gate folds operators and the Swift writer blanks plain `try` and
     /// `throws`. Both retain the method's byte offset relative to its model.
     struct Inputs: Sendable {
-        var methods: [Int: (parameters: [InputParameter], action: ActionHeader?)] = [:]
+        var actions: [Int: ActionHeader] = [:]
+        var otherParameters: [Int: [InputParameter]] = [:]
 
         static func key(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Int {
             method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
@@ -58,9 +59,11 @@ extension Gate {
             for parameter in method.signature.parameterClause.parameters {
                 inputs.append(try InputParameter(parameter, process: process))
             }
-            let action: ActionHeader?
-            if let mark { action = try ActionHeader(method, mark: mark, in: model) } else { action = nil }
-            methods[key] = (inputs, action)
+            if let mark {
+                actions[key] = try ActionHeader(method, mark: mark, parameters: inputs, in: model)
+            } else {
+                otherParameters[key] = inputs
+            }
         }
     }
 
@@ -75,12 +78,12 @@ extension Gate {
 
 extension Gate.ModelHeader {
     package func action(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Gate.ActionHeader? {
-        inputs.methods[Gate.Inputs.key(method, in: model)]?.action
+        inputs.actions[Gate.Inputs.key(method, in: model)]?.bound(to: method)
     }
 
     package func parameters(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> [Gate.InputParameter] {
         let key = Gate.Inputs.key(method, in: model)
-        guard let inputs = inputs.methods[key]?.parameters else { return [] }
+        guard let inputs = inputs.otherParameters[key] ?? inputs.actions[key]?.parameters else { return [] }
         return zip(inputs, method.signature.parameterClause.parameters).map { $0.bound(to: $1) }
     }
 }

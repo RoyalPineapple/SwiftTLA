@@ -365,12 +365,12 @@ struct ModelReader {
             }
         } catch { refusals.append(error) }
 
-        var steps: [FunctionDeclSyntax] = []
+        var steps: [Gate.ActionHeader] = []
         /// `@In` parameters: each with the values it can take. Leaves them in scope.
-        func domains(_ method: FunctionDeclSyntax) throws(Refusal) -> [Model.Parameter] {
+        func domains(_ inputs: [Gate.InputParameter]) throws(Refusal) -> [Model.Parameter] {
             var parameters: [Model.Parameter] = []
             scope.parameters = []
-            for input in header.parameters(of: method, in: declaration) {
+            for input in inputs {
                 let parameter = input.syntax
                 let name = input.name
                 let type = try types.read(input.type)
@@ -704,8 +704,8 @@ struct ModelReader {
                 if holding.owned[name]?.queues != nil { holding.linkedHandlers.append(name) }
                 return
             }
-            if header.action(of: function, in: declaration) != nil {
-                steps.append(function)
+            if let input = header.action(of: function, in: declaration) {
+                steps.append(input)
                 return
             }
             if function.attributes.has(Vocabulary.process) {
@@ -865,7 +865,7 @@ struct ModelReader {
         if let function = processFunction, let body = function.body, let signature = header.process {
             do throws(Refusal) {
                 let parameters = function.signature.parameterClause.parameters
-                let family = try domains(function).first
+                let family = try domains(header.parameters(of: function, in: declaration)).first
                 if case .members(let members)? = family?.domain, !members.readFields.isEmpty {
                     throw expressions.refuse(parameters, "A process family's members come from constants and settings, not state.")
                 }
@@ -1087,7 +1087,7 @@ struct ModelReader {
         }
         func readTemporal(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
             guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
-            let parameters = try domains(function)
+            let parameters = try domains(header.parameters(of: function, in: declaration))
             temporals.append(
                 .init(name: check.name, parameters: parameters, shape: try shape(body.statements, function.name),
                     span: expressions.span(function)))
@@ -1135,14 +1135,15 @@ struct ModelReader {
             refusals.append(error)
             return nil
         }
-        for function in steps {
+        for input in steps {
             do throws(Refusal) {
-                guard let input = header.action(of: function, in: declaration), let body = function.body else {
+                let function = input.method
+                guard let body = function.body else {
                     throw expressions.refuse(function.name, "An action is a `mutating func` with a body.")
                 }
                 var resultType: ModelType?
                 if let type = input.result { resultType = try types.read(type) }
-                let parameters = try domains(function)
+                let parameters = try domains(input.parameters)
                 var projection: Expr?
                 if let (property, path) = input.projection {
                     guard let value = scope.member(property.text, at: expressions.span(path)) else {
@@ -1502,7 +1503,7 @@ struct ModelReader {
                 promises.append(try expressions.fairnessRule(body, name: name, parameter: nil, actions: actions, methods: [], &scope))
             }
             for (function, check) in fairnessFunctions {
-                let parameters = try domains(function)
+                let parameters = try domains(header.parameters(of: function, in: declaration))
                 guard parameters.count == 1, let parameter = parameters.first, let body = function.body else {
                     throw expressions.refuse(function, "A fairness method takes one participant.")
                 }
@@ -1556,7 +1557,7 @@ struct ModelReader {
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)
-            for method in steps { member.authoredSignatures[method.name.text] = method }
+            member.inputLabels = steps.map { $0.parameters.map(\.callLabel) }
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements
             member.pendingCalls = pendingCalls
