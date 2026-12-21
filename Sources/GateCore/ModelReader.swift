@@ -1232,9 +1232,7 @@ struct ModelReader {
         } catch { refusals.append(error) }
 
         var promises: [Model.FairnessGroup] = []
-        var nextFairness = Model.Fairness.none
         do throws(Refusal) {
-            nextFairness = try expressions.fairness(declaration.attributes, hasParameters: false).kind
             for variable in groups {
                 scope.parameters = []
                 promises.append(try expressions.fairnessGroup(variable, actions: actions, &scope))
@@ -1292,7 +1290,7 @@ struct ModelReader {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
                     takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
-                    nextFairness: nextFairness, fairnessGroups: promises, pools: pools)
+                    nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools)
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)

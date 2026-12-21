@@ -318,16 +318,19 @@ package struct StructModelSyntax {
         }
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
-        let process = try processMethod(in: model, checked: checked)
-        let nextFairness = try modelFairness(model)
-        let procedures = try procedureMethods(in: model, process: process)
-        try validateFairnessMarks(in: model, process: process, procedures: procedures)
-        let effects: Gate.OutputDeclaration?
-        if let header = checked?.header {
-            effects = header.output
+        let header: Gate.ModelHeader
+        if let resolved = checked?.header {
+            header = resolved
         } else {
-            do { effects = try Gate.outputDeclaration(in: model) } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
+            do { header = try Gate.modelHeader(model) } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
+            }
         }
+        let process = try processMethod(header.process, in: model, checked: checked)
+        let nextFairness: FairnessCondition? = header.nextFairness == .none ? nil
+            : header.nextFairness == .strong ? .strongFairnessNext : .weakFairnessNext
+        let procedures = try procedureMethods(in: model, process: process)
+        let effects = header.output
         var state: [Gate.StoredProperty] = []
         var configuration: [Gate.StoredProperty] = []
         var constants: [VariableDeclSyntax] = []

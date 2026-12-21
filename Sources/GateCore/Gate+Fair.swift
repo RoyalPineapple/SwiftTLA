@@ -1,4 +1,5 @@
 import SwiftSyntax
+import SwiftTLACheckedModel
 
 extension Gate {
     /// `@Fair` as written: nothing, `.strong`, `.each` or `.strong, .each`, then optionally `on: \Self.value`.
@@ -46,11 +47,41 @@ extension Gate {
         let strong: Bool
     }
 
-    /// The process signature is available even when a sibling type is not.
-    package static func processHeader(in model: StructDeclSyntax) throws(HeaderError) -> ProcessHeader? {
+    static func modelFairness(_ model: StructDeclSyntax) throws(HeaderError) -> Model.Fairness {
+        if let unfair = model.attributes.attribute(Vocabulary.unfair) {
+            throw HeaderError(message: unfairPlacement, source: unfair)
+        }
+        guard let mark = try fairMark(in: model.attributes) else { return .none }
+        guard !mark.each, mark.projection == nil else {
+            throw HeaderError(message: "On the model struct, @Fair takes nothing or `.strong`: "
+                + "`.each` and `on:` belong to an action.", source: mark.attribute)
+        }
+        return mark.strong ? .strong : .weak
+    }
+
+    private static let unfairPlacement = "Put @Unfair on a @Step method awaited by the process or one of its procedures."
+
+    /// Process marks are checked even when an unknown sibling keeps the body unresolved.
+    /// The authoring pass requires a process or procedure to await every `@Step`.
+    static func processHeader(in model: StructDeclSyntax) throws(HeaderError) -> ProcessHeader? {
         var header: ProcessHeader?
         for member in model.memberBlock.members {
-            guard let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.has(Vocabulary.process) else { continue }
+            guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
+            let step = attributes.has(Vocabulary.step)
+            if let unfair = attributes.attribute(Vocabulary.unfair), !step {
+                throw HeaderError(message: unfairPlacement, source: unfair)
+            }
+            if let fair = attributes.attribute(Vocabulary.fair) {
+                if step {
+                    throw HeaderError(message: "Only @Unfair is accepted on a step. Use @Fair(.strong) on the process "
+                        + "for strong fairness.", source: fair)
+                }
+                guard attributes.has(Vocabulary.action) || attributes.has(Vocabulary.process) else {
+                    throw HeaderError(message: "Put @Fair on an @Action method, the @Process function or the "
+                        + "@TLAModel struct.", source: fair)
+                }
+            }
+            guard let method = member.decl.as(FunctionDeclSyntax.self), attributes.has(Vocabulary.process) else { continue }
             guard header == nil else { throw HeaderError(message: "A model has one `@Process`.", source: method.name) }
             header = try processHeader(method)
         }
