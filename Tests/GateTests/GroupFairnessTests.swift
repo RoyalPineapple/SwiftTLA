@@ -27,3 +27,57 @@ struct GroupFairnessTests {
         #expect(try model.exported().tla.contains("\\A button \\in 1..2 : SF_last(press(button))"))
     }
 }
+
+extension GroupFairnessTests {
+    @Test func fairnessFixesTheParticipantAndRangesOverTheRemainingPayload() throws {
+        let model = try GateTests.model(#"""
+            @TLAModel struct Delivery {
+                let people: Set<Int>
+                private(set) var last = 0
+                @Action mutating func send(@In(\Self.people) person: Int, urgent: Bool) { last = person }
+                @Action mutating func skip(@In(\Self.people) person: Int) { last = 0 }
+                @Fairness func progress(@In(\Self.people) p: Int) -> FairnessRule<Action> {
+                    .strong(anyOf: [.send(person: p), .skip(person: p)])
+                }
+                @Fairness var required: FairnessRule<Action> { .excluding([.skip]) }
+            }
+            """#)
+        let module = try model.exported()
+        #expect(module.tla.contains("\\A participant \\in people : SF_last(progress(participant))"))
+        #expect(module.tla.contains("\\E urgent \\in BOOLEAN : send(participant, urgent)"))
+        #expect(module.tla.contains("skip(participant)"))
+        let profile = try #require(module.checks.profiles.first)
+        #expect(module.configuration.contains("SPECIFICATION Spec"))
+        #expect(try module.checks.selecting([], checkDeadlock: false, profile: profile).contains("SPECIFICATION required"))
+    }
+
+    @Test func preservingAValueRestrictsTheFairActionOnly() throws {
+        let model = try GateTests.model("""
+            @TLAModel struct Progress {
+                private(set) var failed = false
+                private(set) var done = false
+                @Action mutating func finish() { done = true }
+                @Action mutating func fail() { failed = true }
+                @Fairness var progress: FairnessRule<Action> { .weak(.next, on: done, preserving: failed) }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("progress == WF_done(Next /\\ UNCHANGED failed)"))
+        #expect(tla.contains("fail == "))
+    }
+
+    @Test func separateSettingsAreNotTheSamePopulation() {
+        let result = Gate.check(source: #"""
+            @TLAModel struct M {
+                let workers: Set<Int>
+                let all: Set<Int>
+                private(set) var last = 0
+                @Action mutating func work(@In(\Self.workers) p: Int) { last = p }
+                @Fairness func progress(@In(\Self.all) p: Int) -> FairnessRule<Action> {
+                    .weak(anyOf: [.work(p: p)])
+                }
+            }
+            """#, file: "Mismatch.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("same population") })
+    }
+}

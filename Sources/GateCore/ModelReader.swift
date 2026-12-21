@@ -540,6 +540,7 @@ struct ModelReader {
                 try declare(name, nil, [], try types.read(annotation.type), body, variable, variable.attributes)
             } catch { refusals.append(error) }
         }
+        var fairnessFunctions: [FunctionDeclSyntax] = []
         var temporalFunctions: [FunctionDeclSyntax] = []
         var actionConstraints: [FunctionDeclSyntax] = []
         var processFunction: FunctionDeclSyntax?
@@ -577,6 +578,10 @@ struct ModelReader {
                 }
                 if function.attributes.has(Vocabulary.actionConstraint) {
                     actionConstraints.append(function)
+                    continue
+                }
+                if function.attributes.has(Vocabulary.fairness) {
+                    fairnessFunctions.append(function)
                     continue
                 }
                 if function.attributes.has(Vocabulary.temporal) {
@@ -1156,7 +1161,30 @@ struct ModelReader {
         var nextFairness = Model.Fairness.none
         do throws(Refusal) {
             nextFairness = try expressions.fairness(declaration.attributes, hasParameters: false)
-            for variable in groups { promises.append(try expressions.fairnessGroup(variable, actions: actions)) }
+            for variable in groups {
+                scope.parameters = []
+                promises.append(try expressions.fairnessGroup(variable, actions: actions, &scope))
+            }
+            for function in fairnessFunctions {
+                let parameters = try domains(function.signature.parameterClause.parameters)
+                guard parameters.count == 1, let parameter = parameters.first, let body = function.body,
+                    function.attributes.unknown(besides: [Vocabulary.fairness, Vocabulary.rename]).isEmpty else {
+                    throw expressions.refuse(function, "A fairness method takes one participant.")
+                }
+                if case .members(let values) = parameter.domain, !fixed(values) {
+                    throw expressions.refuse(function, "The population of a fairness group stays fixed.")
+                }
+                let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+                promises.append(try expressions.fairnessRule(body.statements, name: name, parameter: parameter,
+                    actions: actions, methods: steps, &scope))
+            }
+            let eligible = Set(promises.flatMap { group -> [Int] in
+                if case .each = group.target { return group.actions }
+                return []
+            }).union(actions.indices.filter { [.weakEach, .strongEach].contains(actions[$0].fairness) })
+            for group in promises where group.target == .excluding && !Set(group.actions).isSubset(of: eligible) {
+                throw Refusal(message: "Exclude only actions covered by fairness for each participant.", span: group.span)
+            }
         } catch { refusals.append(error) }
         guard refusals.isEmpty else { return nil }
         do {

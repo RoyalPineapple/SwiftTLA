@@ -37,11 +37,20 @@ public struct Model: Hashable, Sendable {
     public let nextFairness: Fairness
     public let fairnessGroups: [FairnessGroup]
 
-    /// One promise over the disjunction of the listed action families.
+    /// A named promise, or a separately selectable specification that omits some promises.
     public struct FairnessGroup: Hashable, Sendable {
         public let name: Name, strong: Bool, actions: [Int], span: SourceSpan
 
-        package init(name: Name, strong: Bool, actions: [Int], span: SourceSpan) {
+        public enum Target: Hashable, Sendable {
+            case families
+            case each(Parameter)
+            case projected(parameter: Parameter?, on: Expr?, preserving: Expr?)
+            case excluding
+        }
+        public let target: Target
+
+        package init(name: Name, strong: Bool, actions: [Int], span: SourceSpan, target: Target = .families) {
+            self.target = target
             self.name = name
             self.strong = strong
             self.actions = actions

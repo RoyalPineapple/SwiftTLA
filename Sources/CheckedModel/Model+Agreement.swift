@@ -48,7 +48,23 @@ extension Model {
         }
         try require(nextFairness != .weakEach && nextFairness != .strongEach, "Next has no parameters")
         for group in fairnessGroups {
-            try require(!group.actions.isEmpty && group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
+            try require(group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
+            switch group.target {
+            case .families, .excluding:
+                try require(!group.actions.isEmpty, "empty fairness group")
+            case .each(let parameter):
+                try require(!group.actions.isEmpty && group.actions.allSatisfy { actions[$0].parameters.first?.type == parameter.type },
+                    "each grouped action must accept the same first argument")
+                if case .members(let values) = parameter.domain { try check(values, parameters: []) }
+            case .projected(let parameter, let on, let preserving):
+                try require(group.actions.count <= 1 && (on != nil || preserving != nil), "missing fairness projection")
+                let parameters = parameter.map { [$0.type] } ?? []
+                if let on { try check(on, parameters: parameters) }
+                if let preserving {
+                    try require(group.actions.isEmpty && !group.strong, "only weak fairness of Next can preserve a value")
+                    try check(preserving, parameters: parameters)
+                }
+            }
         }
         for view in helpers where view.isStateView {
             try require(view.parameters.isEmpty, "A state view takes no parameters")

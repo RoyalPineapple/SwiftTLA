@@ -51,7 +51,7 @@ struct StmtReader {
 
     /// An output handler may call a guarded step under exactly the guard the step checks.
     /// Compare resolved fields and values, so a similarly named field of another member cannot match.
-    private static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
+    static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
         guard left.type == right.type else { return false }
         switch (left.kind, right.kind) {
         case (.apply(let a, let x), .apply(let b, let y)):
