@@ -232,7 +232,7 @@ if hasPorts {
         .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Examples/Tests/Support"),
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
-            "SwiftTLA", "SwiftTLATesting",
+            "SwiftTLA", "SwiftTLATesting", "SwiftTLAGateCore",
             "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",

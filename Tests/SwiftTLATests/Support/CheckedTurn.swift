@@ -1,0 +1,55 @@
+import Foundation
+import SwiftTLA
+import SwiftTLACheckedModel
+import SwiftTLACompiler
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+import UpstreamParity
+
+/// Formal turn controls use the same checked file as the native model.
+struct CheckedTurn {
+    let checked: Model
+    let exported: ExportedModule
+    let bundle: TLAModuleBundle
+
+    init<Fixture>(_ model: Fixture.Type, in file: String) throws {
+        let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+        try self.init(source: source, declaration: String(describing: model), file: file,
+            identity: compiledFixture(model, in: file).program.identity)
+    }
+
+    init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil) throws {
+        let result = Gate.check(source: source, file: file)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let matches = result.declarations.filter { $0.record.name == declaration }
+        try #require(matches.count == 1)
+        checked = try #require(matches.first).model
+        exported = try checked.exportedForComparison()
+        let origin = try identity ?? CompiledModel(source: source, declarationNamed: declaration).program.identity
+        bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: origin)
+    }
+
+    private func identifier(_ name: String) throws -> TLAName {
+        if name == "Terminating", let terminal = exported.identifiers.terminating { return terminal }
+        let matches = exported.identifiers.actions.filter { $0.value == name }
+        try #require(matches.count == 1)
+        return try #require(matches.first).key
+    }
+
+    func action(_ name: String) throws -> String { try identifier(name).text }
+
+    func safety(_ name: String) throws -> String {
+        try exported.checks.actionSafety[identifier(name)]?.text ?? "TRUE"
+    }
+
+    func failure(_ name: String) throws -> String {
+        let id = try identifier(name)
+        return try #require(exported.checks.actionFailure[id]).text
+    }
+
+    func before(_ name: String) throws -> String {
+        let id = try identifier(name)
+        return try #require(exported.checks.actionBefore[id]).text
+    }
+}

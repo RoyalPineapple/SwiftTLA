@@ -129,7 +129,7 @@ extension ConfiguredInt64 {
                         throw Self.invalidCheckingView()
                     }
                     edits.append(SourceEdit(range: tuple.trimmedRange,
-                        replacement: InitialIntFailureObservation.checkedIntegerLiteral(value)))
+                        replacement: CheckedIntegerSyntax.checkedIntegerLiteral(value)))
                 } else if let token = node.as(TokenSyntax.self) {
                     guard token.text != marker, !names.contains(token.text), !internalNames.contains(token.text) else {
                         throw Self.invalidCheckingView()
@@ -149,7 +149,7 @@ extension ConfiguredInt64 {
                 }
                 let replacement: String
                 if name == inRange {
-                    replacement = InitialIntFailureObservation.initialIntStatePredicate(named: operands[0])
+                    replacement = CheckedIntegerSyntax.initialIntStatePredicate(named: operands[0])
                 } else if let op = operators[name] {
                     replacement = "(\(operands[0]) \(op) \(operands[1]))"
                 } else if let check = guards[name] {
@@ -213,8 +213,8 @@ extension ConfiguredInt64 {
         guard let low = checkedLiteralValue(fields.map(\.lowerBound)), let high = checkedLiteralValue(fields.map(\.upperBound)) else {
             throw invalidCheckingView()
         }
-        let first = InitialIntFailureObservation.checkedIntegerLiteral(low)
-        let last = InitialIntFailureObservation.checkedIntegerLiteral(high)
+        let first = CheckedIntegerSyntax.checkedIntegerLiteral(low)
+        let last = CheckedIntegerSyntax.checkedIntegerLiteral(high)
         return low == high ? "{\(first)}" : "\(first)..\(last)"
     }
 

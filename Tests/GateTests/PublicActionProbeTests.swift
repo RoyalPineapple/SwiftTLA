@@ -51,7 +51,7 @@ struct PublicActionProbeTests {
             start: start, target: nil, overflow: ("addition", [2, .max]))
         #expect(exported.tla.contains("add == IF add_safe"))
         #expect(exported.tla.contains("IF __SwiftIntCanAdd(value,"))
-        #expect(exported.tla.contains("\"addition\", <<__SwiftIntAdd(value,"))
+        #expect(exported.tla.contains("\"integerOverflow.addition\", <<__SwiftIntAdd(value,"))
         #expect(probe.module.tla.contains("~ENABLED add"))
         #expect(probe.module.tla.contains("add_failure"))
         #expect(probe.module.tla.contains("int64-v1"))

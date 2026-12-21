@@ -17,8 +17,9 @@ final class Translator {
     /// their callers and records each one here.
     private var helperTraps: [Int: Bool] = [:]
     private var helperFailures: [Int: TLAName] = [:]
+    private var partialReports: Set<Int> = []
     private var unorderedHelpers: Set<Int> = []
-    private let reportingFailures: Bool
+    let reportingFailures: Bool
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
 
@@ -71,6 +72,7 @@ final class Translator {
                 switch failure {
                 case .record:
                     let report = helperFailures[index] ?? fresh(names.helpers[index].text + "_failure")
+                    if !failure.complete { partialReports.insert(index) }
                     helperFailures[index] = report
                     if recursive[index] != nil { declarations.append(.recursive(report, arity: parameters.count)) }
                     declarations.append(.define(report, parameters: parameters, as: failure.value))
@@ -86,7 +88,7 @@ final class Translator {
         let condition = TLA.call(names.helpersDefined[index], arguments)
         if unorderedHelpers.contains(index) { return condition.reporting(.unordered) }
         guard let report = helperFailures[index] else { return condition }
-        return condition.reporting(.record(TLA.call(report, arguments).syntax))
+        return condition.reporting(.record(TLA.call(report, arguments).syntax, complete: !partialReports.contains(index)))
     }
 
     private func recursiveCall(
@@ -431,7 +433,17 @@ final class Translator {
         if expression.hasOrderedBounds {
             return Translated(tla: rule.tla(values), defined: operandsDefined)
         }
-        return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, rule.definedWhen?(values)]))
+        var safe = rule.definedWhen?(values)
+        if reportingFailures {
+            switch op {
+            case .intDivide, .intRemainder:
+                safe = safe?.reporting(.record(TLA.tuple([.string("divisionByZero"), .tuple([values[1]])]).syntax))
+            case .dictValue:
+                safe = safe?.reporting(.record(TLA.tuple([.string("missingKey"), .tuple([values[1]])]).syntax))
+            default: break
+            }
+        }
+        return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, safe]))
     }
 
     private func quantified(

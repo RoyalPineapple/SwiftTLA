@@ -7,6 +7,7 @@ import UpstreamParity
 extension RenderedSpecification: GraphSpecification {
     package var positionProjection: PositionProjection? { nil }
     package var publicActionChecks: [RenderedPublicActionCheck] { [] }
+    package func initialEvaluationFailureBundle(capturingRecord: Bool) -> TLAModuleBundle? { nil }
     package func violationOperator(for name: String) -> String { name }
 
     package func referenceChecks(_ names: Set<String>, checkDeadlock: Bool) throws -> (invariants: [String], properties: [String]) {

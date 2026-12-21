@@ -215,16 +215,23 @@ struct ModuleFrameAssemblyTests {
         #expect(probe.tla == """
             ---- MODULE \(name) ----
             EXTENDS \(base)
+
             VARIABLE \(name)__ProbeState
+
             ASSUME ~__SwiftTLAAnyInitialEvaluationFailure
+
             \(name)__ProbeInit == FALSE /\\ Init /\\ \(name)__ProbeState = 0
+
             \(name)__ProbeNext == FALSE /\\ \(name)__ProbeState' = \(name)__ProbeState
             ====
 
             """)
         #expect(recording.tla.hasPrefix("---- MODULE \(name) ----\nEXTENDS \(base), TLC\n"))
-        #expect(probe.cfg == (["INIT \(name)__ProbeInit", "NEXT \(name)__ProbeNext", "CHECK_DEADLOCK FALSE"]
-            + constants.map(String.init)).joined(separator: "\n") + "\n")
+        #expect(recording.tla.contains("ASSUME PrintT(__SwiftTLASelectedInitialFailureRecord) /\\ ~__SwiftTLAAnyInitialEvaluationFailure"))
+        #expect(probe.cfg == (["INIT \(name)__ProbeInit", "NEXT \(name)__ProbeNext"] + constants.map(String.init)
+            + ["CHECK_DEADLOCK FALSE"]).joined(separator: "\n") + "\n")
+        #expect(recording.cfg == probe.cfg)
+        try recording.validateDeclaredClosure()
     }
 }
 
