@@ -76,8 +76,10 @@ package struct StructModelSyntax {
     }
 
     package let model: StructDeclSyntax
-    let stateFields: [MemberBlockItemSyntax]
-    let configurationFields: [MemberBlockItemSyntax]
+    let state: [Gate.StoredProperty]
+    let settings: [Gate.StoredProperty]
+    var stateFields: [MemberBlockItemSyntax] { state.map(\.member) }
+    var configurationFields: [MemberBlockItemSyntax] { settings.map(\.member) }
     let constants: [VariableDeclSyntax]
     /// Computed instance properties: values derived from the configuration, constants or state, read by name.
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
@@ -133,10 +135,7 @@ package struct StructModelSyntax {
                 parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
             })
         }) { first, _ in first }
-        facts.defaultsChoose = stateFields.contains { field in
-            field.decl.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.tokens(viewMode: .sourceAccurate)
-                .contains { $0.text == ModelPrimitive.anyOf.rawValue } == true
-        }
+        facts.defaultsChoose = state.contains { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
         return facts
     }
 
@@ -323,11 +322,11 @@ package struct StructModelSyntax {
     /// Whether the model has a machine: state, steps, outputs or more. A model with state and no steps is checked on its
     /// starting states; its `Action` has no cases. The own part of a model with members whose `@Outputs` methods send
     /// its outputs may have neither state nor steps. A model with none is a stateless assumption module.
-    var hasMachine: Bool { process != nil || !actions.isEmpty || !stateFields.isEmpty || effectDeclaration != nil }
+    var hasMachine: Bool { process != nil || !actions.isEmpty || !state.isEmpty || effectDeclaration != nil }
 
     package var header: SpecTypeHeader {
         SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
-            configuration: configurationFields.isEmpty ? nil : Self.configurationTypeName,
+            configuration: settings.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration)
     }
 
@@ -379,8 +378,8 @@ package struct StructModelSyntax {
         if let effects, SourceDeclarationTypes.declaresMember(named: "outputs", in: members) {
             throw SourceParseDiagnostic(message: "A model with outputs cannot declare a member named outputs.", source: effects.syntax)
         }
-        var state: [MemberBlockItemSyntax] = []
-        var configuration: [MemberBlockItemSyntax] = []
+        var state: [Gate.StoredProperty] = []
+        var configuration: [Gate.StoredProperty] = []
         var constants: [VariableDeclSyntax] = []
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
@@ -430,11 +429,12 @@ package struct StructModelSyntax {
                 derived.append((name, body))
                 continue
             }
-            switch Gate.Storage(variable, binding) {
-            case .state: state.append(member)
-            case .setting: configuration.append(member)
-            case .constant: constants.append(variable)
-            case nil: throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
+            if let stored = Gate.StoredProperty(member) {
+                if stored.setting { configuration.append(stored) } else { state.append(stored) }
+            } else if case .constant = Gate.Storage(variable, binding) {
+                constants.append(variable)
+            } else {
+                throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
             }
         }
         // A model with state and no steps is valid: it is checked on its starting states.
@@ -456,13 +456,18 @@ package struct StructModelSyntax {
         }
         let initialValues = try initializers.first.map { try Self.initialValues($0, configuration: configuration) } ?? [:]
         var initialDomains: [String: ExprSyntax] = [:]
-        for field in state {
-            guard let binding = field.decl.as(VariableDeclSyntax.self)?.bindings.first,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-                  let initial = binding.initializer?.value ?? initialValues[name] else { continue }
-            initialDomains[name] = try primitives.anyOfArgument(in: initial)
+        let choices = checked?.model.map { resolved in
+            Set(resolved.fields.compactMap { field -> String? in
+                guard case .anyOf = field.start else { return nil }
+                return Name.unescaped(field.name.swift)
+            })
         }
-        return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
+        for field in state {
+            guard let initial = field.binding.initializer?.value ?? initialValues[field.name] else { continue }
+            if let choices, !choices.contains(field.name) { continue }
+            initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
+        }
+        return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, process: process, checkedModel: checked?.model, checkedProcess: checked?.process,
             processDiagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {
                 SourceParseDiagnostic(message: $0.message, source: $0.node)
@@ -490,11 +495,9 @@ package struct StructModelSyntax {
     /// An `init` takes each configuration input by name and sets each state property it does not declare a value for:
     /// `self.limit = limit` stores an input; `tokens = Dictionary(...)` or `ballot = #anyOf(values)` is a start.
     private static func initialValues(
-        _ initializer: InitializerDeclSyntax, configuration: [MemberBlockItemSyntax]
+        _ initializer: InitializerDeclSyntax, configuration: [Gate.StoredProperty]
     ) throws -> [String: ExprSyntax] {
-        let inputs = Set(configuration.compactMap {
-            $0.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
-        })
+        let inputs = Set(configuration.map(\.name))
         let parameters = initializer.signature.parameterClause.parameters.map {
             ($0.firstName.sourceIdentifierName, ($0.secondName ?? $0.firstName).sourceIdentifierName)
         }
@@ -552,26 +555,18 @@ package struct StructModelSyntax {
         return member.declName.baseName.sourceIdentifierName
     }
 
-    private func generatedStateField(_ member: MemberBlockItemSyntax) -> DeclSyntax {
-        guard let variable = member.decl.as(VariableDeclSyntax.self) else { return member.decl }
-        let field = Self.withoutPrivateAccess(variable)
-        guard let binding = field.bindings.first,
-              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-              binding.initializer != nil, initialDomains[name] != nil else { return DeclSyntax(field) }
-        // Generated State stores the chosen value. Its Swift initializer must not execute the DSL choice.
-        return DeclSyntax(field.with(\.bindings, PatternBindingListSyntax([binding.with(\.initializer, nil)])))
-    }
-
-    /// The author's field without `private`, `fileprivate`, `private(set)` or `fileprivate(set)`. The model keeps its
-    /// state private, but the generated State and Configuration are plain records that the machine builds and reads.
-    private static func withoutPrivateAccess(_ variable: VariableDeclSyntax) -> VariableDeclSyntax {
+    /// Swift records use the original type spellings. A chosen start is already a value
+    /// when State is loaded, so its initializer must not run the choice again.
+    private func recordField(_ field: Gate.StoredProperty) -> DeclSyntax {
+        var variable = field.variable
         let kept = variable.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) }
-        guard kept.count != variable.modifiers.count else { return variable }
-        return variable.with(\.modifiers, kept).with(\.leadingTrivia, variable.leadingTrivia)
-    }
-
-    private func generatedConfigurationField(_ member: MemberBlockItemSyntax) -> DeclSyntax {
-        member.decl.as(VariableDeclSyntax.self).map { DeclSyntax(Self.withoutPrivateAccess($0)) } ?? member.decl
+        if kept.count != variable.modifiers.count {
+            variable = variable.with(\.modifiers, kept).with(\.leadingTrivia, variable.leadingTrivia)
+        }
+        if field.binding.initializer != nil, initialDomains[field.name] != nil {
+            variable.bindings = PatternBindingListSyntax([field.binding.with(\.initializer, nil)])
+        }
+        return DeclSyntax(variable)
     }
 
     /// The same position type used by the process loader. Explicit refinements can change
@@ -587,10 +582,10 @@ package struct StructModelSyntax {
         func members(_ declarations: [DeclSyntax]) -> String {
             declarations.map { "    " + $0.trimmedDescription }.joined(separator: "\n")
         }
-        let publicState = stateFields.map(generatedStateField)
+        let publicState = state.map(recordField)
         var source = hasMachine ? "\(access)struct \(Self.stateTypeName) {\n\(members(publicState))\n}\n" : ""
-        if !configurationFields.isEmpty {
-            source += "\(access)struct \(Self.configurationTypeName) {\n\(members(configurationFields.map(generatedConfigurationField)))\n}\n"
+        if !settings.isEmpty {
+            source += "\(access)struct \(Self.configurationTypeName) {\n\(members(settings.map(recordField)))\n}\n"
         }
         let procedureCases = procedureTurns.map { turn, name in
             ActionMethod(function: turn.function, formalName: name,

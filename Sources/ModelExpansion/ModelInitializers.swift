@@ -12,24 +12,19 @@ extension ModelExpansion {
     ) throws -> [DeclSyntax] {
         let members = model.memberBlock.members
         let authored = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
-        let stored = members.compactMap { member -> (MemberBlockItemSyntax, VariableDeclSyntax, PatternBindingSyntax)? in
-            guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
-                  let storage = Gate.Storage(variable, binding) else { return nil }
-            if case .constant = storage { return nil }
-            return (member, variable, binding)
-        }
+        let stored = members.compactMap(Gate.StoredProperty.init)
         // A handwritten init suppresses Swift's memberwise init. A private stored property restricts
         // access to it, and an owned or linked property stores its value in a private backing field.
-        let needsInitializer = positionType != nil || !authored.isEmpty || stored.contains { _, variable, _ in
-            WiredSystemSyntax.isMarkedMember(variable) || variable.modifiers.contains {
+        let needsInitializer = positionType != nil || !authored.isEmpty || stored.contains { field in
+            WiredSystemSyntax.isMarkedMember(field.variable) || field.variable.modifiers.contains {
                 $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
             }
         }
         guard needsInitializer || projectsState else { return [] }
 
         var fields: [InitializerField] = []
-        for (member, variable, binding) in stored {
-            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return [] }
+        for property in stored {
+            let variable = property.variable, binding = property.binding, name = property.identifier
             let held = WiredSystemSyntax.isMarkedMember(variable)
             let type: String
             if let annotation = binding.typeAnnotation {
@@ -37,7 +32,7 @@ extension ModelExpansion {
             } else if held, let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) {
                 type = call.calledExpression.trimmedDescription
             } else {
-                let read = try AuthoredStateField.read(members: [member], ownerName: model.name.text, source: Syntax(model))
+                let read = try AuthoredStateField.read(members: [property.member], ownerName: model.name.text, source: Syntax(model))
                 guard let field = read.first else { return [] }
                 type = field.emittedType
             }
@@ -53,7 +48,7 @@ extension ModelExpansion {
                 value = linked ? "SwiftTLA.look(\(name.text)[dynamicMember: \\.self])" : name.text
             }
             let storage = held ? "_" + name.sourceIdentifierName : name.text
-            fields.append(InitializerField(name: name, type: input, setting: variable.bindingSpecifier.tokenKind == .keyword(.let),
+            fields.append(InitializerField(name: name, type: input, setting: property.setting,
                 assignment: "self.\(storage) = \(value)"))
         }
         var projection: [DeclSyntax] = []

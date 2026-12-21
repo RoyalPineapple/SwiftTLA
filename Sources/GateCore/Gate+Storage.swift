@@ -22,6 +22,31 @@ extension Gate {
 }
 
 extension Gate {
+    /// Keep the original declarations for Swift's type aliases, access modifiers and defaults.
+    /// Full initializers interleave state and settings in the order written by the author.
+    package struct StoredProperty {
+        package let member: MemberBlockItemSyntax
+        package let variable: VariableDeclSyntax
+        package let binding: PatternBindingSyntax
+        package let identifier: TokenSyntax
+        package let setting: Bool
+        package var name: String { Name.unescaped(identifier.text) }
+
+        package init?(_ member: MemberBlockItemSyntax) {
+            guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
+                  let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }
+            switch Storage(variable, binding) {
+            case .state: setting = false
+            case .setting: setting = true
+            case .constant, nil: return nil
+            }
+            self.member = member
+            self.variable = variable
+            self.binding = binding
+            self.identifier = token
+        }
+    }
+
     /// The fields to copy when resuming an existing machine. The process counter
     /// and saved values belong to the machine, outside the author's State.
     package struct NativeStorage {
@@ -54,22 +79,13 @@ extension Gate {
 
             // An adjacent type may be unavailable to a single-declaration macro.
             // Collect only stored names. Swift supplies their types at the call site.
-            var fields: [String] = [], inputs: [String] = []
-            var action = false
-            for member in declaration.memberBlock.members {
-                if let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.has(Vocabulary.action) { action = true }
-                guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
-                      let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
-                let name = Name.unescaped(token.text)
-                switch Storage(variable, binding) {
-                case .state: fields.append(name)
-                case .setting: inputs.append(name)
-                case .constant, nil: continue
-                }
+            let fields = declaration.memberBlock.members.compactMap(StoredProperty.init)
+            state = fields.filter { !$0.setting }.map(\.name)
+            settings = fields.filter(\.setting).map(\.name)
+            let action = declaration.memberBlock.members.contains { member in
+                member.decl.as(FunctionDeclSyntax.self)?.attributes.has(Vocabulary.action) == true
             }
-            state = fields
-            settings = inputs
-            hasMachine = action || process != nil || !fields.isEmpty
+            hasMachine = action || process != nil || !state.isEmpty
                 || Gate.modelAttribute(in: declaration)?.argumentList?.contains(where: { $0.label?.text == "outputs" }) == true
         }
     }
