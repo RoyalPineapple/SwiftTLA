@@ -108,7 +108,9 @@ struct CallOrder {
         var result: Set<Int> = []
         for expression in statements.flatMap(\.expressions) {
             result.formUnion(expression.readFields)
-            for helper in expression.calledHelpers where reader.helpers.indices.contains(helper) {
+            for helper in expression.calledHelpers {
+                // A specialization first met in this action has no precomputed read set yet.
+                guard reader.helpers.indices.contains(helper) else { return Set(fields.indices) }
                 result.formUnion(reader.helpers[helper].reads)
             }
         }

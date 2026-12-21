@@ -24,13 +24,17 @@ struct Scope {
     mutating func declare(setting name: String, _ type: ModelType) { settings.append((name, type)) }
     mutating func declare(helper: Helper) { helpers.append(helper) }
 
+    var specializations = Specializations()
+    var nextHelper: Int { helpers.count + specializations.generated.count }
     var localFunctions: [LocalFunctions.Declaration] = []
+    var forwarded: [String: (HelperID, Helper)] = [:]
     var capturedParameters = 0
 
     func functions(_ name: String, membersOnly: Bool = false) -> [(HelperID, Helper)] {
         if !membersOnly, let local = localFunctions.first(where: { $0.function.name == name }) {
             return [(local.id, local.function)]
         }
+        if !membersOnly, let argument = forwarded[name] { return [argument] }
         let qualified = library.flatMap { name.contains(".") ? nil : "\($0).\(name)" } ?? name
         return helpers.indices.compactMap { index in
             let helper = helpers[index]
@@ -42,10 +46,21 @@ struct Scope {
         fields.firstIndex { $0.name == name }.map { (FieldID($0), fields[$0].type) }
     }
 
+    /// A generated operator can have parameters that are not in the caller's lexical scope.
+    private var reserved: Set<String> = []
+
+    mutating func reserving<T>(_ names: [String], _ body: (inout Scope) throws(Refusal) -> T) throws(Refusal) -> T {
+        let saved = reserved
+        reserved.formUnion(names)
+        defer { reserved = saved }
+        return try body(&self)
+    }
+
     /// A new local. Its TLA+ name is made unique in the model, so one binder can never capture
     /// another's variable.
     mutating func bind(_ name: String, _ type: ModelType, at span: SourceSpan) -> LocalID {
         var taken = Set(constants.map(\.name) + fields.map(\.name) + parameters.map(\.name) + helpers.map(\.name) + settings.map(\.name))
+        taken.formUnion(reserved)
         taken.formUnion(locals.map { $0.name.tla ?? $0.name.swift })
         let base = name == "$0" || name == "_" ? "each" : name
         var unique = base
@@ -87,6 +102,21 @@ struct Scope {
         visible = []
         defer { visible = saved }
         return try called(with: [:], body)
+    }
+
+    /// Read a static specialization with only the parameters declared by that function.
+    mutating func specialized<T>(
+        parameters: [(name: String, type: ModelType)], forwarded: [String: (HelperID, Helper)],
+        _ body: (inout Scope) throws(Refusal) -> T
+    ) throws(Refusal) -> T {
+        let saved = (visible, self.parameters, self.forwarded, localFunctions, capturedParameters)
+        visible = []
+        self.parameters = parameters
+        self.forwarded = forwarded
+        localFunctions = []
+        capturedParameters = 0
+        defer { (visible, self.parameters, self.forwarded, localFunctions, capturedParameters) = saved }
+        return try called(with: nil, body)
     }
 
     func reference(_ name: String, at span: SourceSpan) -> Expr? {
