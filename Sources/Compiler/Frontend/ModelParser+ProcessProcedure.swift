@@ -1,15 +1,11 @@
 import SwiftSyntax
 import SwiftTLA
-import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
-import SwiftTLAGateCore
 
 extension StructModelSyntax {
     /// A procedure of a process: an async instance method that awaits steps. The `@Process` function is the entry procedure.
     struct ProcedureMethod {
         let function: FunctionDeclSyntax
-        let name: String
-        let parameters: [Parameter]
         /// The synchronous methods it awaits. Each is one atomic step.
         let turns: [ActionMethod]
 
@@ -28,36 +24,7 @@ extension StructModelSyntax {
             let turns = try methods.filter { steps.contains($0.name.sourceIdentifierName) }.map {
                 try process.turn($0, primitives: primitives)
             }
-            return try ProcedureMethod(function: method, name: ParserSession.structHelperName(method),
-                parameters: parameters(of: method), turns: turns)
-        }
-    }
-}
-
-extension ParserSession {
-    /// The native scheduler uses the types of the gate's checked arguments.
-    /// For an unresolved call only, keep the diagnostic on an invalid Swift parameter.
-    func procedureSlots(
-        for procedure: StructModelSyntax.ProcedureMethod, in plan: SwiftTLACheckedModel.Model.Process.Plan?
-    ) throws -> [AlgorithmProcedureParameterModel] {
-        let frame = plan?.turns.compactMap(\.frame).first { $0.procedure == procedure.name }
-        return try procedure.parameters.enumerated().map { index, parameter in
-            let type: CompiledValueType
-            if let frame, frame.arguments.indices.contains(index),
-               let stored = CompiledValueType.checkedStorage(frame.arguments[index].type) {
-                type = stored
-            } else {
-                guard plan == nil else {
-                    throw SourceParseDiagnostic(message: "Missing a checked procedure argument.", source: parameter.syntax)
-                }
-                type = try sourceTypeResolver.resolve(parameter.type)
-            }
-            guard parameter.domain == nil, let initial = AlgorithmProcedureParameterModel.initialValue(for: type) else {
-                throw SourceParseDiagnostic(message: "Use an Int, Bool or String procedure parameter without a domain.",
-                    source: parameter.syntax)
-            }
-            return AlgorithmProcedureParameterModel(root: AlgorithmProcedureParameterModel.rootName(at: index),
-                initial: .value(initial), swiftTypeName: type.swiftType)
+            return ProcedureMethod(function: method, turns: turns)
         }
     }
 }

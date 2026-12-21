@@ -1,6 +1,5 @@
 import Foundation
-import SwiftParser
-import SwiftSyntax
+import enum SwiftTLAGateCore.Gate
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -223,13 +222,15 @@ struct DerivedKeySymmetryTests {
                 @Invariant var handledIsConfigured: Bool { handled.isSubset(of: keys) }
             }
             """
-        do {
-            let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-            _ = try ModelSourceCompiler.parseAndVerify(model)
-            Issue.record("a procedure with a Key parameter compiled; add a derived-symmetry test for it")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message.contains("Use an Int, Bool or String procedure parameter"), "\(diagnostic)")
+        let result = Gate.check(source: source, file: "KeyedHandoff.swift")
+        #expect(result.models.isEmpty)
+        let issue = try #require(result.diagnostics.first)
+        #expect(issue.message == "Use an Int, Bool or String procedure parameter without a domain.")
+        #expect(String(decoding: Array(source.utf8)[issue.span.utf8], as: UTF8.self) == "_ key: Key")
+        let native = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try CompiledModel(source: source, declarationNamed: "KeyedHandoff")
         }
+        #expect(native.message == issue.message)
     }
 
     @Test("every derived permutation commutes with the generated machine's steps", arguments: [2, 3, 4])

@@ -5,14 +5,12 @@ import SwiftTLACompilerSupport
 import SwiftTLAGateCore
 
 extension ParserSession {
-    /// Resolve calls and their continuations before the existing scheduler, type checker and two backends.
+    /// Adapt the checked turns to the scheduler's control layout.
     func registerProcess(
         _ process: StructModelSyntax.ProcessMethod, model: StructModelSyntax,
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
-        let procedures = process.checked?.plan?.storesFrames != false ? model.procedures : []
-        let slots = try procedures.map { try procedureSlots(for: $0, in: process.checked?.plan) }
         guard let checked = process.checked, let plan = checked.plan else {
             throw process.diagnostic ?? SourceParseDiagnostic(message: "The gate could not resolve this process.",
                 source: process.function)
@@ -21,9 +19,22 @@ extension ParserSession {
         let turns = try checkedTurns(model, process: checked, plan: plan, population: population,
             helpers: helpers, captures: captures, into: &components)
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
-        let declarations = zip(procedures, slots).map { procedure, parameters -> AlgorithmComponentModel in
-            let body = turns.compactMap { $0.owner == procedure.name ? AlgorithmComponentModel.step($0.step) : nil }
-            return .procedure(.init(name: procedure.name, parameters: parameters, components: body))
+        // Preserve declaration order for position numbering. A stored procedure
+        // has at least one turn of its own, all sharing the same checked frame.
+        let declarations = try (plan.storesFrames ? model.procedures : []).map { procedure -> AlgorithmComponentModel in
+            guard let step = procedure.turns.first,
+                  let frame = plan.turns.first(where: { $0.name == step.swiftName })?.frame else {
+                throw SourceParseDiagnostic(message: "Missing a checked procedure frame.", source: procedure.function.name)
+            }
+            let parameters = try frame.arguments.enumerated().map { index, argument -> AlgorithmProcedureParameterModel in
+                guard let type = CompiledValueType.checkedStorage(argument.type),
+                      let initial = AlgorithmProcedureParameterModel.initialValue(for: type) else {
+                    throw SourceParseDiagnostic(message: "Missing a checked procedure argument.", source: procedure.function.name)
+                }
+                return .init(root: AlgorithmProcedureParameterModel.rootName(at: index), initial: .value(initial), swiftTypeName: type.swiftType)
+            }
+            let body = turns.compactMap { $0.owner == frame.procedure ? AlgorithmComponentModel.step($0.step) : nil }
+            return .procedure(.init(name: frame.procedure, parameters: parameters, components: body))
         }
         let startsFinished = plan.entry == nil
         let instructions = steps.map(AlgorithmComponentModel.step)
