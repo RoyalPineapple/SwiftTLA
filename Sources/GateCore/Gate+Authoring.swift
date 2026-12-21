@@ -239,8 +239,7 @@ private struct Pass {
             result.append(next)
             let awaitsInside = next.signature.effectSpecifiers?.asyncSpecifier != nil || marked(next.attributes, "Process")
             guard awaitsInside, let body = next.body else { continue }
-            let awaited = AwaitedCalls(viewMode: .sourceAccurate)
-            awaited.walk(body)
+            let awaited = Gate.AwaitedCalls(in: body)
             for name in awaited.names { work += byName[name] ?? [] }
         }
         return result
@@ -313,8 +312,7 @@ private struct Pass {
         var allowed: Set<SyntaxIdentifier> = []
         for awaiter in processMethods where marked(awaiter.attributes, "Process") || isAsync(awaiter) {
             guard let body = awaiter.body else { continue }
-            let awaited = AwaitedCalls(viewMode: .sourceAccurate)
-            awaited.walk(body)
+            let awaited = Gate.AwaitedCalls(in: body)
             allowed.formUnion(awaited.calls)
         }
         let calls = ModelCalls(root: model)
@@ -634,20 +632,6 @@ private func ownCallName(_ call: FunctionCallExprSyntax) -> String? {
     guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
           let base = member.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self) else { return nil }
     return member.declName.baseName.spelling
-}
-
-/// The methods of the model called under `await`, by name and by call.
-private final class AwaitedCalls: SyntaxVisitor {
-    var names: Set<String> = []
-    var calls: Set<SyntaxIdentifier> = []
-
-    override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
-        let own = OwnCalls(viewMode: .sourceAccurate)
-        own.walk(node.expression)
-        names.formUnion(own.calls.map(\.name))
-        calls.formUnion(own.calls.map(\.node.id))
-        return .visitChildren
-    }
 }
 
 /// Every call on the model itself anywhere in the model: in its methods, its claims and its initializer. A type nested

@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 extension ParserSession {
     /// Resolve calls and their continuations before the existing scheduler, type checker and two backends.
@@ -67,9 +68,9 @@ extension ParserSession {
                 ProcessFlow.Callee(name: procedure.source.name, parameterLabels: labels, parameterTypes: procedure.types))
         })
         // Each procedure is awaited at one place, so the step a process stands at also says which calls it is inside.
-        let bodies = ([process.function] + procedures.map(\.source.function)).compactMap(\.body)
+        let bodies = ([process.function] + procedures.map(\.source.function)).compactMap(\.body).map { Gate.AwaitedCalls(in: $0) }
         for procedure in procedures {
-            let count = bodies.reduce(0) { $0 + ProcessFlow.awaitCounts(in: $1.statements)[procedure.source.swiftName, default: 0] }
+            let count = bodies.reduce(0) { $0 + $1.counts[procedure.source.swiftName, default: 0] }
             guard count <= 1 else {
                 throw SourceParseDiagnostic(message: "Await each procedure at one place.", source: procedure.source.function.name)
             }

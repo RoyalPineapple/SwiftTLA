@@ -823,7 +823,7 @@ private struct Flow {
             let no = try returningBody(other)
             end = try condition(branch.conditions, yes: yes, no: no)
         } else if let returning, let value = last?.item.as(ReturnStmtSyntax.self)?.expression ?? (items.isEmpty ? expression : nil),
-                  awaitedCall(value) != nil {
+                  Gate.AwaitedCall(value) != nil {
             end = try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
         } else {
             throw expressions.refuse(body, "End a procedure that gives a value with `return try await step()`.")
@@ -831,27 +831,13 @@ private struct Flow {
         return try sequence(items, then: end, breakTo: nil)
     }
 
-    /// The call under `try await`, if the expression is one.
-    private func awaitedCall(_ expression: ExprSyntax) -> FunctionCallExprSyntax? {
-        var inner = expression
-        var sawAwait = false
-        while true {
-            if let attempt = inner.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
-                inner = attempt.expression
-            } else if let waited = inner.as(AwaitExprSyntax.self) {
-                inner = waited.expression
-                sawAwait = true
-            } else { break }
-        }
-        guard sawAwait, let call = inner.as(FunctionCallExprSyntax.self), call.trailingClosure == nil else { return nil }
-        return call
-    }
-
     private mutating func wait(
         _ expression: ExprSyntax, kept: ProcessReader.Kept? = nil, exit: ProcessReader.Exit, expecting expected: ModelType? = nil
     ) throws(Refusal) -> ProcessReader.Next {
-        guard let call = awaitedCall(expression), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self)
+        guard let invocation = Gate.AwaitedCall(expression)
         else { throw expressions.refuse(expression, "A process awaits its steps: `try await step()`. Other statements are not in a process yet.") }
+        let call = invocation.call
+        let callee = invocation.reference
         let name = callee.baseName.text
         guard awaited.insert(name).inserted else {
             throw expressions.refuse(call, "`\(name)` is awaited in one place in the process.")

@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 extension StructModelSyntax {
     /// A procedure of a process: an async instance method that awaits steps. The `@Process` function is the entry procedure.
@@ -24,7 +25,7 @@ extension StructModelSyntax {
               !method.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }),
               attribute(named: "Action", in: method.attributes) == nil, attribute(named: "Process", in: method.attributes) == nil
         else { return false }
-        return !ProcessFlow.stepNames(in: body.statements).isEmpty
+        return !Gate.AwaitedCalls(in: body).names.isEmpty
     }
 
     static func procedureMethods(in model: StructDeclSyntax, process: ProcessMethod?) throws -> [ProcedureMethod] {
@@ -51,7 +52,7 @@ extension StructModelSyntax {
             guard Set(parameters.map(\.name)).count == parameters.count else {
                 throw SourceParseDiagnostic(message: "Give each procedure parameter a distinct name.", source: method.signature)
             }
-            let names = ProcessFlow.stepNames(in: body.statements).subtracting(procedureNames)
+            let names = Gate.AwaitedCalls(in: body).names.subtracting(procedureNames)
             for name in names {
                 guard let step = grouped[name], step.count == 1, step[0].signature.effectSpecifiers?.asyncSpecifier == nil else {
                     throw SourceParseDiagnostic(message: "A procedure awaits only the model's synchronous steps and other procedures.",
