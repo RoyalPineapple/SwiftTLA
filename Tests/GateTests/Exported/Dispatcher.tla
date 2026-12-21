@@ -45,6 +45,6 @@ NoUnacceptedMessage == worker_inbox = <<>> \/ ENABLED worker_inbox_takes
 
 TypeOK ==
     /\ worker \in [ready: BOOLEAN, done: BOOLEAN, position: {"work", "finished"}]
-    /\ \A position2 \in DOMAIN worker_inbox : IF DOMAIN worker_inbox[position2] = {"wake"} THEN worker_inbox[position2].wake = <<>> ELSE FALSE
+    /\ DOMAIN worker_inbox = 1..Len(worker_inbox) /\ (\A position2 \in DOMAIN worker_inbox : IF DOMAIN worker_inbox[position2] = {"wake"} THEN worker_inbox[position2].wake = <<>> ELSE FALSE)
     /\ position \in {"start", "finished"}
 ====

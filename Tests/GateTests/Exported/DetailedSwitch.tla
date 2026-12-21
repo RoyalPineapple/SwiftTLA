@@ -24,5 +24,5 @@ simple == simple_target!Spec
 
 TypeOK ==
     /\ uses \in Int
-    /\ \A position \in DOMAIN requestedEffects : IF DOMAIN requestedEffects[position] = {"lit"} THEN requestedEffects[position].lit = <<>> ELSE FALSE
+    /\ DOMAIN requestedEffects = 1..Len(requestedEffects) /\ (\A position \in DOMAIN requestedEffects : IF DOMAIN requestedEffects[position] = {"lit"} THEN requestedEffects[position].lit = <<>> ELSE FALSE)
 ====
