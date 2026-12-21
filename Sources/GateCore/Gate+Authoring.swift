@@ -658,10 +658,36 @@ private final class TypeParts: SyntaxVisitor {
     }
 }
 
+/// A leading value function shadows an unqualified call with its own signature.
+/// Its body is still visited, including any calls to self made from inside it.
+private func callsLocalFunction(_ name: String, _ call: FunctionCallExprSyntax) -> Bool {
+    guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return false }
+    var scope = call.parent
+    while let parent = scope, !parent.is(MemberBlockSyntax.self) {
+        if let statements = parent.as(CodeBlockItemListSyntax.self) {
+            for item in statements {
+                guard let function = item.item.as(FunctionDeclSyntax.self) else { break }
+                guard function.name.spelling == name else { continue }
+                let parameters = function.signature.parameterClause.parameters
+                guard function.signature.returnClause != nil, parameters.count == call.arguments.count else { return false }
+                return zip(parameters, call.arguments).allSatisfy { parameter, argument in
+                    let label = parameter.firstName.spelling
+                    return (label == "_" ? nil : label) == argument.label?.spelling
+                }
+            }
+        }
+        scope = parent.parent
+    }
+    return false
+}
+
 /// The name of a call on the model itself: `name(...)` or `self.name(...)`. A call on a member, `right.mute()` or
 /// `self.right.mute()`, has none.
 private func ownCallName(_ call: FunctionCallExprSyntax) -> String? {
-    if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.spelling }
+    if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+        let name = reference.baseName.spelling
+        return callsLocalFunction(name, call) ? nil : name
+    }
     guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
           let base = member.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self) else { return nil }
     return member.declName.baseName.spelling

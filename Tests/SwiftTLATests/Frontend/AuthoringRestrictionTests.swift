@@ -321,6 +321,29 @@ struct AuthoringRestrictionTests {
         #expect(try rules(accepted).isEmpty)
     }
 
+    @Test("a local value function can share an action’s name without hiding calls to the action")
+    func localFunctionAndAction() throws {
+        func model(_ extra: String, inside: String = "") -> String {
+            """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @Action mutating func advance() {
+                    func advance(by x: Int) -> Int {
+                        \(inside)
+                        return x + 1
+                    }
+                    n = advance(by: n)
+                    \(extra)
+                }
+            }
+            """
+        }
+        #expect(try rules(model("")).isEmpty)
+        #expect(try rules(model("self.advance()")) == ["action-calls-action"])
+        #expect(try rules(model("advance()")) == ["action-calls-action"])
+        #expect(try rules(model("", inside: "self.advance()")) == ["action-calls-action"])
+    }
+
     @Test("An own action may call a member's action, but not an action of the model itself")
     func ownActionCallsMemberAction() throws {
         let source = """
