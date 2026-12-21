@@ -233,3 +233,40 @@ extension PositionProjectionTests {
         #expect(throws: TLCTraceError.invalidAction(1)) { try replay("procedure.copy.enter") }
     }
 }
+
+extension PositionProjectionTests {
+    @Test func aSavedStringCanHaveTheSameJSONAsTheNilMarker() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct ReadText {
+                private(set) var value = ""
+                @Process private static func run() async throws {
+                    let copy = try await sample()
+                    try await write(copy)
+                }
+                @Step private func sample() -> String { "None" }
+                @Step private mutating func write(_ copy: String) { value = copy }
+            }
+            """, file: "ReadText.swift")
+        let graph = try CheckedGraphSpecification(result: result, declaration: "ReadText", nativeStart: {
+            try TLAStateProjection(validating: [
+                .init(token: .init(validating: "value")!, value: .string("")),
+                .init(token: .init(validating: "pc")!, value: .string("sample")),
+                .init(token: .init(validating: "process_copy")!, value: .tuple([]))
+            ])
+        })
+        let trace = Data("""
+            {"vars":["value","position","copy"],"counterexample":{
+                "state":[[1,{"value":"","position":"write","copy":"None"}]],"action":[]}}
+            """.utf8)
+        let parser = TLCTraceParser(position: graph.positionProjection)
+        func state(_ values: [CanonicalValue]) -> CanonicalState {
+            CanonicalState(bindings: ["value": .string(""), "pc": .string("write"), "process_copy": .orderedTuple(values)])
+        }
+        let present = state([.string("None")])
+        let parsed = try parser.parseCounterexample(trace, states: [present])
+        #expect(parsed.steps.first?.state == present.key)
+        #expect(throws: TLCTraceError.ambiguousState(0)) {
+            try parser.parseCounterexample(trace, states: [present, state([])])
+        }
+    }
+}
