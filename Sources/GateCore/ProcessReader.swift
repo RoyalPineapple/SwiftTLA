@@ -875,8 +875,7 @@ struct ProcessReader {
                     }
                 }
                 let resume: Int? = if case .site(let target) = caller.next { target } else { nil }
-                let formal = caller.procedure.tla ?? Name.unescaped(caller.procedure.swift)
-                frame = .init(procedure: formal, arguments: values, resume: resume)
+                frame = .init(owner: caller.procedure, arguments: values, resume: resume)
             }
             passed = [:]
             for (argument, value) in zip(arguments, values) {

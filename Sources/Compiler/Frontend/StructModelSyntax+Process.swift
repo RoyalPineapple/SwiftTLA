@@ -9,13 +9,13 @@ extension StructModelSyntax {
     struct ProcessMethod {
         let function: FunctionDeclSyntax
         let parameter: Parameter?
-        let awaited: [String: Set<String>]
+        let procedures: Set<String>
+        let turnsByName: [String: SwiftTLACheckedModel.Model.Process.Plan.Turn]
         let stepResults: [String: Gate.StepResult]
         let implicitSteps: [String: FunctionDeclSyntax]
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process
         let plan: SwiftTLACheckedModel.Model.Process.Plan
-        var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
         func implicitMethods() throws -> [FunctionDeclSyntax] {
             try plan.turns.filter(\.isImplicit).map { turn in
@@ -72,7 +72,7 @@ extension StructModelSyntax {
         }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
-            guard let result = stepResults[method.name.text], let turn = plan.turns.first(where: { $0.method.swift == method.name.text }) else {
+            guard let result = stepResults[method.name.text], let turn = turnsByName[method.name.text] else {
                 throw SourceParseDiagnostic(message: "Missing the checked step '\(method.name.text)'.", source: method.name)
             }
             if let written = method.signature.returnClause?.type, result.kind.mayPend {
@@ -86,7 +86,7 @@ extension StructModelSyntax {
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
-            _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
+            _ turns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
             mapsPosition: Bool
         ) -> String {
             var source = "\n"
@@ -107,7 +107,7 @@ extension StructModelSyntax {
                 source += overload(procedure, result: procedure.signature.returnClause?.type)
             }
             let instanceProcess = !function.modifiers.contains { $0.name.text == "static" }
-            for turn in turns + procedureTurns where turn.processTurn?.isImplicit == false {
+            for turn in turns where turn.processTurn?.isImplicit == false {
                 if instanceProcess || !procedures.isEmpty {
                     source += overload(turn.function, result: turn.payloadType, instance: true)
                 }
@@ -168,7 +168,9 @@ extension StructModelSyntax {
         }
         let parameter = header.parameters(of: method, in: model).first
         return ProcessMethod(function: method, parameter: parameter,
-            awaited: declaration.awaited, stepResults: declaration.stepResults,
+            procedures: Set(declaration.awaited.keys).subtracting([method.name.sourceIdentifierName]),
+            turnsByName: Dictionary(uniqueKeysWithValues: plan.turns.map { ($0.method.swift, $0) }),
+            stepResults: declaration.stepResults,
             implicitSteps: declaration.implicitSteps, linkedCalls: declaration.linkedCalls,
             checked: process, plan: plan)
     }
