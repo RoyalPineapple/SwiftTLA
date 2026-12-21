@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLAExport
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -64,6 +65,34 @@ private func smallDAGs(count: Int, roots: [Int]) -> [NumberedDAG] {
 }
 
 struct ValueNumberingModelTests {
+    @Test("the exact numbering action name takes precedence over the implicit field name")
+    func exactNumberingActionName() throws {
+        typealias Machine = ValueNumbering.Machine
+        let fixture = testSourceFile("../../Sources/EngineModels/ValueNumbering.swift")
+        let checked = try checkedModel(source: String(contentsOf: fixture, encoding: .utf8), declaration: "ValueNumbering", file: fixture.path)
+        let exported = try checked.exported()
+        let action = try #require(exported.identifiers.actions.first { $0.value == "numberNode" }).key.text
+        let field = try #require(exported.identifiers.variables.first { $0.value == "number" }).key.text
+        #expect(action == "number")
+        #expect(field == "number2")
+
+        var machine = try Machine.makeMachine(configuration: .init(code: [1], children: [[]], roots: [1]))
+        let expected = FormalActionCall(name: "number", arguments: [])
+        #expect(try machine.formalCall(for: .numberNode) == expected)
+        #expect(try Machine._systemFormalCall(for: .numberNode) == expected)
+        #expect(Machine._inputNames["numberNode"] == "number")
+
+        try machine.step(.admit)
+        try machine.step(.descend)
+        try machine.step(.numberNode)
+        #expect(machine.state.number == 1)
+        let projection = try machine.formalProjection(of: machine.snapshot)
+        let token = try #require(TLAStateProjection.Token(validating: field))
+        #expect(projection.value(for: token) == .int(1))
+        let actionToken = try #require(TLAStateProjection.Token(validating: action))
+        #expect(projection.value(for: actionToken) == nil)
+    }
+
     @Test("a finished numbering cannot invent an unreachable visited node")
     func rejectsAnUnreachableVisit() throws {
         let configuration = ValueNumbering.Configuration(code: [1, 0], children: [[], []], roots: [1])
