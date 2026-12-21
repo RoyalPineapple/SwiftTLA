@@ -1,0 +1,39 @@
+import SwiftDiagnostics
+import SwiftOperators
+import SwiftSyntax
+import SwiftTLACheckedModel
+
+extension Gate {
+    /// An attached macro receives one declaration. Swift does not supply the declarations of
+    /// adjacent types, sibling models, output enums or imported libraries to that callback.
+    package struct DeclarationResult {
+        package let model: Model?
+        package let diagnostics: [SwiftDiagnostics.Diagnostic]
+        /// Why the body could not be resolved in isolation. The module reader has all the
+        /// declarations needed to distinguish a missing name from one in a different file.
+        package let unresolved: [SwiftDiagnostics.Diagnostic]
+    }
+
+    /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
+    package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
+        let issues = authoringDiagnostics(in: declaration, nestedInModel: nestedInModel)
+        guard issues.isEmpty else { return .init(model: nil, diagnostics: issues, unresolved: []) }
+        let source = declaration.detached
+        let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
+        var reader = ModelReader(file: declaration.name.text)
+        let result = reader.read(folded)
+        let unresolved = reader.refusals.map { refusal in
+            let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
+            let position = AbsolutePosition(utf8Offset: start)
+            let node = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
+            return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
+        }
+        return .init(model: result?.model, diagnostics: [], unresolved: unresolved)
+    }
+
+    private struct BodyIssue: DiagnosticMessage {
+        let message: String
+        var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: "model-body") }
+        var severity: DiagnosticSeverity { .error }
+    }
+}
