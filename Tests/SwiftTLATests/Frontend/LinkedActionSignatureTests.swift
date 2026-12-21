@@ -1,3 +1,4 @@
+import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
@@ -25,7 +26,8 @@ struct LinkedActionSignatureTests {
         ("", " -> Void"),
         ("", " -> Swift.Void"),
         ("", " -> ()"),
-        ("typealias Completion = Void", " -> Completion")
+        ("typealias Completion = Void", " -> Completion"),
+        ("typealias Completion = Swift.Void; typealias Ack = Completion", " -> Ack")
     ])
     func unitActionsDoNotPublishLinkedOperations(_ alias: String, _ result: String) throws {
         let declaration = try Self.declaration(alias: alias, result: result, returned: "")
@@ -47,6 +49,28 @@ struct LinkedActionSignatureTests {
         #expect(method.labels == [nil, "by"])
         #expect(surface.payloadLabels["deliver"] == ["amount", "by"])
         #expect(surface.authoredActionNames == ["Deliver": "deliver"])
+    }
+
+    @Test(arguments: [
+        "private(set) var completion: Completion = ()",
+        "@Action mutating func update(@In([()]) ignored: Completion) { count += 1 }"
+    ])
+    func unitAliasesAreNotStateOrInputTypes(_ member: String) throws {
+        let source = """
+            @TLAModel struct Receiver {
+                typealias Completion = Void
+                private(set) var count = 0
+                @Action mutating func deliver() -> Completion { count += 1 }
+                \(member)
+            }
+            """
+        let checked = Gate.check(source: source, file: "Receiver.swift")
+        #expect(checked.models.isEmpty)
+        let diagnostic = try #require(checked.diagnostics.first { $0.message == "The type `Completion` is not in the subset." },
+            "\(checked.diagnostics)")
+        let reference = try #require(source.range(of: ": Completion", options: .backwards))
+        let start = source.utf8.distance(from: source.utf8.startIndex, to: reference.lowerBound) + 2
+        #expect(diagnostic.span.utf8 == start..<(start + "Completion".utf8.count))
     }
 
     @Test(arguments: [
