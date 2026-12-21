@@ -24,7 +24,8 @@ struct ProcessContinuationTests {
             }
             """)
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
-        let syntax = try #require(try StructModelSyntax.read(declaration))
+        let checked = Gate.check(declaration: declaration)
+        let syntax = try #require(try StructModelSyntax.read(declaration, checked: checked))
         let signatures = syntax.generatedDeclarations().compactMap { $0.as(FunctionDeclSyntax.self) }
         let call = try #require(signatures.first { $0.name.text == "request" })
         #expect(call.modifiers.contains { $0.name.text == "static" })

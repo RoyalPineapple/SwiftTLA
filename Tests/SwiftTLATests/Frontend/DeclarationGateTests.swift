@@ -87,6 +87,8 @@ struct DeclarationGateTests {
         let plan = try #require(declaration.process?.plan)
         #expect(plan.locals.map(\.name) == ["saved"])
         #expect(plan.turns.count == 2)
+        #expect(declaration.stepResults["sample"]?.payload?.trimmedDescription == "Int")
+        #expect(declaration.stepResults["consume"]?.kind == .unit)
         #expect(Gate.check(source: source, file: "Transfer.swift").models.isEmpty)
         let library = "@TLALibrary enum Limits { static func allowed(_ n: Int) -> Bool { n > 0 } }"
         let linked = Gate.check(sources: [("Transfer.swift", source), ("Limits.swift", library)])
@@ -95,6 +97,25 @@ struct DeclarationGateTests {
 
         let invalid = source.replacingOccurrences(of: "await consume(saved)", with: "await consume(true)")
         #expect(try read(invalid).process == nil)
+    }
+
+    @Test func aProgressStepWithAnImplicitCompletionKeepsItsQualifiedSignature() throws {
+        let declaration = try read("""
+            @TLAModel struct Transfer {
+                private(set) var value = 2
+                @Process private static func run() async throws {
+                    try await begin()
+                    try await finish()
+                }
+                @Step private func begin() -> SwiftTLA.Progress<Void> { .completed() }
+                @Step private mutating func finish() { value = 0 }
+            }
+            """)
+        try #require(declaration.model != nil, "\(declaration.unresolved)")
+        let result = try #require(declaration.stepResults["begin"])
+        #expect(result.kind == .progressUnit)
+        #expect(result.qualified)
+        #expect(result.payload?.trimmedDescription == "Void")
     }
 
     @Test func explicitOptionalResultsSurviveABranch() throws {

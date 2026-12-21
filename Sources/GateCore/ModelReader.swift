@@ -12,6 +12,7 @@ struct ModelReader {
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcess: Model.Process?
+    private(set) var stepResults: [String: Gate.StepResult] = [:]
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
     /// The bound on each property that holds copies, by its name, as `#check` takes `copies: [\.lights: 3]`.
@@ -42,6 +43,7 @@ struct ModelReader {
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
         let name = header.name
         resolvedProcess = nil
+        stepResults = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -755,6 +757,7 @@ struct ModelReader {
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
                 let shape = try processes.shape(function, family: family, steps: stepFunctions, procedures: procedureFunctions,
                     name: name, state: scope)
+                for site in shape.sites { stepResults[site.step.name.text] = site.result.signature }
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
                 process = (shape, FieldID(fields.count))

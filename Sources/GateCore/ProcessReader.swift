@@ -37,20 +37,11 @@ struct ProcessReader {
         var body: Next, after: Next
     }
 
-    /// What a step returns, which says how it moves the position.
-    enum Result {
-        case void
-        case value(ModelType)
-        /// `Progress<T>`: `.pending` waits at the same step. `nil` for `Progress<Void>`.
-        case progress(ModelType?)
-
-        var given: ModelType? {
-            switch self {
-            case .void: nil
-            case .value(let type): type
-            case .progress(let type): type
-            }
-        }
+    /// Swift needs the authored type spelling. The action reader needs the
+    /// resolved payload, which is absent for Void and Progress<Void>.
+    struct Result {
+        let signature: Gate.StepResult
+        let given: ModelType?
     }
 
     struct Argument {
@@ -677,7 +668,7 @@ struct ProcessReader {
         _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
         // `{ value }`: a step that gives a value with one expression returns it, as in Swift.
-        if continuation == nil, result.given != nil, items.count == 1, let item = items.first?.item,
+        if continuation == nil, result.signature.kind != .unit, items.count == 1, let item = items.first?.item,
             let only = item.as(ExprSyntax.self) ?? item.as(ExpressionStmtSyntax.self)?.expression,
             !only.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
             return try leave(try outcome(only, at: only, result, &scope))
@@ -727,7 +718,7 @@ struct ProcessReader {
         }
         if let continuation { return read + continuation }
         // The end of a step that returns nothing goes on, as `return` would.
-        if case .void = result {} else if let last = items.last {
+        if result.signature.kind != .unit, let last = items.last {
             throw expressions.refuse(last, "This way through the step returns nothing.")
         }
         return read + (try leave(.advance(nil)))
@@ -750,26 +741,26 @@ struct ProcessReader {
             guard read.type == type else { throw expressions.refuse(value, "This is \(read.type), not \(type).") }
             return read
         }
-        switch result {
-        case .void:
-            guard value == nil else { throw expressions.refuse(node, "This step returns nothing.") }
-            return .advance(nil)
-        case .value(let type):
+        let type = result.given
+        if !result.signature.kind.mayPend {
+            guard let type else {
+                guard value == nil else { throw expressions.refuse(node, "This step returns nothing.") }
+                return .advance(nil)
+            }
             guard let value else { throw expressions.refuse(node, "This step returns \(type).") }
             return .advance(try given(value, type))
-        case .progress(let type):
-            let form = type == nil ? "Return `.pending` or `.completed()`." : "Return `.pending` or `.completed(value)`."
-            guard let value else { throw expressions.refuse(node, form) }
-            guard let result = Gate.ProgressReturn(value) else { throw expressions.refuse(value, form) }
-            switch result {
-            case .pending: return .stay
-            case .completed(let payload):
-                guard let type, let payload else {
-                    guard type == nil, payload == nil else { throw expressions.refuse(value, form) }
-                    return .advance(nil)
-                }
-                return .advance(try given(payload, type))
+        }
+        let form = type == nil ? "Return `.pending` or `.completed()`." : "Return `.pending` or `.completed(value)`."
+        guard let value else { throw expressions.refuse(node, form) }
+        guard let progress = Gate.ProgressReturn(value) else { throw expressions.refuse(value, form) }
+        switch progress {
+        case .pending: return .stay
+        case .completed(let payload):
+            guard let type, let payload else {
+                guard type == nil, payload == nil else { throw expressions.refuse(value, form) }
+                return .advance(nil)
             }
+            return .advance(try given(payload, type))
         }
     }
 
@@ -779,10 +770,13 @@ struct ProcessReader {
         do { result = try Gate.StepResult.read(step, in: declaration) } catch {
             throw expressions.refuse(error.source, error.message)
         }
-        guard let payload = result.payload else { return .void }
-        if result.kind == .progressUnit { return .progress(nil) }
-        let type = try TypeReader(expressions: expressions).read(payload)
-        return result.kind.mayPend ? .progress(type) : .value(type)
+        let type: ModelType?
+        if let payload = result.payload, result.kind != .progressUnit {
+            type = try TypeReader(expressions: expressions).read(payload)
+        } else {
+            type = nil
+        }
+        return Result(signature: result, given: type)
     }
 
     private func built<T>(_ at: SourceSpan, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {

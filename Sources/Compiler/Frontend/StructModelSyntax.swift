@@ -350,7 +350,7 @@ package struct StructModelSyntax {
         }
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
-        let process = try processMethod(in: model, awaited: checked?.awaited)
+        let process = try processMethod(in: model, checked: checked)
         let nextFairness = try modelFairness(model)
         let procedures = try procedureMethods(in: model, process: process)
         try validateFairnessMarks(in: model, process: process, procedures: procedures)
