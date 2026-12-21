@@ -15,6 +15,7 @@ extension StructModelSyntax {
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process
         let plan: SwiftTLACheckedModel.Model.Process.Plan
+        var algorithmName: String { checked.name.tla ?? Name.unescaped(checked.name.swift) }
         var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
         func implicitMethods() throws -> [FunctionDeclSyntax] {
