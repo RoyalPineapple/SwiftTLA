@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAGateCore
 import SwiftTLA
 import SwiftTLACompiler
 import Testing
@@ -48,27 +50,41 @@ struct DictionaryKeyExtensionTests {
 
     @Test(arguments: DictionaryKeyWitnessLocation.allCases)
     func sourceExportPreservesFormalKeyActionOrRejectsVisibleWitness(_ location: DictionaryKeyWitnessLocation) throws {
-        let original = try CompiledModel(source: Fixture.model, declarationNamed: "ExtensionDictionaryKeys").render()
-        try #require(original.actions.contains { $0.sourceName == "insert" })
-
-        // The source exporter receives one source file. In the separate-file case that file has no witness text.
+        let original = try CheckedTurn(source: Fixture.model, declaration: "ExtensionDictionaryKeys")
+        #expect(try original.action("insert") == "insert")
         let source = Fixture.declarationFile(Fixture.model, at: location)
-        do {
-            let rendered = try CompiledModel(source: source, declarationNamed: "ExtensionDictionaryKeys").render()
-            #expect(rendered.tlaBundle.tla == original.tlaBundle.tla)
-            #expect(rendered.tlaBundle.cfg == original.tlaBundle.cfg)
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(location == .sameFile)
-            #expect(diagnostic.code == .customEqualityInModelState)
-            #expect(diagnostic.path == "types.ExtensionDictionaryKeys.Key")
+        var files = [("KeyModel.swift", source)]
+        if location == .separateFile {
+            // The declaration alone has no witness. The module check sees both files.
+            let rendered = try CheckedTurn(source: source, declaration: "ExtensionDictionaryKeys")
+            #expect(rendered.bundle.tla == original.bundle.tla)
+            #expect(rendered.bundle.cfg == original.bundle.cfg)
+            files.append(("KeyWitness.swift", Fixture.witness))
+        } else {
+            // The declaration-only compiler sees witnesses written directly on the key.
+            let inline = source.replacingOccurrences(of: "let group: Bool", with: """
+                let group: Bool
+                static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }
+                """)
+            do {
+                _ = try CompiledModel(source: inline, declarationNamed: "ExtensionDictionaryKeys")
+                Issue.record("Accepted a handwritten equality witness")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.code == .customEqualityInModelState)
+                #expect(diagnostic.path == "types.ExtensionDictionaryKeys.Key")
+            }
+        }
+        let result = Gate.check(sources: files)
+        for word in ["==", "hash"] {
+            #expect(result.diagnostics.contains { $0.message.contains("`ExtensionDictionaryKeys.Key` keeps the `\(word)`") })
         }
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func exportedInsertReachesTwoDistinctFormalKeys() throws {
-        let rendered = try CompiledModel(source: Fixture.model, declarationNamed: "ExtensionDictionaryKeys").render()
-        let bundle = rendered.tlaBundle
-        let action = try #require(rendered.actions.first { $0.sourceName == "insert" }).emittedBaseName
+        let rendered = try CheckedTurn(source: Fixture.model, declaration: "ExtensionDictionaryKeys")
+        let bundle = rendered.bundle
+        let action = try rendered.action("insert")
         func number(_ value: Int) -> String {
             bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value)
         }
