@@ -8,6 +8,8 @@ struct LocalFunctions {
         let id: HelperID
         let function: Scope.Helper
         let parameters: [(name: String, type: ModelType)]
+        /// Only parameters visible at declaration travel with a call from a deeper scope.
+        let captures: Int
         let body: CodeBlockItemListSyntax
         let node: TokenSyntax
     }
@@ -15,7 +17,7 @@ struct LocalFunctions {
     var declarations: [Declaration] = []
 
     init(
-        in body: CodeBlockItemListSyntax, from base: Int, expressions: ExprReader
+        in body: CodeBlockItemListSyntax, from base: Int, captures: Int, expressions: ExprReader
     ) throws(Refusal) {
         let reader = TypeReader(expressions: expressions)
         for (index, item) in body.enumerated() {
@@ -44,7 +46,7 @@ struct LocalFunctions {
             }
             let signature = Scope.Helper(name: name, labels: labels, types: parameters.map(\.type), result: try reader.read(result))
             declarations.append(.init(id: HelperID(base + declarations.count), function: signature,
-                parameters: parameters, body: code.statements, node: function.name))
+                parameters: parameters, captures: captures, body: code.statements, node: function.name))
         }
     }
 
@@ -62,10 +64,10 @@ struct LocalFunctions {
                 while !seen.insert(name).inserted { name += "_captured" }
                 return Model.Helper.Parameter(name: Name(name), type: parameter.type)
             }
-            let value = try scope.reserving(parameters.map { $0.name.swift }) { (inner: inout Scope) throws(Refusal) in
-                try HelperReader(expressions: reader).value(of: item.body, &inner, giving: item.function.result, at: item.node)
-            }
             let name = Name(parent.swift + "." + item.function.name, tla: (parent.tla ?? parent.swift) + "_" + item.function.name)
+            let value = try scope.reserving(parameters.map { $0.name.swift }) { (inner: inout Scope) throws(Refusal) in
+                try Self.value(of: item.body, at: item.node, name: name, result: item.function.result, reader: reader, scope: &inner)
+            }
             let helper = Model.Helper(name: name, parameters: parameters, value: value, span: reader.span(item.node))
             scope.specializations.generated[item.id.index - scope.helpers.count].helper = helper
         }
@@ -76,11 +78,10 @@ struct LocalFunctions {
         of body: CodeBlockItemListSyntax, at node: some SyntaxProtocol, name: Name, result: ModelType,
         reader: ExprReader, scope: inout Scope
     ) throws(Refusal) -> Expr {
-        let local = try LocalFunctions(in: body, from: scope.nextHelper, expressions: reader)
-        let saved = (scope.localFunctions, scope.capturedParameters)
-        scope.localFunctions = local.declarations
-        scope.capturedParameters = scope.parameters.count
-        defer { (scope.localFunctions, scope.capturedParameters) = saved }
+        let local = try LocalFunctions(in: body, from: scope.nextHelper, captures: scope.parameters.count, expressions: reader)
+        let saved = scope.localFunctions
+        scope.localFunctions = local.declarations + saved
+        defer { scope.localFunctions = saved }
         try local.read(with: reader, in: &scope, parent: name)
         return try HelperReader(expressions: reader).value(of: body, &scope, giving: result, at: node, skipping: local.declarations.count)
     }

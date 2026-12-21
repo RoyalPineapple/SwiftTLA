@@ -441,8 +441,8 @@ struct ExprReader {
                 guard read.type == type else { throw refuse(argument, "`\(name)` takes \(type) here, not \(read.type).") }
                 arguments.append(read)
             }
-            if scope.localFunctions.contains(where: { $0.id == id }) {
-                for index in scope.parameters.indices.suffix(scope.capturedParameters) {
+            if let local = scope.localFunctions.first(where: { $0.id == id }) {
+                for index in scope.parameters.indices.suffix(local.captures) {
                     arguments.append(.parameter(ParameterID(index), scope.parameters[index].type, at: span(call)))
                 }
             }
