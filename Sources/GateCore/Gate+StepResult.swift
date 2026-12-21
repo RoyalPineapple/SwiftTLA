@@ -7,9 +7,9 @@ extension Gate {
         return clause.type == nil && clause.throwsSpecifier.tokenKind == .keyword(.throws)
     }
 
-    package enum AwaitedMethod { case step, procedure }
+    enum AwaitedMethod { case step, procedure }
 
-    package static func awaitedBody(_ method: FunctionDeclSyntax, as kind: AwaitedMethod) throws(HeaderError) -> CodeBlockSyntax {
+    static func awaitedBody(_ method: FunctionDeclSyntax, as kind: AwaitedMethod) throws(HeaderError) -> CodeBlockSyntax {
         let isAsync = method.signature.effectSpecifiers?.asyncSpecifier != nil
         if let clause = method.signature.effectSpecifiers?.throwsClause, !hasPlainThrows(method) {
             throw HeaderError(message: "Use plain `throws` on a step or procedure that can throw.", source: clause)
@@ -23,11 +23,17 @@ extension Gate {
             throw HeaderError(message: "An awaited step must be a synchronous instance method. Give its inputs at the call site.",
                 source: method.signature)
         }
+        var names: Set<String> = []
         for parameter in method.signature.parameterClause.parameters {
             guard parameter.attributes.isEmpty, parameter.defaultValue == nil, parameter.ellipsis == nil,
                   (parameter.secondName ?? parameter.firstName).text != "_" else {
                 throw HeaderError(message: "Name each input and pass its value at the await, without a default or a domain.",
                     source: parameter)
+            }
+            let name = parameter.secondName ?? parameter.firstName
+            if !names.insert(name.identifier?.name ?? name.text).inserted {
+                let owner = kind == .procedure ? "procedure" : "step"
+                throw HeaderError(message: "Give each \(owner) parameter a distinct name.", source: name)
             }
         }
         return body

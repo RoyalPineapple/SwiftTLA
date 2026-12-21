@@ -21,53 +21,19 @@ extension StructModelSyntax {
     }
 
     static func procedureMethods(in model: StructDeclSyntax, process: ProcessMethod?) throws -> [ProcedureMethod] {
-        let methods = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        let grouped = Dictionary(grouping: methods, by: { $0.name.sourceIdentifierName })
         guard let process else { return [] }
-        let declarations = methods.filter { method in
-            method.signature.effectSpecifiers?.asyncSpecifier != nil
-                && process.awaited[method.name.sourceIdentifierName]?.isEmpty == false
-                && !method.modifiers.contains { ["static", "class"].contains($0.name.text) }
-                && attribute(named: "Action", in: method.attributes) == nil
-                && attribute(named: "Process", in: method.attributes) == nil
-        }
-        let procedureNames = Set(declarations.map(\.name.sourceIdentifierName))
-        var formalNames: Set<String> = []
-        var ownedTurns = process.names.subtracting(procedureNames)
-        return try declarations.map { method in
-            let sourceName = method.name.sourceIdentifierName
-            guard grouped[sourceName]?.count == 1 else {
-                throw SourceParseDiagnostic(message: "A procedure is an async instance method with one definition.",
-                    source: method.signature)
+        let methods = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        // Only a process or procedure has a list of awaited calls. Use the
+        // gate's ownership even for inlined procedures with no saved frame.
+        let names = Set(process.awaited.keys).subtracting([process.function.name.sourceIdentifierName])
+        let primitives = ModelPrimitiveBindings(model: model)
+        return try methods.filter { names.contains($0.name.sourceIdentifierName) }.map { method in
+            let steps = (process.awaited[method.name.sourceIdentifierName] ?? []).subtracting(names)
+            let turns = try methods.filter { steps.contains($0.name.sourceIdentifierName) }.map {
+                try process.turn($0, primitives: primitives)
             }
-            let body: CodeBlockSyntax
-            do throws(Gate.HeaderError) { body = try Gate.awaitedBody(method, as: .procedure) } catch {
-                throw SourceParseDiagnostic(message: error.message, source: error.source)
-            }
-            let name = try ParserSession.structHelperName(method)
-            guard formalNames.insert(name).inserted else {
-                throw SourceParseDiagnostic(message: "Give every procedure a distinct name.", source: method.name)
-            }
-            let parameters = try parameters(of: method)
-            guard Set(parameters.map(\.name)).count == parameters.count else {
-                throw SourceParseDiagnostic(message: "Give each procedure parameter a distinct name.", source: method.signature)
-            }
-            let names = (process.awaited[sourceName] ?? []).subtracting(procedureNames)
-            for name in names {
-                guard let step = grouped[name], step.count == 1, step[0].signature.effectSpecifiers?.asyncSpecifier == nil else {
-                    throw SourceParseDiagnostic(message: "A procedure awaits only the model's synchronous steps and other procedures.",
-                        source: body)
-                }
-            }
-            let turns = try methods.filter { names.contains($0.name.sourceIdentifierName) }.map { turn in
-                guard ownedTurns.insert(turn.name.sourceIdentifierName).inserted,
-                      attribute(named: "Action", in: turn.attributes) == nil else {
-                    throw SourceParseDiagnostic(message: "Each awaited step belongs to exactly one process or procedure.",
-                        source: turn)
-                }
-                return try process.turn(turn, primitives: .init(model: model))
-            }
-            return ProcedureMethod(function: method, name: name, parameters: parameters, turns: turns)
+            return try ProcedureMethod(function: method, name: ParserSession.structHelperName(method),
+                parameters: parameters(of: method), turns: turns)
         }
     }
 }
