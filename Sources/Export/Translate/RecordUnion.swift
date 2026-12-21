@@ -1,4 +1,5 @@
 import SwiftTLACheckedModel
+import SwiftTLAIntegerEncoding
 
 extension Translator {
     func caseValue(_ item: ModelType.Enumeration.Case, of family: ModelType.Enumeration) -> TLA {
@@ -7,7 +8,7 @@ extension Translator {
         case .string: return .string(item.text)
         case .integer(let number):
             needsIntegers()
-            return .int(number)
+            return words == nil ? .int(number) : ConfiguredInteger.word(number)
         }
     }
 

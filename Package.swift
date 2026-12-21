@@ -36,6 +36,12 @@ let package = Package(
         .target(name: "SwiftTLAOutputGraph", path: "Sources/OutputGraph", swiftSettings: settings),
         // The native runtime and both exports share the spelling of formal strings.
         .target(name: "SwiftTLAFormalStrings", path: "Sources/FormalStrings", swiftSettings: settings),
+        // A 64-bit Swift Int takes four signed/unsigned limbs in TLC.
+        .target(name: "SwiftTLAIntegerEncoding", dependencies: [
+            "SwiftTLAFormalStrings",
+            .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
+        ], path: "Sources/IntegerEncoding", swiftSettings: settings),
         .target(name: "SwiftTLA", dependencies: [
             "SwiftTLAOutputGraph", "SwiftTLAFormalStrings", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
@@ -52,7 +58,7 @@ let package = Package(
         .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], path: "Tests/CheckedModelTests", swiftSettings: settings),
         // The new TLA+ export. It depends on TLAPlusSyntax only, never on the runtime or the old compiler.
         .target(name: "SwiftTLAExport", dependencies: [
-            "SwiftTLACheckedModel", "SwiftTLAFormalStrings",
+            "SwiftTLACheckedModel", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
@@ -110,6 +116,7 @@ let package = Package(
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
+            "SwiftTLAIntegerEncoding",
             "SwiftTLAGateCore",
             "SwiftTLAOutputGraph",
             "SwiftTLAStandardLibraries",

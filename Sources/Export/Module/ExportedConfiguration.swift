@@ -36,6 +36,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     struct Constant: Equatable, Sendable {
         let name: TLAName
         let value: String?
+        var replacement = false
     }
     var constants: [Constant] = []
     private let pools: Set<TLAName>
@@ -99,7 +100,8 @@ package struct ExportedConfiguration: Equatable, Sendable {
         }
         for constant in constants {
             if let value = constant.value {
-                lines.append("CONSTANT \(constant.name.text) = \(value)")
+                let relation = constant.replacement ? "<-" : "="
+                lines.append("CONSTANT \(constant.name.text) \(relation) \(value)")
             } else {
                 let request = pools.contains(constant.name) ? "give a set of model values" : "give a value"
                 lines.append("\\* CONSTANT \(constant.name.text) = (\(request))")

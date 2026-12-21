@@ -176,7 +176,7 @@ private func compileAgainstTestProducts(
         #endif
         if usingCompiler {
             names += ["SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLAGateCore", "SwiftTLACheckedModel",
-                      "SwiftOperators", "SwiftBasicFormat", "SwiftDiagnostics",
+                      "SwiftTLAIntegerEncoding", "SwiftOperators", "SwiftBasicFormat", "SwiftDiagnostics",
                       "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
                       "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
         }

@@ -1,10 +1,15 @@
 import TLAPlusSyntax
 import TLAPlusSyntaxBuilder
-import SwiftTLA
 
-extension ConfiguredInt64 {
+extension ConfiguredInteger {
+    /// Operators applied through the local Integers instance, in prefix form.
+    private enum Arithmetic: String {
+        case plus = "+", minus = "-", times = "*", integerDivision = "\\div", modulus = "%"
+        case less = "<", lessOrEqual = "<=", range = ".."
+    }
+
     /// The LOCAL declarations of the wire arithmetic, one per line, in emission order.
-    func definitionSyntax() throws -> [DeclSyntax] {
+    package func definitionSyntax() throws -> [DeclSyntax] {
         let math = prefix + "Math"
         let sequence = prefix + "Seq"
         let a = prefix + "A"
@@ -23,7 +28,7 @@ extension ConfiguredInt64 {
             "\(name)(\(arguments.joined(separator: ", ")))"
         }
 
-        func arithmetic(_ operation: TLAInfixOperator, _ lhs: String, _ rhs: String) -> String {
+        func arithmetic(_ operation: Arithmetic, _ lhs: String, _ rhs: String) -> String {
             call("\(math)!\(operation.rawValue)", [lhs, rhs])
         }
 
@@ -42,19 +47,19 @@ extension ConfiguredInt64 {
 
         // A low limb's floor quotient is its carry (or borrow). Leave the
         // high limb signed and unsliced until the caller checks overflow.
-        func combine(_ operation: TLAInfixOperator) -> String {
+        func combine(_ operation: Arithmetic) -> String {
             let positions = [(low, 5), (second, 4), (first, 3), (high, 2)]
             let definitions = positions.enumerated().map { index, entry in
                 let raw = arithmetic(operation, limb(a, entry.1), limb(b, entry.1))
-                let value = index == 0 ? raw : arithmetic(.add, raw, arithmetic(.div, positions[index - 1].0, radix))
+                let value = index == 0 ? raw : arithmetic(.plus, raw, arithmetic(.integerDivision, positions[index - 1].0, radix))
                 return (entry.0, value)
             }
-            let word = tuple([tag, high] + [first, second, low].map { arithmetic(.percent, $0, radix) })
+            let word = tuple([tag, high] + [first, second, low].map { arithmetic(.modulus, $0, radix) })
             return letIn(definitions, body: word)
         }
 
         func signedBounds(_ value: String) -> String {
-            "\(arithmetic(.lessThanOrEqual, signedMinimum, value)) /\\ \(arithmetic(.lessThanOrEqual, value, signedMaximum))"
+            "\(arithmetic(.lessOrEqual, signedMinimum, value)) /\\ \(arithmetic(.lessOrEqual, value, signedMaximum))"
         }
 
         func signedResultBound(_ name: String) -> String {
@@ -69,31 +74,31 @@ extension ConfiguredInt64 {
 
             func bytes(_ word: String, names: [String]) -> [(String, String)] {
                 names.enumerated().map { index, name in
-                    (name, arithmetic(index.isMultiple(of: 2) ? .percent : .div, limb(word, 5 - index / 2), byteRadix))
+                    (name, arithmetic(index.isMultiple(of: 2) ? .modulus : .integerDivision, limb(word, 5 - index / 2), byteRadix))
                 }
             }
 
             func column(_ index: Int) -> String {
                 // A column has at most eight products of signed or unsigned bytes.
                 let partials = (max(0, index - 7)...min(index, 7)).map { offset in
-                    arithmetic(.multiply, left[offset], right[index - offset])
+                    arithmetic(.times, left[offset], right[index - offset])
                 }
-                let sum = partials.dropFirst().reduce(partials[0]) { arithmetic(.add, $0, $1) }
+                let sum = partials.dropFirst().reduce(partials[0]) { arithmetic(.plus, $0, $1) }
                 if index == 0 { return sum }
-                return arithmetic(.add, sum, arithmetic(.div, columns[index - 1], byteRadix))
+                return arithmetic(.plus, sum, arithmetic(.integerDivision, columns[index - 1], byteRadix))
             }
 
-            func byte(_ index: Int) -> String { arithmetic(.percent, columns[index], byteRadix) }
+            func byte(_ index: Int) -> String { arithmetic(.modulus, columns[index], byteRadix) }
 
             func pair(_ index: Int, highByte: String) -> String {
-                arithmetic(.add, arithmetic(.multiply, highByte, byteRadix), byte(index))
+                arithmetic(.plus, arithmetic(.times, highByte, byteRadix), byte(index))
             }
 
             let topByte = byte(7)
-            let signedByte = "IF \(arithmetic(.lessThan, topByte, "128")) THEN \(topByte) ELSE \(arithmetic(.subtract, topByte, byteRadix))"
+            let signedByte = "IF \(arithmetic(.less, topByte, "128")) THEN \(topByte) ELSE \(arithmetic(.minus, topByte, byteRadix))"
             let fitsSign = prefix + "ProductSign"
-            let sign = "IF \(arithmetic(.lessThan, topByte, "128")) THEN 0 ELSE -1"
-            let signByte = arithmetic(.percent, fitsSign, byteRadix)
+            let sign = "IF \(arithmetic(.less, topByte, "128")) THEN 0 ELSE -1"
+            let signByte = arithmetic(.modulus, fitsSign, byteRadix)
             // The product fits precisely when its upper columns are sign extension of the low word.
             var fits = "\(columns[14]) = \(fitsSign)"
             for index in 8..<14 { fits = "(\(fits)) /\\ (\(byte(index)) = \(signByte))" }
@@ -105,18 +110,18 @@ extension ConfiguredInt64 {
         }
 
         func comparison() -> String {
-            var tail = arithmetic(.lessThan, limb(a, 5), limb(b, 5))
+            var tail = arithmetic(.less, limb(a, 5), limb(b, 5))
             for position in [4, 3, 2] {
                 let lhs = limb(a, position)
                 let rhs = limb(b, position)
-                tail = "IF \(lhs) # \(rhs) THEN \(arithmetic(.lessThan, lhs, rhs))\(indent)ELSE \(tail)"
+                tail = "IF \(lhs) # \(rhs) THEN \(arithmetic(.less, lhs, rhs))\(indent)ELSE \(tail)"
             }
             return tail
         }
 
         func rangeCheck() -> String {
             let selected = "\(a)[\(low)]"
-            let unsignedBounds = "\(arithmetic(.lessThanOrEqual, "0", selected)) /\\ \(arithmetic(.lessThanOrEqual, selected, "65535"))"
+            let unsignedBounds = "\(arithmetic(.lessOrEqual, "0", selected)) /\\ \(arithmetic(.lessOrEqual, selected, "65535"))"
             let lowerLimbs = "\\A \(low) \\in \(arithmetic(.range, "3", "5")) :\n               \(unsignedBounds)"
             // The first conjunction bullet follows "    ELSE " at column nine.
             let bullet = "\n         /\\ "
@@ -127,16 +132,16 @@ extension ConfiguredInt64 {
         let parameters = [a, b]
         var declarations = [
             "LOCAL \(math) == INSTANCE Integers", "LOCAL \(sequence) == INSTANCE Sequences",
-            definition(add, parameters, body: combine(.add), multiline: true),
+            definition(add, parameters, body: combine(.plus), multiline: true),
             definition(canAdd, parameters, body: signedResultBound(add), multiline: true)
         ]
-        if extendedArithmetic.contains(.subtract) {
+        if hasSubtraction {
             declarations += [
-                definition(subtract, parameters, body: combine(.subtract), multiline: true),
+                definition(subtract, parameters, body: combine(.minus), multiline: true),
                 definition(canSubtract, parameters, body: signedResultBound(subtract), multiline: true)
             ]
         }
-        if extendedArithmetic.contains(.multiply) {
+        if hasMultiplication {
             let outcome = call(multiplyOutcome, [a, b])
             declarations += [
                 definition(multiplyOutcome, parameters, body: product(), multiline: true),
