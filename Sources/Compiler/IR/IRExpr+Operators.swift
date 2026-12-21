@@ -496,7 +496,7 @@ package indirect enum IRAction: Sendable {
 }
 
 extension IRAction {
-    func hasOnlyTotalFrameOperations(reading binder: BinderID? = nil) -> Bool {
+    func hasOnlyTotalFrameOperations(reading binder: BinderID) -> Bool {
         var pending = [self]
         while let node = pending.popLast() {
             switch node {
@@ -512,22 +512,6 @@ extension IRAction {
                 default: return false
                 }
             default: return false
-            }
-        }
-        return true
-    }
-
-    /// The update visitor for one fully bound action calls its continuation zero or one times.
-    package var emitsAtMostOneCandidate: Bool {
-        var pending = [self]
-        while let node = pending.popLast() {
-            switch node {
-            case .assign, .unchanged, .guard_: break
-            case .define(_, _, let body): pending.append(body)
-            case .and(let left, let right), .ifElse(_, let left, let right):
-                pending.append(right)
-                pending.append(left)
-            case .existsAction, .or: return false
             }
         }
         return true
