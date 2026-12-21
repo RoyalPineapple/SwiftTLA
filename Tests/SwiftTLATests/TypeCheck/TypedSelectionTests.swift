@@ -1,9 +1,12 @@
 import Foundation
+import SwiftTLACheckedModel
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 struct TypedSelectionTests {
+    private typealias CheckedExpr = SwiftTLACheckedModel.Expr
+
     private func selection<Machine: StateMachine>(_ machine: Machine.Type, step: String = "select") throws -> CheckedTurn {
         let turn = try CheckedTurn(machine: machine, in: "TypedSelectionFixtures.swift")
         let safe = try turn.safety(step)
@@ -14,6 +17,36 @@ struct TypedSelectionTests {
         #expect(turn.bundle.tla.contains(#"<<"noSatisfyingChoice", <<>>>>"#))
         #expect(!turn.bundle.tla.contains("Cardinality("))
         return turn
+    }
+
+    private func checkedChoice(_ turn: CheckedTurn, step: String = "select", destination: String) throws
+        -> (field: FieldID, type: ModelType, member: LocalID, domain: CheckedExpr, predicate: CheckedExpr) {
+        let model = turn.checked
+        let action = try #require(model.actions.first { $0.name.swift == step })
+        let process = try #require(model.processes.first)
+        if case .when(let control, _) = action.body.first, case .apply(.equal, _) = control.kind {
+            #expect(control.readFields == [process.position.index])
+        } else {
+            Issue.record("Expected the checked process entry guard")
+        }
+        let field = FieldID(try #require(model.fields.firstIndex { $0.name.swift == destination }))
+        let choices = action.body.compactMap { statement -> (CheckedExpr, LocalID, CheckedExpr, CheckedExpr)? in
+            guard case .assign(let target, let value, _) = statement, target == field,
+                  case .quantified(.choose, let member, let domain, let predicate) = value.kind else { return nil }
+            return (value, member, domain, predicate)
+        }
+        try #require(choices.count == 1, "Expected one checked choice assigned to \(destination)")
+        let (choice, member, domain, predicate) = try #require(choices.first)
+        #expect(choice.type == model.fields[field.index].type)
+        #expect(choice.children.count == 2)
+        #expect(domain.type == .set(choice.type))
+        #expect(predicate.type == .bool)
+        return (field, choice.type, member, domain, predicate)
+    }
+
+    private func literalMembers(_ domain: CheckedExpr) -> Set<CheckedExpr.Kind>? {
+        guard case .setLiteral(let members) = domain.kind else { return nil }
+        return Set(members.map(\.kind))
     }
 
     /// Comparison also names the start probes. These consume fresh names
@@ -55,15 +88,15 @@ struct TypedSelectionTests {
 
     @Test("Integer selection retains its compiled choice and exact formal output")
     func renderedSelectionUsesLeastMember() throws {
-        let program = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").program
-        let action = try #require(program.behavior.actions.first)
-        guard case .define(_, let choice, _) = action.body,
-              case .choose = choice.operation else {
-            Issue.record("The authored selection no longer lowers to the proved choice rule")
-            return
-        }
-        #expect(choice.children.count == 2)
         let turn = try selection(IncreasingSelection.Machine.self, step: "advance")
+        let choice = try checkedChoice(turn, step: "advance", destination: "cursor")
+        #expect(choice.type == .int)
+        #expect(literalMembers(choice.domain) == [.int(1), .int(2), .int(3)])
+        if case .apply(.intGreater, let operands) = choice.predicate.kind {
+            #expect(operands.map(\.kind) == [.local(choice.member), .field(choice.field)])
+        } else {
+            Issue.record("Expected the choice predicate to compare each member with the current cursor")
+        }
         let safe = try turn.safety("advance")
         #expect(turn.bundle.tla.contains(#"SwiftMin(s) == CHOOSE x \in s : \A y \in s : x <= y"#))
         #expect(turn.bundle.tla.contains(#"\#(safe) == position2 = "advance" => {each \in {1, 2, 3} : each > position} /= {}"#))
@@ -72,23 +105,11 @@ struct TypedSelectionTests {
 
     @Test("Boolean selection prefers false in both generated outputs")
     func booleanSelectionUsesLeastMember() throws {
-        let model = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift")
-        let action = try #require(model.program.behavior.actions.first)
-        guard case .and(.guard_(let control), let body) = action.body,
-              case .equal = control.operation,
-              case .define(_, let choice, _) = body,
-              case .choose = choice.operation else {
-            Issue.record("The authored Boolean selection no longer lowers to the proved choice rule")
-            return
-        }
-        #expect(choice.children.count == 2)
-        guard choice.children.count == 2 else { return }
-        guard let members = closedLiteralMembers(choice.children[0].computation),
-              case .value(.boolean(true)) = choice.children[1].computation.operation else {
-            Issue.record("The authored Boolean domain and predicate did not survive lowering")
-            return
-        }
-        #expect(members == Set([.boolean(false), .boolean(true)]))
+        let turn = try selection(BooleanSelection.Machine.self)
+        let choice = try checkedChoice(turn, destination: "flag")
+        #expect(choice.type == .bool)
+        #expect(literalMembers(choice.domain) == [.bool(false), .bool(true)])
+        #expect(choice.predicate.kind == .bool(true))
 
         var machine = try BooleanSelection.Machine.makeMachine()
         #expect(machine.state.flag)
@@ -100,7 +121,6 @@ struct TypedSelectionTests {
         try machine.step(.Terminating)
         #expect(machine.snapshot == completed)
 
-        let turn = try selection(BooleanSelection.Machine.self)
         let safe = try turn.safety("select")
         #expect(turn.bundle.tla.contains(#"\#(safe) == position = "select" => {each \in {TRUE, FALSE} : TRUE} /= {}"#))
         #expect(turn.bundle.tla.contains(#"select == IF \#(safe) THEN position = "select" /\ flag' = (IF FALSE \in {each \in {TRUE, FALSE} : TRUE} THEN FALSE ELSE TRUE) /\ position' = "finished" ELSE FALSE"#))
@@ -108,21 +128,15 @@ struct TypedSelectionTests {
 
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
     func enumSelectionUsesLeastMember() throws {
-        let model = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift")
-        let action = try #require(model.program.behavior.actions.first)
-        guard case .and(.guard_, let body) = action.body,
-              case .define(_, let choice, _) = body,
-              case .choose = choice.operation else {
-            Issue.record("The authored enum selection no longer lowers to the compiled choice rule")
-            return
-        }
-        switch choice.resultType {
-        case .finite(let members):
-            #expect(members == [.string("alpha"), .string("zed")])
-        case .named: break
-        default:
-            Issue.record("The enum selection lost its finite type during lowering: \(choice.resultType)")
-            return
+        let turn = try selection(EnumSelection.Machine.self)
+        let choice = try checkedChoice(turn, destination: "selected")
+        if case .enumeration(let family) = choice.type {
+            #expect(family.name == "Mode")
+            #expect(family.cases.map(\.name) == ["zed", "alpha"])
+            #expect(family.cases.map(\.text) == ["zed", "alpha"])
+            #expect(literalMembers(choice.domain) == [.enumCase(0, []), .enumCase(1, [])])
+        } else {
+            Issue.record("The checked enum selection lost its finite nominal type: \(choice.type)")
         }
 
         var machine = try EnumSelection.Machine.makeMachine()
@@ -130,52 +144,35 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == .alpha)
 
-        let turn = try selection(EnumSelection.Machine.self)
         #expect(try definition(turn).contains(#"selected' = (LET candidates == {each \in {"zed", "alpha"} : TRUE} IN IF "alpha" \in candidates THEN "alpha" ELSE "zed")"#))
     }
 
     @Test("Closed String selection uses the same least value in Swift and TLA+")
     func stringSelectionUsesLeastMember() throws {
-        let model = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift")
-        let action = try #require(model.program.behavior.actions.first)
-        guard case .and(.guard_, let body) = action.body,
-              case .define(_, let choice, _) = body,
-              case .choose = choice.operation,
-              let domain = choice.children.first,
-              let members = closedLiteralMembers(domain.computation) else {
-            Issue.record("The authored String selection no longer lowers to a closed choice")
-            return
-        }
-        #expect(members == Set([.string("alpha"), .string("zed")]))
+        let turn = try selection(StringSelection.Machine.self)
+        let choice = try checkedChoice(turn, destination: "selected")
+        #expect(choice.type == .string)
+        #expect(literalMembers(choice.domain) == [.string("alpha"), .string("zed")])
 
         var machine = try StringSelection.Machine.makeMachine()
         #expect(machine.state.selected == "zed")
         try machine.step(.select)
         #expect(machine.state.selected == "alpha")
 
-        let turn = try selection(StringSelection.Machine.self)
         try checkStringOrder(turn, domain: #"{"zed", "alpha"}"#)
     }
 
     @Test("Canonical Unicode selection has the same least value in Swift and TLA+")
     func canonicalUnicodeSelectionUsesLeastMember() throws {
-        let model = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift")
-        let action = try #require(model.program.behavior.actions.first)
-        guard case .and(.guard_, let body) = action.body,
-              case .define(_, let choice, _) = body,
-              case .choose = choice.operation,
-              let domain = choice.children.first,
-              let members = closedLiteralMembers(domain.computation) else {
-            Issue.record("The authored Unicode String selection no longer lowers to a closed choice")
-            return
-        }
-        #expect(members == Set([.string("z"), .string("é")]))
+        let turn = try selection(CanonicalUnicodeStringSelection.Machine.self)
+        let choice = try checkedChoice(turn, destination: "selected")
+        #expect(choice.type == .string)
+        #expect(literalMembers(choice.domain) == [.string("z"), .string("é")])
 
         var machine = try CanonicalUnicodeStringSelection.Machine.makeMachine()
         try machine.step(.select)
         #expect(machine.state.selected == "z")
 
-        let turn = try selection(CanonicalUnicodeStringSelection.Machine.self)
         try checkStringOrder(turn, domain: #"{"__SwiftTLA_UTF8_V1__C3A9", "z"}"#)
     }
 
@@ -194,13 +191,18 @@ struct TypedSelectionTests {
 
     @Test("Closed sequence selection retains the lexicographically first complete value")
     func sequenceSelectionUsesLeastMember() throws {
-        let program = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").program
-        let action = try #require(program.behavior.actions.first)
-        guard case .and(.guard_, let body) = action.body,
-              case .define(_, let choice, _) = body,
-              case .choose = choice.operation else {
-            Issue.record("The authored sequence selection no longer lowers to a choice")
-            return
+        let turn = try selection(SequenceSelection.Machine.self)
+        let choice = try checkedChoice(turn, destination: "selected")
+        #expect(choice.type == .array(.int))
+        if case .setLiteral(let members) = choice.domain.kind {
+            let sequences = members.compactMap { member -> [CheckedExpr.Kind]? in
+                guard case .arrayLiteral(let items) = member.kind else { return nil }
+                return items.map(\.kind)
+            }
+            #expect(sequences.count == members.count)
+            #expect(Set(sequences) == [[.int(2)], [.int(1), .int(0)], [.int(1)]])
+        } else {
+            Issue.record("Expected a closed set of checked sequences")
         }
 
         var machine = try SequenceSelection.Machine.makeMachine()
@@ -208,7 +210,6 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == [1])
 
-        let turn = try selection(SequenceSelection.Machine.self)
         let safe = try turn.safety("select")
         #expect(try definition(turn).contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first \in candidates : \A other \in candidates : (\E index \in DOMAIN first \intersect DOMAIN other : first[index] < other[index] /\ (\A earlier \in 1..index - 1 : first[earlier] = other[earlier])) \/ (DOMAIN first \subseteq DOMAIN other /\ (\A index \in DOMAIN first \intersect DOMAIN other : first[index] = other[index]))) /\ position' = "finished" ELSE FALSE"#))
     }
@@ -377,21 +378,3 @@ extension TypedSelectionTests {
     }
 }
 #endif
-
-/// The members of a closed literal domain in the checked program: either one set constant or a
-/// set literal whose elements are all constants. The parser produces both forms.
-private func closedLiteralMembers(_ domain: IRExpr) -> Set<CompiledValue>? {
-    switch domain.operation {
-    case .value(.set(let members)):
-        return members
-    case .setLiteral:
-        var members: Set<CompiledValue> = []
-        for element in domain.children {
-            guard case .value(let value) = element.operation else { return nil }
-            members.insert(value)
-        }
-        return members
-    default:
-        return nil
-    }
-}
