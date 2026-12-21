@@ -264,6 +264,8 @@ struct CheckedGraphSpecification: GraphSpecification {
             throw EvidenceFormatError.invalidField(record: name, field: "unselected temporal property")
         }
         let start: ExportedConfiguration.Behavior = behavior == .specification ? .specification : .initialAndNext
-        return module.checks.partitions(for: key, behavior: start)?.map { tlaBundle.replacingConfiguration($0) }
+        return module.checks.partitions(for: key, behavior: start, view: view, profile: profile)?.map {
+            tlaBundle.replacingConfiguration($0)
+        }
     }
 }

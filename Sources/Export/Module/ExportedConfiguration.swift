@@ -133,7 +133,9 @@ package struct ExportedConfiguration: Equatable, Sendable {
         }
         var lines: [String]
         switch behavior {
-        case .specification: lines = ["SPECIFICATION \((partition?.specification ?? profile ?? specification).text)"]
+        case .specification:
+            let base = profile ?? specification
+            lines = ["SPECIFICATION \((partition?.specifications[base] ?? base).text)"]
         case .initialAndNext: lines = ["INIT \((partition?.initial ?? initial).text)", "NEXT \(next.text)"]
         }
         if assumptionsOnly { lines = [] }

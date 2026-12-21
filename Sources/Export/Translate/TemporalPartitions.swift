@@ -4,15 +4,15 @@ extension ExportedConfiguration {
     /// Each branch restricts only the initial states. Both the specification
     /// and the safety-only run retain the original next-state relation.
     struct Partition: Equatable, Sendable {
-        let specification: TLAName
+        let specifications: [TLAName: TLAName]
         let initial: TLAName
         let property: TLAName
     }
 
-    package func partitions(for name: TLAName, behavior: Behavior) -> [String]? {
+    package func partitions(for name: TLAName, behavior: Behavior, view: TLAName?, profile: TLAName?) -> [String]? {
         guard let parts = temporalPartitions[name], !parts.isEmpty else { return nil }
         return parts.map { part in
-            render(behavior, selected: [name], probes: [], deadlock: false, partition: part)
+            render(behavior, selected: [name], probes: [], deadlock: false, view: view, profile: profile, partition: part)
         }
     }
 }
@@ -50,11 +50,16 @@ extension Translator {
         for binding in bindings {
             let scope = Scope(parameters: binding)
             try branches(temporal.shape, in: scope, variables: variables, when: { $0 }) { condition, formula in
-                let spec = fresh("obligationSpec"), initial = fresh("obligationInit"), property = fresh("obligationProperty")
-                declarations.append(.define(spec, as: .infix(.and, .name(names.specification), condition)))
+                let initial = fresh("obligationInit"), property = fresh("obligationProperty")
+                var specifications: [TLAName: TLAName] = [:]
+                for base in [names.specification] + checks.profiles {
+                    let spec = fresh("obligationSpec")
+                    specifications[base] = spec
+                    declarations.append(.define(spec, as: .infix(.and, .name(base), condition)))
+                }
                 declarations.append(.define(initial, as: .infix(.and, .name(names.initial), condition)))
                 declarations.append(.define(property, as: formula))
-                checks.temporalPartitions[name, default: []].append(.init(specification: spec, initial: initial, property: property))
+                checks.temporalPartitions[name, default: []].append(.init(specifications: specifications, initial: initial, property: property))
             }
         }
     }
