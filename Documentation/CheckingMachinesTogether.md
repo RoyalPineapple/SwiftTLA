@@ -133,6 +133,12 @@ message, or as many as `@Linked(capacity: 2) var chime = Chime()` says. A step
 that would overfill either is held back until there is room. An owned member's
 outputs never wait, so it has no capacity.
 
+An output is the enum value at the moment of the call: `outputs.send(batch: batch)`
+carries the whole batch, and a later write to `batch.items` leaves the sent message
+unchanged. A refused step sends nothing. Two outputs are the same when they have the
+same case, the same argument labels and equal arguments. Arrays keep their order and
+duplicates; sets and dictionaries ignore insertion order.
+
 ## Linked members
 
 ```swift
@@ -496,6 +502,10 @@ an empty queue past it, as `#check` does. Each queue's take is also written
 without the room check (`chime_inbox_takes`, `chime_outbox_takes`), and
 `NoUnacceptedMessage` says each one is `ENABLED` whenever its queue holds a
 message: a full queue waits, but a refused message is a finding.
+Each message in a queue is a record with one field, named after the case, that
+holds a record of its arguments: `chime_outbox = <<[chimed |-> [count |-> 1]]>>`
+after the chime answers, and a case with no arguments is `[hear |-> <<>>]`
+(`Tests/Fixtures/ComposedGraphs/LinkedDoorbell.graph`).
 A member that holds linked members brings the steps that move their messages
 into the model that holds it, named after the member (`door_chime_receive`).
 

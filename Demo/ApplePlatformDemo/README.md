@@ -135,7 +135,7 @@ Run **av-pipeline-demo**. Take a photo, record a clip, then select the clip in t
 
 [CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineDemo/AVPipelineDemoApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineDemo/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](Sources/AVPipelineDemo/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
-The [camera check](Tests/ApplePlatformExamplesTests/CameraWorkflowChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends the attempt and its typed outcome, for example `saveCompleted(attempt: 7, outcome: .succeeded)`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
+The [camera check](Tests/ApplePlatformDemoTests/CameraWorkflowChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends the attempt and its typed outcome, for example `saveCompleted(attempt: 7, outcome: .succeeded)`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
 ## Merge two sorted lists
 
@@ -149,7 +149,7 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 - `finish` ends the process after the loop exits.
 
 ```swift
-@TLAName("SortedMerge") @Process static func merge() async throws {
+@TLAName("SortedMerge") @Process private static func merge() async throws {
     while try await pick() {
         try await append()
     }
@@ -166,7 +166,7 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 - **`mergedHoldsOnlyInputValues`.** In every reachable state, each merged value is in one of the inputs.
 - **`finishedMergeHoldsEveryInputValue`.** When the algorithm has ended, every input value is in the merged list.
 - **`cursorsStayInRange`.** The two counts of consumed elements stay inside their inputs.
-- **`terminates`.** Every execution reaches the end. The deadlock check is on, so every reachable state before the end has a step.
+- **`terminates`.** Every execution reaches the end. The process is unfinished until then, so `#check` reports any state before the end with no step as `.stopped`.
 
 ### What was checked
 
