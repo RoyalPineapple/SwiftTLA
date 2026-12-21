@@ -1,3 +1,5 @@
+import SwiftTLAExport
+import enum SwiftTLAGateCore.Gate
 import Foundation
 import SwiftTLA
 import SwiftTLACompiler
@@ -12,8 +14,8 @@ struct ThrowingActionSyntaxTests {
         """
         @TLAModel
         struct ThrowingProbe {
-            var n: Int = 0
-            var seen: Set<Int> = []
+            private(set) var n: Int = 0
+            private(set) var seen: Set<Int> = []
 
             @Action mutating func step()\(effects) {
         \(body)
@@ -25,9 +27,10 @@ struct ThrowingActionSyntaxTests {
     }
 
     private static func outputs(effects: String, _ body: String) throws -> [String] {
-        let model = try CompiledModel(source: model(effects: effects, body), declarationNamed: "ThrowingProbe")
-        let rendered = try model.render()
-        return [rendered.tlaBundle.tla, rendered.tlaBundle.cfg,
+        let source = model(effects: effects, body)
+        let model = try CompiledModel(source: source, declarationNamed: "ThrowingProbe")
+        let module = try checkedModel(source: source, declaration: "ThrowingProbe").exported()
+        return [module.tla, module.configuration,
                 try model.nativeMembers().map(\.description).joined(separator: "\n")]
     }
 
@@ -62,6 +65,10 @@ struct ThrowingActionSyntaxTests {
 
     @Test("try? and try! keep their own meaning and are not read as a plain try", arguments: ["try?", "try!"])
     func optionalAndForcedTryAreNotBlanked(spelling: String) {
+        let source = Self.model(effects: " throws", "let choice = \(spelling) #oneOf([1, 2])\nn = choice")
+        let result = Gate.check(source: source, file: "ThrowingProbe.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
         #expect(throws: (any Error).self) {
             try CompiledModel(source: Self.model(effects: " throws", "        \(spelling) #when(n < 3)\n        n = 1"),
                 declarationNamed: "ThrowingProbe")
