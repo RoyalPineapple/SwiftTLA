@@ -236,10 +236,9 @@ if hasPorts {
             "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",
-            "UpstreamParity", "ParityModels", "CompilerComparison",
+            "UpstreamParity", "ParityModels",
             "SwiftTLAModelExpansion", "PortTestScope",
             "SwiftTLACompiler",
-            "SwiftTLACompilerSupport",
             crypto
         ], path: "Tests/ParityTests", swiftSettings: settings)
     ]

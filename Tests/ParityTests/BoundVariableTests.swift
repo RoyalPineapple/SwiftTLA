@@ -5,7 +5,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 import Testing
-import UpstreamParity
+@testable import UpstreamParity
 
 @Suite(.serialized) struct BoundVariableTests { @Test("Function literal with bound variable evaluates correctly")
   func functionLiteralWithBoundVar() throws {
@@ -87,14 +87,19 @@ import UpstreamParity
 
   @Test("Partial function override renders a domain-preserving conditional")
   func partialFunctionOverrideRendersConditional() throws {
-    // The base function's entry gives the override its key and value types.
-    let expression = StateExpr.partialFunctionOverriding(
-      .value(.function([.int(2): .int(5)])), key: .int(1), value: .int(0))
-    let rendered = try renderedStateExpression(expression)
-
-    #expect(rendered.contains("__typedPartialFunctionOverrideEntry"))
-    #expect(rendered.contains("DOMAIN"))
-    #expect(rendered.contains("IF"))
+    let rendered = try CheckedGraphSpecification(source: """
+      @TLAModel struct Update {
+        private(set) var entries: [Int: Int] = [2: 5]
+        var update: [Int: Int] {
+          Dictionary(uniqueKeysWithValues: Set(entries.keys).union([1]).map { key in
+            (key, key == 1 ? 0 : entries[key]!)
+          })
+        }
+        @Invariant var Updated: Bool { update[1] == 0 }
+      }
+      """, file: "Update.swift", declaration: "Update").tlaBundle.tla
+    #expect(rendered.contains(#"update == [key \in DOMAIN entries \union {1} |-> IF key = 1 THEN 0 ELSE entries[key]]"#))
+    #expect(rendered.contains(#"key = 1 \/ key \in DOMAIN entries"#))
   }
 
   @Test("Partial function override avoids free names")
@@ -154,17 +159,16 @@ import UpstreamParity
 
   @Test("Compiled function literals render with their canonical binder")
   func functionTLAOutput() throws {
-    let p = Var<Int>("p")
-    let domain = StateExpr.set([1, 2])
-    let fun = StateExpr.functionLiteral(p, in: domain, (p * 10).raw)
-    let spec = TLASpec("FunctionLiteral") {
-      FormalDefinition("Double", parameters: [], body: fun)
-      Invariant("Doubled") {
-        StateExpr.equal(.operatorApplication(.reference("Double", arity: 0), []),
-          .operatorApplication(.reference("Double", arity: 0), []))
+    let tla = try CheckedGraphSpecification(source: """
+      @TLAModel struct FunctionLiteral {
+        private(set) var x = 0
+        @TLAName("Double") var twice: [Int: Int] {
+          Dictionary(uniqueKeysWithValues: Set([1, 2]).map { p in (p, p * 10) })
+        }
+        @Invariant var Doubled: Bool { twice == twice }
       }
-    }
-    let tla = try spec.compile().productExport().tlaBundle.tla
-    #expect(tla.contains("Double == [p \\in {1, 2} |-> (p * 10)]"))
+      """, file: "FunctionLiteral.swift", declaration: "FunctionLiteral").tlaBundle.tla
+    #expect(tla.contains(#"Double == [p \in {1, 2} |-> p * 10]"#))
+    #expect(tla.contains("Doubled == Double = Double"))
   }
 }

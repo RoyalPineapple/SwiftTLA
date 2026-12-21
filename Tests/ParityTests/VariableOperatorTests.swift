@@ -1,132 +1,122 @@
-@testable import SwiftTLAModelExpansion
-import Foundation
-import SwiftParser
-import SwiftSyntax
-@testable import SwiftTLA
-@testable import SwiftTLACompiler
+import SwiftTLA
 import Testing
-import UpstreamParity
+@testable import UpstreamParity
 
 @Suite(.serialized) struct VariableOperatorTests {
-  @Test(
-    "Arithmetic",
-    arguments: [
-      ("+", 3, "(x + 3)"),
-      ("-", 1, "(x - 1)"),
-      ("*", 2, "(x * 2)")
-    ])
-  func arithmetic(_ op: String, _ val: Int, _ expected: String) throws {
+  private func definition(_ expression: String, as type: String) throws -> String {
+    let source = """
+      @TLAModel struct StateExpressionRendering {
+        private(set) var x = 0
+        private(set) var a = 0
+        private(set) var b = 0
+        private(set) var s = ""
+        @Action mutating func Tick() {}
+        var Rendered: \(type) { \(expression) }
+        @Invariant var UsesRendered: Bool { Rendered == Rendered }
+      }
+      """
+    let output = try CheckedGraphSpecification(source: source, file: "Expression.swift", declaration: "StateExpressionRendering")
+    let rows = output.tlaBundle.tla.split(separator: "\n")
+    let definition = try #require(rows.first { $0.hasPrefix("Rendered == ") })
+    return String(definition.dropFirst("Rendered == ".count))
+  }
+
+  @Test("Arithmetic", arguments: [("+", 3, 5), ("-", 1, 1), ("*", 2, 4)])
+  func arithmetic(_ op: String, _ val: Int, _ expected: Int) throws {
     let x = Var<Int>("x")
     let expression: StateExpr
     switch op {
     case "+": expression = (x + val).raw
     case "-": expression = (x - val).raw
     case "*": expression = (x * val).raw
-    default: expression = .int(0)
+    default: throw TestError.unknownOperator
     }
-    #expect(try renderedStateExpression(expression).contains("Rendered == \(expected)"))
+    #expect(try compiledValue(expression, values: [("x", .int(2))]) == .int(expected))
+    #expect(try definition("x \(op) \(val)", as: "Int") == "x \(op) \(val)")
   }
 
   @Test(
     "Comparison matrix",
     arguments: [
-      ("==", 0, "(x = 0)"),
-      ("==", 1, "(x = 1)"),
-      ("!=", 0, "(x /= 0)"),
-      ("<", 5, "(x < 5)"),
-      ("<=", 5, "(x <= 5)"),
-      (">", 0, "(x > 0)"),
-      (">=", 1, "(x >= 1)")
+      ("==", 0, "x = 0"), ("==", 1, "x = 1"), ("!=", 0, "x /= 0"),
+      ("<", 5, "x < 5"), ("<=", 5, "x <= 5"), (">", 0, "x > 0"), (">=", 1, "x >= 1")
     ])
   func comparison(_ op: String, _ val: Int, _ expected: String) throws {
     let x = Var<Int>("x")
     let expression: Expr<Bool>
+    let reference: (Int, Int) -> Bool
     switch op {
-    case "==": expression = x == val
-    case "\u{21}=": expression = x != val
-    case "<": expression = x < val
-    case "<=": expression = x <= val
-    case ">": expression = x > val
-    case ">=": expression = x >= val
-    default: expression = false
+    case "==": expression = x == val; reference = (==)
+    case "!=": expression = x != val; reference = (!=)
+    case "<": expression = x < val; reference = (<)
+    case "<=": expression = x <= val; reference = (<=)
+    case ">": expression = x > val; reference = (>)
+    case ">=": expression = x >= val; reference = (>=)
+    default: throw TestError.unknownOperator
     }
-    #expect(try renderedStateExpression(expression.raw).contains("Rendered == \(expected)"))
+    for value in (val - 1)...(val + 1) {
+      #expect(try compiledValue(expression.raw, values: [("x", .int(value))]) == .bool(reference(value, val)))
+    }
+    #expect(try definition("x \(op) \(val)", as: "Bool") == expected)
   }
 
-  @Test(
-    "StateExpr cases",
-    arguments: [
-      ("valueInt", "42"),
-      ("valueBool", "TRUE"),
-      ("valueString", "\"hi\""),
-      ("variable", "x"),
-      ("add", "(1 + 2)"),
-      ("subtract", "(5 - 3)"),
-      ("multiply", "(2 * 3)"),
-      ("modulo", "(7 % 3)"),
-      ("negate", "(-1)"),
-      ("equal", "(1 = 1)"),
-      ("notEqual", "(1 /= 2)"),
-      ("lessThan", "(1 < 2)"),
-      ("greaterThan", "(2 > 1)"),
-      ("setLiteral", "{1, 2}"),
-      ("inSet", "(1 \\in {1, 2})"),
-      ("tupleLiteral", "<<1, 2>>"),
-      ("ifThen", "(IF TRUE THEN 1 ELSE 2)"),
-      ("enabled", "(ENABLED Tick)")
-    ] as [(String, String)])
-  func stateExprMatrix(_ caseName: String, _ expected: String) throws {
-    let e: StateExpr
-    switch caseName {
-    case "valueInt": e = .value(.int(42))
-    case "valueBool": e = .value(.bool(true))
-    case "valueString": e = .value(.string("hi"))
-    case "variable": e = .variable("x")
-    case "add": e = .add(.int(1), .int(2))
-    case "subtract": e = .subtract(.int(5), .int(3))
-    case "multiply": e = .multiply(.int(2), .int(3))
-    case "modulo": e = .modulo(.int(7), .int(3))
-    case "negate": e = .negate(.int(1))
-    case "equal": e = .equal(.int(1), .int(1))
-    case "notEqual": e = .notEqual(.int(1), .int(2))
-    case "lessThan": e = .lessThan(.int(1), .int(2))
-    case "greaterThan": e = .greaterThan(.int(2), .int(1))
-    case "setLiteral": e = .setLiteral([.int(1), .int(2)])
-    case "inSet": e = .in(.int(1), .setLiteral([.int(1), .int(2)]))
-    case "tupleLiteral": e = .tupleLiteral([.int(1), .int(2)])
-    case "ifThen": e = .ifThenElse(.bool(true), .int(1), .int(2))
-    case "enabled": e = .enabledAction("Tick")
-    default: e = .value(.int(0))
-    }
-    #expect(try renderedStateExpression(e).contains("Rendered == \(expected)"))
+  private enum TestError: Error { case unknownOperator }
+
+  @Test("State expressions retain their formal operands", arguments: [
+    ("42", "Int", "42"),
+    ("true", "Bool", "TRUE"),
+    (#""hi""#, "String", #""hi""#),
+    ("x", "Int", "x"),
+    ("1 + 2", "Int", "1 + 2"),
+    ("5 - 3", "Int", "5 - 3"),
+    ("2 * 3", "Int", "2 * 3"),
+    ("7 % 3", "Int", "SwiftRem(7, 3)"),
+    ("-1", "Int", "-1"),
+    ("1 == 1", "Bool", "1 = 1"),
+    ("1 != 2", "Bool", "1 /= 2"),
+    ("1 < 2", "Bool", "1 < 2"),
+    ("2 > 1", "Bool", "2 > 1"),
+    ("Set([1, 2])", "Set<Int>", "{1, 2}"),
+    ("Set([1, 2]).contains(1)", "Bool", #"1 \in {1, 2}"#),
+    ("[1, 2]", "[Int]", "<<1, 2>>"),
+    ("true ? 1 : 2", "Int", "IF TRUE THEN 1 ELSE 2"),
+    ("isEnabled(.action(.Tick))", "Bool", "ENABLED Tick"),
+    ("a == b", "Bool", "a = b"),
+    ("a != b", "Bool", "a /= b"),
+    ("a < b", "Bool", "a < b"),
+    ("-x", "Int", "-x"),
+    (#"s == "right""#, "Bool", #"s = "right""#)
+  ])
+  func stateExprMatrix(_ source: String, _ type: String, _ expected: String) throws {
+    #expect(try definition(source, as: type) == expected)
   }
 
-  @Test func varVsVar() throws {
+  @Test func varVsVar() {
     let a = Var<Int>("a")
     let b = Var<Int>("b")
-    #expect(try renderedStateExpression((a == b).raw).contains("Rendered == (a = b)"))
-    #expect(try renderedStateExpression(.notEqual(a.stateExpr, b.stateExpr)).contains("Rendered == (a /= b)"))
-    #expect(try renderedStateExpression((a < b).raw).contains("Rendered == (a < b)"))
-  }
-
-  @Test func prefix() throws {
-    let x = Var<Int>("x")
-    #expect(try renderedStateExpression(.negate(x.stateExpr)).contains("Rendered == (-x)"))
-  }
-
-  @Test func stringComparison() throws {
     let s = Var<String>("s")
-    #expect(try renderedStateExpression((s == "right").raw).contains("Rendered == (s = \"right\")"))
+    #expect((a == b).raw == StateExpr.equal(.variable("a"), .variable("b")))
+    #expect((a < b).raw == StateExpr.lessThan(.variable("a"), .variable("b")))
+    #expect((s == "right").raw == StateExpr.equal(.variable("s"), .value(.string("right"))))
   }
 
   @Test func assignmentAndWhen() throws {
     let x = Var<Int>("x")
-    let a = x.becomes(1)
-    #expect(try renderedActionExpression(a).contains("x' = 1"))
-    let g = x.becomes(1).when(x == 0)
-    let guarded = try renderedActionExpression(g)
-    #expect(guarded.contains("(x = 0)") && guarded.contains("x' = 1"))
-    let s = x.stays
-    #expect(try renderedActionExpression(s).contains("UNCHANGED x"))
+    let write = x.becomes(1)
+    #expect(write == .assign(.named("x"), .int(1)))
+    #expect(write.when(x == 0) == .and(.guard_(.equal(.variable("x"), .int(0))), write))
+    #expect(x.stays == .unchanged(.named("x")))
+
+    let module = try CheckedGraphSpecification(source: """
+      @TLAModel struct Actions {
+        private(set) var x = 0
+        @Action mutating func assign() { x = 1 }
+        @Action mutating func guarded() throws { try #when(x == 0); x = 1 }
+        @Action mutating func stay() {}
+      }
+      """, file: "Actions.swift", declaration: "Actions").tlaBundle.tla
+    #expect(module.contains("assign == x' = 1"))
+    #expect(module.contains("guarded ==\n    /\\ x = 0\n    /\\ x' = 1"))
+    #expect(module.contains("stay == UNCHANGED x"))
   }
 }
