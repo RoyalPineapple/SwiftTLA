@@ -22,7 +22,10 @@ struct SetConfigurationTests {
         for scenario in scenarios {
             var machine = try #require(scenario.initialMachines().first)
             let transitionBefore = machine.state
-            try machine.send(.adopt)
+            let snapshot = machine.snapshot
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.adopt) }
+            #expect(machine.snapshot == snapshot)
+            try machine.step(.adopt)
             let selected: Set<Int> = machine.state.selected
             #expect(selected == scenario.configuration.nodes)
             #expect(transitionBefore.selected.isEmpty)
