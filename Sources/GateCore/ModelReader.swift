@@ -321,6 +321,9 @@ struct ModelReader {
             guard body.count == 1, let value,
                 let call = Gate.refinementInitializer(result: annotation, expression: value)
             else { throw expressions.refuse(variable, form) }
+            if !owned.isEmpty, let (node, message) = Gate.systemProjection(in: call) {
+                throw expressions.refuse(node, message)
+            }
             // An explicit position maps different step labels. Otherwise carry the
             // position and the rest of the generated state by identity.
             let positions = Set(target.processes.filter { $0.path.isEmpty }.map(\.position.index))
@@ -358,9 +361,15 @@ struct ModelReader {
                 }
                 if position?.slot == part.slot {
                     read = try expressions.mappedPositions(argument.expression, to: part.type, scope: &scope)
+                } else if members[type]?.ownedRoles.contains(part.name) == true {
+                    guard let source = Gate.refinementMember(argument.expression),
+                        let held = owned.first(where: { $0.name == source && $0.queues == nil }) else {
+                        throw expressions.refuse(argument, "Map `\(part.name)` to one owned member, so its process and state stay together.")
+                    }
+                    read = .field(held.field, .record(held.member.record), at: expressions.span(argument.expression))
                 } else if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
                     let door = "$" + part.name
-                    guard argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == door,
+                    guard Gate.refinementMember(argument.expression) == door,
                         let linked = scope.member(door, at: expressions.span(argument.expression)) else {
                         throw expressions.refuse(argument, "Map a linked member with its own door and queues. Write `\(part.name): \(door)`.")
                     }
@@ -1081,6 +1090,7 @@ struct ModelReader {
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)
+            member.ownedRoles = Set(ownedHeld.map(\.name))
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
                 return ([position] + room.path, room.room)

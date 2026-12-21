@@ -41,7 +41,7 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
     init(roles: [String: String]) throws {
         members = try Target.members.map { member in
             guard member.role != "self" else { return nil }
-            let role = roles[member.role] ?? member.role
+            guard let role = roles[member.role] else { throw SystemMachineError.memberMismatch }
             guard let index = Source.members.firstIndex(where: { $0.role == role && $0.isLinked == member.isLinked }) else {
                 throw SystemMachineError.memberMismatch
             }

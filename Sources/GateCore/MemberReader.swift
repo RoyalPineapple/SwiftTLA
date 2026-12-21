@@ -21,6 +21,8 @@ struct Member {
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
     let authored: Int
+    /// Owned arguments of this model’s initializer carry a complete machine.
+    var ownedRoles: Set<String> = []
     /// Every queue in its state, at any depth: the path through its record, and the room.
     var queues: [(path: [Int], room: Int)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.

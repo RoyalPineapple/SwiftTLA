@@ -157,9 +157,7 @@ final class Translator {
             }
             return plain(.int(value))
         case .string(let value): return plain(.string(value))
-        case .none:
-            usesNone = true
-            return plain(.name(names.none))
+        case .none: return plain(nilValue(for: expression.type))
         case .enumCase(let index, let arguments):
             return try enumCase(expression, index, arguments, scope)
         case .isCase(let base, let index), .caseField(let base, let index, _):
@@ -366,12 +364,19 @@ final class Translator {
             defined: Defined.all(parts.map(\.defined) + [traps ? named(names.helpersDefined[id.index]) : nil]))
     }
 
+    private func nilValue(for type: ModelType) -> TLA {
+        let encoding = NilEncoding(name: names.none, isString: type.usesStringNil)
+        if !encoding.isString { usesNone = true }
+        return encoding.value
+    }
+
     private func operation(_ expression: Expr, _ op: Op, _ operands: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
         // A forced union view already has a definedness test on its payload.
         if op == .optionalUnwrap, let payload = operands[0].unionProjection {
             return try self.expression(payload, scope)
         }
-        let rule = op.rule(none: names.none)
+        let optional = op == .dictLookup ? expression.type : operands[0].type
+        let rule = op.rule(none: NilEncoding(name: names.none, isString: optional.usesStringNil))
         if let module = rule.module { modules.insert(module) }
         if let needed = rule.prelude { prelude.insert(needed) }
         if rule.usesNone { usesNone = true }
@@ -608,8 +613,7 @@ final class Translator {
             return .call(predicate, [value])
         case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
         case .optional(let wrapped):
-            usesNone = true
-            return .infix(.or, .infix(.equal, value, .name(names.none)), belongs(value, to: wrapped))
+            return .infix(.or, .infix(.equal, value, nilValue(for: type)), belongs(value, to: wrapped))
         case .set(let element):
             let each = fresh("member")
             return .quantified(.forAll, each, in: value, belongs(.name(each), to: element))
@@ -644,8 +648,7 @@ final class Translator {
             // The gate accepts only property names that are TLA+ identifiers.
             return .recordSet(declared.fields.map { (TLAName($0.name)!, values(of: $0.type)) })
         case .optional(let wrapped):
-            usesNone = true
-            return .infix(.union, values(of: wrapped), .set([.name(names.none)]))
+            return .infix(.union, values(of: wrapped), .set([nilValue(for: type)]))
         case .set(let element): return .prefix(.powerSet, values(of: element))
         case .array(let element):
             modules.insert(.sequences)

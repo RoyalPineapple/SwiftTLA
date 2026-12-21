@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+import SwiftTLACompiler
 import Testing
 
 struct SystemRefinementTests {
@@ -51,6 +52,37 @@ extension SystemRefinementTests {
         guard case .satisfied = graph.refinementVerdict(for: .lighting) else {
             Issue.record("Pairing is a light request and delivery must affect the same id")
             return
+        }
+    }
+}
+
+extension SystemRefinementTests {
+    @Test func aRenamedMemberSuppliesItsPositionAsWellAsItsVisibleState() throws {
+        let request = CheckRequest<PairedJobs.Machine>("jobs", checking: [.second], deadlock: nil)
+        let graph = try request.explore(maximumStates: 5)
+        #expect(graph.transitions.count == 4)
+        guard case .satisfied = graph.refinementVerdict(for: .second) else {
+            Issue.record("The second worker can finish before the first")
+            return
+        }
+    }
+}
+
+extension SystemRefinementTests {
+    @Test func aSystemDoesNotExecuteTheProjectionPlaceholder() {
+        let source = """
+            @TLAModel struct Detailed {
+                @Owned private(set) var worker = FiniteJob()
+                @Refinement var simple: SingleJob {
+                    SingleJob(worker: SwiftTLA.formalProjection(worker))
+                }
+            }
+            """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "Detailed")
+            Issue.record("Expected a diagnostic before running the getter")
+        } catch {
+            #expect(String(describing: error).contains("pass Swift values directly"))
         }
     }
 }

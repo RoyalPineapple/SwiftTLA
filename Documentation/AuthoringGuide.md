@@ -515,9 +515,10 @@ Rules
 - The check asks that the mapped start is a start of `Abstract`, and that each step either is a step of `Abstract` or leaves the mapped state unchanged. It also asks that the mapped run keeps `Abstract`'s fairness, so a refinement is a liveness claim too.
 - Use `@Refinement(behavior: .initialAndNext)` to check the start and steps alone. This leaves out the simpler model’s fairness promises.
 - A setting can depend on another setting, as in `Counter(limit: limit + 1, value: count)`. It stays fixed for the entire run.
-- Pass an owned member by value, as in `House(bell: bell)`. Pass a linked member by its own door, as in `House(chime: $chime)`. Its state, inbox and outbox carry over unchanged. A mapping cannot swap two doors or clear a queue.
+- Name one owned member directly, as in `House(bell: frontBell)`. This carries the same member’s state and process position through every step. Pass a linked member by its own door, as in `House(chime: $chime)`. Its state, inbox and outbox carry over unchanged. A mapping cannot swap two doors or clear a queue.
 - Process positions, values kept between steps and pending outputs carry over unchanged. The two models must agree on their names and types.
-- To map a process family with different step names, mark the simpler model with `@TLAModel(refinementTarget: true)`. Pass `position: SwiftTLA.formalProjection(labels)` last in its initializer. Give each process ID the label of the step it should wait at. Use the label in `@TLAName` if the step has one.
+- In a model with members, pass Swift values directly. Its refinement runs the getter and cannot use `formalProjection`.
+- To map a process family with different step names in a model without members, mark the simpler model with `@TLAModel(refinementTarget: true)`. Pass `position: SwiftTLA.formalProjection(labels)` last in its initializer. Give each process ID the label of the step it should wait at. Use the label in `@TLAName` if the step has one.
 - The mapping only reads state, like any claim.
 
 Example

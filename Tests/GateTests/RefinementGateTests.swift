@@ -260,3 +260,40 @@ extension RefinementGateTests {
         #expect(history.configuration.contains("PROPERTY Spec\nPROPERTY PSpec"))
     }
 }
+
+extension RefinementGateTests {
+    @Test func aMemberMappingNamesOneWholeMachine() throws {
+        let source = """
+            @TLAModel struct FiniteJob {
+                private(set) var value = 0
+                @Process private static func run() async throws { try await finish() }
+                @Step private mutating func finish() { value = 0 }
+            }
+            @TLAModel struct Single {
+                @Owned private(set) var worker = FiniteJob()
+            }
+            @TLAModel struct Pair {
+                @Owned private(set) var worker = FiniteJob()
+                @Owned private(set) var other = FiniteJob()
+                private(set) var useOther = false
+                @Action mutating func select() { useOther = true }
+                @Refinement(behavior: .initialAndNext) var simple: Single { Single(worker: (self.other)) }
+            }
+            """
+        let accepted = Gate.check(source: source, file: "Pair.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let pair = try #require(accepted.models.last)
+        let mapping = try #require(pair.refinements.first)
+        guard case .field(let field) = mapping.fields.first?.kind else {
+            Issue.record("Expected a complete member")
+            return
+        }
+        #expect(pair.fields[field.index].name.swift == "other")
+        let projected = source.replacingOccurrences(of: "(self.other)", with: "(SwiftTLA.formalProjection(other))")
+        let rejected = Gate.check(source: projected, file: "Pair.swift")
+        #expect(rejected.diagnostics.contains { $0.message.contains("pass Swift values directly") })
+        let switching = source.replacingOccurrences(of: "(self.other)", with: "useOther ? other : worker")
+        let result = Gate.check(source: switching, file: "Pair.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("one owned member") })
+    }
+}

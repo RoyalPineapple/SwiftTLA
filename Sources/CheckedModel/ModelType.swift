@@ -74,6 +74,8 @@ public indirect enum ModelType: Hashable, Sendable {
         public let tagged: Bool
         /// A Swift `OneOf` has cases but its formal value is the untagged payload.
         public let isUnion: Bool
+        /// `NoneEncodedOptionalElement` reserves the formal string "none" for nil.
+        package let usesStringNil: Bool
 
         public var recursive: Bool {
             cases.contains { $0.fields.contains { $0.type == .recursiveEnum(name) } }
@@ -86,7 +88,8 @@ public indirect enum ModelType: Hashable, Sendable {
             }
         }
 
-        public init(name: String, cases: [Case], effects: Bool = false, tagField: String = "tag") {
+        public init(name: String, cases: [Case], effects: Bool = false, tagField: String = "tag", usesStringNil: Bool = false) {
+            self.usesStringNil = usesStringNil
             self.name = name
             self.cases = cases
             tagged = effects || cases.contains { !$0.fields.isEmpty }
@@ -103,6 +106,7 @@ public indirect enum ModelType: Hashable, Sendable {
             tagged = true
             tagField = nil
             isUnion = true
+            usesStringNil = false
         }
     }
 
@@ -124,6 +128,10 @@ public indirect enum ModelType: Hashable, Sendable {
         case .dictionary(let key, let value), .totalMap(let key, let value): (key, value)
         default: nil
         }
+    }
+
+    package var usesStringNil: Bool {
+        if case .optional(.enumeration(let family)) = self { family.usesStringNil } else { false }
     }
 
     public var isOptional: Bool { if case .optional = self { true } else { false } }
@@ -167,7 +175,9 @@ extension ModelType {
             return source.key.canProject(to: destination.key) && source.value.canProject(to: destination.value)
         }
         switch (self, target) {
-        case (.set(let from), .set(let to)), (.array(let from), .array(let to)), (.optional(let from), .optional(let to)):
+        case (.optional(let from), .optional(let to)):
+            return usesStringNil == target.usesStringNil && from.canProject(to: to)
+        case (.set(let from), .set(let to)), (.array(let from), .array(let to)):
             return from.canProject(to: to)
         case (.int, .enumeration(let family)), (.enumeration(let family), .int):
             return family.cases.allSatisfy { if case .integer = $0.encoding { true } else { false } }

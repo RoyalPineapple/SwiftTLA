@@ -20,6 +20,37 @@ extension Gate {
         return call
     }
 
+    /// The public fields and hidden control state of a held machine travel together.
+    /// Both readers use the same reference even with parentheses or an explicit self.
+    package static func refinementMember(_ expression: ExprSyntax) -> String? {
+        var value = expression
+        while let tuple = value.as(TupleExprSyntax.self), tuple.elements.count == 1,
+            let only = tuple.elements.first, only.label == nil {
+            value = only.expression
+        }
+        let name: TokenSyntax
+        if let reference = value.as(DeclReferenceExprSyntax.self) {
+            name = reference.baseName
+        } else if let access = value.as(MemberAccessExprSyntax.self), access.base?.trimmedDescription == "self" {
+            name = access.declName.baseName
+        } else { return nil }
+        return name.identifier?.name ?? name.text
+    }
+
+    /// Systems run the authored getter. Only the single-machine emitter replaces
+    /// formalProjection with a conversion, so never execute the placeholder in a system.
+    package static func systemProjection(in call: FunctionCallExprSyntax) -> (ExprSyntax, String)? {
+        for token in call.arguments.tokens(viewMode: .sourceAccurate) where token.text == "formalProjection" {
+            guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { continue }
+            let callee = reference.parent?.as(MemberAccessExprSyntax.self).map(ExprSyntax.init) ?? ExprSyntax(reference)
+            if let invocation = callee.parent?.as(FunctionCallExprSyntax.self),
+                invocation.calledExpression.id == callee.id, ["formalProjection", "SwiftTLA.formalProjection"].contains(callee.trimmedDescription) {
+                return (callee, "A refinement on a model with members must pass Swift values directly. Remove `formalProjection`.")
+            }
+        }
+        return nil
+    }
+
     /// A projected value is written in the source model's types. The receiving field
     /// determines the type of the conversion.
     package static func refinementArgument(_ expression: ExprSyntax) -> (ExprSyntax, Bool)? {

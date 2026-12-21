@@ -104,7 +104,7 @@ struct CheckedOutputTLCTests {
 
     @Test func literalContext() throws {
         let start = "requestedEffects=<<>>,sent=FALSE"
-        let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->None]]>>,sent=TRUE"
+        let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->\"none\"]]>>,sent=TRUE"
         let model = try sender("EmptySender")
         #expect(try graph(model, count: 2) == Set([start, "\(start) -begin-> \(end)", "\(end) -begin-> \(end)"]))
     }

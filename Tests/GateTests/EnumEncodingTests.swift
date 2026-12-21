@@ -149,3 +149,47 @@ struct EnumEncodingTests {
         #expect(result.diagnostics.first?.message.contains("not in the subset") == false)
     }
 }
+
+extension EnumEncodingTests {
+    @Test func anEmptyOutputCarriesTheDeclaredStringSentinel() throws {
+        let model = try CheckedOutputTLCTests().sender("EmptySender")
+        let module = try model.exported()
+        #expect(module.tla.contains("status |-> \"none\""))
+        #expect(!module.configuration.contains("CONSTANT None"))
+    }
+
+    @Test func optionalLookupsRespectEachEnumsNilEncoding() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Statuses {
+                enum Status: String, NoneEncodedOptionalElement { case ready }
+                private(set) var current: Status? = nil
+                private(set) var previous: Int? = nil
+                private(set) var entries: [Int: Status] = [1: .ready]
+                @Action mutating func read() { current = entries[0] }
+                @Invariant var valid: Bool { current == nil || current! == .ready }
+            }
+            """, file: "Statuses.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let tla = try #require(result.models.first).exported().tla
+        #expect(tla.contains("current = \"none\""))
+        #expect(tla.contains("previous = None"))
+        #expect(tla.contains("THEN entries[0] ELSE \"none\""))
+        #expect(tla.contains("current /= \"none\""))
+        #expect(tla.contains("current \\in {\"ready\"} \\union {\"none\"}"))
+    }
+
+    @Test(arguments: [
+        "case empty = \"none\"",
+        "case empty\nvar tlaValue: TLAValue { switch self { case .empty: .string(\"none\") } }"
+    ])
+    func stringNilCannotAlsoNameAPresentCase(_ members: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct Invalid {
+                enum Status: String, NoneEncodedOptionalElement { \(members) }
+                private(set) var current: Status? = nil
+            }
+            """, file: "Invalid.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("reserved for nil") })
+    }
+}

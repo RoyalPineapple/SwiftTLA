@@ -58,6 +58,7 @@ Signal ok 3
 SimplePanel ok 2
 SimpleSwitch ok 2
 SimpleWorker ok 3
+Statuses ok 2
 StepHistory ok 4
 Stuck deadlocks
 Tally ok 9

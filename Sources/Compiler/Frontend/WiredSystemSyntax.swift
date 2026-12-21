@@ -302,13 +302,14 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "Construct the declared refinement type with every setting and state property.",
                     source: variable)
             }
+            if let (node, message) = Gate.systemProjection(in: call) {
+                throw SourceParseDiagnostic(message: message, source: node)
+            }
             var roles: [String: String] = [:]
             for argument in call.arguments {
                 guard let label = argument.label?.sourceIdentifierName else { continue }
-                if let source = argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName {
+                if let source = Gate.refinementMember(argument.expression) {
                     roles[label] = String(source.drop(while: { $0 == "$" }))
-                } else if let access = argument.expression.as(MemberAccessExprSyntax.self), access.base?.trimmedDescription == "self" {
-                    roles[label] = access.declName.baseName.sourceIdentifierName
                 }
             }
             return try .refinement(target: result.trimmedDescription, behavior: StructModelSyntax.refinementBehavior(attribute),

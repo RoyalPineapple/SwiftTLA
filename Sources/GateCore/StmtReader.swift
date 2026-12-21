@@ -467,6 +467,10 @@ struct EnumReader {
             throw expressions.refuse(other, "An enum is plain or `String` here, and may be `CaseIterable`.")
         }
         guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic enum is not in the subset.") }
+        let stringNil = inherited.contains("NoneEncodedOptionalElement")
+        if stringNil && !inherited.contains("String") {
+            throw expressions.refuse(declaration.name, "`NoneEncodedOptionalElement` requires a String enum.")
+        }
         if inherited.contains("Int") { return try integerEnum(declaration, inherited: inherited) }
         let tag = try tagField(declaration)
         var cases: [ModelType.Enumeration.Case] = []
@@ -532,16 +536,20 @@ struct EnumReader {
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
         let outputs = declaration.attributes.has(Vocabulary.outputs)
-        let finite = inherited.contains("CaseIterable") && !outputs && cases.allSatisfy { $0.fields.isEmpty }
+        let iterable = inherited.contains("CaseIterable") || stringNil
+        let finite = iterable && !outputs && cases.allSatisfy { $0.fields.isEmpty }
         let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"))
         if declaration.attributes.has("TLATag"), outputs || !cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Put `@TLATag` on an enum whose cases carry payloads.")
         }
-        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag)
-        if type.tagged && inherited.contains("CaseIterable") && cases.contains(where: { !$0.fields.isEmpty }) {
+        if stringNil, encoded.contains(where: { $0.encoding == .string && $0.text == "none" }) {
+            throw expressions.refuse(declaration.name, "The formal string \"none\" is reserved for nil.")
+        }
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag, usesStringNil: stringNil)
+        if type.tagged && iterable && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }
-        return Declared(type: type, isCaseIterable: inherited.contains("CaseIterable"), isFiniteDomain: finite)
+        return Declared(type: type, isCaseIterable: iterable, isFiniteDomain: finite)
     }
 }
 

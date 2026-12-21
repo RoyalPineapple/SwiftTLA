@@ -1,5 +1,13 @@
 import SwiftTLACheckedModel
 
+/// Only marked enum optionals use the literal string. Other optionals
+/// need the model value chosen by Names.
+struct NilEncoding: Sendable {
+    let name: TLAName
+    let isString: Bool
+    var value: TLA { isString ? .string("none") : .name(name) }
+}
+
 /// How one operation of the subset is written in TLA+.
 struct Rule {
     /// Builds the TLA+ from the translated operands.
@@ -27,9 +35,9 @@ extension Op {
 
     /// The table: one row for every operation the gate can accept. The `switch` has no
     /// `default`, so a new `Op` does not compile until it has a row here.
-    var rule: Rule { rule(none: Prelude.none) }
+    var rule: Rule { rule(none: NilEncoding(name: Prelude.none, isString: false)) }
 
-    func rule(none: TLAName) -> Rule {
+    func rule(none: NilEncoding) -> Rule {
         switch self {
         // Overflow: TLC stops with an error past 32 bits, so a finished run proves no value left
         // that range, which is inside Swift's Int.
@@ -155,8 +163,8 @@ extension Op {
             Rule(tla: { .apply($0[0], [$0[1]]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
         case .dictLookup:
             Rule(
-                tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), .name(none)) },
-                usesNone: true)
+                tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), none.value) },
+                usesNone: !none.isString)
         case .dictValueOrDefault:
             Rule(tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), $0[2]) })
         // `@@` keeps the left side where both have the key, so this replaces or adds.
@@ -181,11 +189,11 @@ extension Op {
         case .fixedDomain: Rule(tla: { $0[0] })
         case .replacingValue:
             Rule(tla: { .except($0[0], index: $0[1], $0[2]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
-        // An optional that holds a value is written as the value; `nil` is `None`.
+        // An optional that holds a value is written as the value.
         case .optionalSome: Rule(tla: { $0[0] })
-        case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(none)) }, usesNone: true)
+        case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], none.value) }, usesNone: !none.isString)
         case .optionalUnwrap:
-            Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], .name(none)) }, usesNone: true)
+            Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], none.value) }, usesNone: !none.isString)
         case .arrayAppending: Rule(tla: { .call(TLAName("Append")!, [$0[0], $0[1]]) }, module: .sequences)
         }
     }
