@@ -7,7 +7,8 @@ struct LinkedOperationAvailabilityTests {
         let used = try #require(links.first { $0.role == "inventory" })
         let unused = try #require(links.first { $0.role == "spare" })
         #expect(used.operations == ["reserve"])
-        #expect(try #require(unused.operations).isEmpty)
+        let operations = try #require(unused.operations)
+        #expect(operations.isEmpty)
     }
 
     @Test func procedureCallContributesToItsForwardedRequirementScope() throws {

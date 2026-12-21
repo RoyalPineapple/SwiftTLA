@@ -11,7 +11,7 @@ package enum GeneratedSwiftDigest {
         append(type, to: &encoding)
         encode(declaration, into: &encoding)
         append(String(members.count), to: &encoding)
-        for member in members { encode(member, into: &encoding) }
+        for member in members { encode(member, generated: true, into: &encoding) }
         append(String(dependencies.count), to: &encoding)
         for (name, digest) in dependencies.sorted(by: { $0.key < $1.key }) {
             append(name, to: &encoding)
@@ -24,15 +24,15 @@ package enum GeneratedSwiftDigest {
         encoding += "\(value.utf8.count):\(value)"
     }
 
-    private static func encode(_ source: some SyntaxProtocol, into encoding: inout String) {
+    private static func encode(_ source: some SyntaxProtocol, generated: Bool = false, into encoding: inout String) {
         // Record the parse shape as well as tokens: otherwise identical spellings
         // with different operator fixity or statement boundaries could collide.
-        // Trivia is omitted. String literals, including locations in generated code,
-        // remain because their contents may affect execution.
         var pending = [Syntax(source)]
         while let node = pending.popLast() {
             append(String(describing: node.kind), to: &encoding)
-            if let token = node.as(TokenSyntax.self) {
+            if generated && isDiagnosticLocation(node) {
+                append("diagnostic", to: &encoding)
+            } else if let token = node.as(TokenSyntax.self) {
                 append(token.presence == .present ? "present" : "missing", to: &encoding)
                 append(String(describing: token.tokenKind), to: &encoding)
                 append(token.text, to: &encoding)
@@ -42,5 +42,20 @@ package enum GeneratedSwiftDigest {
                 pending.append(contentsOf: children.reversed())
             }
         }
+    }
+
+    // Ignore only compiler-owned source coordinates. Keep the actual locations
+    // in the executable for diagnostics, and every authored literal in the hash.
+    private static func isDiagnosticLocation(_ node: Syntax) -> Bool {
+        if let member = node.as(VariableDeclSyntax.self), member.bindings.count == 1,
+           let binding = member.bindings.first,
+           let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+           ["_actionLocations", "authoredBranchLocations", "authoredInvariantLocations"].contains(name),
+           let type = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
+            return type.value.trimmedDescription == "SwiftTLA.AuthoredBranchLocation"
+        }
+        guard let argument = node.as(LabeledExprSyntax.self), argument.label?.text == "location",
+              let call = node.parent?.parent?.as(FunctionCallExprSyntax.self) else { return false }
+        return call.calledExpression.trimmedDescription == "SwiftTLA.SystemOutputSite"
     }
 }

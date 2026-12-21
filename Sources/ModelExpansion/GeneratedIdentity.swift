@@ -6,8 +6,8 @@ extension ModelExpansion {
     /// Hash the members already being emitted. Only a directly executed
     /// dependency belongs here. A linked service supplies its checked behavior.
     static func identified(_ members: [DeclSyntax], model: StructDeclSyntax, system: WiredSystemSyntax.System?,
-                           dependencies: [String: String]) -> [DeclSyntax] {
-        let local = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: members, dependencies: dependencies)
+                           declarations: [DeclSyntax] = [], dependencies: [String: String]) -> [DeclSyntax] {
+        let local = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: declarations + members, dependencies: dependencies)
         let children = (system?.members ?? []).filter { !$0.isLinked }.map { $0.typeName + ".self" }
         let witness: DeclSyntax = """
             @_documentation(visibility: internal)
