@@ -149,10 +149,8 @@ struct ReductionStorageTests {
 
     private final class LockWait: Sendable {
         struct State: Sendable {
-            var holderEntered = false
-            var holderFinished = false
-            var waiterStarted = false
-            var waiterFinished = false
+            var blocked = false
+            var cancelledBeforeRelease = false
             var waiterCancelled = false
             var waiterAccessed = false
         }
@@ -162,21 +160,22 @@ struct ReductionStorageTests {
         #else
         private let storage = Mutex(State())
         #endif
-        let release = DispatchSemaphore(value: 0)
+        let started = DispatchSemaphore(value: 0)
+        let holderEntered = DispatchSemaphore(value: 0)
+        let waiterEntered = DispatchSemaphore(value: 0)
+        let waiterFinished = DispatchSemaphore(value: 0)
 
         var state: State { storage.withLock { $0 } }
+
+        func enterReader() throws {
+            started.signal()
+            guard holderEntered.wait(timeout: .now() + 10) == .success else { throw Failure.discovery }
+            waiterEntered.signal()
+        }
 
         func update(_ body: @Sendable (inout State) -> Void) {
             storage.withLock(body)
         }
-    }
-
-    private func waitUntil(_ condition: () -> Bool) async -> Bool {
-        let deadline = Date().addingTimeInterval(3)
-        while !condition() && Date() < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return condition()
     }
 
     @Test("Cancelling a reader releases its wait for a held cache key before the holder finishes")
@@ -186,19 +185,9 @@ struct ReductionStorageTests {
         let identity = key
         let bytes = payload
         let gate = LockWait()
-        let holder = Task.detached {
-            defer { gate.update { $0.holderFinished = true } }
-            return try storage.resolve(key: identity, accept: { _ in false }, build: {
-                // resolve invokes build while retaining this exact key's lock.
-                gate.update { $0.holderEntered = true }
-                guard gate.release.wait(timeout: .now() + 10) == .success else { throw Failure.discovery }
-                return bytes
-            })
-        }
-        let holderEntered = await waitUntil { gate.state.holderEntered }
         let waiter = Task.detached {
-            gate.update { $0.waiterStarted = true }
-            defer { gate.update { $0.waiterFinished = true } }
+            try gate.enterReader()
+            defer { gate.waiterFinished.signal() }
             do {
                 _ = try storage.resolve(key: identity, accept: { _ in
                     gate.update { $0.waiterAccessed = true }
@@ -213,26 +202,35 @@ struct ReductionStorageTests {
                 return true
             }
         }
-        let waiterStarted = await waitUntil { gate.state.waiterStarted }
-        // Give the started reader a turn to enter the contended storage call.
-        // The holder remains inside build until the test signals release.
-        try? await Task.sleep(for: .milliseconds(50))
-        let blocked = gate.state
-        waiter.cancel()
-        let cancelledBeforeRelease = await waitUntil { gate.state.waiterFinished }
-        let beforeRelease = gate.state
-
-        // Always release and join both tasks, even if the cancellation deadline
-        // was missed. A blocking-lock regression must fail without hanging.
-        gate.release.signal()
+        // The lock holder also drives cancellation. It must remain runnable
+        // while synchronous checks occupy the cooperative executor.
+        typealias Entry = (handle: String?, loaded: Bool, bytes: Int)
+        let holder: Result<Entry, any Error> = await withCheckedContinuation { continuation in
+            Thread.detachNewThread {
+                gate.started.wait()
+                continuation.resume(returning: Result {
+                    try storage.resolve(key: identity, accept: { _ in false }, build: {
+                        gate.holderEntered.signal()
+                        guard gate.waiterEntered.wait(timeout: .now() + 3) == .success else { throw Failure.discovery }
+                        // Give the reader a turn to contend for this exact key.
+                        let blocked = gate.waiterFinished.wait(timeout: .now() + .milliseconds(50)) == .timedOut
+                        waiter.cancel()
+                        let finished = blocked && gate.waiterFinished.wait(timeout: .now() + 3) == .success
+                        gate.update {
+                            $0.blocked = blocked && !$0.waiterAccessed
+                            $0.cancelledBeforeRelease = finished && $0.waiterCancelled && !$0.waiterAccessed
+                        }
+                        return bytes
+                    })
+                })
+            }
+        }
         let waiterResult = await waiter.result
-        let holderResult = await holder.result
-        #expect(holderEntered && waiterStarted)
-        #expect(!blocked.holderFinished && !blocked.waiterFinished && !blocked.waiterAccessed)
-        #expect(cancelledBeforeRelease && beforeRelease.waiterCancelled)
-        #expect(!beforeRelease.holderFinished && !beforeRelease.waiterAccessed)
+        #expect(gate.state.blocked)
+        #expect(gate.state.cancelledBeforeRelease)
+        #expect(!gate.state.waiterAccessed)
         let cancelled = try waiterResult.get()
-        let published = try holderResult.get()
+        let published = try holder.get()
         #expect(cancelled)
         #expect(published.handle != nil && !published.loaded)
         let hit = try storage.resolve(key: identity, accept: { $0 == bytes }, build: {

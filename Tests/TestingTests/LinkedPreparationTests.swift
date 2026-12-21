@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 #if canImport(os)
 import os
@@ -289,16 +290,18 @@ struct LinkedPreparationTests {
         #expect(plan.roles.map(\.classes) == [2, 2])
     }
 
-    /// The test task controls release. At least one sibling has already finished
-    /// before cancellation, so it challenges publication of a partial wave.
+    /// Wait for both events off the cooperative pool so busy tests cannot
+    /// postpone cancellation until the held worker has timed out.
     private final class CancellationGate: Sendable {
         private struct State: Sendable {
-            var entered = false
-            var siblingFinished = false
-            var released = false
+            var cancelledAtJoin = false
             var timedOut = false
         }
 
+        let started = DispatchSemaphore(value: 0)
+        private let entered = DispatchSemaphore(value: 0)
+        private let siblingFinished = DispatchSemaphore(value: 0)
+        private let release = DispatchSemaphore(value: 0)
         #if canImport(os)
         private let storage = OSAllocatedUnfairLock(initialState: State())
         #else
@@ -312,11 +315,15 @@ struct LinkedPreparationTests {
             self.sibling = sibling
         }
 
-        var ready: Bool { storage.withLock { $0.entered && $0.siblingFinished } }
-        var timedOut: Bool { storage.withLock { $0.timedOut } }
+        var cancelledAtJoin: Bool { storage.withLock { $0.cancelledAtJoin && !$0.timedOut } }
 
-        func release() {
-            storage.withLock { $0.released = true }
+        func coordinate(cancel: () -> Void) {
+            started.wait()
+            let deadline = DispatchTime.now() + 5
+            let ready = entered.wait(timeout: deadline) == .success && siblingFinished.wait(timeout: deadline) == .success
+            cancel()
+            storage.withLock { $0.cancelledAtJoin = ready }
+            release.signal()
         }
 
         func observe(_ event: LinkedPreparation.Event) {
@@ -331,17 +338,12 @@ struct LinkedPreparationTests {
                 beginning = begin
             }
             if !beginning && job == sibling {
-                storage.withLock { $0.siblingFinished = true }
+                siblingFinished.signal()
             }
             guard beginning && job == held else { return }
-            storage.withLock { $0.entered = true }
-            let deadline = Date().addingTimeInterval(10)
-            while !storage.withLock({ $0.released }) {
-                if Date() >= deadline {
-                    storage.withLock { $0.timedOut = true }
-                    return
-                }
-                Thread.sleep(forTimeInterval: 0.002)
+            entered.signal()
+            if release.wait(timeout: .now() + 10) == .timedOut {
+                storage.withLock { $0.timedOut = true }
             }
         }
     }
@@ -361,25 +363,18 @@ struct LinkedPreparationTests {
         let storage = ReductionStorage(root: directory)
         let gate = CancellationGate(held: held, sibling: sibling)
         let task = Task.detached {
-            try request.linkedSearch(initial: starts, maximumStates: 1_000_000, storage: storage,
-                                     workers: 2, observe: { gate.observe($0) })
+            gate.started.signal()
+            return try request.linkedSearch(initial: starts, maximumStates: 1_000_000, storage: storage,
+                                            workers: 2, observe: { gate.observe($0) })
         }
-
-        let deadline = Date().addingTimeInterval(5)
-        while !gate.ready && Date() < deadline {
-            try? await Task.sleep(for: .milliseconds(2))
-        }
-        let reached = gate.ready
-        // Cancel before releasing the held job and wait for the full team to join.
-        task.cancel()
-        gate.release()
+        Thread.detachNewThread { gate.coordinate { task.cancel() } }
         do {
             _ = try await task.value
             Issue.record("Cancelled preparation returned a result")
         } catch is CancellationError {
             // Expected from the ordinary preparation entry point.
         }
-        #expect(reached && !gate.timedOut)
+        #expect(gate.cancelledAtJoin)
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(!files.contains { $0.hasSuffix(".reduction") || $0.hasSuffix(".partial") })
 
