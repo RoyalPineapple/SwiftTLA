@@ -272,9 +272,15 @@ extension SwiftEmitter {
                 \(formalBody)
             }
             """ : ""
+        let inputs = model.surface.authoredActionNames.sorted { $0.key < $1.key }.compactMap { formal, name -> String? in
+            guard model.surface.authoredStruct?.actions[name] != nil else { return nil }
+            return "\(String(reflecting: name)): \(String(reflecting: formal))"
+        }
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
+        @_documentation(visibility: internal)
+        public static var _inputNames: [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
         \(ownedProjection(fields: fields))
         \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
         \(formalCall)

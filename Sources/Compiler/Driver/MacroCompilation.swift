@@ -122,8 +122,12 @@ package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
     /// Only reachable calls require a reply wire. Swift also checks unreachable source.
-    package var calledServices: Set<String> {
-        Set(surface.authoredStruct?.process?.turns.compactMap { $0.call?.role } ?? [])
+    package var calledOperations: [String: Set<String>] {
+        var calls: [String: Set<String>] = [:]
+        for turn in surface.authoredStruct?.process?.turns ?? [] {
+            if let call = turn.call { calls[call.role, default: []].insert(call.sourceOperation) }
+        }
+        return calls
     }
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
     /// neither (the own part of a model whose only own steps are `@Outputs` methods),
