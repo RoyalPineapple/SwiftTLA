@@ -65,7 +65,8 @@ import SwiftTLAMacros
 ///
 /// Round robin guarantees weak fairness. With three or more steps, the environment can disable one step at precisely the picks that would reach it, allowing repeated overtaking.
 ///
-/// Each pick toggles the chosen step’s phase. Both phases carry the same progress obligation, so a historical pick cannot satisfy a later obligation.
+/// Each process pick toggles its phase. Each wire delivery advances the existing removal counter.
+/// Both phases carry the same progress obligation, so a historical pick cannot satisfy a later obligation.
 /// `ran`, `outcome`, `ranAccepted`, `ranSent`, `overtaken`, and the numeric queue evidence support the claims in the engine model. The live scheduler retains `order` and operates on the actual typed queues and member states.
 @TLAModel
 struct SystemScheduling {
@@ -147,7 +148,7 @@ struct SystemScheduling {
     private(set) var ranSent: Int = 0
     /// Whether the last inside step admitted its actual queue edge.
     private(set) var ranAdmitted = true
-    /// Each inside step changes phase exactly when it runs.
+    /// Each process changes phase exactly when it runs. Wires already have a counter.
     private(set) var progress: [Bool]
     /// For each step, with oldest first, the picks since it last ran at which it was enabled and another step ran,
     /// counted up to the number of steps.
@@ -168,7 +169,7 @@ struct SystemScheduling {
         replies = Array(repeating: 0, count: senders.count + processes)
         order = (1..<senders.count + processes + 1).map { step in step }
         overtaken = Array(repeating: 0, count: senders.count + processes)
-        progress = Array(repeating: false, count: senders.count + processes)
+        progress = Array(repeating: false, count: processes)
     }
 
     // MARK: The decisions `SystemMachine` calls
@@ -430,8 +431,11 @@ struct SystemScheduling {
             : overtaken
         order = Self.afterRunning(chosen, in: order)
         ran = chosen
-        let previousPhase = progress[chosen - 1]
-        progress[chosen - 1] = !previousPhase
+        if chosen > wires {
+            let process = chosen - wires - 1
+            let previousPhase = progress[process]
+            progress[process] = !previousPhase
+        }
         ranAccepted = accepting.contains(chosen)
         ranSent = sending
         outcome = chosen > wires ? Outcome.processTurn : Outcome.delivered
@@ -543,10 +547,16 @@ struct SystemScheduling {
         ranAdmitted && (ranSent == 0 || outcome == Outcome.delivered || outcome == Outcome.processTurn)
     }
 
-    // Weak fairness of each wire and process. Both values of the progress phase
-    // must lead to a fresh pick of that step or to its becoming disabled.
+    // A positive capacity gives each removal counter at least two values. Only
+    // delivery advances it, by one modulo capacity + 1. It crosses zero infinitely
+    // often exactly when the wire delivers infinitely often. This avoids an extra
+    // independent bit per wire, including for odd moduli.
+    var phases: [Bool] { removed.map { count in count != 0 } + progress }
+
+    // A continuously enabled step must leave either phase. A step that stops
+    // running while enabled eventually remains in one phase, violating leadsTo.
     @Temporal func enabledStepRuns(@In(\Self.insideSteps) step: Int, phase: Bool) -> TemporalProperty {
-        .leadsTo(enabledNow.contains(step) && progress[step - 1] == phase,
-                 progress[step - 1] != phase || !enabledNow.contains(step))
+        .leadsTo(enabledNow.contains(step) && phases[step - 1] == phase,
+                 phases[step - 1] != phase || !enabledNow.contains(step))
     }
 }
