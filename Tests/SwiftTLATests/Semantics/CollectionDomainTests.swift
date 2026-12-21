@@ -1,4 +1,5 @@
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -100,7 +101,7 @@ struct CollectionDomainTests {
             #expect(snapshot.state.row == [9])
             #expect(failures == [.invariant(.Members)])
         }
-        let tla = try compiledFixture(Model.self, in: "CollectionDomainFixtures.swift").render(validation: scenario).tlaBundle.tla
+        let tla = try checkedScenario(scenario, in: "CollectionDomainFixtures.swift").tlaBundle.tla
         #expect(tla.contains("Seq(alphabet)"))
         #expect(tla.contains("SUBSET"))
     }

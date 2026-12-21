@@ -1,4 +1,5 @@
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -14,7 +15,7 @@ struct FunctionSpaceMembershipTests {
             for machine in machines {
                 #expect(try machine.successors().first?.machine.state.values == machine.state.values)
             }
-            let bundle = try compiledFixture(ConfiguredFunctionDomainModel.self, in: "FunctionSpaceMembershipFixtures.swift").render(validation: scenario).tlaBundle
+            let bundle = try checkedScenario(scenario, in: "FunctionSpaceMembershipFixtures.swift").tlaBundle
             #expect(bundle.tla.contains("size"))
             #expect(bundle.tla.contains("->"))
         }
@@ -34,7 +35,7 @@ struct FunctionSpaceMembershipTests {
             let successor = try #require(try machine.successors().first)
             #expect(successor.machine.state.values == values)
             #expect(successor.machine.state.constants == machine.state.constants)
-            #expect(try compiledFixture(ConfiguredFunctionMappingModel.self, in: "FunctionSpaceMembershipFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("|->"))
+            #expect(try checkedScenario(scenario, in: "FunctionSpaceMembershipFixtures.swift").tlaBundle.tla.contains("|->"))
         }
     }
 

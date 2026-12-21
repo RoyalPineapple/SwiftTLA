@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -47,16 +49,18 @@ struct SymbolicConfigurationTests {
         let scenarios = try SymbolicConfigurationModel.scenarios()
         #expect(scenarios.count == 1)
         #expect(scenarios[0].configuration.input == [1, 2])
-        let first = try compiledFixture(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift").render(configuration: configuration).tlaBundle
-        let second = try compiledFixture(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift").render(configuration: empty).tlaBundle
-        let emptyBinding = "__SwiftTLAParameter1 == <<>>"
-        let inputBinding = "__SwiftTLAParameter1 == \(input.tlaValue)"
+        typealias Request = CheckRequest<SymbolicConfigurationModel.Machine>
+        let first = try checkedScenario(Request("input", configuration: configuration, checking: [.Elements]),
+            in: "SymbolicConfigurationFixtures.swift").tlaBundle
+        let second = try checkedScenario(Request("empty", configuration: empty, checking: [.Elements]),
+            in: "SymbolicConfigurationFixtures.swift").tlaBundle
+        let emptyBinding = "__SwiftTLASetting1 == <<>>"
+        let inputBinding = "__SwiftTLASetting1 == \(input.tlaValue)"
         #expect(second.tla.contains(emptyBinding))
         #expect(first.tla == second.tla.replacingOccurrences(of: emptyBinding, with: inputBinding))
         #expect(first.cfg != second.cfg)
         #expect(first.tla.contains("input \\in Seq(members)"))
-        #expect(first.tla.split(separator: "\n").contains {
-            $0.hasPrefix("append ==") && $0.contains("(1 \\in members)")
-        })
+        let append = try #require(first.tla.components(separatedBy: "append ==\n").dropFirst().first)
+        #expect(append.components(separatedBy: "\n\n")[0].contains("1 \\in members"))
     }
 }

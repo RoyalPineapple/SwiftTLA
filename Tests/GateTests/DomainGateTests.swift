@@ -187,15 +187,20 @@ struct DomainGateTests {
         #expect(!result.diagnostics.isEmpty)
     }
 
-    @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
+    @Test func unboundedInitialEnumerationExplainsHowToBoundIt() throws {
         let source = """
             @TLAModel struct SumSequence {
                 private(set) var values: [Int] = #anyOf(Array.all(of: [0, 1]))
             }
             """
-        let result = Gate.check(source: source, file: "SumSequence.swift")
-        #expect(result.models.isEmpty)
-        #expect(result.diagnostics.contains { $0.message.contains("TLC cannot enumerate") && $0.message.contains("counts:") })
+        let exported = try checked(source).exported()
+        #expect(exported.tla.contains("values \\in Seq({0, 1})"))
+        #expect(exported.configuration.contains("TLC cannot enumerate"))
+        #expect(exported.configuration.contains("counts:"))
+        #expect(!exported.configuration.contains("SPECIFICATION"))
+        #expect(throws: ExportedConfiguration.SelectionError.unboundedInitialDomain) {
+            _ = try exported.checks.selecting([], checkDeadlock: false)
+        }
     }
 
     @Test(arguments: [

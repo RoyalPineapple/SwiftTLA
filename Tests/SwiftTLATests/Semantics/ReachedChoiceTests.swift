@@ -47,8 +47,7 @@ struct ReachedChoiceTests {
     func exportedChoiceBypassesAnEmptyDomainWhenThePrefixFails() throws {
         let scenario = CheckRequest<ReachedChoiceModel.Machine>(
             "ReachedChoice", configuration: .init(allowsPreparation: false), checking: [], deadlock: nil)
-        let rendered = try CompiledModel(contentsOf: testSourceFile("ReachedChoiceFixtures.swift"),
-                                         declarationNamed: "ReachedChoiceModel").render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "ReachedChoiceFixtures.swift")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: "reached-choice",

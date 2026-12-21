@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAExport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -20,7 +22,11 @@ struct UnboundedSequenceTests {
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
             try UnboundedSequenceModel.Machine.initialOutcomes()
         }
-        let bundle = try compiledFixture(UnboundedSequenceModel.self, in: "UnboundedSequenceFixtures.swift").render().tlaBundle
+        let source = try String(contentsOf: testSourceFile("UnboundedSequenceFixtures.swift"), encoding: .utf8)
+        let bundle = try checkedModel(source: source, declaration: "UnboundedSequenceModel").exported()
+        #expect(throws: ExportedConfiguration.SelectionError.unboundedInitialDomain) {
+            _ = try bundle.checks.selecting([], checkDeadlock: false)
+        }
         #expect(bundle.tla.contains("Seq({1, 2})"))
     }
 
