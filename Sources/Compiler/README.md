@@ -1,6 +1,6 @@
 # SwiftTLA compiler invariants
 
-The compiler resolves a Swift model into one program for native execution and formal export. The [pipeline overview](../../Documentation/Compiler.md) describes the passes. This document identifies the facts each pass must preserve, the failures that motivate specific checks and the conditions for removing those checks.
+These passes support native generation. The [checked model](../CheckedModel) supplies resolved semantics to the [formal exporter](../TLAExport) and to native generation as each decision moves to the shared reader. The [pipeline overview](../../Documentation/Compiler.md) describes the passes. This document identifies the facts each pass must preserve, the failures that motivate specific checks and the conditions for removing those checks.
 
 ## Validation policy
 

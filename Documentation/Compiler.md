@@ -31,7 +31,9 @@ Package targets use the `SwiftTLA` prefix. The existing `SwiftTLACompiler` targe
 
 ## Native generation and compiler tests
 
-The migration is in progress. Native generation still uses the compiler passes below to resolve types, choose storage and emit Swift. Tests that construct or mutate compiler IR also exercise the original TLA+ backend. The plugin and the registered comparison tool use `Sources/TLAExport` for their TLA+.
+The native path still uses the passes below for Swift type information, storage and generated calls. The macro reads a declaration and consumes the checked process plan. The plugin checks the entire module, including linked libraries. Only the module check can resolve every sibling reference.
+
+The export tool, scenario comparisons and compiler tests use `Sources/TLAExport`. Tests that mutate native IR examine its bindings or run the machine. Tests of the formal result parse a checked export or run it with pinned TLC. A test can also supply an independent TLA+ module to check TLC behavior directly.
 
 See [Compiler invariants](../Sources/Compiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
 
@@ -39,7 +41,13 @@ See [Compiler invariants](../Sources/Compiler/README.md) for validation responsi
 
 ```mermaid
 flowchart TD
-    SRC["Swift struct model (@TLAModel)"] --> P["Parse<br/>ModelParser"]
+    SRC["Swift struct model (@TLAModel)"] --> G["Gate"]
+    G --> CM["CheckedModel"]
+    CM --> TE["TLAExport"] --> TLA[".tla and .cfg"]
+    G --> PLAN["Declaration checks and process plan"]
+    PLAN --> P["ModelParser"]
+    SRC --> P
+    CM --> SURF
     P --> AST["AST: TLASpec, StateExpr, ActionExpr"]
     AST --> DS["Desugar<br/>a process to actions, AST to AST"]
     DS --> LNK["Link<br/>ModuleLinker"]
@@ -54,7 +62,6 @@ flowchart TD
     IR --> SL["SwiftLowering"] --> SE["SwiftEmitter"] --> SWIFT["generated Swift"]
     SRC --> SURF["GeneratedSurface<br/>names, locations and authored operations"]
     SURF --> SE
-    IR --> TE["TLAEmitter"] --> TLA[".tla and .cfg"]
 ```
 
 | # | Phase | Input | Output | Where |
@@ -65,13 +72,13 @@ flowchart TD
 | 4 | Lower | linked AST | `LoweredModule` (untyped IR, names bound to IDs, `DeclTable`) | `Compiler/Lower` |
 | 5 | TypeCheck | `LoweredModule` + Swift type facts | `CheckedIR` with result types filled in | `Compiler/TypeCheck` |
 | 6 | Specialize and seal | `CheckedIR` | `IRProgram.Storage` with specialized functions and explicit captures, validated before publication as `IRProgram` | `Compiler/Specialize` |
-| 7 | Emit | `IRProgram` | Swift, TLA+ and its configuration | `Compiler/Backends` |
+| 7 | Emit | `IRProgram` | Generated Swift | `Compiler/Backends/Swift` |
 
 `Driver/Pipeline.swift` runs these steps in this order. Start reading there.
 
 Within these passes, `IRExpr` carries expressions from lowering through type checking to emission. Checking fills in the types in place. The Swift backend adds one lower level of its own, `SwiftLowering`, which fixes evaluation order before `SwiftEmitter` writes text.
 
-`IREvaluator` interprets IR expressions. Lowering and the TLA+ backend call it to evaluate closed expressions such as configuration values. It is not a checker: the generated Swift is the only thing that explores states.
+`IREvaluator` interprets IR expressions. Lowering uses it to evaluate closed expressions. The generated machine supplies the transitions explored by the native checker.
 
 ## How a process is written to TLA+
 
@@ -92,8 +99,7 @@ Export walks a step in execution order. If a method assigns `x += 1` and then `y
 | `SwiftTLACompiler` | The compiler passes listed above | Macro plugins, `swifttla-generate`, tests |
 | `SwiftTLACompilerSupport` | The few Swift syntax readers that the declaration macros share with the compiler. It stays separate because the compiler depends on the standard libraries, which the declaration macros build | The compiler and the declaration macros |
 
-The source parser constructs `TLASpec`, the compiler's input AST defined
-in `SwiftTLA`. The generated machine exposes typed state and actions.
+The native adapter still constructs `TLASpec` for Swift generation. A public invariant selector uses the Swift property name. The checker and the selector call the same generated accessor, which reads the authored getter. A state query on a configured model needs actual settings to load that getter. See the [authoring guide](AuthoringGuide.md).
 
 The compiler also runs some engine machines (dependency order, strongly connected components and others, in `SwiftTLA/Engine`). These are generated from the models in `SwiftTLAEngineModels` by `scripts/generate-engine-machines.sh`.
 
