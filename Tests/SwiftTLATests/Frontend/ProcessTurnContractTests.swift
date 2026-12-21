@@ -121,44 +121,39 @@ struct ProcessTurnContractTests {
     @Test("Pinned TLC sees the same successful transfer and blocked overflow, including the earlier unread debit",
           .enabled(if: pinnedTLCIsInstalled))
     func formalTransferAfterPending() throws {
-        let compiled = try compiledFixture(ProcessTransfer.self, in: "ProcessTransferFixtures.swift")
-        let rendered = try compiled.render()
-        let action = try #require(rendered.actions.first { $0.sourceName == "transfer" })
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let turn = try CheckedTurn(ProcessTransfer.self, in: "ProcessTransferFixtures.swift")
+        let action = try turn.action("transfer")
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             Issue.record("Expected the compiler's declared import edges")
             return
         }
-        let module = try compiled.program.renderModule()
-        let sites = try #require(module.orderedActionFailures[action.emittedBaseName])
-        try #require(sites.count == 1)
-        let site = sites[0]
-        #expect(site.operation == "addition")
-        let operands = try #require(site.operands)
-        let before = site.predicate.replacingOccurrences(of: "__SwiftTLAOverflowFailure", with: "__SwiftTLAOverflowBefore")
+        let safe = try turn.safety("transfer")
+        let failure = try turn.failure("transfer")
+        let before = try turn.before("transfer")
         let integer = ConfiguredInt64.literal
         let probe = "ProcessTransferProbe"
         let source = #"""
         ---- MODULE \#(probe) ----
         EXTENDS \#(bundle.root.name), TLC
         TransferContract ==
-            /\ IF pc = "transfer" THEN
+            /\ IF position = "transfer" THEN
                   /\ prepared = \#(integer(2))
                   /\ debit = \#(integer(8))
                   /\ settled = \#(integer(0))
                   /\ IF credit = \#(integer(Int.max)) THEN
-                        /\ \#(site.predicate)
-                        /\ \#(operands) = <<\#(integer(Int.max)), \#(integer(1))>>
+                        /\ ~\#(safe)
+                        /\ \#(failure) = <<"integerOverflow.addition", <<\#(integer(Int.max)), \#(integer(1))>>>>
                         /\ \#(before) = <<\#(integer(7))>>
-                        /\ ~ENABLED \#(action.emittedBaseName)
-                     ELSE /\ ~\#(site.predicate)
-                          /\ ENABLED \#(action.emittedBaseName)
-               ELSE ~\#(site.predicate)
-            /\ IF pc = "settle" \/ pc = "Done" THEN
+                        /\ ~ENABLED \#(action)
+                     ELSE /\ \#(safe)
+                          /\ ENABLED \#(action)
+               ELSE \#(safe)
+            /\ IF position = "settle" \/ position = "finished" THEN
                   /\ debit = \#(integer(7))
                   /\ credit = \#(integer(42))
-                  /\ settled = (IF pc = "Done" THEN \#(integer(1)) ELSE \#(integer(0)))
+                  /\ settled = (IF position = "finished" THEN \#(integer(1)) ELSE \#(integer(0)))
                ELSE TRUE
         ExpectedStates == TLCGet("stats").distinct = 8
         ====
