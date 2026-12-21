@@ -1,3 +1,4 @@
+import SwiftTLAIntegerEncoding
 import TLAPlusSyntax
 
 /// One unit of a module: a `VARIABLES` line or an operator definition.
@@ -87,6 +88,11 @@ public struct TLAModule: Sendable {
     public let syntax: ModuleDeclSyntax
 
     public init(name: TLAName, extending modules: [TLAName], _ declarations: [TLADeclaration]) {
+        self.init(name: name, extending: modules, declarations, wordDefinitions: [])
+    }
+
+    init(name: TLAName, extending modules: [TLAName], _ declarations: [TLADeclaration], wordDefinitions: [DeclSyntax]) {
+        let marker: Trivia = wordDefinitions.isEmpty ? [] : [.newlines(1), .lineComment(ConfiguredInteger.declaration)]
         let last = modules.count - 1
         let extends = modules.isEmpty ? nil : ExtendsClauseSyntax(
             extendsKeyword: .keyword(.EXTENDS, leadingTrivia: .newline, trailingTrivia: .space),
@@ -99,9 +105,10 @@ public struct TLAModule: Sendable {
                 openingDashes: .separator("----", trailingTrivia: .space),
                 moduleKeyword: .keyword(.MODULE, trailingTrivia: .space),
                 name: .identifier(name.text, trailingTrivia: .space),
-                closingDashes: .separator("----")),
+                closingDashes: .separator("----", trailingTrivia: marker)),
             extendsClause: extends,
-            units: UnitListSyntax(declarations.map { $0.syntax.with(\.leadingTrivia, .newlines(2)) }),
+            units: UnitListSyntax(wordDefinitions.map { $0.with(\.leadingTrivia, .newline) }
+                + declarations.map { $0.syntax.with(\.leadingTrivia, .newlines(2)) }),
             moduleEnd: .moduleEnd("====", leadingTrivia: .newline, trailingTrivia: .newline))
     }
 

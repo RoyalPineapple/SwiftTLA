@@ -1,4 +1,5 @@
 import SwiftTLACheckedModel
+import SwiftTLAIntegerEncoding
 import SwiftTLAFormalStrings
 
 /// A model as a TLA+ module and the configuration that tells TLC what to check.
@@ -24,7 +25,7 @@ extension Model {
     /// `ExportDefect` is a defect in this package.
     public func exported() throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
-        let translate = Translator(self, names)
+        let translate = try Translator(self, names)
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
@@ -275,6 +276,9 @@ extension Model {
             for pool in targetNames.pools { substitutions.append((pool, .name(pool))) }
             // The target's own `None` is this module's.
             let imported = try target.exported()
+            if ConfiguredInteger.isDeclared(in: imported.tla) {
+                throw ExportDefect("Refinement of a model using 64-bit integers is unsupported")
+            }
             imports[names.refinementTargets[index]] = imported
             if imported.declaresNone {
                 translate.needsNone()
@@ -317,7 +321,6 @@ extension Model {
         var modules = translate.modules
         if !symmetries.isEmpty { modules.insert(.tlc) }
         let extending = modules.sorted().map { TLAName($0.rawValue)! }
-        let module = TLAModule(name: names.module, extending: extending, declarations)
         if translate.usesNone { checks.constants.append(.init(name: names.none, value: names.none.text)) }
         for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
             checks.constants.append(.init(name: token, value: text))
@@ -326,11 +329,21 @@ extension Model {
         // runs TLC, and the configuration says so.
         for (index, setting) in settings.enumerated() {
             guard let value = setting.value else {
+                guard translate.words == nil else { throw ExportDefect("Supply every setting for a model using 64-bit integers") }
                 checks.constants.append(.init(name: names.settings[index], value: nil))
                 continue
             }
             guard value.isConfigurationValue else {
                 throw ExportDefect("the value of `\(setting.name.swift)` cannot be written in a configuration file yet")
+            }
+            if let words = translate.words {
+                let name = TLAName(words.prefix + "Setting" + String(index))!
+                var conditions: [TLA] = []
+                let definition = try translate.fixed(value, &conditions)
+                declarations.append(.define(name, as: definition))
+                for condition in conditions { declarations.append(.assume(condition)) }
+                checks.constants.append(.init(name: names.settings[index], value: name.text, replacement: true))
+                continue
             }
             var traps: [TLA] = []
             let written = try translate.configuration(value, &traps)
@@ -344,6 +357,12 @@ extension Model {
         }
         checks.invariants.append(names.typeInvariant)
         checks.properties = names.temporals + names.refinements + actionProperties
+        let module: TLAModule
+        do {
+            module = try TLAModule(name: names.module, extending: extending, declarations, wordDefinitions: translate.words?.definitionSyntax() ?? [])
+        } catch {
+            throw ExportDefect("Cannot write the 64-bit integer operators: \(error)")
+        }
         let source = FormalStringEncoding.declare(in: module.text, configuration: checks.configuration)
         return ExportedModule(tla: source, checks: checks, identifiers: ExportedNames(names, self),
             imports: imports, declaresNone: translate.usesNone)

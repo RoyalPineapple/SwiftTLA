@@ -1,9 +1,11 @@
 import SwiftTLACheckedModel
+import SwiftTLAIntegerEncoding
 
 /// Turns checked expressions into TLA+, and records which standard modules the result uses.
 final class Translator {
     let model: Model
     let names: Names
+    let words: ConfiguredInteger?
     private(set) var modules: Set<StandardModule> = []
     private(set) var prelude: Set<Prelude> = []
     private(set) var usesNone = false
@@ -17,7 +19,8 @@ final class Translator {
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
 
-    init(_ model: Model, _ names: Names) {
+    init(_ model: Model, _ names: Names) throws(ExportDefect) {
+        self.words = try model.integerEncoding(names)
         self.model = model
         self.names = names
         self.reads = model.helperReads
@@ -150,12 +153,7 @@ final class Translator {
         switch expression.kind {
         case .bool(let value): return plain(.bool(value))
         case .int(let value):
-            // TLC holds numbers in 32 bits and cannot even read a larger one, so a module with one
-            // could not be run there. (`-2147483648` is refused too: it is written as a negation.)
-            guard value <= Int(Int32.max) else {
-                throw ExportDefect("the number \(value) is larger than any TLC can hold (\(Int32.max)), so it cannot be exported")
-            }
-            return plain(.int(value))
+            return plain(words == nil ? .int(value) : ConfiguredInteger.word(value))
         case .string(let value): return plain(.string(value))
         case .none: return plain(nilValue(for: expression.type))
         case .enumCase(let index, let arguments):
@@ -378,7 +376,7 @@ final class Translator {
         let optional = op == .dictLookup ? expression.type : operands[0].type
         let rule = op.rule(none: NilEncoding(name: names.none, isString: optional.usesStringNil))
         if let module = rule.module { modules.insert(module) }
-        if let needed = rule.prelude { prelude.insert(needed) }
+        if let needed = rule.prelude, !(words != nil && op == .intAbsolute) { prelude.insert(needed) }
         if rule.usesNone { usesNone = true }
         var parts: [Translated] = []
         for operand in operands { parts.append(try self.expression(operand, scope)) }
@@ -390,6 +388,7 @@ final class Translator {
             case .or: Defined.all([parts[0].defined, Defined.unless(values[0], parts[1].defined)])
             default: Defined.all(parts.map(\.defined))
             }
+        if let encoded = words?.operation(op, values, defined: operandsDefined) { return encoded }
         // As a guard of an action, TLC takes `a \/ b` as two ways to step and evaluates both,
         // so a right side that can trap would be evaluated where Swift skips it. `IF` is
         // evaluated one arm at a time everywhere.
@@ -593,6 +592,7 @@ final class Translator {
     /// can test membership in is written `value \in S`; a dictionary may have any of its keys,
     /// so it is tested key by key.
     func belongs(_ value: TLA, to type: ModelType) -> TLA {
+        if let words, type == .int { return .call(TLAName(words.inRange)!, [value]) }
         guard type.needsStructuralCheck else { return .infix(.isIn, value, values(of: type)) }
         switch type {
         case .range:

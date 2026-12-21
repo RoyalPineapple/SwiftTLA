@@ -74,11 +74,11 @@ extension ConfiguredInt64 {
     ) throws -> String {
         var operators = [add: "+", less: "<", lessEqual: "<=", greater: ">", greaterEqual: ">="]
         var guards: [String: SwiftArithmeticOperators.Check] = [canAdd: .add]
-        if extendedArithmetic.contains(.subtract) {
+        if hasSubtraction {
             operators[subtract] = "-"
             guards[canSubtract] = .subtract
         }
-        if extendedArithmetic.contains(.multiply) {
+        if hasMultiplication {
             operators[multiply] = "*"
             guards[canMultiply] = .multiply
         }
