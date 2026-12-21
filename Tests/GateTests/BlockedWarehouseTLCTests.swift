@@ -43,7 +43,7 @@ extension CheckedOutputTLCTests {
                 }
                 continue
             }
-            try #require(log.contains("Temporal properties were violated"), "\(log)")
+            try #require(log.contains("Temporal property completed was violated."), "\(log)")
             #expect(!log.contains("Invariant \(goal)_unreached is violated"))
             try #require(log.contains(" 24 distinct states found"), "\(log)")
             let events = try Data(contentsOf: path).split(separator: 10).map {
