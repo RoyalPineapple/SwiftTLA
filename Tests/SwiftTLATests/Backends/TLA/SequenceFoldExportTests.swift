@@ -193,7 +193,7 @@ extension SequenceFoldExportTests {
         let file = "ArrayValueFixtures.swift"
         let declaration = try fixtureDeclaration(of: name, in: file)
         return try CheckedTurn(source: declaration.description, declaration: name, file: file,
-            identity: compiledFixture(SequenceModuloDirectionMachine.self, in: file).program.identity)
+            identity: CompilationIdentity(value: SequenceModuloDirectionMachine.Machine._compilationIdentity))
     }
 
     @Test("The two folds guard different traversals before committing their result")

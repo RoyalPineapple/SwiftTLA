@@ -211,3 +211,21 @@ import SwiftTLAMacros
     @Step private mutating func write(_ replacement: Int) { value = replacement }
     @Step private mutating func record(_ saved: Int) { observed = saved }
 }
+
+@TLAModel struct CheckedOwnEntry {
+    static let people = Set(1...2)
+    private(set) var reserved: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0)
+    private(set) var observed: [Int] = []
+
+    @Process private static func run(@In(people) id: Int) async throws {
+        let contribution = try await reserve(id)
+        try await record(contribution)
+    }
+
+    @Step private mutating func reserve(_ id: Int) -> Int {
+        reserved[id] = id + 3
+        return reserved[id]
+    }
+
+    @Step private mutating func record(_ value: Int) { observed.append(value) }
+}

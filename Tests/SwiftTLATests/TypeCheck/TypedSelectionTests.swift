@@ -4,7 +4,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct TypedSelectionTests {
-    private func selection<Fixture>(_ model: Fixture.Type, step: String = "select") throws -> CheckedTurn {
+    private func selection<Fixture: CheckableModel>(_ model: Fixture.Type, step: String = "select") throws -> CheckedTurn {
         let turn = try CheckedTurn(model, in: "TypedSelectionFixtures.swift")
         let safe = try turn.safety(step)
         let failure = try turn.failure(step)
