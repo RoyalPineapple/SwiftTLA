@@ -37,14 +37,31 @@ struct ComposedGraphComparisonTests {
         try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "OwnedMemberExportFixtures.swift")
     }
 
+    @Test("The production claim review agrees with the exported protocol on every incoming edge")
+    func claimReview() throws {
+        let directory = packageRoot().appendingPathComponent("Sources/EngineModels")
+        let sources = try ["AdmissionRules", "ClaimInspection", "ClaimResolution", "ClaimReview"].map { name in
+            let file = directory.appendingPathComponent(name + ".swift")
+            return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
+        }
+        try compare(ClaimReview.Machine.self, "ClaimReview", result: Gate.check(sources: sources), copies: [:])
+    }
+
     func compare<Spec: SystemSpecification>(
         _ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
     ) throws
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
-        typealias M = SystemMachine<Spec>
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let source = here.appendingPathComponent(fixture)
         let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path, copies: copies)
+        try compare(machine, name, result: result, copies: copies)
+    }
+
+    func compare<Spec: SystemSpecification>(
+        _ machine: SystemMachine<Spec>.Type, _ name: String, result: Gate.Result, copies: [String: Int]
+    ) throws
+    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
+        typealias M = SystemMachine<Spec>
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == name })
         let names = try model.exported().identifiers
@@ -65,7 +82,7 @@ struct ComposedGraphComparisonTests {
                 lines.insert("\(from) -\(label)-> \(try rendering.state(graph.formalProjection(of: edge.target)))")
             }
         }
-        let expected = here.deletingLastPathComponent().deletingLastPathComponent()
+        let expected = packageRoot().appendingPathComponent("Tests")
             .appendingPathComponent("Fixtures/ComposedGraphs/\(name).graph")
         let held = try String(contentsOf: expected, encoding: .utf8).split(separator: "\n").map(String.init)
         #expect(lines == Set(held), "Swift's graph:\n\(lines.sorted().joined(separator: "\n"))")
@@ -124,7 +141,7 @@ struct Rendering {
             } else if case .record(let record) = field.type {
                 text = "[" + (try record.fields.map { part in
                     "\(part.name)|->" + render(try take(SystemFormalNames.variableName(role: role, field: part.name)))
-                }).joined(separator: ",") + "]"
+                }).sorted().joined(separator: ",") + "]"
             } else {
                 text = render(try take(SystemFormalNames.variableName(role: "self", field: swift)))
             }

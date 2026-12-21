@@ -112,7 +112,9 @@ package struct AdmissionPolicy {
         !known ? .inspect : (!collision ? .retain : (view ? .probeAndRetain : .inspect))
     }
 
-    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool { excluded || collision }
+    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool {
+        AdmissionRules.temporalProbeRequired(excluded: excluded, collision: collision)
+    }
 
     static func exhaustiveClaims(excluded: Bool, collision: Bool) -> [Claim] {
         Self.temporalProbeRequired(excluded: excluded, collision: collision)
@@ -122,7 +124,8 @@ package struct AdmissionPolicy {
     static func sampledClaims() -> [Claim] { [Claim.invariant, Claim.temporal] }
 
     static func decisiveFinding(failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool) -> Finding {
-        failed && stopOnViolation ? Finding.violation : (reached && stopOnReachability ? Finding.reachability : Finding.keepGoing)
+        AdmissionRules.violation(failed: failed, stopping: stopOnViolation) ? Finding.violation
+            : (AdmissionRules.goal(reached: reached, stopping: stopOnReachability) ? Finding.reachability : Finding.keepGoing)
     }
 
     static func sampledAfterClaims(failed: Bool, permitted: Bool) -> Sampled {

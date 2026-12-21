@@ -319,7 +319,9 @@ package struct AdmissionPolicy {
         !known ? .inspect : (!collision ? .retain : (view ? .probeAndRetain : .inspect))
     }
 
-    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool { excluded || collision }
+    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool {
+        AdmissionRules.temporalProbeRequired(excluded: excluded, collision: collision)
+    }
 
     static func exhaustiveClaims(excluded: Bool, collision: Bool) -> [Claim] {
         Self.temporalProbeRequired(excluded: excluded, collision: collision)
@@ -329,7 +331,8 @@ package struct AdmissionPolicy {
     static func sampledClaims() -> [Claim] { [Claim.invariant, Claim.temporal] }
 
     static func decisiveFinding(failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool) -> Finding {
-        failed && stopOnViolation ? Finding.violation : (reached && stopOnReachability ? Finding.reachability : Finding.keepGoing)
+        AdmissionRules.violation(failed: failed, stopping: stopOnViolation) ? Finding.violation
+            : (AdmissionRules.goal(reached: reached, stopping: stopOnReachability) ? Finding.reachability : Finding.keepGoing)
     }
 
     static func sampledAfterClaims(failed: Bool, permitted: Bool) -> Sampled {
@@ -512,7 +515,7 @@ package struct AdmissionPolicy {
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c532a75080e1c545a50defc94f97439441870c113aa4eff01989f933736e7538"
+            "e91e5459c7b2eb2af73aa669d6ab2b6197b1c857cd17fc97043cce9b6f69db66"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -591,20 +594,20 @@ package struct AdmissionPolicy {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 160, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 164, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 169, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 175, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 181, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 186, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 192, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 196, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 163, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 172, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 178, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 184, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 189, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 195, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 199, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "AdmissionPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "c532a75080e1c545a50defc94f97439441870c113aa4eff01989f933736e7538"
+            "e91e5459c7b2eb2af73aa669d6ab2b6197b1c857cd17fc97043cce9b6f69db66"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -718,7 +721,7 @@ package struct AdmissionPolicy {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["decide": .init(file: "AdmissionPolicy.swift", line: 146, column: 5, endLine: 158, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            ["decide": .init(file: "AdmissionPolicy.swift", line: 149, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
