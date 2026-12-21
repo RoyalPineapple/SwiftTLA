@@ -85,6 +85,25 @@ import Testing
         #expect(tla.contains("Terminating ==\n    /\\ position = \"finished_\""))
     }
 
+    @Test func equalLabelsInNestedProceduresKeepDistinctPositionsAndReturnSites() throws {
+        let path = Self.folder.appendingPathComponent("../SwiftTLATests/Semantics/ScopedControlProjectionFixtures.swift")
+        let source = try String(contentsOf: path, encoding: .utf8)
+        let result = Gate.check(source: source, file: path.lastPathComponent)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let process = try #require(model.processes.first)
+        let plan = try #require(process.plan)
+        #expect(plan.turns.map(\.sourceLabel) == ["start", "enter", "enter", "resume", "finish"])
+        let labels = ["start", "__pcal_location_2", "__pcal_location_4", "resume", "finish"]
+        #expect(process.positions.cases.map(\.text) == labels + ["finished"])
+        #expect(model.actions.map { $0.name.tla ?? $0.name.swift } == labels)
+        let stack = try #require(plan.frames(at: 2))
+        #expect(stack.map(\.procedure) == ["inner", "outer"])
+        #expect(stack.map(\.resume) == [3, 4])
+        let exported = try model.exported()
+        #expect(Set(exported.identifiers.actions.keys.map(\.text)) == Set(labels))
+    }
+
     @Test func anEmptyRangeStartsFinished() throws {
         let source = """
             @TLAModel struct Empty {
