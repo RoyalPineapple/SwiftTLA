@@ -168,9 +168,17 @@ struct CheckSelectionTests {
     }
 
     private func selectedCheckCompileInput() throws -> TLASpec {
-        var spec = try syntaxSource(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
-        let safe = try #require(spec.invariants.first { $0.name == "Safe" }?.reference)
-        let reached = try #require(spec.reachabilityProperties.first { $0.name == "Reached" }?.reference)
+        let safe = PropertyReference(name: "Safe")
+        let reached = PropertyReference(name: "Reached")
+        let value = StateExpr.variable("value")
+        var spec = TLASpec(name: "SelectedChecks",
+            variables: [.init(name: "value", initial: .int(0))],
+            actions: [.init(name: "advance", body: .assign(.named("value"), .int(1)))],
+            invariants: [
+                .init(name: "Safe", body: .greaterOrEqual(value, .int(0)), reference: safe),
+                .init(name: "InitiallyZero", body: .equal(value, .int(0)), reference: .init(name: "InitiallyZero"))
+            ],
+            reachabilityProperties: [.init(name: "Reached", body: .equal(value, .int(1)), reference: reached)])
         var selected = ValidationDeclaration(name: "Selected", bindings: [])
         selected.propertySelections = [[safe, reached]]
         selected.deadlockSelections = [false]

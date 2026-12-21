@@ -9,8 +9,6 @@ import UpstreamPorts
 struct PublishedAssumptionClauseTests {
     @Test("Token ring requires positive N and M and N at most M + 1")
     func tokenRingConfiguration() throws {
-        let source = try syntaxSource(TokenRingModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd426/TokenRing.swift")
-        #expect(source.assumptions.count == 3)
         let invalid = CheckRequest<TokenRingModel.Machine>("TooFewValues",
             configuration: .init(nodeCount: 4, counterModulus: 2), checking: [.TypeOK], deadlock: nil)
         #expect(throws: ExplorationError.assumptionViolated) {
@@ -18,6 +16,9 @@ struct PublishedAssumptionClauseTests {
         }
         let rendered = try renderCorpusValidation(TokenRingChecks.sixNodes.request).tlaBundle
         let lines = Set(rendered.tla.split(separator: "\n").map(String.init))
+        #expect(lines.filter { $0.hasPrefix("ASSUME ") } == [
+            #"ASSUME 0 <= N /\ 0 <= M"#, "ASSUME positiveNodeCount", "ASSUME positiveModulus", "ASSUME sufficientValues"
+        ])
         for (name, predicate) in [("positiveNodeCount", "N > 0"), ("positiveModulus", "M > 0"), ("sufficientValues", "N <= M + 1")] {
             #expect(lines.contains("ASSUME \(name)"))
             #expect(lines.contains("\(name) == \(predicate)"))
@@ -34,8 +35,9 @@ struct PublishedAssumptionClauseTests {
 
     @Test("Paxos commit registers both membership and intersection for the published quorum family")
     func paxosConfiguration() throws {
-        let source = try syntaxSource(PaxosCommitModel.self, in: "../../Examples/Sources/UpstreamPorts/transaction_commit/PaxosCommit.swift")
-        #expect(source.assumptions.count == 2)
+        let rendered = try renderCorpusValidation(PaxosCommitChecks.published.request).tlaBundle
+        let assumptions = rendered.tla.split(separator: "\n").filter { $0.hasPrefix("ASSUME ") }
+        #expect(assumptions == ["ASSUME quorumsUseAcceptors", "ASSUME quorumsIntersect"])
         let machine = try PaxosCommitModel.Machine.makeMachine(
             configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]))
         #expect(try machine.assumptionsHold())

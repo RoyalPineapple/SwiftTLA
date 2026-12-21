@@ -3,7 +3,6 @@ import PortRegistry
 import UpstreamPorts
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite("Least Circular Substring corpus module contract", PublishedPortsScope())
@@ -55,7 +54,8 @@ struct LeastCircularSubstringCorpusModuleContractTests {
         #expect(machine.state.matched == -1 && machine.state.cursor == 1 && machine.state.bestStart == 0)
       }
     }
-    #expect(try syntaxSpecification(LeastCircularSubstringModel.self, in: "../../Examples/Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift").description.actions.map(\.name) == [
+    let registered = try renderCorpusValidation(LeastCircularSubstringChecks.small.request)
+    #expect(registered.actions.map(\.sourceName) == [
       "L3", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14", "LVR", "Terminating"
     ])
   }

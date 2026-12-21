@@ -87,6 +87,6 @@ struct DieHardestParallelCorpusCheckingTests {
         }
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
-        #expect(try syntaxSource(DieHardestParallelModel.self, in: "../../Examples/Sources/UpstreamPorts/DieHard/DieHardestParallel.swift").sourceAlgorithms.isEmpty)
+        #expect(rendered.positionProjection == nil)
     }
 }
