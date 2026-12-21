@@ -497,6 +497,35 @@ extension SystemSchedulingModelTests {
         }
     }
 
+    @Test("Wire progress follows the removal counter through wraparound and process progress starts after the wires")
+    func wireAndProcessPhases() throws {
+        let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 1,
+                                   capacities: [2], oldestFirst: false)
+        var machine = try Machine.makeMachine(configuration: config)
+        try machine.send(.input(box: 1, first: 1, second: 1))
+        try machine.send(.accept(wire: 1))
+        try machine.send(.answer(step: 1, sending: 1))
+        #expect(machine.state.removed == [0])
+        #expect(machine.state.progress == [false])
+        #expect(try machine._systemModel().phases == [false, false])
+
+        for (removed, phase) in [(1, true), (2, true), (0, false)] {
+            try machine.send(.pick)
+            #expect(machine.state.ran == 1)
+            #expect(machine.state.length == [2])
+            #expect(machine.state.removed == [removed])
+            #expect(machine.state.progress == [false])
+            #expect(try machine._systemModel().phases == [phase, false])
+        }
+
+        try machine.send(.enable(step: 2))
+        try machine.send(.pick)
+        #expect(machine.state.ran == 2)
+        #expect(machine.state.removed == [0])
+        #expect(machine.state.progress == [true])
+        #expect(try machine._systemModel().phases == [false, true])
+    }
+
     @Test("A delivery that replaces a full queue’s front is admitted at its actual edge")
     func admissionBelongsToThePick() throws {
         let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
