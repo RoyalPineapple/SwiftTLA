@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -16,18 +17,18 @@ struct ProcessNameTests {
         """
     }
 
-    private static func algorithms(_ process: String) throws -> [String] {
-        try CompiledModel(source: model(process), declarationNamed: "Counting").specification.description.algorithms.map(\.name)
+    private static func processNames(_ process: String) throws -> [String] {
+        try checkedModel(source: model(process), declaration: "Counting").processes.map(\.formalName)
     }
 
     @Test("Without @TLAName the process takes its function's name")
     func functionName() throws {
-        #expect(try Self.algorithms("@Process") == ["run"])
+        #expect(try Self.processNames("@Process") == ["run"])
     }
 
     @Test("@TLAName on the process function names the process")
     func renamedProcess() throws {
-        #expect(try Self.algorithms(#"@TLAName("Counter") @Process"#) == ["Counter"])
+        #expect(try Self.processNames(#"@TLAName("Counter") @Process"#) == ["Counter"])
     }
 
     @Test("A name or label argument on @Process is rejected with the new spelling", arguments: [

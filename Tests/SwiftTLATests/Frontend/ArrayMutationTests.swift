@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACheckedModel
 import Testing
 
 struct ArrayMutationTests {
@@ -35,10 +36,18 @@ struct ArrayMutationTests {
 
     @Test("The swap uses one-based positions in the formal action")
     func swapFormalPositions() throws {
-        let source = try syntaxSource(SwappableItems.self, in: "ArrayMutationFixtures.swift")
-        let action = try #require(source.sourceAtomicSteps.first)
-        #expect(action.model.statements == [.set(target: .root("items"),
-            value: .tupleSwapping(.variable("items"), .int(1), .add(.variable("last"), .int(1))))])
+        let turn = try CheckedTurn(machine: SwappableItems.Machine.self, in: "ArrayMutationFixtures.swift")
+        let action = try #require(turn.checked.actions.first { $0.name.swift == "swap" })
+        try #require(action.body.count == 1)
+        guard case .assign(let field, _, _) = action.body[0] else {
+            Issue.record("Expected one assignment to the array")
+            return
+        }
+        #expect(turn.checked.fields[field.index].name.swift == "items")
+        let update = try turn.definition(turn.action("swap"))
+        #expect(update.contains("items' = (LET leftIndex == 0 IN LET rightIndex == last IN "
+            + "[[items EXCEPT ![rightIndex + 1] = items[leftIndex + 1]] "
+            + "EXCEPT ![leftIndex + 1] = items[rightIndex + 1]])"))
     }
 
     #if os(macOS) || os(Linux)
