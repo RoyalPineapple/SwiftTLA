@@ -2143,34 +2143,6 @@ struct Lowerer {
         return action
     }
 
-    private func controlLocation(
-        _ reference: ControlLocationReference,
-        owner: ControlOwner,
-        at path: String
-    ) throws -> ControlLocationID {
-        let resolvedOwner: ControlOwner
-        if reference.sourceName == CompilerControlSymbol.done.rawValue {
-            let algorithm: String
-            switch owner {
-            case .sequential(let name), .process(let name, _, _), .procedure(let name, _), .generated(let name, _):
-                algorithm = name
-            }
-            resolvedOwner = .generated(
-                algorithm: algorithm,
-                purpose: CompilerControlSymbol.done.rawValue
-            )
-        } else {
-            resolvedOwner = owner
-        }
-        let location = layout.controlLocations.first {
-            $0.owner == resolvedOwner && $0.sourceName == reference.sourceName
-        }?.id
-        guard let location else {
-            throw diagnostic(path: path, actual: "unresolved control location '\(reference.sourceName)'")
-        }
-        return location
-    }
-
     private func fieldName(_ name: String, at path: String) throws -> String {
         guard isFormalIdentifier(name) else {
             throw CompilationDiagnostic(

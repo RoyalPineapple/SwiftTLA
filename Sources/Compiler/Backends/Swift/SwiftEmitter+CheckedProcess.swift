@@ -12,13 +12,11 @@ extension SwiftEmitter {
     /// The ordinary machine and the in-place loop select the same physical label.
     func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: SwiftTLACheckedModel.Model.Process) throws -> String {
         guard let plan = process.plan, case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
-        if index == plan.turns.count { return try processDestination(nil) }
-        return try processDestination(checkedAction(at: index, in: process))
-    }
-
-    func checkedAction(at index: Int, in process: SwiftTLACheckedModel.Model.Process) throws -> String {
-        guard process.turns.indices.contains(index) else { throw unsupported("a process turn outside the checked plan") }
-        return process.turns[index].action
+        if index == plan.turns.count {
+            guard let done = model.finishedLocation else { throw unsupported("a process return without a finished position") }
+            return "_ControlLocation.location\(done.id.ordinal)"
+        }
+        return "_ControlLocation.location\(try location(ofTurn: index).ordinal)"
     }
 
     /// One family member indexes every per-process field. A position can
@@ -225,11 +223,11 @@ extension SwiftEmitter {
         var cases: [String] = []
         for (index, turn) in plan.turns.enumerated() {
             guard let invocation = turn.call else { continue }
-            guard let action = program.behavior.actions.first(where: { $0.declaration.name == turn.action }),
+            guard model.processTurnActions.indices.contains(index),
                   let resultType = authored.linkedReturns[turn.name], let operation = authored.linkedOperations[turn.name] else {
                 throw unsupported("a linked turn missing its checked action signature")
             }
-            let binding = action.bindings.first?.binder
+            let binding = program[model.processTurnActions[index].compiledAction].bindings.first?.binder
             var family = "guard address.family == nil else { throw SwiftTLA.TransitionEffectError.invalidRequest }"
             if let binding {
                 guard let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding] else {
@@ -242,7 +240,7 @@ extension SwiftEmitter {
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 """
             }
-            let here = try processDestination(turn.action)
+            let here = "_ControlLocation.location\(try location(ofTurn: index).ordinal)"
             let key = try processKey(binding, for: counter.id)
             let waitingKey = try processKey(binding, for: waiting.id)
             let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(counterValue)))" } ?? counterValue

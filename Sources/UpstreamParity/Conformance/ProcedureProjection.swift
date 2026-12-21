@@ -27,6 +27,7 @@ struct ProcedureProjection: Sendable, Equatable {
             }
         }
         guard defaults[stack] == .tuple([]) else { throw failure }
+        let terminal = Model.Process.terminalLabel(CompilerControlSymbol.done.rawValue, among: process.positions.cases.dropLast().map(\.text))
         var active: [String: [String: TLAValue]] = [:]
         for (index, turn) in plan.turns.enumerated() {
             guard turn.frame != nil else { continue }
@@ -39,7 +40,7 @@ struct ProcedureProjection: Sendable, Equatable {
             for frame in frames.reversed() {
                 var saved = [
                     CompilerControlSymbol.procedure.rawValue: TLAValue.string(frame.procedure),
-                    pc: .string(frame.resume.map { process.positions.cases[$0].text } ?? CompilerControlSymbol.done.rawValue)
+                    pc: .string(frame.resume.map { process.positions.cases[$0].text } ?? terminal)
                 ]
                 for (ordinal, argument) in frame.arguments.enumerated() {
                     let key = AlgorithmProcedureParameterModel.rootName(at: ordinal)

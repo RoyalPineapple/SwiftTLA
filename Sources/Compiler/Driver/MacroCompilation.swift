@@ -124,6 +124,8 @@ package final class MacroCompilation: Sendable {
     typealias Method = (name: String, labels: [String?], turnIndex: Int?)
     let methods: [ActionID: Method]
     let processTurnActions: [GeneratedMachineAPI.Action]
+    let turnLocations: [ControlLocationID?]
+    let finishedLocation: CompiledControlLocation?
     typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
     let inputActions: [Input]
     package let terminalActionName: String?
@@ -185,6 +187,13 @@ package final class MacroCompilation: Sendable {
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
         let authored = surface.authoredStruct
         let turns = authored?.process?.turns ?? []
+        let locations = program.layout.controlLocations
+        finishedLocation = locations.first(where: \.isTerminal)
+        let positions = Dictionary(grouping: locations.filter { !$0.isTerminal }, by: \.renderedName)
+        turnLocations = turns.map { turn in
+            guard let matches = positions[turn.action], matches.count == 1 else { return nil }
+            return matches[0].id
+        }
         let indices = Dictionary(uniqueKeysWithValues: turns.indices.map { (turns[$0].action, $0) })
         var ordered = [GeneratedMachineAPI.Action?](repeating: nil, count: turns.count)
         var inputs: [Input] = []

@@ -263,6 +263,13 @@ public struct Model: Hashable, Sendable {
     public let processes: [Process]
 
     public struct Process: Hashable, Sendable {
+        /// The terminal is a separate position even if a step uses its conventional spelling.
+        package static func terminalLabel(_ preferred: String, among steps: [String]) -> String {
+            var terminal = preferred
+            while steps.contains(terminal) { terminal += "_" }
+            return terminal
+        }
+
         /// One copy for each value of `family`, or a single process.
         public let name: Name, family: Parameter?, position: FieldID
         /// Record fields from a held member down to its position. Empty for this model's own process.

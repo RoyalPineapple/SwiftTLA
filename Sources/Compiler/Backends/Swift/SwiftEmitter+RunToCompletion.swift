@@ -154,8 +154,8 @@ extension SwiftEmitter {
                 // A checked turn already names its entry. Never infer one for
                 // an independent input from the conditions in its body.
                 if terminal {
-                    position = finishedLocation.map { .controlLocation($0.id) }
-                } else if authoredMethod(of: action.id)?.turnIndex != nil, let id = try? location(ofAction: name) {
+                    position = model.finishedLocation.map { .controlLocation($0.id) }
+                } else if let index = authoredMethod(of: action.id)?.turnIndex, let id = try? location(ofTurn: index) {
                     position = .controlLocation(id)
                 } else {
                     position = nil

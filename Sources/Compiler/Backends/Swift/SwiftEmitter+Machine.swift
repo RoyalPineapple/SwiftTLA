@@ -1516,9 +1516,9 @@ extension SwiftEmitter {
     /// The author's `Position` for each location the process can stand at: a step or `.finished`.
     func authoredProcessDeclarations() throws -> String? {
         guard let process = model.surface.authoredStruct?.process else { return nil }
-        let done = finishedLocation
-        var positions = try process.turns.map { turn in
-            (try location(ofAction: turn.action), ".`\(turn.name)`")
+        let done = model.finishedLocation
+        var positions = try process.turns.enumerated().map { index, turn in
+            (try location(ofTurn: index), ".`\(turn.name)`")
         }
         if let done { positions.append((done.id, ".finished")) }
         var arms = positions.map { "case .location\($0.0.ordinal): return \($0.1)" }
@@ -1534,32 +1534,11 @@ extension SwiftEmitter {
         """
     }
 
-    var finishedLocation: CompiledControlLocation? {
-        program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
-    }
-
-    /// The physical location of a checked process destination.
-    func processDestination(_ action: String?) throws -> String {
-        let location: ControlLocationID
-        if let action {
-            location = try self.location(ofAction: action)
-        } else {
-            guard let done = finishedLocation else {
-                throw unsupported("a process return without a finished position")
-            }
-            location = done.id
+    func location(ofTurn index: Int) throws -> ControlLocationID {
+        guard model.turnLocations.indices.contains(index), let location = model.turnLocations[index] else {
+            throw unsupported("process turn \(index) has no single control location")
         }
-        return "_ControlLocation.location\(location.ordinal)"
-    }
-
-    /// The control location at which the process stands before the turn whose action is named `formal` runs. A step inside a
-    /// procedure has the location the procedure's name qualifies, as its action has.
-    func location(ofAction formal: String) throws -> ControlLocationID {
-        let matches = program.layout.controlLocations.filter { $0.renderedName == formal }
-        guard matches.count == 1, let location = matches.first else {
-            throw unsupported("process turn '\(formal)' has no single control location")
-        }
-        return location.id
+        return location
     }
 
     /// The author's method that `action` runs, when the machine steps through it.
@@ -1599,11 +1578,11 @@ extension SwiftEmitter {
     ) throws -> [VariableID: String] {
         let member = binding.map(binder)
         guard let plan = process.plan else { throw unsupported("a procedure without a checked plan") }
-        let done = finishedLocation
+        let done = model.finishedLocation
         let reached = try plan.turns.indices.compactMap { index -> (location: ControlLocationID, frames: [ProcedureFrame])? in
             guard plan.turns[index].frame != nil else { return nil }
             guard let frames = plan.frames(at: index) else { throw unsupported("cyclic return sites") }
-            return (try location(ofAction: checkedAction(at: index, in: process)), frames)
+            return (try location(ofTurn: index), frames)
         }
         var values: [VariableID: String] = [:]
         for variable in program.layout.variables {
@@ -1615,7 +1594,7 @@ extension SwiftEmitter {
             if entry != nil, case .dictionary(_, let element) = stored { type = element }
             func value(_ frames: [ProcedureFrame]) throws -> String {
                 if isStack {
-                    return try procedureStack(frames, slots: slots, process: process, type: type, done: done?.id, member: member)
+                    return try procedureStack(frames, slots: slots, type: type, done: done?.id, member: member)
                 }
                 guard let slot else { throw unsupported("procedure slot '\(variable.declaration.name)'") }
                 return try procedureSlot(slot, in: frames[...], type: type, member: member)
@@ -1637,7 +1616,7 @@ extension SwiftEmitter {
 
     /// The procedure stack with `frames`, the newest first, as a sequence of frame records of type `type`.
     private func procedureStack(
-        _ frames: [ProcedureFrame], slots: [String: Int], process: SwiftTLACheckedModel.Model.Process,
+        _ frames: [ProcedureFrame], slots: [String: Int],
         type: CompiledValueType, done: ControlLocationID?, member: String?
     ) throws -> String {
         guard case .array(let record) = type, let fields = record.recordFields else { throw unsupported("procedure stack type") }
@@ -1648,7 +1627,7 @@ extension SwiftEmitter {
                 case CompilerControlSymbol.procedure.rawValue:
                     return try fieldLiteralArgument(.string(frame.procedure), as: field.type, type: record, index: index)
                 case CompilerControlSymbol.programCounter.rawValue:
-                    let target = try frame.resume.map { try location(ofAction: checkedAction(at: $0, in: process)) } ?? done
+                    let target = try frame.resume.map { try location(ofTurn: $0) } ?? done
                     guard let target else { throw unsupported("a procedure frame that returns to no location") }
                     return try fieldLiteralArgument(.controlLocation(target), as: field.type, type: record, index: index)
                 default:
@@ -1696,8 +1675,8 @@ extension SwiftEmitter {
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = model.surface.authoredStruct?.process {
             let slot = "state." + variable(counter.id)
-            if let turn {
-                let here = "_ControlLocation.location\(try location(ofAction: turn.action).ordinal)"
+            if let turn, let index {
+                let here = "_ControlLocation.location\(try location(ofTurn: index).ordinal)"
                 guard action.bindings.count == (process.family == nil ? 0 : 1) else {
                     throw unsupported("a process turn without its checked family binding")
                 }
@@ -2086,7 +2065,7 @@ extension SwiftEmitter {
         if let process = model.surface.authoredStruct?.process {
             declarations += try fragments.declarations("public static var hasProcess: \(nativeBoolType) { true }")
             let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }
-            let done = finishedLocation
+            let done = model.finishedLocation
             let unfinished: String
             if let counter, let done {
                 let slot = "_execution." + variable(counter.id)

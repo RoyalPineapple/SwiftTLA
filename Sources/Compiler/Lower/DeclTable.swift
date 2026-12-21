@@ -1,4 +1,5 @@
 import SwiftTLA
+import struct SwiftTLACheckedModel.Model
 import enum SwiftTLAGateCore.Gate
 
 package struct CompiledDeclaration: Hashable, Sendable {
@@ -77,6 +78,12 @@ struct CompiledProcedureLayout: Hashable, Sendable {
 package struct CompiledControlLocation: Hashable, Sendable {
     package let id: ControlLocationID
     package let owner: ControlOwner
+
+    var isTerminal: Bool {
+        guard case .generated(_, let purpose) = owner else { return false }
+        return purpose == CompilerControlSymbol.done.rawValue
+    }
+
     package let sourceName: String
     package let renderedName: String
     package var formalName: String
@@ -404,7 +411,7 @@ package struct DeclTable: Hashable, Sendable {
                 )
             )
         }
-        if hasProgramCounter, labels.contains(where: { $0.sourceName == CompilerControlSymbol.done.rawValue }) == false {
+        if hasProgramCounter, !labels.contains(where: \.isTerminal) {
             labels.append(
                 .init(
                     id: .init(ordinal: labels.count),
@@ -415,7 +422,9 @@ package struct DeclTable: Hashable, Sendable {
                 )
             )
         }
-        let formal = Gate.formalLocations(labels.map(\.sourceName))
+        let authored = labels.compactMap { $0.isTerminal ? nil : $0.sourceName }
+        let terminal = Model.Process.terminalLabel(CompilerControlSymbol.done.rawValue, among: authored)
+        let formal = Gate.formalLocations(labels.map { $0.isTerminal ? terminal : $0.sourceName })
         for index in labels.indices { labels[index].formalName = formal[index] }
         return labels
     }
