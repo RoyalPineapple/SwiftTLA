@@ -38,7 +38,7 @@ struct SupersededAssignmentTests {
     @Test("Pinned TLC checks the actual action and its ordered overflow history", .enabled(if: pinnedTLCIsInstalled),
           arguments: [Int.max - 1, Int.max])
     func emittedSupersededAssignmentOutcome(limit: Int) throws {
-        let turn = try CheckedTurn(Model.self, in: "SupersededAssignmentFixtures.swift")
+        let turn = try CheckedTurn(machine: Model.Machine.self, in: "SupersededAssignmentFixtures.swift")
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         // The probe extends the unmodified export. It supplies the expected result without regenerating the action.

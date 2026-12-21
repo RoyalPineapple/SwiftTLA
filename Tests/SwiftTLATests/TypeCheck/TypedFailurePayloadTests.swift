@@ -8,7 +8,7 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC rejects a reordered or missing operand in an emitted addition failure",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredOverflowPayloadMutants() throws {
-        let turn = try CheckedTurn(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         let root = bundle.root.tla

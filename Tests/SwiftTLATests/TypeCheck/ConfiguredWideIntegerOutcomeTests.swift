@@ -21,7 +21,7 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Configured output selects checking for a reached wide addition overflow")
     func wideOverflowSelectsEvaluationChecking() throws {
-        let turn = try CheckedTurn(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
+        let turn = try CheckedTurn(machine: GeneratedMixedPrefixOverflowModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         try retainConfiguredOutput(turn.bundle)
         let checks = turn.bundle.cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") }
         #expect(Set(checks) == ["INVARIANT TypeOK", "INVARIANT choose_defined"])

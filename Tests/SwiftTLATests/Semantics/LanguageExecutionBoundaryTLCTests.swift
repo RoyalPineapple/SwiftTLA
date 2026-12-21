@@ -7,7 +7,7 @@ struct LanguageExecutionBoundaryTLCTests {
     @Test("Pinned TLC sees reversed and singleton ranges, successful reads, and reached versus masked missing keys",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredRangesAndKeys() throws {
-        let turn = try CheckedTurn(LanguageExecutionBoundaryModel.self, in: "LanguageExecutionBoundaryFixtures.swift")
+        let turn = try CheckedTurn(machine: LanguageExecutionBoundaryModel.Machine.self, in: "LanguageExecutionBoundaryFixtures.swift")
         let bundle = turn.bundle
         try #require(!bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {

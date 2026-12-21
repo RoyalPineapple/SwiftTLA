@@ -7,7 +7,7 @@ import UpstreamParity
 struct WideIntegerArithmeticTests {
     @Test("Scalar wide subtraction and multiplication use a configured integer word")
     func configuredProductsAndDifferences() throws {
-        let turn = try CheckedTurn(WideIntegerArithmeticModel.self, in: "WideIntegerArithmeticFixtures.swift")
+        let turn = try CheckedTurn(machine: WideIntegerArithmeticModel.Machine.self, in: "WideIntegerArithmeticFixtures.swift")
         #expect(turn.bundle.tla.contains(ConfiguredInt64.declaration))
         #expect(turn.bundle.tla.contains("__SwiftIntMultiply(input, input)"))
         #expect(turn.bundle.tla.contains("__SwiftIntSubtract(negative, input)"))
@@ -31,7 +31,7 @@ struct WideIntegerArithmeticTests {
     @Test("TLC observes the generated evaluation guard on machine overflow",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCOverflow() throws {
-        let bundle = try CheckedTurn(WideIntegerOverflowModel.self, in: "WideIntegerArithmeticFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: WideIntegerOverflowModel.Machine.self, in: "WideIntegerArithmeticFixtures.swift").bundle
         let (outcome, output) = try pinnedTLCRun(bundle: bundle, id: "wide-arithmetic-overflow")
         #expect(outcome == .safetyViolation, "\(output)")
         #expect(output.contains("Invariant compute_defined is violated"), "\(output)")

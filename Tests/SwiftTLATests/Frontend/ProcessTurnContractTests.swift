@@ -123,7 +123,7 @@ struct ProcessTurnContractTests {
     @Test("Pinned TLC sees the same successful transfer and blocked overflow, including the earlier unread debit",
           .enabled(if: pinnedTLCIsInstalled))
     func formalTransferAfterPending() throws {
-        let turn = try CheckedTurn(ProcessTransfer.self, in: "ProcessTransferFixtures.swift")
+        let turn = try CheckedTurn(machine: ProcessTransfer.Machine.self, in: "ProcessTransferFixtures.swift")
         let action = try turn.action("transfer")
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)

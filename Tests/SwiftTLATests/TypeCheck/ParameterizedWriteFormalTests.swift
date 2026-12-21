@@ -10,7 +10,7 @@ extension ExecutableFieldIdentityTests {
     /// Compare physical lexical identities even when TLC observes identical values.
     @Test("The third scheduled TLA definition reads the second equal writer")
     func configuredParameterizedWriter() throws {
-        let turn = try CheckedTurn(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
         let root = turn.bundle.root.tla
         let name = try turn.action("advance")
 
@@ -27,7 +27,7 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC accepts the authored parameterized writes and rejects a module that reads the superseded one",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredStaleParameterizedRead(stale: Bool) throws {
-        let turn = try CheckedTurn(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
         let bundle = turn.bundle
         let distinct = try turn.action("distinct")
         func number(_ value: Int) -> String {
@@ -94,7 +94,7 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC observes ordered parameterized writes before overflow and a false guard",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredParameterizedHistory() throws {
-        let turn = try CheckedTurn(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         let advance = try turn.action("advance")

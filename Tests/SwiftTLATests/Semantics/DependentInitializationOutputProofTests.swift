@@ -28,7 +28,7 @@ struct DependentInitializationOutputProofTests {
             }
         }
 
-        let original = try CheckedTurn(DependentInitializationOutputProofModel.self, in: "DependentInitializationOutputProofFixtures.swift")
+        let original = try CheckedTurn(machine: DependentInitializationOutputProofModel.Machine.self, in: "DependentInitializationOutputProofFixtures.swift")
         #expect(original.bundle.tla.contains("choice \\in"))
 
         // Each probe changes how the fixture starts `choice`, so the start can overflow at seed 1.

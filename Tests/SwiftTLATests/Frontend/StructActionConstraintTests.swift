@@ -19,7 +19,7 @@ struct StructActionConstraintTests {
         #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.advance])
         #expect(graph.deadlockedStates.isEmpty)
 
-        let bundle = try CheckedTurn(Model.self, in: "StructActionConstraintFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: Model.Machine.self, in: "StructActionConstraintFixtures.swift").bundle
         #expect(bundle.tla.contains("permits == LET advanced == count' = count + 1 IN advanced /\\ flipped /= flipped' /\\ count' < 2"))
         #expect(bundle.cfg.contains("ACTION_CONSTRAINT permits"))
     }

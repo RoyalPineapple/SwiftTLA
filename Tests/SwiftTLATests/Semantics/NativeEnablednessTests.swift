@@ -1,4 +1,3 @@
-import SwiftSyntax
 import SwiftTLAExport
 import Testing
 import UpstreamParity
@@ -6,10 +5,7 @@ import UpstreamParity
 
 struct NativeEnablednessTests {
     private func guardedTurn() throws -> CheckedTurn {
-        let file = "EnablednessFixtures.swift"
-        let declaration = try fixtureDeclaration(of: "GuardedEnabledness", in: file)
-        return try CheckedTurn(source: declaration.description, declaration: "GuardedEnabledness", file: file,
-            identity: CompilationIdentity(value: GuardedEnabledness.Machine._compilationIdentity))
+        try CheckedTurn(machine: GuardedEnabledness.Machine.self, in: "EnablednessFixtures.swift")
     }
 
     @Test("bound independent steps share enabledness and fairness across configuration, checking, and export")

@@ -30,7 +30,7 @@ import UpstreamParity
         let next = try start.successors(for: .divide)
         #expect(next.map(\.state.result).sorted() == [3, 6])
         #expect(start.state.result == 0)
-        let turn = try CheckedTurn(GuardedDivisionChoices.self, in: fixture)
+        let turn = try CheckedTurn(machine: GuardedDivisionChoices.Machine.self, in: fixture)
         let action = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("divide == ") })
         #expect(action.contains(#"\E divisor \in 0..2"#))
         #expect(action.contains("IF divisor /= 0 THEN"))
@@ -40,7 +40,7 @@ import UpstreamParity
 
     @Test("The nested choice keeps the failing route and its ordered writes")
     func checkedNestedChoice() throws {
-        let turn = try CheckedTurn(Model.self, in: fixture)
+        let turn = try CheckedTurn(machine: Model.Machine.self, in: fixture)
         #expect(!TLAPlusParser.Parser.parse(source: turn.bundle.tla).hasError)
         let failures = try turn.choiceFailures("nested")
         let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failures) == ") })
@@ -58,7 +58,7 @@ import UpstreamParity
     @Test("Configured TLC checks reached history, skipped arms and the unchanged sibling relation",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredReachedWriteHistory() throws {
-        let turn = try CheckedTurn(Model.self, in: fixture)
+        let turn = try CheckedTurn(machine: Model.Machine.self, in: fixture)
         let bundle = turn.bundle
         let failures = try turn.choiceFailures("nested")
         func reports(_ action: String, argument: String = "") throws -> String {

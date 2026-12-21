@@ -6,7 +6,7 @@ import UpstreamParity
 extension PrimitiveChoiceProcessBindingTests {
     @Test("The checked lookup reports a missing key after the first write")
     func checkedOptionalLookup() throws {
-        let turn = try CheckedTurn(OptionalLookupTurn.self, in: "OptionalLookupTurnFixtures.swift")
+        let turn = try CheckedTurn(machine: OptionalLookupTurn.Machine.self, in: "OptionalLookupTurnFixtures.swift")
         #expect(try turn.safety("choose") != "TRUE")
         #expect(try turn.before("choose") != turn.failure("choose"))
         #expect(turn.bundle.tla.contains("<<\"missingKey\", <<key>>>>"))
@@ -16,7 +16,7 @@ extension PrimitiveChoiceProcessBindingTests {
     @Test("Configured TLC checks each labeled optional continuation and a reached lookup with no successor",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredOptionalLookup() throws {
-        let turn = try CheckedTurn(OptionalLookupTurn.self, in: "OptionalLookupTurnFixtures.swift")
+        let turn = try CheckedTurn(machine: OptionalLookupTurn.Machine.self, in: "OptionalLookupTurnFixtures.swift")
         let bundle = turn.bundle
         try #require(!bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {

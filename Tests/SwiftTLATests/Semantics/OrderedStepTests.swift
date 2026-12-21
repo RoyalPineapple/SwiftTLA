@@ -66,7 +66,7 @@ import SwiftSyntax
         #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
 
         // The machine runs the author's method, so only the TLA+ export has its own read declarations to check.
-        let turn = try CheckedTurn(EqualWriteReadModel.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: EqualWriteReadModel.Machine.self, in: "OrderedStepFixtures.swift")
         let action = try turn.action("copy")
         let definition = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(action) == ") })
         let lets = #/\bLET ([A-Za-z_][A-Za-z_0-9]*) == ([A-Za-z_0-9]+) IN\b/#
@@ -78,7 +78,7 @@ import SwiftSyntax
 
     @Test("The checked repeated-write module matches normalized generated TLA")
     func renderedRepeatedWriteProofInput() throws {
-        let turn = try CheckedTurn(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: OrderedCopyModel.Machine.self, in: "OrderedStepFixtures.swift")
         #expect(try turn.arithmetic("repeatWrites") == [.intAdd, .intAdd])
         #expect(turn.bundle.tla.contains("LET __write"))
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
@@ -98,7 +98,7 @@ import SwiftSyntax
 
     @Test("A later checked addition exports its failing operands")
     func laterAdditionFailure() throws {
-        let turn = try CheckedTurn(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
+        let turn = try CheckedTurn(machine: OrderedOverflowModel.Machine.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
         let failure = try turn.failure("advance")
         let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
         let before = try turn.before("advance")
@@ -120,7 +120,7 @@ import SwiftSyntax
 
     @Test("Nested checked additions retain the selected failure in both outputs")
     func nestedAdditionFailure() throws {
-        let turn = try CheckedTurn(NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: NestedAdditionOverflowModel.Machine.self, in: "OrderedStepFixtures.swift")
         let failure = try turn.failure("advance")
         let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
         #expect(try turn.arithmetic("advance") == [.intAdd, .intAdd])

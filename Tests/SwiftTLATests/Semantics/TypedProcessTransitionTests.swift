@@ -19,7 +19,7 @@ struct TypedProcessTransitionTests {
     @Test("Pinned TLC sees the customer turns, their control locations, and the same earlier write on overflow",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredCustomerTurns() throws {
-        let turn = try CheckedTurn(TypedCustomerTurn.self, in: fixture)
+        let turn = try CheckedTurn(machine: TypedCustomerTurn.Machine.self, in: fixture)
         let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {

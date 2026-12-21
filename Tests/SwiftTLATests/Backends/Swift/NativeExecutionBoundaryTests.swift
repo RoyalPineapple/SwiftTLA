@@ -119,7 +119,7 @@ import UpstreamParity
 
     @Test("Generated addition uses checked Swift execution and a matching TLA failure rule")
     func renderedOverflowMatchesGeneratedFailure() throws {
-        let turn = try CheckedTurn(CheckedExecutionOverflow.self, in: fixture)
+        let turn = try CheckedTurn(machine: CheckedExecutionOverflow.Machine.self, in: fixture)
         try expectConfiguredArithmetic(turn, operation: "addition", primitive: "Add", operand: 1)
         #expect(try turn.definition("Spec").contains("WF_vars(advance)"))
         #expect(Int.min == -Int.max - 1)
@@ -150,9 +150,9 @@ import UpstreamParity
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let overflow = try CheckedTurn(CheckedSubtractionOverflow.self, in: fixture)
+        let overflow = try CheckedTurn(machine: CheckedSubtractionOverflow.Machine.self, in: fixture)
         try expectConfiguredArithmetic(overflow, operation: "subtraction", primitive: "Subtract", operand: -1)
-        let underflow = try CheckedTurn(CheckedSubtractionUnderflow.self, in: fixture)
+        let underflow = try CheckedTurn(machine: CheckedSubtractionUnderflow.Machine.self, in: fixture)
         try expectConfiguredArithmetic(underflow, operation: "subtraction", primitive: "Subtract", operand: 2)
     }
 
@@ -167,7 +167,7 @@ import UpstreamParity
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let turn = try CheckedTurn(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift")
+        let turn = try CheckedTurn(machine: CheckedMultiplicationOverflow.Machine.self, in: "CheckedMultiplicationFixtures.swift")
         try expectConfiguredArithmetic(turn, operation: "multiplication", primitive: "Multiply", operand: 2)
     }
 
@@ -181,7 +181,7 @@ import UpstreamParity
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let turn = try CheckedTurn(CheckedNestedNegation.self, in: fixture)
+        let turn = try CheckedTurn(machine: CheckedNestedNegation.Machine.self, in: fixture)
         #expect(try turn.arithmetic("advance") == [.intSubtract, .intNegate])
         let zero = ConfiguredInt64.literal(0)
         let one = ConfiguredInt64.literal(1)

@@ -10,7 +10,7 @@ struct SequentialLoopControlTests {
         let graph = try ReachabilityGraph(initialMachines: GuardedEndlessLoop.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 2)
         #expect(graph.deadlockedStates.map { $0.state.value } == [1])
-        let turn = try CheckedTurn(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
+        let turn = try CheckedTurn(machine: GuardedEndlessLoop.Machine.self, in: "SequentialLoopControlFixtures.swift")
         // The shared process representation carries a position. No transition can reach finished.
         let advance = try turn.definition(turn.action("advance"))
         #expect(try turn.definition("Init").contains(#"position = "advance""#))

@@ -16,7 +16,7 @@ struct CollectionCheckingTests {
         #expect(occupied.count == 2)
         #expect(occupied.contains { $0.action == .add && $0.target.state.seen == Set([1]) })
         #expect(occupied.contains { $0.action == .remove && $0.target.state.seen.isEmpty })
-        let tla = try CheckedTurn(SetStepMachine.self, in: "CollectionCheckingFixtures.swift").bundle.tla
+        let tla = try CheckedTurn(machine: SetStepMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle.tla
         #expect(tla.contains(#"seen' = seen \union {1}"#))
         #expect(tla.contains(#"seen' = seen \ {1}"#))
         #expect(tla.contains("VARIABLE seen\n"))
@@ -61,7 +61,7 @@ struct CollectionCheckingTests {
         #expect(checking.finishRecordingBranchYields().isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try committed.send(.append) }
         #expect(committed.snapshot == full)
-        let bundle = try CheckedTurn(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: ArrayStepMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"values' = Append(values, 1)"#))
     }
 
@@ -82,7 +82,7 @@ struct CollectionCheckingTests {
             $0.action == .combine && $0.target.state.front == [1, 2, 2]
                 && $0.target.state.back == [2, 2]
         })
-        let bundle = try CheckedTurn(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: SequenceConcatenationMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"front' = front \o back"#))
         #expect(bundle.tla.contains(#"UNCHANGED back"#))
     }
@@ -96,7 +96,7 @@ struct CollectionCheckingTests {
         #expect(successor.state.front == [1, 2, 2])
         #expect(successor.state.back == [2, 2])
         #expect(successor.state.frontLength == 1 && successor.state.backLength == 2)
-        let bundle = try CheckedTurn(FallibleSequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: FallibleSequenceConcatenationMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"combine_defined == frontLength <= Len(front) /\ backLength <= Len(back)"#))
         #expect(bundle.cfg.contains(#"INVARIANT combine_defined"#))
     }
@@ -114,7 +114,7 @@ struct CollectionCheckingTests {
         let successor = try #require(successors.first)
         #expect(successor.state.values == [1, 3])
         #expect(successor.state.length == 1)
-        let bundle = try CheckedTurn(FallibleSequenceAppendMachine.self, in: "CollectionCheckingFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: FallibleSequenceAppendMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"append_defined == length <= Len(values)"#))
         #expect(bundle.cfg.contains(#"INVARIANT append_defined"#))
     }
@@ -133,7 +133,7 @@ struct CollectionCheckingTests {
         let successor = try #require(successors.first)
         #expect(successor.state.result == 1)
         #expect(successor.state.values == [1] && successor.state.length == 1)
-        let bundle = try CheckedTurn(FallibleSequenceLengthMachine.self, in: "CollectionCheckingFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: FallibleSequenceLengthMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"measure_defined == length <= Len(values)"#))
         #expect(bundle.cfg.contains(#"INVARIANT measure_defined"#))
     }
@@ -149,7 +149,7 @@ struct CollectionCheckingTests {
         let successor = try #require(try machine.successors(for: .readHead).first)
         #expect(successor.state.result == 1)
         #expect(successor.state.values == [1] && successor.state.length == 1)
-        let bundle = try CheckedTurn(FallibleSequenceHeadMachine.self, in: "CollectionCheckingFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: FallibleSequenceHeadMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"firstEntry_defined(entries) == 0 \in 0..Len(entries) - 1"#))
         #expect(bundle.tla.contains(#"readHead_defined == length <= Len(values) /\ firstEntry_defined(SubSeq(values,"#))
         #expect(bundle.cfg.contains(#"INVARIANT readHead_defined"#))

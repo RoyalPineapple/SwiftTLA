@@ -165,7 +165,7 @@ struct GuardedStepExecutionTests {
         try successful.step(.advance)
         #expect(transitionBefore.count == 1 && successful.state.count == 0)
 
-        let rendered = try CheckedTurn(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift")
+        let rendered = try CheckedTurn(machine: CheckedGuardOverflow.Machine.self, in: "GuardedStepExecutionFixtures.swift")
         // TypeOK is always selected beside the evaluation check.
         #expect(Set(rendered.exported.checks.invariants.map(\.text)) == ["advance_defined", "TypeOK"])
         #expect(rendered.bundle.cfg.contains("INVARIANT advance_defined"))

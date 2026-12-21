@@ -85,7 +85,7 @@ struct GeneratedAtomicUpdateProofTests {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(
             in: syntaxSpecification(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")))
         let file = "GeneratedAtomicUpdateProofFixtures.swift"
-        let turn = try CheckedTurn(GeneratedMixedPrefixOverflowModel.self, in: file)
+        let turn = try CheckedTurn(machine: GeneratedMixedPrefixOverflowModel.Machine.self, in: file)
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
         let explicit = try CheckedTurn(source: source, declaration: "GeneratedMixedPrefixOverflowModel", file: file, identity: program.identity)
         #expect(turn.bundle.tla == explicit.bundle.tla)
@@ -221,7 +221,7 @@ struct GeneratedAtomicUpdateProofTests {
         let variables = program.layout.variables
         #expect(lhs == variables.first(where: { $0.declaration.name == "mirror" })?.id)
         #expect(rhs == variables.first(where: { $0.declaration.name == "flag" })?.id)
-        let rendered = try CheckedTurn(GeneratedBooleanEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
+        let rendered = try CheckedTurn(machine: GeneratedBooleanEqualityProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         let declaration = try #require(rendered.split(separator: "\n").first {
             $0.hasPrefix("compare == ")
         })
@@ -237,7 +237,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A fallible captured equality keeps its checked operand and operator")
     func capturedEqualityKeepsCheckedAddition() throws {
-        let checkedTLA = try CheckedTurn(GeneratedCheckedEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
+        let checkedTLA = try CheckedTurn(machine: GeneratedCheckedEqualityProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         #expect(checkedTLA.contains(#"__SwiftIntCanAdd(left,"#))
 
         let machines = try GeneratedCheckedEqualityProofModel.Machine.initialMachines()
@@ -264,7 +264,7 @@ struct GeneratedAtomicUpdateProofTests {
         }
         #expect(lhs == program.layout.variables.first(where: { $0.declaration.name == "left" })?.id)
         #expect(rhs == program.layout.variables.first(where: { $0.declaration.name == "right" })?.id)
-        let checkedTLA = try CheckedTurn(GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
+        let checkedTLA = try CheckedTurn(machine: GeneratedPredicateCaptureProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         #expect(checkedTLA.contains(#"LET result == ~left < right IN"#))
 
         var machine = try GeneratedPredicateCaptureProofModel.Machine.makeMachine()
@@ -275,7 +275,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A generated scalar guard evaluates its compiled predicate")
     func scalarGuardKeepsCompiledPredicate() throws {
-        let checkedTLA = try CheckedTurn(GeneratedScalarGuardProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
+        let checkedTLA = try CheckedTurn(machine: GeneratedScalarGuardProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         #expect(checkedTLA.contains(#"/\ left < right"#))
 
         let machines = try GeneratedScalarGuardProofModel.Machine.initialMachines()
@@ -290,7 +290,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A String guard preserves its equality and complete labeled step")
     func stringGuardPreservesEqualityAndLabeledStep() throws {
-        let checkedTLA = try CheckedTurn(GeneratedStringGuardProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
+        let checkedTLA = try CheckedTurn(machine: GeneratedStringGuardProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
         #expect(checkedTLA.contains(#"left = right /\ left = "alpha" /\ left /= "beta""#))
 
         let machines = try GeneratedStringGuardProofModel.Machine.initialMachines()
@@ -313,7 +313,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A generated scalar conditional selects its compiled predicate")
     func scalarConditionalKeepsCompiledPredicate() throws {
-        let checkedTLA = try CheckedTurn(GeneratedScalarConditionalProofModel.self, in: "../../Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift").bundle.tla
+        let checkedTLA = try CheckedTurn(machine: GeneratedScalarConditionalProofModel.Machine.self, in: "../../Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift").bundle.tla
         #expect(checkedTLA.contains(#"IF left < right THEN selected' = TRUE /\ UNCHANGED <<left, right>> ELSE selected' = FALSE"#))
 
         let owner = packageRoot().appendingPathComponent(
@@ -373,7 +373,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("The checked TLA module is the model's actual generated output")
     func renderedModuleMatchesProofInput() throws {
-        let rendered = try CheckedTurn(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
+        let rendered = try CheckedTurn(machine: GeneratedAtomicCopyProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift").bundle.tla
 
         #expect(rendered.contains("VARIABLES first, second\n"))
         let bindings = try #require(rendered.firstMatch(of: #/copy == LET (__write[0-9]*) == second IN LET (__write[0-9]*) ==/#))

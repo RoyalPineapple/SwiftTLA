@@ -18,7 +18,7 @@ struct SelectedInitialStateTests {
         // A model without steps is checked on its starts. A start has no next step to wait for, so it is no deadlock.
         #expect(!FiniteSetInitialStateModel.Machine.checksDeadlock)
         #expect(graph.safetyViolations.isEmpty)
-        let bundle = try CheckedTurn(FiniteSetInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").exported
+        let bundle = try CheckedTurn(machine: FiniteSetInitialStateModel.Machine.self, in: "SelectedInitialStateFixtures.swift").exported
         #expect(!bundle.checks.checksDeadlock)
         #expect(bundle.tla.contains("value \\in {1, 2, 3}"))
         // The export of a model without steps: no next step, and no deadlock check.
@@ -28,7 +28,7 @@ struct SelectedInitialStateTests {
 
     @Test("Closed integer initialization retains a symbolic domain in TLA export")
     func exportsClosedIntegerDomain() throws {
-        let tla = try CheckedTurn(SelectedInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").exported.tla
+        let tla = try CheckedTurn(machine: SelectedInitialStateModel.Machine.self, in: "SelectedInitialStateFixtures.swift").exported.tla
         // Init gives the domain. TypeOK checks the type in every state.
         let lines = tla.split(separator: "\n")
         let initial = try #require(lines.firstIndex { $0.hasPrefix("Init ==") }, "\(tla)")

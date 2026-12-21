@@ -11,7 +11,7 @@ import SwiftSyntax
 struct TypedActionParameterTests {
     @Test("Finite bound action calls form the complete generated TLA transition relation")
     func finiteBoundCallsRejectMissingOrChangedInvocation() throws {
-        let turn = try CheckedTurn(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
+        let turn = try CheckedTurn(machine: BoundOrderedAssignment.Machine.self, in: "TypedActionParameterFixtures.swift")
         #expect(try turn.definition("Next") == #"\E member \in {1, 2} : select(member)"#)
 
         let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
@@ -62,7 +62,7 @@ struct TypedActionParameterTests {
         _ = try emitter.machineMembers()
         let api = try #require(compiled.api.actions.first)
 
-        let turn = try CheckedTurn(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
+        let turn = try CheckedTurn(machine: BoundOrderedAssignment.Machine.self, in: "TypedActionParameterFixtures.swift")
         let binder = try #require(turn.checked.actions.first?.parameters.first?.name.swift)
         #expect(turn.bundle.tla.split(separator: "\n").filter { $0.hasPrefix("select(\(binder)) == ") }.count == 1)
         let definition = try turn.definition("select")
@@ -101,7 +101,7 @@ struct TypedActionParameterTests {
     @Test("Evaluation failures quantify every typed action argument and remain selected")
     func parameterizedEvaluationFailuresCoverEveryInvocation() throws {
         let file = "TypedActionParameterFixtures.swift"
-        let turn = try CheckedTurn(TypedParameterSelection.self, in: file)
+        let turn = try CheckedTurn(machine: TypedParameterSelection.Machine.self, in: file)
         #expect(try turn.definition("Next") == #"\E selection \in {1, 2} : choose(selection)"#)
         #expect(try turn.definition("choose") == "result' = selection + 1")
 

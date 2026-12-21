@@ -4,8 +4,8 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct TypedSelectionTests {
-    private func selection<Fixture: CheckableModel>(_ model: Fixture.Type, step: String = "select") throws -> CheckedTurn {
-        let turn = try CheckedTurn(model, in: "TypedSelectionFixtures.swift")
+    private func selection<Machine: StateMachine>(_ machine: Machine.Type, step: String = "select") throws -> CheckedTurn {
+        let turn = try CheckedTurn(machine: machine, in: "TypedSelectionFixtures.swift")
         let safe = try turn.safety(step)
         let failure = try turn.failure(step)
         #expect(turn.bundle.cfg.contains("INVARIANT \(step)_defined"))
@@ -63,7 +63,7 @@ struct TypedSelectionTests {
             return
         }
         #expect(choice.children.count == 2)
-        let turn = try selection(IncreasingSelection.self, step: "advance")
+        let turn = try selection(IncreasingSelection.Machine.self, step: "advance")
         let safe = try turn.safety("advance")
         #expect(turn.bundle.tla.contains(#"SwiftMin(s) == CHOOSE x \in s : \A y \in s : x <= y"#))
         #expect(turn.bundle.tla.contains(#"\#(safe) == position2 = "advance" => {each \in {1, 2, 3} : each > position} /= {}"#))
@@ -100,7 +100,7 @@ struct TypedSelectionTests {
         try machine.step(.Terminating)
         #expect(machine.snapshot == completed)
 
-        let turn = try selection(BooleanSelection.self)
+        let turn = try selection(BooleanSelection.Machine.self)
         let safe = try turn.safety("select")
         #expect(turn.bundle.tla.contains(#"\#(safe) == position = "select" => {each \in {TRUE, FALSE} : TRUE} /= {}"#))
         #expect(turn.bundle.tla.contains(#"select == IF \#(safe) THEN position = "select" /\ flag' = (IF FALSE \in {each \in {TRUE, FALSE} : TRUE} THEN FALSE ELSE TRUE) /\ position' = "finished" ELSE FALSE"#))
@@ -130,7 +130,7 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == .alpha)
 
-        let turn = try selection(EnumSelection.self)
+        let turn = try selection(EnumSelection.Machine.self)
         #expect(try definition(turn).contains(#"selected' = (LET candidates == {each \in {"zed", "alpha"} : TRUE} IN IF "alpha" \in candidates THEN "alpha" ELSE "zed")"#))
     }
 
@@ -153,7 +153,7 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == "alpha")
 
-        let turn = try selection(StringSelection.self)
+        let turn = try selection(StringSelection.Machine.self)
         try checkStringOrder(turn, domain: #"{"zed", "alpha"}"#)
     }
 
@@ -175,7 +175,7 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == "z")
 
-        let turn = try selection(CanonicalUnicodeStringSelection.self)
+        let turn = try selection(CanonicalUnicodeStringSelection.Machine.self)
         try checkStringOrder(turn, domain: #"{"__SwiftTLA_UTF8_V1__C3A9", "z"}"#)
     }
 
@@ -185,7 +185,7 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == "z")
 
-        let turn = try selection(StateDependentUnicodeStringSelection.self)
+        let turn = try selection(StateDependentUnicodeStringSelection.Machine.self)
         try checkStringOrder(turn, domain: "candidates")
         let module = turn.bundle.root
         Attachment.record(Array(module.tla.utf8), named: "\(module.name).tla")
@@ -208,7 +208,7 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == [1])
 
-        let turn = try selection(SequenceSelection.self)
+        let turn = try selection(SequenceSelection.Machine.self)
         let safe = try turn.safety("select")
         #expect(try definition(turn).contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first \in candidates : \A other \in candidates : (\E index \in DOMAIN first \intersect DOMAIN other : first[index] < other[index] /\ (\A earlier \in 1..index - 1 : first[earlier] = other[earlier])) \/ (DOMAIN first \subseteq DOMAIN other /\ (\A index \in DOMAIN first \intersect DOMAIN other : first[index] = other[index]))) /\ position' = "finished" ELSE FALSE"#))
     }
@@ -221,27 +221,27 @@ struct TypedSelectionTests {
 
     @Test("A missing String selection is an evaluation failure in TLA+")
     func missingStringSelectionHasMatchingFailure() throws {
-        let turn = try selection(MissingStringSelection.self)
+        let turn = try selection(MissingStringSelection.Machine.self)
         #expect(turn.bundle.tla.contains(#"{each \in {"alpha"} : FALSE} /= {}"#))
     }
 
     @Test("A nested empty selection emits a TLA failure check")
     func nestedMissingSelectionHasNoTransition() throws {
-        let turn = try selection(NestedMissingSelection.self, step: "advance")
+        let turn = try selection(NestedMissingSelection.Machine.self, step: "advance")
         #expect(turn.bundle.tla.contains(#"{each \in {1} : FALSE} /= {}"#))
         #expect(turn.bundle.tla.contains(#"position' = SwiftMin({each \in {1} : FALSE}) + 1"#))
     }
 
     @Test("An empty choice inside a sequence fails the TLA check")
     func aggregateMissingSelectionHasMatchingFailure() throws {
-        let turn = try selection(AggregateMissingSelection.self)
+        let turn = try selection(AggregateMissingSelection.Machine.self)
         #expect(turn.bundle.tla.contains(#"selected' = <<SwiftMin({each \in {1} : FALSE}), 0>>"#))
         #expect(turn.bundle.tla.contains(#"{each \in {1} : FALSE} /= {}"#))
     }
 
     @Test("A successful nested selection emits a check for subsequent addition overflow")
     func nestedSelectionOverflowHasNoTransition() throws {
-        let turn = try selection(NestedOverflowSelection.self, step: "advance")
+        let turn = try selection(NestedOverflowSelection.Machine.self, step: "advance")
         let failure = try turn.failure("advance")
         let branch = try definition(turn, named: failure)
         #expect(branch.hasPrefix("\(failure) == IF "))
@@ -261,7 +261,7 @@ struct TypedSelectionTests {
             #expect(machine.state.selected == 2)
         }
 
-        let turn = try selection(ConditionalSelectionFailure.self)
+        let turn = try selection(ConditionalSelectionFailure.Machine.self)
         #expect(turn.bundle.tla.contains(#"attempt => {each \in {1} : FALSE} /= {}"#))
         #expect(turn.bundle.tla.contains("ELSE selected' = 2"))
     }
@@ -270,7 +270,7 @@ struct TypedSelectionTests {
     func conditionalChoiceConditionFailureHasNoTransition() throws {
         #expect(try ConditionalChoiceConditionFailure.Machine.makeMachine().state.selected == 0)
 
-        let turn = try selection(ConditionalChoiceConditionFailure.self)
+        let turn = try selection(ConditionalChoiceConditionFailure.Machine.self)
         #expect(turn.bundle.tla.contains(#"{each \in {TRUE} : FALSE} /= {}"#))
     }
 
@@ -280,7 +280,7 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == [1])
 
-        let turn = try selection(DynamicSequenceSelection.self)
+        let turn = try selection(DynamicSequenceSelection.Machine.self)
         #expect(try definition(turn).contains(#"first[index] < other[index]"#))
         #expect(try definition(turn).contains(#"DOMAIN first \subseteq DOMAIN other"#))
     }
@@ -291,7 +291,7 @@ struct TypedSelectionTests {
         try machine.step(.select)
         #expect(machine.state.selected == [false])
 
-        let turn = try selection(DynamicBooleanSequenceSelection.self)
+        let turn = try selection(DynamicBooleanSequenceSelection.Machine.self)
         #expect(try definition(turn).contains(#"first[index] = FALSE /\ other[index] = TRUE"#))
         #expect(try definition(turn).contains(#"DOMAIN first \subseteq DOMAIN other"#))
     }

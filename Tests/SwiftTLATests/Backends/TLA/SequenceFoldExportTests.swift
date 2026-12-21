@@ -113,9 +113,10 @@ struct SequenceFoldExportTests {
 }
 
 extension SequenceFoldExportTests {
-    private func foldTurn(
-        _ name: String, machine: some StateMachine.Type, settings: [String: String] = [:]
+    private func foldTurn<Machine: StateMachine>(
+        _ machine: Machine.Type, settings: [String: String] = [:]
     ) throws -> CheckedTurn {
+        let name = machine._modelDeclarationName
         let file = "ArrayValueFixtures.swift"
         let declaration = try fixtureDeclaration(of: name, in: file)
         return try CheckedTurn(source: declaration.description, declaration: name, file: file,
@@ -124,7 +125,7 @@ extension SequenceFoldExportTests {
 
     @Test("Both sum actions guard the first overflowing combination in their own traversal order")
     func checkedSumDirections() throws {
-        let turn = try foldTurn("SequenceDirectionMachine", machine: SequenceDirectionMachine.Machine.self)
+        let turn = try foldTurn(SequenceDirectionMachine.Machine.self)
         let module = turn.bundle.tla
         #expect(turn.bundle.usesConfiguredInt64)
         for (index, action, input) in [(2, "sumLeft", "SwiftReversed(values)"), (3, "sumRight", "values")] {
@@ -139,7 +140,7 @@ extension SequenceFoldExportTests {
 
     @Test("Pinned TLC checks the two orders at the Int64 boundary", .enabled(if: pinnedTLCIsInstalled))
     func reversedSequenceExchangesForwardAndBackwardFailure() throws {
-        let bundle = try foldTurn("SequenceDirectionMachine", machine: SequenceDirectionMachine.Machine.self).bundle
+        let bundle = try foldTurn(SequenceDirectionMachine.Machine.self).bundle
         try #require(bundle.usesConfiguredInt64)
         func number(_ value: Int) -> String { ConfiguredInt64.literal(value) }
         let definitions = """
@@ -158,7 +159,7 @@ extension SequenceFoldExportTests {
 
     @Test("The two folds guard different traversals before committing their result")
     func remainderGuards() throws {
-        let turn = try foldTurn("SequenceModuloDirectionMachine", machine: SequenceModuloDirectionMachine.Machine.self)
+        let turn = try foldTurn(SequenceModuloDirectionMachine.Machine.self)
         let left = try turn.safety("foldLeft")
         let right = try turn.safety("foldRight")
         #expect(left != "TRUE" && right != "TRUE" && left != right)
@@ -181,7 +182,7 @@ extension SequenceFoldExportTests {
             try machine.send(succeeds)
             #expect(machine.state.result == 0)
         }
-        let turn = try foldTurn("SequenceModuloDirectionMachine", machine: SequenceModuloDirectionMachine.Machine.self)
+        let turn = try foldTurn(SequenceModuloDirectionMachine.Machine.self)
         let leftSafe = try turn.safety("foldLeft")
         let rightSafe = try turn.safety("foldRight")
         let definitions = """
@@ -235,7 +236,7 @@ extension SequenceFoldExportTests {
         #expect(!machine.state.forward)
         #expect(machine.state.backward)
 
-        let turn = try foldTurn("FlagFoldMachine", machine: FlagFoldMachine.Machine.self)
+        let turn = try foldTurn(FlagFoldMachine.Machine.self)
         let name = try #require(TLAName("Directions"))
         let bundle = try turn.exported.comparisonBundle(checking: [name], checkDeadlock: false)
         let (count, output) = try pinnedTLCDistinctStates(bundle, id: "sequence-fold-directions")
@@ -245,7 +246,7 @@ extension SequenceFoldExportTests {
 
 extension SequenceFoldExportTests {
     private func checkedFold(input: [Int]) throws -> CheckedTurn {
-        try foldTurn("CheckedSequenceFoldMachine", machine: CheckedSequenceFoldMachine.Machine.self,
+        try foldTurn(CheckedSequenceFoldMachine.Machine.self,
             settings: ["input": String(describing: input)])
     }
 

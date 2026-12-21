@@ -493,7 +493,7 @@ struct OrderedAssignmentLoweringTests {
         let action = try #require(program.behavior.actions.first)
         #expect(try compiledResult(action.body, program: program) == expected)
 
-        let turn = try CheckedTurn(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: OrderedAlgorithmCopyProofModel.Machine.self, in: "OrderedStepFixtures.swift")
         let declaration = try definition(turn.action("copy"), in: turn.bundle.tla)
         let written = try renderedResult(declaration, roots: roots + ["position"], from: "copy")
         #expect(written == expected.merging(["position": .literal(.string("copy"))]) { _, new in new })
@@ -510,7 +510,7 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("A sequential process step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
-        let turn = try CheckedTurn(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: SequentialCopyProofModel.Machine.self, in: "OrderedStepFixtures.swift")
         let copy = try definition(turn.action("copy"), in: turn.bundle.tla)
         let written = try renderedResult(copy, roots: ["first", "second", "position"], from: "copy")
         #expect(written == ["first": .initial("second"), "second": .initial("second"), "position": .literal(.string("finish"))])
@@ -628,7 +628,7 @@ struct OrderedAssignmentLoweringTests {
         let roots = ["first", "second"]
         let step = try #require(try syntaxSource(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").sourceAtomicSteps.first)
         let expected = try sourceResult(step.model.statements, roots: roots)
-        let turn = try CheckedTurn(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
+        let turn = try CheckedTurn(machine: GeneratedAtomicCopyProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let name = step.model.label.name
         let declaration = try definition(name, in: turn.bundle.tla)
         #expect(turn.bundle.tla.contains("\nNext == \(name)\n"))

@@ -9,7 +9,7 @@ struct CheckedSummationSemanticsTests {
 
     @Test("The TLA export reports an overflowing sum with every operand, including duplicates")
     func overflowingSumHasMatchedFailure() throws {
-        let turn = try CheckedTurn(CheckedSummationOverflowModel.self, in: file)
+        let turn = try CheckedTurn(machine: CheckedSummationOverflowModel.Machine.self, in: file)
         try #require(turn.bundle.usesConfiguredInt64)
         let safe = try turn.definition(turn.safety("calculate"))
         let report = try turn.definition(turn.failure("calculate"))
@@ -23,7 +23,7 @@ struct CheckedSummationSemanticsTests {
 
     @Test("A missing function value fails before summation in the TLA export")
     func missingFunctionValueHasMatchedFailure() throws {
-        let turn = try CheckedTurn(CheckedSummationMissingFunctionValueModel.self, in: file)
+        let turn = try CheckedTurn(machine: CheckedSummationMissingFunctionValueModel.Machine.self, in: file)
         let safe = try turn.definition(turn.safety("calculate"))
         #expect(safe == "{0, 1} \\subseteq DOMAIN values")
         #expect(try turn.definition(turn.failure("calculate")) == "<<\"functionArgumentOutsideDomain\", <<>>>>")
@@ -34,7 +34,7 @@ struct CheckedSummationSemanticsTests {
     @Test("TLC preserves sorted duplicates, cancels opposite signs, and stops on a missing key",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredSum() throws {
-        let turn = try CheckedTurn(CheckedSummationOverflowModel.self, in: file)
+        let turn = try CheckedTurn(machine: CheckedSummationOverflowModel.Machine.self, in: file)
         let probe = "MapSumProbe"
         let n = ConfiguredInt64.literal
         let body = #"""
