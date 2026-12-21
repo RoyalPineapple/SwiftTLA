@@ -332,13 +332,16 @@ extension ModelValidationScenario {
 
     /// The reporting client can consume a quotient. Full graph and exact comparison clients always use concrete keys.
     package func checkReport(initial: [Machine], maximumStates: Int, stateComparison: NativeStateComparison? = nil,
-                             plan: LinkedSearch? = nil, capture: LinkedCapture<Machine>? = nil) throws -> CheckReport<Machine> {
+                             plan: LinkedSearch? = nil, capture: LinkedCapture<Machine>? = nil,
+                             rootWorkers: Int = LinkedPreparation.defaultWorkers,
+                             observeRoot: (@Sendable (Int, Bool) -> Void)? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let run: ReachabilityGraph<Machine>.Search
-        if let capture, !usesView, stateComparison == nil, plan?.reduced != true {
-            run = MachineValidator.recordingSearch(capture, initial: initial, maximumStates: maximumStates)
-        } else if let plan, plan.reduced, !usesView, stateComparison == nil {
-            run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture)
+        let expansion = RootExpansion(workers: rootWorkers, observe: observeRoot)
+        if let plan, plan.reduced, !usesView, stateComparison == nil {
+            run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture, expansion: expansion)
+        } else if !usesView, stateComparison == nil, capture != nil || (self is CheckRequest<Machine> && Machine.self is any LinkedProvider.Type) {
+            run = MachineValidator.snapshotSearch(capture, initial: initial, maximumStates: maximumStates, expansion: expansion)
         } else {
             run = search(initial, maximumStates: maximumStates)
         }

@@ -148,6 +148,12 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
         try send(.startLayer)
     }
 
+    /// Reading immutable sources does not advance the generated controller.
+    func pendingSources(width: Int) -> [(Int, Machine)] {
+        let end = state.head + min(width, state.layerEnd - state.head)
+        return (state.head..<end).map { ($0, pending[$0 - released]!) }
+    }
+
     mutating func takeSource() throws -> (id: Int, machine: Machine) {
         let id = state.head
         let index = id - released
@@ -586,7 +592,8 @@ public enum MachineValidator {
     /// Keep concrete states in the frontier. A verified strong equivalence changes only
     /// the visited key, with the same arrival checks as an ordinary exhaustive run.
     static func linkedSearch<Machine: StateMachine>(
-        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int, capture: LinkedCapture<Machine>? = nil
+        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int, capture: LinkedCapture<Machine>? = nil,
+        expansion: RootExpansion = .init()
     ) -> ReachabilityGraph<Machine>.Search {
         { checking, stopOnViolation, stopOnReachability, fairness, emit in
             var admitted = 0
@@ -596,7 +603,7 @@ public enum MachineValidator {
                     fairness: fairness, identity: { machine, _ in
                         guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
                         return try plan.key(snapshot)
-                    }, usesView: false, capture: capture, emit: { event, _, _ in
+                    }, usesView: false, capture: capture, expansion: expansion, emit: { event, _, _ in
                         if case .state = event { admitted += 1 }
                         try emit(event)
                     })
@@ -606,13 +613,13 @@ public enum MachineValidator {
         }
     }
 
-    static func recordingSearch<Machine: StateMachine>(
-        _ capture: LinkedCapture<Machine>, initial: [Machine], maximumStates: Int
+    static func snapshotSearch<Machine: StateMachine>(
+        _ capture: LinkedCapture<Machine>?, initial: [Machine], maximumStates: Int, expansion: RootExpansion
     ) -> ReachabilityGraph<Machine>.Search {
         { checking, stopOnViolation, stopOnReachability, fairness, emit in
             try runWithIdentity(initialMachines: initial, maximumStates: maximumStates, checking: checking,
                 stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
-                identity: { machine, _ in machine.snapshot }, usesView: false, capture: capture,
+                identity: { machine, _ in machine.snapshot }, usesView: false, capture: capture, expansion: expansion,
                 emit: { event, _, _ in try emit(event) })
         }
     }
@@ -628,6 +635,7 @@ public enum MachineValidator {
         identity: (Machine, Int) throws -> Identity,
         usesView: Bool,
         capture: LinkedCapture<Machine>? = nil,
+        expansion: RootExpansion = .init(),
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
@@ -981,14 +989,22 @@ public enum MachineValidator {
         }
         try frontier.send(.finishAdmission)
 
+        let width = Machine.self is any LinkedProvider.Type && !recordsBranches && orderedActionFailureHistory == nil
+            && !Machine._recordsArrivalCheckingRegisters ? expansion.team.workers : 1
         while frontier.state.head < frontier.state.discovered {
             try frontier.startLayer(checking: &context, needsSuccessorLevel: true)
             let successorLevel = context.currentLevel + 1
+            var batch: ArraySlice<RootExpansion.Row<Machine>> = []
             while frontier.state.head < frontier.state.layerEnd {
                 try Task.checkCancellation()
+                let successorStartedAt = DispatchTime.now().uptimeNanoseconds
+                if width > 1, batch.isEmpty, frontier.state.layerEnd - frontier.state.head > 1 {
+                    batch = try expansion.expand(frontier.pendingSources(width: width), level: context.currentLevel,
+                                                 capture: capture != nil, stopsOnFailure: stopsOnEvaluationFailure)[...]
+                }
+                let prepared = batch.popFirst()
                 let (source, machine) = try frontier.takeSource()
                 capture?.begin(machine)
-                let successorStartedAt = DispatchTime.now().uptimeNanoseconds
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
                 var inspectedDestinations: [ObservedBranchDestination?] = []
@@ -1108,6 +1124,9 @@ public enum MachineValidator {
                 }
                 func visitOutcomes(_ visit: (Machine.Action, Machine) throws -> Bool,
                     onEvaluationFailure: (Machine.Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {
+                    if let prepared {
+                        return try prepared.deliver(to: &context, visit: visit, failure: onEvaluationFailure)
+                    }
                     if recordsBranches {
                         context.startRecordingBranchYields()
                         defer { branchBatches = context.finishRecordingBranchYieldBatches() }
