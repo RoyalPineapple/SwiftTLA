@@ -2,7 +2,7 @@ import SwiftDiagnostics
 import SwiftParser
 import SwiftSyntax
 import Testing
-import enum SwiftTLAGateCore.Gate
+@testable import SwiftTLAGateCore
 
 @Suite("The @TLAModel macro rejects a model the shipped machine could run differently from the checked one")
 struct AuthoringRestrictionTests {
@@ -199,7 +199,7 @@ struct AuthoringRestrictionTests {
         #expect(try diagnostics(Self.worker).isEmpty)
         let file = Parser.parse(source: Self.worker)
         let model = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
-        let signatures = Gate.check(declaration: model).awaited
+        let signatures = Gate.authoring(in: model, nestedInModel: false).awaited
         #expect(signatures == ["run": ["take", "settle"], "settle": ["finish"]])
     }
 

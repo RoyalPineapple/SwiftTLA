@@ -310,7 +310,7 @@ package struct StructModelSyntax {
                     }
                     actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
                         swiftName: action.name.swift, parameters: action.parameters, input: action))
-                } else if process?.procedures.contains(function.name.sourceIdentifierName) == true {
+                } else if process?.procedures.contains(function.name.text) == true {
                     procedures.append(function)
                 } else if let process, process.turnsByName[function.name.text] != nil {
                     actions.append(try process.turn(function, primitives: primitives))

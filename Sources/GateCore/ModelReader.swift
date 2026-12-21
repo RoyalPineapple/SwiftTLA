@@ -14,6 +14,8 @@ struct ModelReader {
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcess: Model.Process?
+    /// Swift also needs async signatures for procedures whose turns were inlined.
+    private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
     private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
     private(set) var linkedCalls: [String: Gate.LinkedAwaitSyntax] = [:]
@@ -49,6 +51,7 @@ struct ModelReader {
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
         let name = header.name
         resolvedProcess = nil
+        procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
         linkedCalls = [:]
@@ -875,6 +878,7 @@ struct ModelReader {
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
                 let shape = try processes.shape(function, body: body, strong: signature.strong, family: family,
                     steps: stepFunctions, procedures: procedureFunctions, name: name, state: scope)
+                procedureNames = Set(procedureFunctions.keys)
                 for site in shape.sites {
                     stepResults[site.step.name.text] = site.result.signature
                     if site.region != nil { implicitSteps[site.step.name.text] = site.step }

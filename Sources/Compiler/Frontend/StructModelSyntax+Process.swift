@@ -168,7 +168,7 @@ extension StructModelSyntax {
         }
         let parameter = header.parameters(of: method, in: model).first
         return ProcessMethod(function: method, parameter: parameter,
-            procedures: Set(declaration.awaited.keys).subtracting([method.name.sourceIdentifierName]),
+            procedures: declaration.procedureNames,
             turnsByName: Dictionary(uniqueKeysWithValues: plan.turns.map { ($0.method.swift, $0) }),
             stepResults: declaration.stepResults,
             implicitSteps: declaration.implicitSteps, linkedCalls: declaration.linkedCalls,
