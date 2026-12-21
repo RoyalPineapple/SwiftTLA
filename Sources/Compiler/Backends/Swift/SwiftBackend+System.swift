@@ -41,13 +41,6 @@ extension SwiftBackend {
         return try members(for: own.ownPart()) + nativeDeclarations(source)
     }
 
-    /// The `@Linked` members the model's own code can send to through their doors: all of them, when the model has
-    /// code of its own.
-    static func sendTargets(_ system: WiredSystemSyntax.System) -> [WiredSystemSyntax.System.Member] {
-        let destinations = Set(system.members.flatMap { $0.bindings.map(\.target) })
-        return system.members.filter { $0.isLinked && (system.own != nil || !system.handlers.isEmpty || destinations.contains($0.handle)) }
-    }
-
     /// The `@Outputs` methods of the `@Linked` members: each is a wire, since the member's outputs are in flight. An
     /// `@Owned` member's method takes its outputs inside the step that makes them (`SystemHandler`).
     static func inFlightHandlers(_ system: WiredSystemSyntax.System) -> [WiredSystemSyntax.Handler] {
@@ -139,16 +132,15 @@ extension SwiftBackend {
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
             """
         }
-        let sends = sendTargets(system)
-        let destinations = calls.union(system.members.flatMap { $0.bindings.map(\.target) })
-        let callers = Set(sends.filter { !$0.isCopies && destinations.contains($0.handle) }.map(\.handle))
+        let links = system.members.filter(\.isLinked)
         let outputs = inFlightHandlers(system)
-        let layout = LinkedWire.layout(handlers: outputs.map(\.memberHandle), inputs: sends.map(\.handle), replies: callers)
+        let (layout, callers) = LinkedWire.layout(
+            members: links.map(\.handle), handlers: outputs.map(\.memberHandle),
+            hasOwnSteps: system.own != nil || !system.handlers.isEmpty,
+            injected: Set(system.members.flatMap { $0.bindings.map(\.target) }), calls: calls,
+            canReply: Set(links.filter { !$0.isCopies }.map(\.handle)))
         for wire in layout {
-            let handle: String
-            switch wire {
-            case .input(let role), .output(let role), .reply(let role): handle = role
-            }
+            let handle = wire.role
             guard let member = system.members.first(where: { $0.handle == handle }) else {
                 throw SourceParseDiagnostic(message: "The linked wire has no member '\(handle)'.", source: host)
             }

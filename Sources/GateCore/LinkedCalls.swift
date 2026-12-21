@@ -132,7 +132,7 @@ struct LinkedCalls {
         }
 
         func enqueue(to held: Held) throws(Refusal) -> Stmt {
-            guard let queues = held.queues else {
+            guard let queues = held.queues, let inbox = queues.inbox else {
                 throw Refusal(message: "The linked call has no service queue.", span: span)
             }
             let delivery = queues.delivery
@@ -140,7 +140,7 @@ struct LinkedCalls {
             if let copyType { identity.append(.parameter(ParameterID(0), copyType, at: span)) }
             if let family { identity.append(.parameter(ParameterID(copyType == nil ? 0 : 1), family.type, at: span)) }
             let message = try delivery.request(operation: operation, arguments: arguments, site: index(in: delivery), identity: identity, at: span)
-            return try LinkedDelivery.enqueue(message, to: held, queue: queues.inbox, at: span)
+            return try LinkedDelivery.enqueue(message, to: held, queue: inbox, at: span)
         }
 
         /// The front return names its exact call site and family member. Delivery
