@@ -7,8 +7,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 /// A helper function declared in a model has one meaning. The generated machine computes what the plain Swift
-/// function computes, and the export writes the helper once, with an operator parameter for each closure
-/// parameter and a `LAMBDA` at each call.
+/// function computes. The export specializes each call with the closure and state it reads.
 ///
 /// The expected values and text are written by hand from `HelperFunctionWarehouse`.
 @Suite("Helper functions keep their Swift meaning in the machine and the export")
@@ -53,10 +52,18 @@ struct HelperFunctionContractTests {
         #expect(graph.transitions.count == 40)
     }
 
-    @Test("the export writes each helper once, with an operator parameter and a LAMBDA at each call")
-    func exportWritesOneDefinitionWithLambdas() throws {
+    @Test("each total call binds its own closure and state to one specialized definition")
+    func exportBindsEachClosure() throws {
         let source = try CheckedTurn(machine: Warehouse.Machine.self, in: Self.fixture).bundle.tla
-        #expect(source.components(separatedBy: "\ntotal(items, value(_)) == ").count == 2)
+        let lines = source.split(separator: "\n")
+        for (helper, arguments) in [("total", "0"), ("total_2", "0, shipped"), ("total_3", "0")] {
+            let definitions = lines.filter { $0.hasPrefix("\(helper)(items) == ") }
+            try #require(definitions.count == 1)
+            #expect(definitions[0].hasSuffix("(SwiftReversed(items), \(arguments))"))
+        }
+        #expect(source.contains("IN sum + total_value(item)"))
+        #expect(source.contains("IN sum2 + item2 * current_shipped"))
+        #expect(source.contains("IN sum3 + total_3_value(item3)"))
         #expect(source.contains("\nstock(levels) == total(levels)\n"))
         #expect(source.contains("\ndigits(levels) == LET base == 10 IN "))
         #expect(source.contains("total_value(argument0) == argument0"))
