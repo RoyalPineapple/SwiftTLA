@@ -11,7 +11,7 @@ extension PrimitiveChoiceProcessBindingTests {
         #expect(try turn.before("choose") != turn.failure("choose"))
         #expect(turn.bundle.tla.contains("<<\"missingKey\", <<key>>>>"))
         // The binding selects the next step immediately. No later step reads it.
-        #expect(turn.bundle.tla.contains("VARIABLES key, flags, choices, total, position\\n"))
+        #expect(turn.bundle.tla.contains("VARIABLES key, flags, choices, total, position\n"))
         #expect(!turn.bundle.cfg.contains("CONSTANT None = None"))
     }
 
