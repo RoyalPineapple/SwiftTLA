@@ -96,7 +96,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         try self.init(source: source, file: file, declaration: declaration)
     }
 
-    init<Scenario: ModelValidationScenario>(result: Gate.Result, compiled: CompiledModel, scenario: Scenario) throws {
+    init<Scenario: ModelValidationScenario>(result: Gate.Result, identity: CompilationIdentity, scenario: Scenario) throws {
         let names = Scenario.Machine.formalPropertyNames
         let selection = Set(scenario.checking.properties.compactMap { names[$0] })
         guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
@@ -107,13 +107,16 @@ struct CheckedGraphSpecification: GraphSpecification {
         }
         try self.init(result: result, declaration: Scenario.modelDeclarationName,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
-            validation: (scenario.name, compiled.validatedIdentity(for: scenario)), settings: settings, program: compiled.program,
+            validation: (scenario.name, identity), settings: settings, nativeStart: {
+                guard let first = try scenario.initialOutcomes().states.first else { return nil }
+                return try first.formalProjection(of: first.snapshot)
+            },
             interactions: scenario.formalInteractions(), symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName,
             profile: scenario.selectedFairnessProfileName)
     }
 
-    init(source: String, file: String, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
-        try self.init(result: Gate.check(source: source, file: file), declaration: assumptions.modelDeclarationName,
+    init(result: Gate.Result, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
+        try self.init(result: result, declaration: assumptions.modelDeclarationName,
             selection: [], deadlock: false, validation: (assumptions.name, identity), settings: assumptions.formalParameters())
         guard isAssumptionsOnly else { throw AssumptionValidationError.invalidScenario(assumptions.name) }
     }
@@ -122,10 +125,11 @@ struct CheckedGraphSpecification: GraphSpecification {
         try self.init(result: Gate.check(source: source, file: file), declaration: declaration, symmetry: symmetry, view: view, profile: profile)
     }
 
-    private init(
+    init(
          result: Gate.Result, declaration: String, selection: Set<String>? = nil, deadlock: Bool = true,
          behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil,
-         settings: TLAStateProjection? = nil, program: IRProgram? = nil, interactions: [FormalPublicActionContract] = [],
+         settings: TLAStateProjection? = nil, nativeStart: (() throws -> TLAStateProjection?)? = nil,
+         interactions: [FormalPublicActionContract] = [],
          symmetry: String? = nil, view: String? = nil, profile: String? = nil) throws {
         guard result.diagnostics.isEmpty else {
             throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
@@ -173,7 +177,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         checksDeadlock = deadlock
         self.behavior = behavior
         module = exported
-        positionProjection = try PositionProjection(model: model, names: exported.identifiers, program: program)
+        positionProjection = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
         var labels = try Self.actions(model, exported, settings: settings)
         if positionProjection?.native != nil, let end = exported.identifiers.terminating {
             labels.append(RenderedAction(sourceName: end.text, arguments: [], renderedName: end.text))

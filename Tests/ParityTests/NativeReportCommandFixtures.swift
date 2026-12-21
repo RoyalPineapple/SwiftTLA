@@ -22,7 +22,7 @@ private let diagnosticModels: [PortModel] = [
 let nativeReportCommandCatalog = withPublishedPorts {
     let ports = PortCatalog.current
     return PortCatalog(modelDirectory: ports.modelDirectory, models: ports.models + diagnosticModels,
-        assumptions: ports.assumptions, refinements: ports.refinements, linked: ports.linked, librarySources: ports.librarySources,
+        assumptions: ports.assumptions, refinements: ports.refinements, linked: ports.linked, sources: ports.sources,
         referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples,
         unnamedReferenceActions: ports.unnamedReferenceActions)
 }

@@ -81,7 +81,7 @@ let package = Package(
         .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
             path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
-        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport"], swiftSettings: settings),
+        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", crypto], swiftSettings: settings),
         .plugin(name: "ExportTLA", capability: .command(
             intent: .custom(verb: "export-tla", description: "Write each model's TLA+ module and configuration."),
             permissions: [.writeToPackageDirectory(reason: "Writes the exported .tla and .cfg files.")]),
