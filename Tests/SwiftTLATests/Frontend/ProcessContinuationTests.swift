@@ -1,10 +1,35 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import SwiftTLA
 import Testing
 @testable import SwiftTLACompiler
 
 @Suite("Process continuation lowering")
 struct ProcessContinuationTests {
+    @Test func aProcedureGetsOnlyASignatureForTheStaticCaller() throws {
+        let file = Parser.parse(source: """
+            @TLAModel struct Transfer {
+                private(set) var value = 0
+
+                @Process private static func run() async throws {
+                    let result = try await request()
+                    try await consume(result)
+                }
+                private func request() async throws -> Int { return try await read() }
+                @Step private func read() -> Int { value }
+                @Step private mutating func consume(_ result: Int) { value = result }
+            }
+            """)
+        let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let syntax = try #require(try StructModelSyntax.read(declaration))
+        let signatures = syntax.generatedDeclarations().compactMap { $0.as(FunctionDeclSyntax.self) }
+        let call = try #require(signatures.first { $0.name.text == "request" })
+        #expect(call.modifiers.contains { $0.name.text == "static" })
+        #expect(call.signature.returnClause?.type.trimmedDescription == "Int")
+        #expect(call.body?.statements.trimmedDescription == "SwiftTLA._unavailableProcessCall()")
+    }
+
     @Test("Nested Boolean steps select existing labels and a false outer test stops")
     func nestedControl() throws {
         let source = """
