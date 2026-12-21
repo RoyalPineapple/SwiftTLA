@@ -89,9 +89,11 @@ extension StructModelSyntax {
                 (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
             }
             // `finished` is the last case: the process function has returned.
+            let end = checked?.positions.cases.last?.text ?? Gate.finishedLabel(among: positions.map(\.formalName))
+            let terminal = mapsPosition && end != "finished" ? "case finished = " + String(reflecting: end) : "case finished"
             let cases = (positions.map { step in
                 "case " + step.function.name.trimmedDescription + (mapsPosition ? " = " + String(reflecting: step.formalName) : "")
-            } + ["case finished"]).joined(separator: "\n")
+            } + [terminal]).joined(separator: "\n")
             let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
             source += """
             enum Position: \(raw)Hashable, Sendable, CaseIterable {

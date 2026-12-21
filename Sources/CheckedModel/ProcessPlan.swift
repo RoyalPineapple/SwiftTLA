@@ -17,7 +17,22 @@ extension Model.Process {
             }
         }
 
+        /// A suspended void procedure has one call site. The native snapshot may
+        /// expose its parameters and return location even though its turns are inlined.
+        package struct Frame: Hashable, Sendable {
+            package let procedure: String
+            package let arguments: [Expr]
+            package let resume: Int?
+
+            package init(procedure: String, arguments: [Expr], resume: Int?) {
+                self.procedure = procedure
+                self.arguments = arguments
+                self.resume = resume
+            }
+        }
+
         package struct Turn: Hashable, Sendable {
+            package let frame: Frame?
             /// The last bindings are the arguments of the author's method, in order.
             package let bindings: [Stmt]
             package let result: FieldID?
@@ -25,7 +40,10 @@ extension Model.Process {
             package let completed: [Stmt]
             package let otherwise: [Stmt]?
 
-            package init(bindings: [Stmt], result: FieldID?, conditional: Bool, completed: [Stmt], otherwise: [Stmt]?) {
+            package init(
+                frame: Frame?, bindings: [Stmt], result: FieldID?, conditional: Bool, completed: [Stmt], otherwise: [Stmt]?
+            ) {
+                self.frame = frame
                 self.bindings = bindings
                 self.result = result
                 self.conditional = conditional

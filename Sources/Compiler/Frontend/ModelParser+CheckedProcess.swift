@@ -39,8 +39,10 @@ extension ParserSession {
         _ model: StructModelSyntax, process: SwiftTLACheckedModel.Model.Process, plan: SwiftTLACheckedModel.Model.Process.Plan,
         population: (domain: StateExpr, element: CompiledValueType)?,
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
-    ) throws -> [AlgorithmStepModel] {
+    ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
         let turns = model.processTurns
+        let frames = model.storesProcedureFrames ? plan.turns.map(\.frame) : []
+        let names = Dictionary(uniqueKeysWithValues: model.procedures.map { ($0.function.name.text, $0.name) })
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
             let name = process.positions.cases[index].name
             guard let found = turns.first(where: { $0.turn.function.name.text == name }) else {
@@ -73,15 +75,17 @@ extension ParserSession {
         }
         return try plan.turns.enumerated().map { index, call in
             let action = try turn(index)
-            recordProcessTurn(action, procedure: nil)
+            let owner = frames.isEmpty ? nil : frames[index].flatMap { names[$0.procedure] }
+            recordProcessTurn(action, procedure: owner)
             let label = AlgorithmLabelModel(name: action.formalName)
-            let bindings = CheckedCall(process: process, locals: locals, source: action.function)
+            let bindings = CheckedCall(process: process, locals: locals, source: action.function, index: index,
+                frames: frames, names: names)
             let decision = plan.immediateDecision(call)
             let completed = try bindings.move(decision?.yes ?? call.completed)
             let other = try (decision?.no ?? call.otherwise).map(bindings.move) ?? completed
             let paths = try ProcessFlow.Continuations(pending: [.goto(label)], completed: completed, onTrue: completed,
                 onFalse: other, onNil: decision.map { try bindings.move($0.absent) })
-            processContinuations[action.formalName] = paths
+            if owner == nil { processContinuations[action.formalName] = paths }
             let inputs = try StructModelSyntax.parameters(of: action.function)
             var scope = sourceScope
             let arguments = try bindings.arguments(call.bindings).suffix(inputs.count)
@@ -103,7 +107,7 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                     source: action.function)
             }
-            return .init(label: label, statements: body)
+            return (owner, .init(label: label, statements: body))
         }
     }
 }
@@ -114,6 +118,9 @@ private struct CheckedCall {
     let process: SwiftTLACheckedModel.Model.Process
     let locals: [SwiftTLACheckedModel.Model.Process.Plan.Local]
     let source: FunctionDeclSyntax
+    let index: Int
+    let frames: [SwiftTLACheckedModel.Model.Process.Plan.Frame?]
+    let names: [String: String]
 
     func target(_ field: FieldID) throws -> AlgorithmLValueModel {
         guard let local = locals.first(where: { $0.field == field }) else { throw unsupported }
@@ -144,12 +151,32 @@ private struct CheckedCall {
                     return .set(target: try target(field), value: try expression(value))
                 }
                 guard case .enumCase(let index, _) = value.kind else { throw unsupported }
-                return index == process.steps.count ? .stop : .goto(.init(name: process.positions.cases[index].text))
+                return try destination(index)
             case .branch(let test, let yes, let no, _):
                 return try .ifElse(expression(test), move(yes), move(no))
             default: throw unsupported
             }
         }
+    }
+
+    /// The gate has already followed the call. Reconstruct only the physical
+    /// call and return instructions that expose its frame in a native snapshot.
+    private func destination(_ target: Int) throws -> AlgorithmStatementModel {
+        let end = process.steps.count
+        if !frames.isEmpty {
+            let from = frames[index]
+            if let from, target == (from.resume ?? end) { return .return }
+            if target < end, let to = frames[target], to.procedure != from?.procedure {
+                let resume = frames.indices.first { $0 > index && frames[$0]?.procedure == from?.procedure }
+                guard resume == to.resume else {
+                    throw SourceParseDiagnostic(message: "A procedure call must return to the next awaited step in source order.",
+                        source: source)
+                }
+                guard let name = names[to.procedure] else { throw unsupported }
+                return .call(target: name, arguments: try to.arguments.map { try expression($0) })
+            }
+        }
+        return target == end ? .stop : .goto(.init(name: process.positions.cases[target].text))
     }
 
     func expression(_ value: SwiftTLACheckedModel.Expr, in bound: [LocalID: StateExpr] = [:]) throws -> StateExpr {

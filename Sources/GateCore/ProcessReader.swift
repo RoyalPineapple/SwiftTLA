@@ -48,6 +48,7 @@ struct ProcessReader {
     struct Site {
         let step: FunctionDeclSyntax, result: Result, kept: Kept?
         let calls: [[Argument]]
+        var frame: (procedure: String, next: Next)?
         var exit: Exit
         /// Which of the process's kept values this site sets.
         var local: Int?
@@ -150,6 +151,7 @@ struct ProcessReader {
                 locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
                     visible: kept.visible))
             }
+            if let frame = site.frame { site.frame = (frame.procedure, moved(frame.next)) }
             switch site.exit {
             case .plain(let next): site.exit = .plain(moved(next))
             case .decision(let yes, let no): site.exit = .decision(onTrue: moved(yes), onFalse: moved(no))
@@ -170,10 +172,7 @@ struct ProcessReader {
             }
             cases.append(.init(name: swift, text: try ModelReader.rename(site.step.attributes, expressions) ?? swift))
         }
-        // The Swift case is reserved, but a step may already use its spelling in TLA+.
-        var terminal = "finished"
-        while cases.contains(where: { $0.text == terminal }) { terminal += "_" }
-        cases.append(.init(name: "finished", text: terminal))
+        cases.append(.init(name: "finished", text: Gate.finishedLabel(among: cases.map(\.text))))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
     }
@@ -338,20 +337,21 @@ struct ProcessReader {
                 return [.branch(value, then: completed, else: otherwise, value.span)]
             }
             var bindings: [Stmt] = []
+            var frame: Model.Process.Plan.Frame?
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                 let waiting = try built(at) { () throws(Expr.Malformed) -> Expr in
                     let now = shape.family == nil ? held : try .apply(.dictValue, [held, here], at: at)
                     return try .apply(.equal, [now, .enumCase(shape.positions, index, at: at)], at: at)
                 }
                 var result: [Stmt] = [.when(waiting, at)]
-                bindings = try bind(site, shape.locals, read, statements.helpers, &inner)
+                (bindings, frame) = try bind(site, shape.locals, read, statements.helpers, &inner)
                 result += bindings
                 result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
                     try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
                 }
                 return result
             }
-            turns.append(.init(bindings: bindings, result: site.local.map { kept($0).field },
+            turns.append(.init(frame: frame, bindings: bindings, result: site.local.map { kept($0).field },
                 conditional: site.kept?.conditional == true, completed: completed, otherwise: otherwise))
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
             actions.append(.init(name: Name(step.name.text, tla: try ModelReader.rename(step.attributes, expressions)),
@@ -369,9 +369,10 @@ struct ProcessReader {
     private func bind(
         _ site: Site, _ locals: [Local], _ read: (Int) throws(Refusal) -> Expr,
         _ helpers: [HelperFacts], _ scope: inout Scope
-    ) throws(Refusal) -> [Stmt] {
+    ) throws(Refusal) -> ([Stmt], Model.Process.Plan.Frame?) {
         var bound: [Stmt] = []
         var passed: [String: Expr]?
+        var frame: Model.Process.Plan.Frame?
         for (index, arguments) in site.calls.enumerated() {
             let isStep = index == site.calls.count - 1
             let values = try scope.called(with: passed) { (caller: inout Scope) throws(Refusal) -> [Expr] in
@@ -401,6 +402,10 @@ struct ProcessReader {
                 }
                 return values
             }
+            if index == site.calls.count - 2, let caller = site.frame {
+                let resume: Int? = if case .site(let target) = caller.next { target } else { nil }
+                frame = .init(procedure: caller.procedure, arguments: values, resume: resume)
+            }
             passed = [:]
             for (argument, value) in zip(arguments, values) {
                 if isStep {
@@ -411,7 +416,7 @@ struct ProcessReader {
                 }
             }
         }
-        return bound
+        return (bound, frame)
     }
 
     private func stable(_ value: Expr, _ helpers: [HelperFacts]) -> Bool {
@@ -581,6 +586,7 @@ private struct Flow: Gate.ProcessControl {
     var returning: (kept: ProcessReader.Kept?, exit: ProcessReader.Exit, type: ModelType)?
     /// Each active procedure introduces a fresh set of parameters.
     var calls: [[ProcessReader.Argument]] = []
+    var frame: (procedure: String, next: ProcessReader.Next)?
 
     init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax]) {
         self.reader = reader
@@ -651,13 +657,14 @@ private struct Flow: Gate.ProcessControl {
     ) throws(Refusal) -> ProcessReader.Next {
         let name = procedure.name.text
         guard let body = procedure.body else { throw expressions.refuse(procedure.name, "A procedure has a body.") }
-        let saved = (returnTo, returning)
+        let saved = (returnTo, returning, frame)
         calls.append(try reader.arguments(procedure, call))
         defer {
-            (returnTo, returning) = saved
+            (returnTo, returning, frame) = saved
             calls.removeLast()
         }
         returning = nil
+        frame = nil
         if let type = procedure.signature.returnClause?.type {
             returnTo = nil
             returning = (kept, exit, try TypeReader(expressions: expressions).read(type))
@@ -667,6 +674,7 @@ private struct Flow: Gate.ProcessControl {
             throw expressions.refuse(call, "The procedure `\(name)` returns nothing. Await it on its own line.")
         }
         returnTo = next
+        frame = (name, next)
         return try sequence(Array(body.statements), then: next, breakTo: nil)
     }
 
@@ -729,7 +737,7 @@ private struct Flow: Gate.ProcessControl {
             throw expressions.refuse(call, "`\(name)` returns a value: keep it with `let`, or test a Bool with `if`, `while` or `guard`.")
         }
         let arguments = try reader.arguments(step, call)
-        sites.append(.init(step: step, result: result, kept: kept, calls: calls + [arguments], exit: exit))
+        sites.append(.init(step: step, result: result, kept: kept, calls: calls + [arguments], frame: frame, exit: exit))
         return .site(sites.count - 1)
     }
 }

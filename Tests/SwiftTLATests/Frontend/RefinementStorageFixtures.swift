@@ -149,3 +149,14 @@ struct FinishingPeer {
 
     @Refinement var simpler: FinishingTarget { FinishingTarget(count: count) }
 }
+
+@TLAModel(refinementTarget: true)
+struct FinalLabelTarget {
+    private(set) var count = 0
+
+    @Process private static func run(@In(1...2) id: Int) async throws {
+        try await finish(id)
+    }
+
+    @TLAName("finished") @Step private mutating func finish(_ id: Int) { count += 1 }
+}
