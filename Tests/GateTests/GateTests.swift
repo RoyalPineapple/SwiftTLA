@@ -119,7 +119,7 @@ import Testing
         let model = try Self.model(source)
         // Two closures use the name `seat`; each gets its own TLA+ name so neither can capture.
         #expect(model.locals.map { $0.name.tla ?? $0.name.swift } == ["seat", "other", "pick", "seat2", "seat3"])
-        #expect(try model.exported().tla.contains("LET pick == CHOOSE seat \\in free : \\A other \\in free : seat <= other IN "))
+        #expect(try model.exported().tla.contains("LET pick == SwiftMin({seat \\in free : \\A other \\in free : seat <= other}) IN "))
     }
 
     @Test func ifLetNamesTheValueInsideItsArm() throws {
@@ -373,10 +373,12 @@ import Testing
         #expect(try #require(result.models.first).fields.first?.type == .array(.int))
     }
 
-    @Test func aNumberTLCCannotHoldIsNotExported() throws {
+    @Test func aNumberTLCCannotHoldUsesExactWordsInThePredicate() throws {
         let source = "@TLAModel struct M {\n    private(set) var a = 0\n    @Invariant var small: Bool { a < 3_000_000_000 }\n}\n"
         let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
-        #expect(throws: ExportDefect.self) { try model.exported() }
+        let module = try model.exported()
+        #expect(!module.tla.contains("3000000000"))
+        #expect(module.tla.contains(#"small == __SwiftIntLess(a, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 45776, 24064>>)"#))
     }
 
     @Test func positionsEndsAndExtremesBecomeTheCommittedModule() throws {

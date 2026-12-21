@@ -140,7 +140,7 @@ extension CheckedOutputTLCTests {
         let family = ModelType.Enumeration(name: "Shipment", cases: [
             .init(name: "sent", text: "sent", fields: [.init(name: "batch", type: .record(batch))]),
             .init(name: "stop", text: "stop")
-        ])
+        ], effects: true)
         let done = FieldID(0), received = FieldID(1), pending = FieldID(2)
         let output = Expr.local(LocalID(0), .enumeration(family), at: span)
         let payload = try Expr.caseField(output, 0, 0, at: span)
@@ -191,7 +191,8 @@ extension CheckedOutputTLCTests {
             queued.insert("\(waiting) -deliver-> done=TRUE,pending=<<>>,received=\(pair)")
         }
         #expect(try graph(routedBatch(linked: false), count: 3) == direct)
-        #expect(try graph(routedBatch(linked: true), count: 5) == queued)
+        let arrivals = try graph(routedBatch(linked: true), count: 5)
+        #expect(arrivals == queued)
     }
 }
 
@@ -218,9 +219,11 @@ extension CheckedOutputTLCTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first)
         let start = "requestedEffects=<<>>,sent=FALSE"
-        let fields = #"members|->{1,2},words|-><<"one">>,packet|->[data|->[items|-><<1,1>>]],note|->None"#
+        // The outer effect uses its case as a key. The nested Swift enum carries a tag.
+        let fields = #"members|->{1,2},words|-><<"one">>,packet|->[tag|->"data",items|-><<1,1>>],note|->None"#
         let end = "requestedEffects=<<[share|->[\(fields)]],[stop|-><<>>]>>,sent=TRUE"
-        #expect(try graph(model, count: 2) == Set([start, "\(start) -send-> \(end)"]))
+        let arrivals = try graph(model, count: 2)
+        #expect(arrivals == Set([start, "\(start) -send-> \(end)"]))
     }
 }
 

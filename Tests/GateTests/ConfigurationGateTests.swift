@@ -5,11 +5,15 @@ import SwiftTLAGateCore
 import Testing
 
 struct ConfigurationGateTests {
-    private func configuredJugs(_ capacity: String) throws -> Model {
+    private func checkJugs(_ capacity: String) throws -> Gate.Result {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let url = root.appendingPathComponent("Sources/UpstreamParity/ValidationModels/ConfiguredDictionaryValues.swift")
-        let result = Gate.check(source: try String(contentsOf: url, encoding: .utf8), file: url.path,
+        return try Gate.check(source: String(contentsOf: url, encoding: .utf8), file: url.path,
             values: ["jugs": capacity == "[:]" ? "[]" : #"["small", "big"]"#, "capacity": capacity])
+    }
+
+    private func configuredJugs(_ capacity: String) throws -> Model {
+        let result = try checkJugs(capacity)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         return try #require(result.models.first)
     }
@@ -42,9 +46,10 @@ struct ConfigurationGateTests {
     }
 
     @Test func duplicateKeysAndComputedValuesCannotBecomeLiteralSettings() throws {
-        for value in [#"["small": 3, "small": 5]"#, #"["small": 2 + 1, "big": 5]"#] {
-            let model = try configuredJugs(value)
-            #expect(throws: ExportDefect.self) { try model.exported() }
-        }
+        let duplicate = try checkJugs(#"["small": 3, "small": 5]"#)
+        #expect(duplicate.models.isEmpty)
+        #expect(duplicate.diagnostics.first?.message.contains("The value given for `capacity`") == true)
+        let computed = try configuredJugs(#"["small": 2 + 1, "big": 5]"#)
+        #expect(throws: ExportDefect.self) { try computed.exported() }
     }
 }
