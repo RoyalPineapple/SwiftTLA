@@ -92,6 +92,8 @@ extension Model {
                 return ["\(pad)assert \(text(condition, parameters))"]
             case .assign(let id, let value, _):
                 return ["\(pad)assign \(fields[id.index].name.swift) = \(text(value, parameters))"]
+            case .send(let requirement, let message, _):
+                return ["\(pad)send \(requirement) \(text(message, parameters))"]
             case .pick(let id, let values, _):
                 return ["\(pad)let \(locals[id.index].name.swift) = oneOf \(text(values, parameters))"]
             case .local(let id, let value, _):

@@ -65,7 +65,7 @@ struct CallOrder {
             let first = call.statements.prefix { statement in
                 switch statement {
                 case .when, .assertion, .local, .pick: true
-                case .assign, .branch: false
+                case .assign, .branch, .send: false
                 }
             }
             let rest = Array(call.statements.dropFirst(first.count))
