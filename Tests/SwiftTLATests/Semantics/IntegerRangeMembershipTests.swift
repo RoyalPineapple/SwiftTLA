@@ -118,28 +118,22 @@ struct IntegerRangeMembershipTests {
         }
         let evaluator = IREvaluator(variableValues: [zero: .integer(0)],
             operators: compilation.semantics.operators, functions: program.functions, bindings: bindings)
-        let output = try program.renderModule()
-        let aggregate = try #require(output.evaluationFailureDeclarations.first {
-            $0.hasPrefix("__SwiftTLAEvaluationOK ==")
-        })
-        #expect(output.configuration.intrinsicInvariants.contains("__SwiftTLAEvaluationOK"))
+        let source = try String(contentsOf: testSourceFile(Self.fixtures), encoding: .utf8)
+        let turn = try CheckedTurn(source: source, declaration: "IntegerRangeMembershipModel",
+            values: ["lower": "1", "upper": "2", "value": "2"])
+        #expect(turn.bundle.usesConfiguredInt64)
+        #expect(try turn.definition("large").contains("__SwiftIntLessEqual"))
+        #expect(try turn.definition("check").contains("__SwiftIntLess(value,"))
         for name in ["overflow", "candidateFailure", "lowerFailure", "upperFailure"] {
-            let action = try #require(program.behavior.actions.first {
-                $0.declaration.name == name
-            })
             let query = try membershipQuery(name, in: program)
             #expect(throws: EvalError.divisionByZero, "Compiled membership must retain \(name)'s child failure") {
                 try evaluator.evaluate(query)
             }
-            let division = "__SwiftTLADivisionByZeroFailure\(action.id.ordinal)"
-            let failure = "__SwiftTLAAnyEvaluationFailure\(action.id.ordinal)"
-            #expect(output.evaluationFailureDeclarations.contains {
-                $0.hasPrefix("\(division) ==") && output.renderedModuleSource.contains($0)
-            }, "The emitted failure protocol must retain \(name)'s division failure")
-            #expect(output.evaluationFailureDeclarations.contains {
-                $0.hasPrefix("\(failure) ==") && output.renderedModuleSource.contains($0)
-            }, "The emitted failure protocol must retain \(name)'s aggregate")
-            #expect(aggregate.contains("~(\(failure))"), "The checking invariant must cover \(name)")
+            let safe = try turn.safety(name)
+            #expect(try turn.definition(safe).contains("zero /= "))
+            #expect(try turn.definition(turn.failure(name)).contains(#"<<"divisionByZero", <<zero>>>>"#))
+            #expect(try turn.definition(name).contains("IF " + safe + " THEN"))
+            #expect(turn.bundle.root.cfg.contains("INVARIANT " + name + "_defined"))
         }
     }
 
