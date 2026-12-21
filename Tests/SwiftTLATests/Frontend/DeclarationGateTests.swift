@@ -337,3 +337,48 @@ extension DeclarationGateTests {
         #expect(surface.authoredStruct?.actions["switch"]?.labels == ["to"])
     }
 }
+
+extension DeclarationGateTests {
+    @Test(arguments: [
+        ("init() { count = 0 }", "Give `init` a parameter named `limit` for this setting."),
+        ("init(limit: Int) { count = 0 }", "Store the setting with `self.limit = limit`."),
+        ("init(limit: Int) { self.limit = limit; self.limit = limit; count = 0 }", "Set `limit` once in `init`."),
+        ("init(limit: Int) { self.limit = limit; count = 1; self.count = 2 }", "Set `count` once in `init`."),
+        ("init(limit: Int) { self.limit = limit + 1; count = 0 }", "`limit` takes the parameter of the same name, unchanged.")
+    ])
+    func initializerStoresAreCheckedEvenWithAnUnresolvedSibling(initializer: String, message: String) throws {
+        let source = """
+            @TLAModel struct Counter {
+                let limit: Int
+                private(set) var count: Int
+                private(set) var color: Color = .red
+                \(initializer)
+            }
+            """
+        let declaration = try read(source)
+        #expect(declaration.diagnostics.first?.message == message)
+        let module = Gate.check(source: "enum Color: String, CaseIterable { case red }\n" + source, file: "Counter.swift")
+        #expect(module.diagnostics.first?.message == message)
+        #expect(module.models.isEmpty)
+    }
+
+    @Test func initializerKeepsEscapedNamesAndOperatorOrder() throws {
+        let source = """
+            @TLAModel struct Counter {
+                let `repeat`: Int
+                private(set) var `switch`: Int
+                init(`repeat`: Int) { self.`repeat` = `repeat`; self.`switch` = `repeat` + 2 * 3 }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        let plan = try #require(checked.header?.initializer)
+        let initializer = try #require(model.memberBlock.members.last?.decl.as(InitializerDeclSyntax.self))
+        let starts = try plan.stateStarts(in: initializer)
+        #expect(starts.map(\.name) == ["`switch`"])
+        #expect(starts.map(\.value.trimmedDescription) == ["`repeat` + 2 * 3"])
+        let declaration = try #require(checked.model)
+        let module = try #require(Gate.check(source: source, file: "Counter.swift").models.first)
+        #expect(try declaration.exported() == module.exported())
+    }
+}

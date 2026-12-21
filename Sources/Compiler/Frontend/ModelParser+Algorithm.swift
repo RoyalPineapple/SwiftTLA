@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.Gate
 import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftSyntax
@@ -499,7 +500,7 @@ extension ParserSession {
 
     /// Decodes assignments to a state property, keyed element, or record field.
     private func parsePlainAssignment(_ expression: ExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementModel? {
-        guard let (lhs, rhs) = StructModelSyntax.splitAssignment(expression) else { return nil }
+        guard let (lhs, rhs) = Gate.splitAssignment(expression) else { return nil }
         return parseCopyAssignment(lhs, rhs, scope: scope)
             ?? parseValueAssignment(lhs, rhs, scope: scope)
     }

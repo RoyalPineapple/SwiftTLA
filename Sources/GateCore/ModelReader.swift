@@ -71,7 +71,7 @@ struct ModelReader {
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
         var settings: [Model.Setting] = []
-        var initializers: [InitializerDeclSyntax] = []
+        var authoredInitializer: InitializerDeclSyntax?
         // A property and how it starts; `nil` until its default or `init` says.
         struct Slot {
             let name: Name, type: ModelType
@@ -248,7 +248,7 @@ struct ModelReader {
                 } else if let function = member.decl.as(FunctionDeclSyntax.self) {
                     functions.append(function)
                 } else if let initializer = member.decl.as(InitializerDeclSyntax.self) {
-                    initializers.append(initializer)
+                    authoredInitializer = initializer
                 } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) || member.decl.is(TypeAliasDeclSyntax.self) {
                     continue
                 } else {
@@ -649,41 +649,28 @@ struct ModelReader {
         // `init`: each parameter is a setting of the same name, handed over unchanged; every
         // other line gives a state property its starting value.
         func initializeFields() {
-            if initializers.count > 1 { refusals.append(expressions.refuse(initializers[1], "A model has one `init` in the subset.")) }
-            if let initializer = initializers.first {
+            if let plan = header.initializer, let initializer = authoredInitializer {
                 do throws(Refusal) {
                     scope.parameters = []
                     for parameter in initializer.signature.parameterClause.parameters {
-                        let name = (parameter.secondName ?? parameter.firstName).text
+                        let name = parameter.firstName.text
                         let type = try types.read(parameter.type)
-                        guard parameter.secondName == nil, scope.settings.contains(where: { $0.name == name && $0.type == type }) else {
+                        guard scope.settings.contains(where: { Name.unescaped($0.name) == Name.unescaped(name) && $0.type == type }) else {
                             throw expressions.refuse(parameter, "A parameter of `init` is a `let \(name)` of the model, with the same name and type.")
                         }
                     }
-                    for item in initializer.body?.statements ?? [] {
-                        guard let assignment = item.item.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self) else {
-                            throw expressions.refuse(item, "A line of `init` is `property = value` in the subset.")
-                        }
-                        var target = assignment.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text
-                        if let access = assignment.leftOperand.as(MemberAccessExprSyntax.self),
-                            access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-                            target = access.declName.baseName.text
-                        }
-                        guard let target else {
-                            throw expressions.refuse(assignment.leftOperand, "A line of `init` is `property = value` in the subset.")
-                        }
-                        if scope.settings.contains(where: { $0.name == target }) {
-                            guard assignment.rightOperand.as(DeclReferenceExprSyntax.self)?.baseName.text == target else {
-                                throw expressions.refuse(assignment.rightOperand, "`\(target)` takes the parameter of the same name, unchanged.")
-                            }
-                            continue
-                        }
+                    let starts: [Gate.ModelInitializer.Start]
+                    do { starts = try plan.stateStarts(in: initializer) } catch {
+                        throw expressions.refuse(error.source, error.message)
+                    }
+                    for assignment in starts {
+                        let target = assignment.name
                         guard let (id, type) = scope.field(target), slots[id.index].start == nil else {
-                            throw expressions.refuse(assignment.leftOperand,
+                            throw expressions.refuse(assignment.target,
                                 "`\(target)` is not a state property that still needs its starting value.")
                         }
                         let start: Model.Start
-                        if let macro = assignment.rightOperand.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.anyOf {
+                        if let macro = assignment.value.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.anyOf {
                             guard macro.arguments.count == 1, let only = macro.arguments.first else {
                                 throw expressions.refuse(macro, "Write `#anyOf(collection)`.")
                             }
@@ -699,14 +686,14 @@ struct ModelReader {
                             }
                             start = .anyOf(choices)
                         } else {
-                            let read = try expressions.read(assignment.rightOperand, &scope, expecting: type)
+                            let read = try expressions.read(assignment.value, &scope, expecting: type)
                             guard read.type == type else {
-                                throw expressions.refuse(assignment.rightOperand, "`\(target)` is \(type), not \(read.type).")
+                                throw expressions.refuse(assignment.value, "`\(target)` is \(type), not \(read.type).")
                             }
                             start = .value(read)
                         }
                         if let missing = start.input.readFields.sorted().first(where: { slots[$0].start == nil }) {
-                            throw expressions.refuse(assignment.rightOperand,
+                            throw expressions.refuse(assignment.value,
                                 "Give `\(slots[missing].name.swift)` its starting value before using it.")
                         }
                         slots[id.index].start = start

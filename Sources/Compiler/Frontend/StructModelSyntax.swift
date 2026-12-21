@@ -378,12 +378,14 @@ package struct StructModelSyntax {
                     source: property.declaration)
             }
         }
-        let initializers = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
-        if initializers.count > 1 {
-            throw SourceParseDiagnostic(message: "A model has one `init`: it takes the configuration and sets the initial state.",
-                source: initializers[1])
+        var initialValues: [String: ExprSyntax] = [:]
+        if let plan = header.initializer, let initializer = members.lazy.compactMap({ $0.decl.as(InitializerDeclSyntax.self) }).first {
+            do {
+                for start in try plan.stateStarts(in: initializer) { initialValues[Name.unescaped(start.name)] = start.value }
+            } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
+            }
         }
-        let initialValues = try initializers.first.map { try Self.initialValues($0, configuration: configuration) } ?? [:]
         var initialDomains: [String: ExprSyntax] = [:]
         let choices = checked?.model.map { resolved in
             Set(resolved.fields.compactMap { field -> String? in
@@ -401,69 +403,6 @@ package struct StructModelSyntax {
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
-    }
-
-    /// An `init` takes each configuration input by name and sets each state property it does not declare a value for:
-    /// `self.limit = limit` stores an input; `tokens = Dictionary(...)` or `ballot = #anyOf(values)` is a start.
-    private static func initialValues(
-        _ initializer: InitializerDeclSyntax, configuration: [Gate.StoredProperty]
-    ) throws -> [String: ExprSyntax] {
-        let inputs = Set(configuration.map(\.name))
-        let parameters = initializer.signature.parameterClause.parameters.map {
-            ($0.firstName.sourceIdentifierName, ($0.secondName ?? $0.firstName).sourceIdentifierName)
-        }
-        guard parameters.allSatisfy({ $0.0 == $0.1 && inputs.contains($0.0) }), Set(parameters.map(\.0)) == inputs else {
-            throw SourceParseDiagnostic(message: "A model's `init` takes each configuration input once, labelled with its name, "
-                + "as in `init(limit: Int)`.", source: initializer.signature)
-        }
-        var values: [String: ExprSyntax] = [:]
-        for item in initializer.body?.statements ?? [] {
-            guard let assignment = Self.assignment(item),
-                  let name = Self.assignedName(assignment.target) else {
-                throw SourceParseDiagnostic(message: "A model's `init` only stores its inputs and sets initial state values, "
-                    + "one `name = value` per line.", source: item)
-            }
-            if inputs.contains(name) {
-                guard assignment.value.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == name else {
-                    throw SourceParseDiagnostic(message: "Store a configuration input as it is given: `self.\(name) = \(name)`.",
-                        source: item)
-                }
-                continue
-            }
-            guard values.updateValue(assignment.value, forKey: name) == nil else {
-                throw SourceParseDiagnostic(message: "Set '\(name)' once in `init`.", source: item)
-            }
-        }
-        return values
-    }
-
-    private static func assignment(_ item: CodeBlockItemSyntax) -> (target: ExprSyntax, value: ExprSyntax)? {
-        let expression: ExprSyntax? = switch item.item {
-        case .expr(let expression): expression
-        case .stmt(let statement): statement.as(ExpressionStmtSyntax.self)?.expression
-        default: nil
-        }
-        guard let expression else { return nil }
-        return splitAssignment(expression)
-    }
-
-    /// The parser can return either a folded assignment or a flat sequence of operators.
-    static func splitAssignment(_ expression: ExprSyntax) -> (target: ExprSyntax, value: ExprSyntax)? {
-        if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self) {
-            return (infix.leftOperand, infix.rightOperand)
-        }
-        guard let sequence = expression.as(SequenceExprSyntax.self), sequence.elements.count >= 3 else { return nil }
-        let elements = Array(sequence.elements)
-        guard elements[1].is(AssignmentExprSyntax.self) else { return nil }
-        let value = elements.count == 3 ? elements[2] : ExprSyntax(sequence.with(\.elements, ExprListSyntax(elements.dropFirst(2))))
-        return (elements[0], value)
-    }
-
-    private static func assignedName(_ target: ExprSyntax) -> String? {
-        if let reference = target.as(DeclReferenceExprSyntax.self) { return reference.baseName.sourceIdentifierName }
-        guard let member = target.as(MemberAccessExprSyntax.self),
-              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return nil }
-        return member.declName.baseName.sourceIdentifierName
     }
 
     /// Swift records use the original type spellings. A chosen start is already a value

@@ -21,6 +21,7 @@ extension Gate {
         package let name: Name
         package let output: OutputDeclaration?
         package let process: ProcessHeader?
+        package let initializer: ModelInitializer?
         let inputs: Inputs
         package let nextFairness: Model.Fairness
         package let keyParameters: [String]
@@ -80,7 +81,7 @@ extension Gate {
         let output = try outputDeclaration(in: model, names: names)
         var inputs = Inputs()
         let process = try processHeader(in: model, inputs: &inputs)
-        return try ModelHeader(name: name, output: output, process: process, inputs: inputs,
+        return try ModelHeader(name: name, output: output, process: process, initializer: ModelInitializer(model), inputs: inputs,
             nextFairness: modelFairness(model), keyParameters: keyParameters(model))
     }
 
