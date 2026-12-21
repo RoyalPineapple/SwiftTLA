@@ -131,8 +131,6 @@ struct Names {
         settings = try names(model.settings.map(\.name))
         poolDefinitions = definitions
         pools = try names(definitions.map { Name($0.model + "IDs") })
-        helpers = try names(model.helpers.map(\.name))
-        helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
         symmetries = try names(model.symmetries.map(\.name))
         groups = try names(model.fairnessGroups.map(\.name))
         actions = try names(model.actions.map(\.name))
@@ -146,12 +144,30 @@ struct Names {
         refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
-            Prelude.names, constants, settings, pools, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            Prelude.names, constants, settings, pools, actions, claims, actionsDefined, claimsDefined, temporals,
             temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName("Permutations")!]
         ]
         for list in declaredLists {
             authored += list
         }
+        // Swift permits a helper and an action to overload one another. Keep the
+        // externally visible action name and reserve both operators for the helper.
+        var wantedHelpers = try names(model.helpers.map(\.name))
+        func defined(_ name: TLAName) -> TLAName { TLAName(name.text + "_defined")! }
+        let actionNames = Set(actions)
+        var reservedHelpers = Set(authored + wantedFields + wantedHelpers + wantedHelpers.map(defined))
+        for index in wantedHelpers.indices where model.helpers[index].name.tla == nil && actionNames.contains(wantedHelpers[index]) {
+            var candidate = wantedHelpers[index]
+            repeat {
+                candidate = TLAName(candidate.text + "_")!
+            } while reservedHelpers.contains(candidate) || reservedHelpers.contains(defined(candidate))
+            wantedHelpers[index] = candidate
+            reservedHelpers.insert(candidate)
+            reservedHelpers.insert(defined(candidate))
+        }
+        helpers = wantedHelpers
+        helpersDefined = helpers.map(defined)
+        authored += helpers + helpersDefined
         // The configuration gives a model value its exact formal spelling. Its module
         // identifier can move aside when that spelling already names a declaration.
         let tokens = model.modelValueNames.sorted()
