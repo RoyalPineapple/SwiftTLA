@@ -117,13 +117,10 @@ let package = Package(
         // Native generation uses the checked reader. SwiftTLAExport owns the formal output.
         .target(name: "SwiftTLACompiler", dependencies: [
             crypto,
-            .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
-            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
             "SwiftTLACheckedModel",
-            "SwiftTLAIntegerEncoding",
             "SwiftTLAGateCore",
             "SwiftTLAOutputGraph",
             "SwiftTLAStandardLibraries",
