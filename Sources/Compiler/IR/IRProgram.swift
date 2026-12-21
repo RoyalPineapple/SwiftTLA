@@ -179,27 +179,6 @@ package struct IRProgram: Sendable {
     package subscript(_ id: ResolvedFunctionID) -> ResolvedFunction { functions[id.ordinal] }
     package subscript(_ id: ActionID) -> CompiledAction { behavior.actions[id.ordinal] }
 
-    /// Return the selected read only if its checked representation yields the same formal integer.
-    package func integerReadComputation(_ rhs: IRExpr) -> IRExpr? {
-        guard rhs.resultType == .int else { return nil }
-        let read: IRExpr
-        if rhs.operation == .convert {
-            guard let child = enums.integerProjectionInput(rhs),
-                  canProject(source: child.resultType, to: rhs.resultType) else { return nil }
-            read = child
-        } else {
-            read = rhs
-        }
-        guard read.children.isEmpty else { return nil }
-        let stored: CompiledValueType?
-        switch read.operation {
-        case .stateVariable(let id): stored = variableTypes[id]
-        case .boundValue(let id): stored = bindingTypes[id]
-        default: return nil
-        }
-        return stored == read.resultType ? read : nil
-    }
-
     func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
         _ = try containsExpression(in: [domain], followingCalls: true) { expression in
             switch expression.operation {
