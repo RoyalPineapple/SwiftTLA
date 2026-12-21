@@ -41,6 +41,9 @@ func expectCompleteConfiguredTLCMatch<Scenario: ModelValidationScenario>(scenari
     try #require(comparison.result == "exact", "\(caseID): \(detail)")
     #expect(Set(comparison.properties.keys) == rendered.checkNames)
     #expect(comparison.properties.count == scenario.checking.properties.count)
-    #expect(comparison.properties.values.allSatisfy { $0 == .satisfied })
+    for (name, verdict) in comparison.properties {
+        let expected: ValidationVerdict = rendered.reachabilityNames.contains(name) ? .reached : .satisfied
+        #expect(verdict == expected, "\(caseID): \(name)")
+    }
     return (swiftReport, oracle)
 }
