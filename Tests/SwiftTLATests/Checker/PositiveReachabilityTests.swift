@@ -99,15 +99,21 @@ struct PositiveReachabilityTests {
 
     @Test("TLC export alone negates the predicate and retains positive check metadata")
     func negatesOnlyAtExport() throws {
-        let first = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 2, stopAtLimit: true))
-        let second = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 4, stopAtLimit: false))
+        let scenarios = try ConfiguredCounter.scenarios()
+        let first = try renderCorpusValidation(scenarios[0])
+        let second = try renderCorpusValidation(scenarios[1])
         #expect(first.tlaBundle.tla == second.tlaBundle.tla)
-        #expect(first.tlaBundle.tla.contains("AtLimit == ~("))
-        #expect(first.tlaBundle.cfg.contains("INVARIANT AtLimit"))
+        #expect(first.tlaBundle.cfg.contains("CONSTANT limit = 2"))
+        #expect(second.tlaBundle.cfg.contains("CONSTANT limit = 4"))
+        #expect(first.tlaBundle.tla.contains("AtLimit == value = limit"))
+        let probe = first.violationOperator(for: "AtLimit")
+        #expect(probe == "AtLimit_unreached")
+        #expect(first.tlaBundle.tla.contains("\(probe) == ~AtLimit"))
+        #expect(first.tlaBundle.cfg.contains("INVARIANT \(probe)\n"))
         #expect(first.reachabilityNames == ["AtLimit"])
         #expect(!first.invariantNames.contains("AtLimit"))
         let selected = try first.tlaBundle(checking: ["AtLimit"], checkDeadlock: false)
-        #expect(selected.cfg.contains("INVARIANT AtLimit"))
+        #expect(selected.cfg.contains("INVARIANT \(probe)\n"))
         #expect(!selected.cfg.contains("INVARIANT Bounded"))
     }
 

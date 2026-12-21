@@ -69,7 +69,7 @@ struct GroundedLassoTests {
         }
         #expect(replay.snapshot == loopEntry)
 
-        let rendered = try compiledFixture(GroundedLasso.self, in: "GroundedLassoFixtures.swift").render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "GroundedLassoFixtures.swift")
         let parity = try NativeScenarioRun(scenario, rendered: rendered, maximumStates: 4)
         let exported = try #require(parity.native.graph)
         guard case .violated(let trace)? = parity.native.checks.properties["Escapes"] else {
