@@ -70,9 +70,7 @@ struct ActionDeclarationBindingTests {
     @Test("Configured TLC rejects a swap of equal-signature action definitions",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredTransitionLabels(swapped: Bool) throws {
-        let model = try compiledFixture(ActionDeclarationBindingModel.self, in: "ActionDeclarationBindingFixtures.swift")
-        let rendered = try model.render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let bundle = try CheckedTurn(machine: ActionDeclarationBindingModel.Machine.self, in: "ActionDeclarationBindingFixtures.swift").bundle
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             Issue.record("Expected compilation provenance for the action fixture")
             return

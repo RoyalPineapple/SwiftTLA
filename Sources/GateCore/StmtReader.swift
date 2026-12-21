@@ -180,11 +180,18 @@ struct StmtReader {
                 case (.array, "swapAt", [nil, nil]):
                     let i = try expressions.read(arguments[0], &scope, expecting: .int)
                     let j = try expressions.read(arguments[1], &scope, expecting: .int)
+                    // Evaluate both arguments before either subscript. Check the first
+                    // subscript first, and read both values from the original array.
+                    let (leftID, rightID) = scope.block { inner in
+                        (inner.bind("leftIndex", .int, at: i.span), inner.bind("rightIndex", .int, at: j.span))
+                    }
                     let changed = try target.replacing { (old: Expr) throws(Expr.Malformed) in
-                        let left = try Expr.apply(.arraySubscript, [old, i], at: at)
-                        let right = try Expr.apply(.arraySubscript, [old, j], at: at)
-                        let first = try Expr.apply(.arraySetting, [old, i, right], at: at)
-                        return try Expr.apply(.arraySetting, [first, j, left], at: at)
+                        let x = Expr.local(leftID, .int, at: i.span), y = Expr.local(rightID, .int, at: j.span)
+                        let left = try Expr.apply(.arraySubscript, [old, x], at: at)
+                        let right = try Expr.apply(.arraySubscript, [old, y], at: at)
+                        let first = try Expr.apply(.arraySetting, [old, y, left], at: at)
+                        let both = try Expr.apply(.arraySetting, [first, x, right], at: at)
+                        return .binding(leftID, value: i, body: .binding(rightID, value: j, body: both, at: at), at: at)
                     }
                     return [.assign(target.id, changed, at)]
                 case (.array, "append", ["contentsOf"]):

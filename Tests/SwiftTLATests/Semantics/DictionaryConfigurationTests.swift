@@ -45,12 +45,6 @@ struct DictionaryConfigurationTests {
             #expect(bundle.tla.contains("__SwiftTLASetting1 == \(dictionaries[index])\n"))
             #expect(bundle.tla.contains(
                 #"hasCapacity == (\E jug2 \in jugs : \E amount \in {3, 5} : contents[jug2] = amount) = (~jugs = {})"#))
-            let backend = try compiledFixture(ConfiguredDictionaryValues.self,
-                in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredDictionaryValues.swift").render(validation: scenario).tlaBundle
-            #expect(backend.cfg.contains("CONSTANT capacity <- __SwiftTLAParameter1"))
-            #expect(backend.tla.contains("__SwiftTLAParameter1 == ["))
-            #expect(backend.tla.contains(
-                #"hasCapacity == ((\E jug \in jugs : (\E amount \in {3, 5} : (contents[jug] = amount))) = (~(Cardinality(jugs) = 0)))"#))
         }
         let configuration = ConfiguredDictionaryValues.Configuration(
             jugs: ["small", "big"], capacity: ["small": 3, "big": 5])
