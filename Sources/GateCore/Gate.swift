@@ -146,12 +146,18 @@ public enum Gate {
                     reader.members[name] = members[id]
                     reader.targets[name] = read[id]
                 }
+                let header: Name
+                do { header = try modelHeader(declaration, names: macros.names) } catch {
+                    let refusal = ExprReader(file: file).refuse(error.source, error.message)
+                    diagnostics.append(Diagnostic(refusal, locations[file]!))
+                    continue
+                }
                 let issues = authoringDiagnostics(in: declaration, nestedInModel: owners[declaration.id] != nil, modelNames: macros.names)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]!))
                 }
-                if issues.isEmpty, let result = reader.read(declaration) {
+                if issues.isEmpty, let result = reader.read(declaration, named: header) {
                     read[declaration.id] = result.model
                     members[declaration.id] = result.member
                 }
@@ -190,6 +196,22 @@ struct Refusal: Error {
 }
 
 extension Gate {
+    /// A client loading one declaration at a time can ask for its sibling sources
+    /// before checking those files together. The gate resolves the names in context.
+    package static func dependencies(in source: String) -> Set<String> {
+        var names: Set<String> = []
+        func collect(_ declaration: StructDeclSyntax) {
+            names.formUnion(heldTypes(declaration))
+            for member in declaration.memberBlock.members {
+                if let child = member.decl.as(StructDeclSyntax.self) { collect(child) }
+            }
+        }
+        for item in Parser.parse(source: source).statements {
+            if let declaration = item.item.as(StructDeclSyntax.self) { collect(declaration) }
+        }
+        return names
+    }
+
     /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name
     /// them, and of the models its refinements return.
     private static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {

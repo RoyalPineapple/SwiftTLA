@@ -1,6 +1,5 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 
 private var assumptionModels: [PortAssumptions] { PortCatalog.current.assumptions }
 

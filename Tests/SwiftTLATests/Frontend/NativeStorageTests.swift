@@ -12,6 +12,21 @@ struct NativeStorageTests {
         return Gate.NativeStorage(model, checked: checked)
     }
 
+    @Test func storedIdentifiersSurviveTheSyntaxTree() throws {
+        let layout = try storage("""
+            @TLAModel struct Batch {
+                let left: [Int]
+                let right: [Int]
+                private(set) var leftTaken = 0
+                private(set) var rightTaken = 0
+                private(set) var candidate = 0
+                private(set) var merged: [Int] = []
+            }
+            """, resolved: true)
+        #expect(layout.state == ["leftTaken", "rightTaken", "candidate", "merged"])
+        #expect(layout.settings == ["left", "right"])
+    }
+
     @Test func aProcessResumesOnlyItsAuthoredFieldsAndPosition() throws {
         let layout = try storage("""
             @TLAModel struct Transfer {

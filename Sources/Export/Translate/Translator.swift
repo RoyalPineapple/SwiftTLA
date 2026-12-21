@@ -648,7 +648,7 @@ final class Translator {
     /// so it is tested key by key.
     func belongs(_ value: TLA, to type: ModelType) -> TLA {
         if let words, type == .int { return .call(TLAName(words.inRange)!, [value]) }
-        guard type.needsStructuralCheck else { return .infix(.isIn, value, values(of: type)) }
+        guard type.needsStructuralCheck || words != nil && type == .set(.int) else { return .infix(.isIn, value, values(of: type)) }
         switch type {
         case .range:
             let lower = Op.lowerBound.rule.tla([value]), upper = Op.upperBound.rule.tla([value])

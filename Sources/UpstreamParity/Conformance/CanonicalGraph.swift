@@ -5,7 +5,8 @@ import Glibc
 #endif
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAFormalStrings
+import SwiftTLAIntegerEncoding
 
 package enum CanonicalValueError: Error, Equatable, Sendable, CustomStringConvertible {
     case duplicateFunctionKey(CanonicalValue)
@@ -101,8 +102,8 @@ package enum CanonicalValue: Hashable, Sendable {
         case .orderedSet(let values):
             return .set(try values.map { try $0.decodingConfiguredValues(formalStrings: formalStrings, int64: int64) })
         case .orderedTuple(let values):
-            if int64, case .string(ConfiguredInt64.tag)? = values.first {
-                guard let integer = ConfiguredInt64.decodeLimbs(values.dropFirst().compactMap {
+            if int64, case .string(ConfiguredInteger.tag)? = values.first {
+                guard let integer = ConfiguredInteger.decodeLimbs(values.dropFirst().compactMap {
                     if case .integer(let value) = $0 { return value }
                     return nil
                 }), values.count == 5 else {

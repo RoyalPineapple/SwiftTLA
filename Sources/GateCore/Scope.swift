@@ -104,18 +104,29 @@ struct Scope {
         return try called(with: [:], body)
     }
 
+    /// A lifted closure may read model members but cannot silently resolve a
+    /// captured local to a member with the same spelling.
+    private var hiddenCaptures: Set<String> = []
+
     /// Read a static specialization with only the parameters declared by that function.
     mutating func specialized<T>(
-        parameters: [(name: String, type: ModelType)], forwarded: [String: (HelperID, Helper)],
+        parameters: [(name: String, type: ModelType)], forwarded: [String: (HelperID, Helper)], closure: Bool = false,
         _ body: (inout Scope) throws(Refusal) -> T
     ) throws(Refusal) -> T {
-        let saved = (visible, self.parameters, self.forwarded, localFunctions, capturedParameters)
+        let saved = (visible, self.parameters, self.forwarded, localFunctions, capturedParameters, hiddenCaptures)
+        if closure {
+            hiddenCaptures.formUnion(visible.map(\.name))
+            hiddenCaptures.formUnion(self.parameters.map(\.name))
+            if let passed { hiddenCaptures.formUnion(passed.keys) }
+        } else {
+            hiddenCaptures = []
+        }
         visible = []
         self.parameters = parameters
         self.forwarded = forwarded
         localFunctions = []
         capturedParameters = 0
-        defer { (visible, self.parameters, self.forwarded, localFunctions, capturedParameters) = saved }
+        defer { (visible, self.parameters, self.forwarded, localFunctions, capturedParameters, hiddenCaptures) = saved }
         return try called(with: nil, body)
     }
 
@@ -125,7 +136,7 @@ struct Scope {
         if let index = parameters.firstIndex(where: { $0.name == name }) {
             return .parameter(ParameterID(index), parameters[index].type, at: span)
         }
-        return member(name, at: span)
+        return hiddenCaptures.contains(name) ? nil : member(name, at: span)
     }
 
     /// `self.name` or `Self.name`: a field or a constant, never a local.

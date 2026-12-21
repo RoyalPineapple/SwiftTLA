@@ -41,12 +41,16 @@ extension Gate {
             position = process.map { method in
                 method.signature.parameterClause.parameters.first.map { Position.family($0.type) } ?? .single
             }
+            func unescaped(_ name: String) -> String {
+                guard name.hasPrefix("`"), name.hasSuffix("`") else { return name }
+                return String(name.dropFirst().dropLast())
+            }
             if let model = checked.model {
                 let end = checked.process?.position.index ?? model.fields.count
                 state = model.fields.prefix(end).compactMap { field in
-                    field.name.swift == "$effects" ? nil : TokenSyntax.identifier(field.name.swift).identifier?.name ?? field.name.swift
+                    field.name.swift == "$effects" ? nil : unescaped(field.name.swift)
                 }
-                settings = model.settings.map { TokenSyntax.identifier($0.name.swift).identifier?.name ?? $0.name.swift }
+                settings = model.settings.map { unescaped($0.name.swift) }
                 hasMachine = !model.fields.isEmpty || !model.actions.isEmpty
                 return
             }
@@ -58,7 +62,8 @@ extension Gate {
             for member in declaration.memberBlock.members {
                 if let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.has(Vocabulary.action) { action = true }
                 guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
-                      let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.identifier?.name else { continue }
+                      let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
+                let name = unescaped(token.text)
                 switch Storage(variable, binding) {
                 case .state: fields.append(name)
                 case .setting: inputs.append(name)

@@ -1,3 +1,4 @@
+import CompilerComparison
 import SwiftTLACompilerSupport
 @testable import SwiftTLACompiler
 import Foundation

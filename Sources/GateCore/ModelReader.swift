@@ -39,7 +39,7 @@ struct ModelReader {
         let member: Member
     }
 
-    mutating func read(_ declaration: StructDeclSyntax) -> Read? {
+    mutating func read(_ declaration: StructDeclSyntax, named name: Name) -> Read? {
         resolvedProcess = nil
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A struct may contain an enum and an enum may carry a struct declared later.
@@ -114,41 +114,48 @@ struct ModelReader {
                     }
                     let at = expressions.span(variable)
                     let linked = variable.attributes.attribute(Vocabulary.linked)
-                    // `@Owned private(set) var lights: [MemberID<Light>: Light] = [:]`: copies of a member, each under its id.
-                    if linked == nil, variable.attributes.has(Vocabulary.owned), let annotation = binding.typeAnnotation,
-                        let dictionary = annotation.type.as(DictionaryTypeSyntax.self) {
-                        let form = "Hold copies of a member as `[MemberID<Model>: Model] = [:]`."
-                        guard let held = dictionary.value.as(IdentifierTypeSyntax.self), held.genericArgumentClause == nil,
-                            try types.read(dictionary.key) == .identifier(held.name.text),
-                            let empty = binding.initializer?.value.as(DictionaryExprSyntax.self), empty.content.is(TokenSyntax.self)
-                        else { throw expressions.refuse(variable, form) }
-                        guard let member = members[held.name.text] else {
-                            throw expressions.refuse(held, "`\(held.name.text)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
-                        }
-                        guard member.model.processes.isEmpty, member.model.takes.isEmpty else {
-                            throw expressions.refuse(variable, "A dictionary can hold copies only of a member without processes or deliveries.")
-                        }
-                        let type = ModelType.dictionary(.identifier(held.name.text), .record(member.record))
-                        let start: Expr
-                        do { start = try .dictionaryLiteral([], key: .identifier(held.name.text), value: .record(member.record), at: at) } catch {
-                            throw expressions.refuse(variable, error.description)
-                        }
-                        slots.append(Slot(name: Name(name), type: type, start: .value(start), at: at, node: variable))
-                        scope.declare(field: name, type)
-                        owned.append(.init(name: name, field: FieldID(slots.count - 1), member: member, node: variable, queues: nil, copies: true))
-                        continue
-                    }
                     if linked != nil || variable.attributes.has(Vocabulary.owned) {
-                        guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self), made.arguments.isEmpty,
-                            made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
-                        else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
-                        guard let member = members[type] else {
-                            throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
+                        let member: Member
+                        let key: ModelType?
+                        if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
+                            guard let held = dictionary.value.as(IdentifierTypeSyntax.self), held.genericArgumentClause == nil,
+                                try types.read(dictionary.key) == .identifier(held.name.text),
+                                let empty = binding.initializer?.value.as(DictionaryExprSyntax.self), empty.content.is(TokenSyntax.self)
+                            else { throw expressions.refuse(variable, "Hold copies of a member as `[MemberID<Model>: Model] = [:]`.") }
+                            guard let found = members[held.name.text] else {
+                                throw expressions.refuse(held, "'\(held.name.text)' is not a model the gate accepted.")
+                            }
+                            guard found.model.processes.isEmpty, found.model.takes.isEmpty else {
+                                throw expressions.refuse(variable, "A dictionary can hold copies only of a member without processes or deliveries.")
+                            }
+                            member = found
+                            key = .identifier(held.name.text)
+                        } else {
+                            guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self), made.arguments.isEmpty,
+                                made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+                            else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
+                            guard let found = members[type] else {
+                                throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
+                            }
+                            member = found
+                            key = nil
                         }
+                        let door = linked == nil ? name : "$" + name
+                        func store(_ label: Name, _ type: ModelType, start: Expr?) throws(Refusal) -> FieldID {
+                            var value = start
+                            if let key {
+                                do { value = try .dictionaryLiteral([], key: key, value: type, at: at) } catch {
+                                    throw expressions.refuse(variable, error.description)
+                                }
+                            }
+                            let stored = key.map { ModelType.dictionary($0, type) } ?? type
+                            slots.append(Slot(name: label, type: stored, start: value.map { .value($0) }, at: at, node: variable))
+                            scope.declare(field: label.swift, stored)
+                            return FieldID(slots.count - 1)
+                        }
+                        let field = try store(Name(door, tla: linked == nil ? nil : name), .record(member.record), start: nil)
                         guard let linked else {
-                            slots.append(Slot(name: Name(name), type: .record(member.record), start: nil, at: at, node: variable))
-                            scope.declare(field: name, .record(member.record))
-                            owned.append(.init(name: name, field: FieldID(slots.count - 1), member: member, node: variable, queues: nil))
+                            owned.append(.init(name: name, field: field, member: member, node: variable, queues: nil, copies: key != nil))
                             continue
                         }
                         // `@Linked(capacity: 2)`: room for that many messages each way. One by default.
@@ -159,19 +166,11 @@ struct ModelReader {
                             else { throw expressions.refuse(linked, "Write `@Linked(capacity: n)` with a positive number.") }
                             capacity = value
                         }
-                        let door = "$" + name
-                        slots.append(Slot(name: Name(door, tla: name), type: .record(member.record), start: nil, at: at, node: variable))
-                        scope.declare(field: door, .record(member.record))
-                        let field = FieldID(slots.count - 1)
                         func queue(_ part: String, _ element: ModelType) throws(Refusal) -> FieldID {
                             guard let empty = try? Expr.arrayLiteral([], of: element, at: at) else {
                                 throw expressions.refuse(variable, "A queue of \(element) cannot be made.")
                             }
-                            slots.append(Slot(name: Name("\(door).\(part)", tla: "\(name)_\(part)"), type: empty.type, start: .value(empty),
-                                at: at, node: variable))
-                            // Declared so that field numbers agree; no Swift name reaches it.
-                            scope.declare(field: "\(door).\(part)", empty.type)
-                            return FieldID(slots.count - 1)
+                            return try store(Name("\(door).\(part)", tla: "\(name)_\(part)"), empty.type, start: empty)
                         }
                         let inbox = try queue("inbox", .enumeration(member.inputs))
                         var outbox: FieldID?
@@ -179,7 +178,7 @@ struct ModelReader {
                             outbox = try queue("outbox", element)
                         }
                         owned.append(.init(name: door, field: field, member: member, node: variable,
-                            queues: .init(inbox: inbox, outbox: outbox, capacity: capacity)))
+                            queues: .init(inbox: inbox, outbox: outbox, capacity: capacity), copies: key != nil))
                         continue
                     }
                     var declared: ModelType?
@@ -1011,26 +1010,38 @@ struct ModelReader {
                 for (action, take) in zip(carried, held.member.model.takes) {
                     let name = held.queues == nil ? held.name : String(held.name.dropFirst())
                     let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                        try statements.carry(action, of: held, arguments: [], &inner)
+                        try statements.carry(action, of: held, arguments: nil, &inner)
                     }
                     actions.append(.init(name: Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
-                        parameters: [], fairness: action.fairness, body: body, span: action.span))
+                        parameters: action.parameters, fairness: action.fairness, body: body, span: action.span))
                     guard let position = held.member.positions[take.field.index] else {
                         throw Refusal(message: "A member's queue is not in its state.", span: take.span)
                     }
                     takes.append(.init(name: Name("\(name).\(take.name.swift)", tla: "\(name)_\(take.name.tla ?? take.name.swift)"),
-                        field: held.field, path: [position] + take.path, body: body, span: take.span))
+                        field: held.field, path: [position] + take.path, address: take.address, body: body, span: take.span))
                 }
             } catch { refusals.append(error) }
             guard let queues = held.queues else { continue }
             do throws(Refusal) {
                 var steps = [(queues.inbox, try receive(held, queues))]
                 if let outbox = queues.outbox { steps.append((outbox, try answer(held, outbox))) }
-                for (queue, action) in steps {
+                for (queue, step) in steps {
+                    let action: Model.Action
+                    if let copies = held.copies {
+                        let at = step.span
+                        let id = Expr.parameter(ParameterID(0), copies.type, at: at)
+                        let present = try built(at) { () throws(Expr.Malformed) -> Expr in
+                            let keys = try Expr.apply(.dictKeys, [.field(held.field, held.fieldType, at: at)], at: at)
+                            return try .apply(.setContains, [keys, id], at: at)
+                        }
+                        let parameter = Model.Parameter(name: Name("copyID"), type: copies.type, domain: .wholeType, span: at)
+                        action = .init(name: step.name, parameters: [parameter], fairness: .weakEach,
+                            body: [.when(present, at), .local(copies.key, id, at)] + step.body, span: at)
+                    } else { action = step }
                     actions.append(action)
                     let field = fields[queue.index].name
                     takes.append(.init(name: Name(field.swift + ".takes", tla: (field.tla ?? field.swift) + "_takes"),
-                        field: queue, path: [], body: action.body, span: action.span))
+                        field: queue, path: [], address: action.parameters.first, body: action.body, span: action.span))
                 }
             } catch { refusals.append(error) }
         }
@@ -1063,7 +1074,7 @@ struct ModelReader {
             let at = fields[held.field.index].span
             let name = String(held.name.dropFirst())
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                let (message, taken) = try next(queues.inbox, called: "message", at: at, &inner)
+                let (message, taken) = try next(queues.inbox, of: held, called: "message", at: at, &inner)
                 var result: [Stmt] = []
                 for (index, action) in held.member.model.actions.prefix(held.member.authored).enumerated().reversed() {
                     var arguments: [LocalID] = []
@@ -1092,27 +1103,40 @@ struct ModelReader {
             guard let method = holding.handlers[held.name] else {
                 throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
             }
-            guard let parameter = method.signature.parameterClause.parameters.first, method.signature.parameterClause.parameters.count == 1,
-                let code = method.body else {
-                throw expressions.refuse(method.signature, "An `@Outputs(of:)` method takes the output as its one parameter.")
+            let parameters = method.signature.parameterClause.parameters
+            guard let parameter = parameters.first, parameters.count == (held.copies == nil ? 1 : 2), let code = method.body else {
+                throw expressions.refuse(method.signature, held.copies == nil
+                    ? "An `@Outputs(of:)` method takes the output as its one parameter."
+                    : "A handler for linked copies takes an output and `from id: MemberID<Model>`.")
             }
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                let (_, taken) = try next(outbox, called: (parameter.secondName ?? parameter.firstName).text, at: at, &inner)
-                return taken + (try statements.read(code.statements, &inner))
+                let (_, taken) = try next(outbox, of: held, called: (parameter.secondName ?? parameter.firstName).text, at: at, &inner)
+                var bound = taken
+                if let copies = held.copies, let speaker = parameters.last {
+                    guard speaker.firstName.text == "from", try types.read(speaker.type) == copies.type else {
+                        throw expressions.refuse(speaker, "Name the sender with `from id: \(copies.type)`.")
+                    }
+                    let key = inner.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
+                    bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
+                }
+                return bound + (try statements.read(code.statements, &inner))
             }
             // The step that takes the member's next output, written in TLA+ under the method's name.
             let name = Name("\(held.name).outputs", tla: try ModelReader.rename(method.attributes, expressions) ?? method.name.text)
             return .init(name: name, parameters: [], fairness: .weak, body: body, span: expressions.span(method))
         }
         /// The front of a queue, bound to `called`, and the queue without it.
-        func next(_ queue: FieldID, called: String, at: SourceSpan, _ inner: inout Scope) throws(Refusal) -> (Expr, [Stmt]) {
-            let list = Expr.field(queue, fields[queue.index].type, at: at)
+        func next(_ queue: FieldID, of held: Held, called: String, at: SourceSpan, _ inner: inout Scope) throws(Refusal) -> (Expr, [Stmt]) {
+            let stored = fields[queue.index].type
+            let type: ModelType
+            if case .dictionary(_, let value) = stored { type = value } else { type = stored }
+            let list = try built(at) { () throws(Expr.Malformed) in try held.queue(queue, type: type, at: at) }
             guard case .array(let element) = list.type else { throw Refusal(message: "A queue is a list.", span: at) }
             let id = inner.bind(called, element, at: at)
             let statements = try built(at) { () throws(Expr.Malformed) -> [Stmt] in
                 [.when(try .apply(.intGreater, [try .apply(.arrayCount, [list], at: at), .int(0, at: at)], at: at), at),
                  .local(id, try .apply(.arraySubscript, [list, .int(0, at: at)], at: at), at),
-                 .assign(queue, try .apply(.arrayRemovingFirst, [list], at: at), at)]
+                 try held.writing(.apply(.arrayRemovingFirst, [list], at: at), to: queue, at: at)]
             }
             return (.local(id, element, at: at), statements)
         }
@@ -1143,6 +1167,31 @@ struct ModelReader {
                     }
                     return value
                 }
+                // Only ids still present can have waiting messages. A newly inserted id had no messages.
+                func checkRoom(_ list: Expr, previous: Expr?, capacity: Int) throws(Refusal) -> Expr {
+                    func check(_ list: Expr, _ old: Expr?) throws(Expr.Malformed) -> Expr {
+                        let now = try Expr.apply(.arrayCount, [list], at: at)
+                        let fits = try Expr.apply(.intLessOrEqual, [now, .int(capacity, at: at)], at: at)
+                        guard let old else { return fits }
+                        let was = try Expr.apply(.arrayCount, [old], at: at)
+                        return try .apply(.or, [try .apply(.equal, [was, .int(0, at: at)], at: at),
+                            try .apply(.or, [try .apply(.intLessOrEqual, [now, was], at: at), fits], at: at)], at: at)
+                    }
+                    guard case .dictionary(let key, .array(let message)) = list.type else {
+                        return try built(at) { () throws(Expr.Malformed) in try check(list, previous) }
+                    }
+                    let id = scope.block { $0.bind("recipient", key, at: at) }
+                    return try built(at) { () throws(Expr.Malformed) -> Expr in
+                        let address = Expr.local(id, key, at: at)
+                        let keys = try Expr.apply(.dictKeys, [list], at: at)
+                        let old: Expr?
+                        if let previous {
+                            old = try .apply(.dictValueOrDefault, [previous, address, .arrayLiteral([], of: message, at: at)], at: at)
+                        } else { old = nil }
+                        let condition = try check(.apply(.dictValue, [list, address], at: at), old)
+                        return try .quantified(.allSatisfy, id, over: keys, body: condition, at: at)
+                    }
+                }
                 admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
                     let changed = Stmt.assigned(in: action.body)
                     var before: [Stmt] = []
@@ -1151,13 +1200,8 @@ struct ModelReader {
                         let list = try queue(field, path)
                         let id = scope.bind("\(fields[field.index].name.tla ?? fields[field.index].name.swift)_before", list.type, at: at)
                         before.append(.local(id, list, at))
-                        checks.append(.when(try built(at) { () throws(Expr.Malformed) -> Expr in
-                            let was = try Expr.apply(.arrayCount, [.local(id, list.type, at: at)], at: at)
-                            let now = try Expr.apply(.arrayCount, [list], at: at)
-                            return try .apply(.or, [try .apply(.equal, [was, .int(0, at: at)], at: at),
-                                try .apply(.or, [try .apply(.intLessOrEqual, [now, was], at: at),
-                                    try .apply(.intLessOrEqual, [now, .int(room, at: at)], at: at)], at: at)], at: at)
-                        }, at))
+                        let previous = Expr.local(id, list.type, at: at)
+                        checks.append(.when(try checkRoom(list, previous: previous, capacity: room), at))
                     }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
                         body: before + action.body + checks, span: action.span, fairnessProjection: action.fairnessProjection)
@@ -1166,9 +1210,7 @@ struct ModelReader {
                 var within: [Expr] = []
                 for (field, path, room) in rooms where path.isEmpty {
                     let list = try queue(field, path)
-                    within.append(try built(at) { () throws(Expr.Malformed) -> Expr in
-                        try .apply(.intLessOrEqual, [try .apply(.arrayCount, [list], at: at), .int(room, at: at)], at: at)
-                    })
+                    within.append(try checkRoom(list, previous: nil, capacity: room))
                 }
                 if var all = within.first {
                     for next in within.dropFirst() {
@@ -1217,23 +1259,23 @@ struct ModelReader {
         }
         guard refusals.isEmpty else { return nil }
         do {
-            let name = Name(declaration.name.text, tla: try ModelReader.rename(declaration.attributes, expressions))
             // One pool of ids for each model held in copies, sized by the bound given for its property; and the pools of
             // the members, whose ids the holder's state holds too.
             var pools: [Model.Pool] = []
             for declared in owned {
-                for pool in declared.member.model.pools where !pools.contains(where: { $0.model == pool.model }) { pools.append(pool) }
-                guard declared.copies else { continue }
-                let model = declared.member.model.name.swift
-                let size = copies[declared.name]
-                if let other = pools.firstIndex(where: { $0.model == model }) {
-                    guard pools[other].size == size else {
-                        throw Refusal(message: "Two properties hold copies of `\(model)`; give them the same bound.",
-                            span: expressions.span(declared.node))
-                    }
-                    continue
+                var needed = declared.member.model.pools
+                if declared.copies {
+                    let role = declared.queues == nil ? declared.name : String(declared.name.dropFirst())
+                    needed.append(.init(model: declared.member.model.name.swift, size: copies[role]))
                 }
-                pools.append(.init(model: model, size: size))
+                for pool in needed {
+                    if let other = pools.first(where: { $0.model == pool.model }) {
+                        guard other.size == pool.size else {
+                            throw Refusal(message: "Two properties hold copies of `\(pool.model)`; give them the same bound.",
+                                span: expressions.span(declared.node))
+                        }
+                    } else { pools.append(pool) }
+                }
             }
             // Checked on its own, a model admits each step over every queue in its state. Held by
             // another model, its steps are the holder's, which admits them over the whole step.

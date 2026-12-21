@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLACompiler
 
 /// A named model property and deadlock freedom are independent checks.
 package enum ModelCheck: Equatable, Encodable, Sendable {

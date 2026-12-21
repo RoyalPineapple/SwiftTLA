@@ -1,4 +1,4 @@
-import PortRegistry
+import GermanProtocolTypes
 import Foundation
 @testable import SwiftTLACompiler
 @testable import SwiftTLA
@@ -39,7 +39,8 @@ enum PartialFunctionKey: Int, CaseIterable, FiniteTLAValueDomain {
 
 func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledModel {
     let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
-    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model), linked: publishedPorts().linked)
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model),
+        linked: TLAStandardLibrary.linked + [Node.self, CacheState.self, Command.self])
 }
 
 /// The compilation a model's generated machine was built from: the syntax parser's reading of

@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLACompiler
 
 package struct ModelCheckResults: Equatable, Encodable, Sendable {
   package let properties: [String: PropertyResult]

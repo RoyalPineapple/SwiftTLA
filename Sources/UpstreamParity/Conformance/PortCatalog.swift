@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLACompiler
 
 /// One case of the comparison tool: a native search of a port and the TLC configuration it is compared with. The
 /// settings past the claims (`deadlock:`, `behavior:`, `symmetry:`, `checkingMode:`, `freezing:`) are the TLC run's;
@@ -52,12 +51,14 @@ public struct PortModel: Sendable {
     package let id: String
     package let file: String
     package let declaration: String
+    package let machine: ObjectIdentifier
     package let scenarios: @Sendable () throws -> [any ModelValidationScenario]
 
     public init<Machine: StateMachine>(id: String, file: String, checks: @escaping @Sendable () throws -> [PortCheck<Machine>]) {
         self.id = id
         self.file = file
         declaration = Machine._modelDeclarationName
+        machine = ObjectIdentifier(Machine.self)
         scenarios = { try checks().map(\.request) }
     }
 
@@ -66,6 +67,7 @@ public struct PortModel: Sendable {
         self.id = id
         self.file = file
         declaration = Machine._modelDeclarationName
+        machine = ObjectIdentifier(Machine.self)
         self.scenarios = { try scenarios() }
     }
 }
@@ -75,10 +77,13 @@ public struct PortAssumptions: Sendable {
     package let file: String
     package let declaration: String
     package let scenarios: @Sendable () throws -> [any AssumptionValidationScenario]
-    public init(id: String, file: String, declaration: String, checks: @escaping @Sendable () throws -> [PortAssumptionCheck]) {
+    package let compilationIdentity: String
+    public init(id: String, file: String, declaration: String, compilationIdentity: String,
+                checks: @escaping @Sendable () throws -> [PortAssumptionCheck]) {
         self.id = id
         self.file = file
         self.declaration = declaration
+        self.compilationIdentity = compilationIdentity
         scenarios = { try checks().map(\.request) }
     }
 }
@@ -117,21 +122,31 @@ public struct PortCatalog: Sendable {
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
-    /// The declarations the ports' model plugin links, so the corpus compiles each port as its plugin does.
-    package let linked: [any TLALinked.Type]
-    /// Source files of shared declarations, relative to the installed model directory.
-    package let librarySources: [String: [String]]
+    /// Inputs checked with the installed port target. Paths are relative to its model directory.
+    public struct Sources: Sendable {
+        package let module: String
+        package let digests: [String: String]
+        package let shared: [String]
+        package let libraries: [String: [String]]
+
+        public init(module: String, digests: [String: String], shared: [String] = [], libraries: [String: [String]] = [:]) {
+            self.module = module
+            self.digests = digests
+            self.shared = shared
+            self.libraries = libraries
+        }
+    }
+    package let sources: Sources?
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
-                refinements: [String: String] = [:], linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
-                librarySources: [String: [String]] = [:], referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
+                refinements: [String: String] = [:],
+                sources: Sources? = nil, referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
         self.refinements = refinements
-        self.linked = linked
-        self.librarySources = librarySources
+        self.sources = sources
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
         self.unnamedReferenceActions = unnamedReferenceActions

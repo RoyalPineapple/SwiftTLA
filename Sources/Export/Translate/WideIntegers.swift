@@ -15,7 +15,7 @@ extension Model {
                 case .intSubtract, .intNegate, .intAbsolute: subtraction = true
                 case .intMultiply: multiplication = true
                 case .intAdd, .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual, .intMinimum, .intMaximum,
-                    .and, .or, .not, .equal, .notEqual, .setContains, .closedRange, .halfOpenRange, .rangeMembers: break
+                    .and, .or, .not, .equal, .notEqual, .setContains, .setIsEmpty, .setSubtracting, .closedRange, .halfOpenRange, .rangeMembers: break
                 default: unsupported = "\(operation)"
                 }
             case .quantified(.countWhere, _, _, _): unsupported = "count(where:)"
@@ -51,12 +51,17 @@ extension Model {
         // Ranges, indexes, sizes and recursion bounds use TLC integers internally.
         // Never feed them a tuple or mix integer representations across an INSTANCE.
         if let unsupported { throw ExportDefect("Cannot export \(unsupported) with 64-bit integers") }
-        guard refinements.isEmpty, helpers.indices.allSatisfy({ !helpers[$0].value.calledHelpers.contains($0) }) else {
-            throw ExportDefect("64-bit integers with refinements or recursion are unsupported")
+        guard refinements.isEmpty else { throw ExportDefect("64-bit integers with refinements are unsupported") }
+        for index in helpers.indices where helpers[index].value.calledHelpers.contains(index) {
+            // A shrinking set is checked by its TLC cardinality. A recursive
+            // integer bound would instead need to compare encoded words.
+            guard case .subtracting = helpers[index].recursion(at: index, helper: { helpers[$0] }) else {
+                throw ExportDefect("64-bit integers with this recursion bound are unsupported")
+            }
         }
         for field in fields {
             switch field.type {
-            case .bool, .int, .string, .identifier: break
+            case .bool, .int, .string, .identifier, .set(.int): break
             case .enumeration(let family) where !family.tagged && !family.isUnion: break
             default: throw ExportDefect("Cannot export \(field.name.swift) with 64-bit integers")
             }

@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.Gate
 import Foundation
 import SwiftTLAMacros
 @testable import SwiftTLACompiler
@@ -122,7 +123,7 @@ struct ModuleFrameAssemblyTests {
         #expect(mixed.text.utf8.elementsEqual(expected.utf8))
 
         let rawName = TLAModuleSource(name: "WF_Host", extends: ["TLC"], body: [])
-        #expect(TLAModuleSource.syntaxModuleName("WF_Host") == nil)
+        #expect(!Gate.validModuleName("WF_Host"))
         #expect(rawName.text == "---- MODULE WF_Host ----\nEXTENDS TLC\n====\n")
     }
 
@@ -180,24 +181,25 @@ struct ModuleFrameAssemblyTests {
     @Test("a public action check is a wrapper module the frame writes, with INIT and NEXT first in its cfg")
     func frameWritesPublicActionCheck() throws {
         let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
-        let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
-            .render(validation: scenario)
+        let rendered = try checkedPublicActions(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
         let check = try #require(rendered.publicActionChecks.first)
         let name = check.bundle.root.name
-        let lines = check.bundle.tla.split(separator: "\n", omittingEmptySubsequences: false)
-        // The fixture's state holds encoded strings, so both declarations follow the MODULE line, Int64 first.
-        #expect(Array(lines.prefix(5)) == ["---- MODULE \(name) ----", Substring(ConfiguredInt64.declaration),
-            Substring(FormalStringEncoding.declaration), "EXTENDS \(rendered.tlaBundle.root.name), TLC", "VARIABLE \(name)Sent"])
-        #expect(lines[5].hasPrefix("\(name)Init == ("))
-        #expect(Array(lines.suffix(5)).map(String.init).enumerated().allSatisfy { index, line in
-            [index == 0 ? line.hasPrefix("\(name)Next == ~\(name)Sent /\\ ") : true,
-             index == 1 ? line.hasPrefix("\(check.invariant) == IF \(name)Sent THEN (") : true,
-             index == 2 ? line == "\(check.postcondition) == TLCGet(\"stats\").distinct = 2" : true,
-             index == 3 ? line == "====" : true, index == 4 ? line.isEmpty : true].allSatisfy { $0 }
-        })
+        let lines = check.bundle.tla.split(separator: "\n").map(String.init)
+        try #require(lines.count == 16)
+        #expect(Array(lines.prefix(5)) == ["---- MODULE \(name) ----", FormalStringEncoding.declaration,
+            ConfiguredInt64.declaration, "EXTENDS \(rendered.tlaBundle.root.name), TLC", "VARIABLE \(name)Sent"])
+        #expect(lines[5] == "\(name)Init ==")
+        #expect(lines[6].hasPrefix("    /\\ TRUE /\\ committed = FALSE /\\ maximum = "))
+        #expect(lines[7] == "    /\\ Init")
+        #expect(lines[8] == "    /\\ \(name)Sent = FALSE")
+        #expect(Array(lines[9...12]) == ["\(name)Next ==", "    /\\ ~\(name)Sent", "    /\\ add", "    /\\ \(name)Sent' = TRUE"])
+        #expect(lines[13].hasPrefix("\(check.invariant) == IF \(name)Sent THEN TRUE /\\ committed = TRUE"))
+        #expect(lines[14] == "\(check.postcondition) == TLCGet(\"stats\").distinct = 2")
+        #expect(lines[15] == "====")
+        #expect(check.bundle.tla.hasSuffix("====\n"))
         let constants = rendered.tlaBundle.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }
-        #expect(check.bundle.cfg == (["INIT \(name)Init", "NEXT \(name)Next", "CHECK_DEADLOCK FALSE"] + constants.map(String.init)
-            + ["INVARIANT \(check.invariant)", "POSTCONDITION \(check.postcondition)"]).joined(separator: "\n") + "\n")
+        #expect(check.bundle.cfg == (["INIT \(name)Init", "NEXT \(name)Next"] + constants.map(String.init)
+            + ["CHECK_DEADLOCK FALSE", "INVARIANT \(check.invariant)", "POSTCONDITION \(check.postcondition)"]).joined(separator: "\n") + "\n")
     }
 
     @Test("an initial-failure probe is a wrapper module the frame writes, with a cfg from the configuration writer")

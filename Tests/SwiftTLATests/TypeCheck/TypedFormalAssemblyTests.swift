@@ -1,4 +1,6 @@
+import enum SwiftTLAGateCore.Gate
 import Testing
+import struct SwiftTLAExport.ExportedConfiguration
 import TLAPlusParser
 import TLAPlusSyntax
 @testable import SwiftTLA
@@ -78,7 +80,7 @@ struct TypedFormalAssemblyTests {
           arguments: ["WF_", "SF_", "DOMAIN", "MODULE", "WITH", "BOOLEAN"])
     func keepsContextualModuleNamesTyped(name: String) throws {
         let module = TLAModuleSource(name: name, extends: [], body: [])
-        #expect(TLAModuleSource.syntaxModuleName(name) == name)
+        #expect(Gate.validModuleName(name))
         #expect(module.text == "---- MODULE \(name) ----\n====\n")
         let parsedModule = Parser.parse(source: module.text)
         #expect(!parsedModule.hasError && parsedModule.module.header.name.text == name)
@@ -103,7 +105,7 @@ struct TypedFormalAssemblyTests {
           arguments: ["WF_entry", "SF_Library", "External-Name"])
     func retainsOpaqueModuleSpelling(name: String) throws {
         let module = TLAModuleSource(name: name, extends: [], body: [])
-        #expect(TLAModuleSource.syntaxModuleName(name) == nil)
+        #expect(!Gate.validModuleName(name))
         #expect(module.text == "---- MODULE \(name) ----\n====\n")
 
         let imports = TLAModuleSource.nameSection(.imports, ["Naturals", name])
@@ -141,12 +143,12 @@ struct TypedFormalAssemblyTests {
 
     @Test("External CFG directives retain trivia between typed directives")
     func mergesReferenceDirectivesWithGeneratedSelection() throws {
-        let configuration = TLCConfiguration(start: .declared,
-            declarations: [.external("INIT Start\r\nNEXT Move"), .external(""),
-                .external("\\* keep  spacing"), .constant("Alias", .constant("NEXT")),
-                .replacement("Nat", module: "ZSequences", target: "Bound")],
-            checkDeadlock: false, invariants: ["Safe"], properties: [], symmetry: [])
-        let rendered = try configuration.render(usesSymmetryReduction: false)
+        let bindings = try [
+            TLCDeclaration.constant("Alias", .constant("NEXT")),
+            .replacement("Nat", module: "ZSequences", target: "Bound")
+        ].map { try $0.directive() }.joined(separator: "\n")
+        let rendered = try ExportedConfiguration.reference(declarations: "INIT Start\r\nNEXT Move\n\n\\* keep  spacing\n" + bindings,
+            checkDeadlock: false, invariants: ["Safe"], properties: [])
         let expected = "CHECK_DEADLOCK FALSE\nINIT Start\r\nNEXT Move\n\n\\* keep  spacing\n"
             + "CONSTANT Alias = NEXT\nCONSTANT Nat <- [ZSequences]Bound\nINVARIANT Safe\n"
         #expect(rendered.utf8.elementsEqual(expected.utf8))

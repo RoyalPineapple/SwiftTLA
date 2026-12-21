@@ -3,12 +3,6 @@ import Crypto
 import SwiftTLA
 
 /// TLA+ output and declaration text of one rendered module.
-package struct RenderedActionFailureSite: Sendable, Equatable {
-    package let predicate: String
-    package let operation: String?
-    package let operands: String?
-}
-
 package struct RenderedModule: Sendable, Equatable {
     var moduleReplacements: [TLCModuleReplacement] = []
     package var imports: [TLAModuleFile] = []
@@ -26,31 +20,6 @@ package struct RenderedModule: Sendable, Equatable {
     package let symbolicActions: [ActionID]
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
-    package var actionFailureOperators: [String: String] = [:]
-    package var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
-}
-
-public struct RenderedAction: Sendable, Equatable {
-    public let sourceName: String
-    public let emittedBaseName: String
-    public let arguments: [TLAValue]
-    public let renderedName: String
-
-    public init(sourceName: String, emittedBaseName: String? = nil,
-        arguments: [TLAValue], renderedName: String) {
-        self.sourceName = sourceName
-        self.emittedBaseName = emittedBaseName ?? sourceName
-        self.arguments = arguments
-        self.renderedName = renderedName
-    }
-
-    public var sourceInvocationName: String {
-        FormalActionCall(name: sourceName, arguments: arguments).description
-    }
-
-    public var emittedInvocationName: String {
-        FormalActionCall(name: emittedBaseName, arguments: arguments).description
-    }
 }
 
 /// Resolved TLC directive kinds for checks selected from a rendered model.
@@ -75,8 +44,6 @@ struct DirectModuleOutput {
     let evaluationInvariant: String?
     let initialFailureAggregate: String?
     let initialFailureRecord: String?
-    let actionFailures: [String: String]
-    let orderedActionFailures: [String: [RenderedActionFailureSite]]
 }
 
 struct DirectModuleAction: Sendable {

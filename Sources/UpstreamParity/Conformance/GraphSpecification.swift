@@ -1,7 +1,6 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
-import SwiftTLACompiler
 import SwiftTLAExport
 import SwiftTLAGateCore
 
@@ -29,16 +28,6 @@ package protocol GraphSpecification: Sendable {
         checking checks: Set<String>, checkDeadlock: Bool, symmetryReduction: SymmetryReduction, behavior: ModelBehavior?) throws -> TLAModuleBundle
     func temporalObligationBundles(checking name: String) throws -> [TLAModuleBundle]?
     func referenceChecks(_ names: Set<String>, checkDeadlock: Bool) throws -> (invariants: [String], properties: [String])
-}
-
-extension RenderedSpecification: GraphSpecification {
-    package var positionProjection: PositionProjection? { nil }
-    package func violationOperator(for name: String) -> String { name }
-
-    package func referenceChecks(_ names: Set<String>, checkDeadlock: Bool) throws -> (invariants: [String], properties: [String]) {
-        let selection = try checkSelection(checking: names, checkDeadlock: checkDeadlock)
-        return (selection.tlcInvariantNames, selection.tlcPropertyNames)
-    }
 }
 
 extension GraphSpecification {
@@ -96,7 +85,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         try self.init(source: source, file: file, declaration: declaration)
     }
 
-    init<Scenario: ModelValidationScenario>(result: Gate.Result, compiled: CompiledModel, scenario: Scenario) throws {
+    init<Scenario: ModelValidationScenario>(result: Gate.Result, identity: CompilationIdentity, scenario: Scenario) throws {
         let names = Scenario.Machine.formalPropertyNames
         let selection = Set(scenario.checking.properties.compactMap { names[$0] })
         guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
@@ -107,13 +96,16 @@ struct CheckedGraphSpecification: GraphSpecification {
         }
         try self.init(result: result, declaration: Scenario.modelDeclarationName,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
-            validation: (scenario.name, compiled.validatedIdentity(for: scenario)), settings: settings, program: compiled.program,
+            validation: (scenario.name, identity), settings: settings, nativeStart: {
+                guard let first = try scenario.initialOutcomes().states.first else { return nil }
+                return try first.formalProjection(of: first.snapshot)
+            },
             interactions: scenario.formalInteractions(), symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName,
             profile: scenario.selectedFairnessProfileName)
     }
 
-    init(source: String, file: String, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
-        try self.init(result: Gate.check(source: source, file: file), declaration: assumptions.modelDeclarationName,
+    init(result: Gate.Result, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
+        try self.init(result: result, declaration: assumptions.modelDeclarationName,
             selection: [], deadlock: false, validation: (assumptions.name, identity), settings: assumptions.formalParameters())
         guard isAssumptionsOnly else { throw AssumptionValidationError.invalidScenario(assumptions.name) }
     }
@@ -122,10 +114,11 @@ struct CheckedGraphSpecification: GraphSpecification {
         try self.init(result: Gate.check(source: source, file: file), declaration: declaration, symmetry: symmetry, view: view, profile: profile)
     }
 
-    private init(
+    init(
          result: Gate.Result, declaration: String, selection: Set<String>? = nil, deadlock: Bool = true,
          behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil,
-         settings: TLAStateProjection? = nil, program: IRProgram? = nil, interactions: [FormalPublicActionContract] = [],
+         settings: TLAStateProjection? = nil, nativeStart: (() throws -> TLAStateProjection?)? = nil,
+         interactions: [FormalPublicActionContract] = [],
          symmetry: String? = nil, view: String? = nil, profile: String? = nil) throws {
         guard result.diagnostics.isEmpty else {
             throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
@@ -173,8 +166,8 @@ struct CheckedGraphSpecification: GraphSpecification {
         checksDeadlock = deadlock
         self.behavior = behavior
         module = exported
-        positionProjection = try PositionProjection(model: model, names: exported.identifiers, program: program)
-        var labels = try Self.actions(model, exported, settings: settings)
+        positionProjection = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
+        var labels = try Self.actions(model, exported, settings: settings, procedure: positionProjection?.procedure)
         if positionProjection?.native != nil, let end = exported.identifiers.terminating {
             labels.append(RenderedAction(sourceName: end.text, arguments: [], renderedName: end.text))
         }
@@ -186,7 +179,9 @@ struct CheckedGraphSpecification: GraphSpecification {
             position: positionProjection, bundle: tlaBundle)
     }
 
-    private static func actions(_ model: Model, _ exported: ExportedModule, settings: TLAStateProjection?) throws -> [RenderedAction] {
+    private static func actions(
+        _ model: Model, _ exported: ExportedModule, settings: TLAStateProjection?, procedure: ProcedureProjection?
+    ) throws -> [RenderedAction] {
         try model.actions.flatMap { action -> [RenderedAction] in
             let name = action.name.tla ?? action.name.swift
             guard let key = TLAName(name), exported.identifiers.actions[key] == action.name.swift else {
@@ -194,48 +189,13 @@ struct CheckedGraphSpecification: GraphSpecification {
             }
             var calls: [[TLAValue]] = [[]]
             for parameter in action.parameters {
-                let values: [TLAValue]
-                switch (parameter.domain, parameter.type) {
-                case (.wholeType, .bool): values = [.bool(false), .bool(true)]
-                case (.wholeType, .enumeration(let family)) where !family.tagged && !family.isUnion:
-                    values = family.cases.map(\.formalValue)
-                case (.members(let members), _):
-                    switch members.kind {
-                    case .setLiteral(let members):
-                        values = try Set(members.map { item -> TLAValue in
-                            switch item.kind {
-                            case .int(let n): return .int(n)
-                            case .bool(let b): return .bool(b)
-                            case .string(let s): return .string(s)
-                            case .enumCase(let index, _) where item.isWrittenOut:
-                                if case .enumeration(let family) = item.type { return family.cases[index].formalValue }
-                                fallthrough
-                            default: throw EvidenceFormatError.invalidField(record: name, field: "literal action domain")
-                            }
-                        }).sorted()
-                    case .setting(let id):
-                        let setting = model.settings[id.index]
-                        guard let key = TLAStateProjection.Token(validating: setting.name.swift),
-                              case .set(let domain) = settings?.value(for: key) else {
-                            throw EvidenceFormatError.invalidField(record: name, field: "configured action domain")
-                        }
-                        values = domain.sorted()
-                    case .apply(.rangeMembers, let ranges):
-                        guard case .apply(let op, let limits) = ranges[0].kind, op == .closedRange || op == .halfOpenRange,
-                              case .int(let lower) = limits[0].kind, case .int(let upper) = limits[1].kind,
-                              lower <= upper, lower >= Int32.min, upper <= Int32.max else {
-                            throw EvidenceFormatError.invalidField(record: name, field: "finite integer action domain")
-                        }
-                        values = (lower..<(op == .closedRange ? upper + 1 : upper)).map(TLAValue.int)
-                    default: throw EvidenceFormatError.invalidField(record: name, field: "finite action domain")
-                    }
-                default: throw EvidenceFormatError.invalidField(record: name, field: "finite action domain")
-                }
+                let values = try model.actionValues(parameter, settings: settings)
                 calls = calls.flatMap { arguments in values.map { arguments + [$0] } }
             }
             return calls.map { arguments in
                 let invocation = FormalActionCall(name: name, arguments: arguments)
-                return RenderedAction(sourceName: name, arguments: arguments, renderedName: invocation.description)
+                return RenderedAction(sourceName: procedure?.actions[name] ?? name, emittedBaseName: name,
+                    arguments: arguments, renderedName: invocation.description)
             }
         }
     }

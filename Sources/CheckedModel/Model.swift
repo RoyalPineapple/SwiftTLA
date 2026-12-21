@@ -89,7 +89,10 @@ public struct Model: Hashable, Sendable {
     /// `field`, or a property inside it along `path`, for a queue of a member that is a record.
     public struct Take: Hashable, Sendable {
         public let name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan
-        public init(name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan) {
+        /// A copy's take receives the same id as the delivery whose enabledness it checks.
+        public let address: Parameter?
+        public init(name: Name, field: FieldID, path: [Int], address: Parameter? = nil, body: [Stmt], span: SourceSpan) {
+            self.address = address
             self.name = name; self.field = field; self.path = path; self.body = body; self.span = span
         }
     }

@@ -151,7 +151,7 @@ extension StandardFoldLibraryTests {
         try machine.send(.fold)
         #expect(machine.state.total == 6)
 
-        let model = try compiledFixture(LocalFoldShadowModel.self, in: "StandardFoldLibraryFixtures.swift")
+        let model = try compiledFixture(LocalFoldShadowModel.self, in: "LocalFoldShadowFixtures.swift")
         #expect(try model.render().tlaBundle.root.tla.contains("LET RECURSIVE iter(_)"))
     }
 }

@@ -373,7 +373,6 @@ package struct StructModelSyntax {
             read?.throwingMethods = throwing.throwingMethods
             return read
         }
-        try validateTransitionPlacement(in: model)
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
         let process = try processMethod(in: model)
@@ -713,21 +712,6 @@ package struct StructModelSyntax {
             parameters.append(Parameter(label: label, name: name, type: parameter.type, domain: domain, syntax: parameter))
         }
         return parameters
-    }
-
-    private static func validateTransitionPlacement(in model: StructDeclSyntax) throws {
-        let nonMethods = model.memberBlock.members.compactMap { member -> AttributeListSyntax? in
-            guard !member.decl.is(FunctionDeclSyntax.self) else { return nil }
-            return member.decl.asProtocol(WithAttributesSyntax.self)?.attributes
-        }
-        let methodMarkers: Set<String> = ["Action", "Process", "Step"]
-        for attributes in [model.attributes] + nonMethods {
-            for entry in attributes {
-                guard let attribute = entry.as(AttributeSyntax.self), let name = SourceDeclarationTypes.attributeName(attribute),
-                      methodMarkers.contains(name) else { continue }
-                throw SourceParseDiagnostic(message: "Put @\(name) on an instance method of a @TLAModel struct.", source: attribute)
-            }
-        }
     }
 
     private static func checkingDeclaration(

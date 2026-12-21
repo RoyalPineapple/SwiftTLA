@@ -3,18 +3,16 @@ import TLAPlusSyntax
 import SwiftTLA
 
 /// Keep generated bindings identifiable until composite values have been lifted into the module.
-/// Only upstream reference files supply their own directive text.
 package enum TLCDeclaration: Equatable, Sendable {
     case constant(String, TLAValue)
     case replacement(String, module: String?, target: String)
     case constraint(String)
     case actionConstraint(String)
-    case external(String)
 
     var bindsConstant: Bool {
         switch self {
         case .constant, .replacement: true
-        case .constraint, .actionConstraint, .external: false
+        case .constraint, .actionConstraint: false
         }
     }
 
@@ -32,8 +30,6 @@ package enum TLCDeclaration: Equatable, Sendable {
             line = "CONSTRAINT \(name)"
         case .actionConstraint(let name):
             line = "ACTION_CONSTRAINT \(name)"
-        case .external(let line):
-            return line
         }
         return try TLCConfiguration.checkedDirective(line)
     }

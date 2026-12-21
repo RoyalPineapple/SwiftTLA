@@ -343,10 +343,17 @@ enum CanonicalBinaryState {
             if name == position.exported {
                 guard !found else { throw CodingError.malformed }
                 found = true
-                let value = try cursor.position(position)
+                let (value, label) = try cursor.position(position)
                 if let native = position.native { fields.append((native, value)) }
+                if let procedure = position.procedure, let label {
+                    for (field, saved) in procedure.values(at: label) {
+                        var writer = CanonicalWriter()
+                        try writer.value(saved)
+                        fields.append((field, Data(writer.bytes)))
+                    }
+                }
             } else {
-                guard name != position.native else { throw CodingError.malformed }
+                guard name != position.native, position.procedure?.idle[name] == nil else { throw CodingError.malformed }
                 fields.append((name, try cursor.encodedValue()))
             }
         }
@@ -470,18 +477,20 @@ enum CanonicalBinaryState {
             return data[start..<offset]
         }
 
-        private mutating func label(_ projection: PositionProjection, to output: inout Data) throws {
+        private mutating func label(_ projection: PositionProjection, to output: inout Data) throws -> String {
             guard try byte() == 3 else { throw CodingError.malformed }
             let name = String(decoding: try stringBytes(), as: UTF8.self)
             output.append(3)
-            try CanonicalBinaryState.appendString(projection.position(name), to: &output)
+            let mapped = try projection.position(name)
+            try CanonicalBinaryState.appendString(mapped, to: &output)
+            return mapped
         }
 
-        mutating func position(_ projection: PositionProjection) throws -> Data {
+        mutating func position(_ projection: PositionProjection) throws -> (Data, String?) {
             var result = Data()
             if !projection.family {
-                try label(projection, to: &result)
-                return result
+                let value = try label(projection, to: &result)
+                return (result, value)
             }
             // A function is encoded as a tuple for keys 1...n, a record for
             // string keys or a key-value list otherwise. Preserve all keys.
@@ -499,13 +508,13 @@ enum CanonicalBinaryState {
                     payload.append(key)
                 }
                 if tag == 8 { payload.append(try encodedValue()) }
-                try label(projection, to: &payload)
+                _ = try label(projection, to: &payload)
             }
             guard offset == end else { throw CodingError.malformed }
             result.append(tag)
             try CanonicalBinaryState.appendCount(payload.count, to: &result)
             result.append(payload)
-            return result
+            return (result, nil)
         }
 
         mutating func mapTuple(containers: ArraySlice<PortCatalog.TupleRecord.Container>,

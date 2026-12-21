@@ -67,14 +67,26 @@ extension ExprReader {
             inputs.append((label, value.type))
             values.append(value)
         }
+        guard scope.specializations.active.insert(name).inserted else { throw refuse(call, "A generic helper cannot call itself.") }
+        defer { scope.specializations.active.remove(name) }
+        let ordinal = scope.specializations.counts[name, default: 0] + 1
+        scope.specializations.counts[name] = ordinal
+        let suffix = ordinal == 1 ? "" : "_\(ordinal)"
+        let formal = try ModelReader.rename(function.attributes, self) ?? name.split(separator: ".").joined(separator: "_")
+        let operatorName = Name(name + suffix, tla: formal + suffix)
+        // A forwarding array fold translates its trailing closure inside the recursive operator.
+        let arrayFold = functions.count == 1 && inputs.count == 2 && {
+            if case .array = inputs[0].type { return true }
+            return false
+        }()
+        var forwarded = try specializeClosures(arrayFold ? [] : functions, of: operatorName, generics: generics, bindings: &bindings, scope: &scope)
         guard bindings.keys.count == generics.count else { throw refuse(call, "The argument types do not determine every type of `\(name)`.") }
         var reader = self
         reader.aliases.merge(bindings) { _, concrete in concrete }
         let types = TypeReader(expressions: reader)
         let result = try types.read(resultSyntax)
-        var forwarded: [String: (HelperID, Scope.Helper)] = [:]
         var fold: (String, ClosureExprSyntax)?
-        for (label, signature, argument) in functions {
+        for (label, signature, argument) in functions where forwarded[label] == nil {
             guard signature.effectSpecifiers == nil else { throw refuse(signature, "Pass a synchronous, nonthrowing function.") }
             var arguments: [ModelType] = []
             for part in signature.parameters { arguments.append(try types.read(part.type)) }
@@ -96,13 +108,6 @@ extension ExprReader {
             forwarded[label] = (target.0, .init(name: label, labels: arguments.map { _ in nil }, types: arguments, result: output))
         }
 
-        guard scope.specializations.active.insert(name).inserted else { throw refuse(call, "A generic helper cannot call itself.") }
-        defer { scope.specializations.active.remove(name) }
-        let ordinal = scope.specializations.counts[name, default: 0] + 1
-        scope.specializations.counts[name] = ordinal
-        let suffix = ordinal == 1 ? "" : "_\(ordinal)"
-        let formal = try ModelReader.rename(function.attributes, self) ?? name.split(separator: ".").joined(separator: "_")
-        let operatorName = Name(name + suffix, tla: formal + suffix)
         let id = HelperID(scope.nextHelper)
         let slot = scope.specializations.generated.count
         scope.specializations.generated.append(.init(node: function.name))
@@ -126,7 +131,7 @@ extension ExprReader {
     }
 
     /// Infer through the declared collection shape. All occurrences of a type parameter agree.
-    private func infer(
+    func infer(
         _ type: TypeSyntax, from actual: ModelType, generics: Set<String>, bindings: inout [String: ModelType]
     ) throws(Refusal) {
         if let array = type.as(ArrayTypeSyntax.self), case .array(let element) = actual {

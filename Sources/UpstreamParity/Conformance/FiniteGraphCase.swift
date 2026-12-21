@@ -1,7 +1,6 @@
 import Crypto
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 
 package enum FiniteGraphCaseError: Error, Equatable, Sendable {
     case invalidIdentifier(String)
