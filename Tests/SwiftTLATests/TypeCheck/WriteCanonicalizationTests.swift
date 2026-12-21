@@ -71,15 +71,37 @@ import Testing
         let left = try compile(.either([.either([first], [second])], [third]))
         let right = try compile(.either([first], [.either([second], [third])]))
         #expect(left.identity != right.identity)
-        for (program, arm, otherArm) in [(left, 2, 0), (right, 0, 2)] {
-            let action = try #require(program.behavior.actions.first)
-            let module = try program.renderModule().renderedModuleSource
-            let history = try #require(module.split(separator: "\n").first {
-                $0.hasPrefix("__SwiftTLAActionFailureHistory\(action.id.ordinal) == ")
-            })
-            #expect(history.contains("branch |-> \(arm), site |-> "))
+        let groupedLeft = """
+            if route < 2 {
+                if route == 0 { result = 1 / divisor } else { result = 2 }
+            } else {
+                result = 3
+            }
+            """
+        let groupedRight = """
+            if route == 0 {
+                result = 1 / divisor
+            } else {
+                if route == 1 { result = 2 } else { result = 3 }
+            }
+            """
+        for (body, arm, otherArm) in [(groupedLeft, "<<0, 0>>", "<<0>>"), (groupedRight, "<<0>>", "<<0, 0>>")] {
+            let source = """
+                @TLAModel
+                struct WriteArmIdentity {
+                    private(set) var result = 0
+                    private(set) var divisor = 0
+                    @Action mutating func pick() throws {
+                        let route = try #oneOf(0...2)
+                        \(body)
+                    }
+                }
+                """
+            let turn = try CheckedTurn(source: source, declaration: "WriteArmIdentity")
+            let history = try turn.definition(turn.choiceFailures("pick"))
+            #expect(history.contains("branch |-> \(arm), site |-> 0, target |-> 0"))
             #expect(!history.contains("branch |-> \(otherArm), site |-> "))
-            #expect(history.contains("payload |-> <<\"divisionByZero\">>"))
+            #expect(history.contains(#"payload |-> <<"divisionByZero", <<divisor>>>>"#))
         }
     }
 
@@ -102,14 +124,25 @@ import Testing
         let distributed = try compile(.or(.and(ready, left), .and(ready, right)))
         #expect(factored.identity == distributed.identity)
 
-        for program in [factored, distributed] {
-            let action = try #require(program.behavior.actions.first)
-            let module = try program.renderModule().renderedModuleSource
-            let history = try #require(module.split(separator: "\n").first {
-                $0.hasPrefix("__SwiftTLAActionFailureHistory\(action.id.ordinal) == ")
-            })
-            #expect(history.contains("branch |-> 0, site |-> "))
-            #expect(history.contains("payload |-> <<\"divisionByZero\">>"))
+        for condition in ["ready && (left || right)", "(ready && left) || (ready && right)"] {
+            let source = """
+                @TLAModel
+                struct LinearWriteGuardIdentity {
+                    private(set) var ready = true
+                    private(set) var left = true
+                    private(set) var right = true
+                    private(set) var result = 0
+                    private(set) var divisor = 0
+                    @Action mutating func pick() throws {
+                        try #when(\(condition))
+                        result = 1 / divisor
+                    }
+                }
+                """
+            let turn = try CheckedTurn(source: source, declaration: "LinearWriteGuardIdentity")
+            let sites = try turn.definition(turn.sites("pick"))
+            #expect(sites.contains("branch |-> <<>>, site |-> 0, target |-> 3"))
+            #expect(try turn.definition(turn.failure("pick")) == #"<<"divisionByZero", <<divisor>>>>"#)
         }
     }
 
