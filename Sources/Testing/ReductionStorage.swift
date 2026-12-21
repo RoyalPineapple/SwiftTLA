@@ -44,32 +44,46 @@ struct ReductionStorage: LinkedReductionStore {
     func resolve(
         keys: [Data], accept: (Int, Data) throws -> Bool, build: ([Int]) throws -> [Int: Data]
     ) throws -> [(handle: String?, loaded: Bool, bytes: Int)] {
-        let handles = keys.map { digest($0) + ".reduction" }
+        try resolveBatch(keys: keys, accept: { entries in
+            var accepted: Set<Int> = []
+            for (index, data) in entries where try accept(index, data) { accepted.insert(index) }
+            return accepted
+        }, build: build)
+    }
+
+    /// Keep one ordered set of locks across the discovery and partition passes.
+    /// Missing identities take part in the same exploration without a disk entry.
+    func resolveBatch(
+        keys: [Data?], accept: ([(Int, Data)]) throws -> Set<Int>, build: ([Int]) throws -> [Int: Data]
+    ) throws -> [(handle: String?, loaded: Bool, bytes: Int)] {
+        let handles = keys.map { key in key.map { digest($0) + ".reduction" } }
         let directory = openDirectory()
         defer { if directory >= 0 { close(directory) } }
         var locks: [String: Int32] = [:]
         defer { for descriptor in locks.values { close(descriptor) } }
         if directory >= 0 {
-            for handle in Set(handles).sorted() {
+            for handle in Set(handles.compactMap { $0 }).sorted() {
                 let lock = acquire(handle + ".lock", in: directory)
                 if lock >= 0 { locks[handle] = lock }
             }
         }
 
         var results: [(handle: String?, loaded: Bool, bytes: Int)] = handles.map { _ in (nil, false, 0) }
-        var missing: [Int] = []
-        for (index, handle) in handles.enumerated() {
-            if locks[handle] != nil, let payload = readEntry(handle, in: directory), try accept(index, payload) {
-                results[index] = (handle, true, Self.headerSize + payload.count)
-            } else {
-                missing.append(index)
-            }
+        let entries = handles.enumerated().compactMap { index, name -> (Int, Data)? in
+            guard let name, locks[name] != nil, let payload = readEntry(name, in: directory) else { return nil }
+            return (index, payload)
         }
+        let accepted = try accept(entries)
+        for (index, payload) in entries where accepted.contains(index) {
+            results[index] = (handles[index], true, Self.headerSize + payload.count)
+        }
+        let missing = handles.indices.filter { !results[$0].loaded }
         guard !missing.isEmpty else { return results }
         let built = try build(missing)
+        try Task.checkCancellation()
         for index in missing {
-            let handle = handles[index]
-            guard let payload = built[index], locks[handle] != nil, publish(payload, as: handle, in: directory) else { continue }
+            guard let handle = handles[index], let payload = built[index], locks[handle] != nil,
+                  publish(payload, as: handle, in: directory) else { continue }
             results[index] = (handle, false, Self.headerSize + payload.count)
         }
         return results

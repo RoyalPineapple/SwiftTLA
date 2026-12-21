@@ -1,7 +1,7 @@
 import Foundation
 
 extension LinkedSearch {
-    struct Analysis {
+    struct Analysis: Sendable {
         var origin: String?
         var receipt: LinkedReductionSummary?
         var table: Table?
@@ -15,36 +15,74 @@ extension LinkedSearch {
 
         private init(_ node: LinkedNode) { origin = node.path }
 
-        /// One batch has identical local code, configuration and legal starts. Cache by
-        /// exact observation and input scope before forming the open graph of misses.
         static func prepare(_ nodes: [LinkedNode], children: LinkedSearch, limit: Int,
                             storage: (any LinkedReductionStore)?, captured: LinkedMaterial? = nil) throws -> [Self] {
-            try Task.checkCancellation()
+            try prepare([nodes], children: children, limit: limit, storage: storage, team: .init(), captured: captured)
+        }
+
+        /// Resolve the cache before scheduling. Each batch contains compatible scopes
+        /// for one open graph. Every array below keeps the original declaration order.
+        static func prepare(_ batches: [[LinkedNode]], children: LinkedSearch, limit: Int, storage: (any LinkedReductionStore)?,
+                            team: LinkedPreparation, captured: LinkedMaterial? = nil) throws -> [Self] {
+            let nodes = batches.flatMap { $0 }
+            let owners = batches.indices.flatMap { Array(repeating: $0, count: batches[$0].count) }
             var results = nodes.map(Self.init)
-            let scopes = nodes.compactMap { node -> LinkedScope? in
+            let scopes = try team.map(nodes) { node -> LinkedScope? in
                 guard storage != nil, let machine = node.starts.first?.base else { return nil }
                 return try? LinkedScope(node: node, machine: machine, children: children, limit: limit)
             }
-            if let storage, scopes.count == nodes.count {
-                let receipts = try storage.resolve(keys: scopes.map(\.key), accept: { index, payload in
-                    try Task.checkCancellation()
-                    guard let table = try? scopes[index].restore(payload, node: nodes[index], children: children, captured: captured)
-                    else { return false }
-                    results[index].install(table)
-                    return true
-                }, build: { missing in
-                    try explore(nodes, missing: missing, children: children, limit: limit, results: &results, captured: captured)
-                    var payloads: [Int: Data] = [:]
-                    for index in missing {
-                        if let archive = results[index].table?.evidence?.archive {
-                            payloads[index] = try? scopes[index].encode(archive)
+            func build(_ missing: [Int]) throws -> [Int: Data] {
+                var byOwner = Array(repeating: [Int](), count: batches.count)
+                for index in missing { byOwner[owners[index]].append(index) }
+                let graphs = try team.map(byOwner) { indices -> Discovery? in
+                    guard let first = indices.first else { return nil }
+                    if let captured { return .complete(captured) }
+                    team.observe?(.discovery(nodes[first].path, true))
+                    defer { team.observe?(.discovery(nodes[first].path, false)) }
+                    return try discover(indices.map { nodes[$0] }, children: children, limit: limit)
+                }
+                let completed = try team.map(missing) { index -> (Self, Data?) in
+                    let node = nodes[index]
+                    guard let discovery = graphs[owners[index]] else { throw LinkedPlanError.invalid }
+                    switch discovery {
+                    case .failed(let reason, _): return (Self(fallback: reason), nil)
+                    case .complete(let material):
+                        team.observe?(.partition(node.path, true))
+                        defer { team.observe?(.partition(node.path, false)) }
+                        let result = try reduce(material, to: node, children: children)
+                        guard let scope = scopes[index], let archive = result.table?.evidence?.archive else { return (result, nil) }
+                        return (result, try? scope.encode(archive))
+                    }
+                }
+                var payloads: [Int: Data] = [:]
+                for (index, item) in zip(missing, completed) {
+                    results[index] = item.0
+                    results[index].origin = nodes[index].path
+                    payloads[index] = item.1
+                }
+                for (indices, graph) in zip(byOwner, graphs) {
+                    if let first = indices.first { results[first].discovered = graph?.cost }
+                }
+                return payloads
+            }
+            if let storage, scopes.contains(where: { $0 != nil }) {
+                let receipts = try storage.resolveBatch(keys: scopes.map { $0?.key }, accept: { entries in
+                    let restored = try team.map(entries) { entry -> Table? in
+                        let (index, payload) = entry
+                        return try? scopes[index]?.restore(payload, node: nodes[index], children: children, captured: captured)
+                    }
+                    var accepted: Set<Int> = []
+                    for ((index, _), table) in zip(entries, restored) {
+                        if let table {
+                            results[index].install(table)
+                            accepted.insert(index)
                         }
                     }
-                    return payloads
-                })
+                    return accepted
+                }, build: build)
                 for (index, item) in receipts.enumerated() {
                     let result = results[index]
-                    guard let table = result.table else { continue }
+                    guard let table = result.table, scopes[index] != nil else { continue }
                     results[index].receipt = LinkedReductionSummary(
                         handle: item.handle, behavior: table.evidence.map { storage.digest($0.data) }, loaded: item.loaded,
                         built: result.discovered != nil, partitioned: result.partitioned, bytes: item.bytes,
@@ -52,7 +90,7 @@ extension LinkedSearch {
                         operations: nodes[index].route?.operations?.sorted())
                 }
             } else {
-                try explore(nodes, missing: Array(nodes.indices), children: children, limit: limit, results: &results, captured: captured)
+                _ = try build(Array(nodes.indices))
             }
             try Task.checkCancellation()
             return results
@@ -65,51 +103,54 @@ extension LinkedSearch {
             if found.classes == states { fallback = "no equivalent states" }
         }
 
-        private static func explore(_ nodes: [LinkedNode], missing: [Int], children: LinkedSearch,
-                                    limit: Int, results: inout [Self], captured: LinkedMaterial?) throws {
-            guard let first = missing.first else { return }
-            var union = nodes[first]
-            guard let machine = union.starts.first?.base else { throw LinkedPlanError.invalid }
-            for index in missing.dropFirst() {
-                union.selection.formUnion(nodes[index].selection)
-                if let before = union.route?.operations, let extra = nodes[index].route?.operations {
+        private enum Discovery: Sendable {
+            case complete(LinkedMaterial)
+            case failed(String, Int)
+
+            var cost: Int {
+                switch self {
+                case .complete(let material): material.keys.count
+                case .failed(_, let count): count
+                }
+            }
+        }
+
+        private static func discover(_ nodes: [LinkedNode], children: LinkedSearch, limit: Int) throws -> Discovery {
+            guard var union = nodes.first, let machine = union.starts.first?.base else { throw LinkedPlanError.invalid }
+            for node in nodes.dropFirst() {
+                union.selection.formUnion(node.selection)
+                if let before = union.route?.operations, let extra = node.route?.operations {
                     union.route?.operations = before.union(extra)
                 } else {
                     union.route?.operations = nil
                 }
             }
             var graph = LinkedGraph(starts: [], rows: [], complete: false)
-            let keys: [SystemMemberState]
             do {
-                if let captured {
-                    graph = captured.graph
-                    keys = captured.keys
-                } else {
-                    keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
-                }
+                let keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
+                return .complete(.init(graph: graph, keys: keys))
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                for index in missing { results[index].fallback = String(describing: error) }
-                results[first].discovered = graph.rows.count
-                return
+                return .failed(String(describing: error), graph.rows.count)
             }
-            results[first].discovered = keys.count
-            for index in missing {
-                try Task.checkCancellation()
-                do {
-                    let (local, positions) = try graph.restricted(to: nodes[index])
-                    results[index].states = local.rows.count
-                    results[index].edges = local.rows.reduce(0) { $0 + $1.edges.count }
-                    let table = try LinkedSearch.validate(local, keys: positions.map { keys[$0] }, children: children)
-                    results[index].partitioned = true
-                    results[index].install(table)
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    results[index].fallback = String(describing: error)
-                }
+        }
+
+        private static func reduce(_ material: LinkedMaterial, to node: LinkedNode, children: LinkedSearch) throws -> Self {
+            var result = Self(node)
+            do {
+                let (local, positions) = try material.graph.restricted(to: node)
+                result.states = local.rows.count
+                result.edges = local.rows.reduce(0) { $0 + $1.edges.count }
+                let table = try LinkedSearch.validate(local, keys: positions.map { material.keys[$0] }, children: children)
+                result.partitioned = true
+                result.install(table)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                result.fallback = String(describing: error)
             }
+            return result
         }
     }
 }

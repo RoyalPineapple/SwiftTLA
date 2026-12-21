@@ -14,7 +14,7 @@ usage() {
 usage: scripts/local-validation.sh static
        scripts/local-validation.sh export-build [1|4] [debug|release]
        scripts/local-validation.sh port-build [1|4] [debug|release]
-       scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
+       scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory] [--release]
        scripts/local-validation.sh xcode-test <test-identifier> [release]
        /path/to/SwiftTLA/scripts/local-validation.sh draft-save-ios <swifttla-sha> <simulator-udid>
 EOF
@@ -45,6 +45,11 @@ case "$mode" in
         [[ $# -eq 1 ]] || usage
         ;;
     swiftpm-test)
+        build_configuration=debug
+        if [[ "$#" -ge 3 && "${!#}" == --release ]]; then
+            build_configuration=release
+            set -- "${@:1:$#-1}"
+        fi
         [[ $# -ge 2 && $# -le 4 && -n "${2:-}" && "$2" != -* && "${3-1}" =~ ^(1|4)$ ]] || usage
         selector="$2"
         build_jobs="${3-1}"
@@ -409,7 +414,7 @@ run_guarded() {
             ) &
             ;;
         swiftpm-test)
-            swift test -Xswiftc -warnings-as-errors --disable-automatic-resolution --filter "$selector" -j "$build_jobs" \
+            swift test --configuration "$build_configuration" -Xswiftc -warnings-as-errors --disable-automatic-resolution --filter "$selector" -j "$build_jobs" \
                 --scratch-path "$build_dir" ${attachment_arguments[@]+"${attachment_arguments[@]}"} &
             ;;
         xcode-test)
