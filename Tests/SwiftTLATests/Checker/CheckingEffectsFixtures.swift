@@ -11,8 +11,8 @@ enum CheckingEffectsFixture {
         }
     }
 
-    /// The interpreter and the TLA+ export support these checking operations. The struct surface has no authoring API
-    /// for them, so no generated machine runs them: the resolved program is the subject.
+    /// Raw checking operations exist in the resolved program. Authored models
+    /// get their TLC registers from the selected global freeze policy.
     func program() throws -> IRProgram {
         let visits = CheckingRegisterReference(name: "visits")
         var registers: [CheckingRegisterDeclaration] = [.init(reference: visits, swiftType: "Int", initial: .int(0))]
