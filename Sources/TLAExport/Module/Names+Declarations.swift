@@ -2,7 +2,7 @@ import SwiftTLACheckedModel
 import SwiftTLAFormalStrings
 
 extension Names {
-    enum Role { case field, setting, property, action, binder }
+    enum Role { case field, setting, property, action, helper, binder }
 
     /// Keep the native machine's formal names in the exported variables,
     /// parameters and checks. Action names can keep Next and Spec, since the
@@ -25,15 +25,18 @@ extension Names {
         var result: [TLAName] = []
         for (declaration, original) in zip(names, originals) {
             let stem = DeclarationNames.tlaDeclarationStem(original)
+            // An explicit helper name may move generated Init, Next, Spec or vars aside.
+            let exactHelper = role == .helper && declaration.tla != nil
+            let unavailable = exactHelper ? standard : reserved
             if declaration.tla != nil && role != .binder {
                 let exact = role != .property
                 guard DeclarationNames.isTLADeclarationName(original),
-                    !exact || (stem == original && !reserved.contains(original) && (role == .action || original != "vars")) else {
+                    !exact || (stem == original && !unavailable.contains(original) && (role == .action || exactHelper || original != "vars")) else {
                     throw ExportDefect("Cannot honor the TLA+ name `\(original)` for `\(declaration.swift)`")
                 }
             }
             var spelling = stem
-            if reserved.contains(stem) || stem != original {
+            if unavailable.contains(stem) || stem != original {
                 var suffix = role == .setting ? 1 : 2
                 while !used.insert(spelling).inserted {
                     spelling = stem + (role == .setting ? "_" : "__") + String(suffix)

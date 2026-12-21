@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 /// A static call supplies concrete Swift types or a named function. Each checked body
 /// gets its own operator, with the original argument labels and types checked at the call.
@@ -76,8 +77,9 @@ extension ExprReader {
         let ordinal = scope.specializations.counts[name, default: 0] + 1
         scope.specializations.counts[name] = ordinal
         let suffix = ordinal == 1 ? "" : "_\(ordinal)"
-        let formal = try ModelReader.rename(function.attributes, self) ?? name.split(separator: ".").joined(separator: "_")
-        let operatorName = Name(name + suffix, tla: formal + suffix)
+        let qualified = name.contains(".") ? DeclarationNames.tlaDeclarationStem(name.split(separator: ".").joined(separator: "_")) : nil
+        let formal = try ModelReader.rename(function.attributes, self) ?? qualified
+        let operatorName = Name(name + suffix, tla: formal.map { $0 + suffix })
         // A forwarding array fold translates its trailing closure inside the recursive operator.
         let arrayFold = functions.count == 1 && inputs.count == 2 && {
             if case .array = inputs[0].type { return true }

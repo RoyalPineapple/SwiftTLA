@@ -172,7 +172,7 @@ struct Names {
         }
         // Swift permits a helper and an action to overload one another. Keep the
         // externally visible action name and reserve both operators for the helper.
-        var wantedHelpers = try names(model.helpers.map(\.name))
+        var wantedHelpers = try Self.declarations(model.helpers.map(\.name), role: .helper)
         func defined(_ name: TLAName) -> TLAName { TLAName(name.text + "_defined")! }
         let actionNames = Set(actions)
         var reservedHelpers = Set(authored + wantedFields + wantedHelpers + wantedHelpers.map(defined))

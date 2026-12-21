@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 extension ExprReader {
     /// Resolve closures whose inputs are known first. A mapping closure can
@@ -26,7 +27,8 @@ extension ExprReader {
             var arguments: [ModelType] = []
             for part in signature.parameters { arguments.append(try types.read(part.type)) }
             let expected = try? types.read(signature.returnClause.type)
-            let name = Name(parent.swift + "." + label, tla: (parent.tla ?? parent.swift) + "_" + label)
+            let formal = DeclarationNames.tlaDeclarationStem((parent.tla ?? parent.swift) + "_" + label)
+            let name = Name(parent.swift + "." + label, tla: formal)
             let (id, value) = try closureHelper(closure, arguments, expected: expected, name: name, scope: &scope)
             try infer(signature.returnClause.type, from: value.type, generics: generics, bindings: &bindings)
             result[label] = (id, .init(name: label, labels: arguments.map { _ in nil }, types: arguments, result: value.type))
