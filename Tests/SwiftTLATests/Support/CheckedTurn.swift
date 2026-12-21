@@ -21,10 +21,10 @@ struct CheckedTurn {
     let exported: ExportedModule
     let bundle: TLAModuleBundle
 
-    init<Fixture>(_ model: Fixture.Type, in file: String) throws {
+    init<Fixture: CheckableModel>(_ model: Fixture.Type, in file: String) throws {
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
         try self.init(source: source, declaration: String(describing: model), file: file,
-            identity: compiledFixture(model, in: file).program.identity)
+            identity: CompilationIdentity(value: Fixture.Machine._compilationIdentity))
     }
 
     init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil) throws {
