@@ -13,12 +13,20 @@ struct ProcedureProjection: Sendable, Equatable {
         let pc = CompilerControlSymbol.programCounter.rawValue
         guard controls.contains(stack) else { return nil }
         let failure = EvidenceFormatError.invalidField(record: process.name.swift, field: "ambiguous procedure frame")
-        guard process.family == nil, let plan = process.plan, let entry = plan.entry,
+        guard let plan = process.plan, let entry = plan.entry,
               plan.turns[entry].frame == nil, controls.contains(pc) else { throw failure }
         let slots = controls.subtracting([pc, stack])
         let initial = Dictionary(uniqueKeysWithValues: start.entries.map { ($0.token.description, $0.value) })
-        guard initial[stack] == .tuple([]) else { throw failure }
-        let defaults = initial.filter { slots.contains($0.key) || $0.key == stack }
+        var defaults = initial.filter { slots.contains($0.key) || $0.key == stack }
+        if process.family != nil {
+            guard case .function(let members) = initial[pc] else { throw failure }
+            defaults = try defaults.mapValues { value in
+                guard case .function(let entries) = value, entries.keys == members.keys,
+                      let first = entries.values.first, entries.values.allSatisfy({ $0 == first }) else { throw failure }
+                return first
+            }
+        }
+        guard defaults[stack] == .tuple([]) else { throw failure }
         var active: [String: [String: TLAValue]] = [:]
         for (index, turn) in plan.turns.enumerated() {
             guard turn.frame != nil else { continue }
