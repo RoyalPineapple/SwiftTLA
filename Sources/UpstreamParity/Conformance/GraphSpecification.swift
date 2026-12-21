@@ -90,9 +90,11 @@ struct CheckedGraphSpecification: GraphSpecification {
         let selection = Set(scenario.checking.properties.compactMap { names[$0] })
         guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
               scenario.usesView == (scenario.selectedViewName != nil),
-              scenario.checking.globalFreeze == nil,
               let settings = try scenario.externalRunParameters() else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "unsupported comparison options")
+        }
+        if case .simulation = scenario.checkingMode, scenario.checking.globalFreeze != nil {
+            throw EvidenceFormatError.invalidField(record: scenario.name, field: "global freeze requires breadth-first search")
         }
         try self.init(result: result, declaration: Scenario.modelDeclarationName,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
@@ -101,7 +103,7 @@ struct CheckedGraphSpecification: GraphSpecification {
                 return try first.formalProjection(of: first.snapshot)
             },
             interactions: scenario.formalInteractions(), symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName,
-            profile: scenario.selectedFairnessProfileName)
+            profile: scenario.selectedFairnessProfileName, freeze: scenario.checking.globalFreeze)
     }
 
     init(result: Gate.Result, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
@@ -119,7 +121,7 @@ struct CheckedGraphSpecification: GraphSpecification {
          behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil,
          settings: TLAStateProjection? = nil, nativeStart: (() throws -> TLAStateProjection?)? = nil,
          interactions: [FormalPublicActionContract] = [],
-         symmetry: String? = nil, view: String? = nil, profile: String? = nil) throws {
+         symmetry: String? = nil, view: String? = nil, profile: String? = nil, freeze: GlobalFreeze? = nil) throws {
         guard result.diagnostics.isEmpty else {
             throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
         }
@@ -134,7 +136,9 @@ struct CheckedGraphSpecification: GraphSpecification {
         guard model.settings.allSatisfy({ $0.value != nil }) else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "unsupported comparison start")
         }
-        let exported = try model.exportedForComparison()
+        let exported = try model.exportedForComparison(freezing: freeze.map { policy in
+            (policy.fields.map { ($0.sourceName, $0.formalName) }, policy.goal)
+        })
         let available = Set(exported.checks.claims.keys.map(\.text))
         let selected = selection ?? available
         guard selected.isSubset(of: available) else {
