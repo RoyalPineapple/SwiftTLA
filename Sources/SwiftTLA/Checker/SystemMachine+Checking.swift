@@ -427,6 +427,9 @@ extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuratio
 /// A system as a member of a system. Its inputs are its passed-through actions, its effects its passed-through
 /// effects, and its inside steps its deliveries and its members' inside steps (`_systemInsideStepCount`).
 extension SystemMachine: SystemMemberMachine {
+    @_documentation(visibility: internal)
+    public func _reductionConfiguration() throws -> TLAStateProjection? { try configuration.formalParameters() }
+
     public typealias SystemModel = Spec.Model
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions

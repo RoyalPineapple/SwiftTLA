@@ -1,0 +1,104 @@
+import Foundation
+
+extension LinkedSearch {
+    /// An owner depends on the child's public behavior, including the binding
+    /// between each start and its stable class, never on a private representative.
+    enum Boundary: Sendable {
+        case linked(Data, [SystemMemberState: Int])
+        case owned(LinkedSearch)
+        case unavailable
+
+        init(_ table: Table?) {
+            guard let table, let archive = table.archive, let behavior = try? archive.canonicalBehavior(),
+                  table.ordered.count == behavior.classes.count else {
+                self = .unavailable
+                return
+            }
+            self = .linked(behavior.data, Dictionary(uniqueKeysWithValues: zip(table.ordered, behavior.classes)))
+        }
+    }
+
+    func dependencies() throws -> [Data] {
+        try boundaries.keys.sorted().flatMap { index -> [Data] in
+            switch boundaries[index] {
+            case .linked(let data, _): return [data]
+            case .owned(let children): return try children.dependencies()
+            default: throw LinkedPlanError.unsupported
+            }
+        }
+    }
+
+    func archiveKey(_ state: SystemMemberState) throws -> TLAStateProjection {
+        guard let snapshot = state.base?.snapshot as? SystemSnapshot else { return try state.reductionProjection() }
+        var entries: [TLAStateProjection.Entry] = []
+        func append(_ name: String, _ value: TLAValue) throws {
+            guard let token = TLAStateProjection.Token(validating: name) else { throw LinkedPlanError.invalid }
+            entries.append(.init(token: token, value: value))
+        }
+        for (index, member) in snapshot.members.enumerated() {
+            let local: TLAStateProjection
+            switch boundaries[index] {
+            case .linked(_, let classes):
+                guard let id = classes[member] else { throw LinkedPlanError.outsideDomain }
+                try append("member\(index)", .int(id))
+                continue
+            case .owned(let children): local = try children.archiveKey(member)
+            case .unavailable: throw LinkedPlanError.unsupported
+            case nil: local = try member.reductionProjection()
+            }
+            let fields = local.entries.map { TLARecord.Field($0.token.description, $0.value) }
+            try append("member\(index)", .record(TLARecord(fields)))
+        }
+        for (index, queue) in snapshot.queues.enumerated() {
+            let messages = try queue.map { message in
+                guard message.copyNumber == nil, message.retirement == nil else { throw LinkedPlanError.unsupported }
+                return try message.formalValue
+            }
+            try append("queue\(index)", .tuple(messages))
+        }
+        return try TLAStateProjection(validating: entries)
+    }
+}
+
+extension LinkedArchive {
+    /// Rebuild typed representatives from this revision's starts and one recorded
+    /// incoming edge per key. A cached row never supplies an executable queue.
+    func rebind(starts initial: [SystemMemberState], keys: [TLAStateProjection], children: LinkedSearch) throws -> [SystemMemberState] {
+        var bound: [Int: SystemMemberState] = [:]
+        for state in initial {
+            let key = try children.project(state)
+            let value = try children.archiveKey(key)
+            guard let index = starts.first(where: { keys[$0] == value }) else { throw LinkedPlanError.invalid }
+            bound[index] = key
+        }
+        guard bound.count == starts.count else { throw LinkedPlanError.invalid }
+
+        func bind<M: SystemMemberMachine>(_ machine: M, edges: [Edge]) throws {
+            var names: [FormalActionCall: M.Action] = [:]
+            var refused: Set<FormalActionCall> = []
+            var work = 0
+            let inputs = Set(edges.filter { $0.inside == nil }.map { $0.call.restored })
+            let steps = Set(edges.compactMap(\.inside))
+            try visitMember(machine, input: inputs.contains, inside: steps.contains, names: &names,
+                            work: &work, limit: rows.count, refused: &refused) { label, next in
+                let key = try children.project(next)
+                let value = try children.archiveKey(key)
+                let effects = try label.outputs.map(Effect.init)
+                for edge in edges where edge.move == label.move && edge.outputs == effects && keys[edge.target] == value {
+                    bound[edge.target] = key
+                }
+            }
+        }
+
+        for index in rows.indices {
+            try Task.checkCancellation()
+            guard let machine = bound[index]?.base else { throw LinkedPlanError.invalid }
+            let missing = rows[index].edges.filter { bound[$0.target] == nil }
+            if !missing.isEmpty { try bind(machine, edges: missing) }
+            guard missing.allSatisfy({ bound[$0.target] != nil }) else { throw LinkedPlanError.invalid }
+        }
+        let result = rows.indices.compactMap { bound[$0] }
+        guard result.count == rows.count else { throw LinkedPlanError.invalid }
+        return result
+    }
+}

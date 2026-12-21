@@ -34,14 +34,7 @@ package struct LinkedSearch: Sendable {
 
     package private(set) var roles: [LinkedCheckScope] = []
     private var entries: [Entry] = []
-    private var boundaries: [LinkedArchive?] = []
-
-    func dependencies() throws -> [Data] {
-        try boundaries.map { archive in
-            guard let archive else { throw LinkedPlanError.unsupported }
-            return try archive.canonicalBehavior().data
-        }
-    }
+    var boundaries: [Int: Boundary] = [:]
     package var reduced: Bool { !entries.isEmpty }
     package private(set) var discoveryStates = 0
     private(set) var analyses = 0
@@ -149,7 +142,7 @@ package struct LinkedSearch: Sendable {
                     discoveryStates += result.discovered ?? 0
                     analyses += 1
                 }
-                boundaries.append(result.table?.archive)
+                boundaries[node.index] = Boundary(result.table)
                 table = result.fallback == nil ? result.table : nil
                 let dependencies = children.roles.filter { $0.fallback == nil }.map(\.name)
                 roles.append(.init(name: node.path, states: result.states, edges: result.edges,
@@ -157,6 +150,8 @@ package struct LinkedSearch: Sendable {
                                    dependencies: dependencies, producers: route.producers, handler: route.handler, capacity: route.capacity,
                                    operations: route.operations?.sorted(),
                                    reduction: result.receipt?.summary(built: built, partitioned: origin && result.partitioned)))
+            } else if !children.boundaries.isEmpty {
+                boundaries[node.index] = .owned(children)
             }
             if table != nil || children.reduced {
                 entries.append(Entry(path: node.path, index: node.index, copies: node.copies, children: children, table: table))
@@ -164,11 +159,11 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState]) throws -> Table {
+    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch) throws -> Table {
         let relation = try graph.partition()
         guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
         var table = try bind(keys: keys, mapping: relation.mapping)
-        table.archive = try? LinkedArchive(keys: keys.map { try $0.reductionProjection() }, graph: graph, relation: relation)
+        table.archive = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation)
         return table
     }
 
@@ -294,38 +289,52 @@ func discoverMember<M: SystemMemberMachine>(
         let state = states[graph.rows.count]
         let machine = try state.machine(as: M.self)
         var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
-        for action in try machine.actionCandidates() {
-            let call: FormalActionCall
-            do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
-                // Scheduled deliveries are not external inputs. Enumerate them below.
-                continue
-            }
-            if let retained = node.route?.operations, !retained.contains(call.name) { continue }
-            if let other = names[call], other != action { throw LinkedPlanError.unsupported }
-            names[call] = action
-            let outcomes = try machine._systemSteps(for: action)
-            work += 1 + outcomes.count
-            guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
-            if outcomes.isEmpty { row.observation.refused.insert(call) }
-            for outcome in outcomes {
-                let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
-                row.edges.append(.init(label: label, target: try admit(SystemMemberState(outcome.member))))
-            }
+        var edges = [LinkedGraph.Edge]()
+        try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
+                        names: &names, work: &work, limit: limit, refused: &row.observation.refused) { label, next in
+            edges.append(.init(label: label, target: try admit(next)))
         }
-        for number in 1..<(M._systemInsideStepCount + 1) {
-            let outcomes = try machine._systemInsideSteps(number)
-            work += 1 + outcomes.count
-            guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
-            for outcome in outcomes {
-                let call = try machine.formalCall(for: outcome.action)
-                let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
-                row.edges.append(.init(label: label, target: try admit(SystemMemberState(outcome.member))))
-            }
-        }
+        row.edges = edges
         graph.rows.append(row)
     }
     graph.complete = true
     return keys
+}
+
+/// Binding a stored witness and exploring an open graph use the same typed transitions.
+func visitMember<M: SystemMemberMachine>(
+    _ machine: M, input: (FormalActionCall) -> Bool, inside: (Int) -> Bool,
+    names: inout [FormalActionCall: M.Action], work: inout Int, limit: Int, refused: inout Set<FormalActionCall>,
+    visit: (LinkedInteraction, SystemMemberState) throws -> Void
+) throws {
+    for action in try machine.actionCandidates() {
+        let call: FormalActionCall
+        do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
+            // Scheduled deliveries are not external inputs. Enumerate them below.
+            continue
+        }
+        guard input(call) else { continue }
+        if let other = names[call], other != action { throw LinkedPlanError.unsupported }
+        names[call] = action
+        let outcomes = try machine._systemSteps(for: action)
+        work += 1 + outcomes.count
+        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
+        if outcomes.isEmpty { refused.insert(call) }
+        for outcome in outcomes {
+            let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
+            try visit(label, SystemMemberState(outcome.member))
+        }
+    }
+    for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
+        let outcomes = try machine._systemInsideSteps(number)
+        work += 1 + outcomes.count
+        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
+        for outcome in outcomes {
+            let call = try machine.formalCall(for: outcome.action)
+            let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
+            try visit(label, SystemMemberState(outcome.member))
+        }
+    }
 }
 
 extension CheckRequest {

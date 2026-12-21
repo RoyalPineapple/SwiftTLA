@@ -91,7 +91,7 @@ extension LinkedSearch {
                     let (local, positions) = try graph.restricted(to: nodes[index])
                     results[index].states = local.rows.count
                     results[index].edges = local.rows.reduce(0) { $0 + $1.edges.count }
-                    let table = try LinkedSearch.validate(local, keys: positions.map { keys[$0] })
+                    let table = try LinkedSearch.validate(local, keys: positions.map { keys[$0] }, children: children)
                     results[index].partitioned = true
                     results[index].install(table)
                 } catch is CancellationError {

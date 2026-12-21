@@ -56,8 +56,28 @@ struct DistinctInventoryAnalysisTests {
         #expect(plan.analyses == (rightObservable ? 2 : 1))
         #expect(plan.discoveryStates == (rightObservable ? 6 : 3))
         #expect(plan.roles.map(\.states) == [3, 3])
+        #expect(plan.roles.map(\.edges) == [6, 6])
+        #expect(plan.roles.map(\.classes) == [2, 2])
         let compared = try plan.comparisonRows()
-        #expect(compared.map(\.role) == (rightObservable ? ["leftStock"] : ["leftStock", "rightStock"]))
+        #expect(compared.map(\.role) == ["leftStock", "rightStock"])
+        for entry in compared {
+            let initial = try #require(entry.values.first { $0.0.value(named: "available") == .bool(true) })
+            let spentZero = try #require(entry.values.first {
+                $0.0.value(named: "available") == .bool(false) && $0.0.value(named: "debug") == .int(0)
+            })
+            let spentOne = try #require(entry.values.first {
+                $0.0.value(named: "available") == .bool(false) && $0.0.value(named: "debug") == .int(1)
+            })
+            if entry.role == "rightStock" && rightObservable {
+                // In the reserve-only domain, initial and spent-with-debug-one
+                // both grant the request and expose the same two successors.
+                #expect(initial.1 == spentOne.1)
+                #expect(initial.1 != spentZero.1)
+            } else {
+                #expect(spentZero.1 == spentOne.1)
+                #expect(initial.1 != spentZero.1)
+            }
+        }
     }
 
     @Test("Equal or different constructor settings leave each declared service at its own position",
@@ -117,10 +137,9 @@ struct DistinctInventoryAnalysisTests {
         let right = try #require(roles.first { $0.name == "rightStock" })
         #expect(left.producers == ["leftBuyer.inventory"])
         #expect(right.producers == ["rightBuyer.inventory"])
-        #expect(left.states == 3 && left.classes == 2 && left.fallback == nil)
-        #expect(right.states == 3)
-        #expect(right.classes == (rightObservable ? 3 : 2))
-        #expect(right.fallback == (rightObservable ? "no equivalent states" : nil))
+        #expect(left.operations == ["reserve"] && right.operations == ["reserve"])
+        #expect(left.states == 3 && left.edges == 6 && left.classes == 2 && left.fallback == nil)
+        #expect(right.states == 3 && right.edges == 6 && right.classes == 2 && right.fallback == nil)
         #expect(checked.replayedLinkedWitnesses == true)
 
         let claim = rightObservable ? "rightWinsTwice" : "bothDone"

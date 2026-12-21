@@ -261,7 +261,9 @@ struct InventoryCacheTests {
         #expect(coldRight.behavior == reserveBehavior)
         #expect(coldRight.handle == common)
         #expect(coldLeft.built && !coldRight.built && !coldLeft.loaded && !coldRight.loaded)
-        #expect(coldRoles.map(\.states) == [3, 3] && coldRoles.map(\.classes) == [2, 2])
+        #expect(coldLeft.partitioned && !coldRight.partitioned)
+        #expect(coldRoles.map(\.states) == [3, 3] && coldRoles.map(\.edges) == [6, 6])
+        #expect(coldRoles.map(\.classes) == [2, 2])
         try verifyDistinct(cold, observable: false)
 
         let warm = try await distinct(false)
@@ -269,7 +271,7 @@ struct InventoryCacheTests {
         try #require(warmRoles.map(\.name) == ["leftStock", "rightStock"])
         for role in warmRoles {
             let cached = try summary(role)
-            #expect(cached.handle == common && cached.loaded && !cached.built)
+            #expect(cached.handle == common && cached.loaded && !cached.built && !cached.partitioned)
             #expect(cached.behavior == reserveBehavior)
         }
         #expect(warm.claims == cold.claims && warm.exploredKeys == cold.exploredKeys)
@@ -286,8 +288,10 @@ struct InventoryCacheTests {
         #expect(mixedLeft.behavior == reserveBehavior && changedBehavior != reserveBehavior)
         #expect(mixedLeft.handle == common && mixedLeft.loaded && !mixedLeft.built)
         #expect(changed != common && !mixedRight.loaded && mixedRight.built)
-        #expect(mixedRoles.map(\.states) == [3, 3] && mixedRoles.map(\.classes) == [2, 3])
-        #expect(mixedRoles[1].fallback == "no equivalent states")
+        #expect(!mixedLeft.partitioned && mixedRight.partitioned)
+        #expect(mixedRoles.map(\.states) == [3, 3] && mixedRoles.map(\.edges) == [6, 6])
+        #expect(mixedRoles.map(\.classes) == [2, 2])
+        #expect(mixedRoles.allSatisfy { $0.fallback == nil })
         try verifyDistinct(mixed, observable: true)
 
         let mixedWarm = try await distinct(true)
@@ -297,6 +301,7 @@ struct InventoryCacheTests {
         let mixedWarmRight = try summary(mixedWarmRoles[1])
         #expect(mixedWarmLeft.handle == common && mixedWarmLeft.loaded && !mixedWarmLeft.built)
         #expect(mixedWarmRight.handle == changed && mixedWarmRight.loaded && !mixedWarmRight.built)
+        #expect(!mixedWarmLeft.partitioned && !mixedWarmRight.partitioned)
         #expect(mixedWarmLeft.behavior == reserveBehavior && mixedWarmRight.behavior == changedBehavior)
         #expect(mixedWarm.claims == mixed.claims && mixedWarm.exploredKeys == mixed.exploredKeys)
         try verifyDistinct(mixedWarm, observable: true)
@@ -305,7 +310,7 @@ struct InventoryCacheTests {
         let reserveRoles = try roles(anotherReserveParent)
         try #require(reserveRoles.map(\.name) == ["inventory"])
         let reserve = try summary(reserveRoles[0])
-        #expect(reserveRoles[0].operations == ["reserve"])
+        #expect(reserveRoles[0].operations == ["reserve"] && reserveRoles[0].edges == 6)
         #expect(reserve.handle == common && reserve.behavior == reserveBehavior && reserve.loaded && !reserve.built)
         try verifySingle(anotherReserveParent, observable: nil)
 
@@ -316,7 +321,7 @@ struct InventoryCacheTests {
         let removeHandle = try #require(remove.handle)
         let removeBehavior = try #require(remove.behavior)
         #expect(removeRoles[0].operations == ["remove"])
-        #expect(removeRoles[0].states == 3 && removeRoles[0].classes == 2)
+        #expect(removeRoles[0].states == 3 && removeRoles[0].edges == 6 && removeRoles[0].classes == 2)
         #expect(removeHandle != common && removeBehavior != reserveBehavior && remove.built && !remove.loaded)
         try verifySingle(narrowRemove, observable: false)
 
@@ -325,7 +330,7 @@ struct InventoryCacheTests {
         try #require(changedRemoveRoles.map(\.name) == ["inventory"])
         let removeChanged = try summary(changedRemoveRoles[0])
         #expect(changedRemoveRoles[0].operations == ["remove"])
-        #expect(changedRemoveRoles[0].states == 3 && changedRemoveRoles[0].classes == 2)
+        #expect(changedRemoveRoles[0].states == 3 && changedRemoveRoles[0].edges == 6 && changedRemoveRoles[0].classes == 2)
         #expect(removeChanged.handle != removeHandle && removeChanged.built && !removeChanged.loaded)
         #expect(removeChanged.behavior == removeBehavior)
         try verifySingle(changedRemove, observable: true)
@@ -339,7 +344,7 @@ struct InventoryCacheTests {
         #expect(wideRoles[0].operations == ["remove", "reserve"])
         #expect(wideHandle != common && wideHandle != removeHandle && wide.built && !wide.loaded)
         #expect(wideBehavior != reserveBehavior && wideBehavior != removeBehavior)
-        #expect(wideRoles[0].states == 3 && wideRoles[0].classes == 2)
+        #expect(wideRoles[0].states == 3 && wideRoles[0].edges == 12 && wideRoles[0].classes == 2)
         try verifyShared(widened)
 
         let warmWide = try await shared()
@@ -358,7 +363,7 @@ struct InventoryCacheTests {
         #expect(changedWideRoles[0].operations == ["remove", "reserve"])
         #expect(wideChanged.handle != wideHandle && wideChanged.built && !wideChanged.loaded)
         #expect(wideChanged.behavior != wideBehavior)
-        #expect(changedWideRoles[0].states == 3 && changedWideRoles[0].classes == 3)
+        #expect(changedWideRoles[0].states == 3 && changedWideRoles[0].edges == 12 && changedWideRoles[0].classes == 3)
         try verifyObservableShared(changedWide)
     }
 }
