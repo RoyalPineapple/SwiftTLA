@@ -1,4 +1,6 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import SwiftTLAExport
 import Testing
 import enum SwiftTLAGateCore.Gate
@@ -9,10 +11,13 @@ struct FramedLinkedProcedureTests {
 
     @Test func aProcedureWithOnlyImplicitTurnsKeepsItsFrame() throws {
         let fixture = testSourceFile("FramedLinkedProcedureFixtures.swift")
-        let result = Gate.check(source: try String(contentsOf: fixture, encoding: .utf8), file: fixture.path)
-        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
-        let client = try #require(result.models.first { $0.name.swift == "FramedProcedureClient" })
-        let plan = try #require(client.processes.first?.plan)
+        let source = try String(contentsOf: fixture, encoding: .utf8)
+        let declarations = Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let client = try #require(declarations.first { $0.name.text == "FramedProcedureClient" })
+        let checked = Gate.check(declaration: client)
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let process = try #require(checked.process, "\(checked.unresolved)")
+        let plan = try #require(process.plan)
         try #require(plan.turns.count == 4)
         #expect(plan.turns[0].action == "begin")
         #expect(plan.turns[3].action == "finish")
@@ -28,10 +33,17 @@ struct FramedLinkedProcedureTests {
         #expect(call.arguments.map(\.type) == [.int])
         #expect(plan.turns[2].call == nil)
 
+        let result = Gate.check(source: source, file: fixture.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let owner = try #require(result.models.first { $0.name.swift == "FramedProcedureOwner" })
-        let tla = try owner.exported().tla
-        #expect(tla.contains("device_receive"))
-        #expect(tla.contains("client_finish"))
+        let carried = try #require(owner.processes.first { $0.name.swift == "client.run" })
+        #expect(carried.positions == process.positions)
+        let exported = try owner.exported()
+        let actions = carried.steps.map { exported.identifiers.orderedActions[$0].text }
+        #expect(actions == process.positions.cases.dropLast().map { "client_" + $0.text })
+        #expect(actions.first == "client_begin")
+        #expect(actions.last == "client_finish")
+        #expect(exported.identifiers.actions.first { $0.value == "$device.receive" }?.key.text == "device_receive")
     }
 
     @Test func aDeliveredResultResumesItsProcedureBeforeTheCallerFinishes() throws {
