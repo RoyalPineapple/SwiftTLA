@@ -82,6 +82,48 @@ package struct OutcomeDispatch {
     }
     package enum Selection: String, CaseIterable, Sendable {
         case enumerate, one, empty
+
+        private var _formalSetIndex: Swift.Int {
+            switch self {
+            case .enumerate:
+                return 0
+            case .one:
+                return 1
+            case .empty:
+                return 2
+            }
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_formalSetIndex)
+        }
+
+        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.enumerate, .one, .empty] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        public static var defaultValue: Self {
+            .enumerate
+        }
+
+        public static var finiteValues: [Self] {
+            [.enumerate, .one, .empty]
+        }
     }
     package enum Phase: String, CaseIterable, Sendable {
         case visiting, done
@@ -1184,6 +1226,9 @@ package struct OutcomeDispatch {
 }
 
 extension OutcomeDispatch.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension OutcomeDispatch.Selection: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension OutcomeDispatch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
