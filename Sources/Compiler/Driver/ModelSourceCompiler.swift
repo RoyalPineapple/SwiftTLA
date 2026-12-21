@@ -538,11 +538,14 @@ public struct CompiledModel: Sendable {
     /// Projects the authored typed expectations from the compiled Swift scenario.
     package func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
         _ = try validatedIdentity(for: scenario)
+        guard try scenario.formalInteractions().isEmpty else {
+            throw CompiledValueType.diagnostic("validation.Expect", "Public sends require the checked export.")
+        }
         if let parameters = try scenario.externalRunParameters() {
             return try compilation.program.render(external: scenario, parameters: parameters,
                 refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
         }
-        return try compilation.program.render(validation: scenario.name, publicActions: scenario.formalInteractions(),
+        return try compilation.program.render(validation: scenario.name,
             refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
     }
 

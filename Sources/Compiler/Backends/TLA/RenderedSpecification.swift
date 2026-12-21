@@ -6,10 +6,6 @@ import SwiftTLA
 public struct RenderedSpecification: Sendable {
     /// The concrete machine owns the selection even when linked refinements give the bundle a new identity.
     package internal(set) var compiledValidation: (name: String, model: CompilationIdentity)?
-    /// Each selected one-send contract owns a separate, one-step TLC check.
-    public private(set) var publicActionChecks: [RenderedPublicActionCheck] = []
-    private let actionFailureOperators: [String: String]
-    private let orderedActionFailures: [String: [RenderedActionFailureSite]]
     private let root: FramedModuleBundle
     public var tlaBundle: TLAModuleBundle { root.bundle }
     let configuration: TLCConfiguration
@@ -32,7 +28,6 @@ public struct RenderedSpecification: Sendable {
                  configurationModelValueSymbols: [String: String] = [:],
                  refinementModule: FramedModuleBundle? = nil,
                  initialEvaluationFailure: String? = nil, initialEvaluationFailureRecord: String? = nil,
-                 actionFailureOperators: [String: String] = [:], orderedActionFailures: [String: [RenderedActionFailureSite]] = [:],
                  actions: [RenderedAction],
                  fairnessProfileOperators: [String: String] = [:],
                  temporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
@@ -116,8 +111,6 @@ public struct RenderedSpecification: Sendable {
             constantValues.indices.map { "\(prefix)\($0)" }).union(newSymbols)
         self.configurationModelValueSymbols = configuredSymbols
         self.refinementModule = refinementModule ?? tlaModule
-        self.actionFailureOperators = actionFailureOperators
-        self.orderedActionFailures = orderedActionFailures
         self.initialEvaluationFailure = initialEvaluationFailure
         self.initialEvaluationFailureRecord = initialEvaluationFailureRecord
         self.actions = actions
@@ -143,8 +136,6 @@ public struct RenderedSpecification: Sendable {
                  _generatedFairnessProfileOperators: [String: String] = [:],
                  _generatedInitialEvaluationFailure: String? = nil,
                  _generatedInitialEvaluationFailureRecord: String? = nil,
-                 _generatedActionFailureOperators: [String: String] = [:],
-                 _generatedOrderedActionFailures: [String: [(predicate: String, operation: String?, operands: String?)]] = [:],
                  _generatedTemporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         guard _generatedIntegerBitWidth == Int.bitWidth else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
@@ -180,10 +171,6 @@ public struct RenderedSpecification: Sendable {
             parameterNames: Set(_generatedParameters.map(\.name)),
             initialEvaluationFailure: _generatedInitialEvaluationFailure,
             initialEvaluationFailureRecord: _generatedInitialEvaluationFailureRecord,
-            actionFailureOperators: _generatedActionFailureOperators,
-            orderedActionFailures: _generatedOrderedActionFailures.mapValues { sites in
-                sites.map { RenderedActionFailureSite(predicate: $0.predicate, operation: $0.operation, operands: $0.operands) }
-            },
             actions: actions,
             fairnessProfileOperators: _generatedFairnessProfileOperators,
             temporalObligations: _generatedTemporalObligations)
@@ -334,8 +321,7 @@ public struct RenderedSpecification: Sendable {
             configurationModelValueSymbols: configurationModelValueSymbols,
             refinementModule: template,
             initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
-            orderedActionFailures: orderedActionFailures, actions: actions,
+            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actions: actions,
             fairnessProfileOperators: fairnessProfileOperators, temporalObligations: temporalObligations)
     }
 
@@ -363,96 +349,6 @@ public struct RenderedSpecification: Sendable {
     public var checksDeadlock: Bool { configuration.checkDeadlock }
     public var isAssumptionsOnly: Bool { configuration.assumptionsOnly }
     public var behavior: ModelBehavior { configuration.behavior }
-
-    private func publicActionCheck(_ contract: FormalPublicActionContract, index: Int) throws -> RenderedPublicActionCheck {
-        guard initialEvaluationFailure == nil else {
-            throw FormalPublicActionContract.unsupported(contract.name, "initializer failures require a selected-start failure check")
-        }
-        let call = contract.action
-        guard actions.contains(where: { $0.emittedBaseName == call.name && $0.arguments == call.arguments }),
-              case .compiled(let identity, let ownership, let dependencies) = tlaBundle.provenance else {
-            throw FormalPublicActionContract.unsupported(contract.name, "no configured formal action for \(call)")
-        }
-        var values = configurationModelValueSymbols
-        for constant in constantValues.sorted(by: { $0.name < $1.name }) {
-            if case .constant(let symbol) = constant.value, values[symbol] == nil { values[symbol] = constant.name }
-        }
-        let arguments = call.arguments.map { Self.renamingModelValues($0, names: values) }
-        let action = formalActionCall(named: call.name, arguments: arguments)
-        let failure = actionFailureOperators[call.name].map { formalActionCall(named: $0, arguments: arguments) } ?? "FALSE"
-        let usesConfiguredInt64 = tlaBundle.usesConfiguredInt64
-        func matches(_ state: TLAStateProjection) -> String {
-            state.entries.map { entry in
-                let value: String
-                if usesConfiguredInt64, case .int(let integer) = entry.value {
-                    value = ConfiguredInt64.literal(integer)
-                } else {
-                    value = Self.renamingModelValues(entry.value, names: values).description
-                }
-                return "\(entry.token) = \(value)"
-            }.reduce("TRUE") { "\($0) /\\ \($1)" }
-        }
-        let base = tlaBundle.root.name
-        var prefix = base + "__Expect\(index)"
-        while tlaBundle.files.contains(where: { $0.name == prefix || $0.tla.contains(prefix) }) { prefix += "_" }
-        let phase = prefix + "Sent"
-        let invariant = prefix + "Outcome"
-        let cardinality = prefix + "Cardinality"
-        let expected = contract.target.map(matches) ?? "FALSE"
-        // The phase separates even a genuine self-loop from its start. With an enabled
-        // dispatch at every start, two distinct full states imply exactly one of each.
-        let observation: String
-        let overflowDeclaration: [String]
-        if contract.overflow != nil, actionFailureOperators[call.name] == nil, orderedActionFailures[call.name]?.isEmpty == true {
-            observation = "FALSE"
-            overflowDeclaration = []
-        } else if let overflow = contract.overflow {
-            guard actionFailureOperators[call.name] != nil,
-                  let sites = orderedActionFailures[call.name], !sites.isEmpty else {
-                throw FormalPublicActionContract.unsupported(contract.name, "no ordered emitted overflow evidence for \(call)")
-            }
-            let operands = overflow.operands.map {
-                usesConfiguredInt64 ? ConfiguredInt64.literal($0) : TLAValue.int($0).description
-            }
-            let tuple = "<<\(operands.joined(separator: ", "))>>"
-            let firstFailureMatch = sites.reversed().reduce("FALSE") { later, site in
-                let condition = formalActionCall(named: site.predicate, arguments: arguments)
-                let matches: String
-                if site.operation == overflow.operation.rawValue, let operands = site.operands {
-                    matches = "\(formalActionCall(named: operands, arguments: arguments)) = \(tuple)"
-                } else {
-                    matches = "FALSE"
-                }
-                return "(IF \(condition) THEN \(matches) ELSE \(later))"
-            }
-            let match = prefix + "MatchesOverflow"
-            overflowDeclaration = ["\(match) == \(firstFailureMatch)"]
-            // Check the emitted action independently of its failure report.
-            observation = "IF \(failure) THEN (\(match) /\\ ~ENABLED (\(action))) ELSE FALSE"
-        } else {
-            let initialCheck = contract.target == nil ? "TRUE" : "ENABLED (\(action))"
-            observation = "~(\(failure)) /\\ \(initialCheck)"
-            overflowDeclaration = []
-        }
-        let source = TLAModuleSource(name: prefix,
-            headerComments: usesConfiguredInt64 ? [ConfiguredInt64.declaration] : [], extends: [base, "TLC"],
-            body: ["VARIABLE \(phase)", "\(prefix)Init == (\(matches(contract.start))) /\\ Init /\\ \(phase) = FALSE"]
-                + overflowDeclaration + [
-                "\(prefix)Next == ~\(phase) /\\ \(action) /\\ \(phase)' = TRUE",
-                "\(invariant) == IF \(phase) THEN (\(expected)) ELSE (\(observation))",
-                "\(cardinality) == TLCGet(\"stats\").distinct = \(contract.target == nil ? 1 : 2)"])
-        let cfg = try TLCConfiguration(start: .initialAndNext(initial: prefix + "Init", next: prefix + "Next"),
-            declarations: configuration.declarations.filter(\.bindsConstant), checkDeadlock: false,
-            invariants: [invariant], properties: [], symmetry: [], postcondition: cardinality)
-            .render(usesSymmetryReduction: false)
-        let bundle = TLAModuleBundle(root: .init(name: prefix, tla: source.text, cfg: cfg),
-            imports: tlaBundle.files.map { .init(name: $0.name, tla: $0.tla) },
-            provenance: .compiled(identity: identity,
-                ownership: ownership + [.init(moduleName: prefix, owningRoot: prefix, structuralPath: [])],
-                dependencies: dependencies + [.init(importingModule: prefix, importedModule: base, structuralPath: [])]))
-        try bundle.validateDeclaredClosure()
-        return .init(name: contract.name, bundle: bundle, invariant: invariant, postcondition: cardinality)
-    }
 
     /// A zero-state TLC input for checking initial evaluation failure before graph exploration.
     public func initialEvaluationFailureBundle(capturingRecord: Bool = false) throws -> TLAModuleBundle? {
@@ -520,7 +416,7 @@ public struct RenderedSpecification: Sendable {
     public func selectingChecks<Property: Hashable & Sendable>(
         _ checks: ModelChecks<Property>, formalPropertyNames: [Property: String],
         behavior: ModelBehavior? = nil, symmetry: String? = nil, fairnessProfile: String? = nil,
-        view: String? = nil, publicActions: [FormalPublicActionContract] = []
+        view: String? = nil
     ) throws -> Self {
         let names = try Set(checks.properties.map { property in
             guard let name = formalPropertyNames[property] else {
@@ -553,19 +449,16 @@ public struct RenderedSpecification: Sendable {
         func bundle(_ original: FramedModuleBundle, using configuration: TLCConfiguration) throws -> FramedModuleBundle {
             original.configured(try configuration.render(usesSymmetryReduction: !configuration.symmetry.isEmpty))
         }
-        var result = try Self(root: bundle(root, using: selected), configuration: selected,
+        return try Self(root: bundle(root, using: selected), configuration: selected,
             constantValues: constantValues, parameterNames: parameterNames,
             configurationNamespaceSources: configurationNamespaceSources,
             configurationDefinitionNames: configurationDefinitionNames,
             configurationModelValueSymbols: configurationModelValueSymbols,
             refinementModule: refinementModule,
             initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
-            orderedActionFailures: orderedActionFailures, actions: actions,
+            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actions: actions,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
-        result.publicActionChecks = try publicActions.enumerated().map { try result.publicActionCheck($0.element, index: $0.offset) }
-        return result
     }
 
     /// Selects declared checks for an independent validation pass without rendering the model again.

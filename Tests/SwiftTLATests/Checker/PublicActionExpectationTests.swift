@@ -26,7 +26,7 @@ struct PublicActionExpectationTests {
 
         let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
-        let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
+        let rendered = try checkedPublicActions(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
         try #require(rendered.tlaBundle.usesConfiguredInt64)
         let check = try #require(rendered.publicActionChecks.first)
         for file in check.bundle.files {
@@ -100,9 +100,16 @@ struct PublicActionExpectationTests {
             let start = try Model.Machine.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try compiledFixture(Model.self, in: "OrderedStepFixtures.swift").render().selectingChecks(ModelChecks<String>(properties: []),
-            formalPropertyNames: [:], publicActions: [contract])
+        let rendered = try checkedPublicActions(Model.Machine.self, in: "OrderedStepFixtures.swift", contracts: [contract])
         let check = try #require(rendered.publicActionChecks.first)
+        let request = CheckRequest<Model.Machine>("Selected", checking: [], interactions: .init([expected]))
+        let selected = try checkedPublicActions(request, in: "OrderedStepFixtures.swift")
+        let visible = try #require(selected.publicActionChecks.first)
+        #expect(selected.tlaBundle.root.tla == rendered.tlaBundle.root.tla)
+        #expect(visible.bundle.root.tla.contains("~ENABLED advance"))
+        #expect(visible.bundle.root.tla.contains("count = "))
+        #expect(!visible.bundle.root.tla.contains("position = "))
+        #expect(check.bundle.root.tla.contains("position = "))
         for file in check.bundle.files {
             Attachment.record(Array(file.tla.utf8), named: file.name + ".tla")
         }
@@ -154,17 +161,15 @@ struct PublicActionExpectationTests {
         let contracts = try expectations.map { expectation in
             try expectation._formalContract(state: projection(of:), call: machine.formalCall(for:))
         }
-        let model = try compiledFixture(Model.self, in: "StandardFoldLibraryFixtures.swift")
-        let rendered = try model.render().selectingChecks(ModelChecks<String>(properties: []),
-            formalPropertyNames: [:], publicActions: contracts)
+        let rendered = try checkedPublicActions(Model.Machine.self, in: "StandardFoldLibraryFixtures.swift", contracts: contracts)
         #expect(rendered.publicActionChecks.map(\.name) == expectations.map(\.reference.name))
         let overflow = try machine.formalCall(for: .overflow).name
         let actual = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first { $0.hasPrefix("\(overflow) == ") })
-        #expect(actual.contains("__SwiftTLACheckedCall"))
-        #expect(actual.contains(".site = 0 THEN"))
+        #expect(actual.contains("IF " + overflow + "_safe"))
+        #expect(actual.contains(" THEN "))
         #expect(actual.contains("total' = "))
-        #expect(actual.contains(".value IN "))
-        #expect(actual.hasSuffix(" ELSE FALSE)"))
+        #expect(actual.contains("FoldOperators_mapThenFoldSet_3("))
+        #expect(actual.hasSuffix(" ELSE FALSE"))
         for check in rendered.publicActionChecks {
             for file in check.bundle.files {
                 Attachment.record(Array(file.tla.utf8), named: "\(check.name)-\(file.name).tla")
@@ -172,17 +177,15 @@ struct PublicActionExpectationTests {
             Attachment.record(Array(check.bundle.cfg.utf8), named: "\(check.name).cfg")
             if ["first-mapping", "later-mapping"].contains(check.name) {
                 let operand = check.name == "first-mapping" ? 3 : 2
-                let tuple = "<<\(TLAValue.int(.max)), \(operand)>>"
-                #expect(check.bundle.root.tla.contains("MatchesOverflow"))
+                let tuple = "<<\(ConfiguredInt64.literal(.max)), \(ConfiguredInt64.literal(operand))>>"
+                #expect(check.bundle.root.tla.contains(overflow + "_failure"))
                 #expect(check.bundle.root.tla.contains(tuple))
-                #expect(check.bundle.root.tla.contains("~ENABLED ("))
+                #expect(check.bundle.root.tla.contains("~ENABLED " + overflow))
                 let base = try #require(check.bundle.imports.first { $0.name == rendered.tlaBundle.root.name })
-                #expect(base.tla.contains("__SwiftTLAOverflowOperands"))
-                #expect(base.tla.contains("LET RECURSIVE"))
-                #expect(!rendered.tlaBundle.usesConfiguredInt64)
-                // The scalar Int64 wire does not support a set-valued model with resolved calls.
-                // The raw TLA expression represents Int.max mathematically, outside TLC's IntValue range.
-                continue
+                #expect(base.tla.contains("_mapping_failure"))
+                #expect(base.tla.contains("RECURSIVE FoldOperators_mapThenFoldSet_3_iter"))
+                #expect(rendered.tlaBundle.usesConfiguredInt64)
+                #expect(check.bundle.usesConfiguredInt64)
             }
             if let (tools, pin) = try pinnedTools() {
                 let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -191,7 +194,7 @@ struct PublicActionExpectationTests {
                 let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
                     postcondition: check.postcondition, id: check.name, maximumStates: 10, timeout: 60,
                     tools: tools, pin: pin, work: work, retained: work.appendingPathComponent("observed"))
-                #expect(verdict == .satisfied)
+                #expect(verdict == (check.name == "later-mapping" ? .violated : .satisfied))
             }
         }
     }
@@ -209,8 +212,7 @@ struct PublicActionExpectationTests {
             let start = try Model.Machine.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try compiledFixture(Model.self, in: "GeneratedSkipFrameFixtures.swift").render().selectingChecks(ModelChecks<String>(properties: []),
-            formalPropertyNames: [:], publicActions: [contract])
+        let rendered = try checkedPublicActions(Model.Machine.self, in: "GeneratedSkipFrameFixtures.swift", contracts: [contract])
         let check = try #require(rendered.publicActionChecks.first)
         #expect(check.name == "impossible")
         for file in check.bundle.files {
@@ -243,10 +245,9 @@ struct PublicActionExpectationTests {
             return CheckRequest<Machine>(increment == 1 ? "one" : "two", configuration: configuration, checking: [],
                 interactions: .init(expectations, configuration: configuration))
         }
-        let model = try compiledFixture(ConfiguredOverflowAccumulator.self, in: "ConfiguredOverflowFixtures.swift")
         var rows: [[String]] = []
         for scenario in scenarios {
-            let rendered = try model.render(validation: scenario)
+            let rendered = try checkedPublicActions(scenario, in: "ConfiguredOverflowFixtures.swift")
             for check in rendered.publicActionChecks {
                 let directory = work.appendingPathComponent("\(scenario.name)-\(check.name)")
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -286,7 +287,8 @@ struct PublicActionExpectationTests {
             let directory = work.appendingPathComponent(key)
             let file = directory.appendingPathComponent(row[2] + ".tla")
             let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(source.contains("MatchesOverflow"))
+            #expect(source.contains("add_failure"))
+            #expect(source.contains("~ENABLED add"))
             let operand = row[1] == "reversed" ? [2, Int.max] : [Int.max, 2]
             let expectedWire = operand.map(ConfiguredInt64.literal).joined(separator: ", ")
             #expect(source.contains("<<\(expectedWire)>>"))
