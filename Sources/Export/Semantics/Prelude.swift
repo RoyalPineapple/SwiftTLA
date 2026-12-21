@@ -1,3 +1,5 @@
+import SwiftTLAIntegerEncoding
+
 /// Definitions a module carries when it uses a Swift word that TLA+ spells differently. A module
 /// gets only the ones it uses, and the ones those need.
 enum Prelude: CaseIterable {
@@ -80,7 +82,7 @@ enum Prelude: CaseIterable {
 
     /// `fresh` gives a name no declaration of the module has: SANY refuses a parameter or a bound
     /// variable that is also a definition, and a model may well have a property called `a`.
-    func declaration(fresh: (String) -> TLAName) -> TLADeclaration {
+    func declaration(fresh: (String) -> TLAName, words: ConfiguredInteger?) -> TLADeclaration {
         let n = fresh("n"), a = fresh("a"), b = fresh("b"), s = fresh("s"), i = fresh("i")
         let x = fresh("x"), y = fresh("y"), d = fresh("d"), k = fresh("k")
         func negative(_ name: TLAName) -> TLA { .infix(.less, .name(name), .int(0)) }
@@ -107,14 +109,31 @@ enum Prelude: CaseIterable {
             // As in Swift, cancel opposite signs first. A sum in range cannot
             // overflow just because the keys were visited in a different order.
             let value = TLA.apply(.name(d), [.name(i)])
-            let opposite = TLA.ifThenElse(negative(n), .infix(.greater, value, .int(0)), .infix(.less, value, .int(0)))
+            let zero = words == nil ? TLA.int(0) : ConfiguredInteger.word(0)
+            func less(_ lhs: TLA, _ rhs: TLA) -> TLA {
+                if let words { return .call(TLAName(words.less)!, [lhs, rhs]) }
+                return .infix(.less, lhs, rhs)
+            }
+            let positive = words == nil ? TLA.infix(.greater, value, zero) : less(zero, value)
+            let opposite = TLA.ifThenElse(less(.name(n), zero), positive, less(value, zero))
             let candidates = TLA.filter(i, in: .name(s), opposite)
             let domain = TLA.ifThenElse(.infix(.equal, .name(a), .set([])), .name(s), .name(a))
             let pick = TLA.choose(x, in: domain, .bool(true))
             let remaining = TLA.infix(.setDifference, .name(s), .set([.name(k)]))
-            let total = TLA.infix(.plus, .name(n), .apply(.name(d), [.name(k)]))
-            let step = TLA.letIn(a, candidates, .letIn(k, pick, .call(name, [.name(d), remaining, total])))
-            return .define(name, parameters: [d, s, n], as: .ifThenElse(.infix(.equal, .name(s), .set([])), .name(n), step))
+            let operand = TLA.apply(.name(d), [.name(k)])
+            func next(_ total: TLA) -> TLA { .call(name, [.name(d), remaining, total]) }
+            let done: TLA, advance: TLA
+            if let words {
+                let arguments: [TLA] = [.name(n), operand]
+                done = .tuple([.bool(true), .name(n)])
+                advance = .ifThenElse(.call(TLAName(words.canAdd)!, arguments), next(.call(TLAName(words.add)!, arguments)),
+                    .tuple([.bool(false), zero]))
+            } else {
+                done = .name(n)
+                advance = next(.infix(.plus, .name(n), operand))
+            }
+            let step = TLA.letIn(a, candidates, .letIn(k, pick, advance))
+            return .define(name, parameters: [d, s, n], as: .ifThenElse(.infix(.equal, .name(s), .set([])), done, step))
         case .zeroBasedWords:
             let positions = TLA.infix(.range, .int(0), .infix(.minus, .name(n), .int(1)))
             let choices = TLA.functionSet(positions, .name(a))

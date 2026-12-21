@@ -426,6 +426,15 @@ final class Translator {
             case .or: Defined.all([parts[0].defined, Defined.unless(values[0], parts[1].defined)])
             default: Defined.all(parts.map(\.defined))
             }
+        if op == .mapSum, let present = rule.definedWhen?(values) {
+            let missing = OrderedFailure.record(TLA.tuple([.string("functionArgumentOutsideDomain"), .tuple([])]).syntax)
+            let domain = reportingFailures ? present.reporting(missing) : present
+            if let words {
+                if reportingFailures { modules.insert(.sequences) }
+                return words.sum(values, domain: domain, defined: operandsDefined, reporting: reportingFailures)
+            }
+            return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, domain]))
+        }
         if let encoded = words?.operation(op, values, defined: operandsDefined) { return encoded }
         // As a guard of an action, TLC takes `a \/ b` as two ways to step and evaluates both,
         // so a right side that can trap would be evaluated where Swift skips it. `IF` is

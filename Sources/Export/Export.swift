@@ -432,7 +432,11 @@ extension Model {
         var prelude: [TLADeclaration] = []
         for definition in Prelude.closure(of: translate.prelude) {
             if let arity = definition.recursiveArity { prelude.append(.recursive(definition.name, arity: arity)) }
-            prelude.append(definition.declaration(fresh: names.fresh))
+            prelude.append(definition.declaration(fresh: names.fresh, words: translate.words))
+            if definition == .mapSum, let words = translate.words, forComparison {
+                prelude.append(.recursive(words.sumOperands, arity: 2))
+                prelude.append(words.sortedSumOperands(fresh: names.fresh))
+            }
         }
         declarations.insert(contentsOf: prelude, at: preludeAt)
         if translate.usesNone { declarations.insert(.constants([names.none]), at: 0) }

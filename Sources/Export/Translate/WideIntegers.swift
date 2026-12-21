@@ -17,7 +17,7 @@ extension Model {
                 case .intDivide where value.dividesByMinusOne: subtraction = true
                 case .intAdd, .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual, .intMinimum, .intMaximum,
                     .and, .or, .not, .equal, .notEqual, .setContains, .setIsEmpty, .setUnion, .setSubtracting, .arrayAppending,
-                    .arrayReversed, .arrayDroppingFirst, .arrayCount, .arraySubscript,
+                    .arrayReversed, .arrayDroppingFirst, .arrayCount, .arraySubscript, .mapSum,
                     .closedRange, .halfOpenRange, .rangeMembers: break
                 default: unsupported = "\(operation)"
                 }
@@ -92,6 +92,7 @@ extension Model {
         for field in fields {
             switch field.type {
             case .bool, .int, .string, .identifier, .set(.int), .set(.bool), .array(.int): break
+            case .dictionary(.int, .int), .totalMap(.int, .int): break
             case .enumeration(let family) where !family.tagged && !family.isUnion: break
             default: throw ExportDefect("Cannot export \(field.name.swift) with 64-bit integers")
             }
@@ -170,5 +171,32 @@ extension ConfiguredInteger {
         default: return nil
         }
         return .init(tla: value, defined: defined)
+    }
+}
+
+extension ConfiguredInteger {
+    var sumOperands: TLAName { TLAName(prefix + "SumOperands")! }
+
+    /// The native error retains the sorted operands. Remove a key per step so
+    /// two different keys with the same value still contribute two operands.
+    func sortedSumOperands(fresh: (String) -> TLAName) -> TLADeclaration {
+        let d = fresh("d"), s = fresh("s"), k = fresh("k"), i = fresh("i"), j = fresh("j")
+        func value(_ key: TLAName) -> TLA { .apply(.name(d), [.name(key)]) }
+        let least = TLA.quantified(.forAll, j, in: .name(s), .call(TLAName(lessEqual)!, [value(i), value(j)]))
+        let pick = TLA.choose(i, in: .name(s), least)
+        let remaining = TLA.infix(.setDifference, .name(s), .set([.name(k)]))
+        let rest = TLA.call(sumOperands, [.name(d), remaining])
+        let step = TLA.letIn(k, pick, .infix(.concatenation, .tuple([value(k)]), rest))
+        return .define(sumOperands, parameters: [d, s], as: .ifThenElse(.infix(.equal, .name(s), .set([])), .tuple([]), step))
+    }
+
+    func sum(_ values: [TLA], domain: TLA, defined: TLA?, reporting: Bool) -> Translator.Translated {
+        let result = TLA.call(Prelude.mapSum.name, values + [Self.word(0)])
+        var safe = TLA.apply(result, [.int(1)])
+        if reporting {
+            let operands = TLA.call(sumOperands, values)
+            safe = safe.reporting(.record(TLA.tuple([.string("integerOverflow.summation"), operands]).syntax))
+        }
+        return .init(tla: .apply(result, [.int(2)]), defined: Defined.all([defined, domain, safe]))
     }
 }
