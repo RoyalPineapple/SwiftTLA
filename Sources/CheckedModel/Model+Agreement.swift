@@ -101,6 +101,7 @@ extension Model {
                 }
             }
             try check(action.body, parameters: action.parameters.map(\.type))
+            if let result = action.result { try check(result, parameters: action.parameters.map(\.type)) }
         }
         func stored(_ field: FieldID, at path: [Int], copy: Parameter? = nil) throws(Expr.Malformed) -> ModelType {
             try require(fields.indices.contains(field.index), "no field \(field.index)")

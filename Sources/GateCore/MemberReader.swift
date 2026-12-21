@@ -23,6 +23,7 @@ struct Member {
     let authored: Int
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
+    var requirements: [String: String] = [:]
     /// Every queue in its state, at any depth: the path through its record, and the room.
     var queues: [(path: [Int], room: Int)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
@@ -67,6 +68,7 @@ struct Held {
     var queues: Queues?
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
     var copies: Copies?
+    var bindings: [String: String] = [:]
 
     struct Copies {
         /// The id of the copy being read: a local the holder binds, for each id the dictionary holds in a claim, and for
@@ -178,6 +180,17 @@ struct Held {
 struct Holding {
     /// Owned members by property name, linked ones by `$name`.
     var owned: [String: Held] = [:]
+    /// Required roles expose their action signatures without adding a field or queue.
+    var requiredLinks: [String: Member] = [:]
+
+    func service(_ role: String) -> Member? {
+        requiredLinks[role] ?? owned["$" + role]?.member
+    }
+
+    func serviceAction(role: String, operation: String) -> Model.Action? {
+        guard let member = service(role) else { return nil }
+        return member.model.actions.prefix(member.authored).first { $0.name.swift == operation }
+    }
     /// `@Outputs(of: \Self.name)` methods, by the member's property name.
     var handlers: [String: FunctionDeclSyntax] = [:]
     /// The outputs being taken, outermost first, as `member.output`. `OwnedOutputGraph` has refused every loop
