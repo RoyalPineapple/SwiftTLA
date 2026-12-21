@@ -69,7 +69,12 @@ struct StmtReader {
             case .pick(_, _, let at):
                 if assigned { return Refusal(message: "Choose with `#oneOf` before changing state. An empty choice stops the step.", span: at) }
             case .when(let test, let at):
-                if index == 0, let knownTrue, sameTest(knownTrue, test) { continue }
+                // An inlined call binds its arguments before the guard. Those bindings
+                // cannot invalidate the enclosing branch condition. A field write can.
+                if let knownTrue, sameTest(knownTrue, test), body[..<index].allSatisfy({
+                    if case .local = $0 { return true }
+                    return false
+                }) { continue }
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign: assigned = true
             case .local, .assertion: break
