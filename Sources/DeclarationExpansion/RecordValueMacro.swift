@@ -38,8 +38,8 @@ extension RecordValueExpansion {
         let equal = fields.isEmpty ? "true" : fields.map { "lhs.`\($0)` == rhs.`\($0)`" }.joined(separator: " && ")
         let combine = fields.map { "hasher.combine(`\($0)`)" }.joined(separator: "\n")
         return """
-        \(access)static func == (lhs: Self, rhs: Self) -> Swift.Bool { \(equal) }
-        \(access)func hash(into hasher: inout Swift.Hasher) {
+        \(access)static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality { \(equal) }
+        \(access)func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             \(combine)
         }
         """

@@ -44,22 +44,23 @@ extension FiniteEnumExpansion {
             $0.asProtocol(WithGenericParametersSyntax.self)?.genericParameterClause != nil
         }
         let branches = cases.enumerated().map { "case .\($0.element): return \($0.offset)" }.joined(separator: "\n")
+        let runtime = "SwiftTLA._NativeMachineOperations"
         var members: [DeclSyntax] = []
         if declaresIdentity || precomputes {
-            members.append("private var _formalSetIndex: Swift.Int { switch self { \(raw: branches) } }")
+            members.append("private var _formalSetIndex: \(raw: runtime).CaseIndex { switch self { \(raw: branches) } }")
             // The machine stores these cases in Swift `Set` and `Dictionary`: declaring the witnesses Swift would
             // synthesize makes a hand-written `==` or `hash(into:)` anywhere in the module an invalid redeclaration.
             if !functionNames.contains("==") && !functionNames.contains("hash") {
                 members += [
-                    "public static func == (lhs: Self, rhs: Self) -> Swift.Bool { lhs._formalSetIndex == rhs._formalSetIndex }",
-                    "public func hash(into hasher: inout Swift.Hasher) { hasher.combine(_formalSetIndex) }"
+                    "public static func == (lhs: Self, rhs: Self) -> \(raw: runtime).Equality { lhs._formalSetIndex == rhs._formalSetIndex }",
+                    "public func hash(into hasher: inout \(raw: runtime).StateHasher) { hasher.combine(_formalSetIndex) }"
                 ]
             }
         }
         if declaresIdentity {
             members += [
-                "public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool { lhs._formalSetIndex == rhs._formalSetIndex }",
-                "public static func hash(_ value: Self, into hasher: inout Swift.Hasher) { hasher.combine(value._formalSetIndex) }"
+                "public static func equal(_ lhs: Self, _ rhs: Self) -> \(raw: runtime).Equality { lhs._formalSetIndex == rhs._formalSetIndex }",
+                "public static func hash(_ value: Self, into hasher: inout \(raw: runtime).StateHasher) { hasher.combine(value._formalSetIndex) }"
             ]
         }
         // Each case's formal value is fixed, so its canonical hash input (and, without a declared
@@ -73,7 +74,7 @@ extension FiniteEnumExpansion {
                     SwiftTLA._FormalHash.inputs(of: \(raw: allCases))
                 """,
                 """
-                public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+                public static func _formalHash(_ value: Self, into hasher: inout \(raw: runtime).StateHasher) {
                     SwiftTLA._FormalHash.combine(\(raw: input), into: &hasher)
                 }
                 """
@@ -83,11 +84,11 @@ extension FiniteEnumExpansion {
             let classes = "Self._formalEqualityClasses"
             members += [
                 """
-                private static let _formalEqualityClasses: [Swift.Int] =
+                private static let _formalEqualityClasses: [\(raw: runtime).CaseIndex] =
                     SwiftTLA._FormalHash.equalityClasses(of: \(raw: allCases))
                 """,
                 """
-                public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+                public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> \(raw: runtime).Equality {
                     \(raw: classes)[lhs._formalSetIndex] == \(raw: classes)[rhs._formalSetIndex]
                 }
                 """

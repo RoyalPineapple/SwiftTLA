@@ -429,7 +429,10 @@ public func _visitNativeInitialBranch(
 /// Value operations emitted by the native machine generator.
 @_documentation(visibility: internal)
 public enum _NativeMachineOperations: Sendable {
+    // A nested model type can hide the Swift module from generated identity witnesses.
     public typealias StateHasher = Swift.Hasher
+    public typealias CaseIndex = Swift.Int
+    public typealias Equality = Swift.Bool
     /// The successors one step has already produced, keyed by snapshot equality.
     ///
     /// Each candidate is hashed at most once and its hash is kept, so the table grows without
