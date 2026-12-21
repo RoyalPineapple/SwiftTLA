@@ -945,6 +945,13 @@ package struct WitnessSelection {
         public typealias SystemModel = WitnessSelection
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(considered: _model.considered, selected: _model.selected, finished: _model.finished)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

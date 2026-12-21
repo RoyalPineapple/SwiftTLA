@@ -1112,6 +1112,13 @@ package struct OutcomeDispatch {
         public typealias SystemModel = OutcomeDispatch
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(visited: _model.visited, observations: _model.observations, successes: _model.successes, failures: _model.failures, firstFailure: _model.firstFailure, outcome: _model.outcome, phase: _model.phase)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

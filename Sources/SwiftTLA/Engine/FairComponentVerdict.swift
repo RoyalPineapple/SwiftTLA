@@ -1239,6 +1239,13 @@ package struct FairComponentVerdict {
         public typealias SystemModel = FairComponentVerdict
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

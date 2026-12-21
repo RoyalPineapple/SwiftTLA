@@ -2059,6 +2059,13 @@ package struct ShortestTraceSearch {
         public typealias SystemModel = ShortestTraceSearch
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

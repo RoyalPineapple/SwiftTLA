@@ -1813,6 +1813,13 @@ package struct RefinementSearch {
         public typealias SystemModel = RefinementSearch
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }
