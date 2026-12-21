@@ -1178,7 +1178,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("d356e97f9ceea9a51eea4680b17b9447373a9bd81c6cabd3aa1bb036482e33f9", _build, [])
+        return ("d356e97f9ceea9a51eea4680b17b9447373a9bd81c6cabd3aa1bb036482e33f9", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1310,6 +1310,9 @@ nonisolated struct InspectionOutputRequests: SwiftTLA.WiredEffects {
     }
     static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
+    }
+    static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
+        "3c2e9191b91d4acdf6adfae4411291a52e31f7f29cd0bee9510867e795f1ed81"
     }
 }
 
