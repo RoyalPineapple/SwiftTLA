@@ -1,10 +1,28 @@
 import Foundation
 
 extension LinkedArchive {
+    /// One validation and one canonical numbering per immutable table. Every
+    /// installation uses that same evidence, including the receipt and enclosing scope.
+    struct Validated: Sendable {
+        let archive: LinkedArchive
+        let projections: [TLAStateProjection]
+        let data: Data
+        let classes: [Int]
+
+        fileprivate init(_ archive: LinkedArchive) throws {
+            self.archive = archive
+            projections = try archive.validatedProjections()
+            let canonical = try archive.canonicalBehavior()
+            data = canonical.data
+            classes = canonical.classes
+        }
+    }
+
+    func validated() throws -> Validated { try Validated(self) }
+
     /// Canonical serialization of the already validated, minimal local quotient.
     /// Refinement here orders distinct rows. It never installs or changes a mapping.
-    func canonicalBehavior() throws -> (data: Data, classes: [Int]) {
-        try validate()
+    private func canonicalBehavior() throws -> (data: Data, classes: [Int]) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let count = Set(mapping).count

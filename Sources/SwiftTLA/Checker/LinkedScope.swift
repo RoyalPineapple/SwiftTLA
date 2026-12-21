@@ -44,7 +44,7 @@ extension SystemMemberState {
 /// only what can be observed through their actual interfaces.
 struct LinkedScope {
     private struct Identity: Encodable {
-        let version = 3
+        let version = 4
         let implementation: String
         let configuration: [LinkedArchive.Field]
         let selection: [Int]
@@ -100,14 +100,12 @@ struct LinkedScope {
         guard decoded.key == key, archive.rows.count <= limit, let first = node.starts.first?.base else {
             throw LinkedPlanError.invalid
         }
-        try archive.validate()
+        let evidence = try archive.validated()
         if let captured {
-            let order = try archive.checkedOrder(graph: captured.graph, keys: captured.keys.map(children.archiveKey))
-            var result = try LinkedSearch.bind(keys: order.map { captured.keys[$0] }, mapping: archive.mapping)
-            result.archive = archive
-            return result
+            let order = try evidence.checkedOrder(graph: captured.graph, keys: captured.keys.map(children.archiveKey))
+            return try LinkedSearch.bind(keys: order.map { captured.keys[$0] }, mapping: archive.mapping, evidence: evidence)
         }
-        let projections = try archive.projectedKeys()
+        let projections = evidence.projections
         let keys: [SystemMemberState]
         if first is any LinkedProvider {
             keys = try archive.rebind(node: node, keys: projections, children: children)
@@ -125,9 +123,7 @@ struct LinkedScope {
             let row = try LinkedArchive.Row(.init(observation: observation, edges: []))
             guard row.observation == stored.observation else { throw LinkedPlanError.invalid }
         }
-        var result = try LinkedSearch.bind(keys: keys, mapping: archive.mapping)
-        result.archive = archive
-        return result
+        return try LinkedSearch.bind(keys: keys, mapping: archive.mapping, evidence: evidence)
     }
 
     private func restoreKeys<M: SystemMemberMachine>(_ first: M, _ states: [TLAStateProjection]) throws -> [SystemMemberState] {

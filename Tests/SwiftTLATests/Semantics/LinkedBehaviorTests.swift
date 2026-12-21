@@ -49,8 +49,8 @@ struct LinkedBehaviorTests {
     func canonicalOrdering() throws {
         let original = try archive([0, 2, 3])
         let expanded = try archive([3, 1, 2, 0], duplicate: true)
-        let first = try original.canonicalBehavior()
-        let second = try expanded.canonicalBehavior()
+        let first = try original.validated()
+        let second = try expanded.validated()
         #expect(original.rows.count == 3)
         #expect(expanded.rows.count == 4)
         #expect(Set(second.classes).count == 3)
@@ -61,40 +61,39 @@ struct LinkedBehaviorTests {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let restored = try JSONDecoder().decode(LinkedArchive.self, from: encoder.encode(expanded))
-        let roundTrip = try restored.canonicalBehavior()
+        let roundTrip = try restored.validated()
         #expect(second.data == roundTrip.data)
         #expect(second.classes == roundTrip.classes)
     }
 
     @Test("A different reply changes behavior even when the class counts match")
     func changedReply() throws {
-        let first = try archive([0, 2, 3]).canonicalBehavior()
-        let second = try archive([0, 2, 3], reply: 5).canonicalBehavior()
+        let first = try archive([0, 2, 3]).validated()
+        let second = try archive([0, 2, 3], reply: 5).validated()
         #expect(Set(first.classes).count == Set(second.classes).count)
         #expect(first.data != second.data)
     }
 
     @Test("Exact archive rebinding remaps row order, targets, starts and labeled edge sets")
     func exactRebinding() throws {
-        let stored = try archive([0, 1, 2, 3], duplicate: true)
-        var captured = try material([3, 1, 2, 0], duplicate: true)
+        let stored = try archive([0, 1, 2, 3], duplicate: true).validated()
+        var captured = try material([3, 1, 0, 2], duplicate: true)
         // The middle start contains two identical labeled edges. Traversal
         // order and duplicate occurrences must have no bearing on the set.
-        captured.graph.rows[3].edges.reverse()
+        captured.graph.rows[2].edges.reverse()
         captured.graph.rows[1].edges.removeLast()
         let order = try stored.checkedOrder(graph: captured.graph, keys: captured.keys)
-        #expect(order == [3, 1, 2, 0])
-        let oldKeys = try stored.projectedKeys()
+        #expect(order == [2, 1, 3, 0])
+        let oldKeys = stored.projections
         #expect(order.map { captured.keys[$0] } == oldKeys)
     }
 
     @Test("Exact archive rebinding rejects a changed reply even when class counts agree")
     func rebindChangedReply() throws {
-        let stored = try archive([0, 1, 2, 3], duplicate: true)
+        let stored = try archive([0, 1, 2, 3], duplicate: true).validated()
         let changed = try material([3, 1, 2, 0], reply: 5, duplicate: true)
         let partition = try changed.graph.partition()
-        let previous = try stored.canonicalBehavior()
-        #expect(Set(partition.mapping).count == Set(previous.classes).count)
+        #expect(Set(partition.mapping).count == Set(stored.classes).count)
         #expect(throws: LinkedPlanError.self) {
             _ = try stored.checkedOrder(graph: changed.graph, keys: changed.keys)
         }
@@ -102,7 +101,7 @@ struct LinkedBehaviorTests {
 
     @Test("Exact archive rebinding checks starts, key uniqueness, refusals and both edge directions")
     func rebindMalformedEvidence() throws {
-        let stored = try archive([0, 1, 2, 3], duplicate: true)
+        let stored = try archive([0, 1, 2, 3], duplicate: true).validated()
         let captured = try material([3, 1, 2, 0], duplicate: true)
         var graph = captured.graph
         graph.starts.remove(1)
