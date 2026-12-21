@@ -12,7 +12,7 @@ extension ParserSession {
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
         let checked = process.checked, plan = process.plan
-        let name = process.algorithmName
+        let name = checked.formalName
         let turns = try checkedTurns(model, process: checked, plan: plan, population: population,
             helpers: helpers, captures: captures, into: &components)
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }

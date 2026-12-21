@@ -1,6 +1,6 @@
 import Foundation
 import SwiftParser
-import SwiftTLACompiler
+@testable import SwiftTLACompiler
 import SwiftSyntax
 import SwiftTLAExport
 import Testing
@@ -397,5 +397,47 @@ extension DeclarationGateTests {
         #expect(retry.condition.trimmedDescription == "retry")
         #expect(retry.then.trimmedDescription == "4")
         #expect(retry.else.trimmedDescription == "5")
+    }
+}
+
+
+extension DeclarationGateTests {
+    @Test(arguments: [false, true])
+    func sourceDriverRetainsCheckedClaimsWithoutAProcess(throwingAction: Bool) throws {
+        let action = throwingAction ? """
+            @Action mutating func bump() throws {
+                try #when(count < 2)
+                count += 1
+            }
+            """ : ""
+        let source = """
+            @TLAModel struct Counter {
+                private(set) var count = 1
+                private var doubled: Int { count * 2 }
+                \(action)
+                @TLAName("DirectBound") @Invariant var directBound: Bool { count > 0 }
+                @TLAName("DerivedBound") @Invariant var derivedBound: Bool { doubled >= 2 }
+            }
+            """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: declaration)
+        try #require(checked.diagnostics.isEmpty && checked.unresolved.isEmpty)
+        let model = try #require(checked.model)
+        #expect(model.actions.count == (throwingAction ? 1 : 0))
+        #expect(model.claims.map(\.name.tla) == ["DirectBound", "DerivedBound"])
+        let sourceDriver = try ModelSourceCompiler.parseForExpansion(declaration)
+        let explicit = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked)
+        for expansion in [sourceDriver, explicit] {
+            #expect(expansion.authored.checkedModel == model)
+            #expect(expansion.authored.properties.map(\.claimIndex) == [0, 1])
+            #expect(expansion.authored.invariantQueries.mapValues(\.context) == ["DirectBound": .value, "DerivedBound": .value])
+            let surface = try #require(expansion.model.surface.authoredStruct)
+            #expect(surface.queries.mapValues(\.context) == ["DirectBound": .value, "DerivedBound": .value])
+        }
+        // Both expansion hosts must emit the same State receiver for both claims.
+        let inferred = try sourceDriver.model.stateQueries().map(\.trimmedDescription)
+        let supplied = try explicit.model.stateQueries().map(\.trimmedDescription)
+        #expect(!supplied.isEmpty)
+        #expect(inferred == supplied)
     }
 }

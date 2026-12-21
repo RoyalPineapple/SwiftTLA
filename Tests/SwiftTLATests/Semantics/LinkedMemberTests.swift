@@ -161,10 +161,12 @@ struct LinkedMemberTests {
         "@Action mutating func poke() throws { try #when(bell.rings < 2); pokes += 1 }",
     ])
     func ownCodeOwnsChildren(own: String) {
-        // A system compiles only through its generated machine, so the reader stops later, at that rule: not at a peer.
+        // The source driver accepts the owned calls before directing the composed model to its machine and formal export.
         let message = diagnostic(own)
         #expect(message?.contains("is a @Linked") != true, "\(message ?? "compiled")")
-        #expect(message?.contains("checked through its generated machine") == true, "\(message ?? "compiled")")
+        let expected = "`CompiledModel` returns one native program. Check the composed system "
+            + "through its generated `Door.Machine`. For TLA+ export, use the module gate through `swifttla-export`."
+        #expect(message?.contains(expected) == true, "\(message ?? "compiled")")
     }
 
     @Test("The model's own code cannot call or read a peer: it goes through the front door", arguments: [
