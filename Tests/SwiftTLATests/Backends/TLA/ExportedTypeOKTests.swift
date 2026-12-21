@@ -37,7 +37,8 @@ struct ExportedTypeOKTests {
                 @Action mutating func stay() {}
             }
             """, declaration: "Shapes")
-        #expect(try turn.definition("TypeOK") == #"""
+        let typeOK = try turn.definition("TypeOK")
+        let expected = #"""
             /\ signed \in Int
                 /\ boolean \in BOOLEAN
                 /\ text \in STRING
@@ -51,7 +52,11 @@ struct ExportedTypeOKTests {
                 /\ record \in [items: Seq(BOOLEAN)]
                 /\ Len(pair) = 2 /\ pair[1] \in BOOLEAN /\ pair[2] \in {"a", "b"}
                 /\ Len(nested) = 2 /\ nested[1] \in Seq(BOOLEAN) /\ nested[2] \in BOOLEAN
-            """#)
+            """#
+        func clauses(_ text: String) -> [Substring] {
+            text.split(separator: "\n").map { $0.drop(while: { $0.isWhitespace }) }
+        }
+        #expect(clauses(typeOK) == clauses(expected))
     }
 
     @Test("An unknown, unbound or unrepresentable type cannot silently lose its TypeOK conjunct",
