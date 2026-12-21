@@ -17,6 +17,7 @@ extension Gate {
         package let awaited: [String: Set<String>]
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
+        package let implicitSteps: [String: FunctionDeclSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
@@ -33,12 +34,12 @@ extension Gate {
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
             return .init(header: nil, model: nil, claimIndices: [:], process: nil,
-                awaited: [:], stepResults: [:], diagnostics: [issue], unresolved: [])
+                awaited: [:], stepResults: [:], implicitSteps: [:], diagnostics: [issue], unresolved: [])
         }
         let (issues, awaited) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
             return .init(header: header, model: nil, claimIndices: [:], process: nil,
-                awaited: awaited, stepResults: [:], diagnostics: issues, unresolved: [])
+                awaited: awaited, stepResults: [:], implicitSteps: [:], diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
@@ -64,7 +65,7 @@ extension Gate {
         }
         return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             process: reader.resolvedProcess, awaited: awaited,
-            stepResults: reader.stepResults, diagnostics: [], unresolved: unresolved)
+            stepResults: reader.stepResults, implicitSteps: reader.implicitSteps, diagnostics: [], unresolved: unresolved)
     }
 
     /// The macro sees nested model declarations even when siblings in the

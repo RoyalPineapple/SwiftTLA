@@ -14,6 +14,7 @@ struct ModelReader {
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcess: Model.Process?
     private(set) var stepResults: [String: Gate.StepResult] = [:]
+    private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
     /// The bound on each property that holds copies, by its name, as `#check` takes `copies: [\.lights: 3]`.
@@ -47,6 +48,7 @@ struct ModelReader {
         let name = header.name
         resolvedProcess = nil
         stepResults = [:]
+        implicitSteps = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
@@ -747,7 +749,10 @@ struct ModelReader {
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
                 let shape = try processes.shape(function, body: body, strong: signature.strong, family: family,
                     steps: stepFunctions, procedures: procedureFunctions, name: name, state: scope)
-                for site in shape.sites { stepResults[site.step.name.text] = site.result.signature }
+                for site in shape.sites {
+                    stepResults[site.step.name.text] = site.result.signature
+                    if site.region != nil { implicitSteps[site.step.name.text] = site.step }
+                }
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
                 process = (shape, FieldID(fields.count))
