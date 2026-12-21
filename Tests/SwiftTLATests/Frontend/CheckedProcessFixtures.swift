@@ -337,3 +337,21 @@ import SwiftTLAMacros
     @Step private func sample(_ id: Int) -> Int { id }
     @Step private mutating func put(_ amount: Int, plus other: Int) { total = amount + other }
 }
+
+@TLAModel struct CheckedOptionalBranches {
+    private(set) var value = 2
+    private(set) var seen: [Int] = []
+
+    @Process private static func run() async throws {
+        while let number = try await sample() {
+            try await decrement()
+            try await record(number)
+        }
+    }
+
+    @Step private func sample() -> Progress<Int?> {
+        .completed(value > 0 ? (value == 1 ? .some(5) : .some(value)) : .none)
+    }
+    @Step private mutating func decrement() { value -= 1 }
+    @Step private mutating func record(_ number: Int) { seen.append(number) }
+}

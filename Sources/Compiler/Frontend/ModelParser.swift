@@ -1,4 +1,5 @@
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 import SwiftTLA
 import SwiftTLAStandardLibraries
 import SwiftSyntax
@@ -1142,7 +1143,7 @@ package final class ParserSession {
            let value = tuple.elements.first?.expression {
             return decodeTypedFacadeValue(value, scope: scope, expectedEnumType: expectedEnumType)
         }
-        if let conditional = Self.swiftConditional(expression) {
+        if let conditional = Gate.swiftConditional(expression) {
             guard let condition = decodeTypedFacadeValue(conditional.condition, scope: scope),
                   let yes = decodeTypedFacadeValue(conditional.then, scope: scope, expectedEnumType: expectedEnumType),
                   let no = decodeTypedFacadeValue(conditional.else, scope: scope, expectedEnumType: expectedEnumType) else {
@@ -2586,7 +2587,7 @@ package final class ParserSession {
         if decodeStepEnabledness(expression, scope: scope) != nil { return .bool }
         let expression = unparenthesized(expression)
         if decodesHelperBody, let payload = oneOfPayloadValueType(expression, scope: scope) { return payload }
-        if let conditional = Self.swiftConditional(expression) {
+        if let conditional = Gate.swiftConditional(expression) {
             return typedFacadeValueType(conditional.then, scope: scope) ?? typedFacadeValueType(conditional.else, scope: scope)
         }
         if expression.is(BooleanLiteralExprSyntax.self) { return .bool }
@@ -2989,25 +2990,6 @@ package final class ParserSession {
     private func typedFacadeValueType(_ type: TypedFacadeType) -> CompiledValueType? {
         guard let source = type.renderedSourceName else { return nil }
         return try? sourceTypeResolver.resolve(source)
-    }
-
-    /// Swift's conditional `condition ? then : else`. The parse leaves it in a flat operator sequence; `?:` binds
-    /// looser than every operator the model language reads, so the condition is everything before the first `?`.
-    static func swiftConditional(_ expression: ExprSyntax) -> (condition: ExprSyntax, then: ExprSyntax, else: ExprSyntax)? {
-        if let ternary = expression.as(TernaryExprSyntax.self) {
-            return (ternary.condition, ternary.thenExpression, ternary.elseExpression)
-        }
-        guard let sequence = expression.as(SequenceExprSyntax.self) else { return nil }
-        let elements = Array(sequence.elements)
-        guard let index = elements.firstIndex(where: { $0.is(UnresolvedTernaryExprSyntax.self) }),
-              index > 0, index < elements.count - 1,
-              let ternary = elements[index].as(UnresolvedTernaryExprSyntax.self) else { return nil }
-        func joined(_ part: ArraySlice<ExprSyntax>) -> ExprSyntax? {
-            guard let first = part.first else { return nil }
-            return part.count == 1 ? first : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(Array(part))))
-        }
-        guard let condition = joined(elements[..<index]), let otherwise = joined(elements[(index + 1)...]) else { return nil }
-        return (condition, ternary.thenExpression, otherwise)
     }
 
     /// `values.dropFirst()` or `values.dropLast()`, the argument of `Array(...)`: the array and which end is dropped.
