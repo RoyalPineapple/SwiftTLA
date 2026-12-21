@@ -34,7 +34,7 @@ extension Model {
 
     private func exported(forComparison: Bool) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
-        let translate = try Translator(self, names, reportingFailures: separateInitialFailures)
+        let translate = try Translator(self, names, reportingFailures: forComparison)
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
@@ -135,7 +135,7 @@ extension Model {
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope)
             let actionName = names.actions[index]
-            if separateInitialFailures, let safety = body.defined {
+            if forComparison, let safety = body.defined {
                 let predicate = translate.fresh(actionName.text + "_safe")
                 declarations.append(.define(predicate, parameters: parameters, as: safety))
                 checks.actionSafety[actionName] = predicate

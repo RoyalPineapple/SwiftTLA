@@ -35,13 +35,12 @@ extension IRProgram {
             sourceTargetPaths: sourceTargetPaths, globalFreeze: scenario.checking.globalFreeze)
         var selected = try base.selectingChecks(scenario.checking, formalPropertyNames: Scenario.Machine.formalPropertyNames,
             behavior: scenario.behavior, symmetry: scenario.selectedSymmetry, fairnessProfile: scenario.selectedFairnessProfileName,
-            view: scenario.selectedViewOperator, publicActions: scenario.formalInteractions())
+            view: scenario.selectedViewOperator)
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }
 
     package func render(validation name: String?, configuration: TLAStateProjection? = nil,
-                        publicActions: [FormalPublicActionContract] = [],
                         refinementTargets: [String: CompiledRefinementLink] = [:],
                         sourceTargetPaths: [String: String] = [:],
                         derivingKeySymmetry: Bool = true, globalFreeze: GlobalFreeze? = nil) throws -> RenderedSpecification {
@@ -52,8 +51,8 @@ extension IRProgram {
             return (index, behavior.validationScenarios[index])
         }
         let scenario = selection?.1
-        guard (scenario?.publicActionNames ?? []) == publicActions.map(\.name) else {
-            throw CompiledValueType.diagnostic("validation.Expect", "selected expectations require matching typed interaction inputs")
+        guard scenario?.publicActionNames.isEmpty != false else {
+            throw CompiledValueType.diagnostic("validation.Expect", "Public sends require the checked export.")
         }
         if let configuration {
             guard scenario == nil, Set(configuration.entries.map { $0.token.description }) == Set(layout.parameters.map { $0.reference.name }) else {
@@ -146,7 +145,7 @@ extension IRProgram {
             formalPropertyNames: Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) }),
             behavior: scenario.behavior, symmetry: scenario.symmetry.map { "Symm\($0.variableName)" },
             fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
-            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, publicActions: publicActions)
+            view: scenario.view.map { _ in "__SwiftTLAView\(index)" })
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }
@@ -291,8 +290,6 @@ extension IRProgram {
             _generatedFairnessProfileOperators: Dictionary(uniqueKeysWithValues: behavior.fairnessProfiles.map { ($0.name, $0.operatorName) }),
             _generatedInitialEvaluationFailure: module.initialEvaluationFailure,
             _generatedInitialEvaluationFailureRecord: module.initialEvaluationFailureRecord,
-            _generatedActionFailureOperators: module.actionFailureOperators,
-            _generatedOrderedActionFailures: module.orderedActionFailures.mapValues { $0.map { ($0.predicate, $0.operation, $0.operands) } },
             _generatedTemporalObligations: obligations)
         return (result, bindings, config.assumptionsOnly)
     }

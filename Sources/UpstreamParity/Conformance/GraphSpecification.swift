@@ -33,6 +33,7 @@ package protocol GraphSpecification: Sendable {
 
 extension RenderedSpecification: GraphSpecification {
     package var positionProjection: PositionProjection? { nil }
+    package var publicActionChecks: [RenderedPublicActionCheck] { [] }
     package func violationOperator(for name: String) -> String { name }
 
     package func referenceChecks(_ names: Set<String>, checkDeadlock: Bool) throws -> (invariants: [String], properties: [String]) {

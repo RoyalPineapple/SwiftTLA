@@ -3,12 +3,6 @@ import Crypto
 import SwiftTLA
 
 /// TLA+ output and declaration text of one rendered module.
-package struct RenderedActionFailureSite: Sendable, Equatable {
-    package let predicate: String
-    package let operation: String?
-    package let operands: String?
-}
-
 package struct RenderedModule: Sendable, Equatable {
     var moduleReplacements: [TLCModuleReplacement] = []
     package var imports: [TLAModuleFile] = []
@@ -26,8 +20,6 @@ package struct RenderedModule: Sendable, Equatable {
     package let symbolicActions: [ActionID]
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
-    package var actionFailureOperators: [String: String] = [:]
-    package var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
 }
 
 /// Resolved TLC directive kinds for checks selected from a rendered model.
@@ -52,8 +44,6 @@ struct DirectModuleOutput {
     let evaluationInvariant: String?
     let initialFailureAggregate: String?
     let initialFailureRecord: String?
-    let actionFailures: [String: String]
-    let orderedActionFailures: [String: [RenderedActionFailureSite]]
 }
 
 struct DirectModuleAction: Sendable {
