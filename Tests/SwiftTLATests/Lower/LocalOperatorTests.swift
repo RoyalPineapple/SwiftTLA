@@ -17,10 +17,7 @@ struct LocalOperatorTests {
   func generatedUnboundedLocalRecursion() throws {
     let scenario = try #require(UnboundedLocalRecursionFixture.scenarios().first)
     #expect(try scenario.evaluateAssumptions().satisfied)
-    let file = testSourceFile("LocalOperatorFixtures.swift")
-    let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
-    let rendered = try CheckedGraphSpecification(result: result, identity: .init(value: scenario.compilationIdentity),
-      assumptions: scenario).tlaBundle.tla
+    let rendered = try checkedAssumptions(scenario, in: "LocalOperatorFixtures.swift").tlaBundle.tla
     let declaration = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("RECURSIVE ") })
     let name = try #require(declaration.dropFirst("RECURSIVE ".count).split(separator: "(").first)
     #expect(rendered.contains("\(name)(number) =="))

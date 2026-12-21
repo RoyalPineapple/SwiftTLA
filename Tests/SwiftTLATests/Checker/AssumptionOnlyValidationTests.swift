@@ -1,6 +1,7 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+import SwiftTLAExport
+import UpstreamParity
 
 struct AssumptionOnlyValidationTests {
     @Test("configured assumptions produce native verdicts and state-free TLC input")
@@ -12,7 +13,7 @@ struct AssumptionOnlyValidationTests {
         #expect(evaluations.map(\.satisfied) == [true, false])
         #expect(evaluations.allSatisfy { $0.evaluatedValues.isEmpty })
         for (scenario, limit) in zip(scenarios, [2, 3]) {
-            let rendered = try compiledFixture(AssumptionOnlyFixture.self, in: "AssumptionOnlyValidationFixtures.swift").render(validation: scenario)
+            let rendered = try checkedAssumptions(scenario, in: "AssumptionOnlyValidationFixtures.swift")
             #expect(rendered.tlaBundle.cfg == "CONSTANT limit = \(limit)\n")
             #expect(rendered.tlaBundle.tla.contains("ASSUME"))
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES"))
@@ -29,22 +30,21 @@ struct AssumptionOnlyValidationTests {
         (#"message == "PrintT(limit)""#, #""PrintT(limit)""#, false)
     ])
     func derivesTLCImportForAssumption(_ expression: String, _ renderedOperand: String, _ needsTLC: Bool) throws {
-        let model = try CompiledModel(source: """
+        let model = try checkedModel(source: """
             @TLAModel
             struct PrintedAssumption {
                 let limit: Int
                 let message: String
                 @Assumption var result: Bool { \(expression) }
             }
-            """, declarationNamed: "PrintedAssumption")
-        #expect(model.program.requiredStandardModules.contains(.tlc) == needsTLC)
-        let configuration = try projection([("limit", .int(2)), ("message", .string("PrintT(limit)"))])
-        let module = try model.render(configuration: configuration).tlaBundle.root.tla
-        let extends = try #require(module.split(separator: "\n").first { $0.hasPrefix("EXTENDS ") })
+            """, declaration: "PrintedAssumption", values: ["limit": "2", "message": #""PrintT(limit)""#])
+        let module = try model.exported().tla
+        let extends = module.split(separator: "\n").first { $0.hasPrefix("EXTENDS ") } ?? ""
         let imports = extends.split(whereSeparator: { $0 == "," || $0.isWhitespace }).dropFirst()
+        #expect(module.contains("ASSUME result\n"))
         #expect(imports.filter { $0 == "TLC" }.count == (needsTLC ? 1 : 0))
         #expect(module.split(separator: "\n").contains {
-            $0.hasPrefix("ASSUME ") && $0.contains(renderedOperand)
+            $0.hasPrefix("result == ") && $0.contains(renderedOperand)
         })
     }
 
@@ -55,7 +55,7 @@ struct AssumptionOnlyValidationTests {
         let results = try scenarios.map { try $0.evaluateAssumptions() }
         #expect(results.map(\.satisfied) == [true, true])
         #expect(results.map(\.prints) == [[.value(.int(2))], [.returning(.string("No solution"), .int(3))]])
-        let model = try compiledFixture(PrintedAssumptionFixture.self, in: "AssumptionOnlyValidationFixtures.swift")
-        #expect(try model.render(validation: scenarios[0]).tlaBundle.tla.contains("PrintT("))
+        let rendered = try checkedAssumptions(scenarios[0], in: "AssumptionOnlyValidationFixtures.swift")
+        #expect(rendered.tlaBundle.tla.contains("PrintT("))
     }
 }
