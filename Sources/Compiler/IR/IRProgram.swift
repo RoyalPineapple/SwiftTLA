@@ -104,9 +104,7 @@ package struct IRProgram: Sendable {
     struct Storage: Sendable {
         let identity: CompilationIdentity
         let moduleMetadata: CompiledModuleMetadata
-        let moduleImports: CompiledModuleImports
         let formalModuleReplacements: [CompiledFormalModuleReplacement]
-        let requiredStandardModules: Set<StandardModule>
         let layout: DeclTable
         var expressionOutlining = ExpressionOutlining()
         var behavior: CompiledBehavior
@@ -135,9 +133,7 @@ package struct IRProgram: Sendable {
 
     package var identity: CompilationIdentity { storage.identity }
     var moduleMetadata: CompiledModuleMetadata { storage.moduleMetadata }
-    var moduleImports: CompiledModuleImports { storage.moduleImports }
     var formalModuleReplacements: [CompiledFormalModuleReplacement] { storage.formalModuleReplacements }
-    var requiredStandardModules: Set<StandardModule> { storage.requiredStandardModules }
     package var layout: DeclTable { storage.layout }
     package var expressionOutlining: ExpressionOutlining { storage.expressionOutlining }
     package var behavior: CompiledBehavior { storage.behavior }

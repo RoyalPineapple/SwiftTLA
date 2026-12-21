@@ -157,69 +157,8 @@ extension TLASpec {
             exportedOperators[compiled.metadata.name] = compiled.bindings.sourceOperators.mapValues { names[$0]! }
         }
         let module = compiledModules.removeLast()
-        let imports = compiledModules
-        let layout = module.layout
-        let semantics = module.semantics
         let identity = folding(module.foldedInitializations).compilationIdentity
-        let provenance = TLAModuleBundle.Provenance.compiled(
-            identity: identity,
-            ownership: closure.entries.map {
-                .init(moduleName: $0.module.name, owningRoot: $0.owningRoot, structuralPath: $0.structuralPath)
-            },
-            dependencies: closure.edges.map {
-                .init(importingModule: $0.fromModule, importedModule: $0.toModule, structuralPath: $0.structuralPath)
-            }
-        )
-        let description = CompilationDescription(
-            name: name,
-            identity: identity,
-            parameters: layout.parameters.map {
-                .init(name: $0.reference.name, displayName: $0.reference.displayLabel ?? $0.reference.name)
-            },
-            variables: layout.variables.map {
-                .init(name: $0.declaration.name, displayName: $0.displayLabel ?? $0.declaration.name,
-                    sourceOffset: $0.declaration.sourceOffset)
-            },
-            actions: semantics.behavior.actions.map {
-                .init(
-                    name: $0.declaration.name,
-                    renderedName: $0.renderedName,
-                    sourceOffset: $0.declaration.sourceOffset
-                )
-            },
-            algorithms: sourceAlgorithms.map {
-                .init(name: $0.model.name, displayName: $0.model.displayLabel ?? $0.model.name)
-            },
-            invariants: layout.stateProperties.filter { $0.declaration.kind == .invariant }.map(\.declaration.name),
-            reachabilityProperties: layout.stateProperties.filter { $0.declaration.kind == .reachability }.map(\.declaration.name),
-            temporalProperties: layout.temporalProperties.map(\.declaration.name),
-            refinements: layout.generatedRefinementProperties.map(\.declaration.name),
-            stateConstraint: semantics.behavior.constraints.isEmpty ? nil : "StateConstraint",
-            actionConstraint: semantics.behavior.actionConstraints.isEmpty ? nil : "ActionConstraint",
-            procedures: layout.procedures.map {
-                .init(
-                    algorithm: $0.algorithm,
-                    name: $0.name,
-                    sourceOffset: $0.sourceOffset
-                )
-            },
-            controlLocations: layout.controlLocations.map {
-                .init(
-                    owner: $0.owner.description,
-                    sourceName: $0.sourceName,
-                    renderedName: $0.renderedName,
-                    sourceOffset: nil
-                )
-            },
-            imports: closure.entries.filter { $0.id != closure.root.id }.map {
-                .init(
-                    name: $0.module.name,
-                    owningRoot: $0.owningRoot,
-                    structuralPath: $0.structuralPath
-                )
-            }
-        )
-        return LoweredModule(description: description, module: module, imports: imports, provenance: provenance)
+        return LoweredModule(identity: identity, module: module)
     }
 
     private func importedOperatorNames(in closure: ModuleLinker,
@@ -376,7 +315,7 @@ extension TLASpec {
             .union(hasAlgorithm ? ["Terminating"] : [])
         return CompiledModule(
             metadata: .init(source: self, modelValueNames: lowerer.modelValueNames,
-                reserving: constantReservations, aliasingModelValues: aliasedModelValues),
+                reserving: constantReservations),
             layout: layout, bindings: resolvedBindings, semantics: semantics,
             generatedRefinements: resolvedGenerated,
             requiredStandardModules: lowerer.requiredStandardModules,

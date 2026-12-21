@@ -159,8 +159,7 @@ struct LexicalScopeBoundaryTests {
         let redirected = CompiledModule(metadata: module.metadata, layout: module.layout, bindings: module.bindings,
             semantics: semantics, generatedRefinements: module.generatedRefinements,
             requiredStandardModules: module.requiredStandardModules, foldedInitializations: module.foldedInitializations)
-        return .init(description: lowered.description, module: redirected, imports: lowered.imports,
-            provenance: lowered.provenance)
+        return .init(identity: lowered.identity, module: redirected)
     }
 
     private func checkedProgram(_ lowered: LoweredModule) throws -> CheckedIR {

@@ -23,7 +23,6 @@ package struct ModuleLinker: Sendable {
   struct Entry: Sendable {
     let id: ModuleID
     let module: TLASpec
-    let owningRoot: String
     let structuralPath: [String]
   }
 
@@ -33,7 +32,6 @@ package struct ModuleLinker: Sendable {
   }
 
   struct Edge: Sendable, Equatable {
-    let owningRoot: String
     let fromModule: String
     let toModule: String
     let structuralPath: [String]
@@ -378,11 +376,10 @@ package struct ModuleLinker: Sendable {
       )
     }
     let entries = try search.order.enumerated().map { ordinal, node in
-      Entry(id: .init(ordinal: ordinal), module: try modules[node - 1].get(), owningRoot: root.name,
-        structuralPath: paths[node - 1])
+      Entry(id: .init(ordinal: ordinal), module: try modules[node - 1].get(), structuralPath: paths[node - 1])
     }
     let edges = try search.edges.map { position in
-      Edge(owningRoot: root.name, fromModule: try modules[links[position - 1].from - 1].get().name,
+      Edge(fromModule: try modules[links[position - 1].from - 1].get().name,
         toModule: links[position - 1].toModule, structuralPath: edgePath(position), kind: links[position - 1].kind)
     }
     try Self.validateImportedSymbols(entries: entries, edges: edges, diagnostic: diagnostic)

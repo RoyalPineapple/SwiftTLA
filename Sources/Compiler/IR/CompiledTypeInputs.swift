@@ -43,8 +43,6 @@ package final class CompiledTypeInputs: Sendable {
     let generatedRefinements: [CompiledGeneratedModelRefinement]
     let identity: CompilationIdentity
     let moduleMetadata: CompiledModuleMetadata
-    let moduleImports: CompiledModuleImports
-    let requiredStandardModules: Set<StandardModule>
     let layout: DeclTable
     let semantics: CompiledSemantics
     let bindings: CompiledBindingTable
@@ -60,8 +58,6 @@ package final class CompiledTypeInputs: Sendable {
         generatedRefinements = compilation.generatedRefinements
         identity = compilation.identity
         moduleMetadata = compilation.moduleMetadata
-        moduleImports = compilation.moduleImports
-        requiredStandardModules = compilation.requiredStandardModules
         layout = compilation.layout
         semantics = compilation.semantics
         bindings = compilation.bindings

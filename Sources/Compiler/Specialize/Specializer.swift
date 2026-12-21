@@ -73,8 +73,8 @@ private final class Specializer {
         let outlines = try ExpressionOutlining(roots: expressionRoots,
             parameters: Set(inputs.layout.parameters.map(\.binder)))
         return IRProgram.Storage(identity: inputs.identity, moduleMetadata: inputs.moduleMetadata,
-            moduleImports: inputs.moduleImports, formalModuleReplacements: replacements,
-            requiredStandardModules: inputs.requiredStandardModules, layout: inputs.layout,
+            formalModuleReplacements: replacements,
+            layout: inputs.layout,
             expressionOutlining: outlines, behavior: behavior,
             generatedRefinements: generatedRefinements, enums: types.enums,
             projections: projectionChecks.filter { $0.value != .rejected }, checkedProjectionRoutes: checkedProjectionRoutes,

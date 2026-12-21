@@ -38,29 +38,18 @@ package struct CompiledGeneratedModelRefinement: Sendable {
     }
 }
 
-/// Module metadata needed by renderers after executable declarations are lowered.
+/// The declared names and constants of a module after its executable declarations are lowered.
 struct CompiledModuleMetadata: Sendable {
-    var name: String
+    let name: String
     let constants: [ConstantDecl]
     let formalParameters: [FormalModuleParameter]
-    var modelValueNames: Set<String>
-    let modelValueSymbols: [String: String]
+    let modelValueNames: Set<String>
     let extendsModules: [StandardModule]
-    var imports: [String]
     let symmetrySets: [SymmetrySet]
     let formalDefinitionCount: Int
     let recursiveFunctionCount: Int
-    /// The model's key type parameters: each is a `CONSTANT` set of keys. Set by the export.
-    var typeParameters: [String] = []
 
-    func constantNames(including additionalNames: [String]) -> [String] {
-        let formalConstants = formalParameters.filter { $0.kind == .constant }.map(\.name)
-        let symbols = modelValueNames.map { modelValueSymbols[$0] ?? $0 }
-        return Set(constants.map(\.name) + formalConstants + additionalNames + typeParameters).union(symbols).sorted()
-    }
-
-    init(source: TLASpec, modelValueNames: Set<String>, reserving names: Set<String>,
-        aliasingModelValues: Set<String>) {
+    init(source: TLASpec, modelValueNames: Set<String>, reserving names: Set<String>) {
         self.modelValueNames = modelValueNames
         name = source.name
         var occupied = names.union(source.constants.map(\.name))
@@ -73,17 +62,8 @@ struct CompiledModuleMetadata: Sendable {
             occupied.insert(name)
             return .init(name, constant.value)
         }
-        var symbols: [String: String] = [:]
-        occupied.formUnion(modelValueNames)
-        for name in aliasingModelValues.sorted() {
-            let symbol = StateExpr.freshBoundName("\(name)__modelValue", avoiding: occupied)
-            symbols[name] = symbol
-            occupied.insert(symbol)
-        }
-        modelValueSymbols = symbols
         formalParameters = source.formalParameters
         extendsModules = source.extendsModules
-        imports = source.imports.map(\.name)
         symmetrySets = source.symmetrySets
         formalDefinitionCount = source.formalOperatorDefinitions.count
         recursiveFunctionCount = source.recursiveFuncs.count
@@ -101,27 +81,13 @@ struct CompiledModule: Sendable {
     let foldedInitializations: [String: TLAValue]
 }
 
-/// Imported declarations and their provenance for the compiled module.
-struct CompiledModuleImports: Sendable {
-    let root: String
-    let modules: [CompiledModule]
-    let provenance: TLAModuleBundle.Provenance
-}
-
 /// The validated program consumed by native generation and formal execution.
 public struct LoweredModule: Sendable {
-    public let description: CompilationDescription
-    public var identity: CompilationIdentity { description.identity }
+    public let identity: CompilationIdentity
     var moduleMetadata: CompiledModuleMetadata { module.metadata }
-    var moduleImports: CompiledModuleImports {
-        .init(root: module.metadata.name, modules: imports, provenance: provenance)
-    }
-    var requiredStandardModules: Set<StandardModule> { module.requiredStandardModules }
     package var layout: DeclTable { module.layout }
     package var semantics: CompiledSemantics { module.semantics }
     var bindings: CompiledBindingTable { module.bindings }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { module.generatedRefinements }
     let module: CompiledModule
-    let imports: [CompiledModule]
-    let provenance: TLAModuleBundle.Provenance
 }
