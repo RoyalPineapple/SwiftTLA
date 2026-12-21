@@ -23,13 +23,49 @@ if [ -n "${GITHUB_ENV:-}" ]; then
     test -x "$exporter"
     printf 'EXPORT_TOOL=%s\n' "$exporter" >> "$GITHUB_ENV"
 fi
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+# Run the build plugin's command on two nested models with the same Swift name.
+# A stale or missing record cannot pass --check, and --check never repairs one.
+record="$scratch/SwiftTLAGateRecord.swift"
+check_record() {
+    "$exporter" --output "$scratch/fixtures" --module GateRecordFixtures --record "$record" \
+        "$ROOT/Tests/GateRecordFixtures" "$@"
+}
+check_record
+check_record --check
+grep -Fq 'LeftCounter.Counter:' "$record"
+grep -Fq 'RightCounter.Counter:' "$record"
+printf '\n// stale\n' >> "$record"
+cp "$record" "$scratch/stale"
+if check_record --check > "$scratch/diagnostic" 2>&1; then
+    echo "stale plugin record passed --check" >&2
+    exit 1
+fi
+grep -Fq "$record: error: out of date" "$scratch/diagnostic"
+cmp "$record" "$scratch/stale"
+check_record
+# A refused build must leave no successful record from the preceding build.
+echo '@TLAModel struct Refused { var mutable = 0 }' > "$scratch/Refused.swift"
+if check_record "$scratch/Refused.swift" > "$scratch/diagnostic" 2>&1; then
+    echo "refused declaration passed the build plugin" >&2
+    exit 1
+fi
+grep -Fq 'Refused.swift:' "$scratch/diagnostic"
+test ! -e "$record"
+if check_record --check > "$scratch/diagnostic" 2>&1; then
+    echo "missing plugin record passed --check" >&2
+    exit 1
+fi
+grep -Fq "$record: error: out of date" "$scratch/diagnostic"
+test ! -e "$record"
 if [ -z "${TLC_JAR:-}" ]; then
     echo "TLC_JAR is not set: the exported modules were not run through TLC"
     exit 0
 fi
 JAVA="${JAVA:-java}"
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+WORK="$scratch/comparison"
+mkdir "$WORK"
 # A refinement can INSTANCE any exported module, including one checked later.
 # Check actual comparison inputs too, so the authored code exercised by the Swift
 # scenarios and the files passed to TLC cannot drift into separate fixtures.
