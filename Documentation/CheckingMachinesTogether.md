@@ -407,6 +407,14 @@ outputs. A claim can unwrap a door and read `look(door.on)`. In
 `pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
 identify the copy whose queue holds the message.
 
+### Copies with a process
+
+Each live copy starts its own `@Process` when you add it. Each turn belongs
+to that id. For an owned copy, the parent takes enabled turns before its
+next input and handles outputs in the turn that produced them. For a linked
+copy, the copy's actor takes its turns. The parent can take another input
+before the reply arrives. Removing the copy ends its process.
+
 ## Checking the outer model
 
 Check only the outermost model, with `#check` like any model:
@@ -511,9 +519,9 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 - A model with members and a configuration holds no state of its own.
 - A linked member's capacity comes from a literal, not from a configuration
   field.
-- Copies with a `@Process`, copies with
-  temporal claims, and copies that hold members of their own.
-- The TLA+ export of copies of a member with helpers.
+- Copies with temporal claims and copies that hold members of their own.
+- TLA+ export of linked copies, copies with a `@Process`, and copies of a
+  member with helpers.
 - The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a member made with values, a member with temporal claims,
   or a member that starts with `#anyOf`.

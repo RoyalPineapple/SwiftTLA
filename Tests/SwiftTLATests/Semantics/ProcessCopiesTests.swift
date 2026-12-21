@@ -1,0 +1,105 @@
+@testable import SwiftTLA
+import Testing
+
+struct ProcessCopiesTests {
+    @Test("An owned process keeps the parent busy until it finishes and its handler removes it")
+    func owned() throws {
+        var machine = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        let ids = MemberID<ShiftWorker>.pool(2)
+        try machine.step(.hire(id: ids[1]))
+        #expect(machine.layout.count == 2)
+        for _ in 0..<2 {
+            let steps = try machine.successors()
+            #expect(steps.count == 1)
+            let turn = try #require(steps.first)
+            #expect(try machine.formalCall(for: turn.action).arguments.first == ids[1].tlaValue)
+            let before = machine.snapshot
+            try machine.step(turn.action)
+            let recorded = try machine._recordedTurn(turn.action, from: before, to: machine.snapshot)
+            #expect(recorded?.call?.arguments.first == ids[1].tlaValue)
+        }
+        #expect(machine.layout.count == 0)
+        #expect(try machine._liveState.finished == 1)
+        #expect(try machine.successors().count == 2)
+    }
+
+    @Test("Linked process turns interleave and the reply removes only the addressed worker")
+    func linked() throws {
+        var machine = try #require(LinkedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        let ids = MemberID<ShiftWorker>.pool(2)
+        try machine.step(.hire(id: ids[1]))
+        try machine.step(machine.wires[1].delivery)
+        try machine.step(.hire(id: ids[0]))
+        #expect(machine.layout.runners.map(\.steps) == [[3, 5, 6], [4, 7, 8]])
+        for _ in 0..<2 {
+            let turn = try #require(machine.successors().first { try machine.formalCall(for: $0.action).arguments.first == ids[1].tlaValue })
+            try machine.step(turn.action)
+        }
+        #expect(machine.snapshot.queues.map(\.count) == [0, 1, 1, 0])
+        try machine.step(machine.wires[1].delivery)
+        #expect(machine.layout.runners.map(\.steps) == [[2, 3, 4]])
+        #expect(try machine._liveState.$workers[ids[0]] != nil)
+        #expect(try machine._liveState.$workers[ids[1]] == nil)
+    }
+
+    @Test("An actor drains the linked process and receives its output")
+    func actor() async throws {
+        let actor = try await LinkedShift.Machine.Actor()
+        let id = MemberID<ShiftWorker>()
+        try await actor.send(.hire(id: id))
+        try await actor.settle()
+        let model = try await actor.model
+        #expect(model.finished == 1)
+        #expect(model.$workers[id] == nil)
+    }
+}
+
+extension ProcessCopiesTests {
+    @Test("Fair turns of distinct copies carry distinct obligations, even at the empty start")
+    func fairCopies() throws {
+        let start = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        let conditions = try start.fairnessConditions()
+        let ids = MemberID<ShiftWorker>.pool(2)
+        var selected: [Set<String>] = []
+        for id in ids {
+            var machine = start
+            try machine.step(.hire(id: id))
+            var obligations = Set<String>()
+            for _ in 0..<2 {
+                let turn = try #require(machine.successors().first)
+                let matching = conditions.filter { $0.matches(turn.action) }
+                #expect(!matching.isEmpty)
+                for condition in matching {
+                    obligations.insert(condition.name)
+                    // The last turn removes its worker. That also counts as progress.
+                    let changed = try #require(condition.changes)
+                    #expect(try changed(machine.snapshot, turn.machine.snapshot))
+                }
+                machine = turn.machine
+            }
+            selected.append(obligations)
+        }
+        #expect(selected[0].isDisjoint(with: selected[1]))
+    }
+}
+
+extension ProcessCopiesTests {
+    @Test("Quiet owned copies serialize hires while linked copies can interleave every turn")
+    func graphs() throws {
+        let owned = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        let linked = try #require(LinkedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        let ownReport = try owned.checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
+        let linkedReport = try linked.checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
+        guard case .exhausted(let own) = ownReport.outcome, case .exhausted(let peer) = linkedReport.outcome else {
+            Issue.record("Expected both graphs to finish")
+            return
+        }
+        // Each graph has two phases, before and after the first completion.
+        // Owned allows only no worker, or one of two workers in one of two turns.
+        #expect(own.states.count == 10)
+        #expect(own.transitions.values.reduce(0) { $0 + $1.count } == 12)
+        // Each linked id cycles through absent, inbox, start, finish, outbox.
+        #expect(peer.states.count == 50)
+        #expect(peer.transitions.values.reduce(0) { $0 + $1.count } == 100)
+    }
+}

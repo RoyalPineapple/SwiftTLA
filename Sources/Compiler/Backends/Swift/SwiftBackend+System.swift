@@ -98,12 +98,16 @@ extension SwiftBackend {
         // An `@Owned` member's `@Outputs` method runs inside the step that makes the output: no wire, no queue.
         let linkedHandles = Set(system.members.filter(\.isLinked).map(\.handle))
         let handlers = system.handlers.filter {
-            !linkedHandles.contains($0.memberHandle) && !copies.contains($0.memberHandle)
+            !linkedHandles.contains($0.memberHandle)
         }.map { handler in
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
+            let many = copies.contains(handler.memberHandle)
+            let source = many ? "copiesFrom" : "from"
             return """
-            SwiftTLA.SystemHandler(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
-                handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
+            SwiftTLA.SystemHandler(\(source): \(index[handler.memberHandle] ?? 0), \(sender).self,
+                handler: { _model, _output\(many ? ", _id" : "") in
+                    try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))
+                },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
             """
         }
@@ -127,8 +131,13 @@ extension SwiftBackend {
         // The inside steps of a box, under its role. A box of `@Action` steps has none.
         for box in boxes {
             let inside = WiredSystemSyntax.insideCaseName(box.handle)
-            actionCases.append("case \(name(inside))(\(box.machine).Action)")
-            descriptions.append("case .\(name(inside))(let action): \"\(inside)(\\(action))\"")
+            if copies.contains(box.handle) {
+                actionCases.append("case \(name(inside))(SwiftTLA.MemberID<\(box.machine).SystemModel>, \(box.machine).Action)")
+                descriptions.append("case .\(name(inside))(let id, let action): \"\(inside)[\\(id)](\\(action))\"")
+            } else {
+                actionCases.append("case \(name(inside))(\(box.machine).Action)")
+                descriptions.append("case .\(name(inside))(let action): \"\(inside)(\\(action))\"")
+            }
         }
         var passthroughs: [String] = [], entries: [String] = []
         // The system's own effect family, from the same lines: `_systemOutput` gives an `Effect` only for a name that is
@@ -220,7 +229,11 @@ extension SwiftBackend {
             if copies.contains(member.handle) {
                 return """
                 SwiftTLA.SystemMember(copiesOf: \(member.machine).self, role: \(String(reflecting: member.handle)),
-                    linked: \(linkedHandles.contains(member.handle)), property: Property.\(role))
+                    linked: \(linkedHandles.contains(member.handle)), action: Action.\(inside),
+                    memberAction: { action in
+                        guard case .\(inside)(let id, let value) = action else { return nil }
+                        return (id, value)
+                    }, property: Property.\(role))
                 """
             }
             return """
@@ -251,7 +264,8 @@ extension SwiftBackend {
         }
         let insideActions = boxes.enumerated().map { position, box in
             let inside = name(WiredSystemSyntax.insideCaseName(box.handle))
-            return "if case .\(inside)(let value) = action { return (\(position), value) }"
+            let copy = copies.contains(box.handle) ? "_, " : ""
+            return "if case .\(inside)(\(copy)let value) = action { return (\(position), value) }"
         }
         let claims = system.claims.map { claim in
             let kind: String
