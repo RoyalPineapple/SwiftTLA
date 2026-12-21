@@ -7,9 +7,16 @@ extension SwiftEmitter {
               program.behavior.invariants.isEmpty, program.behavior.reachabilityProperties.isEmpty,
               program.behavior.temporalProperties.isEmpty, program.refinements.isEmpty,
               program.generatedRefinements.isEmpty,
-              program.behavior.constraint == nil, program.behavior.fairness.isEmpty,
-              let assumption = program.behavior.assume else {
+              program.behavior.constraints.isEmpty, program.behavior.fairness.isEmpty,
+              !program.behavior.assumptions.isEmpty else {
             throw unsupported("assumption-only module with no state, actions, or selected state checks")
+        }
+        let terms = try program.behavior.assumptions.map { clause in
+            guard let query = clause.loweredQuery else { throw unsupported("missing assumption expression") }
+            return query.expression
+        }
+        let assumption = terms.dropFirst().reduce(terms[0]) {
+            .init(operation: .and, resultType: .bool, children: [$0, $1])
         }
         var declarations = try configurationDeclarations(includeStoredConfiguration: false)
         declarations += try valueTypeDeclarations()
@@ -25,8 +32,8 @@ extension SwiftEmitter {
         })
         printTOutputName = "_evaluatedValues"
         defer { printTOutputName = nil }
-        let assumptionExpression = try expression(assumption.expression, state: "", substitutions: substitutions)
-        var pending = [assumption.expression]
+        let assumptionExpression = try expression(assumption, state: "", substitutions: substitutions)
+        var pending = [assumption]
         var recordsOutput = false
         while let candidate = pending.popLast() {
             if candidate.operation == .printT || candidate.operation == .printReturning { recordsOutput = true; break }
