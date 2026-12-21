@@ -491,6 +491,14 @@ message: a full queue waits, but a refused message is a finding.
 A member that holds linked members brings the steps that move their messages
 into the model that holds it, named after the member (`door_chime_receive`).
 
+Copies of an owned member (`[MemberID<Light>: Light]`) are a function from the
+ids the model holds to each copy's record. The ids come from a constant set of
+model values, `LightIDs`; `swifttla-export --copies lights=2` writes
+`LightIDs = {Light1, Light2}` into the configuration, as
+`#check(Hub.self, copies: [\.lights: 2])` bounds the check. An action's id
+parameter ranges over that set, `lights[id]?.toggle()` runs the copy's action
+only when the model holds the id, and a member's claim holds of every copy.
+
 Beside `<Name>.tla` and `<Name>.cfg`, `swifttla-export` writes
 `<Name>.names.json`: the Swift name behind each TLA+ variable and action
 (`chime_inbox` is `$chime.inbox`, `chime_receive` is `$chime.receive`,
@@ -505,7 +513,7 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
   field.
 - Copies with a `@Process`, copies with
   temporal claims, and copies that hold members of their own.
-- The TLA+ export of copies.
+- The TLA+ export of copies of a member with helpers.
 - The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a member made with values, a member with temporal claims,
   or a member that starts with `#anyOf`.

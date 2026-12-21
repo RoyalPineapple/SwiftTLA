@@ -316,7 +316,7 @@ final class Translator {
     func belongs(_ value: TLA, to type: ModelType) -> TLA {
         guard type.needsStructuralCheck else { return .infix(.isIn, value, values(of: type)) }
         switch type {
-        case .bool, .int, .string: return .infix(.isIn, value, values(of: type))
+        case .bool, .int, .string, .identifier: return .infix(.isIn, value, values(of: type))
         case .enumeration(let declared):
             // Only project a case after checking its domain. Cases can have unrelated field types.
             return declared.cases.reversed().reduce(TLA.bool(false)) { other, item in
@@ -353,6 +353,10 @@ final class Translator {
             modules.insert(.integers)
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
+        // The pool of ids a check takes, a constant set of model values: `HubLightIDs`.
+        case .identifier(let model):
+            // The model has a pool for every id type it holds: `Model` checks so.
+            return .name(names.pools[self.model.pools.firstIndex { $0.model == model }!])
         case .enumeration(let declared): return .set(declared.cases.map { .string($0.text) })
         case .dictionary(let key, let value):
             // Not every dictionary: only those with every key. `belongs` does not come here.
@@ -375,7 +379,7 @@ extension ModelType {
     /// Dictionaries and tagged cases need a membership test at the actual value.
     var needsStructuralCheck: Bool {
         switch self {
-        case .bool, .int, .string: false
+        case .bool, .int, .string, .identifier: false
         case .enumeration(let declared): declared.tagged
         case .dictionary: true
         case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck

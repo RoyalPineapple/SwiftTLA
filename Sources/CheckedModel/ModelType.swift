@@ -15,6 +15,9 @@ public indirect enum ModelType: Hashable, Sendable {
     case dictionary(ModelType, ModelType)
     /// A Swift `struct` of stored properties: a value with named parts.
     case record(Record)
+    /// `MemberID<Light>`: the key of one copy of the member model `Light`. Two ids are equal or not, and nothing else
+    /// is known about them. A check takes them from a pool of a given size.
+    case identifier(String)
 
     public struct Record: Hashable, Sendable {
         public struct Field: Hashable, Sendable {
@@ -49,7 +52,7 @@ public indirect enum ModelType: Hashable, Sendable {
     /// Whether an optional appears directly inside an optional anywhere in the type.
     public var hasNestedOptional: Bool {
         switch self {
-        case .bool, .int, .string: false
+        case .bool, .int, .string, .identifier: false
         case .enumeration(let declared): declared.cases.contains { $0.fields.contains { $0.type.hasNestedOptional } }
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
@@ -65,7 +68,7 @@ public indirect enum ModelType: Hashable, Sendable {
     public var element: ModelType? {
         switch self {
         case .set(let element), .array(let element): element
-        case .bool, .int, .string, .optional, .enumeration, .record, .dictionary: nil
+        case .bool, .int, .string, .optional, .enumeration, .record, .dictionary, .identifier: nil
         }
     }
 }
@@ -82,6 +85,7 @@ extension ModelType: CustomStringConvertible {
         case .enumeration(let declared): "enum(\(declared.name))"
         case .record(let declared): "record(\(declared.name))"
         case .dictionary(let key, let value): "dictionary(\(key), \(value))"
+        case .identifier(let model): "MemberID<\(model)>"
         }
     }
 }
