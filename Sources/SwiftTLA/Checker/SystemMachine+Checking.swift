@@ -297,7 +297,7 @@ extension SystemMachine {
             return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
         for (index, member) in members.enumerated() {
-            conditions += try member.fairness(snapshot.members[index], index)
+            conditions += try withIDPools { try member.fairness(snapshot.members[index], index) }
         }
         return conditions
     }
