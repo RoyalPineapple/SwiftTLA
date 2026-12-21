@@ -294,11 +294,11 @@ struct LinkedPreparationTests {
     /// postpone cancellation until the held worker has timed out.
     private final class CancellationGate: Sendable {
         private struct State: Sendable {
+            var finished = false
             var cancelledAtJoin = false
             var timedOut = false
         }
 
-        let started = DispatchSemaphore(value: 0)
         private let entered = DispatchSemaphore(value: 0)
         private let siblingFinished = DispatchSemaphore(value: 0)
         private let release = DispatchSemaphore(value: 0)
@@ -317,10 +317,17 @@ struct LinkedPreparationTests {
 
         var cancelledAtJoin: Bool { storage.withLock { $0.cancelledAtJoin && !$0.timedOut } }
 
+        func finished() {
+            storage.withLock { $0.finished = true }
+            entered.signal()
+        }
+
         func coordinate(cancel: () -> Void) {
-            started.wait()
-            let deadline = DispatchTime.now() + 5
-            let ready = entered.wait(timeout: deadline) == .success && siblingFinished.wait(timeout: deadline) == .success
+            // Setup and, for partition jobs, the whole discovery precede this
+            // event. An early return must also wake the coordinator.
+            entered.wait()
+            guard !storage.withLock({ $0.finished }) else { return }
+            let ready = siblingFinished.wait(timeout: .now() + 5) == .success
             cancel()
             storage.withLock { $0.cancelledAtJoin = ready }
             release.signal()
@@ -363,7 +370,7 @@ struct LinkedPreparationTests {
         let storage = ReductionStorage(root: directory)
         let gate = CancellationGate(held: held, sibling: sibling)
         let task = Task.detached {
-            gate.started.signal()
+            defer { gate.finished() }
             return try request.linkedSearch(initial: starts, maximumStates: 1_000_000, storage: storage,
                                             workers: 2, observe: { gate.observe($0) })
         }
