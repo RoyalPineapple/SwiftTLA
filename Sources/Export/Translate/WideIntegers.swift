@@ -15,7 +15,7 @@ extension Model {
                 case .intSubtract, .intNegate, .intAbsolute: subtraction = true
                 case .intMultiply: multiplication = true
                 case .intAdd, .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual, .intMinimum, .intMaximum,
-                    .and, .or, .not, .equal, .notEqual, .setContains: break
+                    .and, .or, .not, .equal, .notEqual, .setContains, .closedRange, .halfOpenRange, .rangeMembers: break
                 default: unsupported = "\(operation)"
                 }
             case .quantified(.countWhere, _, _, _): unsupported = "count(where:)"
@@ -69,6 +69,21 @@ extension Model {
 
 extension ConfiguredInteger {
     static func word(_ value: Int) -> TLA { TLA(literalSyntax(value), .closed) }
+
+    /// TLC enumerates ordinary offsets. The Swift values are words even when
+    /// both bounds happen to fit in a TLC integer. The last sum is at most upper.
+    func members(from lower: Int, to upper: Int, closed: Bool, index: TLAName) throws(ExportDefect) -> TLA {
+        let (width, overflow) = upper.subtractingReportingOverflow(lower)
+        guard !overflow, width >= 0, width <= Int(Int32.max) - (closed ? 1 : 0) else {
+            throw ExportDefect("The 64-bit range must be ordered and its size must fit in a TLC integer")
+        }
+        let count = closed ? width + 1 : width
+        if count == 0 { return .set([]) }
+        let offset = TLA.tuple([TLA(Self.marker, .closed), .int(0), .int(0),
+            .infix(.integerDivision, .name(index), .int(65536)), .infix(.modulus, .name(index), .int(65536))])
+        let word = TLA.call(TLAName(add)!, [Self.word(lower), offset])
+        return .map(word, index, in: .infix(.range, .int(0), .int(count - 1)))
+    }
 
     /// The arithmetic and the guard use the same operands, after earlier Swift
     /// assignments have been substituted. Sequencer scopes the guard to this path.

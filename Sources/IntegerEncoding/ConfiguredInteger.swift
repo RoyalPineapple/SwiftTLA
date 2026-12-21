@@ -52,10 +52,11 @@ package struct ConfiguredInteger: Sendable {
         literalSyntax(value).description
     }
 
+    /// The wire tag itself must bypass the user-string escape for this prefix.
+    package static var marker: ExprSyntax { ExprSyntax(StringLiteralExprSyntax(content: tag)) }
+
     package static func literalSyntax(_ value: Int) -> ExprSyntax {
         let word = limbs(value)
-        // The wire tag itself must bypass the user-string escape for this prefix.
-        let marker = ExprSyntax(StringLiteralExprSyntax(content: tag))
         let limbs = [word.high, word.first, word.second, word.low].map { ExprSyntax(literal: $0) }
         let elements = ExprListSyntax(([marker] + limbs).enumerated().map { index, value in
             ExpressionElementSyntax(expression: value, trailingComma: index == limbs.count ? nil : .commaToken(trailingTrivia: .space))
