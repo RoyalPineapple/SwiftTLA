@@ -65,6 +65,7 @@ import SwiftTLAMacros
 ///
 /// Round robin guarantees weak fairness. With three or more steps, the environment can disable one step at precisely the picks that would reach it, allowing repeated overtaking.
 ///
+/// Each pick toggles the chosen step’s phase. Both phases carry the same progress obligation, so a historical pick cannot satisfy a later obligation.
 /// `ran`, `outcome`, `ranAccepted`, `ranSent`, `overtaken`, and the numeric queue evidence support the claims in the engine model. The live scheduler retains `order` and operates on the actual typed queues and member states.
 @TLAModel
 struct SystemScheduling {
@@ -148,6 +149,10 @@ struct SystemScheduling {
     private(set) var ranAccepted: Bool = false
     /// The wire on which the last pick sent, or zero.
     private(set) var ranSent: Int = 0
+    /// Whether the last inside step admitted its actual queue edge.
+    private(set) var ranAdmitted = true
+    /// Each inside step changes phase exactly when it runs.
+    private(set) var progress: [Bool]
     /// For each step, with oldest first, the picks since it last ran at which it was enabled and another step ran,
     /// counted up to the number of steps.
     private(set) var overtaken: [Int]
@@ -167,6 +172,7 @@ struct SystemScheduling {
         replies = Array(repeating: 0, count: senders.count + processes)
         order = (1..<senders.count + processes + 1).map { step in step }
         overtaken = Array(repeating: 0, count: senders.count + processes)
+        progress = Array(repeating: false, count: senders.count + processes)
     }
 
     // MARK: The decisions `SystemMachine` calls
@@ -413,7 +419,10 @@ struct SystemScheduling {
         lastRemoved = decision == Delivery.wait ? -1
             : queueIDs[chosen - 1][Self.frontIndex(queued: queueIDs[chosen - 1].count) - 1]
         queueIDs = (0..<wires).map { wire in queueAfter(wire: wire, taking: taken[wire], adding: added[wire]) }
-        length = Self.plus(Self.minus(length, taken), added)
+        let remaining = Self.minus(length, taken)
+        let after = Self.plus(remaining, added)
+        ranAdmitted = Self.admits(before: remaining, after: after, capacities: capacities)
+        length = after
         sent = Self.counted(sent, added, capacities: capacities)
         removed = Self.counted(removed, taken, capacities: capacities)
         overtaken = oldestFirst
@@ -425,6 +434,8 @@ struct SystemScheduling {
             : overtaken
         order = Self.afterRunning(chosen, in: order)
         ran = chosen
+        let previousPhase = progress[chosen - 1]
+        progress[chosen - 1] = !previousPhase
         ranAccepted = accepting.contains(chosen)
         ranSent = sending
         outcome = chosen > wires ? Outcome.processTurn : Outcome.delivered
@@ -530,17 +541,16 @@ struct SystemScheduling {
         outcome != Outcome.delivered || ranAccepted
     }
 
-    // An inside step sends only when its receiver takes the message or it is a process step, and only what the
-    // capacity admits: a delivery's reply and a process step's message obey the rule an outside input obeys. Like
-    // `queueWithinCapacity`, it holds while no outside input sends more than a wire's capacity on it.
+    // A pick records admission at the edge where it changes the queues. Later
+    // environment inputs cannot alter the evidence for that completed edge.
     @Invariant var insideSendsAreAdmitted: Bool {
-        ranSent == 0
-            || ((outcome == Outcome.delivered || outcome == Outcome.processTurn)
-                && length[ranSent - 1] <= capacities[ranSent - 1])
+        ranAdmitted && (ranSent == 0 || outcome == Outcome.delivered || outcome == Outcome.processTurn)
     }
 
-    // Weak fairness of each wire and process: a step that stays enabled runs. Needs weak fairness of `pick`.
-    @Temporal func enabledStepRuns(@In(\Self.insideSteps) step: Int) -> TemporalProperty {
-        .leadsTo(enabledNow.contains(step), ran == step || !enabledNow.contains(step))
+    // Weak fairness of each wire and process. Both values of the progress phase
+    // must lead to a fresh pick of that step or to its becoming disabled.
+    @Temporal func enabledStepRuns(@In(\Self.insideSteps) step: Int, phase: Bool) -> TemporalProperty {
+        .leadsTo(enabledNow.contains(step) && progress[step - 1] == phase,
+                 progress[step - 1] != phase || !enabledNow.contains(step))
     }
 }

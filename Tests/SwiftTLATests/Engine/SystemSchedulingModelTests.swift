@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLAMacros
 @testable import SwiftTLAEngineModels
 import Testing
 import UpstreamParity
@@ -482,5 +483,74 @@ struct SystemSchedulingModelTests {
         let (distinct, stdout) = try pinnedTLCDistinctStates(try Self.rendered(scenario),
                                                              id: "system-scheduling-\(instance)")
         #expect(distinct == graph.transitions.count, "TLC and the native checker disagree on the state count\n\(stdout)")
+    }
+}
+
+extension SystemSchedulingModelTests {
+    @Test("An earlier pick cannot satisfy a new obligation while the same process stays ready")
+    func progressPhasesRequireFreshPicks() throws {
+        for oldestFirst in [false, true] {
+            var machine = try Machine.makeMachine(configuration: Self.processesOnly(2, oldestFirst: oldestFirst))
+            try machine.send(.enable(step: 1))
+            try machine.send(.enable(step: 2))
+            #expect(machine.state.progress == [false, false])
+            try machine.send(.pick)
+            #expect(machine.state.progress == [true, false])
+            try machine.send(.pick)
+            #expect(machine.state.progress == [true, true])
+            try machine.send(.pick)
+            #expect(machine.state.progress == [false, true])
+            #expect(machine.state.ready == [1, 2])
+        }
+    }
+
+    @Test("A delivery that replaces a full queue’s front is admitted at its actual edge")
+    func admissionBelongsToThePick() throws {
+        let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
+                                   capacities: [1], oldestFirst: false)
+        var machine = try Machine.makeMachine(configuration: config)
+        try machine.send(.input(box: 1, first: 1, second: 0))
+        try machine.send(.accept(wire: 1))
+        try machine.send(.answer(step: 1, sending: 1))
+        try machine.send(.pick)
+        #expect(machine.state.ranAdmitted)
+        #expect(machine.state.ranSent == 1)
+        #expect(machine.state.length == [1])
+        #expect(try machine.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1).isEmpty)
+        var wrong = machine.state
+        wrong.ranAdmitted = false
+        let rejected = Machine._machineForRefinement(wrong, configuration: config)
+        #expect(try rejected.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1) == [.insideSendsAreAdmitted])
+    }
+}
+
+/// Step 1 ran once before a continuously ready step stopped making progress.
+/// The unfair scheduler may leave its last pick unchanged while the independent environment takes turns.
+@TLAModel
+private struct StarvingScheduler {
+    private(set) var progress = [true, false]
+    private(set) var ran = 1
+
+    @Unfair @Action mutating func pick() {
+        progress[0] = !progress[0]
+        ran = 1
+    }
+
+    @Fair @Action mutating func environment() {
+        progress[1] = !progress[1]
+    }
+
+    @Temporal func enabledStepRuns(phase: Bool) -> TemporalProperty {
+        .leadsTo(progress[0] == phase, progress[0] != phase)
+    }
+}
+
+extension SystemSchedulingModelTests {
+    @Test("An unfair pick loop with a stale last pick violates fresh progress")
+    func unfairNegativeControl() throws {
+        let scenario = CheckRequest<StarvingScheduler.Machine>(
+            "StarvingScheduler", checking: [.enabledStepRuns], deadlock: nil)
+        let graph = try scenario.explore(maximumStates: 200_000)
+        #expect(graph.temporalResults[.enabledStepRuns]?.status == .violated)
     }
 }
