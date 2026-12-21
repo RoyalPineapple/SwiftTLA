@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+import SwiftTLACompiler
 import SwiftTLAModelExpansion
 import Testing
 
@@ -53,12 +53,7 @@ struct LinkedSharedTypeGeneratedDigestTests {
         let context = BasicMacroExpansionContext()
         let members = try host.expansion(of: mark, providingMembersOf: model, conformingTo: [], in: context)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics)")
-        let witness = try #require(members.compactMap { $0.as(VariableDeclSyntax.self) }.first {
-            $0.bindings.first?.pattern.trimmedDescription == "_swiftTLAGeneratedSwift"
-        })
-        let getter = try #require(witness.bindings.first?.accessorBlock?.getterBody)
-        let returned = try #require(getter.last?.item.as(ReturnStmtSyntax.self)?.expression?.as(TupleExprSyntax.self))
-        return try #require(returned.elements.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue)
+        return try generatedSwiftDigest(in: members)
     }
 
     @Test func changesToUsedSharedTypesAffectOnlyConsumers() throws {

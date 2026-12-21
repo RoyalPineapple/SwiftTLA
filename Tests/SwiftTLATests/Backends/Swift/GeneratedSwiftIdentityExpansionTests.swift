@@ -2,7 +2,6 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
-@testable import SwiftTLACompiler
 
 struct GeneratedSwiftIdentityExpansionTests {
     private static let leaf = """
@@ -26,11 +25,7 @@ struct GeneratedSwiftIdentityExpansionTests {
         let model = try #require(Parser.parse(source: output).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "DigestLeaf" })
         let members = model.memberBlock.members
-        let witness = try #require(members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
-            .first { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "_swiftTLAGeneratedSwift" })
-        let getter = try #require(witness.accessorBlock?.getterBody)
-        let returned = try #require(getter.last?.item.as(ReturnStmtSyntax.self)?.expression?.as(TupleExprSyntax.self))
-        let digest = try #require(returned.elements.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue)
+        let digest = try generatedSwiftDigest(in: members.map(\.decl))
         let machine = try #require(members.compactMap { $0.decl.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         #expect(machine.description.contains(".init(file: \"\(GeneratorDriverAgreementTests.absolutePath)\", line: "))
         return (digest, GeneratorDriverAgreementTests.tokens(machine))

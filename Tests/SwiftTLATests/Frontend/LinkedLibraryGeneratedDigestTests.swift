@@ -8,8 +8,6 @@ import SwiftTLAModelExpansion
 import Testing
 
 struct LinkedLibraryGeneratedDigestTests {
-    private enum WitnessError: Error { case missingGetter }
-
     private struct Host<Library: TLALinked>: ModelExpansion {
         static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked + [Library.self] }
     }
@@ -89,14 +87,7 @@ struct LinkedLibraryGeneratedDigestTests {
         let context = BasicMacroExpansionContext()
         let members = try host.expansion(of: mark, providingMembersOf: model, conformingTo: [], in: context)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics)")
-        let witness = try #require(members.compactMap { $0.as(VariableDeclSyntax.self) }.first {
-            $0.bindings.first?.pattern.trimmedDescription == "_swiftTLAGeneratedSwift"
-        })
-        let accessors = try #require(witness.bindings.first?.accessorBlock?.accessors)
-        guard case .getter(let statements) = accessors else { throw WitnessError.missingGetter }
-        let returned = try #require(statements.compactMap { $0.item.as(ReturnStmtSyntax.self) }.first)
-        let value = try #require(returned.expression?.as(TupleExprSyntax.self)?.elements.first?.expression.as(StringLiteralExprSyntax.self))
-        return try #require(value.representedLiteralValue)
+        return try generatedSwiftDigest(in: members)
     }
 
     @Test func changingAdmissionRulesChangesOnlyTheDependentDigest() throws {
