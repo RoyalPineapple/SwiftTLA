@@ -613,7 +613,7 @@ extension ModelExpansion {
                     "fileprivate init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
                 ]))
             }
-            if let own = system?.own, let syntax = try? StructModelSyntax.read(own.view) {
+            if let own = system?.own {
                 // An own part that holds no state loads nothing: its members are loaded one by one. A configured model
                 // is never loaded from its own part's state alone: its steps load it with its configuration
                 // (`_swiftTLASystemLoading`), and its own part holds no state (the reader refuses any).
@@ -621,7 +621,7 @@ extension ModelExpansion {
                 let loading = configured
                     ? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) { "
                         + "fatalError(\"A configured model is loaded with its configuration.\") }"
-                    : syntax.loadingInitializer ?? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) {}"
+                    : loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)))
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions
@@ -630,12 +630,10 @@ extension ModelExpansion {
         // process. This callback does not have to lower the action bodies again.
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
         let checked = Gate.check(declaration: model)
-        guard checked.diagnostics.isEmpty,
-              let syntax = try? StructModelSyntax.read(model, checked: checked), syntax.header.state != nil else { return [] }
-        var extensions: [ExtensionDeclSyntax] = []
-        if let loading = syntax.loadingInitializer {
-            extensions.append(try loadingExtension(of: type, members: [loading]))
-        }
+        guard checked.diagnostics.isEmpty else { return [] }
+        let storage = Gate.NativeStorage(model, checked: checked)
+        guard storage.hasMachine else { return [] }
+        let extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions

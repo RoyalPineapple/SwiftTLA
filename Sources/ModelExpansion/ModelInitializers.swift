@@ -144,3 +144,26 @@ private struct InitializerField {
     let setting: Bool
     let assignment: String
 }
+
+extension ModelExpansion {
+    /// Load a snapshot without running the authored initializer or choosing a new start.
+    /// The extension preserves Swift's memberwise initializer on the original struct.
+    static func loadingInitializer(_ storage: Gate.NativeStorage) -> String {
+        var parameters = ["_swiftTLALoading _swiftTLAState: State"]
+        var assignments = storage.state.map { "self.`\($0)` = _swiftTLAState.`\($0)`" }
+        if !storage.settings.isEmpty {
+            parameters.append("configuration _swiftTLAConfiguration: Configuration")
+            assignments += storage.settings.map { "self.`\($0)` = _swiftTLAConfiguration.`\($0)`" }
+        }
+        if let position = storage.position {
+            let type = switch position {
+            case .single: "Position"
+            case .family(let key): "[\(key.trimmedDescription): Position]"
+            }
+            parameters.append("position _swiftTLALoadedPosition: \(type)? = nil")
+            assignments.append("if let _swiftTLALoadedPosition { self._swiftTLAPosition = _swiftTLALoadedPosition }")
+        }
+        let access = storage.position == nil ? "" : "private "
+        return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
+    }
+}
