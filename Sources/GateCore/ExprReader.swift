@@ -10,7 +10,7 @@ struct ExprReader {
     var readsArrival = false
     var recordsEvaluations = false
     /// The authored actions a claim or another action can ask about.
-    var selectedActions: [FunctionDeclSyntax] = []
+    var selectedActions: [Gate.ActionHeader] = []
     /// In an action constraint, parameter i is field i after the turn.
     var readsNext = false
     var readsInitialChoices = false
