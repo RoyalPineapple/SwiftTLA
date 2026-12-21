@@ -6,7 +6,7 @@ extension ExportedModule {
     /// Two paths can reach the same target. TLC needs the file once and both dependency edges.
     package func comparisonBundle(
         checking names: Set<TLAName>, checkDeadlock: Bool,
-        behavior: ExportedConfiguration.Behavior = .specification, symmetry: TLAName? = nil
+        behavior: ExportedConfiguration.Behavior = .specification, symmetry: TLAName? = nil, identity: CompilationIdentity? = nil
     ) throws -> TLAModuleBundle {
         var modules: [String: TLAModuleFile] = [:]
         var edges: [TLAModuleBundle.ModuleDependency] = []
@@ -25,9 +25,17 @@ extension ExportedModule {
         }
         let configuration = try checks.selecting(names, checkDeadlock: checkDeadlock, behavior: behavior, symmetry: symmetry)
         try visit(self)
-        let bundle = TLAModuleBundle.external(
-            root: .init(name: identifiers.module.text, tla: tla, cfg: configuration),
-            imports: modules.values.sorted { $0.name < $1.name }, dependencies: edges)
+        let root = identifiers.module.text
+        let provenance: TLAModuleBundle.Provenance
+        if let identity {
+            let ownership = [TLAModuleBundle.OwnershipEntry(moduleName: root, owningRoot: root, structuralPath: [])]
+                + edges.map { .init(moduleName: $0.importedModule, owningRoot: root, structuralPath: $0.structuralPath) }
+            provenance = .compiled(identity: identity, ownership: ownership, dependencies: edges)
+        } else {
+            provenance = .external(dependencies: edges)
+        }
+        let bundle = TLAModuleBundle(root: .init(name: root, tla: tla, cfg: configuration),
+            imports: modules.values.sorted { $0.name < $1.name }, provenance: provenance)
         try bundle.validateDeclaredClosure()
         return bundle
     }

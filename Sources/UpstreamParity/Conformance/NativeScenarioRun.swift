@@ -38,7 +38,7 @@ package struct NativeScenarioRun: Sendable {
     package let deadlockExpectation: ValidationExpectation?
     package let coverage: ScenarioCheckCoverage
 
-    package init<Scenario: ModelValidationScenario>(_ scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int) throws {
+    package init<Scenario: ModelValidationScenario>(_ scenario: Scenario, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int) throws {
         if case .simulation = scenario.checkingMode {
             throw NativeValidationRunnerError.unavailable("simulation requires sampled validation")
         }

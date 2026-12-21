@@ -190,7 +190,7 @@ package enum ValidationEvidenceComparison {
 
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        actions: [RenderedAction], rendered supplied: RenderedSpecification? = nil, to directory: URL, spoolExecutable: URL? = nil,
+        actions: [RenderedAction], rendered supplied: (any GraphSpecification)? = nil, to directory: URL, spoolExecutable: URL? = nil,
         prepared: GeneratedSpool? = nil, stateComparison: NativeStateComparison? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let decoder = JSONDecoder()

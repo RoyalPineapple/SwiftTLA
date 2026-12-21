@@ -492,14 +492,20 @@ public struct CompiledModel: Sendable {
         return try compilation.program.render(assumptions: scenario)
     }
 
-    /// Projects the authored typed expectations from the compiled Swift scenario.
-    package func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
+    /// Tie a native run to the same source declaration before choosing its formal checks.
+    package func validatedIdentity<Scenario: ModelValidationScenario>(for scenario: Scenario) throws -> CompilationIdentity {
         guard scenario.compilationIdentity == compilation.program.identity.value,
               emitsMachine(Scenario.Machine.self) else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
                 expected: compilation.typeName, actual: String(describing: Scenario.Machine.self),
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
+        return compilation.program.identity
+    }
+
+    /// Projects the authored typed expectations from the compiled Swift scenario.
+    package func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
+        _ = try validatedIdentity(for: scenario)
         if let parameters = try scenario.externalRunParameters() {
             return try compilation.program.render(external: scenario, parameters: parameters,
                 refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)

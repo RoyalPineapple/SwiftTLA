@@ -3,12 +3,13 @@ import SwiftTLA
 import SwiftTLACompiler
 
 package struct NativeCounterexampleRun: Sendable {
-    package let rendered: RenderedSpecification
+    package let rendered: any GraphSpecification
     package let checks: ModelCheckResults
     private let compareTrace: @Sendable (Data, TLCExecutionOutcome, String) throws -> PropertyComparison
 
-    package init<Machine: StateMachine>(_ result: SafetyCounterexample<Machine>,
-        initialMachines: [Machine], rendered: RenderedSpecification, maximumStates: Int) throws {
+    package init<Machine: StateMachine>(
+        _ result: SafetyCounterexample<Machine>,
+        initialMachines: [Machine], rendered: any GraphSpecification, maximumStates: Int) throws {
         guard let machine = initialMachines.first, !result.trace.isEmpty, !result.violations.isEmpty else {
             throw EvidenceFormatError.invalidField(record: "counterexample", field: "missing native witness")
         }

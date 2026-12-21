@@ -62,7 +62,7 @@ package enum GeneratedTLCOracle {
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.
     /// An unchanged generated machine can reuse its previously captured TLC evidence.
     package static func cacheKey<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, pin: TLCReferencePin
+        scenario: Scenario, id: String, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int, pin: TLCReferencePin
     ) throws -> String {
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let names = scenario.formalPropertyNames
@@ -159,7 +159,7 @@ package enum GeneratedTLCOracle {
     }
 
     package static func capture<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, timeout: TimeInterval,
+        scenario: Scenario, id: String, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int, timeout: TimeInterval,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> GeneratedTLCOracleReport {
@@ -390,7 +390,7 @@ package enum GeneratedTLCOracle {
     }
 
     private static func captureInitialEvaluationFailure(
-        rendered: RenderedSpecification, id: String, maximumStates: Int,
+        rendered: any GraphSpecification, id: String, maximumStates: Int,
         timeout: TimeInterval, tools: ResolvedTLCToolchain, pin: TLCReferencePin,
         directory: URL, work: URL, process: TLCProcessAdapter
     ) throws -> ValidationVerdict? {
@@ -464,8 +464,9 @@ package enum GeneratedTLCOracle {
         ["-simulate", "num=\(traces)", "-depth", "\(maximumDepth)", "-seed", "1"]
     }
 
-    package static func verdict(for name: String, outcome: TLCExecutionOutcome,
-        rendered: RenderedSpecification, retained: URL) throws -> ValidationVerdict {
+    package static func verdict(
+        for name: String, outcome: TLCExecutionOutcome,
+        rendered: any GraphSpecification, retained: URL) throws -> ValidationVerdict {
         if outcome == .completed {
             return rendered.reachabilityNames.contains(name) ? .unreachable : .satisfied
         }

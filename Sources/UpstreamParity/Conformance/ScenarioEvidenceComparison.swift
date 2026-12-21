@@ -5,7 +5,7 @@ import SwiftTLACompiler
 package enum ScenarioEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        rendered supplied: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil,
+        rendered supplied: any GraphSpecification, to directory: URL, spoolExecutable: URL? = nil,
         prepared: ValidationEvidenceComparison.GeneratedSpool? = nil, stateComparison: NativeStateComparison? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
@@ -110,7 +110,7 @@ package enum ScenarioEvidenceComparison {
     }
 
     private static func compareSampled<Scenario: ModelValidationScenario>(
-        scenario: Scenario, caseID: String, rendered: RenderedSpecification, native: URL, oracle: URL,
+        scenario: Scenario, caseID: String, rendered: any GraphSpecification, native: URL, oracle: URL,
         to directory: URL
     ) throws -> ValidationEvidenceComparisonReport {
         guard case .simulation(let traces, let maximumDepth) = scenario.checkingMode else {
@@ -212,7 +212,7 @@ package enum ScenarioEvidenceComparison {
     }
 
     private static func verifyInitialEvaluationFailure(
-        rendered: RenderedSpecification, caseID: String,
+        rendered: any GraphSpecification, caseID: String,
         swift: NativeValidationReport, tlc: GeneratedTLCOracleReport,
         oracle: URL, graphProcess: [String: Any]?
     ) throws {
