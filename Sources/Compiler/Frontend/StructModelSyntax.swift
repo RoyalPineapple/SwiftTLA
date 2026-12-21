@@ -366,6 +366,12 @@ package struct StructModelSyntax {
                 throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
             }
         }
+        if let process {
+            for method in process.implicitMethods {
+                let normalized = ThrowingActionSyntax<StructDeclSyntax>.normalizedRegion(method)
+                actions.append(try process.turn(normalized, primitives: primitives))
+            }
+        }
         // A model with state and no steps is valid: it is checked on its starting states.
         if actions.isEmpty, process == nil {
             // Outputs are sent by steps. With neither steps nor state, the struct is the own part of a model with members,
@@ -492,6 +498,7 @@ package struct StructModelSyntax {
                 procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
+            + (process?.implicitMethods.map(DeclSyntax.init) ?? [])
     }
 
     static func attribute(named name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {

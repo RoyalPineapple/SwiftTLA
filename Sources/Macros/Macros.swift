@@ -242,7 +242,8 @@ public macro Outputs() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Fo
 public macro Refinement(behavior: ModelBehavior = .specification) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Each awaited `@Step` method owns one atomic turn. Give a process family an `@In` parameter.
+/// Each synchronous region of an instance process and each awaited `@Step` method owns one atomic turn.
+/// A static process orders its steps. Give a process family an `@In` parameter.
 /// A procedure needs no mark: an async instance method that awaits steps is one. Await it after a step.
 /// An enabled process runs under weak fairness. This applies to each member of a family.
 /// Use `@Fair(.strong)` on the process for strong fairness or `@Unfair` on a step that can wait forever.
