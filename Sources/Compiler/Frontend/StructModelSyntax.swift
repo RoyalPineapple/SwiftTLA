@@ -105,7 +105,7 @@ package struct StructModelSyntax {
     /// What the generated machine needs to build the author's struct and call its `@Action` methods.
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
         let methods = actions.map { action in
-            (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
+            (action.function.name.sourceIdentifierName, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
                 domains: action.isProcessTurn ? [] : action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
@@ -382,6 +382,7 @@ package struct StructModelSyntax {
         var configuration: [Gate.StoredProperty] = []
         var constants: [VariableDeclSyntax] = []
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
+        let checkedActions = Dictionary((checked?.model?.actions ?? []).map { ($0.name.swift, $0.name) }) { first, _ in first }
         var actions: [ActionMethod] = []
         var properties: [CheckingProperty] = []
         for member in members {
@@ -393,7 +394,7 @@ package struct StructModelSyntax {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: attribute)
                     }
-                    actions.append(try actionMethod(function, attribute: attribute))
+                    actions.append(try actionMethod(function, attribute: attribute, checked: checkedActions[function.name.text]))
                 } else if let process, process.names.contains(function.name.sourceIdentifierName),
                           !procedures.contains(where: { $0.swiftName == function.name.sourceIdentifierName }) {
                     actions.append(try process.turn(function, primitives: primitives))
@@ -576,6 +577,15 @@ package struct StructModelSyntax {
         return "[\(parameter.type.trimmedDescription): Position]"
     }
 
+    /// The action enum and the dispatch table share the same case names and labels.
+    var actionCases: [ActionMethod] {
+        actions + procedureTurns.map { turn, name in
+            ActionMethod(function: turn.function, formalName: name,
+                swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
+                parameters: turn.parameters, fairness: nil, fairnessProjection: nil)
+        }
+    }
+
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
     package func generatedDeclarations() -> [DeclSyntax] {
         let access = model.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
@@ -587,12 +597,7 @@ package struct StructModelSyntax {
         if !settings.isEmpty {
             source += "\(access)struct \(Self.configurationTypeName) {\n\(members(settings.map(recordField)))\n}\n"
         }
-        let procedureCases = procedureTurns.map { turn, name in
-            ActionMethod(function: turn.function, formalName: name,
-                swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
-                parameters: turn.parameters, fairness: nil, fairnessProjection: nil)
-        }
-        let allActions = actions + procedureCases
+        let allActions = actionCases
         let cases = allActions.map { action in
             let payload = action.parameters.isEmpty ? ""
                 : "(" + action.parameters.map { "\($0.label): \($0.type.trimmedDescription)" }.joined(separator: ", ") + ")"
@@ -641,7 +646,7 @@ package struct StructModelSyntax {
     }
 
     private static func actionMethod(
-        _ function: FunctionDeclSyntax, attribute: AttributeSyntax
+        _ function: FunctionDeclSyntax, attribute: AttributeSyntax, checked: Name?
     ) throws -> ActionMethod {
         guard function.modifiers.contains(where: { $0.name.text == "mutating" }),
               !function.modifiers.contains(where: { $0.name.text == "static" }),
@@ -658,7 +663,12 @@ package struct StructModelSyntax {
             throw SourceParseDiagnostic(message: "An @Action takes nothing; write a parameter's domain on the "
                 + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action`.", source: extra)
         }
-        let formalName = try Self.formalName(in: function.attributes, swiftName: function.name.sourceIdentifierName)
+        let formalName: String
+        if let checked {
+            formalName = checked.tla ?? Name.unescaped(checked.swift)
+        } else {
+            formalName = try Self.formalName(in: function.attributes, swiftName: function.name.sourceIdentifierName)
+        }
         let parameters = try parameters(of: function)
         var fairness: String?
         var fairnessProjection: ExprSyntax?

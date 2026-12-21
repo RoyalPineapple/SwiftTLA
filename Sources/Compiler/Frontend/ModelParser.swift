@@ -116,7 +116,6 @@ package final class ParserSession {
     var unorderedFirstDiagnostic: SourceParseDiagnostic?
     /// The first `min()` or `max()` in a model body that the reader cannot read as CHOOSE; see `decodeExtremum`.
     var extremumDiagnostic: SourceParseDiagnostic?
-    var authoredActionNames: [String: String] = [:]
     /// Where the calls of the process stand at each turn inside a procedure.
     var processProcedureCalls: GeneratedSurface.ProcedureCalls?
     var declarationLocations = DeclarationLocations()
@@ -3831,8 +3830,6 @@ package enum ModelParser {
     /// Everything the parse of one model read: the specification and the source facts later stages need.
     package struct ParsedSource {
         package let specification: TLASpec
-        /// The Swift spelling of each action, keyed by its formal name.
-        package let authoredActionNames: [String: String]
         package let configurationFields: [AuthoredStateField]
         package let configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)]
         package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]

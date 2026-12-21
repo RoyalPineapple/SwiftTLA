@@ -1,5 +1,6 @@
 import Foundation
 import SwiftParser
+import SwiftTLACompiler
 import SwiftSyntax
 import SwiftTLAExport
 import Testing
@@ -200,5 +201,28 @@ extension DeclarationGateTests {
         let resolved = try #require(model.processes.first?.plan)
         #expect(resolved.turns.map(\.sourceLabel) == plan.turns.map(\.sourceLabel))
         #expect(resolved.entry == plan.entry)
+    }
+}
+
+extension DeclarationGateTests {
+    @Test func actionLabelsComeFromTheSameDeclarationAsTheDispatchCase() throws {
+        let source = """
+            @TLAModel struct Switchboard {
+                private(set) var port = 0
+                @TLAName("Connect") @Action mutating func `switch`(@In(1...2) to destination: Int) {
+                    port = destination
+                }
+            }
+            """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: declaration)
+        let model = try #require(checked.model, "\(checked.unresolved)")
+        #expect(model.actions.map(\.name.tla) == ["Connect"])
+        let expansion = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked)
+        let surface = expansion.model.surface
+        #expect(surface.authoredActionNames == ["Connect": "switch"])
+        #expect(surface.payloadLabels == ["switch": ["to"]])
+        #expect(surface.authoredActionCases == ["switch"])
+        #expect(surface.authoredStruct?.actions["switch"]?.labels == ["to"])
     }
 }

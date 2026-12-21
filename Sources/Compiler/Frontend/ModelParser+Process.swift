@@ -140,7 +140,6 @@ extension ParserSession {
 
     func recordProcessTurn(_ action: StructModelSyntax.ActionMethod, procedure: String?) {
         let name = procedure.map { "procedure.\($0).\(action.formalName)" } ?? action.formalName
-        authoredActionNames[name] = procedure == nil ? action.swiftName : name
         declarationLocations.actions[name, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
     }
 

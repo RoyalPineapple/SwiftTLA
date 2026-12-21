@@ -34,7 +34,7 @@ extension ModelParser {
             ?? parser.linkedLibraryDiagnostic
             ?? specification.diagnostics.first { throw diagnostic }
         specification.moduleInstances += try parser.linkedLibraryInstances()
-        return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
+        return ParsedSource(specification: specification,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
@@ -97,7 +97,6 @@ extension ParserSession {
         var components = TLASpec(name: name, variables: [], actions: [], invariants: [])
         declarationLocations.state = [:]
         declarationLocations.actions = [:]
-        authoredActionNames = [:]
         declarationLocations.properties = [:]
         declarationLocations.symmetries = []
         sourceScope = .empty
@@ -370,7 +369,6 @@ extension ParserSession {
             components.diagnostics.append(.init(message: String(describing: error), source: action.function))
             return nil
         }
-        authoredActionNames[action.formalName] = action.swiftName
         declarationLocations.actions[action.formalName, default: []].append(
             action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
         return step

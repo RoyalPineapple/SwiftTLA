@@ -1,3 +1,4 @@
+import struct SwiftTLACheckedModel.Name
 import Foundation
 import SwiftSyntax
 import SwiftTLA
@@ -245,35 +246,19 @@ package enum ModelSourceCompiler {
         var surface = GeneratedSurface(typeName: read.typeName)
         surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
-        surface.authoredActionNames = facts.authoredActionNames
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
             declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
         })
-        if let action = read.header.actions,
-           let labels = metadata.enums.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
-            // Implicit control steps have no authored method from which to recover their Swift spelling.
-            for entry in labels.cases {
-                switch entry.value {
-                case .string(let label), .constant(let label):
-                    if surface.authoredActionNames[label] == nil { surface.authoredActionNames[label] = entry.name }
-                default: break
-                }
-            }
-        }
-        if let action = read.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) }).first(where: {
-            $0.name.text == read.header.actions
-        }) {
-            for member in action.memberBlock.members {
-                guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
-                for element in cases.elements {
-                    surface.authoredActionCases.insert(element.name.sourceIdentifierName)
-                    guard let parameters = element.parameterClause?.parameters else { continue }
-                    surface.payloadLabels[element.name.sourceIdentifierName] = parameters.map { $0.firstName?.sourceIdentifierName ?? "_" }
-                }
-            }
-        }
         let authored = read.authored
+        for action in authored.actionCases {
+            let name = SwiftTLACheckedModel.Name.unescaped(action.swiftName)
+            surface.authoredActionNames[action.formalName] = name
+            surface.authoredActionCases.insert(name)
+            if !action.parameters.isEmpty {
+                surface.payloadLabels[name] = action.parameters.map { SwiftTLACheckedModel.Name.unescaped($0.label) }
+            }
+        }
         for action in authored.actions {
             let function = Syntax(action.function)
             surface.actionLocations[action.swiftName] = locate?(function, function)
