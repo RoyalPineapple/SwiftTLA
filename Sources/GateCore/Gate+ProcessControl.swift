@@ -72,9 +72,7 @@ extension ProcessControl {
         case .advance(let range): return reachesLoop(index, from: ranges[range].after)
         case .enter(_, let body): return reachesLoop(index, from: body)
         case .site(let site):
-            // An inferred synchronous region is work, but cannot make an
-            // otherwise suspension-free loop valid.
-            guard sites[site].region != nil, sites[site].linked == nil else { return false }
+            guard !sites[site].suspends else { return false }
             switch sites[site].exit {
             case .plain(let following): return reachesLoop(index, from: following)
             case .decision(let yes, let no): return reachesLoop(index, from: yes) || reachesLoop(index, from: no)
@@ -125,9 +123,7 @@ extension ProcessControl {
             return try orderedLoop(loop, then: next)
         }
         if let loop = item.item.as(WhileStmtSyntax.self) {
-            guard Gate.AwaitedCalls(in: loop.body).foundAwait || Gate.AwaitedCalls(in: loop.conditions).foundAwait else {
-                throw expressions.refuse(loop.whileKeyword, "A loop in a process awaits a `@Step`; otherwise it never gives way.")
-            }
+            let firstSite = sites.count
             let index = loops.count
             loops.append(nil)
             let body = try sequence(Array(loop.body.statements), then: .loop(index), breakTo: next)
@@ -143,6 +139,9 @@ extension ProcessControl {
             }
             if reachesLoop(index, from: entry) {
                 throw expressions.refuse(loop.whileKeyword, "Each path back to a process loop must await a step.")
+            }
+            guard sites[firstSite...].contains(where: \.suspends) else {
+                throw expressions.refuse(loop.whileKeyword, "A loop in a process awaits a `@Step`; otherwise it never gives way.")
             }
             loops[index] = entry
             return entry

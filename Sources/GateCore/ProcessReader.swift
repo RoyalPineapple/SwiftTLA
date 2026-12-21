@@ -80,6 +80,8 @@ struct ProcessReader {
         var calls: [[Argument]]
         var region: [CodeBlockItemSyntax]?
         var linked: LinkedCall?
+        /// An inferred synchronous region alone cannot yield a process loop.
+        var suspends: Bool { region == nil || linked != nil }
         var captures: [Capture] = []
         var frame: (procedure: Name, next: Next)?
         var exit: Exit
