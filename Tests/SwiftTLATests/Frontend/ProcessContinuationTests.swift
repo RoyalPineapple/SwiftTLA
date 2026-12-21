@@ -351,8 +351,24 @@ struct ProcessContinuationTests {
         #expect(try turn.action("choose") == "choose")
     }
 
+    @Test("A Bool property promotes to a present decision without a written .some")
+    func promotesBooleanField() throws {
+        let turns = try lower("""
+            while let left = await choose() {
+                if left { await takeLeft() } else { await takeRight() }
+            }
+            """, members: """
+            @Step private func choose() -> Bool? { flag }
+            @Step private func takeLeft() {}
+            @Step private func takeRight() {}
+            """)
+        #expect(turns.first?.body == [
+            "if flag", "  assign position = Position.takeLeft", "else", "  assign position = Position.takeRight"
+        ])
+    }
+
     @Test("A merely optional lookup cannot be mistaken for a present Boolean result")
-    func rejectsOpaqueOptionalReturn() {
+    func rejectsOpaqueOptionalReturn() throws {
         let source = """
         @TLAModel struct OptionalLookup {
             private(set) var flags: [Int: Bool] = [1: false]
@@ -366,6 +382,21 @@ struct ProcessContinuationTests {
             @Step private func takeRight() {}
         }
         """
+        let checked = Gate.check(source: source, file: "OptionalLookup.swift")
+        #expect(checked.models.isEmpty)
+        let issue = checked.diagnostics.first
+        #expect(issue?.message.contains("Return `nil`, a Boolean expression, or `.some(value)`") == true)
+        #expect(issue.map { String(decoding: Array(source.utf8)[$0.span.utf8], as: UTF8.self) } == "flags[2]")
+        let unavailable = source.replacingOccurrences(of: "while let left", with: "try await begin(); while let left")
+            .replacingOccurrences(of: "@Step private func choose", with: """
+                @Step private func begin() throws { try #when(Limits.allowed(1)) }
+                @Step private func choose
+                """)
+        let file = Parser.parse(source: unavailable)
+        let model = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let declaration = Gate.check(declaration: model)
+        #expect(declaration.process == nil)
+        #expect(declaration.unresolved.first?.node.trimmedDescription == "flags[2]")
         #expect(throws: SourceParseDiagnostic.self) {
             do {
                 _ = try CompiledModel(source: source, declarationNamed: "OptionalLookup")
