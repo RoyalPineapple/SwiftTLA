@@ -28,6 +28,7 @@ struct DirectedCallsTests {
     @Test("Either client can take the last unit and both receive exactly one answer")
     func store() async throws {
         let report = try await #check(Store.self)
+        #expect(report.linkedRoles?.first?.fallback == "selected evidence requires concrete states")
         #expect(report.claims["noDoubleAllocation"] == .held)
         #expect(report.claims["successRequiresAnswer"] == .held)
         #expect(report.claims["exactlyOneAfterBothAnswers"] == .held)
