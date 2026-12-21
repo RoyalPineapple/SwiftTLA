@@ -36,24 +36,8 @@ package enum ModelSourceCompiler {
         ownPart: Bool = false, checked: Gate.DeclarationResult? = nil
     ) throws -> (model: MacroCompilation, authored: StructModelSyntax, declarations: [DeclSyntax]) {
         let read = try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
-            invariantLocation: invariantLocation, ownPart: ownPart, checked: checked) { parsed in
-            (try Pipeline.lower(parsed), ())
-        }
-        return (read.model, read.authored, read.declarations)
-    }
-
-    /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
-    package static func parseAndVerifyRetainingSpecification(
-        _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations = LinkedDeclarations(TLAStandardLibrary.linked),
-        armLocation: ((Syntax, Syntax) -> String?)? = nil,
-        invariantLocation: ((Syntax) -> String?)? = nil
-    ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: LoweredModule) {
-        let verified = try verifiedModel(declaration, linked: linked, armLocation: armLocation,
-            invariantLocation: invariantLocation) { parsed in
-            let specification = try Pipeline.lower(parsed)
-            return (specification, (parsed: parsed, specification: specification))
-        }
-        return (verified.model, verified.evidence.parsed, verified.evidence.specification)
+            invariantLocation: invariantLocation, ownPart: ownPart, checked: checked)
+        return (read.model, read.source.authored, read.source.declarations)
     }
 
     /// What the syntax parser read from one model declaration, before compilation.
@@ -151,43 +135,41 @@ package enum ModelSourceCompiler {
         }
     }
 
-    private static func verifiedModel<Evidence>(
+    fileprivate static func verifiedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
-        normalized: Bool = false, throwingMethods: Set<String> = [],
-        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil,
-        compile: (TLASpec) throws -> (LoweredModule, Evidence)
-    ) throws -> (model: MacroCompilation, evidence: Evidence, authored: StructModelSyntax, declarations: [DeclSyntax]) {
+        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil
+    ) throws -> (model: MacroCompilation, source: ParsedModel, specification: LoweredModule) {
         try AuthoredSwiftSource.requireComplete(declaration)
-        if !normalized { try ModelWordSyntax.rejectOldSpellings(in: declaration) }
+        try ModelWordSyntax.rejectOldSpellings(in: declaration)
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
         let checked = checked ?? Gate.check(declaration: model)
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
-        if !normalized, let wired = try WiredSystemSyntax.read(model, checked: checked) {
+        if let wired = try WiredSystemSyntax.read(model, checked: checked) {
             if let own = wired.own {
                 _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
-                    ownPart: true, checked: checked.forOwnPart(own.view),
-                    compile: compile)
+                    ownPart: true, checked: checked.forOwnPart(own.view))
             }
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
                 + "through its generated `\(model.name.text).Machine`. For TLA+ export, use the module gate through "
                 + "`swifttla-export`.", source: model.name)
         }
-        if !normalized, let throwing = ThrowingActionSyntax(declaration) {
-            return try verifiedModel(throwing.declaration, linked: linked,
-                armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
-                invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
-                normalized: true, throwingMethods: throwing.throwingMethods, ownPart: ownPart, checked: checked, compile: compile)
+        let throwing = ThrowingActionSyntax(model)
+        let normalized = throwing?.declaration ?? model
+        func original(_ node: Syntax) -> Syntax { throwing?.original(of: node) ?? node }
+        let locate: ((Syntax, Syntax) -> String?)? = armLocation.map { locate in
+            { locate(original($0), original($1)) }
         }
-        let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
-            invariantLocation: invariantLocation, checked: checked, throwingMethods: throwingMethods)
+        let read = try parsedModel(normalized, linked: linked, armLocation: locate,
+            invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
+            checked: checked, throwingMethods: throwing?.throwingMethods ?? [])
         let parsed = read.specification
         do {
-            let (compilation, evidence) = try compile(parsed)
+            let compilation = try Pipeline.lower(parsed)
             // A stateless service can answer inputs or emit outputs. The own part
             // of a system can also act solely on its members.
             if !ownPart, parsed.variables.isEmpty, read.authored.actions.isEmpty,
@@ -197,8 +179,8 @@ package enum ModelSourceCompiler {
             let resolver = read.sourceTypeResolver
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
-                surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
-                                 locate: armLocation)), evidence, read.authored, read.declarations)
+                surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
+                                 locate: locate)), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -333,12 +315,12 @@ public struct CompiledModel: Sendable {
                 endLine: finish.line, endColumn: finish.column, fileID: portable)
         }
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
-        let verified = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration.detached,
+        let verified = try ModelSourceCompiler.verifiedModel(declaration.detached,
             linked: LinkedDeclarations(linked),
             armLocation: { location(from: $0, through: $1) },
             invariantLocation: { location(from: $0, through: $0) })
         compilation = verified.model
-        parsedSpecification = verified.parsed
+        parsedSpecification = verified.source.specification
         specification = verified.specification
         let sourceHost = Self.typePath(containing: Syntax(original))
         sourceMachinePath = sourceHost + String(verified.model.machineTypeName.dropFirst(verified.model.typeName.count))

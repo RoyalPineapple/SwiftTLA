@@ -30,7 +30,7 @@ struct OperatorStateDependencyExportTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let (_, _, compilation) = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration)
+        let compilation = try CompiledModel(declaration: declaration).specification
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
         let dependencies = invariant.predicate.expression.stateRequirements(operators: compilation.semantics.operators)
         let expected = compilation.layout.variables.filter { ["progress", "right"].contains($0.declaration.name) }.map(\.id)
