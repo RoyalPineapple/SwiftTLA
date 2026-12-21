@@ -116,26 +116,36 @@ extension LinkedGraph {
         let inputs = node.route?.operations
         func permits(_ call: FormalActionCall) -> Bool { inputs?.contains(call.name) ?? true }
         guard complete, !starts.isEmpty else { throw LinkedPlanError.incomplete }
-        var order = starts.sorted()
-        var ids = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
-        var local = LinkedGraph(starts: Set(order.indices), rows: [], complete: true)
-        while local.rows.count < order.count {
-            let source = order[local.rows.count]
-            guard rows.indices.contains(source) else { throw LinkedPlanError.invalid }
+        let outgoing = rows.map { row in
+            row.edges.filter { edge in
+                if case .input(let call) = edge.label.move { return permits(call) }
+                return true
+            }
+        }
+        let order = try Self.reachable(starts: starts, outgoing: outgoing)
+        let ids = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
+        var local = LinkedGraph(starts: Set(0..<starts.count), rows: [], complete: true)
+        for source in order {
             var row = rows[source]
             row.observation.refused = row.observation.refused.filter(permits)
             row.observation.failed.formIntersection(node.selection)
             row.observation.reached.formIntersection(node.selection)
-            row.edges = row.edges.compactMap { edge in
-                if case .input(let call) = edge.label.move, !permits(call) { return nil }
-                if ids[edge.target] == nil {
-                    ids[edge.target] = order.count
-                    order.append(edge.target)
-                }
-                return ids[edge.target].map { Edge(label: edge.label, target: $0) }
+            row.edges = try outgoing[source].map { edge in
+                guard let target = ids[edge.target] else { throw LinkedPlanError.invalid }
+                return Edge(label: edge.label, target: target)
             }
             local.rows.append(row)
         }
         return (local, order)
+    }
+
+    /// The generated trace machine with no goal visits the whole reachable part.
+    static func reachable(starts: Set<Int>, outgoing: [[Edge]]) throws -> [Int] {
+        guard starts.allSatisfy(outgoing.indices.contains),
+              outgoing.allSatisfy({ row in row.allSatisfy { outgoing.indices.contains($0.target) } })
+        else { throw LinkedPlanError.invalid }
+        let targets = outgoing.map { row in row.map { $0.target + 1 } }
+        let search = try ShortestTraceSearch.run(.init(successors: targets, initial: starts.sorted().map { $0 + 1 }))
+        return search.queue.map { $0 - 1 }
     }
 }
