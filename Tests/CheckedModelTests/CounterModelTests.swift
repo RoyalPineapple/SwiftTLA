@@ -76,7 +76,7 @@ import Testing
     @Test func everyOperationHasATypingRule() {
         // Each operation accepts at least one of these operand lists, so no row is dead.
         let samples: [[ModelType]] = [
-            [.int, .int], [.int], [.bool, .bool], [.bool], [.set(.int), .int], [.set(.int), .set(.int)], [.set(.int)],
+            [], [.int, .int], [.int], [.bool, .bool], [.bool], [.set(.int), .int], [.set(.int), .set(.int)], [.set(.int)],
             [.array(.int)], [.array(.int), .int], [.array(.int), .int, .int], [.optional(.int)],
             [.totalMap(.int, .bool), .int, .bool], [.totalMap(.bool, .int), .set(.bool)],
             [.range(.closed)], [.range(.halfOpen)], [.array(.array(.int))], [.set(.set(.int))],
