@@ -4,6 +4,10 @@ extension Model {
     package struct MemberPath: Hashable, Sendable {
         package let field: FieldID
         package let path: [Int]
+        package init(field: FieldID, path: [Int]) {
+            self.field = field
+            self.path = path
+        }
     }
 
     package enum ClaimInput: Hashable, Sendable {
