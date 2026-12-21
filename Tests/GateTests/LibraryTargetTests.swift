@@ -4,6 +4,25 @@ import SwiftTLAGateCore
 import Testing
 
 struct LibraryTargetTests {
+    @Test(arguments: ["WF_Math", "SF_Math"])
+    func escapesOnlySynthesizedLibraryNames(_ name: String) throws {
+        let source = """
+            @TLALibrary enum \(name) {
+                static func twice(_ n: Int) -> Int { n * 2 }
+            }
+            @TLAModel struct Number {
+                private(set) var value = 1
+                @Invariant var doubled: Bool { \(name).twice(value) == 2 }
+            }
+            """
+        let output = try GateTests.model(source).exported()
+        #expect(output.tla.contains("_\(name)_twice(n) == n * 2"))
+        #expect(output.tla.contains("doubled == _\(name)_twice(value) = 2"))
+        let explicit = source.replacingOccurrences(of: "static func", with: "@TLAName(\"\(name)_twice\") static func")
+        let requested = try GateTests.model(explicit)
+        #expect(throws: ExportDefect.self) { try requested.exported() }
+    }
+
     @Test func aDirectLibraryDependencySuppliesItsAuthoredMethods() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Demo/ApplePlatformDemo/Sources")
