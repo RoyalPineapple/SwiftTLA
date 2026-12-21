@@ -180,6 +180,7 @@ extension Model {
             let call = TLA.call(names.actions[index], parameters.map { .name($0) })
             var step = call
             var defined = body.defined
+            var assertions = body.assertions
             var domains: [TLA] = []
             for (position, parameter) in action.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
@@ -191,13 +192,25 @@ extension Model {
                 domains.insert(domain.tla, at: 0)
                 step = .quantified(.exists, parameters[position], in: domain.tla, step)
                 defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])
+                assertions = assertions.mapValues { value in
+                    let check = TLA.quantified(.forAll, parameters[position], in: domain.tla, value)
+                    return domain.defined.map { .infix(.implies, $0, check) } ?? check
+                }
+            }
+            if forComparison {
+                let ordered = assertions.sorted { lhs, rhs in
+                    (lhs.key.file, lhs.key.utf8.lowerBound) < (rhs.key.file, rhs.key.utf8.lowerBound)
+                }
+                for (offset, assertion) in ordered.enumerated() {
+                    let check = translate.fresh(actionName.text + "_assertion" + String(offset))
+                    declarations.append(.define(check, as: assertion.value))
+                    checks.assertionChecks[actionName, default: []].append(check)
+                    checks.invariants.append(check)
+                }
             }
             if let defined {
                 declarations.append(.define(names.actionsDefined[index], as: defined))
                 checks.invariants.append(names.actionsDefined[index])
-                if forComparison, action.body.contains(where: { !$0.assertionSites.isEmpty }) {
-                    checks.assertionChecks[actionName] = names.actionsDefined[index]
-                }
             }
             stepsByIndex[index] = step
             var frame = TLA.name(variables)

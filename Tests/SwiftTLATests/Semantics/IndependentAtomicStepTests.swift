@@ -171,7 +171,7 @@ struct IndependentAtomicStepTests {
         let exported = try #require(checked.models.first).exportedForComparison()
         #expect(exported.tla == rendered.tlaBundle.tla)
         #expect(rendered.invariantNames.contains("__step_assert_advance_0"))
-        #expect(rendered.violationOperator(for: "__step_assert_advance_0") == "advance_defined")
+        #expect(rendered.violationOperator(for: "__step_assert_advance_0") == "advance_assertion0")
 
         let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: path)
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))

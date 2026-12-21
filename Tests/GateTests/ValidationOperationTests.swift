@@ -83,3 +83,27 @@ struct ValidationOperationTests {
         }
     }
 }
+
+extension ValidationOperationTests {
+    @Test func comparisonKeepsDistinctAssertionsUnderTheirOwnGuards() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct GuardedAssertions {
+                private(set) var value = 0
+                @Action mutating func update() throws {
+                    try #when(value < 5)
+                    assert(value >= 0)
+                    value += 1
+                    assert(value != 3)
+                }
+            }
+            """, file: "GuardedAssertions.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exportedForComparison()
+        let names = try #require(module.checks.assertionChecks.values.first)
+        #expect(names.map(\.text) == ["update_assertion0", "update_assertion1"])
+        #expect(module.tla.contains("update_assertion0 == value < 5 => value >= 0"))
+        let second = try #require(module.tla.split(whereSeparator: \.isNewline).first { $0.hasPrefix("update_assertion1 ==") })
+        #expect(second.contains("value < 5") && second.contains("value >= 0") && second.contains("value + 1 /= 3"))
+        #expect(names.allSatisfy(module.checks.invariants.contains))
+    }
+}

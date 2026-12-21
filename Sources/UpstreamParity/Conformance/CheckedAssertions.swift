@@ -13,11 +13,11 @@ extension Model {
             let sites = Set(action.body.flatMap(\.assertionSites))
             guard !sites.isEmpty else { continue }
             let label = action.name.tla ?? action.name.swift
-            guard let name = TLAName(label), let predicate = module.checks.assertionChecks[name],
-                  module.checks.invariants.contains(predicate) else {
+            guard let name = TLAName(label), let predicates = module.checks.assertionChecks[name],
+                  predicates.count == sites.count, predicates.allSatisfy(module.checks.invariants.contains) else {
                 throw EvidenceFormatError.invalidField(record: label, field: "exported assertion invariant")
             }
-            for position in 0..<sites.count {
+            for (position, predicate) in predicates.enumerated() {
                 let key: String
                 if steps.contains(index) {
                     key = CompilerAssertionName.algorithm(ordinal: ordinal)

@@ -109,10 +109,10 @@ package struct ExportedConfiguration: Equatable, Sendable {
     var temporalPartitions: [TLAName: [Partition]] = [:]
     var initialFailure: TLAName?
     var initialFailureRecord: TLAName?
+    /// One condition per source assertion, in declaration order, quantified over every input.
+    package internal(set) var assertionChecks: [TLAName: [TLAName]] = [:]
     /// Unlike the safety invariant over all inputs, these take the actual arguments of a send.
     package internal(set) var actionBefore: [TLAName: TLAName] = [:]
-    /// The invariant covering every parameter and choice of a step containing an assertion.
-    package internal(set) var assertionChecks: [TLAName: TLAName] = [:]
     package internal(set) var actionSafety: [TLAName: TLAName] = [:]
     package internal(set) var actionFailure: [TLAName: TLAName] = [:]
     var unorderedFailures: Set<TLAName> = []
