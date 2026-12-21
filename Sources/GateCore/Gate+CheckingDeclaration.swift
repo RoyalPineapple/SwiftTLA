@@ -63,7 +63,10 @@ extension Gate {
         package let fairness: FairnessSelection?
     }
 
-    static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> [Int: CheckingDeclaration] {
+    static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> (
+        checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration]
+    ) {
+        var refinements: [Int: RefinementDeclaration] = [:]
         var result: [Int: CheckingDeclaration] = [:]
         for (index, member) in model.memberBlock.members.enumerated() {
             guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
@@ -91,15 +94,19 @@ extension Gate {
                 }
                 role = checking
             }
+            if let refinement {
+                guard role == nil else { throw HeaderError(message: "Give a refinement property only one checking role.", source: refinement) }
+                refinements[index] = try RefinementDeclaration(member.decl, mark: refinement)
+                continue
+            }
             guard let role else { continue }
-            if let refinement { throw HeaderError(message: "Give a refinement property only one checking role.", source: refinement) }
             let identifier = try checkingIdentifier(member.decl, role: role)
             let names = try spellings(attributes, acceptsLabel: member.decl.is(VariableDeclSyntax.self) || role == .temporal)
             result[index] = CheckingDeclaration(member: index, role: role,
                 name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
                 fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil)
         }
-        return result
+        return (result, refinements)
     }
 
     private static func checkingIdentifier(_ declaration: DeclSyntax, role: CheckingRole) throws(HeaderError) -> TokenSyntax {

@@ -374,32 +374,36 @@ package enum WiredSystemSyntax {
         return dropped
     }
 
-    private static func claimKind(_ variable: VariableDeclSyntax) throws -> System.ClaimKind? {
-        if let attribute = StructModelSyntax.attribute(named: "Refinement", in: variable.attributes) {
-            guard !variable.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }),
-                  let binding = variable.bindings.first, let result = binding.typeAnnotation?.type,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-                  let body = singleExpression(binding), let call = Gate.refinementInitializer(result: result, expression: body) else {
-                throw SourceParseDiagnostic(message: "Construct the declared refinement type with every setting and state property.",
-                    source: variable)
-            }
-            if let (node, message) = Gate.systemProjection(in: call) {
+    private static func systemClaim(
+        _ variable: VariableDeclSyntax, index: Int, header: Gate.ModelHeader
+    ) throws -> System.Claim? {
+        if let projection = header.refinements[index] {
+            guard let binding = projection.bind(to: variable) else { throw ModelMacroError.invalidHost }
+            if let (node, message) = Gate.systemProjection(in: binding.call) {
                 throw SourceParseDiagnostic(message: message, source: node)
             }
             var roles: [String: String] = [:]
-            for argument in call.arguments {
-                guard let label = argument.label?.sourceIdentifierName else { continue }
-                if let source = Gate.refinementMember(argument.expression) {
-                    roles[label] = String(source.drop(while: { $0 == "$" }))
-                }
+            for field in projection.fields {
+                if let source = field.member { roles[field.label] = String(source.drop(while: { $0 == "$" })) }
             }
-            return try .refinement(target: result.trimmedDescription, behavior: StructModelSyntax.refinementBehavior(attribute),
-                roles: roles, formalName: StructModelSyntax.formalName(in: variable.attributes, swiftName: name))
+            let kind = System.ClaimKind.refinement(target: projection.target, behavior: projection.modelBehavior,
+                roles: roles, formalName: projection.formalName)
+            return .init(kind: kind, name: projection.name.unescapedSwift, formalName: projection.formalName,
+                body: ExprSyntax(binding.call), declaration: variable)
         }
-        if StructModelSyntax.attribute(named: "Invariant", in: variable.attributes) != nil { return .invariant }
-        if StructModelSyntax.attribute(named: "Reachable", in: variable.attributes) != nil { return .reachable }
-        if StructModelSyntax.attribute(named: "Temporal", in: variable.attributes) != nil { return .temporal }
-        return nil
+        guard let check = header.checks[index] else { return nil }
+        let kind: System.ClaimKind
+        switch check.role {
+        case .invariant: kind = .invariant
+        case .reachable: kind = .reachable
+        case .temporal: kind = .temporal
+        default: return nil
+        }
+        guard let binding = variable.bindings.first, let body = singleExpression(binding) else {
+            throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.", source: variable)
+        }
+        let name = check.name.unescapedSwift
+        return .init(kind: kind, name: name, formalName: check.name.tla ?? name, body: body, declaration: variable)
     }
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
@@ -429,17 +433,24 @@ package enum WiredSystemSyntax {
         // The stored properties and the claims. Everything else is the own part's.
         var stored: [(variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String)] = []
         var claims: [System.Claim] = []
-        for item in system.memberBlock.members {
-            guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
-            if let kind = try claimKind(variable) {
-                guard variable.bindings.count == 1, let binding = variable.bindings.first,
-                      let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-                      let body = singleExpression(binding) else {
-                    throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.",
-                        source: variable)
+        let header: Gate.ModelHeader
+        if let checked {
+            guard let result = checked.header else {
+                if let issue = checked.diagnostics.first {
+                    throw SourceParseDiagnostic(message: issue.message, source: issue.node)
                 }
-                let formal = try StructModelSyntax.formalName(in: variable.attributes, swiftName: name)
-                claims.append(.init(kind: kind, name: name, formalName: formal, body: body, declaration: variable))
+                throw ModelMacroError.invalidHost
+            }
+            header = result
+        } else {
+            do { header = try Gate.modelHeader(system) } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
+            }
+        }
+        for (index, item) in system.memberBlock.members.enumerated() {
+            guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
+            if let claim = try systemClaim(variable, index: index, header: header) {
+                claims.append(claim)
                 continue
             }
             guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),

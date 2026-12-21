@@ -9,20 +9,94 @@ extension Gate {
         return owner + "." + member.name.text
     }
 
-    /// The attached macro sees one declaration, and the module gate sees the target as well.
-    /// Both read a direct call to the declared target, with one label for each supplied value.
-    package static func refinementInitializer(result: TypeSyntax, expression: ExprSyntax) -> FunctionCallExprSyntax? {
-        guard let target = refinementTarget(result),
-              let call = expression.as(FunctionCallExprSyntax.self),
-              call.calledExpression.trimmedDescription == target,
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              call.arguments.allSatisfy({ $0.label != nil }) else { return nil }
-        return call
+    /// Resolve the declaration before sibling lookup. A macro can generate the
+    /// mapping even when only the module reader can check its target's fields.
+    package struct RefinementDeclaration: Sendable {
+        package struct Field: Sendable {
+            package let label: String
+            package let projected: Bool
+            package let member: String?
+
+            /// The module reader uses folded expressions. The macro uses the
+            /// original arguments, in the same order, for generated Swift.
+            package func value(in argument: LabeledExprSyntax) -> ExprSyntax? {
+                if !projected { return argument.expression }
+                return argument.expression.as(FunctionCallExprSyntax.self)?.arguments.first?.expression
+            }
+        }
+
+        package let name: Name
+        package let target: String
+        package let behavior: Model.Refinement.Behavior
+        package let fields: [Field]
+        package struct Binding {
+            package let declaration: RefinementDeclaration
+            package let variable: VariableDeclSyntax
+            package let call: FunctionCallExprSyntax
+        }
+
+        package func bind(to property: VariableDeclSyntax) -> Binding? {
+            guard let call = Self.expression(in: property)?.as(FunctionCallExprSyntax.self),
+                  call.arguments.count == fields.count else { return nil }
+            return Binding(declaration: self, variable: property, call: call)
+        }
+
+        package var formalName: String { name.tla ?? name.unescapedSwift }
+
+        static func expression(in variable: VariableDeclSyntax) -> ExprSyntax? {
+            guard case .getter(let body)? = variable.bindings.first?.accessorBlock?.accessors,
+                  body.count == 1, let item = body.first?.item else { return nil }
+            return item.as(ExprSyntax.self) ?? item.as(ReturnStmtSyntax.self)?.expression
+        }
+
+        init(_ declaration: DeclSyntax, mark: AttributeSyntax) throws(HeaderError) {
+            guard let property = declaration.as(VariableDeclSyntax.self), property.bindingSpecifier.text == "var",
+                  !property.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }),
+                  property.bindings.count == 1, let binding = property.bindings.first,
+                  let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+                  let result = binding.typeAnnotation?.type, let expression = Self.expression(in: property) else {
+                throw HeaderError(message: "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`.",
+                    source: declaration)
+            }
+            guard let target = Gate.refinementTarget(result), let call = expression.as(FunctionCallExprSyntax.self),
+                  call.calledExpression.trimmedDescription == target, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+                throw HeaderError(message: "Construct the declared refinement type directly with every setting and state property, "
+                    + "as in `Target(limit: limit, count: value)`.", source: result)
+            }
+            self.target = target
+            let names = try Gate.spellings(property.attributes, acceptsLabel: true)
+            name = Name(identifier.text, tla: names.formal, displayLabel: names.label)
+            if let arguments = mark.argumentList, let argument = arguments.first {
+                if argument.label == nil, let literal = argument.expression.as(StringLiteralExprSyntax.self) {
+                    let written = String(reflecting: literal.representedLiteralValue ?? "X")
+                    throw HeaderError(message: "Name the claim by its property. Write `@TLAName(\(written))` to give it "
+                        + "another name in TLA+.", source: mark)
+                }
+                guard arguments.count == 1, argument.label?.text == "behavior",
+                      let access = argument.expression.as(MemberAccessExprSyntax.self), access.base == nil,
+                      let selection = Model.Refinement.Behavior(rawValue: access.declName.baseName.text) else {
+                    throw HeaderError(message: "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", source: arguments)
+                }
+                behavior = selection
+            } else {
+                behavior = .specification
+            }
+            var seen = Set<String>()
+            fields = try call.arguments.map { argument throws(HeaderError) in
+                guard let label = argument.label?.identifier?.name, seen.insert(label).inserted else {
+                    throw HeaderError(message: "Supply each refinement field once with its Swift label.", source: argument)
+                }
+                guard let (_, projected) = Gate.refinementArgument(argument.expression) else {
+                    throw HeaderError(message: "Give `formalProjection` one field value.", source: argument)
+                }
+                return Field(label: label, projected: projected, member: Gate.refinementMember(argument.expression))
+            }
+        }
     }
 
     /// The public fields and hidden control state of a held machine travel together.
     /// Both readers use the same reference even with parentheses or an explicit self.
-    package static func refinementMember(_ expression: ExprSyntax) -> String? {
+    private static func refinementMember(_ expression: ExprSyntax) -> String? {
         var value = expression
         while let tuple = value.as(TupleExprSyntax.self), tuple.elements.count == 1,
             let only = tuple.elements.first, only.label == nil {
@@ -53,7 +127,7 @@ extension Gate {
 
     /// A projected value is written in the source model's types. The receiving field
     /// determines the type of the conversion.
-    package static func refinementArgument(_ expression: ExprSyntax) -> (ExprSyntax, Bool)? {
+    private static func refinementArgument(_ expression: ExprSyntax) -> (ExprSyntax, Bool)? {
         guard let call = expression.as(FunctionCallExprSyntax.self),
               ["formalProjection", "SwiftTLA.formalProjection"].contains(call.calledExpression.trimmedDescription)
         else { return (expression, false) }
@@ -66,9 +140,9 @@ extension Gate {
 extension ExprReader {
     /// Resolve formal labels through the target's actual position cases. A lookup of an
     /// unknown label has the same definedness obligation as an ordinary dictionary read.
-    func mappedPositions(_ expression: ExprSyntax, to type: ModelType, scope: inout Scope) throws(Refusal) -> Expr {
+    func mappedPositions(_ expression: ExprSyntax, labels source: ExprSyntax?, to type: ModelType, scope: inout Scope) throws(Refusal) -> Expr {
         guard case .dictionary(let key, .enumeration(let positions)) = type,
-              let (source, projected) = Gate.refinementArgument(expression), projected else {
+              let source else {
             throw refuse(expression, "Map each process to a step label with `position: SwiftTLA.formalProjection(labels)`.")
         }
         let labels = try read(source, &scope)

@@ -62,6 +62,7 @@ package struct StructModelSyntax {
     let effectDeclaration: String?
     let actions: [ActionMethod]
     let properties: [CheckingProperty]
+    let refinements: [Gate.RefinementDeclaration.Binding]
     /// `@Fair` on the model struct: weak or strong fairness of the whole next step.
     let nextFairness: FairnessCondition?
     /// The start of each state property that `init` sets, by name.
@@ -222,7 +223,7 @@ package struct StructModelSyntax {
             + actions.map { Syntax($0.function) }
             + procedures.map { Syntax($0) }
             + properties.map { Syntax($0.declaration) }
-            + refinementProperties.map { Syntax($0) }
+            + refinements.map { Syntax($0.variable) }
     }
     package static let stateTypeName = "State"
     package static let configurationTypeName = "Configuration"
@@ -282,6 +283,7 @@ package struct StructModelSyntax {
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
         var properties: [CheckingProperty] = []
+        var refinements: [Gate.RefinementDeclaration.Binding] = []
         for (index, member) in members.enumerated() {
             if let check = header.checks[index] {
                 let inputs = member.decl.as(FunctionDeclSyntax.self).map { header.parameters(of: $0, in: model) } ?? []
@@ -305,7 +307,11 @@ package struct StructModelSyntax {
                 continue
             }
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            if attribute(named: "Refinement", in: variable.attributes) != nil { continue }
+            if let projection = header.refinements[index] {
+                guard let binding = projection.bind(to: variable) else { throw ModelMacroError.invalidHost }
+                refinements.append(binding)
+                continue
+            }
             if variable.modifiers.contains(where: { $0.name.text == "static" }) {
                 if variable.bindings.count == 1, let binding = variable.bindings.first,
                    case .constant = Gate.Storage(variable, binding) { constants.append(variable) }
@@ -371,7 +377,7 @@ package struct StructModelSyntax {
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, process: process, checkedModel: checked.model,
             procedures: procedures, effectDeclaration: effects?.name,
-            actions: actions, properties: properties, nextFairness: nextFairness,
+            actions: actions, properties: properties, refinements: refinements, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
     }
 
@@ -520,15 +526,6 @@ package struct StructModelSyntax {
 
     static func formalName(in attributes: AttributeListSyntax, swiftName: String) throws(SourceParseDiagnostic) -> String {
         try spellings(in: attributes, acceptsLabel: true).formal ?? swiftName
-    }
-
-    /// A name written in the mark, as in `@Invariant("Safe")`, is the old spelling. The message shows the new one.
-    static func writtenName(in attribute: AttributeSyntax, owner: String, by declaration: String) -> SourceParseDiagnostic? {
-        guard let first = attribute.arguments?.as(LabeledExprListSyntax.self)?.first, first.label == nil,
-              let literal = first.expression.as(StringLiteralExprSyntax.self) else { return nil }
-        let written = String(reflecting: literal.representedLiteralValue ?? "X")
-        return SourceParseDiagnostic(message: "Name the \(owner) by its \(declaration). Write `@TLAName(\(written))` to give it "
-            + "another name in TLA+.", source: attribute)
     }
 }
 

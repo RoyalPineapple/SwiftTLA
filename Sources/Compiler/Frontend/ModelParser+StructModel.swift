@@ -209,7 +209,18 @@ extension ParserSession {
                 components.diagnostics.append(error)
             }
         }
-        parseStructRefinements(model, into: &components)
+        for binding in model.refinements {
+            do {
+                let refinement = try refinementMapping(binding)
+                components.generatedModelInstances.append(refinement.instance)
+                components.generatedRefinements.append(refinement.mapping)
+                for (path, offset) in refinement.locations {
+                    declarationLocations.properties[path, default: []].append(offset)
+                }
+            } catch {
+                components.diagnostics.append(error)
+            }
+        }
         registerBoundedZSequences(into: &components)
         if requiresFunctionsModule { components.imports.append(FunctionsModule.module) }
         components.extendsModules = canonicalStandardModules(components.extendsModules)

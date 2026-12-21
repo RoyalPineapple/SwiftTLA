@@ -23,6 +23,7 @@ extension Gate {
         package let process: ProcessHeader?
         package let initializer: ModelInitializer?
         package let checks: [Int: CheckingDeclaration]
+        package let refinements: [Int: RefinementDeclaration]
         let inputs: Inputs
         package let nextFairness: Model.Fairness
         package let keyParameters: [String]
@@ -82,8 +83,9 @@ extension Gate {
         let output = try outputDeclaration(in: model, names: names)
         var inputs = Inputs()
         let process = try processHeader(in: model, inputs: &inputs)
+        let checking = try checks(in: model, inputs: inputs)
         return try ModelHeader(name: name, output: output, process: process, initializer: ModelInitializer(model),
-            checks: checks(in: model, inputs: inputs), inputs: inputs,
+            checks: checking.checks, refinements: checking.refinements, inputs: inputs,
             nextFairness: modelFairness(model), keyParameters: keyParameters(model))
     }
 

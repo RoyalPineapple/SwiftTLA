@@ -106,6 +106,7 @@ struct ModelReader {
         var claims: [Model.Claim] = []
         var claimIndices: [Int: Int] = [:]
         var checks: [SyntaxIdentifier: Gate.CheckingDeclaration] = [:]
+        var projections: [SyntaxIdentifier: Gate.RefinementDeclaration] = [:]
         struct Declared {
             let name: String, field: FieldID, member: Member, node: VariableDeclSyntax
             var capacity: Int?
@@ -156,6 +157,7 @@ struct ModelReader {
         var functions: [FunctionDeclSyntax] = []
         for (index, member) in declaration.memberBlock.members.enumerated() {
             checks[member.decl.id] = header.checks[index]
+            projections[member.decl.id] = header.refinements[index]
             do throws(Refusal) {
                 if let variable = member.decl.as(VariableDeclSyntax.self) {
                     guard variable.bindings.count == 1, let binding = variable.bindings.first,
@@ -413,28 +415,18 @@ struct ModelReader {
             return true
         }
 
-        func refinement(_ variable: VariableDeclSyntax, _ body: CodeBlockItemListSyntax, _ label: Name) throws(Refusal) -> Model.Refinement {
-            let form = "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`."
-            guard let annotation = variable.bindings.first?.typeAnnotation?.type,
-                let type = Gate.refinementTarget(annotation)
-            else { throw expressions.refuse(variable, form) }
+        func refinement(_ binding: Gate.RefinementDeclaration.Binding) throws(Refusal) -> Model.Refinement {
+            let variable = binding.variable
+            let projection = binding.declaration
+            let type = projection.target
+            let call = binding.call
+            guard let annotation = variable.bindings.first?.typeAnnotation?.type else {
+                throw expressions.refuse(variable, "A refinement needs its target type.")
+            }
             guard let target = targets[type] else {
                 throw expressions.refuse(
                     annotation, "`\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.")
             }
-            var behavior = Model.Refinement.Behavior.specification
-            if let arguments = variable.attributes.attribute(Vocabulary.refinement)?.argumentList, !arguments.isEmpty {
-                guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "behavior",
-                    let access = argument.expression.as(MemberAccessExprSyntax.self), access.base == nil,
-                    let selection = Model.Refinement.Behavior(rawValue: access.declName.baseName.text)
-                else { throw expressions.refuse(arguments, "Choose `.specification` or `.initialAndNext` for the refinement's behavior.") }
-                behavior = selection
-            }
-            var value = body.first?.item.as(ExprSyntax.self)
-            if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
-            guard body.count == 1, let value,
-                let call = Gate.refinementInitializer(result: annotation, expression: value)
-            else { throw expressions.refuse(variable, form) }
             if !owned.isEmpty, let (node, message) = Gate.systemProjection(in: call) {
                 throw expressions.refuse(node, message)
             }
@@ -449,7 +441,7 @@ struct ModelReader {
             for (index, field) in target.fields.enumerated() {
                 let name = field.name.swift
                 let slot = target.settings.count + index
-                if positions.contains(index), call.arguments.last?.label?.text == "position" {
+                if positions.contains(index), projection.fields.last?.label == "position" {
                     position = (name, field.type, field.span, slot)
                 } else if positions.contains(index) || name == "$effects" || name.contains(".") {
                     guard let source = scope.member(name, at: expressions.span(annotation)), source.type == field.type else {
@@ -463,22 +455,23 @@ struct ModelReader {
             parts.sort { $0.span.utf8.lowerBound < $1.span.utf8.lowerBound }
             if let position { parts.append(position) }
             let expected = parts.map { "\($0.name):" }.joined()
-            guard call.arguments.map({ $0.label?.text ?? "_" }) == parts.map(\.name) else {
+            guard projection.fields.map(\.label) == parts.map(\.name) else {
                 throw expressions.refuse(
                     call, "Give every setting and state property of `\(type)`, by name, in the order declared: `\(type)(\(expected))`.")
             }
             scope.parameters = []
             var mapping = expressions
             mapping.selectedActions = steps
-            for (argument, part) in zip(call.arguments, parts) {
+            for ((argument, field), part) in zip(zip(call.arguments, projection.fields), parts) {
                 let read: Expr
-                guard let (input, projecting) = Gate.refinementArgument(argument.expression) else {
+                let projecting = field.projected
+                guard let input = field.value(in: argument) else {
                     throw expressions.refuse(argument, "Give `formalProjection` one field value.")
                 }
                 if position?.slot == part.slot {
-                    read = try expressions.mappedPositions(argument.expression, to: part.type, scope: &scope)
+                    read = try expressions.mappedPositions(argument.expression, labels: projecting ? input : nil, to: part.type, scope: &scope)
                 } else if members[type]?.ownedRoles.contains(part.name) == true {
-                    guard let source = Gate.refinementMember(argument.expression),
+                    guard let source = field.member,
                         let held = owned.first(where: { $0.name == source && $0.queues == nil }),
                         let (_, type) = scope.field(source) else {
                         throw expressions.refuse(argument, "Map `\(part.name)` to one owned member, so its process and state stay together.")
@@ -486,7 +479,7 @@ struct ModelReader {
                     read = .field(held.field, type, at: expressions.span(argument.expression))
                 } else if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
                     let door = "$" + part.name
-                    guard Gate.refinementMember(argument.expression) == door,
+                    guard field.member == door,
                         let linked = scope.member(door, at: expressions.span(argument.expression)) else {
                         throw expressions.refuse(argument, "Map a linked member with its own door and queues. Write `\(part.name): \(door)`.")
                     }
@@ -503,8 +496,8 @@ struct ModelReader {
                 values[part.slot] = read
             }
             let ordered = values.keys.sorted().compactMap { values[$0] }
-            return .init(name: label, target: target, settings: Array(ordered.prefix(target.settings.count)),
-                fields: Array(ordered.dropFirst(target.settings.count)), behavior: behavior, span: expressions.span(variable))
+            return .init(name: projection.name, target: target, settings: Array(ordered.prefix(target.settings.count)),
+                fields: Array(ordered.dropFirst(target.settings.count)), behavior: projection.behavior, span: expressions.span(variable))
         }
         // Helpers: what each one takes and gives first, so their bodies can call each other.
         var pending: [(index: Int, body: CodeBlockItemListSyntax, node: Syntax, tla: String?)] = []
@@ -1031,15 +1024,16 @@ struct ModelReader {
                 let named = other.attributeName.trimmedDescription
                 throw expressions.refuse(variable, "`@\(named)` on a computed property is not accepted by the new reader yet.")
             }
-            guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                case .getter(let body)? = binding.accessorBlock?.accessors
-            else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
             scope.parameters = []
             guard let check else {
-                let label = try ModelReader.propertyName(name, variable.attributes, expressions)
-                refinements.append(try refinement(variable, body, label))
+                guard let binding = projections[variable.id]?.bind(to: variable) else {
+                    throw expressions.refuse(variable, "A refinement must construct the declared model.")
+                }
+                refinements.append(try refinement(binding))
                 return
             }
+            guard case .getter(let body)? = variable.bindings.first?.accessorBlock?.accessors
+            else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
             let label = check.name
             switch check.role {
             case .fairness:
