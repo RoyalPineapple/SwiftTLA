@@ -264,7 +264,7 @@ extension MacroExpansionHost {
             of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
             conformingTo _: [TypeSyntax], in context: some MacroExpansionContext
         ) throws -> [DeclSyntax] {
-            try withinNestingLimit(ModelMacro.Expansion.structModelDeclarations(of: node, declaration, in: context))
+            try withinNestingLimit(ModelMacro.Expansion.structModelDeclarations(of: node, declaration))
         }
 
         static func expansion(
@@ -294,10 +294,6 @@ extension MacroExpansionHost {
             conformingTo protocols: [TypeSyntax],
             in context: some MacroExpansionContext
         ) throws -> [DeclSyntax] {
-            do { try ModelSourceCompiler.requireStructAuthoring(declaration) } catch let diagnostic as SourceParseDiagnostic {
-                context.diagnose(parserDiagnostic(diagnostic, in: declaration))
-                return []
-            }
             let members = try ModelMacro.Expansion.expandMembers(
                 of: node, declaration: declaration, includeSurface: false, in: context)
             for member in members {

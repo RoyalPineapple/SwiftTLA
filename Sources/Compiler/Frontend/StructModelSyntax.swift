@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
+import enum SwiftTLAGateCore.InPlaceStepSyntax
 
 /// A model written as one Swift struct. Stored properties declare configuration and state,
 /// mutating methods declare actions and marked getters declare the checks.

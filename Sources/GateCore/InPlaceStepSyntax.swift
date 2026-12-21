@@ -1,5 +1,4 @@
 import SwiftSyntax
-import SwiftTLACompilerSupport
 
 /// The steps of an authored struct that a run to completion can take on the state it holds, in place.
 ///
@@ -13,9 +12,9 @@ import SwiftTLACompilerSupport
 /// The reader works on the authored source, before `ThrowingActionSyntax` blanks its `try`s. A trap, such as an
 /// overflow or an index past the end, stops the program wherever it happens, so it is no point of failure here.
 /// When the reader cannot tell that a statement only reads, the step keeps the copy that `send` takes.
-enum InPlaceStepSyntax {
+package enum InPlaceStepSyntax {
     /// The names of the methods of `model` whose body has every refusal and throw before its first write.
-    static func methods(of model: StructDeclSyntax) -> Set<String> {
+    package static func methods(of model: StructDeclSyntax) -> Set<String> {
         var names: Set<String> = []
         for member in model.memberBlock.members {
             guard let function = member.decl.as(FunctionDeclSyntax.self), let body = function.body,
@@ -27,11 +26,11 @@ enum InPlaceStepSyntax {
     }
 
     /// The empty value of each state field declared with an array, set or dictionary type, by name.
-    static func emptyValues(of fields: [MemberBlockItemSyntax]) -> [String: String] {
+    package static func emptyValues(of fields: [MemberBlockItemSyntax]) -> [String: String] {
         var values: [String: String] = [:]
         for field in fields {
             guard let binding = field.decl.as(VariableDeclSyntax.self)?.bindings.first,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.identifier?.name,
                   let type = binding.typeAnnotation?.type, let empty = emptyValue(of: type) else { continue }
             values[name] = empty
         }
@@ -62,7 +61,7 @@ enum InPlaceStepSyntax {
         let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
         guard let attempt = expression?.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil,
               let word = attempt.expression.as(MacroExpansionExprSyntax.self),
-              "#" + word.macroName.text == ModelPrimitive.when.rawValue, word.genericArgumentClause == nil,
+              word.macroName.text == Vocabulary.when, word.genericArgumentClause == nil,
               word.trailingClosure == nil, word.additionalTrailingClosures.isEmpty,
               word.arguments.count == 1, let condition = word.arguments.first, condition.label == nil else { return false }
         return PlainRead.holds(in: condition.expression)
