@@ -60,3 +60,57 @@ extension LibraryTargetTests {
         }
     }
 }
+
+extension LibraryTargetTests {
+    @Test func aSharedRecordResolvesItsFieldsInItsOwnModule() throws {
+        let input = """
+            import Palette
+            @TLAModel struct Light {
+                enum Color: String { case red = "local" }
+                private(set) var pair: Pair = Pair(first: .red, second: .green)
+                @Action mutating func swap() { pair = Pair(first: pair.second, second: pair.first) }
+            }
+            """
+        let pair = "@TLAShared struct Pair { let first: Color; let second: Color }"
+        let colors = #"@TLAShared enum Color: String { case red = "R", green = "G" }"#
+        func read(_ library: String) -> Gate.Result {
+            Gate.check(sources: [("Light.swift", input)], libraries: ["Palette": [("Pair.swift", pair), ("Color.swift", library)]])
+        }
+        let result = read(colors)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let tla = try model.exported().tla
+        #expect(tla.contains(#"pair = [first |-> "R", second |-> "G"]"#))
+        #expect(tla.contains("pair' = [first |-> pair.second, second |-> pair.first]"))
+        #expect(read("").models.isEmpty)
+        for extra in [
+            "struct Other { let value: Int }",
+            "@TLAShared struct Other { let value: Int; func change() -> Int { 42 } }",
+            "@TLAShared struct Other { @Wrapped var value: Int }",
+            "@TLAShared struct Other { let value: Missing }",
+            "@TLAShared struct Other { let next: [Other] }",
+            "@TLAShared struct Int { let value: Bool }"
+        ] {
+            let refused = read(colors + "\n" + extra)
+            #expect(refused.models.isEmpty)
+            #expect(refused.diagnostics.contains { $0.message.contains("Palette") })
+        }
+    }
+
+    @Test func anUnqualifiedSharedTypeMustComeFromOnlyOneModule() {
+        let input = """
+            import A
+            import B
+            @TLAModel struct Holder {
+                private(set) var value: Entry = Entry(number: 0)
+                @Action mutating func clear() { value = Entry(number: 0) }
+            }
+            """
+        let entry = "@TLAShared struct Entry { let number: Int }"
+        let result = Gate.check(sources: [("Holder.swift", input)], libraries: [
+            "A": [("A.swift", entry)], "B": [("B.swift", entry)]
+        ])
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("Entry") })
+    }
+}
