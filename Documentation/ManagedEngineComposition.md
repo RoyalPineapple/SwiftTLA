@@ -1,14 +1,24 @@
 # Managed composition for the SwiftTLA checker
 
-Design under discussion. The first target is exhaustive safety checking in [MachineValidation.swift](../Sources/SwiftTLA/Checker/MachineValidation.swift). Parallel exploration is a product goal. The observable result must include a repeatable shortest safety trace when a complete level establishes one.
+The first integration covers claim evaluation during exhaustive safety checking in [MachineValidation.swift](../Sources/SwiftTLA/Checker/MachineValidation.swift). Parallel exploration is a product goal. The observable result must include a repeatable shortest safety trace when a complete level establishes one.
 
 ## What belongs in the model
 
 SwiftTLA decides what to do next. Swift supplies observations when requested and carries out the resulting effects. Each worker may have one active candidate. Many workers may expand different sources at the same depth.
 
-Today [ExplorationControl](../Sources/EngineModels/ExplorationControl.swift) tracks a single active source and the limits of a breadth-first layer. [AdmissionPolicy](../Sources/EngineModels/AdmissionPolicy.swift) provides decision functions and checks them against one configured candidate. The Swift driver arranges the calls. In particular it chooses which claims to inspect, when to consult the identity table, and when to retain an edge. A test of either child in isolation cannot establish that the driver uses their answers in the right order.
+[ClaimReview](../Sources/EngineModels/ClaimReview.swift) owns [ClaimInspection](../Sources/EngineModels/ClaimInspection.swift) and [ClaimResolution](../Sources/EngineModels/ClaimResolution.swift). An initial state or successor that needs checking starts a review. The inspector asks for one observation at a time. Its completion goes to the resolver in the same step through `@Outputs(of:)`. Only the resulting requests and decisions leave the parent. The driver evaluates the requested claim against the concrete candidate. This is a synchronous interaction within one worker.
 
-**First integration.** Give the search a parent with two `@Owned` roles, admission and exploration. Use `@Outputs(of:)` to route decisions in the same step. An observation request that leaves the parent ends that step. The next input supplies the answer. Preserve the existing standalone checks and run the actual composed machine in the checker. A composed example that only runs in tests would leave the production decisions in the driver.
+The worker caches deterministic model steps by the sequence of replies since the start of the candidate. A cached step contains the next request and the corresponding machine. The cache holds only policy flags, boolean answers and protocol state. Each candidate starts at the root and evaluates every requested observation again, even if an earlier candidate has followed the same path. A refusal adds no entry.
+
+[ExplorationControl](../Sources/EngineModels/ExplorationControl.swift) still tracks a single active source and the limits of a breadth-first layer. The Swift driver consults [AdmissionPolicy](../Sources/EngineModels/AdmissionPolicy.swift) for constraint and identity routing and decides when to retain an edge. The configured admission model still checks the claim sequence and stop priority independently. It shares the predicates in [AdmissionRules](../Sources/EngineModels/AdmissionRules.swift) with the live review. Moving the rest of the decisions under a parent depends on supporting configured members and their temporal claims.
+
+[LevelCompletion](../Sources/EngineModels/LevelCompletion.swift) models two sources, two possible targets and one remaining slot. Each source reserves and completes independently. Publication waits for both. The smaller source rank wins equal-depth ties even if it arrives last. A shared target retains both edges. With distinct targets the lower-ranked source takes the slot and the search reports a limit. This finite model covers same-depth races. It does not schedule production threads or resolve unequal trace lengths.
+
+## Component ownership
+
+The approved components are `Compiler`, `CheckedModel`, `SwiftGeneration`, `TLAExport`, `EngineModels` and `Testing`. The compiler migration owns the target renames and retains the SwiftTLA prefix. The compiler resolves model semantics once in CheckedModel. SwiftGeneration and TLAExport consume those decisions. The macro and the plain Swift engine generator share the initializer and step expansion. The generator restores defaults lost when SwiftSyntax expands accessors outside the compiler.
+
+On this branch the engine comparison helper still calls `CompiledModel.render(validation:)` for standalone configured checks. The gate exports the composed review. The compiler migration owns removal of the earlier renderer and its remaining callers. Engine model checks, graph comparisons, replay and mutation tests continue independently of compiler proofs, which are shelved indefinitely.
 
 **Parallel extension.** Give each active worker a reusable admission state under a `MemberID`. Keep one logical exploration state for the search. Model work assignment, ownership, reservations, completion and publication. A worker can obtain a batch of sources and return a batch of results. An internal observation must not require a message to a shared actor. The independent worker transitions and their eventual publication have to refine the same parent protocol.
 
@@ -63,7 +73,7 @@ The application runtime already uses [MachineActor and LinkedMemberActor](../Sou
 
 Keep the actor scheduler's own decision rules synchronous so deciding which actor runs does not itself need an actor scheduler. Swift owns locks, task creation and physical storage. SwiftTLA owns who may progress and what has to be true before publication. Test the mapping from each real critical section to its modeled operation.
 
-## First checkpoint and evidence
+## Remaining integration and validation
 
 - Establish a reference trace of requested observations and effects from today's production driver. Include a duplicate, a redirected VIEW edge, a rejected action, a failing excluded state, a tied goal and violation, a full budget and a failure during evaluation. Include a case where calling a skipped observation would throw.
 - Support configured owned members and their temporal claims in the gate and export path. Bind the real budget, carry member assumptions, qualify helper names and lift the relevant fairness conditions. A busy sibling must not satisfy the progress obligation of an ignored member. Never remove a claim to make export pass.
@@ -71,4 +81,4 @@ Keep the actor scheduler's own decision rules synchronous so deciding which acto
 - Route production successor decisions through the parent. Delete the superseded routing conditions. Keep concrete identity storage and user callbacks in Swift. Ensure calling the generated machine during a check does not recursively launch a check.
 - Benchmark the same release workloads and machine at one, two, four and eight workers within host capacity. Measure startup and search separately. Compare time to completion, generated transitions per second, distinct states per second, peak memory, waiting at each level, and time to the canonical trace. Include broad and narrow frontiers, high duplication, cheap and expensive successors, and a wide failing level. Keep model version, configuration, identity mode and graph capture costs visible. Compare like-for-like search results before claiming a speed advantage.
 
-These are proposed acceptance checks. The copy-export fixtures exercise the model language. They do not measure checker scaling or verify this new composition.
+The current tests compare the two initialization paths and the first step, reject out-of-order replies, exercise all 64 flag combinations and compare the composed review to an independent graph with 72 states and 320 labeled edges. The two-worker model has 91 states and 132 edges. The copy-export tests exercise member semantics. None of these checks measure checker scaling.

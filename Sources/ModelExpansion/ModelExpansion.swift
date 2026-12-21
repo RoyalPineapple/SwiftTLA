@@ -11,10 +11,10 @@ import enum SwiftTLAGateCore.Gate
 /// The default linked declarations shared by built-in and author-defined model plugins.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
 
-/// What the built-in model plugin and swifttla-generate link: the standard declarations, and the graph type and
+/// What the built-in model plugin and swifttla-generate link: the standard declarations, and the types and
 /// operators the engine models share. An author's plugin does not link the engine's.
 package var engineLinkedDeclarations: [any TLALinked.Type] {
-    standardLinkedDeclarations + [NumberedGraph.self, EngineGraphs.self]
+    standardLinkedDeclarations + [NumberedGraph.self, EngineGraphs.self, AdmissionRules.self]
 }
 
 // MARK: - Macros
