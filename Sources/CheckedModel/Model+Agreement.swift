@@ -290,7 +290,9 @@ extension Model {
     private func reaches(_ target: Int, from start: Int) -> Bool {
         var seen: Set<Int> = []
         var pending = Array(helpers[start].value.calledHelpers)
-        if helpers[start].recursion(at: start) != nil { pending.removeAll { $0 == start } }
+        if helpers[start].recursion(at: start, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
+            pending.removeAll { $0 == start }
+        }
         while let next = pending.popLast() {
             if next == target { return true }
             if seen.insert(next).inserted, helpers.indices.contains(next) { pending += helpers[next].value.calledHelpers }

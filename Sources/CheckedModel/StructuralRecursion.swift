@@ -4,16 +4,18 @@
 extension Model.Helper {
     package enum Recursion {
         case subtree
+        /// Subtraction can leave a set unchanged. Check that the argument is strictly smaller.
+        case subtracting(parameter: Int)
         case step(parameter: Int, ascending: Bool, bound: Expr)
         case split(lower: Int, upper: Int)
         /// A nonzero Int can double at most Int.bitWidth - 1 times without overflow.
         case doubling(parameter: Int)
-        /// All changing arguments come from fixed finite arrays. Revisiting an argument
+        /// All changing arguments come from fixed finite domains. Revisiting an argument
         /// tuple on the same path repeats the very same call and cannot return.
         case lookup(parameters: [Int])
     }
 
-    package func recursion(at index: Int) -> Recursion? {
+    package func recursion(at index: Int, helper: (Int) -> Model.Helper?) -> Recursion? {
         guard value.calledHelpers.contains(index) else { return nil }
         for (position, parameter) in parameters.enumerated() {
             guard case .enumeration(let family) = parameter.type, family.recursive else { continue }
@@ -35,7 +37,15 @@ extension Model.Helper {
             return .subtree
         }
         let changing = parameters.indices.filter { position in calls.contains { $0[position].parameterIndex != position } }
+        if changing.count == 1, let position = changing.first, calls.allSatisfy({ call in
+            guard case .apply(.setSubtracting, let parts) = call[position].kind else { return false }
+            return parts[0].parameterIndex == position
+        }) { return .subtracting(parameter: position) }
         for position in changing where parameters[position].type == .int {
+            if calls.allSatisfy({ arguments in
+                guard case .local(let local) = arguments[position].kind else { return false }
+                return value.rangesBelow(position, local: local, changing: changing)
+            }) { return .subtree }
             for op in [Op.intAdd, .intSubtract] {
                 guard calls.allSatisfy({ $0[position].steps(position, by: op) }) else { continue }
                 if let bound = value.bound(for: position, changing: changing, ascending: op == .intAdd, helper: index) {
@@ -43,6 +53,7 @@ extension Model.Helper {
                 }
             }
         }
+        if value.growsToBound(calls: calls, changing: changing, helper: index) { return .subtree }
         if let split = value.split(calls: calls) { return split }
         if changing.count == 1, let position = changing.first, calls.count == 1,
             case .conditional(let condition, let yes, let no) = value.kind,
@@ -51,10 +62,16 @@ extension Model.Helper {
             parts[0].parameterIndex == position, case .int(2) = parts[1].kind {
             return .doubling(parameter: position)
         }
+        let fixed = Set(parameters.indices).subtracting(changing)
         if !changing.isEmpty, changing.allSatisfy({ position in
-            parameters[position].type == .int && calls.allSatisfy { call in
-                guard case .apply(.arraySubscript, let operands) = call[position].kind else { return false }
-                return operands[0].fixed(changing)
+            let type = parameters[position].type
+            if case .enumeration = type, type.fixedWidth { return true }
+            return calls.allSatisfy { call in
+                switch call[position].kind {
+                case .local, .apply(.arraySubscript, _), .apply(.dictValue, _), .call:
+                    return call[position].finiteTraversal(root: value, fixed: fixed, helper: helper, path: [index])
+                default: return false
+                }
             }
         }) { return .lookup(parameters: changing) }
         return nil
@@ -91,9 +108,38 @@ private extension Expr {
         switch kind {
         case .field, .constant, .setting, .int: true
         case .parameter(let id): !changing.contains(id.index)
-        case .apply(.arrayCount, let parts), .apply(.arraySubscript, let parts),
+        case .apply(.intNegate, let parts), .apply(.arrayCount, let parts), .apply(.arraySubscript, let parts),
             .apply(.intAdd, let parts), .apply(.intSubtract, let parts): parts.allSatisfy { $0.fixed(changing) }
         default: false
+        }
+    }
+
+    /// Each recursive index comes from a half-open range below the current one. Every
+    /// lower bound stays fixed across calls, so even nested quantifiers have a finite floor.
+    func rangesBelow(_ position: Int, local: LocalID, changing: [Int]) -> Bool {
+        if case .quantified(_, local, let domain, _) = kind {
+            let range = if case .apply(.rangeMembers, let parts) = domain.kind { parts[0] } else { domain }
+            guard case .apply(.halfOpenRange, let parts) = range.kind else { return false }
+            return parts[1].parameterIndex == position && parts[0].fixed(changing)
+        }
+        return children.contains { $0.rangesBelow(position, local: local, changing: changing) }
+    }
+
+    /// A fixed bound above a record's array length dominates every call. Prepending
+    /// a nonempty literal increases that length at least once on each recursive edge.
+    func growsToBound(calls: [[Expr]], changing: [Int], helper: Int) -> Bool {
+        guard case .conditional(let test, _, let stop) = kind,
+            !stop.calledHelpers.contains(helper), !test.calledHelpers.contains(helper),
+            case .apply(.intLess, let comparison) = test.kind, comparison[1].fixed(changing),
+            case .apply(.arrayCount, let parts) = comparison[0].kind,
+            case .recordField(let argument, let field) = parts[0].kind, let position = argument.parameterIndex,
+            changing.contains(position) else { return false }
+        return calls.allSatisfy { call in
+            guard case .record(let members) = call[position].kind, members.indices.contains(field),
+                case .apply(.arrayConcat, let operands) = members[field].kind,
+                case .arrayLiteral(let prefix) = operands[0].kind, !prefix.isEmpty,
+                case .recordField(let source, field) = operands[1].kind else { return false }
+            return source.parameterIndex == position
         }
     }
 
