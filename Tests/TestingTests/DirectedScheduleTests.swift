@@ -42,7 +42,8 @@ struct DirectedScheduleTests {
         var edges = Set<Edge<Spec.Action>>()
         var histories = 0, loserFirst = 0
         var winners = Set<String>()
-        func walk(_ current: M, _ accepted: [String], _ returned: [String], _ resumed: [String], _ depth: Int) throws {
+        func walk(_ current: M, _ accepted: [String], _ returned: [String], _ resumed: [String],
+                  _ pending: [RecordedTurn.Message], _ depth: Int) throws {
             try #require(depth <= 8)
             states.insert(current.snapshot)
             let before = try observe(current._systemModel())
@@ -62,6 +63,31 @@ struct DirectedScheduleTests {
                 edges.insert(Edge(start: current.snapshot, label: step.action, end: step.machine.snapshot))
                 let turn = try #require(step.machine._recordedTurn(step.action, from: current.snapshot, to: step.machine.snapshot))
                 var requests = accepted, answers = returned, completions = resumed
+                var inbox = pending.filter { $0.receiver == "inventory" }
+                var outbox = pending.filter { $0.sender == "inventory" }
+                try #require(turn.events.delivered.count <= 1 && turn.events.queued.count <= 1)
+                if let delivered = turn.events.delivered.first {
+                    if delivered.receiver == "inventory" {
+                        try #require(inbox.first == delivered)
+                        inbox.removeFirst()
+                    } else {
+                        try #require(outbox.first == delivered)
+                        outbox.removeFirst()
+                    }
+                }
+                for message in turn.events.queued {
+                    if message.receiver == "inventory" {
+                        #expect(callers.contains(message.sender))
+                        inbox.append(message)
+                    } else {
+                        try #require(message.address == turn.events.delivered.first?.address)
+                        #expect(message.receiver == turn.events.delivered.first?.sender)
+                        #expect(message.arguments == [.bool(accepted.isEmpty)])
+                        outbox.append(message)
+                    }
+                }
+                let batch = inbox + outbox
+                #expect(turn.events.pending == batch)
                 let after = try observe(step.machine._systemModel())
                 if let message = turn.events.delivered.first {
                     #expect(after == before)
@@ -84,10 +110,10 @@ struct DirectedScheduleTests {
                 } else {
                     #expect(before == after)
                 }
-                try walk(step.machine, requests, answers, completions, depth + 1)
+                try walk(step.machine, requests, answers, completions, batch, depth + 1)
             }
         }
-        try walk(root, [], [], [], 0)
+        try walk(root, [], [], [], [], 0)
         #expect(states.count == 31)
         #expect(edges.count == 44)
         #expect(histories == 38)

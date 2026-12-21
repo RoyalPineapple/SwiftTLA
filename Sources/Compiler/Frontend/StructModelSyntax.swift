@@ -36,6 +36,13 @@ package struct StructModelSyntax {
             return result
         }
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
+
+        /// Gate has checked the terminal result expression. Only the preceding statements
+        /// update state. The native turn records the result of that same method invocation.
+        var updates: CodeBlockItemListSyntax {
+            guard actionReturn != nil, body.last?.item.is(ReturnStmtSyntax.self) == true else { return body }
+            return CodeBlockItemListSyntax(body.dropLast())
+        }
     }
 
     struct CheckingProperty {
