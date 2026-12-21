@@ -239,6 +239,35 @@ struct OneStepBodyTests {
         #expect(depths[2] == depths[1])
     }
 
+    @Test("The same method and process position cannot bind a changed step body")
+    func rejectsDifferentBodyAtSameTurn() throws {
+        func counter(_ operation: String) throws -> MacroCompilation {
+            let source = stagedCounterSource(actions: ["advance"], operation: operation)
+            let file = Parser.parse(source: source)
+            let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+            return try ModelSourceCompiler.parseForExpansion(declaration).model
+        }
+
+        let increment = try counter("+")
+        let decrement = try counter("-")
+        for model in [increment, decrement] {
+            let action = try #require(model.program.behavior.actions.first { $0.declaration.name == "advance" })
+            guard case .authoredTurn(let turn) = action.body else {
+                Issue.record("Expected an authored turn for advance")
+                return
+            }
+            #expect(turn.index == 0)
+            #expect(turn.method == "advance")
+        }
+        do {
+            _ = try MacroCompilation(program: increment.program, surface: decrement.surface)
+            Issue.record("A turn checked as an increment bound a decrement")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedAuthoredStep)
+            #expect(diagnostic.path == "actions.advance")
+        }
+    }
+
     @Test("Compile and execute matched generated action families at increasing sizes",
           .enabled(if: stepGrowthBenchmarkRequested))
     func compiledActionGrowth() async throws {
