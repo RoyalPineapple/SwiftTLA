@@ -34,7 +34,7 @@ extension Model {
 
     private func exported(separateInitialFailures: Bool) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
-        let translate = try Translator(self, names)
+        let translate = try Translator(self, names, reportingFailures: separateInitialFailures)
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
@@ -134,7 +134,26 @@ extension Model {
             let parameters = names.parameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope)
-            declarations.append(.define(names.actions[index], parameters: parameters, as: formula(body.transition, names)))
+            let actionName = names.actions[index]
+            if separateInitialFailures, let safety = body.defined {
+                let predicate = translate.fresh(actionName.text + "_safe")
+                declarations.append(.define(predicate, parameters: parameters, as: safety))
+                checks.actionSafety[actionName] = predicate
+                if let failure = safety.failure {
+                    switch failure {
+                    case .record:
+                        let report = translate.fresh(actionName.text + "_failure")
+                        declarations.append(.define(report, parameters: parameters, as: failure.value))
+                        checks.actionFailure[actionName] = report
+                    case .unordered: checks.unorderedFailures.insert(actionName)
+                    }
+                }
+                let allowed = TLA.call(predicate, parameters.map { .name($0) })
+                let transition = formula(body.transition, names, bulleted: false)
+                declarations.append(.define(actionName, parameters: parameters, as: .ifThenElse(allowed, transition, .bool(false))))
+            } else {
+                declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names)))
+            }
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
             // The step must run without a trap for every choice too.

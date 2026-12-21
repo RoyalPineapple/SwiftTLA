@@ -67,7 +67,7 @@ struct CheckedGraphSpecification: GraphSpecification {
     let behavior: ModelBehavior
     let checkNames: Set<String>
     let compiledValidation: (name: String, model: CompilationIdentity)?
-    let publicActionChecks: [RenderedPublicActionCheck] = []
+    let publicActionChecks: [RenderedPublicActionCheck]
 
     func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle? {
         guard !capturingRecord, let probe = module.initialProbe else { return nil }
@@ -98,13 +98,14 @@ struct CheckedGraphSpecification: GraphSpecification {
         let selection = Set(scenario.checking.properties.compactMap { names[$0] })
         guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
               scenario.selectedSymmetry == nil, !scenario.usesView, scenario.selectedFairnessProfileName == nil,
-              scenario.checking.globalFreeze == nil, try scenario.formalInteractions().isEmpty,
+              scenario.checking.globalFreeze == nil,
               let settings = try scenario.externalRunParameters() else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "unsupported comparison options")
         }
         try self.init(source: source, file: file, declaration: Scenario.modelDeclarationName,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
-            validation: (scenario.name, compiled.validatedIdentity(for: scenario)), settings: settings, program: compiled.program)
+            validation: (scenario.name, compiled.validatedIdentity(for: scenario)), settings: settings, program: compiled.program,
+            interactions: scenario.formalInteractions())
     }
 
     init(source: String, file: String, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
@@ -115,7 +116,7 @@ struct CheckedGraphSpecification: GraphSpecification {
 
     private init(source: String, file: String, declaration: String, selection: Set<String>? = nil, deadlock: Bool = true,
                  behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil,
-                 settings: TLAStateProjection? = nil, program: IRProgram? = nil) throws {
+                 settings: TLAStateProjection? = nil, program: IRProgram? = nil, interactions: [FormalPublicActionContract] = []) throws {
         let result = Gate.check(source: source, file: file)
         guard result.diagnostics.isEmpty else {
             throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
@@ -151,6 +152,8 @@ struct CheckedGraphSpecification: GraphSpecification {
         tlaBundle = try exported.comparisonBundle(checking: Set(exported.checks.claims.keys.filter { selected.contains($0.text) }),
             checkDeadlock: deadlock, behavior: behavior == .specification ? .specification : .initialAndNext,
             identity: validation?.model)
+        publicActionChecks = try Self.publicActions(interactions, model: model, exported: exported, actions: actions,
+            position: positionProjection, bundle: tlaBundle)
     }
 
     private static func actions(_ model: Model, _ exported: ExportedModule, settings: TLAStateProjection?) throws -> [RenderedAction] {

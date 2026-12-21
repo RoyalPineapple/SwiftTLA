@@ -25,6 +25,7 @@ private let checkedFixtures: [PortModel] = [
     .init(id: "record-union-field-domains", file: "ValidationModels/RecordUnionValues.swift",
           scenarios: { RecordUnionFieldDomainModel.scenarios() }),
     .init(id: "record-union-sentinel", file: "ValidationModels/RecordUnionValues.swift", scenarios: { RecordUnionSentinelModel.scenarios() }),
+    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() }),
     .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
 ]
 
@@ -42,8 +43,7 @@ private let fixtureModelRegistrations: [PortModel] = checkedFixtures + [
     .init(id: "refinement-counter", file: "ValidationModels/RefinementScenarioCounter.swift",
           scenarios: { try RefinementScenarioCounter.scenarios() }),
     .init(id: "parameterized-refinement-counter", file: "ValidationModels/ParameterizedRefinementCounter.swift",
-          scenarios: { try ParameterizedRefinementCounter.scenarios() }),
-    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() })
+          scenarios: { try ParameterizedRefinementCounter.scenarios() })
 ]
 
 private let fixtureRefinementSources = [

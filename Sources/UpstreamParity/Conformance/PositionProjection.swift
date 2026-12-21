@@ -50,6 +50,28 @@ package struct PositionProjection: Sendable, Equatable {
         return result
     }
 
+    /// Public sends start from the generated machine's projection. Convert its
+    /// control location back to the checked spelling, including an elided loop.
+    func restore(in state: inout [String: TLAValue]) throws {
+        let failure = EvidenceFormatError.invalidField(record: exported, field: "public action position")
+        func restore(_ value: TLAValue) throws -> TLAValue {
+            guard case .string(let name) = value, let match = positions.first(where: { $0.value == name }) else { throw failure }
+            return .string(match.key)
+        }
+        if let native {
+            guard let value = state.removeValue(forKey: native) else { throw failure }
+            if family {
+                guard case .function(let entries) = value else { throw failure }
+                state[exported] = .function(try entries.mapValues(restore))
+            } else {
+                state[exported] = try restore(value)
+            }
+        } else {
+            guard positions.count == 1, let step = positions.keys.first, state[exported] == nil else { throw failure }
+            state[exported] = .string(step)
+        }
+    }
+
     func traceBindings(_ bindings: [String: Any], at index: Int) throws -> [String: Any] {
         var result = bindings
         guard let raw = result.removeValue(forKey: exported) else { throw TLCTraceError.invalidState(index) }

@@ -13,6 +13,11 @@ struct ValidationEvidenceComparisonTests {
         RenderedAction(sourceName: "Other", arguments: [], renderedName: "Other")
     ]
 
+    private func checkedPosition() throws -> PositionProjection {
+        let scenario = try #require(SelectedChecksModel.scenarios().last)
+        return try #require(renderCorpusValidation(scenario).positionProjection)
+    }
+
     @Test("view graphs compare exact identity keys while retaining distinct full representatives")
     func viewGraphRepresentatives() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -90,8 +95,9 @@ struct ValidationEvidenceComparisonTests {
         let scenario = try #require(SelectedChecksModel.scenarios().first { $0.name == name })
         let oracle = root.appendingPathComponent("oracle")
         let expected = NativeValidationSearch.expected(for: scenario, stateComparison: nil)
+        let rendered = try renderCorpusValidation(scenario)
         let baseline = try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
-            native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("baseline"))
+            native: native, oracle: oracle, actions: actions, rendered: rendered, to: root.appendingPathComponent("baseline"))
         #expect(baseline.result == "exact")
         #expect(baseline.nativeSearch == expected)
         let otherPolicy: NativeStateComparison = expected.comparison == .exact ? .fingerprint64 : .exact
@@ -109,13 +115,13 @@ struct ValidationEvidenceComparisonTests {
             try JSONSerialization.data(withJSONObject: object).write(to: path)
             #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("native search scope")) {
                 try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
-                    native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("rejected"))
+                    native: native, oracle: oracle, actions: actions, rendered: rendered, to: root.appendingPathComponent("rejected"))
             }
         }
         object["search"] = ["identity": expected.identity.rawValue, "comparison": otherPolicy.rawValue]
         try JSONSerialization.data(withJSONObject: object).write(to: path)
         let overridden = try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
-            native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("overridden"),
+            native: native, oracle: oracle, actions: actions, rendered: rendered, to: root.appendingPathComponent("overridden"),
             stateComparison: otherPolicy)
         #expect(overridden.nativeSearch?.comparison == otherPolicy)
     }
@@ -166,7 +172,7 @@ struct ValidationEvidenceComparisonTests {
         let native = root.appendingPathComponent("native")
         let oracle = root.appendingPathComponent("oracle")
         let prepared = try ValidationEvidenceComparison.GeneratedSpool(native: native, oracle: oracle, caseID: "fixture",
-            maximumStates: 2, actions: actions, directory: root.appendingPathComponent("prepared"))
+            maximumStates: 2, actions: actions, position: checkedPosition(), directory: root.appendingPathComponent("prepared"))
         try writeGzip(tlcGraph(edgeCount: 1, actionName: "Other"),
             to: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"))
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("prepared generated graph changed")) {
@@ -312,15 +318,16 @@ struct ValidationEvidenceComparisonTests {
             defer { try? FileManager.default.removeItem(at: root) }
             let oracle = root.appendingPathComponent("oracle")
             let prepared = try ValidationEvidenceComparison.GeneratedSpool(native: root.appendingPathComponent("native"),
-                oracle: oracle, caseID: "fixture", maximumStates: 100, actions: actions, directory: root.appendingPathComponent("shared"))
+                oracle: oracle, caseID: "fixture", maximumStates: 100, actions: actions,
+                position: checkedPosition(), directory: root.appendingPathComponent("shared"))
             let difference = try compare(root, actions: actions, prepared: prepared).difference
             #expect(difference == (target == 1 && action == "advance" ? nil : "complete labeled edge set"))
-            let reference = try fixture(tlcAction: action)
+            let reference = try fixture(tlcAction: action, checked: false)
             defer { try? FileManager.default.removeItem(at: reference) }
             let upstream = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
                 generated: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
                 reference: reference.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"),
-                actions: actions, in: root, maximumGeneratedStates: 2, prepared: prepared)
+                actions: actions, in: root, maximumGeneratedStates: 2, prepared: prepared, position: checkedPosition())
             #expect(upstream == (action == "advance" ? nil : "complete labeled edge set"))
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("shared").path).isEmpty)
         }
@@ -330,7 +337,7 @@ struct ValidationEvidenceComparisonTests {
     func duplicateEdgesHaveSetSemantics() throws {
         let root = try fixture(edgeCount: 2)
         defer { try? FileManager.default.removeItem(at: root) }
-        try writeGzip(tlcGraph(edgeCount: 1),
+        try writeGzip(tlcGraph(edgeCount: 1, checked: true),
             to: root.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"))
         #expect(try compare(root).result == "exact")
     }
@@ -343,7 +350,7 @@ struct ValidationEvidenceComparisonTests {
 
         let missing = try fixture(reverseEdge: true)
         defer { try? FileManager.default.removeItem(at: missing) }
-        try writeGzip(tlcGraph(edgeCount: 1),
+        try writeGzip(tlcGraph(edgeCount: 1, checked: true),
             to: missing.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"))
         #expect(try compare(missing).difference == "complete labeled edge set")
     }
@@ -354,7 +361,7 @@ struct ValidationEvidenceComparisonTests {
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(try compare(root).result == "exact")
 
-        try writeGzip(tlcGraph(edgeCount: 1, stateCount: 65, lastEdgeTarget: 63),
+        try writeGzip(tlcGraph(edgeCount: 1, stateCount: 65, lastEdgeTarget: 63, checked: true),
             to: root.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"))
         try FileManager.default.removeItem(at: root.appendingPathComponent("comparison"))
         #expect(try compare(root).difference == "complete labeled edge set")
@@ -509,7 +516,7 @@ struct ValidationEvidenceComparisonTests {
         let oracle = root.appendingPathComponent("oracle")
         let reportURL = oracle.appendingPathComponent("oracle.json")
         let stdout = oracle.appendingPathComponent("tlc-graph/logs/tlc.stdout.log")
-        try Data("Error: Invariant Reached is violated.\n".utf8).write(to: stdout)
+        try Data("Error: Invariant Reached_unreached is violated.\n".utf8).write(to: stdout)
         let reachability = try JSONDecoder().decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: reportURL))
         try TLCWitnessVerification.verifyPartial(scenario: scenario, report: reachability,
@@ -868,7 +875,8 @@ struct ValidationEvidenceComparisonTests {
         #expect(incomplete.result != "exact")
     }
 
-    private func compare(_ root: URL, actions selectedActions: [RenderedAction]? = nil,
+    private func compare(
+        _ root: URL, actions selectedActions: [RenderedAction]? = nil,
         prepared: ValidationEvidenceComparison.GeneratedSpool? = nil) throws -> ValidationEvidenceComparisonReport {
         let report = try JSONDecoder().decode(NativeValidationReport.self,
             from: Data(contentsOf: root.appendingPathComponent("native/report.json")))
@@ -893,14 +901,15 @@ struct ValidationEvidenceComparisonTests {
             from: JSONSerialization.data(withJSONObject: value))
     }
 
-    private func fixture(nativeTarget: Int = 1, nativeEdgeTarget: UInt64 = 1,
+    private func fixture(
+        nativeTarget: Int = 1, nativeEdgeTarget: UInt64 = 1,
         nativeAction: String = "advance", tlcAction: String = "advance",
         nativeInitial: UInt64 = 0,
         edgeCount: Int = 1, reverseEdge: Bool = false, stateCount: Int = 2, maximumStates: Int = 100,
         graphComplete: Bool = true, tlcExitStatus: Int = 0,
         scenarioName: String? = nil, omitSelectedVerdicts: Bool = false,
         skipCheckedPass: Bool = false, nativeFailureProperty: String = "InitiallyZero",
-        nativeEvaluationFailure: NativeMachineEvaluationError? = nil) throws -> URL {
+        nativeEvaluationFailure: NativeMachineEvaluationError? = nil, checked: Bool = true) throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let native = root.appendingPathComponent("native")
         let tlc = root.appendingPathComponent("oracle/tlc-graph")
@@ -956,7 +965,7 @@ struct ValidationEvidenceComparisonTests {
                 "caseID": "fixture", "invocation": ["exitStatus": 12],
                 "inputs": inputHashes(for: graphBundle), "configuration": graphBundle.cfg
             ]).write(to: checked.appendingPathComponent("tlc-process.json"))
-            let violated = name == "All" ? "InitiallyZero" : "Reached"
+            let violated = name == "All" ? "InitiallyZero" : "Reached_unreached"
             try Data("Error: Invariant \(violated) is violated.\n".utf8)
                 .write(to: checked.appendingPathComponent("logs/tlc.stdout.log"))
             try counterexample(reaching: 1).write(to: checked.appendingPathComponent("counterexample.json"))
@@ -993,19 +1002,19 @@ struct ValidationEvidenceComparisonTests {
         }
         try writer.finish(completion: graphComplete ? 0 : nativeEvaluationFailure == nil ? 1 : 3)
         try writeGzip(tlcGraph(edgeCount: edgeCount, actionName: tlcAction,
-            reverseEdge: reverseEdge, stateCount: stateCount),
+            reverseEdge: reverseEdge, stateCount: stateCount, checked: checked),
             to: tlc.appendingPathComponent("graph-events.bin.gz"))
         return root
     }
 
     private func counterexample(reaching target: Int) -> Data {
-        // SelectedChecksModel's endless one-turn process needs no stored control.
+        // The export retains the fixed position that the generated machine elides.
         Data(#"""
             {
-              "vars": ["value"],
+              "vars": ["value", "position"],
               "counterexample": {
-                "state": [[1, {"value": 0}], [2, {"value": \#(target)}]],
-                "action": [[[1, {"value": 0}], {"name": "advance"}, [2, {"value": \#(target)}]]]
+                "state": [[1, {"value": 0, "position": "advance"}], [2, {"value": \#(target), "position": "advance"}]],
+                "action": [[[1, {"value": 0, "position": "advance"}], {"name": "advance"}, [2, {"value": \#(target), "position": "advance"}]]]
               }
             }
             """#.utf8)
@@ -1049,16 +1058,17 @@ struct ValidationEvidenceComparisonTests {
     }
 
     private func key(_ value: Int) throws -> Data {
-        let token = try #require(TLAStateProjection.Token(validating: "x"))
+        let token = try #require(TLAStateProjection.Token(validating: "value"))
         return try CanonicalBinaryState.encode(TLAStateProjection(validating: [
             .init(token: token, value: .int(value))
         ]))
     }
 
-    private func tlcGraph(edgeCount: Int, source: UInt64 = 101, target: UInt64 = 202,
+    private func tlcGraph(
+        edgeCount: Int, source: UInt64 = 101, target: UInt64 = 202,
         actionName: String = "advance", actionLocation: String = "", reverseEdge: Bool = false,
         stateCount: Int = 2, lastEdgeTarget: Int? = nil, reverseStates: Bool = false,
-        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil) -> Data {
+        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil, checked: Bool = false) -> Data {
         var body = Data("STLAGRF2".utf8)
         body.append(1)
         append("fixture", to: &body)
@@ -1069,7 +1079,7 @@ struct ValidationEvidenceComparisonTests {
             body.append(2)
             append(fingerprint, to: &body)
             body.append(initial ? 1 : 0)
-            let key = stateKeys?[value] ?? (viewRepresentativeOffset == nil ? tlcKey(value) : tlcViewKey(value))
+            let key = stateKeys?[value] ?? (viewRepresentativeOffset == nil ? tlcKey(value, checked: checked) : tlcViewKey(value))
             append(UInt32(key.count), to: &body)
             body.append(key)
             if let viewRepresentativeOffset, !omitViewRepresentative {
@@ -1085,7 +1095,7 @@ struct ValidationEvidenceComparisonTests {
                 body.append(2)
                 append(UInt64(1_000 + id), to: &body)
                 body.append(0)
-                let key = viewRepresentativeOffset == nil ? tlcKey(id) : tlcViewKey(id)
+                let key = viewRepresentativeOffset == nil ? tlcKey(id, checked: checked) : tlcViewKey(id)
                 append(UInt32(key.count), to: &body)
                 body.append(key)
                 if let viewRepresentativeOffset, !omitViewRepresentative {
@@ -1129,10 +1139,15 @@ struct ValidationEvidenceComparisonTests {
         return body
     }
 
-    private func tlcKey(_ value: Int) -> Data {
+    private func tlcKey(_ value: Int, checked: Bool = false) -> Data {
         var key = Data("STLASV01".utf8)
-        append(UInt32(1), to: &key)
-        append("x", to: &key)
+        append(UInt32(checked ? 2 : 1), to: &key)
+        if checked {
+            append("position", to: &key)
+            key.append(3)
+            append("advance", to: &key)
+        }
+        append("value", to: &key)
         key.append(1)
         append(UInt32(8), to: &key)
         append(UInt64(bitPattern: Int64(value)), to: &key)

@@ -13,7 +13,7 @@ struct CheckSelectionTests {
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 2) }
         for run in runs { try run.validateExpectations() }
         let graphs = try scenarios.map {
-            try NativeModelRun($0.explore(maximumStates: 2), rendered: compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render(validation: $0)).graph
+            try NativeModelRun($0.explore(maximumStates: 2), rendered: renderCorpusValidation($0)).graph
         }
         #expect(graphs.allSatisfy { $0 == graphs[0] })
         #expect(graphs[0].graph.states.count == 2)
@@ -52,18 +52,33 @@ struct CheckSelectionTests {
             #expect(try start.successors(for: .advance).map(\.state.value) == nextValues)
         }
         let variables = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("VARIABLES ") }
-        #expect(variables == ["VARIABLES value"])
+        #expect(variables == ["VARIABLES value, position"])
+        let position = try #require(rendered.positionProjection)
+        #expect(position.exported == "position")
+        #expect(position.native == nil)
+        #expect(try position.position("advance") == "advance")
         #expect(rendered.actions.map(\.sourceName) == ["advance"])
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
         #expect(cfg.contains("INVARIANT Safe"))
-        #expect(cfg.contains("INVARIANT Reached"))
+        #expect(cfg.contains("INVARIANT Reached_unreached\n"))
         #expect(!cfg.contains("INVARIANT InitiallyZero"))
         #expect(!cfg.contains("PROPERTY StaysZero"))
-        #expect(rendered.tlaBundle.tla == (try compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render()).tlaBundle.tla)
+        let graphOnly = try #require(SelectedChecksModel.scenarios().last)
+        #expect(rendered.tlaBundle.tla == (try renderCorpusValidation(graphOnly)).tlaBundle.tla)
         #expect(scenario.checking.properties == [.Safe, .Reached])
         #expect(scenario.expectations == [.Safe: .satisfied, .Reached: .satisfied])
         #expect(rendered.publicActionChecks.map(\.name) == ["advancesFromZero", "rejectsAfterAdvance"])
+        for (index, check) in rendered.publicActionChecks.enumerated() {
+            try check.bundle.validateDeclaredClosure()
+            #expect(check.bundle.imports.map(\.tla) == [rendered.tlaBundle.root.tla])
+            #expect(check.bundle.root.tla.contains("position = \"advance\""))
+            #expect(check.bundle.root.tla.contains("value = \(index)"))
+            #expect(check.bundle.root.tla.contains("TLCGet(\"stats\").distinct = \(2 - index)"))
+            #expect(check.bundle.cfg.contains("INVARIANT \(check.invariant)\n"))
+            #expect(check.bundle.cfg.contains("POSTCONDITION \(check.postcondition)\n"))
+            #expect(!check.bundle.cfg.contains("INVARIANT Safe"))
+        }
         let results = try scenario.checkPublicActions()
         #expect(results.map(\.verdict) == [.passed, .passed])
         #expect(throws: GeneratedMachineError.invalidInitialState) {

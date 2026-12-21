@@ -9,6 +9,8 @@ import TLAPlusSyntax
 public struct TLA: Sendable {
     public let syntax: ExprSyntax
     let binding: Binding
+    /// Present only on safety predicates that can report an arithmetic failure.
+    var failure: OrderedFailure?
 
     enum Binding: Equatable, Sendable {
         /// A name, a literal, or anything inside its own delimiters. Never needs brackets.
