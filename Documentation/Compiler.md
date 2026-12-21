@@ -13,7 +13,9 @@ An app and `#check` run the same generated Swift machine. Its steps call the met
 
 All these entry points use `Gate` in `Sources/GateCore`. The macro and the source driver obtain a declaration check before normalizing `try`, `throws` and model words for the native pipeline. They retain the same checked identities and claim dependencies, including for action-free models.
 
-A declaration check can retain the model's header and process plan when a sibling type or library is unavailable. The result records unresolved references. The module check resolves them across the whole target and supplies the checked model used for export. Put the plugin on the target that declares the model. See [setting up the plugin](GettingStarted.md#try-it-in-swift).
+`Gate.ModelHeader` records the facts that can be read from one declaration. It identifies inputs, parameter labels and declared domains, result types, members and their roles, queue capacities, initializer assignments, refinement targets and field mappings, and fairness selections. Both the module reader and native generation use this data. A system's generated initializer uses the resolved member layout for owned values, linked doors and keyed copies.
+
+A declaration check can retain the header and process plan when a sibling type or library is unavailable. The result records unresolved references. The module check resolves them across the whole target, checks the types and domains of mappings and expressions, and supplies the checked model used for export. Put the plugin on the target that declares the model. See [setting up the plugin](GettingStarted.md#try-it-in-swift).
 
 `Sources/CheckedModel` holds the resolved declarations. The process plan records the turns, the arguments they receive and where execution resumes. The checked actions include their guards and position changes, which Export uses to write TLA+.
 
@@ -32,7 +34,11 @@ Package targets use the `SwiftTLA` prefix. `SwiftTLAGateCore` is the model reade
 
 ## Native generation and compiler tests
 
-The native path still constructs `TLASpec` and lowers it to `IRProgram`. It uses the checked declaration data alongside Swift syntax for type information, physical storage, calls and the lowering of ordinary action and helper bodies. Process control comes from the checked plan. Fully resolved invariant dependencies determine which queries a value, snapshot or machine can answer. With an unresolved claim body, generation exposes the machine query. The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
+The native path still constructs `TLASpec` and lowers it to `IRProgram`. It uses the checked declaration data alongside Swift syntax for type information, physical storage, calls and the lowering of ordinary action and helper bodies. It lowers initial values, refinement expressions and fairness conditions to the native program, using the header's validated assignments, mappings and selections. Some domain and expression checks still run in native lowering, especially when the declaration check has unresolved sibling types.
+
+Each generated action has one descriptor that associates its formal identity with the Swift case spelling and payload labels. Authored Swift spellings, including Unicode and escaped keywords, are kept. Generation reserves those names before allocating synthesized procedure and terminal cases. Process control comes from the checked plan.
+
+Fully resolved invariant dependencies determine which queries a value, snapshot or machine can answer. With an unresolved claim body, generation exposes the machine query. The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
 
 The macro and the source driver use the same normalized methods and lowering result. The driver keeps the parsed specification and lowered module for inspection. The native compiler has no direct TLA+ parser or syntax dependency.
 
@@ -47,7 +53,7 @@ flowchart TD
     SRC["Swift struct model (@TLAModel)"] --> G["Gate"]
     G --> CM["CheckedModel"]
     CM --> TE["TLAExport"] --> TLA[".tla and .cfg"]
-    G --> PLAN["Checked declaration data and process plan"]
+    G --> PLAN["Declaration header, checked facts and process plan"]
     PLAN --> P["ModelParser"]
     SRC --> P
     PLAN --> SURF
