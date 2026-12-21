@@ -12,6 +12,8 @@
 | Composition | [codex/store-fixes](https://github.com/RoyalPineapple/SwiftTLA/tree/codex/store-fixes) | [0747bbdb](https://github.com/RoyalPineapple/SwiftTLA/commit/0747bbdb03a108ce05bcc425198a7d551d85628c) | Configured callers, linked budgets, partition model, parallel root search, tests and timings |
 | Coordination | [codex/linked-handoff](https://github.com/RoyalPineapple/SwiftTLA/tree/codex/linked-handoff/Documentation/LinkedHandoff) | Based on 0747bbdb | This plan, designs, evidence, client examples and analysis tools |
 
+Read the [composition owner’s validation and release pilot instructions](https://github.com/RoyalPineapple/SwiftTLA/blob/codex/store-fixes/Documentation/CompositionHandoff.md) for the configured caller issue, latest logs and guarded test filters. Use the compiler base for the first PR and the composition base to reproduce its focused checks.
+
 Read the [compiler owner’s remaining migration tasks and validation record](https://github.com/RoyalPineapple/SwiftTLA/blob/5d33c06185d8cf0eb4c1ebbc24e0d783f9040d4f/Documentation/CompilerHandoff.md) before picking up Step 3. Start with `StructModelSyntax.needsLowering` and preserve the diagnostic locations of choices, assertions and effects as the remaining duplicated reads are removed.
 
 The two code histories share `0968582b88aee39ab32a1429459f4f1ed9bfce05`. This ancestor already includes shared Inventory, scoped reduction, caching and parallel leaf preparation. Preserve it once. Start from the published branches, since the local working branches were named `codex/gate-turn-contract` and `codex/store-fixes`. The branch tips can advance to add their own handoffs and corrections. Check the deltas before choosing integration commits.
@@ -80,7 +82,7 @@ Confirm each filter selected the expected tests. Keep the [directed graph compar
 
 The [older preparation measurements](SwiftTLA-parallel-benchmarks.md) and [280 samples](SwiftTLA-linked-preparation-8134e54d.jsonl) cover `8134e54d`. Eight workers gave 2.15× on four leaves with sixteen reductions, 0.78× on the combined root and 0.98× on shared Inventory in those cold measurements. The subsequent root algorithm and larger workloads need their own results.
 
-Capture each process separately. Run from a checkout containing the checker tests. Point `tools` at this directory in the handoff checkout if it is separate. Use fresh output filenames for repeats. Only analyze successful runs with a complete grid.
+First run the two-scenario pilot in the composition owner’s handoff. The full run below uses three repetitions for each scenario and worker count. Preparation stays serial while the root worker count changes. Capture each process separately. Run from a checkout containing the checker tests. Point `tools` at this directory in the handoff checkout if it is separate. Use fresh output filenames for repeats. Only analyze successful runs with a complete grid.
 
 ```sh
 set -e
@@ -89,10 +91,10 @@ out=$(mktemp -d)
 git rev-parse HEAD > "$out/revision"
 SWIFTTLA_ROOT_BENCH=1 SWIFTTLA_ROOT_BENCH_WORKERS=1,2,4,8 \
   SWIFTTLA_ROOT_BENCH_SKUS=8 SWIFTTLA_ROOT_BENCH_SEED_SKUS=4 \
-  SWIFTTLA_ROOT_BENCH_DEPTH=9 SWIFTTLA_ROOT_BENCH_REPETITIONS=1 \
+  SWIFTTLA_ROOT_BENCH_DEPTH=9 SWIFTTLA_ROOT_BENCH_REPETITIONS=3 \
   scripts/local-validation.sh swiftpm-test RootSearchBenchmarkTests 4 --release > "$out/root.log" 2>&1
-python3 scripts/summarize-root-search.py "$out/root.log"
-python3 "$tools/swifttla-root-crosscheck.py" "$out/root.log"
+python3 scripts/summarize-root-search.py --repetitions 3 "$out/root.log"
+python3 "$tools/swifttla-root-crosscheck.py" --repetitions 3 "$out/root.log"
 python3 "$tools/swifttla-root-chart.py" "$out/root.log" > "$out/root.html"
 SWIFTTLA_LINKED_CHILD_BENCH=1 SWT_SWIFT_ERROR_BACKTRACING_ENABLED=0 \
   scripts/local-validation.sh swiftpm-test LinkedChildBenchmarkTests 4 --release > "$out/child.log" 2>&1
