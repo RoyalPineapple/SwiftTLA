@@ -424,6 +424,7 @@ struct ProcessReader {
                 otherwise = try move(no)
             }
             let absent = try site.absent.map { next throws(Refusal) in try move(next) }
+            var invalidDecision: SourceSpan?
             func leave(_ outcome: Outcome) throws(Refusal) -> [Stmt] {
                 guard case .advance(let value) = outcome else { return [] }
                 let stored = try value.map { value throws(Refusal) in try store(value) } ?? []
@@ -436,12 +437,13 @@ struct ProcessReader {
                     if case .apply(.optionalSome, let payload) = value.kind {
                         return [.branch(payload[0], then: completed, else: otherwise, value.span)]
                     }
-                    return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
-                        let missing = try Expr.apply(.optionalIsNil, [value], at: value.span)
-                        let flag = try Expr.apply(.optionalUnwrap, [value], at: value.span)
-                        let test = Stmt.branch(flag, then: completed, else: otherwise, value.span)
-                        return [.branch(missing, then: absent, else: [test], value.span)]
+                    if case .conditional(let test, let yes, let no) = value.kind {
+                        return try [.branch(test, then: leave(.advance(yes)), else: leave(.advance(no)), value.span)]
                     }
+                    // Swift promotes a Bool to some(Bool). A lookup already
+                    // returning Bool? must not acquire that promotion.
+                    invalidDecision = value.span
+                    return []
                 }
                 if site.kept?.conditional == true {
                     if case .none = value.kind { return stored + otherwise }
@@ -465,16 +467,22 @@ struct ProcessReader {
                 result += bindings
                 // A step may refer to a linked library unavailable to an attached
                 // macro. Finish checking the call sites, but fail the whole action list.
-                guard bodyIssue == nil else { return nil }
+                guard bodyIssue == nil || absent != nil else { return nil }
                 do throws(Refusal) {
                     result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
                         try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
                     }
                 } catch {
-                    bodyIssue = error
+                    if bodyIssue == nil { bodyIssue = error }
                     return nil
                 }
                 return result
+            }
+            // A missing library can leave a body unresolved. A known invalid
+            // result instead invalidates the plan in both compilation contexts.
+            if let invalidDecision {
+                throw Refusal(message: "Return `nil`, a Boolean expression, or `.some(value)` from this process step.",
+                    span: invalidDecision)
             }
             let label = shape.labels[index]
             let source = label.tla ?? label.swift

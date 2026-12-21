@@ -164,22 +164,8 @@ extension ParserSession {
            let no = immediateBooleanReturn(conditional.else, scope: scope, paths: paths, onNil: onNil) {
             return [.ifElse(test, yes, no)]
         }
-        if let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: .bool), Self.producesBoolean(value) {
-            return [.ifElse(value, paths.completed, paths.onFalse)]
-        }
-        algorithmSourceDiagnostic = .init(message: "Return `nil`, a Boolean expression, or `.some(value)` from this process step.",
-            source: syntax)
-        return nil
-    }
-
-    /// A possibly absent Swift lookup can decode to a payload expression. An implicit
-    /// promotion needs a Boolean-producing operation rather than such a lookup.
-    private static func producesBoolean(_ value: StateExpr) -> Bool {
-        switch value {
-        case .value(.bool), .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
-             .not, .and, .or, .exists, .forAll: true
-        default: false
-        }
+        guard let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: .bool) else { return nil }
+        return [.ifElse(value, paths.completed, paths.onFalse)]
     }
 
     private static func finishesTurn(_ statements: [AlgorithmStatementModel]) -> Bool {

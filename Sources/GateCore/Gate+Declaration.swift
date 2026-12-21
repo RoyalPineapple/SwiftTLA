@@ -41,7 +41,15 @@ extension Gate {
         let unresolved = reader.refusals.map { refusal in
             let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
             let position = AbsolutePosition(utf8Offset: start)
-            let node = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
+            // The token may be just the base of a subscript or call. Retain
+            // the entire offending expression when it exists in the source.
+            let end = start + refusal.span.utf8.count
+            var node = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
+            while node.endPositionBeforeTrailingTrivia.utf8Offset < end, let parent = node.parent,
+                  parent.positionAfterSkippingLeadingTrivia == position,
+                  parent.endPositionBeforeTrailingTrivia.utf8Offset <= end {
+                node = parent
+            }
             return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
         }
         return .init(header: header, model: result?.model, process: reader.resolvedProcess, awaited: awaited,
