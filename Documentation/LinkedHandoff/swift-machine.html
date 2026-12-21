@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftTLA · Swift Machine</title>
+<style>
+:root{--foreground:#192531;--background:#fff;--viz-series-1:#1467a2;--viz-series-2:#08755a;--viz-series-3:#a04a09;--viz-series-4:#694ab0;--viz-series-5:#be3044;--viz-series-6:#28699d}
+body{max-width:1060px;margin:2em auto;padding:0 1em;color:var(--foreground);background:var(--background);font:16px/1.45 system-ui,sans-serif}
+button{color:inherit;font:inherit;cursor:pointer}
+</style><body>
+<div id="st-machine">
+<style>
+#st-machine {--s:var(--viz-series-1);--t:var(--viz-series-2);--old:var(--orange);--ink:var(--foreground);--paper:var(--background);--soft:color-mix(in srgb,var(--ink) 64%,var(--paper));--line:color-mix(in srgb,var(--ink) 40%,var(--paper));}
+#st-machine .view{display:block;width:100%;margin-top:8px}
+#st-machine .meta{font-size:12px;color:var(--soft);margin-top:10px}
+#st-machine .key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;align-items:center;margin-top:8px}
+#st-machine .key span:before{content:'';display:inline-block;width:17px;border-top:2px solid var(--k);margin-right:6px;vertical-align:middle}
+#st-machine .key .legacy:before{border-top-style:dashed}
+</style>
+<div class="viz-controls" role="group" aria-label="Compiler architecture">
+<button type="button" class="btn" data-stage="0" aria-pressed="false">Published main</button>
+<button type="button" class="btn" data-stage="1" aria-pressed="false">Migration</button>
+<button type="button" class="btn" data-stage="2" aria-pressed="true">Target</button>
+</div>
+<div class="meta" aria-live="polite"></div>
+<svg class="view" role="img"></svg>
+<div class="key"><span style="--k:var(--s)">Swift execution</span><span style="--k:var(--t)">Formal export</span><span class="legacy" style="--k:var(--old)">To retire</span></div>
+<script>
+(()=>{
+const root=document.getElementById('st-machine'),svg=root.querySelector('svg'),buttons=[...root.querySelectorAll('button')];
+let stage=2;
+const labels=['main · feb70598 · Two TLA+ writers','one-gate-native · caf2ee11 · Gate integration in progress','Design goal · One reader, one writer per output'];
+function render(){
+buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===stage)));
+root.querySelector('.legacy').hidden=stage===2;
+root.querySelector('.meta').textContent=labels[stage];
+const w=Math.floor(svg.getBoundingClientRect().width)||680,small=w<530,narrow=w<395,c=w/2,l=w*.246,r=w-l,bw=Math.min(260,w*.46),full=Math.min(w-10,395),f=narrow?12:14;
+const a='var(--s)',b='var(--t)',old='var(--old)',base='var(--line)';
+svg.replaceChildren();
+function el(tag,attrs,t){let e=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(t!==undefined)e.textContent=t;svg.append(e);return e}
+function line(d,col=base,dash=false){el('path',{d,fill:'none',stroke:col,'stroke-width':1.45,'stroke-linejoin':'round','stroke-linecap':'round','stroke-dasharray':dash?'4 4':'none'})}
+function text(x,y,t,size=f,col='var(--ink)',bold=500){el('text',{x,y,fill:col,'text-anchor':'middle','font-size':size,'font-weight':bold},t)}
+function arrow(x,y,x2,y2,col=base,dash=false){const mid=(y+y2)/2;line('M'+x+' '+y+' V'+mid+' H'+x2+' V'+y2,col,dash);line('M'+(x2-4)+' '+(y2-5)+' l4 5 4 -5',col)}
+function box(x,y,width,title,sub,col=base,dash=false){
+const x1=x-width/2,sz=small?11:12;
+el('rect',{x:x1,y,width,height:51,rx:9,fill:'color-mix(in srgb,'+col+' 8%,var(--paper))',stroke:col,'stroke-width':1.2,'stroke-dasharray':dash?'5 4':'none'});
+text(x,y+21,title,f);text(x,y+39,sub,sz,'var(--soft)',400)}
+function page(x,y,col,graph=false){
+el('rect',{x:x-28,y,width:56,height:33,rx:4,fill:'var(--paper)',stroke:col});
+if(graph){line('M'+(x-18)+' '+(y+17)+' l17 -9 18 9 -18 9 Z',col);for(let [u,v] of [[-18,17],[-1,8],[17,17],[-1,26]])el('circle',{cx:x+u,cy:y+v,r:3.3,fill:'var(--paper)',stroke:col})}
+else{for(let [i,v] of [30,18,26,13].entries())line('M'+(x-18+(i>0?5:0))+' '+(y+8+i*6)+'h'+v,col)}
+}
+const head=8;
+page(c-66,head,base);text(c+35,head+14,'@TLAModel',14);text(c+35,head+31,'Authored Swift',12,'var(--soft)',400);
+let y=69;
+if(stage===2){
+arrow(c,46,c,63);box(c,y,full,'GateCore → CheckedModel',small?'IDs · types · choices · control flow':'Resolved IDs, domains, control flow, outputs and claims');
+arrow(c,y+56,l,y+87,a);arrow(c,y+56,r,y+87,b);y+=93;
+box(l,y,bw,small?'Swift generator':'Native Swift generation',small?'Typed calls':'Storage and typed calls',a);
+box(r,y,bw,'Export',small?'Formal actions':'Actions and configuration',b);
+}else{
+arrow(c,46,l,64,a);arrow(c,46,r,64,b);
+box(l,y,bw,stage===1?'Gate · macro':'Model macro',small?'One declaration':'One Swift declaration',a);
+box(r,y,bw,stage===1?'Gate · module':'GateCore',small?'Whole target':'Target and linked libraries',b);
+arrow(l,y+56,l,y+78,a);arrow(r,y+56,r,y+78,b);y+=84;
+box(l,y,bw,stage===1?(small?'Gate + old IR':'Gate plan + compiler IR'):'Compiler IR',stage===1?'Native lowering':'Original pipeline',old,true);
+box(r,y,bw,'CheckedModel',stage===1?'Plugin + comparison':'CLI export',b);
+arrow(l,y+56,l,y+78,a);arrow(r,y+56,r,y+78,b);y+=84;
+box(l,y,bw,'SwiftEmitter',small?'Typed calls':'Native methods and storage',a);
+box(r,y,bw,'Export',small?'Formal actions':'Actions and configuration',b);
+}
+arrow(l,y+56,l,y+79,a);arrow(r,y+56,r,y+79,b);y+=85;
+box(l,y,bw,small?'One machine':'Generated machine',small?'Authored steps':'Calls the author’s methods',a);
+box(r,y,bw,'TLA+ and .cfg',small?'Model + checks':'Specification and checks',b);
+const q=l-bw*.23,p=l+bw*.23;
+arrow(l,y+56,q,y+84,a);arrow(l,y+56,p,y+84,a);arrow(r,y+56,r,y+84,b);
+text(q,y+104,'App',f);text(p,y+104,'#check',f);text(r,y+104,'TLC',f);
+text(q,y+121,'One run',11,'var(--soft)',400);text(p,y+121,'Explore',11,'var(--soft)',400);text(r,y+121,'External check',11,'var(--soft)',400);
+let end=y+135;
+if(stage!==0){
+const center=(p+r)/2;
+line('M'+p+' '+(y+130)+'v13 H'+center,a);line('M'+r+' '+(y+130)+'v13 H'+center,b);
+arrow(center,y+143,center,y+158);
+page(center,y+165,base,true);text(center,y+216,'Compare labeled graphs',small?12:14);end=y+226;
+}
+if(stage!==2){
+line('M5 '+(end+5)+' H'+(w-5),base,true);
+text(c,end+26,stage===1?'Legacy IR → TLAEmitter · compiler tests':'Compiler IR → TLAEmitter · second writer',small?12:14);
+end+=36;
+}
+svg.setAttribute('viewBox','0 0 '+w+' '+end);svg.setAttribute('height',end);svg.setAttribute('aria-label',labels[stage]+'. '+[...svg.querySelectorAll('text')].map(e=>e.textContent).join('. '));
+}
+function restore(s){const i=s?.privateContent?.stage;stage=[0,1,2].includes(i)?i:2;render()}
+buttons.forEach((btn,i)=>btn.addEventListener('click',()=>{stage=i;render();window.openai?.setWidgetState?.({modelContent:{architecture:labels[stage]},privateContent:{stage}})?.catch(()=>{})}));
+window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals&&'widgetState' in e.detail.globals)restore(e.detail.globals.widgetState)});
+restore(window.openai?.widgetState);new ResizeObserver(render).observe(root);
+})()
+</script>
+</div>
+</body></html>

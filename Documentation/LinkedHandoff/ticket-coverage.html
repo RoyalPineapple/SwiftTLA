@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftTLA · Ticket Coverage</title>
+<style>
+:root{--foreground:#192531;--background:#fff;--viz-series-1:#1467a2;--viz-series-2:#08755a;--viz-series-3:#a04a09;--viz-series-4:#694ab0;--viz-series-5:#be3044;--viz-series-6:#28699d}
+body{max-width:1060px;margin:2em auto;padding:0 1em;color:var(--foreground);background:var(--background);font:16px/1.45 system-ui,sans-serif}
+button{color:inherit;font:inherit;cursor:pointer}
+</style><body>
+<div id="st-ticket">
+<style>
+#st-ticket{--ink:var(--foreground);--paper:var(--background);--blue1:var(--viz-series-1);--blue2:var(--viz-series-2);--txt:color-mix(in srgb,var(--ink) 70%,var(--paper));--hair:color-mix(in srgb,var(--ink) 30%,var(--paper));}
+#st-ticket .ticketmap{display:block;width:100%;margin:6px 0}
+#st-ticket .countline{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12px;margin:12px 0;color:var(--txt)}
+#st-ticket .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
+#st-ticket .step{border-top:3px solid var(--hair);padding:6px 0;font-size:12px;line-height:1.55}
+#st-ticket .step b{font-weight:500;display:block}
+#st-ticket .step.ok{border-color:var(--blue1)}
+#st-ticket .step.off{border-color:var(--orange)}
+#st-ticket .step.fail{border-color:var(--red)}
+#st-ticket .detail{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}
+#st-ticket .case{font-weight:500}
+#st-ticket .stat{font-variant-numeric:tabular-nums}
+@media(max-width:440px){#st-ticket .steps{grid-template-columns:1fr 1fr}}
+</style>
+<div class="viz-controls" role="group" aria-label="Ticket experiment">
+<button type="button" class="btn" aria-pressed="true">Original model</button>
+<button type="button" class="btn" aria-pressed="false">Reserve first</button>
+<button type="button" class="btn" aria-pressed="false">Simulate a checker bug</button>
+</div>
+<div class="countline"><span>Two buyers · one seat · illustrative exploration</span><span class="stat"></span></div>
+<svg class="ticketmap" role="img"></svg>
+<div class="steps"></div>
+<div class="detail"><div class="viz-row"><button type="button" class="btn" aria-label="Previous action">Back</button><button type="button" class="btn" aria-label="Next action">Next</button></div><div class="case" aria-live="polite"></div></div>
+<div class="countline"><span class="safety"></span><span class="coverage"></span></div>
+<script>
+(()=>{
+const root=document.getElementById('st-ticket'),svg=root.querySelector('svg'),btns=[...root.querySelectorAll('button')],names=['Alice begins','Bob begins','Alice approved','Bob approved'];
+let mode=0,n=4;
+const ids=['empty','a','b','ab','A','B','Ab','aB','AB'];
+const labels=[['Open','No holds'],['Hold A',''],['Hold B',''],['Hold A + B',''],['Sold A',''],['Sold B',''],['Sold A','Hold B'],['Sold B','Hold A'],['Sold twice','A + B']];
+const paths=[0,1,3,6,8];
+function explore(reserve,bug){
+const found=new Set([0]),edges=[];
+for(const i of found){
+const t=i?ids[i]:'';
+for(const buyer of ['a','b']){
+const to=(s,k)=>{const j=ids.indexOf(['a','b'].map(x=>s.includes(x)?x:s.includes(x.toUpperCase())?x.toUpperCase():'').join('')||'empty');found.add(j);edges.push([i,j,k])};
+if(!/[AB]/.test(t)&&!t.includes(buyer)&&(!reserve||!t))to(t+buyer,'begin');
+if(t.includes(buyer)){
+to(t.replace(buyer,''),'decline');
+if(!bug||!/[AB]/.test(t))to(t.replace(buyer,buyer.toUpperCase()),'approve')
+}
+}
+}
+return {found,edges}
+}
+function draw(){
+const real=explore(mode===1,false),seen=explore(mode===1,mode===2),limit=mode===1?1:mode===2?3:4,current=paths[Math.min(n,limit)];
+btns.slice(0,3).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===mode)));btns[3].disabled=n===0;btns[4].disabled=n>=Math.min(4,limit+1);
+root.querySelector('.stat').textContent=seen.found.size+' of '+real.found.size+' states · '+seen.edges.length+' of '+real.edges.length+' labeled edges';
+svg.replaceChildren();
+const w=Math.floor(svg.getBoundingClientRect().width)||680,small=w<490,c=w/2,x=w*.17,z=w-x,rx=Math.min(68,w*.144),pos=[[c,27],[x,93],[z,93],[c,151],[x,221],[z,221],[c-rx-14,296],[c+rx+14,296],[c,376]];
+const ink='var(--ink)',paper='var(--paper)',normal='var(--hair)',active='var(--blue1)',bad='var(--red)';
+function el(tag,attrs,t){const e=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(t!==undefined)e.textContent=t;svg.append(e);return e}
+function line(d,col,sw=1.5,dash='none'){el('path',{d,fill:'none',stroke:col,'stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash})}
+function label(x,y,t,col=ink,size=12){el('text',{x,y,fill:col,'font-size':size,'text-anchor':'middle'},t)}
+const edges=explore(false,false).edges;
+function edge(i,j,col,width,dashed){
+const [u,v]=pos[i],[s,t]=pos[j],dx=s-u,dy=t-v,dist=Math.hypot(dx,dy),off=edges.some(e=>e[0]===j&&e[1]===i)?5:0;
+const ax=u-dy*off/dist,ay=v+dx*off/dist,bx=s-dy*off/dist,by=t+dx*off/dist;
+const frac=Math.min((rx+1)/Math.abs(dx||.01),22/Math.abs(dy||.01)),px=bx-dx*frac,py=by-dy*frac;
+line('M'+ax+' '+ay+' L'+px+' '+py,col,width,dashed?'4 5':'none');
+const a=Math.atan2(dy,dx);line('M'+(px-6*Math.cos(a-.52))+' '+(py-6*Math.sin(a-.52))+' L'+px+' '+py+' L'+(px-6*Math.cos(a+.52))+' '+(py-6*Math.sin(a+.52)),col,width)
+}
+for(const [i,j] of edges){let exists=seen.edges.some(e=>e[0]===i&&e[1]===j);if(exists)edge(i,j,normal,1.3,false);else if(mode===2)edge(i,j,'var(--orange)',1.7,true)}
+for(let k=1;k<=Math.min(limit,n);k++)edge(paths[k-1],paths[k],k===4?bad:active,2.7,false);
+for(let i=0;i<pos.length;i++){
+const [u,v]=pos[i],visible=seen.found.has(i),sel=current===i;
+if(!visible&&mode===1)continue;
+const col=!visible?'var(--orange)':i===8?bad:sel?active:normal;
+el('rect',{x:u-rx,y:v-20,width:2*rx,height:40,rx:11,fill:paper,stroke:col,'stroke-width':sel?2.6:1.3,'stroke-dasharray':visible?'none':'4 4'});
+if(sel||i===8)el('rect',{x:u-rx,y:v-20,width:2*rx,height:40,rx:11,fill:'color-mix(in srgb,'+col+' 11%,var(--paper))'});
+label(u,v+(labels[i][1]?-2:4),labels[i][0],ink,small?11.5:13);if(labels[i][1])label(u,v+13,visible?labels[i][1]:'Missed',ink,11)
+}
+if(mode===1){label(c,151,'B refused while A holds',ink,small?11:13)}
+let h=mode===1?260:402;
+svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('height',h);
+svg.setAttribute('aria-label','A is Alice. B is Bob. '+root.querySelector('.stat').textContent+'. '+(mode===1?'Only one reservation can be pending.':mode===2?'Two legal approvals missing. Double booking hidden.':'Double booking reachable via two different approvals.'));
+const steps=root.querySelector('.steps');steps.replaceChildren();
+names.forEach((v,i)=>{const d=document.createElement('div'),b=document.createElement('b');d.className='step '+(i>=n||i>limit?'':i===limit?'off':i===3?'fail':'ok');b.textContent=(i+1)+' · '+v;d.append(b,document.createTextNode(i>limit?'Unreachable here':i>=n?'—':i===limit?(mode===1?'Guard refused':'Edge skipped'):i===3?'Two tickets':'Accepted'));steps.append(d)});
+root.querySelector('.case').textContent='Step '+n+' · '+(n>limit?(mode===1?'Bob cannot start':'Legal approval omitted'):labels[current].filter(Boolean).join(' · '));
+root.querySelector('.safety').textContent=['oneSeat violated','oneSeat holds in this graph','False pass · double booking hidden'][mode];
+root.querySelector('.coverage').textContent=['All actions represented','Reservation guard enabled','Two legal approvals skipped'][mode];
+}
+function refresh(){draw();window.openai?.setWidgetState?.({modelContent:{scenario:btns[mode].textContent,step:n},privateContent:{mode,n}})?.catch(()=>{})}
+btns.slice(0,3).forEach((b,i)=>b.onclick=()=>{mode=i;n=i===1?2:4;refresh()});btns[3].onclick=()=>{n=Math.max(0,n-1);refresh()};btns[4].onclick=()=>{n=Math.min(mode===1?2:4,n+1);refresh()};
+function restore(s){const p=s?.privateContent;mode=[0,1,2].includes(p?.mode)?p.mode:0;n=Number.isInteger(p?.n)?Math.max(0,Math.min(p.n,mode===1?2:4)):4;draw()}
+window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals&&'widgetState' in e.detail.globals)restore(e.detail.globals.widgetState)});restore(window.openai?.widgetState);new ResizeObserver(draw).observe(root)
+})()
+</script>
+</div>
+</body></html>

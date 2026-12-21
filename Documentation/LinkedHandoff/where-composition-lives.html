@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftTLA · Where Composition Lives</title>
+<style>
+:root{--foreground:#192531;--background:#fff;--viz-series-1:#1467a2;--viz-series-2:#08755a;--viz-series-3:#a04a09;--viz-series-4:#694ab0;--viz-series-5:#be3044;--viz-series-6:#28699d}
+body{max-width:1060px;margin:2em auto;padding:0 1em;color:var(--foreground);background:var(--background);font:16px/1.45 system-ui,sans-serif}
+button{color:inherit;font:inherit;cursor:pointer}
+</style><body>
+<div id="stock-analysis">
+  <style>
+    #stock-analysis .tabs-area {margin:0 62px 16px 0}
+    #stock-analysis .grouping {display:grid;gap:8px;margin:12px 0}
+    #stock-analysis .stock-group {display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-left:3px solid var(--tone);padding:10px 12px;background:color-mix(in srgb,var(--tone) 9%,var(--background))}
+    #stock-analysis .stock-group strong {font-weight:500;min-width:60px}
+    #stock-analysis .stock-group span {font-family:ui-monospace,monospace;font-size:12px}
+    #stock-analysis .result-title {margin-top:16px}
+    #stock-analysis .stock-label {margin:6px 0 14px}
+    #stock-analysis .bit-change {background:color-mix(in srgb,var(--viz-series-3) 18%,var(--background));border-radius:4px;padding:2px 4px}
+  </style>
+  <div class="tabs-area">
+    <div class="nav nav-pills" role="tablist" aria-label="Inventory">
+      <button class="nav-link active" id="stock-tab" type="button" role="tab" aria-controls="stock-reduction" aria-selected="true">Reduction</button>
+      <button class="nav-link" id="store-tab" type="button" role="tab" aria-controls="composition-map" aria-selected="false">Store execution</button>
+    </div>
+  </div>
+  <div id="stock-reduction" role="tabpanel" aria-labelledby="stock-tab">
+    <h2>Three reachable Inventory states</h2>
+    <div class="stock-label">
+      <label class="form-check form-switch"><input class="form-check-input" id="debug-use" type="checkbox"><span class="form-check-label">Let debug = 1 approve reserve()</span></label>
+    </div>
+    <table class="table table-sm">
+      <thead><tr><th>State</th><th>Stock</th><th>Debug</th><th>reserve()</th><th>remove()</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td>1</td><td>0</td><td>true</td><td>true</td></tr>
+        <tr><td>B</td><td>0</td><td>0</td><td>false</td><td>false</td></tr>
+        <tr><td>C</td><td>0</td><td>1</td><td><span id="stock-answer">false</span></td><td>false</td></tr>
+      </tbody>
+    </table>
+    <div class="text-small text-muted">Start at A · Either operation can end in B or C</div>
+    <div aria-live="polite">
+      <h3 id="stock-count" class="result-title"></h3>
+      <div id="stock-groups" class="grouping"></div>
+      <div id="stock-trace" class="text-small"></div>
+    </div>
+  </div>
+<div id="composition-map" role="tabpanel" aria-labelledby="store-tab" hidden>
+  <style>
+    #composition-map {--client:var(--viz-series-1);--engine:var(--viz-series-2);--edge:color-mix(in srgb,var(--foreground) 47%,var(--background));--rule:color-mix(in srgb,var(--foreground) 18%,var(--background));container-type:inline-size}
+    #composition-map .heading {margin:0 74px 14px 0}
+    #composition-map .layer {display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--rule)}
+    #composition-map .em {font-weight:500}
+    #composition-map svg {display:block;width:145px;max-width:100%;height:auto;overflow:visible}
+    #composition-map .info {min-width:0;overflow-wrap:anywhere;line-height:1.55}
+    #composition-map .diagram {stroke:var(--edge);stroke-width:1.2;fill:var(--background);stroke-linejoin:round}
+    #composition-map .guide {stroke:var(--edge);fill:none;stroke-width:1.2}
+    #composition-map .path {stroke:var(--engine);stroke-width:2.1;fill:none;stroke-linecap:round}
+    #composition-map .flow {display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center}
+    #composition-map .symbol {font-size:12px;font-family:ui-monospace,monospace}
+    #composition-map .moment {display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin:12px 0}
+    #composition-map .moment div {padding:7px 0;overflow-wrap:anywhere}
+    #composition-map .moment div:first-child {border-top:2px solid var(--client)}
+    #composition-map .moment div:last-child {border-top:2px solid var(--engine)}
+    #composition-map .current {margin-top:12px;min-height:1.6em}
+    @container(max-width:470px){#composition-map .layer {grid-template-columns:30% 1fr;gap:9px}#composition-map .moment{grid-template-columns:1fr}}
+  </style>
+  <div class="heading"><h2>One Store, two ways to run it</h2><span class="text-small text-muted">Target architecture · one possible reservation</span></div>
+  <div class="layer">
+    <svg viewBox="0 0 152 94" aria-hidden="true">
+      <path d="M37 33V43H77V57M116 33V43H77" class="guide"/>
+      <path class="diagram" d="M10 6H64V33H10Z M89 6H143V33H89Z"/>
+      <path stroke="var(--rule)" d="M16 14H57M16 21H57M96 14H137M96 21H137"/>
+      <circle cx="37" cy="33" r="3" fill="var(--client)"/><circle cx="116" cy="33" r="3" fill="var(--client)"/>
+      <path d="M37 33V43H77V55" fill="none" stroke="var(--client)" stroke-width="2"/>
+      <g transform="matrix(1 .25 -.55 .68 48 52)">
+        <path class="diagram" d="M0 26H70L72 30H2ZM70 0L72 4V30L70 26Z"/>
+        <rect class="diagram" width="70" height="26"/>
+        <path d="M5 5H65V21H5ZM25 5V21M45 5V21" class="guide"/>
+        <rect id="unit" x="7" y="7" width="16" height="12" fill="var(--client)"/>
+      </g>
+    </svg>
+    <div class="info"><div class="em">Store · application model</div>
+    <div class="flow"><span class="symbol">@Owned</span> Checkout + Warehouse</div>
+    <div class="flow"><span class="symbol">@Linked</span> Inventory · <span id="stock">1 unit</span></div></div>
+  </div>
+  <div class="layer">
+    <svg viewBox="0 0 152 84" aria-hidden="true">
+      <path class="guide" d="M13 44H141M136 40L141 44L136 48"/>
+      <g class="diagram"><rect x="14" y="33" width="16" height="22" rx="2"/><rect x="33" y="33" width="16" height="22" rx="2"/><circle cx="76" cy="44" r="17"/><rect x="103" y="33" width="16" height="22" rx="2"/><rect x="122" y="33" width="16" height="22" rx="2"/></g>
+      <path d="M68 45L74 51L85 37" class="path"/>
+      <circle id="message" cx="41" cy="44" r="5" fill="var(--client)"/>
+      <path class="guide" d="M22 30V17H130V30M27 25L22 30L17 25"/>
+    </svg>
+    <div class="info"><div class="em">Generated execution model</div>
+    <div>Inbox → scheduled action → outbox</div>
+    <div class="symbol">SystemScheduling</div></div>
+  </div>
+  <div class="layer">
+    <svg viewBox="0 0 152 80" aria-hidden="true">
+      <path d="M14 39H42V17H75M42 39V61H75L126 47M75 61L126 71M75 17L126 8M75 17L126 31" class="guide"/>
+      <path d="M14 39H42V17H75L126 8" class="path"/>
+      <g class="diagram"><circle cx="14" cy="39" r="5"/><circle cx="75" cy="17" r="5"/><circle cx="75" cy="61" r="5"/><circle cx="126" cy="8" r="5"/><circle cx="126" cy="31" r="5"/><circle cx="126" cy="47" r="5"/><circle cx="126" cy="71" r="5"/></g>
+    </svg>
+    <div class="info"><div class="em">Two consumers of the same transitions</div>
+    <div>Live execution · one legal path</div>
+    <div>Checker · all legal alternatives</div>
+    <div class="symbol">Admission → claims → witness</div></div>
+  </div>
+  <div class="current em" id="now" aria-live="polite"></div>
+  <div class="moment">
+    <div><span class="text-small text-muted">Application state</span><br><span id="changes"></span></div>
+    <div><span class="text-small text-muted">Checker decision</span><br><span id="review"></span></div>
+  </div>
+  <div class="viz-controls">
+    <button class="btn" type="button" id="prev">Previous</button>
+    <button class="btn btn-primary" type="button" id="next">Next turn</button>
+    <span class="text-small tabular-nums" id="index"></span>
+  </div>
+</div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('composition-map')
+const get=id=>root.querySelector('#'+id)
+const stock=document.getElementById('stock-analysis')
+const lookup=id=>stock.querySelector('#'+id)
+const toggle=lookup('debug-use')
+function reduce(bit){
+ toggle.checked=bit===true
+ const enabled=toggle.checked
+ const states=['A','B','C']
+ const answers=[[true,true],[false,false],[enabled,false]]
+ let groups=[0,0,0]
+ for(let pass=0;pass<states.length;pass++){
+   const signatures=answers.map((results,index)=>JSON.stringify([groups[index],...results.map((value,op)=>[op,value,...new Set([groups[1],groups[2]])])]))
+   const next=signatures.map(key=>signatures.indexOf(key))
+   if(next.every((v,n)=>groups[n]===v))break
+   groups=next
+ }
+ const ids=Array.from(new Set(groups))
+ const name=g=>states.filter((s,j)=>groups[j]===g).join(' + ')
+ const dest=Array.from(new Set(groups.slice(1))).map(name).join(' or ')
+ lookup('stock-count').textContent=ids.length+' stable groups'
+ lookup('stock-answer').textContent=String(enabled)
+ lookup('stock-answer').className=enabled?'bit-change':''
+ const out=lookup('stock-groups')
+ out.replaceChildren()
+ for(const g of ids){
+   const row=document.createElement('div')
+   row.className='stock-group'
+   row.style.setProperty('--tone','var(--viz-series-'+(g+1)+')')
+   const key=document.createElement('strong')
+   key.textContent=name(g)
+   const code=document.createElement('span')
+   code.textContent='reserve '+answers[g][0]+' · remove '+answers[g][1]
+   const to=document.createElement('span')
+   to.textContent='→ '+dest
+   row.append(key,code,to)
+   out.append(row)
+ }
+ lookup('stock-trace').textContent='A → remove() returns true → C → reserve() returns '+String(enabled)+(enabled?' · Double grant':' · One grant')
+}
+const turns=[
+['Initial state','Checkout and Warehouse are ready','Explore both possible send orders',0],
+['Checkout sends reserve','Checkout waits for Inventory','Keep the competing Warehouse branch',41],
+['Warehouse sends remove','Two requests in one inbox','Keep the actual enqueue order',22],
+['Inventory handles reserve','Stock reaches zero · true for Checkout','Check the stock change and return address',111],
+['Inventory handles remove','False for Warehouse · two results queued','Preserve both destinations and FIFO order',130],
+['Checkout receives true','Result stored · Checkout can resume','Check the delivery before the next write',111],
+['Warehouse receives false','Both processes can resume','Explore both possible resume orders',0],
+['Warehouse resumes','Removal declined · Checkout still pending','Check the committed Warehouse state',0],
+['Checkout resumes','Reserved and answered together','Record a witness for checkoutWins',0]]
+let i=0
+function render(value){
+ i=Number.isInteger(value)&&turns[value]?value:0
+ const [title,app,check,x]=turns[i]
+ get('now').textContent=title
+ get('changes').textContent=app
+ get('review').textContent=check
+ get('stock').textContent=i<3?'1 unit':'0 units'
+ get('unit').setAttribute('visibility',i<3?'visible':'hidden')
+ get('message').setAttribute('visibility',x?'visible':'hidden')
+ get('message').setAttribute('cx',String(x))
+ get('index').textContent='Turn '+i+' of 8'
+ get('prev').disabled=i===0
+ get('next').disabled=i===8
+}
+function advance(d){
+ render(i+d)
+ save()
+}
+function save(){
+ window.openai?.setWidgetState?.({modelContent:{turn:i,operation:turns[i][0],debugChangesReserve:toggle.checked},privateContent:null})?.catch(()=>{})
+}
+toggle.onchange=()=>{reduce(toggle.checked);save()}
+reduce(window.openai?.widgetState?.modelContent?.debugChangesReserve)
+get('prev').onclick=()=>advance(-1)
+get('next').onclick=()=>advance(1)
+render(window.openai?.widgetState?.modelContent?.turn)
+window.addEventListener('openai:set_globals',e=>{const state=e.detail?.globals?.widgetState;if(state){render(state.modelContent?.turn);reduce(state.modelContent?.debugChangesReserve)}})
+})()
+</script>
+</body></html>

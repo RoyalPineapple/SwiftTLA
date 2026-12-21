@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which Inventory histories are possible? · SwiftTLA</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:clamp(16px,4vw,48px);max-width:970px;background:#faf9f5;color:#182a36;font:16px/1.5 system-ui,sans-serif}
+header{font-weight:700;color:#00665f;letter-spacing:.11em;font-size:.75rem}
+h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.13;letter-spacing:-.03em;margin:12px 0}
+p{max-width:76ch;margin:.7em 0}main{display:grid;grid-template-columns:1.13fr 1fr;gap:24px;align-items:center;margin:15px 0}
+fieldset,article{margin:0;border:1px solid #d6dbd6;border-radius:12px;background:white;padding:16px}
+fieldset{display:flex;flex-wrap:wrap;gap:10px 24px}label{cursor:pointer}input{accent-color:#00665f;vertical-align:middle}
+output{font-variant-numeric:tabular-nums;font-weight:bold}svg{width:100%;display:block}svg text{font:12px system-ui;fill:#253d48}
+span{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+b{font-variant-numeric:tabular-nums}strong{font-size:1.45rem;color:#00665f}
+aside{padding:10px 16px;border-left:3px solid #00665f;background:#edf4f1}
+footer{margin-top:22px;font-size:.87rem;color:#425965}small{color:#425965}
+@media(max-width:680px){main{grid-template-columns:1fr;gap:8px}article{padding:11px}svg{max-height:342px}}
+</style>
+<header>SWIFTTLA &nbsp; / &nbsp; EXPLORATION EXPERIMENT</header>
+<h1>Which Inventory histories are possible?</h1>
+<p>Imagine a service that counts reserve and remove requests. Each counter stops at a limit. Checkout only sends <b>reserve</b>. Warehouse only sends <b>remove</b>. Both can repeat requests in any order allowed by their wiring.</p>
+<fieldset><legend>Wiring and counter limit</legend>
+<label><input name="w" type="radio" checked id="separate"> Separate instances</label>
+<label><input name="w" type="radio" id="shared"> One shared instance</label>
+<label>Limit <input type="range" min="1" max="14" value="8" id="limit"> <output id="cap">8</output></label></fieldset>
+<main><article><svg role="img" aria-label="Possible counter values for one leaf" viewBox="0 0 360 360" id="grid"></svg>
+<small><span style="background:#006c67"></span>Reachable for a service &nbsp; <span style="background:#f3d9b8"></span>Only in the unrestricted union</small></article>
+<section aria-live="polite" id="result"></section></main>
+<aside id="lesson"></aside>
+<footer>This toy model counts distinct local states before minimization. A shared table of local states does not merge live instances. Two independent services can still have every combination of their individual counts in the full system. The 64-state threshold illustrates SwiftTLA’s former local cutoff. Current discovery uses the checker’s state budget. Time, memory, queues and other limits are outside this experiment.</footer>
+<script>
+function explore(n,scopes) {
+  // Bit 1 permits reserve, bit 2 permits remove. Each scope owns one bit of the reachability mask.
+  const reached=new Map(), work=[], width=n+1;
+  function admit(state,mask){
+    const old=reached.get(state)||0, fresh=mask & ~old;
+    if(fresh){ reached.set(state,old|fresh); work.push([state,fresh]); }
+  }
+  admit(0,(1<<scopes.length)-1);
+  for (const [s,fresh] of work){
+    for(const action of [1,2]){
+      let active=0;
+      scopes.forEach((ops,i)=>{if(ops&action) active|=fresh&(1<<i)});
+      if(active) admit(action===1 ? (s%width<n?s+1:s) : (s<width*n?s+width:s),active);
+    }
+  }
+  return reached;
+}
+function render(){
+  const $=id=>document.getElementById(id);
+  const n=+$('limit').value,shared=$('shared').checked,w=n+1,d=298/w;
+  const states=explore(n,shared?[3]:[1,2]),all=explore(n,[3]).size, kept=states.size;
+  $('cap').textContent=n;
+  let chart='<text x="192" y="354" text-anchor="middle">Reserve count</text><text x="0" y="0" transform="translate(12 162) rotate(-90)" text-anchor="middle">Remove count</text>';
+  for(let x=0;x<w;x++){
+    chart+='<text x="'+(43+(x+.5)*d)+'" y="329" text-anchor="middle">'+x+'</text><text x="29" y="'+(16+(n-x+.5)*d)+'" text-anchor="middle">'+x+'</text>';
+    for(let y=0;y<w;y++){
+      const ok=states.has(x+y*w);
+      chart+='<rect rx="3" x="'+(44+x*d)+'" y="'+(13+(n-y)*d)+'" width="'+(d-2)+'" height="'+(d-2)+'" fill="'+(ok?'#006c67':'#f3d9b8')+'"><title>'+x+' reserve, '+y+' remove • '+(ok?'reachable':'union only')+'</title></rect>';
+    }
+  }
+  $('grid').innerHTML=chart;
+  $('result').innerHTML='<strong>'+kept+' of '+all+' local states</strong><p>'+(shared?'Checkout and Warehouse send requests to the same service. A reserve followed by a remove is a real history. Both counters can increase.':'One service can move along the bottom row. The other can move up the left column. Only the starting state belongs to both. A single service can never increment both counters.')+'</p><p><b>'+ (all-kept) +' avoidable states</b> when discovery tracks which callers can reach each state.</p><p>Under the former 64-state budget, unrestricted discovery '+(all>64?'exceeds the limit':'fits')+' and discovery tracking scopes '+(kept>64?'exceeds the limit':'fits')+'.</p>';
+  $('lesson').textContent=shared?'Split by physical instance first. Separately analyzing the two callers here could hide a conflict between them.':'Reuse the exploration work. Carry the set of possible callers forward so a path cannot switch from one independent instance to another.';
+}
+document.addEventListener('input',render);render();
+</script></html>
