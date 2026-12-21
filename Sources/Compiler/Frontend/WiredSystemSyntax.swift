@@ -96,6 +96,8 @@ package enum WiredSystemSyntax {
         package let handlers: [Handler]
         /// Functions that send through each validated door, in source order.
         package let sendSites: [String: [String]]
+        /// Authored operation names sent directly through each door. An unknown send has a present key and nil value.
+        package let sentOperations: [String: Set<String>?]
         /// One passthrough of the box `self` for each own action and output: the model's inputs and outputs.
         package let passthroughs: [Passthrough]
         package let claims: [Claim]
@@ -151,9 +153,11 @@ package enum WiredSystemSyntax {
     /// `removed` holds the parts that are no own code (members, the init that builds the members).
     private static func checkLinkedReachedByFrontDoor(_ system: StructDeclSyntax, peers: Set<String>,
                                                       handlers: [Handler], removed: Set<SyntaxIdentifier>,
-                                                      receivers: Set<SyntaxIdentifier>) throws -> [String: [String]] {
-        guard !peers.isEmpty else { return [:] }
+                                                      receivers: Set<SyntaxIdentifier>) throws
+        -> (sites: [String: [String]], operations: [String: Set<String>?]) {
+        guard !peers.isEmpty else { return ([:], [:]) }
         var sites: [String: [String]] = [:]
+        var operations: [String: Set<String>?] = [:]
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
             let finder = LinkedReferenceFinder(peers: peers, receivers: receivers)
             // An `@Outputs(of: \Self.chime)` names its member in the attribute: only the method's body is own code.
@@ -168,6 +172,7 @@ package enum WiredSystemSyntax {
                     sites[role, default: []].append(origin + "." + function.name.text)
                 }
             }
+            operations.merge(finder.operations, uniquingKeysWith: unionSendOperations)
             if let found = finder.found {
                 let name = found.baseName.text
                 if name.hasPrefix("$") || name.hasPrefix("_") {
@@ -179,7 +184,12 @@ package enum WiredSystemSyntax {
                     + "@Outputs method. Mark it @Owned to own it.", source: found)
             }
         }
-        return sites
+        return (sites, operations)
+    }
+
+    private static func unionSendOperations(_ earlier: Set<String>?, _ later: Set<String>?) -> Set<String>? {
+        guard let earlier, let later else { return nil }
+        return earlier.union(later)
     }
 
     /// Finds the first use of a peer's name as a value: `chime`, `self.chime`, but not `other.chime`.
@@ -187,6 +197,7 @@ package enum WiredSystemSyntax {
         let peers: Set<String>
         var found: DeclReferenceExprSyntax?
         var sends = Set<String>()
+        var operations: [String: Set<String>?] = [:]
 
         private let receivers: Set<SyntaxIdentifier>
 
@@ -215,12 +226,20 @@ package enum WiredSystemSyntax {
                 }
                 if let access = base.parent?.as(MemberAccessExprSyntax.self) {
                     let method = access.declName.baseName.text
-                    if method == "send", let call = access.parent?.as(FunctionCallExprSyntax.self),
-                       call.calledExpression.id == access.id {
-                        sends.insert(String(name.dropFirst()))
-                    } else if !["send", "insert", "removeValue"].contains(method) {
+                    if method == "send" {
+                        let role = String(name.dropFirst())
+                        if let call = access.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == access.id {
+                            sends.insert(role)
+                            record(operation: operation(of: call), for: role)
+                        } else {
+                            record(operation: nil, for: role)
+                        }
+                    } else if !["insert", "removeValue"].contains(method) {
                         found = node
                     }
+                } else {
+                    // A door used as a value may be sent through another expression.
+                    record(operation: nil, for: String(name.dropFirst()))
                 }
                 return .skipChildren
             }
@@ -231,6 +250,19 @@ package enum WiredSystemSyntax {
             }
             found = node
             return .skipChildren
+        }
+
+        private func operation(of send: FunctionCallExprSyntax) -> String? {
+            guard send.arguments.count == 1, let argument = send.arguments.first, argument.label == nil,
+                  send.trailingClosure == nil, send.additionalTrailingClosures.isEmpty else { return nil }
+            let expression = argument.expression.as(FunctionCallExprSyntax.self)?.calledExpression ?? argument.expression
+            guard let access = expression.as(MemberAccessExprSyntax.self), access.base == nil,
+                  access.declName.argumentNames == nil else { return nil }
+            return access.declName.baseName.sourceIdentifierName
+        }
+
+        private func record(operation: String?, for role: String) {
+            operations.merge([role: operation.map { Set([$0]) }], uniquingKeysWith: WiredSystemSyntax.unionSendOperations)
         }
     }
 
@@ -479,7 +511,8 @@ package enum WiredSystemSyntax {
         }
         // The own actions and outputs are the model's inputs and outputs, under their own names.
         let ownLines = ownPassthroughs(own, in: system)
-        return System(members: instances, requirements: requirements, handlers: handlers, sendSites: sendSites,
+        return System(members: instances, requirements: requirements, handlers: handlers, sendSites: sendSites.sites,
+            sentOperations: sendSites.operations,
             passthroughs: ownLines, claims: claims, own: own,
             configuration: configuration.map(\.field))
     }
