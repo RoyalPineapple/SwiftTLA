@@ -51,19 +51,20 @@ struct SequentialCounter {
 }
 ```
 
-In a throwing function, create the machine and send the action.
+In a throwing function, create the machine and take one process turn.
 
 ```swift
 var counter = try SequentialCounter.Machine.makeMachine()
-try counter.send(.advance)
+try counter.step(.advance)
 print(counter.state.value)  // 1
 ```
 
-After that call, `value < 5` still holds. A second `send(.advance)` throws
+After that call, `value < 5` still holds. A second `step(.advance)` throws
 `GeneratedMachineError.noMatchingSuccessor` because the process has finished. The value stays at one.
+Public `send(_:)` accepts `@Action` inputs such as `IndependentCounter.advance`.
 
 SwiftTLA adds `.Terminating` to the generated `Action` enum. After the algorithm finishes,
-sending `.Terminating` leaves the entire snapshot unchanged. A switch over
+`step(.Terminating)` leaves the entire snapshot unchanged. A switch over
 `SequentialCounter.Action` that lists each case needs a `.Terminating` branch
 too.
 

@@ -156,7 +156,7 @@ program counter when it only identifies the next instruction. Check the
 complete set of starts, labeled edges, failure behavior and fairness scope
 against the existing model before accepting a migration.
 
-#### Sending process actions
+#### Stepping through a process
 
 The [customer model](../Tests/SwiftTLATests/Semantics/TypedProcessTransitionFixtures.swift)
 issues a receipt, then records it. The two calls establish when each action
@@ -169,24 +169,25 @@ can run.
 }
 ```
 
-In the application, send one action at a time.
+For a manual execution trace, commit one process turn at a time.
 
 ```swift
 var customer = try TypedCustomerTurn.Machine.makeMachine(.init(ticket: 7))
-try customer.send(.collect)
+try customer.step(.collect)
 // receipt == 8, trail == 19
-try customer.send(.finish)
+try customer.step(.finish)
 // receipt == 8, trail == 8
 ```
 
-Sending `.finish` before `.collect` throws. Starting with `Int.max` exercises
+Stepping `.finish` before `.collect` throws. Starting with `Int.max` exercises
 a different failure. The first turn assigns 19 to `trail` before adding 1
 to the ticket. The addition overflows, and Swift stops the program, as it
 would in the app. A [`#check`](GettingStarted.md#check-a-model-in-a-test) of
 the model reports the action, the state and the trace to it.
 
-The machine learns the next location by running `run()`. After `.collect`
-it hands the first `await` its result, and the function reaches `finish()`.
+Gate resolves the continuation from `run()`. After `.collect` commits,
+the next scheduled turn is `.finish`. Public `send(_:)` accepts `@Action`
+inputs. The generated machine schedules its internal turns.
 
 ## 3. Behavior and atomic step semantics
 
