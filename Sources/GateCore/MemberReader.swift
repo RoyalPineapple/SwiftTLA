@@ -261,9 +261,13 @@ extension StmtReader {
         else { throw expressions.refuse(call, "Insert or remove a linked copy with its id, or send through `\(held.name)[id]`.") }
         if insert {
             guard let first = call.arguments.first, first.label == nil, let made = first.expression.as(FunctionCallExprSyntax.self),
-                made.arguments.isEmpty, made.trailingClosure == nil,
-                made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == held.member.model.name.swift
+                made.trailingClosure == nil, made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == held.member.model.name.swift
             else { throw expressions.refuse(call, "Insert a new `\(held.member.model.name.swift)()` for this id.") }
+            let links = made.arguments.compactMap(Gate.LinkedBinding.init)
+            guard links.count == made.arguments.count, links.count == held.bindings.count,
+                  links.allSatisfy({ held.bindings[$0.label] == "$" + $0.target }) else {
+                throw expressions.refuse(made, "Use the checked service bindings of this copy role.")
+            }
         }
         let key = try expressions.read(last.expression, &scope, expecting: copies.type)
         guard key.type == copies.type, let fresh = copies.fresh else { throw expressions.refuse(last, "Use a \(copies.type) key.") }
@@ -294,7 +298,7 @@ extension StmtReader {
             }
             changes = [.branch(absent, then: changes, else: [], at)]
         } else {
-            changes += try retireCalls(from: held, key: address, at: at, &scope)
+            changes += try retireCalls(from: held.role, key: address, at: at, &scope)
         }
         return [.local(id, key, at)] + changes
     }
@@ -384,22 +388,22 @@ extension StmtReader {
         let write = try malformed(infix) { () throws(Expr.Malformed) -> Stmt in
             .assign(held.field, try .apply(change.op, change.operands, at: at), at)
         }
-        return [.local(id, key, at), write] + (try retireCalls(from: held, key: address, at: at, &scope))
+        return [.local(id, key, at), write] + (try retireCalls(from: held.role, key: address, at: at, &scope))
     }
 
     /// Removal or replacement of a copy retires its outstanding return routes.
     /// Each actual service's own queues keep their order and other recipients.
-    private func retireCalls(from held: Held, key: Expr, at: SourceSpan, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    private func retireCalls(from role: String, key: Expr, at: SourceSpan, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         var result: [Stmt] = []
         for service in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             guard let queues = service.queues, service.copies == nil,
-                  queues.delivery.address.cases.contains(where: { $0.name.hasPrefix(held.role + ".") }) else { continue }
+                  queues.delivery.address.cases.contains(where: { $0.name.hasPrefix(role + ".") }) else { continue }
             for queue in [queues.inbox, queues.outbox].compactMap({ $0 }) {
                 let list = Expr.field(queue, scope.fields[queue.index].type, at: at)
                 guard case .array(let message) = list.type else { continue }
                 let id = scope.block { $0.bind("queuedMessage", message, at: at) }
                 let read = Expr.local(id, message, at: at)
-                let retired = try queues.delivery.retiring(read, role: held.role, copy: key, at: at)
+                let retired = try queues.delivery.retiring(read, role: role, copy: key, at: at)
                 guard retired != read else { continue }
                 do throws(Expr.Malformed) {
                     let updated = try Expr.mapped(id, over: list, body: retired, at: at)
@@ -557,6 +561,10 @@ extension StmtReader {
                     result.append(.assign(held.field, try held.storing(try .recordWith(state, property, value.moved(move), at: at), at: at), at))
                 } catch {
                     throw Refusal(message: "The reader could not carry a member's assignment: \(error.description).", span: at)
+                }
+                let part = held.member.record.fields[property].name
+                for removal in LinkedCalls.removals(value, path: held.role + "." + part) {
+                    result += try retireCalls(from: removal.path, key: removal.key.moved(move), at: at, &scope)
                 }
             case .branch(let test, let then, let otherwise, let at):
                 // What follows the `if` runs after either arm, and the outputs wait for its end.
