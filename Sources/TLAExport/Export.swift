@@ -156,11 +156,10 @@ extension Model {
 
         guard let order = Self.actionOrder(actions, queries: queries) else { throw ExportDefect("cyclic enabledness queries") }
         var stepsByIndex = [TLA?](repeating: nil, count: actions.count)
-        var promises = Array(repeating: [TLA](), count: actions.count)
+        var promises = [Translator.Promise?](repeating: nil, count: actions.count)
         for index in order {
             let action = actions[index]
             for called in action.calledHelpers.sorted() { try write(called) }
-            var fairness: [TLA] = []
             let parameters = names.parameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope, action: index)
@@ -252,15 +251,12 @@ extension Model {
             }
             switch action.fairness {
             case .none: break
-            case .weak: fairness.append(.fairness(.weak, frame: frame, step))
-            case .strong: fairness.append(.fairness(.strong, frame: frame, step))
+            case .weak, .strong:
+                promises[index] = .init(kind: action.fairness == .weak ? .weak : .strong, frame: frame, step: step, bindings: [])
             case .weakEach, .strongEach:
-                // One promise for each choice of the parameters.
-                var each = TLA.fairness(action.fairness == .weakEach ? .weak : .strong, frame: frame, call)
-                for position in parameters.indices.reversed() { each = .quantified(.forAll, parameters[position], in: domains[position], each) }
-                fairness.append(each)
+                promises[index] = .init(kind: action.fairness == .weakEach ? .weak : .strong, frame: frame, step: call,
+                    bindings: Array(zip(parameters, domains)))
             }
-            promises[index] = fairness
         }
         var steps = stepsByIndex.compactMap { $0 }
         for index in helpers.indices { try write(index) }

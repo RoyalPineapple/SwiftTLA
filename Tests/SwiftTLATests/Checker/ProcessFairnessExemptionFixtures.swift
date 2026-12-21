@@ -69,7 +69,9 @@ struct ScenarioFairnessSelectionModel {
 
     @Fairness var mayWait: FairnessRule<Action> { .excluding([.ncs]) }
     @Fairness var noTurns: FairnessRule<Action> { .excluding([.ncs, .cs]) }
+}
 
+extension ScenarioFairnessSelectionModel {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("strict", checking: [.Entered], deadlock: nil),
@@ -99,7 +101,9 @@ struct WaitingLockModel {
     @Temporal var eventuallyOwns: TemporalProperty { .eventually(bobOwns) }
 
     @Fairness var noGrantAssumption: FairnessRule<Action> { .excluding([.grantBob]) }
+}
 
+extension WaitingLockModel {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("weakGrant", checking: [.eventuallyOwns], deadlock: nil),

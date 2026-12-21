@@ -25,8 +25,8 @@ import Testing
         let model = try #require(Gate.check(source: source, file: "Mutex.swift").models.first)
         #expect(model.dump.contains("process worker(id: int) at position: rest, acquire, release"), "\(model.dump)")
         let exported = try model.exported()
-        // `@Unfair` leaves `rest` out of the family's promise; the other steps keep one each.
-        #expect(exported.tla.contains("(\\A id \\in workers : WF_vars(acquire(id))) /\\ (\\A id \\in workers : WF_vars(release(id)))"))
+        // Each worker is promised a turn at either fair step. `rest` is exempt.
+        #expect(exported.tla.contains("(\\A id \\in workers : WF_vars(acquire(id) \\/ release(id)))"))
         #expect(!exported.tla.contains("WF_vars(rest"))
         #expect(exported.configuration.contains("CHECK_DEADLOCK TRUE"))
     }
@@ -111,7 +111,7 @@ import Testing
         let tla = try model.exported().tla
         for member in ["left", "right"] {
             #expect(tla.contains("\(member).workers.position["))
-            #expect(tla.contains("SF_vars(\(member)_workers_finish(id))"))
+            #expect(tla.contains("SF_vars(\(member)_workers_issue(id) \\/ \(member)_workers_finish(id))"))
         }
         #expect(tla.contains("WF_vars(start)"))
     }
