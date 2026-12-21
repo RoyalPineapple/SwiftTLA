@@ -9,6 +9,7 @@ package struct PositionProjection: Sendable, Equatable {
     let exported: String
     let native: String?
     let family: Bool
+    let procedure: ProcedureProjection?
     private let positions: [String: String]
 
     init?(model: Model, names: ExportedNames, nativeStart: (() throws -> TLAStateProjection?)?) throws {
@@ -22,8 +23,10 @@ package struct PositionProjection: Sendable, Equatable {
         let fields = Set(start.entries.map { $0.token.description })
         let rest = Set(names.variables.keys.map(\.text)).subtracting([exported])
         let controls = fields.subtracting(rest)
-        guard fields.isSuperset(of: rest), controls.count <= 1 else { throw failure }
-        native = controls.first
+        procedure = try ProcedureProjection(process: process, controls: controls, start: start)
+        let counters = controls.subtracting(procedure.map { Set($0.idle.keys) } ?? [])
+        guard fields.isSuperset(of: rest), counters.count <= 1 else { throw failure }
+        native = counters.first
         let steps = process.positions.cases.dropLast().map(\.text)
         guard Set(steps + [end.text]).count == steps.count + 1,
               Set(steps).isSubset(of: names.actions.keys.map(\.text)) else { throw failure }
@@ -66,6 +69,11 @@ package struct PositionProjection: Sendable, Equatable {
                 guard case .function(let entries) = value else { throw failure }
                 state[exported] = .function(try entries.mapValues(restore))
             } else {
+                if let procedure, case .string(let label) = value {
+                    for (field, expected) in procedure.values(at: label) {
+                        guard state.removeValue(forKey: field) == expected else { throw failure }
+                    }
+                }
                 state[exported] = try restore(value)
             }
         } else {
@@ -83,7 +91,14 @@ package struct PositionProjection: Sendable, Equatable {
         }
         let mapped: Any
         if !family {
-            mapped = try map(raw)
+            let label = try map(raw)
+            if let procedure {
+                for (field, value) in try procedure.trace(at: label) {
+                    guard result[field] == nil else { throw TLCTraceError.invalidState(index) }
+                    result[field] = value
+                }
+            }
+            mapped = label
         } else if let sequence = raw as? [Any] {
             mapped = try sequence.map(map)
         } else if let keyed = raw as? [String: Any] {
