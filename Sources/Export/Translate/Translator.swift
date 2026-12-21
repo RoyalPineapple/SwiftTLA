@@ -76,7 +76,7 @@ final class Translator {
                     helperFailures[index] = report
                     if recursive[index] != nil { declarations.append(.recursive(report, arity: parameters.count)) }
                     declarations.append(.define(report, parameters: parameters, as: failure.value))
-                case .unordered: unorderedHelpers.insert(index)
+                case .unordered, .alternatives: unorderedHelpers.insert(index)
                 }
             }
         }

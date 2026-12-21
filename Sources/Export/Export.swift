@@ -148,12 +148,13 @@ extension Model {
             var fairness: [TLA] = []
             let parameters = names.parameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
-            let body = try sequencer.step(action.body, scope)
+            let body = try sequencer.step(action.body, scope, action: index)
             let actionName = names.actions[index]
             if forComparison, let safety = body.defined {
                 let predicate = translate.fresh(actionName.text + "_safe")
                 declarations.append(.define(predicate, parameters: parameters, as: safety))
                 checks.actionSafety[actionName] = predicate
+                let allowed = TLA.call(predicate, parameters.map { .name($0) })
                 if let failure = safety.failure {
                     switch failure {
                     case .record:
@@ -170,12 +171,18 @@ extension Model {
                             declarations.append(.define(name, parameters: parameters, as: sites))
                             checks.actionSites[actionName] = name
                         }
+                    case .alternatives:
+                        let name = translate.fresh(actionName.text + "_failures")
+                        let reports = TLA.ifThenElse(allowed, .set([]), failure.reports)
+                        declarations.append(.define(name, parameters: parameters, as: reports))
+                        checks.choiceFailures[actionName] = name
+                        checks.unorderedFailures.insert(actionName)
                     case .unordered: checks.unorderedFailures.insert(actionName)
                     }
                 }
-                let allowed = TLA.call(predicate, parameters.map { .name($0) })
                 let transition = formula(body.transition, names, bulleted: false, appending: freeze)
-                declarations.append(.define(actionName, parameters: parameters, as: .ifThenElse(allowed, transition, .bool(false))))
+                let enabled = body.checksEachChoice ? transition : .ifThenElse(allowed, transition, .bool(false))
+                declarations.append(.define(actionName, parameters: parameters, as: enabled))
             } else {
                 declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names, appending: freeze)))
             }
@@ -459,6 +466,8 @@ extension Model {
         switch current {
         case .guarded:
             break
+        case .checked(let safe, let rest):
+            conjuncts.append(.ifThenElse(safe, formula(rest, names, bulleted: false), .bool(false)))
         case .pick(let name, let domain, let rest):
             conjuncts.append(.quantified(.exists, name, in: domain, formula(rest, names, bulleted: false)))
         case .bind(let name, let value, let rest):
