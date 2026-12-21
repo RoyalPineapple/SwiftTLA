@@ -8,6 +8,8 @@
 /// types when it picks the row. `intAdd` traps on overflow and `intDivide` truncates toward zero
 /// and traps on a zero divisor, as in Swift. How that is written in TLA+ is the export's concern.
 public enum Op: String, Hashable, Sendable, CaseIterable {
+    /// Observations made only while evaluating comparison fixtures with assumptions and no machine.
+    case recordObservation, recordReturning
     case intAdd, intSubtract, intMultiply, intDivide, intRemainder, intNegate
     /// The free functions `min(a, b)`, `max(a, b)` and `abs(x)` on `Int`.
     case intMinimum, intMaximum, intAbsolute
@@ -54,6 +56,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// All sequences over a set, for membership tests.
     case sequences
     /// All arrays of the supplied lengths, optionally in nondecreasing order.
+    case zeroBasedWords
     case arrays, sortedArrays
     /// A finite sum over map keys, and right folds over integer arrays.
     case mapSum, foldSum, foldProduct
@@ -68,6 +71,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// ill-typed application cannot be built.
     public func resultType(for operands: [ModelType]) -> ModelType? {
         switch self {
+        case .recordObservation: operands.count == 1 ? .bool : nil
+        case .recordReturning: operands.count == 2 ? operands[1] : nil
         case .intAdd, .intSubtract, .intMultiply, .intDivide, .intRemainder, .intMinimum, .intMaximum:
             operands == [.int, .int] ? .int : nil
         case .intNegate, .intAbsolute:
@@ -172,6 +177,10 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             operands == [.array(.int), .int] ? .int : nil
         case .sequences:
             if operands.count == 1, case .set(let element) = operands[0] { .set(.array(element)) } else { nil }
+        case .zeroBasedWords:
+            if operands.count == 2, case .set(let element) = operands[0], operands[1] == .int {
+                .set(.dictionary(.int, element))
+            } else { nil }
         case .arrays, .sortedArrays:
             if operands.count == 2, case .set(let element) = operands[0], operands[1] == .set(.int),
                 self == .arrays || element == .int {

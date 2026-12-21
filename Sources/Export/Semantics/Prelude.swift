@@ -10,6 +10,7 @@ enum Prelude: CaseIterable {
     /// A sequence with the same value at each index.
     case repeated
     /// A finite union of function sets, one per requested length.
+    case zeroBasedWords
     case arrays, sortedArrays
     case mapSum, foldSum, foldProduct
     /// A sequence back to front.
@@ -38,6 +39,7 @@ enum Prelude: CaseIterable {
         case .mapSum: TLAName("SwiftMapSum")!
         case .foldSum: TLAName("SwiftFoldSum")!
         case .foldProduct: TLAName("SwiftFoldProduct")!
+        case .zeroBasedWords: TLAName("SwiftWords")!
         case .arrays: TLAName("SwiftArrays")!
         case .sortedArrays: TLAName("SwiftSortedArrays")!
         case .flatten: TLAName("SwiftFlatten")!
@@ -117,6 +119,11 @@ enum Prelude: CaseIterable {
             let rest = TLA.call(name, [.call(TLAName("Tail")!, [.name(s)]), .name(n)])
             let step = TLA.infix(self == .foldSum ? .plus : .times, head, rest)
             return .define(name, parameters: [s, n], as: .ifThenElse(.infix(.equal, .name(s), .tuple([])), .name(n), step))
+        case .zeroBasedWords:
+            let positions = TLA.infix(.range, .int(0), .infix(.minus, .name(n), .int(1)))
+            let choices = TLA.functionSet(positions, .name(a))
+            let lengths = TLA.infix(.range, .int(0), .name(b))
+            return .define(name, parameters: [a, b], as: .prefix(.bigUnion, .map(choices, n, in: lengths)))
         case .arrays, .sortedArrays:
             // At length zero the function set has exactly the empty sequence, even with no alphabet.
             var choices = TLA.functionSet(.infix(.range, .int(1), .name(n)), .name(a))

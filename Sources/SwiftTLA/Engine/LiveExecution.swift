@@ -1236,7 +1236,7 @@ package struct LiveExecution {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LiveExecution")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LiveExecution.swift:LiveExecution:78398a0bf70c0352")
     }
 
     func _swiftTLAChecks_begin(inDomain: @autoclosure () -> Bool) throws {

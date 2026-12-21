@@ -1664,7 +1664,7 @@ package struct CheckVerdict {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("CheckVerdict")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("CheckVerdict.swift:CheckVerdict:cfa5001b8a352521")
     }
 
     func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {

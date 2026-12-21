@@ -1868,7 +1868,7 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("StronglyConnectedComponents")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("StronglyConnectedComponents.swift:StronglyConnectedComponents:7d7d9fdfe738a4b8")
     }
 
     func _swiftTLAChecks_nextRoot() throws {

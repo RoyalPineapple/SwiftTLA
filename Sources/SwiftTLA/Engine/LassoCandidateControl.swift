@@ -1502,7 +1502,7 @@ package struct LassoCandidateControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl.swift:LassoCandidateControl:4e3b872ebf616bca")
     }
 
     func _swiftTLAChecks_advanceRoot() throws {

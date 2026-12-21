@@ -2127,7 +2127,7 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:eafb54fae0250107")
     }
 
     func _swiftTLAChecks_admit() throws {

@@ -1157,7 +1157,7 @@ package struct NumericFold {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("NumericFold")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("NumericFold.swift:NumericFold:2dc1f623c2c05205")
     }
 
     func _swiftTLAChecks_cancel() throws {

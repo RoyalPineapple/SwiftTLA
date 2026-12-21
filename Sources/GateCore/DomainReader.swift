@@ -2,6 +2,19 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
+    /// ZSequences.words includes the empty function at length zero. A negative maximum
+    /// leaves the family empty. Both cases follow from the interval of lengths in TLA+.
+    func words(_ call: FunctionCallExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "words",
+            let base = access.base, ["ZSequences", "SwiftTLA.ZSequences"].contains(base.trimmedDescription) else { return nil }
+        guard call.arguments.count == 2, let first = call.arguments.first, first.label?.text == "over",
+            let last = call.arguments.last, last.label?.text == "maximumLength", call.trailingClosure == nil,
+            call.additionalTrailingClosures.isEmpty else { throw refuse(call, "Give the alphabet and maximum word length.") }
+        let alphabet = try collection(first.expression, &scope, element: element?.mapTypes?.value)
+        let maximum = try read(last.expression, &scope, expecting: .int)
+        return try apply(.zeroBasedWords, [alphabet, maximum], call, span(call))
+    }
+
     /// A fixed-domain function has the same formal choices as a dictionary,
     /// but only the latter permits adding a key later.
     func totalMaps(_ call: FunctionCallExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {
@@ -31,6 +44,9 @@ extension ExprReader {
         guard let call = node.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
             let domain = try arrays(call, &scope, element: element, unbounded: true) else { return nil }
         guard initial else { return domain }
+        // An open alphabet may be supplied by a proof model. Keep Seq in the formal
+        // specification, but the model must never be selected for a finite search.
+        if case .apply(.sequences, let operands) = domain.kind, case .setting = operands[0].kind { return domain }
         guard case .apply(.sequences, let parts) = domain.kind, case .setLiteral(let alphabet) = parts[0].kind, alphabet.isEmpty,
             case .set(.array(let member)) = domain.type else {
             throw refuse(call, "TLC cannot enumerate arrays of every length. Give the lengths with `Array.all(of: values, counts: lengths)`.")

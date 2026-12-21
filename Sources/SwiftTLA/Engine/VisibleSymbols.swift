@@ -1859,7 +1859,7 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:49962c09f65b4743")
     }
 
     func _swiftTLAChecks_nextModule() throws {

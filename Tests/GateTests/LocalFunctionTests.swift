@@ -1,0 +1,131 @@
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+
+struct LocalFunctionTests {
+    @Test func aLocalCallKeepsItsEnclosingParametersThroughShadowing() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Sum {
+                private(set) var value = 2
+                private func count(_ x: Int) -> Int { x + 1 }
+                private func run(_ limit: Int) -> Int {
+                    func count(_ n: Int) -> Int {
+                        guard n != 0 else { return limit }
+                        let limit = n
+                        return count(n - 1) + limit
+                    }
+                    return count(self.count(limit))
+                }
+                @Action mutating func add() { value = run(value) }
+            }
+            """, file: "Sum.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(model.helpers.map(\.name.swift) == ["count", "run", "run.count"])
+        let tla = try model.exported().tla
+        #expect(tla.contains("RECURSIVE run_count(_, _)"))
+        #expect(tla.contains("run_count(n - 1, limit)"))
+        #expect(tla.contains("run_count(count(limit), limit)"))
+    }
+
+    @Test func subtractingAnAbsentMemberCannotRecurseForever() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Sum {
+                private(set) var value = 0
+                private func run(_ values: Set<Int>) -> Int {
+                    func count(_ remaining: Set<Int>) -> Int {
+                        remaining.isEmpty ? 0 : count(remaining.subtracting([0])) + 1
+                    }
+                    return count(values)
+                }
+                @Action mutating func add() { value = run([1]) }
+            }
+            """, file: "Sum.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let module = try model.exported()
+        #expect(module.tla.contains("< Cardinality(remaining)"))
+        #expect(module.tla.contains("No progress in run_count"))
+        #expect(module.configuration.contains("INVARIANT add_defined"))
+    }
+
+    @Test(arguments: [
+        "Prisoners/Prisoners", "SingleLaneBridge/SingleLaneBridge", "NanoBlockchain/NanoBlockchain",
+        "dag-consensus/BlockDAGAssumptions", "dag-consensus/SailfishConsensus"
+    ])
+    func localRecursionInUpstreamExamples(_ example: String) throws {
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Examples/Sources/UpstreamPorts/" + example + ".swift")
+        let result = Gate.check(source: try String(contentsOf: path, encoding: .utf8), file: path.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let module = try model.exported()
+        #expect(module.tla.contains("RECURSIVE "))
+    }
+
+    @Test func fixedFloorsAndGrowingRecordFieldsBoundRecursiveCalls() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Paths {
+                struct Path { let edges: [Int] }
+                private(set) var value = 2
+                private func check(_ n: Int) -> Bool {
+                    func earlier(_ current: Int) -> Bool {
+                        current == 0 || (-1..<current).contains { i in i == -1 || earlier(i) }
+                    }
+                    func extend(_ path: Path) -> Bool {
+                        guard path.edges.count < n else { return true }
+                        return extend(Path(edges: [n] + path.edges))
+                    }
+                    return earlier(n) && extend(Path(edges: []))
+                }
+                @Invariant var valid: Bool { check(value) }
+            }
+            """, file: "Paths.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let tla = try model.exported().tla
+        #expect(tla.contains("RECURSIVE check_earlier"))
+        #expect(tla.contains("RECURSIVE check_extend"))
+    }
+
+    @Test(arguments: [
+        "func walk(_ n: Int) -> Int { walk(n + 1) }",
+        "func walk(_ ns: [Int]) -> Int { walk(ns + [0]) }",
+        "func walk(_ n: Int) -> Int { let next = n + 1; return walk(next) }",
+        "func walk(_ n: Int) -> Int { other(n) }; func other(_ n: Int) -> Int { walk(n) }",
+        "func walk(_ n: Int) -> Int { unknown }",
+        "func walk(_ n: Int) -> Int { walk(n) }",
+        "func walk(_ n: Int) -> Bool { ((n - 2)..<n).contains { i in walk(i) } }"
+    ])
+    func unusedFunctionsStillNeedAValidBodyAndBound(_ declaration: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct Runaway {
+                private(set) var value = 2
+                private func run(_ x: Int) -> Int {
+                    \(declaration)
+                    return x
+                }
+                @Action mutating func add() { value = run(value) }
+            }
+            """, file: "Runaway.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
+    }
+
+    @Test func localNamesEndWithTheEnclosingHelper() {
+        let result = Gate.check(source: """
+            @TLAModel struct Counter {
+                private(set) var value = 2
+                private func run() -> Int {
+                    func next() -> Int { value + 1 }
+                    return next()
+                }
+                @Action mutating func add() { value = next() }
+            }
+            """, file: "Counter.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("`next`") })
+    }
+}

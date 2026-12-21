@@ -11,10 +11,10 @@ struct HelperReader {
     static let shape = "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value."
 
     func value(
-        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType?, at node: some SyntaxProtocol
+        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType?, at node: some SyntaxProtocol, skipping: Int = 0
     ) throws(Refusal) -> Expr {
         let read = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in
-            try value(Array(body)[...], &inner, result)
+            try value(Array(body).dropFirst(skipping), &inner, result)
         }
         guard let read else { throw expressions.refuse(node, Self.shape) }
         return read

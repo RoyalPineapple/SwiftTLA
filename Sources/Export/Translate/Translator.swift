@@ -40,7 +40,7 @@ final class Translator {
         var parameters = names.helperParameters[index]
         var scope = Scope(parameters: parameters.map { .name($0) })
         var declarations: [TLADeclaration] = []
-        if let rule = helper.recursion(at: index) {
+        if let rule = helper.recursion(at: index, helper: { model.helpers[$0] }) {
             let fields = reads[index].sorted().map { (id: $0, name: fresh("current_" + names.fields[$0].text)) }
             let auxiliary: TLAName? = switch rule {
             case .lookup: fresh("visited")
@@ -78,6 +78,10 @@ final class Translator {
             let current = scope.parameters
             switch helper.rule {
             case .subtree: break
+            case .subtracting(let position):
+                modules.insert(.finiteSets)
+                let count = TLAName("Cardinality")!
+                progress = .infix(.less, .call(count, [next[position]]), .call(count, [current[position]]))
             case .step(let position, let ascending, let bound):
                 let limit = try expression(bound, scope)
                 conditions.append(limit.defined)

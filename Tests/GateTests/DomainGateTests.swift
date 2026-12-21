@@ -89,6 +89,41 @@ struct DomainGateTests {
         #expect(!tla.contains("SwiftArrays"))
     }
 
+    @Test func symbolicSequencesAreAvailableForProofsButNeverSelectedForGraphSearch() throws {
+        let model = try checked("""
+            @TLAModel struct Input {
+                let alphabet: Set<Int>
+                private(set) var letters: [Int]
+                init(alphabet: Set<Int>) {
+                    self.alphabet = alphabet
+                    letters = #anyOf(Array.all(of: alphabet))
+                }
+            }
+            """)
+        let module = try model.exported()
+        #expect(model.hasUnboundedInitialDomain)
+        #expect(module.tla.contains("letters \\in Seq(alphabet)"))
+        #expect(!module.configuration.contains("SPECIFICATION"))
+        #expect(module.configuration.contains("unbounded"))
+        #expect(throws: ExportedConfiguration.SelectionError.unboundedInitialDomain) {
+            _ = try module.checks.selecting([], checkDeadlock: false)
+        }
+    }
+
+    @Test func wordChoicesStartAtZeroAndIncludeEveryLengthUpToTheLimit() throws {
+        let model = try checked("""
+            @TLAModel struct Words {
+                private(set) var word: [Int: Int] = #anyOf(ZSequences.words(over: [2, 4], maximumLength: 3))
+                private(set) var absent: [Int: Bool] = #anyOf(ZSequences.words(over: [], maximumLength: -1))
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("word \\in SwiftWords({2, 4}, 3)"))
+        #expect(tla.contains("absent \\in SwiftWords({}, -1)"))
+        #expect(tla.contains("0..(n - 1)") || tla.contains("0..n - 1"))
+        #expect(tla.contains("n \\in 0..b"))
+    }
+
     @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
         let source = """
             @TLAModel struct SumSequence {

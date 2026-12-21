@@ -7,6 +7,7 @@ struct ExprReader {
     let file: String
     var modelName: String?
     var readsArrival = false
+    var recordsEvaluations = false
     /// The authored actions a claim or another action can ask about.
     var selectedActions: [FunctionDeclSyntax] = []
     /// In an action constraint, parameter i is field i after the turn.
@@ -383,7 +384,7 @@ struct ExprReader {
     /// Resolve a helper first by argument labels, then by the types of its arguments.
     /// A failed candidate's closure bindings must not enter the selected call's scope.
     private func helperCall(_ name: String, _ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
-        let functions = scope.functions(name)
+        let functions = scope.functions(name, membersOnly: call.calledExpression.is(MemberAccessExprSyntax.self))
         guard !functions.isEmpty, call.trailingClosure == nil else {
             throw refuse(call.calledExpression, "`\(name)` is not a function of this model that returns a value.")
         }
@@ -398,6 +399,11 @@ struct ExprReader {
                 let read = try read(argument.expression, &scope, expecting: type)
                 guard read.type == type else { throw refuse(argument, "`\(name)` takes \(type) here, not \(read.type).") }
                 arguments.append(read)
+            }
+            if scope.localFunctions.contains(where: { $0.id == id }) {
+                for index in scope.parameters.indices.suffix(scope.capturedParameters) {
+                    arguments.append(.parameter(ParameterID(index), scope.parameters[index].type, at: span(call)))
+                }
             }
             return .call(id, arguments, result: helper.result, at: span(call))
         }
@@ -416,6 +422,18 @@ struct ExprReader {
     }
 
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
+        if recordsEvaluations, let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "TLCComparison",
+            member.declName.baseName.text == "record", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+            let first = call.arguments.first, first.label == nil {
+            let value = try read(first.expression, &scope)
+            if call.arguments.count == 1 { return try apply(.recordObservation, [value], call, span(call)) }
+            guard call.arguments.count == 2, let last = call.arguments.last, last.label?.text == "returning" else {
+                throw refuse(call, "Record a value alone or give its result with `returning:`.")
+            }
+            let result = try read(last.expression, &scope, expecting: expecting)
+            return try apply(.recordReturning, [value, result], call, span(call))
+        }
         if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {
             return try enabled(call, &scope)
@@ -500,6 +518,7 @@ struct ExprReader {
         }
         if let sum = try mapSum(call, &scope) { return sum }
         if let maps = try totalMaps(call, &scope, element: expecting?.element) { return maps }
+        if let words = try words(call, &scope, element: expecting?.element) { return words }
         if let lists = try arrays(call, &scope, element: expecting?.element) { return lists }
         if let made = try totalMap(call, &scope, expecting: expecting) { return made }
         if let made = try dictionary(call, &scope) { return made }

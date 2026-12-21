@@ -51,7 +51,7 @@ extension Model {
         // Ranges, indexes, sizes and recursion bounds use TLC integers internally.
         // Never feed them a tuple or mix integer representations across an INSTANCE.
         if let unsupported { throw ExportDefect("Cannot export \(unsupported) with 64-bit integers") }
-        guard refinements.isEmpty, helpers.indices.allSatisfy({ helpers[$0].recursion(at: $0) == nil }) else {
+        guard refinements.isEmpty, helpers.indices.allSatisfy({ !helpers[$0].value.calledHelpers.contains($0) }) else {
             throw ExportDefect("64-bit integers with refinements or recursion are unsupported")
         }
         for field in fields {
