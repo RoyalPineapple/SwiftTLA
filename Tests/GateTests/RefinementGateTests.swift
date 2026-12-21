@@ -91,6 +91,32 @@ import Testing
         #expect(!tla.contains("simple_target!Spec"))
     }
 
+    @Test(arguments: ["switch: bound, repeat: count", "`switch`: bound, `repeat`: count"])
+    func escapedSettingsAndStateKeepTheirSwiftLabelsAndFormalNames(arguments: String) throws {
+        let source = """
+            @TLAModel struct Target {
+                @TLAName("upperBound") let `switch`: Int
+                @TLAName("total") private(set) var `repeat` = 0
+                @Action mutating func tick() throws { try #when(`repeat` < `switch`); `repeat` += 1 }
+            }
+            @TLAModel struct Fine {
+                let bound: Int
+                private(set) var count = 0
+                @Action mutating func tick() throws { try #when(count < bound); count += 1 }
+                @Refinement var simpler: Target { Target(\(arguments)) }
+            }
+            """
+        let result = Gate.check(source: source, file: "EscapedRefinement.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Fine" })
+        let mapping = try #require(model.refinements.first)
+        #expect(mapping.target.settings.map(\.name.unescapedSwift) == ["switch"])
+        #expect(mapping.target.fields.map(\.name.unescapedSwift) == ["repeat"])
+        #expect(mapping.settings.map(\.kind) == [.setting(SettingID(0))])
+        #expect(mapping.fields.map(\.kind) == [.field(FieldID(0))])
+        #expect(try model.exported().tla.contains("INSTANCE Target WITH upperBound <- bound, total <- count"))
+    }
+
     @Test func aLinkedMemberKeepsItsOwnDoorAndInbox() throws {
         let dispatcher = try String(contentsOf: Self.folder.appendingPathComponent("Models/Dispatcher.swift"), encoding: .utf8)
         let source = dispatcher + """
