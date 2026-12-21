@@ -130,7 +130,7 @@ fixture README). Symmetry-reduced behavior is checked only by the separate
 **Not every case has an upstream source.** Of the 186 cases in `cases.json`,
 two (`string-literals` and `action-references`) are internal comparison
 fixtures registered in
-[`ModelValidationCorpus.swift`](../Sources/UpstreamParity/ValidationModels/ModelValidationCorpus.swift).
+[`ModelValidationCorpus.swift`](../Sources/UpstreamParity/Conformance/ModelValidationCorpus.swift).
 They have no `sourceInput` and no upstream module; their reference TLA+ is
 written in this repository. The remaining 184 cases come from the pinned
 upstream examples.
