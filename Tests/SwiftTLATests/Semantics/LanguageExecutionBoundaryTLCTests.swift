@@ -4,7 +4,7 @@ import Testing
 import UpstreamParity
 
 struct LanguageExecutionBoundaryTLCTests {
-    @Test("Pinned TLC sees empty and singleton ranges, successful reads, and reached versus masked missing keys",
+    @Test("Pinned TLC sees reversed and singleton ranges, successful reads, and reached versus masked missing keys",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredRangesAndKeys() throws {
         let turn = try CheckedTurn(LanguageExecutionBoundaryModel.self, in: "LanguageExecutionBoundaryFixtures.swift")
@@ -41,7 +41,7 @@ struct LanguageExecutionBoundaryTLCTests {
                 /\ (Init <=> value = 0)
             ExpectedOutcomes ==
                 /\ ExpectedState
-                /\ \#(pickSafe)
+                /\ (\#(pickSafe) <=> limit = 1)
                 /\ (\#(readSafe) <=> key = 1)
                 /\ (key = 2 => /\ \#(failure) = <<"missingKey", <<2>>>>
                                /\ \#(before) = <<99>>)
