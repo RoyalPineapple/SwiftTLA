@@ -518,17 +518,13 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
         let calledCompilation = try loweredSourceSpecification(called).compile()
-        let description = calledCompilation.description
-        #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
-            "ControlLayout.first",
-            "ControlLayout.second"
-        ])
-        #expect(description.controlLocations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
-        #expect(description.controlLocations.map(\.renderedName)
+        let locations = calledCompilation.layout.controlLocations
+        #expect(locations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
+        #expect(locations.map(\.renderedName)
             == ["start", "changed", "procedure.first.start", "procedure.second.start", "Done"])
-        #expect(description.controlLocations.map(\.owner) == [
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
+        #expect(locations.map(\.owner) == [
+            .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode"),
+            .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode"),
             .procedure(algorithm: "ControlLayout", name: "first"),
             .procedure(algorithm: "ControlLayout", name: "second"),
             .generated(algorithm: "ControlLayout", purpose: "Done")
