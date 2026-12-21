@@ -426,6 +426,20 @@ final class Translator {
     }
 
     private func operation(_ expression: Expr, _ op: Op, _ operands: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
+        // A membership test compares the bounds. Enumerating 0...Int.max is
+        // infeasible and converting a half-open upper bound to its predecessor
+        // would overflow at Int.min. Form the range before reading the candidate.
+        if let words, op == .setContains, case .apply(.rangeMembers, let ranges) = operands[0].kind,
+            case .apply(let kind, let bounds) = ranges[0].kind, kind == .closedRange || kind == .halfOpenRange {
+            let lower = try self.expression(bounds[0], scope)
+            let upper = try self.expression(bounds[1], scope)
+            let candidate = try self.expression(operands[1], scope)
+            let le = TLAName(words.lessEqual)!
+            let end = kind == .closedRange ? le : TLAName(words.less)!
+            let ordered: TLA? = ranges[0].hasOrderedBounds ? nil : .call(le, [lower.tla, upper.tla])
+            let inside = TLA.infix(.and, .call(le, [lower.tla, candidate.tla]), .call(end, [candidate.tla, upper.tla]))
+            return Translated(tla: inside, defined: Defined.all([lower.defined, upper.defined, ordered, candidate.defined]))
+        }
         if words != nil, op == .closedRange || op == .halfOpenRange {
             throw ExportDefect("Cannot store a range with 64-bit integer bounds")
         }
