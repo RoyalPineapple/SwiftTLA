@@ -91,8 +91,9 @@ public struct TLAModule: Sendable {
         self.init(name: name, extending: modules, declarations, wordDefinitions: [])
     }
 
-    init(name: TLAName, extending modules: [TLAName], _ declarations: [TLADeclaration], wordDefinitions: [DeclSyntax]) {
-        let marker: Trivia = wordDefinitions.isEmpty ? [] : [.newlines(1), .lineComment(ConfiguredInteger.declaration)]
+    init(name: TLAName, extending modules: [TLAName], _ declarations: [TLADeclaration],
+         wordDefinitions: [DeclSyntax], inheritsWords: Bool = false) {
+        let marker: Trivia = wordDefinitions.isEmpty && !inheritsWords ? [] : [.newlines(1), .lineComment(ConfiguredInteger.declaration)]
         let last = modules.count - 1
         let extends = modules.isEmpty ? nil : ExtendsClauseSyntax(
             extendsKeyword: .keyword(.EXTENDS, leadingTrivia: .newline, trailingTrivia: .space),

@@ -16,10 +16,14 @@ final class Translator {
     /// Whether each helper written so far can trap, by position. `Export` writes helpers before
     /// their callers and records each one here.
     private var helperTraps: [Int: Bool] = [:]
+    private var helperFailures: [Int: TLAName] = [:]
+    private var unorderedHelpers: Set<Int> = []
+    private let reportingFailures: Bool
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
 
-    init(_ model: Model, _ names: Names) throws(ExportDefect) {
+    init(_ model: Model, _ names: Names, reportingFailures: Bool = false) throws(ExportDefect) {
+        self.reportingFailures = reportingFailures
         self.words = try model.integerEncoding(names)
         self.model = model
         self.names = names
@@ -56,15 +60,33 @@ final class Translator {
             if let auxiliary { parameters.append(auxiliary) }
             declarations.append(.recursive(names.helpers[index], arity: parameters.count))
             helperTraps[index] = true
+            if reportingFailures, words != nil { helperFailures[index] = fresh(names.helpers[index].text + "_failure") }
         }
         let value = try expression(helper.value, scope)
         declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))
         if let defined = value.defined {
             if recursive[index] != nil { declarations.append(.recursive(names.helpersDefined[index], arity: parameters.count)) }
             declarations.append(.define(names.helpersDefined[index], parameters: parameters, as: defined))
+            if reportingFailures, let failure = defined.failure {
+                switch failure {
+                case .record:
+                    let report = helperFailures[index] ?? fresh(names.helpers[index].text + "_failure")
+                    helperFailures[index] = report
+                    if recursive[index] != nil { declarations.append(.recursive(report, arity: parameters.count)) }
+                    declarations.append(.define(report, parameters: parameters, as: failure.value))
+                case .unordered: unorderedHelpers.insert(index)
+                }
+            }
         }
         helperTraps[index] = value.defined != nil
         return declarations
+    }
+
+    private func helperSafety(_ index: Int, _ arguments: [TLA]) -> TLA {
+        let condition = TLA.call(names.helpersDefined[index], arguments)
+        if unorderedHelpers.contains(index) { return condition.reporting(.unordered) }
+        guard let report = helperFailures[index] else { return condition }
+        return condition.reporting(.record(TLA.call(report, arguments).syntax))
     }
 
     private func recursiveCall(
@@ -110,13 +132,13 @@ final class Translator {
             }
         }
         let value = TLA.call(names.helpers[index], next)
-        let defined = TLA.call(names.helpersDefined[index], next)
+        let defined = helperSafety(index, next)
         if let progress {
             // The action may be evaluated before the invariant. Never evaluate an
             // unbounded call, even if TLC starts with the action.
             modules.insert(.tlc)
             let stopped = TLA.call(TLAName("Assert")!, [.bool(false), .string("No progress in " + names.helpers[index].text)])
-            conditions.append(.ifThenElse(progress, defined, .bool(false)))
+            conditions.append(Defined.either(progress, defined, .bool(false)))
             return Translated(tla: .ifThenElse(progress, value, stopped), defined: Defined.all(conditions))
         }
         conditions.append(defined)
@@ -366,7 +388,7 @@ final class Translator {
         func named(_ name: TLAName) -> TLA { values.isEmpty ? .name(name) : .call(name, values) }
         return Translated(
             tla: named(names.helpers[id.index]),
-            defined: Defined.all(parts.map(\.defined) + [traps ? named(names.helpersDefined[id.index]) : nil]))
+            defined: Defined.all(parts.map(\.defined) + [traps ? helperSafety(id.index, values) : nil]))
     }
 
     private func nilValue(for type: ModelType) -> TLA {

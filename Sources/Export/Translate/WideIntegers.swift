@@ -89,17 +89,18 @@ extension ConfiguredInteger {
     /// assignments have been substituted. Sequencer scopes the guard to this path.
     func operation(_ op: Op, _ values: [TLA], defined: TLA?) -> Translator.Translated? {
         func call(_ name: String, _ arguments: [TLA]) -> TLA { .call(TLAName(name)!, arguments) }
-        func checked(_ name: String, _ test: String, _ arguments: [TLA]) -> Translator.Translated {
-            .init(tla: call(name, arguments), defined: Defined.all([defined, call(test, arguments)]))
+        func checked(_ name: String, _ test: String, _ operation: String, _ arguments: [TLA]) -> Translator.Translated {
+            let safe = call(test, arguments).reporting(.overflow(operation, values))
+            return .init(tla: call(name, arguments), defined: Defined.all([defined, safe]))
         }
         let value: TLA
         switch op {
-        case .intAdd: return checked(add, canAdd, values)
-        case .intSubtract: return checked(subtract, canSubtract, values)
-        case .intMultiply: return checked(multiply, canMultiply, values)
-        case .intNegate: return checked(subtract, canSubtract, [Self.word(0), values[0]])
+        case .intAdd: return checked(add, canAdd, "addition", values)
+        case .intSubtract: return checked(subtract, canSubtract, "subtraction", values)
+        case .intMultiply: return checked(multiply, canMultiply, "multiplication", values)
+        case .intNegate: return checked(subtract, canSubtract, "negation", [Self.word(0), values[0]])
         case .intAbsolute:
-            let negative = checked(subtract, canSubtract, [Self.word(0), values[0]])
+            let negative = checked(subtract, canSubtract, "negation", [Self.word(0), values[0]])
             return .init(tla: .ifThenElse(call(less, [values[0], Self.word(0)]), negative.tla, values[0]), defined: negative.defined)
         case .intLess: value = call(less, values)
         case .intLessOrEqual: value = call(lessEqual, values)

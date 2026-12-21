@@ -16,6 +16,7 @@ package func publishedPorts() -> PortCatalog {
     ]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], linked: TLAStandardLibrary.linked + [Node.self, CacheState.self, Command.self],
+        librarySources: ["GermanProtocolTypes": ["../GermanProtocolTypes/GermanProtocolTypes.swift"]],
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
                           "bosco-bosco": votes, "bosco-apbosco": votes,
