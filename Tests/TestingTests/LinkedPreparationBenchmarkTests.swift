@@ -186,7 +186,7 @@ struct LinkedPreparationBenchmarkTests {
             let spec = scopes[index].spec
             let role = plan.roles[index]
             let compared = comparison[index]
-            guard role.name == spec.path, compared.role == spec.path,
+            guard role.name == spec.path, compared.role == spec.path, role.operations == spec.operations.sorted(),
                   role.states == 41, role.edges == 40 * spec.operations.count,
                   role.classes == spec.numberOfClasses, role.fallback == nil,
                   compared.values.count == 41 else { return false }
