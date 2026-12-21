@@ -530,7 +530,7 @@ extension Translator {
     /// TLC's configuration grammar has no tuples, records or functions. Bind those
     /// settings to definitions in the module, before collecting the required imports.
     func settings(_ declarations: inout [TLADeclaration], suppliedByInstance: Bool) throws(ExportDefect) -> [ExportedConfiguration.Constant] {
-        var constants = try keyConstants()
+        var constants = try keyConstants(&declarations)
         for (index, setting) in model.settings.enumerated() {
             let name = names.settings[index]
             guard let value = setting.value else {
@@ -588,6 +588,7 @@ extension Expr {
     /// operator, so a negative number, even inside a set, needs a module definition.
     var isConfigurationValue: Bool {
         switch kind {
+        case .keyValue(.int(let number)): return number >= 0
         case .bool, .string, .keyValue: return true
         case .int(let number): return number >= 0
         case .enumCase(let index, _):

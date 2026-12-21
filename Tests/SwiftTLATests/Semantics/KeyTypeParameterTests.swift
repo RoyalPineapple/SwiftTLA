@@ -143,6 +143,19 @@ struct KeyTypeParameterTests {
         #expect(module.cfg.contains("CONSTANT keys = {k1, k2, k3}"), "\(module.cfg)")
     }
 
+    @Test("a negative key belongs to both the configured set and its type domain")
+    func exportsSignedDomain() throws {
+        typealias Machine = KeyedVisit<Int>.Machine
+        let request = CheckRequest<Machine>("signed", configuration: .init(keys: [-8, 3]), checking: [], deadlock: nil)
+        let bundle = try checkedScenario(request, in: "KeyTypeParameterFixtures.swift").tlaBundle
+        for name in ["Key", "keys"] {
+            let assignment = "CONSTANT \(name) <- "
+            let definition = try #require(bundle.cfg.split(separator: "\n").first { $0.hasPrefix(assignment) }).dropFirst(assignment.count)
+            #expect(bundle.tla.contains("\(definition) == {-8, 3}"))
+        }
+        #expect(!bundle.cfg.contains("SYMMETRY"))
+    }
+
     @Test("a directive spelling keeps its identity as an authored model key")
     func exportsDirectiveNamedKey() throws {
         let key = SwiftTLA.ModelValue("NEXT")
