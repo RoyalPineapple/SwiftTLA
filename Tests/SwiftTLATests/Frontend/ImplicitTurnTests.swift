@@ -84,3 +84,31 @@ extension ImplicitTurnTests {
         #expect(try witness.replay(from: start).machine.snapshot == arrival)
     }
 }
+
+extension ImplicitTurnTests {
+    @Test func swiftTurnsReadPriorWritesButPublishOnlyTheFinalValues() throws {
+        let inferred = try ImplicitSettlement.Machine.makeMachine()
+        let named = try NamedSettlement.Machine.makeMachine()
+        #expect(try named.enabledActions() == [.settle])
+        let first = try ReachabilityGraph(initialMachines: [inferred], maximumStates: 3)
+        let second = try ReachabilityGraph(initialMachines: [named], maximumStates: 3)
+        #expect(first.transitions.count == 2)
+        #expect(second.transitions.count == 2)
+        for (source, edges) in first.transitions {
+            try #require(edges.count == 1)
+            let edge = try #require(edges.first)
+            #expect(edge.target.state.count == 8 && edge.target.state.observed == 4)
+            #expect((source == edge.target) == (source.state.count == 8))
+        }
+        for (source, edges) in second.transitions {
+            try #require(edges.count == 1)
+            let edge = try #require(edges.first)
+            #expect(edge.target.state.count == 8 && edge.target.state.observed == 4)
+            #expect((source == edge.target) == (source.state.count == 8))
+        }
+        let implicitLive = try #require(try inferred._liveInsideOutcomes(1).first)
+        let namedLive = try #require(try named._liveInsideOutcomes(1).first)
+        #expect(implicitLive.machine.state.count == 8 && implicitLive.machine.state.observed == 4)
+        #expect(namedLive.machine.state.count == 8 && namedLive.machine.state.observed == 4)
+    }
+}

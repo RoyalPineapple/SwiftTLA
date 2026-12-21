@@ -20,6 +20,12 @@ extension CheckedOutputTLCTests {
             #expect(actual == expected, "\(name)")
         }
 
+        for (name, action) in [("ImplicitSettlement", "processRegion_0"), ("NamedSettlement", "settle")] {
+            try compare(name, [
+                (#"count=3,observed=0,position="\#(action)""#, action),
+                (#"count=8,observed=4,position="finished""#, "Terminating")
+            ])
+        }
         try compare("ImplicitReservation", [
             (#"answered=FALSE,position="processRegion_0",reserved=FALSE"#, "processRegion_0"),
             (#"answered=TRUE,position="finished",reserved=TRUE"#, "Terminating")

@@ -107,3 +107,31 @@ import SwiftTLAMacros
 
     @TLAName("AlwaysPositive") @Invariant var alwaysPositive: Bool { score > 0 }
 }
+
+@TLAModel struct ImplicitSettlement {
+    private(set) var count = 3
+    private(set) var observed = 0
+
+    @Process private mutating func run() async throws {
+        count += 1
+        observed = count
+        count += observed
+    }
+
+    @Invariant var atomic: Bool { (count == 3 && observed == 0) || (count == 8 && observed == 4) }
+}
+
+@TLAModel struct NamedSettlement {
+    private(set) var count = 3
+    private(set) var observed = 0
+
+    @Process private static func run() async throws { try await settle() }
+
+    @Step private mutating func settle() {
+        count += 1
+        observed = count
+        count += observed
+    }
+
+    @Invariant var atomic: Bool { (count == 3 && observed == 0) || (count == 8 && observed == 4) }
+}
