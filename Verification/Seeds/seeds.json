@@ -344,12 +344,12 @@
   {
     "id": "export-invariant-level-counts-ignored-arguments",
     "construct": "invariant witness: a call whose operator ignores its state argument",
-    "file": "Sources/Compiler/IR/StateLevelDependencies.swift",
-    "find": "for (index, argument) in expression.children.enumerated() where callee.parameters.contains(index) {",
-    "replace": "for (index, argument) in expression.children.enumerated() where index >= 0 {",
+    "file": "Sources/TLAExport/Export.swift",
+    "find": "var result = Set<Input>()",
+    "replace": "var result = arguments.reduce(into: Set<Input>()) { $0.formUnion(inputs($1)) }",
     "expect_layer": "tests",
     "expect_test": "ConstantStateClaimsTests",
-    "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Instance!Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
+    "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Predicates_Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
   },
   {
     "id": "export-refinement-of-module-without-behavior-names-nothing",
