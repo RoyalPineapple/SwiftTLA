@@ -3,6 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 public struct BookableSeat {
+    public init() {}
+
     public private(set) var pending: Set<Int> = []
     public private(set) var booked: Set<Int> = []
 

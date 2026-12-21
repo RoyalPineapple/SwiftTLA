@@ -19,6 +19,11 @@ struct SeatInvariantTests {
             #expect(active.satisfies(.exclusiveReservation) == exclusive)
             #expect(active.satisfiesAll == (one && exclusive))
         }
+        var model = BookableSeat()
+        model.book()
+        #expect(model.satisfies(.oneSeat))
+        model.reserve()
+        #expect(!model.satisfiesAll)
         var machine = try BookableSeat.Machine.makeMachine()
         try machine.send(.book)
         let sold = machine.snapshot

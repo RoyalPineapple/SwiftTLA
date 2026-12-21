@@ -60,6 +60,14 @@ struct InvariantQueryTests {
         #expect(try machine.satisfies(.zero))
     }
 
+    #if os(macOS) || os(Linux)
+    @Test func selectingThePartialGetterStillTraps() async {
+        await #expect(processExitsWith: .failure) {
+            _ = PartialQuery.State(denominator: 0).satisfies(.partial)
+        }
+    }
+    #endif
+
     @Test func availabilityAndConfiguration() throws {
         let one = QueryInputs.Configuration(capacity: 1)
         let outside = QueryInputs.State(count: 2)
