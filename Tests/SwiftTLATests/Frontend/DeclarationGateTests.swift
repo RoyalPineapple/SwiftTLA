@@ -456,9 +456,8 @@ extension DeclarationGateTests {
         for expansion in [sourceDriver, explicit] {
             #expect(expansion.authored.checkedModel == model)
             #expect(expansion.authored.properties.map(\.claimIndex) == [0, 1])
-            #expect(expansion.authored.invariantQueries.mapValues(\.context) == ["DirectBound": .value, "DerivedBound": .value])
             let surface = try #require(expansion.model.surface.authoredStruct)
-            #expect(surface.queries.mapValues(\.context) == ["DirectBound": .value, "DerivedBound": .value])
+            #expect(surface.invariants.mapValues(\.query?.context) == ["DirectBound": .value, "DerivedBound": .value])
         }
         // Both expansion hosts must emit the same State receiver for both claims.
         let inferred = try sourceDriver.model.stateQueries().map(\.trimmedDescription)
