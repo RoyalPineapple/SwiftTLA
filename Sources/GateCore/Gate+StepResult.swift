@@ -64,6 +64,12 @@ extension Gate {
 
         package static var unit: Self { .init(payload: nil, kind: .unit) }
 
+        static func region(_ items: [CodeBlockItemSyntax]) throws(HeaderError) -> Self {
+            var result = Self.unit
+            result.body = try StepBody.read(items, result: result, at: CodeBlockItemListSyntax(items))
+            return result
+        }
+
         package static func read(_ step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
             let block = try awaitedBody(step, as: .step)
             var result = try signature(of: step, in: model)

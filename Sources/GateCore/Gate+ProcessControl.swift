@@ -72,11 +72,18 @@ extension ProcessControl {
     /// alone would spin forever before either the checker or Swift could run a step.
     private func reachesLoop(_ index: Int, from next: Gate.ProcessNext) -> Bool {
         switch resolve(next) {
-        case .loop(let target): target == index
-        case .test(_, let yes, let no): reachesLoop(index, from: yes) || reachesLoop(index, from: no)
-        case .advance(let range): reachesLoop(index, from: ranges[range].after)
-        case .enter(_, let body): reachesLoop(index, from: body)
-        case .site, .finished: false
+        case .loop(let target): return target == index
+        case .test(_, let yes, let no): return reachesLoop(index, from: yes) || reachesLoop(index, from: no)
+        case .advance(let range): return reachesLoop(index, from: ranges[range].after)
+        case .enter(_, let body): return reachesLoop(index, from: body)
+        case .site(let site):
+            // An inferred synchronous region is work, but cannot make an
+            // otherwise suspension-free loop valid.
+            if sites[site].region != nil, case .plain(let following) = sites[site].exit {
+                return reachesLoop(index, from: following)
+            }
+            return false
+        case .finished: return false
         }
     }
 
@@ -84,8 +91,27 @@ extension ProcessControl {
         _ items: [CodeBlockItemSyntax], then next: Gate.ProcessNext, breakTo: Gate.ProcessNext?
     ) throws(Refusal) -> Gate.ProcessNext {
         var next = next
-        for item in items.reversed() { next = try statement(item, then: next, breakTo: breakTo) }
+        var synchronous: [CodeBlockItemSyntax] = []
+        for item in items.reversed() {
+            if isSynchronous(item) {
+                synchronous.append(item)
+            } else {
+                next = try region(Array(synchronous.reversed()), then: next)
+                synchronous.removeAll()
+                next = try statement(item, then: next, breakTo: breakTo)
+            }
+        }
+        next = try region(Array(synchronous.reversed()), then: next)
         return next
+    }
+
+    private func isSynchronous(_ item: CodeBlockItemSyntax) -> Bool {
+        // Loops with no suspension would never return control to the checker.
+        guard !item.item.is(WhileStmtSyntax.self), !item.item.is(ForStmtSyntax.self),
+              !item.item.is(GuardStmtSyntax.self), !Gate.AwaitedCalls(in: item).foundAwait else { return false }
+        return !item.tokens(viewMode: .sourceAccurate).contains {
+            $0.tokenKind == .keyword(.return) || $0.tokenKind == .keyword(.break)
+        }
     }
 
     private mutating func statement(
@@ -102,6 +128,9 @@ extension ProcessControl {
             return try orderedLoop(loop, then: next)
         }
         if let loop = item.item.as(WhileStmtSyntax.self) {
+            guard Gate.AwaitedCalls(in: loop.body).foundAwait || Gate.AwaitedCalls(in: loop.conditions).foundAwait else {
+                throw expressions.refuse(loop.whileKeyword, "A loop in a process awaits a `@Step`; otherwise it never gives way.")
+            }
             let index = loops.count
             loops.append(nil)
             let body = try sequence(Array(loop.body.statements), then: .loop(index), breakTo: next)
