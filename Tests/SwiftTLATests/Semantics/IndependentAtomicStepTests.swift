@@ -171,13 +171,11 @@ struct IndependentAtomicStepTests {
         let exported = try #require(checked.models.first).exportedForComparison()
         #expect(exported.tla == rendered.tlaBundle.tla)
         #expect(rendered.invariantNames.contains("__step_assert_advance_0"))
-        #expect(rendered.violationOperator(for: "__step_assert_advance_0") == "advance_assertion0")
-
-        let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: path)
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let expectedModule = try program.renderModule().renderedModuleSource
-        let backend = try compiledFixture(IndependentAtomicSteps.self, in: path).render(validation: scenario)
-        #expect(backend.tlaBundle.tla.contains("__step_assert_advance_0"))
-        #expect(expectedModule == backend.tlaBundle.tla)
+        let checks = try #require(exported.checks.assertionChecks.first { $0.key.text == "advance" }?.value)
+        try #require(checks.count == 1)
+        let assertion = checks[0].text
+        #expect(rendered.violationOperator(for: "__step_assert_advance_0") == assertion)
+        #expect(rendered.tlaBundle.cfg.contains("INVARIANT \(assertion)\n"))
+        #expect(rendered.tlaBundle.tla.contains("\n\(assertion) == value < 2 => value + 1 <= 2\n"))
     }
 }

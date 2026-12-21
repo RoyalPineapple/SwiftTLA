@@ -270,3 +270,57 @@ extension PositionProjectionTests {
         }
     }
 }
+
+extension PositionProjectionTests {
+    @Test func eachMemberKeepsItsOwnProcedureStackAndParameter() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Family {
+                @Process private static func run(@In(1...2) node: Int) async throws {
+                    try await enter(node)
+                    try await choose(1)
+                    try await finish(node)
+                }
+                @Step private func enter(_ node: Int) {}
+                private mutating func choose(_ divisor: Int) async throws {
+                    try await body(divisor)
+                }
+                @Step private func body(_ divisor: Int) throws { try #when(divisor == 1) }
+                @Step private func finish(_ node: Int) {}
+            }
+            """, file: "Family.swift")
+        let graph = try CheckedGraphSpecification(result: result, declaration: "Family", nativeStart: {
+            try TLAStateProjection(validating: [
+                .init(token: .init(validating: "pc")!, value: .function([.int(1): .string("enter"), .int(2): .string("enter")])),
+                .init(token: .init(validating: "stack")!, value: .function([.int(1): .tuple([]), .int(2): .tuple([])])),
+                .init(token: .init(validating: "parameter0")!, value: .function([.int(1): .int(0), .int(2): .int(0)]))
+            ])
+        })
+        let projection = try #require(graph.positionProjection)
+        let frame = TLAValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .int(0)])
+        for (one, two) in [(TLAValue.int(1), TLAValue.int(2)), (.string("first"), .string("second")), (.int(3), .int(7))] {
+            let positions = TLAValue.function([one: .string("body"), two: .string("enter")])
+            let native: [String: TLAValue] = [
+                "pc": positions, "stack": .function([one: .tuple([frame]), two: .tuple([])]),
+                "parameter0": .function([one: .int(1), two: .int(0)])
+            ]
+            let checked = ["position": positions]
+            let mapped = try CanonicalBinaryState.mappingPosition(key(checked), projection)
+            try CanonicalBinaryState.validate(mapped)
+            #expect(try mapped == key(native))
+            var inverse = native
+            try projection.restore(in: &inverse)
+            #expect(inverse == checked)
+            var invalid = native
+            invalid["stack"] = .function([one: .tuple([]), two: .tuple([frame])])
+            #expect(throws: EvidenceFormatError.self) { try projection.restore(in: &invalid) }
+        }
+        let trace = try projection.traceBindings(["position": ["body", "enter"]], at: 1)
+        #expect(trace["parameter0"] as? [Int] == [1, 0])
+        #expect((trace["stack"] as? [[Any]])?.map(\.count) == [1, 0])
+        let keyed = try projection.traceBindings(["position": ["enter": "body", "body": "enter"]], at: 2)
+        #expect(keyed["parameter0"] as? [String: Int] == ["enter": 1, "body": 0])
+        #expect(throws: TLCTraceError.invalidState(3)) {
+            try projection.traceBindings(["position": ["enter", "body"], "stack": []], at: 3)
+        }
+    }
+}
