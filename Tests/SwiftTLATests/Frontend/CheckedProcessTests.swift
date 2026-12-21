@@ -100,6 +100,27 @@ import Testing
         #expect(machine.state.observed == 2)
     }
 
+    @Test func aProcedureRestoresEveryCallerSlot() throws {
+        var machine = try CheckedFrameArguments.Machine.makeMachine()
+        let text = try #require(TLAStateProjection.Token(validating: "parameter0"))
+        let flag = try #require(TLAStateProjection.Token(validating: "parameter1"))
+        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        try machine.step(.begin)
+        let entered = try machine.formalProjection(of: machine.snapshot)
+        #expect(entered.value(for: stack) == .tuple([.record([
+            "procedure": .string("receive"), "pc": .string("finish"), "parameter0": .string(""), "parameter1": .bool(false)
+        ])]))
+        #expect(entered.value(for: text) == .string("ready"))
+        #expect(entered.value(for: flag) == .bool(true))
+        let write = try #require(try machine.enabledActions().first)
+        try machine.step(write)
+        let returned = try machine.formalProjection(of: machine.snapshot)
+        #expect(returned.value(for: text) == .string(""))
+        #expect(returned.value(for: flag) == .bool(false))
+        #expect(returned.value(for: stack) == .tuple([]))
+        #expect(machine.state.received == "ready")
+    }
+
     @Test func aDecisionUsedAfterTheBranchKeepsItsValue() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedKeptDecision.Machine.initialMachines(), maximumStates: 10)
         let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }

@@ -229,3 +229,19 @@ import SwiftTLAMacros
 
     @Step private mutating func record(_ value: Int) { observed.append(value) }
 }
+
+@TLAModel struct CheckedFrameArguments {
+    private(set) var received = ""
+
+    @Process private static func run() async throws {
+        try await begin()
+        try await receive("ready", true)
+        try await finish()
+    }
+
+    private mutating func receive(_ text: String, _ include: Bool) async { await write(text, include) }
+
+    @Step private func begin() {}
+    @Step private mutating func write(_ text: String, _ include: Bool) { if include { received = text } }
+    @Step private func finish() {}
+}
