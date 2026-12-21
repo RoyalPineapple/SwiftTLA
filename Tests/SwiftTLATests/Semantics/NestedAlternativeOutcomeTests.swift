@@ -1,108 +1,161 @@
 import Foundation
 import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
+import TLAPlusParser
+import TLAPlusSyntax
 import UpstreamParity
+@testable import SwiftTLACompiler
 
 struct NestedAlternativeOutcomeTests {
-    private static let model = "NestedAlternativeOutcomes"
-
-    private func compile() throws -> IRProgram {
-        let gate = StateExpr.variable("gate")
-        let open = AlgorithmStatementModel.when(.equal(gate, .int(0)))
-        let division = AlgorithmStatementModel.set(target: .root("y"),
-            value: .integerDivide(.int(1), .variable("divisor")))
-        let beforeGuard: [AlgorithmStatementModel] = [
-            .set(target: .root("unread"), value: .value(.bool(true))),
-            .set(target: .root("x"), value: .int(7)), division, open
-        ]
-        let afterGuard: [AlgorithmStatementModel] = [
-            .set(target: .root("x"), value: .int(9)), open, division
-        ]
-        let sibling: [AlgorithmStatementModel] = [
-            .set(target: .root("x"), value: .int(4)), .set(target: .root("y"), value: .int(5))
-        ]
-        let otherwise: [AlgorithmStatementModel] = [
-            .set(target: .root("x"), value: .int(6)), .set(target: .root("y"), value: .int(7))
-        ]
-        let statement = AlgorithmStatementModel.ifElse(.lessThan(gate, .int(2)), [
-            .either(beforeGuard, [.either(afterGuard, sibling)])
-        ], otherwise)
-        var spec = TLASpec(name: Self.model, variables: [
-            .init(name: "gate", initialization: .memberOf(.setLiteral([.int(0), .int(1), .int(2)])), origin: .source),
-            .init(name: "x", initial: .int(0)), .init(name: "y", initial: .int(0)),
-            .init(name: "unread", initial: .bool(false)), .init(name: "divisor", initial: .int(0))
-        ], actions: [], invariants: [])
-        spec.sourceAtomicSteps = [.init(model: .init(label: .init(name: "pick"), statements: [statement]))]
-        return try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
-    }
-
     @Test("Terminal routing stays observable independently of the reached write history", arguments: [false, true])
     func terminalRoutingIsIndependentOfFailureHistory(nested: Bool) throws {
-        let program = try compile()
-        let first = BinderID(ordinal: 0)
-        let second = BinderID(ordinal: 1)
-        let written = try #require(program.layout.testVariableID(named: "x"))
-        let other = try #require(program.layout.testVariableID(named: "y"))
-        let renderer = TLAEmitter(moduleName: program.moduleName, reservedNames: [], layout: program.layout,
-            bindings: .init(binders: [first: "firstValue", second: "secondValue"]),
-            operators: .init(), actions: program.behavior.actions, functions: [])
-        let one = IRExpr(operation: .value(.integer(1)), resultType: .int, children: [])
-        let zero = IRExpr(operation: .value(.integer(0)), resultType: .int, children: [])
-        let division = IRExpr(operation: .integerDivide, resultType: .int, children: [one, zero])
-        let firstResult = IRExpr(operation: .boundValue(first), resultType: .int, children: [])
-        let secondResult = IRExpr(operation: .boundValue(second), resultType: .int, children: [])
-        let leftArm = nested ? 2 : 0
-        let rightArm = leftArm + 1
-        let sibling = IRAction.define(.write(second, target: written, failureArm: rightArm),
-            division, .assign(written, secondResult))
-        func action(with frame: IRAction) -> IRAction {
-            let alternatives = IRAction.or(.define(.write(first, target: written, failureArm: leftArm), division, frame), sibling)
-            return nested ? .or(alternatives, .guard_(.value(.boolean(true)))) : alternatives
+        let branches = """
+            let route = try #oneOf(0...1)
+            if route == 0 {
+                let first = 1
+                x = first / divisor
+            } else {
+                x = 1 / divisor
+            }
+            """
+        let source = """
+            @TLAModel
+            struct Routes {
+                private(set) var x = 0
+                private(set) var y = 0
+                private(set) var divisor = 0
+                @Action mutating func pick() throws {
+                    \(nested ? "let top = try #oneOf(0...1)\nif top == 0 {" : "")
+                    \(branches)
+                    \(nested ? "}" : "")
+                }
+            }
+            """
+        let turn = try CheckedTurn(source: source, declaration: "Routes")
+        let name = try turn.choiceFailures("pick")
+        let history = try turn.definition(name)
+        for arm in [0, 1] {
+            let path = nested ? "<<0, \(arm)>>" : "<<\(arm)>>"
+            #expect(history.contains("branch |-> \(path), site |-> 0, target |-> 0, before |-> <<>>"))
         }
+        // Both branches divide 1 by 0. Neither is the signed overflow case.
+        #expect(history.components(separatedBy: #"<<"divisionByZero", <<divisor>>>>"#).count == 3)
+        #expect(!history.contains("integerOverflow"))
+        let assignment = "x' = SwiftDiv(first, divisor)"
+        let wrong = "y' = SwiftDiv(first, divisor)"
+        let pick = try turn.action("pick")
+        func readsFirstOnce(_ source: String) throws -> Bool {
+            let parsed = TLAPlusParser.Parser.parse(source: source)
+            try #require(!parsed.hasError)
+            let declarations = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
+            let report = try #require(declarations.first { $0.definedName == name })
+            #expect(report.body.trimmedDescription == history)
+            let action = try #require(declarations.first { $0.definedName == pick }).body.trimmedDescription
+            return !action.contains(wrong) && action.components(separatedBy: assignment).count == 2
+        }
+        let root = turn.bundle.tla
+        try #require(try readsFirstOnce(root))
+        for replacement in [wrong, "\(assignment) /\\ \(assignment)"] {
+            let mutant = root.replacingOccurrences(of: assignment, with: replacement)
+            try #require(mutant != root)
+            #expect(try !readsFirstOnce(mutant))
+        }
+    }
 
-        let commit = IRAction.assign(written, firstResult)
-        let original = action(with: commit)
-        let wrongDestination = action(with: .assign(other, firstResult))
-        let duplicate = action(with: .and(commit, commit))
-        func usesExpectedSlotOnce(_ source: String) -> Bool {
-            source.contains("x' = firstValue") && !source.contains("y' = firstValue")
-                && source.components(separatedBy: "x' = firstValue").count == 2
-        }
-        try #require(try usesExpectedSlotOnce(renderer.action(original)))
-        #expect(try !usesExpectedSlotOnce(renderer.action(wrongDestination)))
-        #expect(try !usesExpectedSlotOnce(renderer.action(duplicate)))
+    private func signedDivision() throws -> CheckedTurn {
+        let source = """
+            @TLAModel
+            struct SignedDivision {
+                private(set) var x: Int = #anyOf(Set([Int.min, 1]))
+                @Action mutating func divide() {
+                    x = x / -1
+                }
+            }
+            """
+        return try CheckedTurn(source: source, declaration: "SignedDivision")
+    }
 
-        let history = try #require(try renderer.evaluationFailures(original, ordinal: 0).history)
-        let entries = history.text.components(separatedBy: "[source |-> ").dropFirst()
-        #expect(entries.count == 4)
-        for (arm, binder) in [(leftArm, first), (rightArm, second)] {
-            let route = "branch |-> \(arm), site |-> \(binder.ordinal), target |-> \(written.ordinal),"
-            let sites = entries.filter { $0.contains(route) }
-            try #require(sites.count == 2)
-            #expect(sites[0].contains("payload |-> <<\"divisionByZero\">>, before |-> <<>>]"))
-            #expect(sites[1].contains("payload |-> <<\"integerOverflow\", \"division\", <<1, 0>>>>, before |-> <<>>]"))
-        }
-        #expect(try renderer.evaluationFailures(wrongDestination, ordinal: 0).history == history)
-        #expect(try renderer.evaluationFailures(duplicate, ordinal: 0).history == history)
+    @Test("The signed division bound keeps division and its original operands")
+    func signedDivisionReport() throws {
+        let turn = try signedDivision()
+        try #require(turn.bundle.usesConfiguredInt64)
+        let failure = try turn.definition(turn.failure("divide"))
+        #expect(failure == "<<\"integerOverflow.division\", <<x, \(ConfiguredInt64.literal(-1))>>>>")
+        #expect(!failure.contains("divisionByZero"))
+        let guardBody = try turn.definition(turn.safety("divide"))
+        #expect(guardBody == "__SwiftIntCanSubtract(\(ConfiguredInt64.literal(0)), x)")
+    }
+
+    @Test("Pinned TLC disables only the overflow start of signed division", .enabled(if: pinnedTLCIsInstalled))
+    func configuredSignedDivision() throws {
+        let turn = try signedDivision()
+        let n = ConfiguredInt64.literal
+        let probe = "SignedDivisionProbe"
+        let body = #"""
+            ---- MODULE \#(probe) ----
+            EXTENDS \#(turn.bundle.root.name), TLC
+            TestNext == FALSE /\ UNCHANGED x
+            Expected ==
+                IF x = \#(n(Int.min))
+                THEN /\ ~\#(try turn.safety("divide"))
+                     /\ ~ENABLED divide
+                     /\ \#(try turn.failure("divide")) = <<"integerOverflow.division", <<\#(n(Int.min)), \#(n(-1))>>>>
+                ELSE /\ x = \#(n(1)) /\ \#(try turn.safety("divide"))
+                     /\ ENABLED (divide /\ x' = \#(n(-1)))
+                     /\ ~ENABLED (divide /\ x' /= \#(n(-1)))
+            AllStarts == TLCGet("stats").distinct = 2
+            ====
+            """#
+        let cfg = "INIT Init\nNEXT TestNext\nINVARIANT Expected\nPOSTCONDITION AllStarts\nCHECK_DEADLOCK FALSE\n"
+        let result = try ExecutableFieldIdentityTests().runProbe(bundle: turn.bundle, root: turn.bundle.tla,
+            name: probe, probe: body, cfg: cfg, id: "signed-division-outcomes")
+        try #require(result.outcome == .completed, "\(result.output)")
     }
 
     @Test("Pinned TLC observes the guarded nested failures and exact surviving branches", .enabled(if: pinnedTLCIsInstalled))
     func configuredNestedAlternatives() throws {
-        let program = try compile()
-        let module = try program.renderModule()
-        let pick = try #require(module.renderedActions.first { $0.sourceName == "pick" }).renderedName
-        let action = try #require(program.behavior.actions.first)
-        let actionOrdinal = action.id.ordinal
-        let history = "__SwiftTLAActionFailureHistory\(actionOrdinal)"
-        try #require(module.renderedModuleSource.contains("\(history) == "))
-        let x = try #require(program.layout.testVariableID(named: "x")).ordinal
-        let y = try #require(program.layout.testVariableID(named: "y")).ordinal
-        let unread = try #require(program.layout.testVariableID(named: "unread")).ordinal
+        let source = """
+            @TLAModel
+            struct NestedAlternativeOutcomes {
+                private(set) var gate: Int = #anyOf(Set([0, 1, 2]))
+                private(set) var x = 0
+                private(set) var y = 0
+                private(set) var unread = false
+                private(set) var divisor = 0
+
+                @Action mutating func pick() throws {
+                    if gate < 2 {
+                        let outer = try #oneOf(0...1)
+                        if outer == 0 {
+                            unread = true
+                            x = 7
+                            y = 1 / divisor
+                            try #when(gate == 0)
+                        } else {
+                            let inner = try #oneOf(0...1)
+                            if inner == 0 {
+                                x = 9
+                                try #when(gate == 0)
+                                y = 1 / divisor
+                            } else {
+                                x = 4
+                                y = 5
+                            }
+                        }
+                    } else {
+                        x = 6
+                        y = 7
+                    }
+                }
+            }
+            """
+        let turn = try CheckedTurn(source: source, declaration: "NestedAlternativeOutcomes")
+        let pick = try turn.action("pick")
+        let history = try turn.choiceFailures("pick")
         let probe = "NestedAlternativeOutcomeProbe"
         let body = #"""
             ---- MODULE \#(probe) ----
-            EXTENDS \#(module.moduleName), TLC
+            EXTENDS \#(turn.bundle.root.name), Sequences, FiniteSets, TLC
             TestNext == FALSE /\ UNCHANGED <<gate, x, y, unread, divisor>>
             Sibling == x' = 4 /\ y' = 5 /\ ~unread'
             Other == x' = 6 /\ y' = 7 /\ ~unread'
@@ -110,32 +163,31 @@ struct NestedAlternativeOutcomeTests {
             ExpectedRelation ==
                 /\ ENABLED (\#(pick) /\ ExpectedSuccessor)
                 /\ ~ENABLED (\#(pick) /\ ~ExpectedSuccessor)
-            First(row) ==
-                /\ row.action = \#(actionOrdinal) /\ row.branch = 2 /\ row.target = \#(y)
-                /\ row.payload = <<"divisionByZero">>
-                /\ Len(row.before) = 2
-                /\ row.before[1].target = \#(unread) /\ row.before[1].value = TRUE
-                /\ row.before[2].target = \#(x) /\ row.before[2].value = 7
-                /\ row.before[1].binding # row.before[2].binding
-                /\ row.before[1].binding # row.site /\ row.before[2].binding # row.site
-            Second(row) ==
-                /\ row.action = \#(actionOrdinal) /\ row.branch = 4 /\ row.target = \#(y)
-                /\ row.payload = <<"divisionByZero">>
-                /\ Len(row.before) = 1
-                /\ row.before[1].target = \#(x) /\ row.before[1].value = 9
-                /\ row.before[1].binding # row.site
+            First(event) ==
+                LET row == event.sites
+                IN /\ row.action = 0 /\ row.branch = <<0, 0>> /\ row.choices = <<0>> /\ row.target = 2
+                   /\ event.payload = <<"divisionByZero", <<0>>>>
+                   /\ event.values = <<TRUE, 7>>
+                   /\ row.before = <<[binding |-> 0, target |-> 3], [binding |-> 1, target |-> 1]>>
+                   /\ row.site = 2
+            Second(event) ==
+                LET row == event.sites
+                IN /\ row.action = 0 /\ row.branch = <<0, 1, 0>> /\ row.choices = <<1, 0>> /\ row.target = 2
+                   /\ event.payload = <<"divisionByZero", <<0>>>>
+                   /\ event.values = <<9>>
+                   /\ row.before = <<[binding |-> 0, target |-> 1]>>
+                   /\ row.site = 1
             ExpectedHistory == LET rows == \#(history) IN
-                IF gate = 2 THEN rows = <<>>
-                ELSE IF gate = 1 THEN IF Len(rows) = 1 THEN First(rows[1]) ELSE FALSE
-                     ELSE IF Len(rows) = 2 THEN First(rows[1]) /\ Second(rows[2]) /\ rows[1].site # rows[2].site ELSE FALSE
+                IF gate = 2 THEN rows = {}
+                ELSE /\ Cardinality(rows) = (IF gate = 1 THEN 1 ELSE 2)
+                     /\ \E row \in rows : First(row)
+                     /\ gate = 0 => (\E row \in rows : Second(row))
             AllStarts == TLCGet("stats").distinct = 3
             ====
             """#
         let cfg = "INIT Init\nNEXT TestNext\nINVARIANTS ExpectedRelation ExpectedHistory\nPOSTCONDITION AllStarts\nCHECK_DEADLOCK FALSE\n"
-        let files = [(module.moduleName, module.renderedModuleSource), (probe, body)] + module.imports.map { ($0.name, $0.tla) }
-        let dependency = TLAModuleBundle.ModuleDependency(importingModule: probe, importedModule: module.moduleName, structuralPath: [])
-        let result = try pinnedTLCRun(modules: files, root: probe, cfg: cfg, id: "nested-alternative-outcomes",
-                                     dependencies: module.dependencies + [dependency])
+        let result = try ExecutableFieldIdentityTests().runProbe(bundle: turn.bundle, root: turn.bundle.tla,
+            name: probe, probe: body, cfg: cfg, id: "nested-alternative-outcomes")
         try #require(result.outcome == .completed, "\(result.output)")
     }
 }

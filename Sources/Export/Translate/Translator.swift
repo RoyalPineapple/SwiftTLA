@@ -403,6 +403,9 @@ final class Translator {
         if words != nil, op == .closedRange || op == .halfOpenRange {
             throw ExportDefect("Cannot store a range with 64-bit integer bounds")
         }
+        if let words, expression.dividesByMinusOne {
+            return words.dividedByMinusOne(try self.expression(operands[0], scope))
+        }
         if op == .setFlatten, let product = try recordProduct(operands[0], scope) { return product }
         // A forced union view already has a definedness test on its payload.
         if op == .optionalUnwrap, let payload = operands[0].unionProjection {
@@ -751,6 +754,11 @@ extension ModelType {
 }
 
 extension Expr {
+    var dividesByMinusOne: Bool {
+        guard case .apply(.intDivide, let operands) = kind else { return false }
+        return operands[1].writtenNumber == -1
+    }
+
     fileprivate var hasOrderedBounds: Bool {
         guard case .apply(let op, let limits) = kind, op == .closedRange || op == .halfOpenRange,
             let lower = limits[0].writtenNumber, let upper = limits[1].writtenNumber else { return false }

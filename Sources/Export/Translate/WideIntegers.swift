@@ -14,6 +14,7 @@ extension Model {
                 switch operation {
                 case .intSubtract, .intNegate, .intAbsolute: subtraction = true
                 case .intMultiply: multiplication = true
+                case .intDivide where value.dividesByMinusOne: subtraction = true
                 case .intAdd, .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual, .intMinimum, .intMaximum,
                     .and, .or, .not, .equal, .notEqual, .setContains, .setIsEmpty, .setUnion, .setSubtracting, .arrayAppending,
                     .arrayReversed, .arrayDroppingFirst, .arrayCount, .arraySubscript,
@@ -126,6 +127,14 @@ extension ConfiguredInteger {
 
     /// The arithmetic and the guard use the same operands, after earlier Swift
     /// assignments have been substituted. Sequencer scopes the guard to this path.
+    /// Swift traps on Int.min / -1. The word subtraction checks the same bound,
+    /// but the report must identify division and keep both original operands.
+    func dividedByMinusOne(_ number: Translator.Translated) -> Translator.Translated {
+        let arguments = [Self.word(0), number.tla]
+        let safe = TLA.call(TLAName(canSubtract)!, arguments).reporting(.overflow("division", [number.tla, Self.word(-1)]))
+        return .init(tla: .call(TLAName(subtract)!, arguments), defined: Defined.all([number.defined, safe]))
+    }
+
     func operation(_ op: Op, _ values: [TLA], defined: TLA?) -> Translator.Translated? {
         func call(_ name: String, _ arguments: [TLA]) -> TLA { .call(TLAName(name)!, arguments) }
         func checked(_ name: String, _ test: String, _ operation: String, _ arguments: [TLA]) -> Translator.Translated {
