@@ -165,10 +165,15 @@ struct LinkedBudgetTests {
         try start.verify(turns, property: property)
     }
 
+    private static func plantedReplyReport() async throws -> SwiftTLATesting.CheckReport {
+        try await #check(WideBudgetOwner.self,
+                         configuration: WideBudgetOwner.Configuration(alternatives: 80, wrongReplyAt: 80),
+                         failing: \WideBudgetOwner.successfulIfFinished)
+    }
+
     @Test("A late reply-only bug remains observable after the service's wide private state is reduced")
     func plantedReplyBug() async throws {
-        let report = try await #check(WideBudgetOwner.self, configuration: .init(alternatives: 80, wrongReplyAt: 80),
-                                      failing: \.successfulIfFinished)
+        let report = try await Self.plantedReplyReport()
         #expect(report.claims["successfulIfFinished"] == .violated)
         let scope = try #require(report.linkedRoles?.first)
         #expect(scope.states == 81 && scope.edges == 80 && scope.classes == 2)
