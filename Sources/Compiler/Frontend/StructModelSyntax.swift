@@ -105,10 +105,10 @@ package struct StructModelSyntax {
 
     /// What the generated machine needs to build the author's struct and call its `@Action` methods.
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
-        let methods = actions.map { action in
+        let methods = actions.filter { !$0.isProcessTurn }.map { action in
             (action.function.name.sourceIdentifierName, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
-                domains: action.isProcessTurn ? [] : action.parameters.indices.map {
+                domains: action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
                 }))
