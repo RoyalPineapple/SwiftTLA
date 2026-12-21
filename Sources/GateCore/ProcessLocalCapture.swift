@@ -118,13 +118,7 @@ extension ProcessReader {
     }
 
     private func uses(_ site: Site) -> [TokenSyntax] {
-        let nodes = (site.region ?? []).map(Syntax.init) + (site.linked.map { [Syntax($0.source.invocation.call)] } ?? [])
-        let references = nodes.flatMap { node in
-            node.tokens(viewMode: .sourceAccurate).filter { token in
-                guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
-                return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
-            }
-        }
+        let references = (site.region ?? []).flatMap { ProcessControl.references(in: $0) } + (site.linked?.references ?? [])
         return references + controlUses(site) + site.calls.flatMap { $0 }.flatMap(\.references)
     }
 }

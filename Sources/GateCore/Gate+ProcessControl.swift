@@ -181,10 +181,19 @@ extension ProcessControl {
             // Make the assignment part of the resumed region, which may also
             // perform more synchronous writes or issue a second request.
             let resumed = try region([CodeBlockItemSyntax(item: .expr(ExprSyntax(update)))], then: next)
-            let target = assignment.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text
-                ?? assignment.leftOperand.as(MemberAccessExprSyntax.self)?.declName.baseName.text
-            let expected = target.flatMap { state.field($0)?.1 }
-            return try wait(assignment.rightOperand, kept: kept, exit: .plain(resumed), expecting: expected)
+            let target: String?
+            if let reference = assignment.leftOperand.as(DeclReferenceExprSyntax.self) {
+                target = reference.baseName.text
+            } else if let member = assignment.leftOperand.as(MemberAccessExprSyntax.self),
+                      member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                target = member.declName.baseName.text
+            } else { target = nil }
+            let field = target.flatMap { state.field($0) }
+            let waiting = try wait(assignment.rightOperand, kept: kept, exit: .plain(resumed), expecting: field?.1)
+            if case .site(let index) = waiting, let field {
+                sites[index].linked?.assignment = (field.0, next)
+            }
+            return waiting
         }
         return try wait(expression, kept: nil, exit: .plain(next))
     }
@@ -228,6 +237,10 @@ extension ProcessControl {
         case .ifExpr(let chained): no = try branch(chained, then: next, breakTo: breakTo)
         }
         let yes = try sequence(Array(node.body.statements), then: next, breakTo: breakTo)
+        if node.conditions.count == 1, case .expression(let test)? = node.conditions.first?.condition,
+           !Gate.AwaitedCalls(in: test).foundAwait, let joined = try joinedRequest(when: test, yes: yes, no: no) {
+            return joined
+        }
         return try condition(node.conditions, yes: yes, no: no)
     }
 }

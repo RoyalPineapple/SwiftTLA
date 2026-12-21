@@ -230,3 +230,88 @@ extension ImplicitProcessGateTests {
         #expect(resumed.body.contains { if case .assign(_, let value, _) = $0, case .int(1) = value.kind { true } else { false } })
     }
 }
+
+extension ImplicitProcessGateTests {
+    @Test func aConditionalRequestUsesOneChosenArgumentAndOneResumption() throws {
+        let source = """
+            @TLAModel struct Meter {
+                private(set) var total = 0
+                @Action mutating func measure(@In(1...4) sample: Int) -> Int {
+                    total += sample
+                    return sample
+                }
+            }
+            @TLAModel struct Ticket {
+                @Linked var meter = Meter()
+                private(set) var first = 0
+                private(set) var second = 0
+                private(set) var finished = false
+                @Process private mutating func read() async throws {
+                    let sample = 2
+                    let answer = try await meter.measure(sample: sample)
+                    first = answer
+                    if answer == 2 {
+                        second = try await meter.measure(sample: sample + 1)
+                    } else {
+                        second = try await meter.measure(sample: sample + 2)
+                    }
+                    finished = true
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Ticket" })
+        let process = try #require(model.processes.first)
+        let plan = try #require(process.plan)
+        #expect(plan.turns.count == 3)
+        #expect(plan.turns.compactMap(\.call).count == 2)
+        #expect(plan.turns[1].call?.continuation == 2)
+        let secondRequest = model.actions[process.steps[1]]
+        let first = try #require(model.fields.firstIndex { $0.name.swift == "first" })
+        #expect(secondRequest.body.contains { if case .assign(let field, _, _) = $0 { field.index == first } else { false } })
+        let final = model.actions[process.steps[2]]
+        for name in ["second", "finished"] {
+            let index = try #require(model.fields.firstIndex { $0.name.swift == name })
+            #expect(final.body.contains { if case .assign(let field, _, _) = $0 { field.index == index } else { false } })
+        }
+    }
+
+    @Test func anEarlyReturnChoosesWhetherTheNamedStepIsReached() throws {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var accepted = false
+                private(set) var finished = false
+                @Process private mutating func read() async throws {
+                    guard accepted else { return }
+                    finished = true
+                    try await named()
+                }
+                @Step private func named() {}
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let plan = try #require(model.processes.first?.plan)
+        #expect(plan.turns.count == 2)
+        #expect(plan.turns[0].isImplicit)
+        #expect(plan.turns[0].resultKind == .boolean)
+        #expect(plan.turns[0].otherwise != nil)
+    }
+
+    @Test func aStateDependentAlternativeWithoutOneResolvedRequestIsRefused() {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var accepted = false
+                @Process private mutating func read() async throws {
+                    if accepted { try await named() }
+                }
+                @Step private func named() {}
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("A branch that contains an await tests a Bool kept by the process") })
+    }
+}
