@@ -14,7 +14,7 @@ enum Prelude: CaseIterable {
     /// A finite union of function sets, one per requested length.
     case zeroBasedWords
     case arrays, sortedArrays
-    case mapSum, foldSum, foldProduct
+    case mapSum
     /// A sequence back to front.
     case reversed
     /// The elements of successive sequences in order, preserving repetitions.
@@ -40,8 +40,6 @@ enum Prelude: CaseIterable {
         case .utf8: TLAName("SwiftUTF8")!
         case .repeated: TLAName("SwiftRepeated")!
         case .mapSum: TLAName("SwiftMapSum")!
-        case .foldSum: TLAName("SwiftFoldSum")!
-        case .foldProduct: TLAName("SwiftFoldProduct")!
         case .zeroBasedWords: TLAName("SwiftWords")!
         case .arrays: TLAName("SwiftArrays")!
         case .sortedArrays: TLAName("SwiftSortedArrays")!
@@ -56,7 +54,6 @@ enum Prelude: CaseIterable {
     var recursiveArity: Int? {
         switch self {
         case .flatten: 1
-        case .foldSum, .foldProduct: 2
         case .mapSum: 3
         default: nil
         }
@@ -118,11 +115,6 @@ enum Prelude: CaseIterable {
             let total = TLA.infix(.plus, .name(n), .apply(.name(d), [.name(k)]))
             let step = TLA.letIn(a, candidates, .letIn(k, pick, .call(name, [.name(d), remaining, total])))
             return .define(name, parameters: [d, s, n], as: .ifThenElse(.infix(.equal, .name(s), .set([])), .name(n), step))
-        case .foldSum, .foldProduct:
-            let head = TLA.call(TLAName("Head")!, [.name(s)])
-            let rest = TLA.call(name, [.call(TLAName("Tail")!, [.name(s)]), .name(n)])
-            let step = TLA.infix(self == .foldSum ? .plus : .times, head, rest)
-            return .define(name, parameters: [s, n], as: .ifThenElse(.infix(.equal, .name(s), .tuple([])), .name(n), step))
         case .zeroBasedWords:
             let positions = TLA.infix(.range, .int(0), .infix(.minus, .name(n), .int(1)))
             let choices = TLA.functionSet(positions, .name(a))

@@ -35,10 +35,10 @@ struct FoldGateTests {
             }
             """
         let tla = try exported(source)
-        #expect(tla.contains("RECURSIVE SwiftFoldProduct(_, _)"))
-        #expect(tla.contains("IF s = <<>> THEN n ELSE Head(s) * SwiftFoldProduct(Tail(s), n)"))
-        #expect(tla.contains("IF s = <<>> THEN n ELSE Head(s) + SwiftFoldSum(Tail(s), n)"))
-        #expect(tla.contains("SwiftFoldSum(factors, 3) = 9"))
+        #expect(tla.contains("LET total == SwiftSequenceFold0(SubSeq(items, 2, Len(items)), seed) IN factor * total"))
+        #expect(tla.contains("LET each2 == SwiftSequenceFold1(SubSeq(items, 2, Len(items)), seed) IN each + each2"))
+        #expect(tla.contains("SwiftSequenceFold0(factors, 1) = 8"))
+        #expect(tla.contains("SwiftSequenceFold1(factors, 3) = 9"))
     }
 
     @Test(arguments: [

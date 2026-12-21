@@ -17,7 +17,7 @@ extension Op {
              .setSorted, .arrayConcat, .arrayDroppingFirst, .arrayElements, .dictLookup, .dictValueOrDefault,
              .dictSetting, .dictKeys, .dictCount, .dictIsEmpty, .dictRemoving, .dictValues, .dictAll, .fixedDomain, .optionalSome,
              .optionalIsNil, .lowerBound, .upperBound, .rangeMembers, .rangeArray, .setFlatten, .arrayFlatten, .totalMapAll, .sequences,
-             .zeroBasedWords, .foldSum, .foldProduct, .recordObservation, .recordReturning, .integerDomain:
+             .zeroBasedWords, .recordObservation, .recordReturning, .integerDomain:
             false
         }
     }

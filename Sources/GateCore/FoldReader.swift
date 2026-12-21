@@ -14,6 +14,12 @@ extension ExprReader {
     }
 
     func fold(_ call: FunctionCallExprSyntax, array: Expr, left: Bool, _ scope: inout Scope) throws(Refusal) -> Expr {
+        func argument(_ expression: ExprSyntax) -> String? {
+            if let prefix = expression.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "!" {
+                return prefix.expression.as(DeclReferenceExprSyntax.self)?.baseName.text
+            }
+            return expression.as(DeclReferenceExprSyntax.self)?.baseName.text
+        }
         let form = "Give the fold an initial value and combine the two arguments with one binary operation."
         guard let initial = call.arguments.first, initial.label == nil, call.additionalTrailingClosures.isEmpty,
             call.arguments.count == (call.trailingClosure == nil ? 2 : 1), call.arguments.last?.label == nil,
@@ -22,21 +28,20 @@ extension ExprReader {
             closure.statements.count == 1, let statement = closure.statements.first,
             let expression = statement.item.as(ExprSyntax.self) ?? statement.item.as(ReturnStmtSyntax.self)?.expression,
             let binary = expression.as(InfixOperatorExprSyntax.self),
-            let operation = binary.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
-            let lhs = binary.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text,
-            let rhs = binary.rightOperand.as(DeclReferenceExprSyntax.self)?.baseName.text,
+            binary.operator.is(BinaryOperatorExprSyntax.self),
+            let lhs = argument(binary.leftOperand),
+            let rhs = argument(binary.rightOperand),
             Set([lhs, rhs]) == Set(names)
         else { throw refuse(call, form) }
         let at = span(call)
         let seed = try read(initial.expression, &scope)
         let input = left ? try apply(.arrayReversed, [array], call, at) : array
-        if array.type == .array(.int), seed.type == .int, operation == "+" || operation == "*" {
-            return try apply(operation == "+" ? .foldSum : .foldProduct, [input, seed], call, at)
-        }
         let id = HelperID(scope.nextHelper)
         let slot = scope.specializations.generated.count
         scope.specializations.generated.append(.init(node: closure.leftBrace))
-        let value = try foldBody(input.type, seed: seed.type, closure: closure, id: id, left: left, scope: &scope)
+        let value = try scope.reserving(["items", "seed"]) { (inner: inout Scope) throws(Refusal) in
+            try foldBody(input.type, seed: seed.type, closure: closure, id: id, left: left, scope: &inner)
+        }
         let name = Name("SwiftSequenceFold\(slot)")
         scope.specializations.generated[slot].helper = .init(name: name, parameters: [
             .init(name: Name("items"), type: input.type), .init(name: Name("seed"), type: seed.type)

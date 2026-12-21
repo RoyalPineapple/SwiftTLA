@@ -60,8 +60,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// All arrays of the supplied lengths, optionally in nondecreasing order.
     case zeroBasedWords
     case arrays, sortedArrays
-    /// A finite sum over map keys, and right folds over integer arrays.
-    case mapSum, foldSum, foldProduct
+    /// A finite sum over map keys.
+    case mapSum
     /// Make a `TotalMap` from entries. An update replaces a value and traps if the key is absent.
     case fixedDomain, replacingValue
     /// `x` used where `T?` is wanted, `x == nil`, and `x!`, which traps on `nil`.
@@ -176,8 +176,6 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             } else { nil }
         case .mapSum:
             if operands.count == 2, let map = operands[0].mapTypes, map.value == .int, operands[1] == .set(map.key) { .int } else { nil }
-        case .foldSum, .foldProduct:
-            operands == [.array(.int), .int] ? .int : nil
         case .sequences:
             if operands.count == 1, case .set(let element) = operands[0] { .set(.array(element)) } else { nil }
         case .zeroBasedWords:

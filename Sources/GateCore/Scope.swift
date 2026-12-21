@@ -64,7 +64,7 @@ struct Scope {
         var taken = Set(constants.map(\.name) + fields.map(\.name) + parameters.map(\.name) + helpers.map(\.name) + settings.map(\.name))
         taken.formUnion(reserved)
         taken.formUnion(locals.map { $0.name.tla ?? $0.name.swift })
-        let base = name == "$0" || name == "_" ? "each" : name
+        let base = name == "$0" || name == "$1" || name == "_" ? "each" : name
         var unique = base
         var suffix = 2
         while taken.contains(unique) {

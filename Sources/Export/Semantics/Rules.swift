@@ -182,8 +182,6 @@ extension Op {
         case .mapSum:
             Rule(tla: { .call(Prelude.mapSum.name, $0 + [.int(0)]) }, module: .integers,
                 definedWhen: { .infix(.subsetOrEqual, $0[1], .prefix(.domain, $0[0])) }, prelude: .mapSum)
-        case .foldSum: Rule(tla: { .call(Prelude.foldSum.name, $0) }, module: .sequences, prelude: .foldSum)
-        case .foldProduct: Rule(tla: { .call(Prelude.foldProduct.name, $0) }, module: .sequences, prelude: .foldProduct)
         case .sequences: Rule(tla: { .call(TLAName("Seq")!, $0) }, module: .sequences)
         case .zeroBasedWords: Rule(tla: { .call(Prelude.zeroBasedWords.name, $0) }, module: .integers, prelude: .zeroBasedWords)
         case .arrays, .sortedArrays:

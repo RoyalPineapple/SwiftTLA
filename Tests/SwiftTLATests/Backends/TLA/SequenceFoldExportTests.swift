@@ -1,27 +1,15 @@
 import Foundation
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLAExport
 import Testing
 import UpstreamParity
 @testable import SwiftTLACompiler
 
-/// A Swift `Fold` runs from the last element to the first: `combine(s1, combine(s2, ... combine(sn, base)))`.
-/// Total bodies use CommunityModules' `FoldRight(op, seq, base)` (SequencesExt.tla). Reached body failures in
-/// direct assignments and lexical bindings instead use a cell with the same traversal order.
-///
-/// The expected text in this suite is written by hand from the models it names.
+/// A right fold evaluates the suffix before the head. A left fold uses the
+/// reversed input with the opposite parameter order.
 @Suite("Sequence folds preserve traversal and outcomes in TLA+")
 struct SequenceFoldExportTests {
-    /// CommunityModules' FoldRight, with its MapThenFoldSet and Min calls written out.
-    static let foldRight = """
-        LOCAL FoldRight(op(_, _), seq, base) ==
-            LET RECURSIVE iter(_)
-                iter(s) == IF s = {} THEN base
-                           ELSE LET x == CHOOSE m \\in s : \\A n \\in s : m <= n
-                                IN op(seq[x], iter(s \\ {x}))
-            IN iter(DOMAIN seq)
-        """
-
     static let model = """
         import SwiftTLA
         import SwiftTLAMacros
@@ -51,53 +39,45 @@ struct SequenceFoldExportTests {
         })
     }
 
-    @Test("a total sequence fold is one FoldRight call with the closure, the sequence, then the base")
+    @Test("A fold binds the recursive result before combining it with the head")
     func sequenceFold() throws {
-        let tla = try CompiledModel(fixtureSource: Self.model, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
-        #expect(tla.contains("FoldRight(LAMBDA item, __binder_4_1_2_0_5_1_0_0_0_2_4_e1 : (item = __binder_4_1_2_0_5_1_0_0_0_2_4_e1), values, FALSE)"))
-        #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
-        for expansion in ["foldSuffix", "foldCombine", "foldSequence", "foldBase"] {
-            #expect(!tla.contains(expansion))
-        }
+        let tla = try checkedModel(source: Self.model, declaration: "SequenceFoldModel").exported().tla
+        #expect(tla.contains("IF Len(items) = 0 THEN seed ELSE LET item == items[0 + 1] IN "
+            + "LET total2 == SwiftSequenceFold0(SubSeq(items, 2, Len(items)), seed) IN item = total2"))
+        #expect(tla.contains("total' = SwiftSequenceFold0(values, FALSE)"))
+        #expect(Self.occurrences(of: "RECURSIVE SwiftSequenceFold0(_, _)", in: tla) == 1)
     }
 
-    @Test("the FoldRight definition takes names that the module does not declare")
+    @Test("The recursive operator and the closure do not shadow state or each other")
     func definitionAvoidsDeclaredNames() throws {
-        let source = Self.model
-            .replacingOccurrences(of: "var values: [Bool] = [true, false, true]",
-                with: "var seq: [Bool] = [true, false, true]\n    private(set) var op: Int = 0")
-            .replacingOccurrences(of: "values.foldRight", with: "seq.foldRight")
-        let tla = try CompiledModel(fixtureSource: source, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
-        #expect(tla.contains("VARIABLES seq, op, total\n"))
-        #expect(tla.contains("LOCAL FoldRight(op_(_, _), seq_, base) ==\n"))
-        #expect(tla.contains("IN op_(seq_[x], iter(s \\ {x}))\n"))
-        #expect(tla.contains("IN iter(DOMAIN seq_)\n"))
-        #expect(tla.contains("FoldRight(LAMBDA item, __binder_4_1_3_0_5_1_0_0_0_2_4_e1 : (item = __binder_4_1_3_0_5_1_0_0_0_2_4_e1), seq, FALSE)"))
+        let source = Self.model.replacingOccurrences(of: "values", with: "items")
+            .replacingOccurrences(of: "item, total in item == total", with: "items, seed in items == seed")
+        let tla = try checkedModel(source: source, declaration: "SequenceFoldModel").exported().tla
+        #expect(tla.contains("VARIABLES items, total"))
+        #expect(tla.contains("SwiftSequenceFold0(items3, seed) == IF Len(items3) = 0 THEN seed"))
+        #expect(tla.contains("LET items2 == items3[0 + 1] IN LET seed2 == SwiftSequenceFold0(SubSeq(items3, 2, Len(items3)), seed) IN items2 = seed2"))
+        #expect(tla.contains("total' = SwiftSequenceFold0(items, FALSE)"))
     }
 
-    @Test("Tower of Hanoi writes each of its three folds as FoldRight")
+    @Test("Tower of Hanoi keeps each of its three folds and their distinct seeds")
     func towerOfHanoi() throws {
-        let model = try CompiledModel(contentsOf: Self.port("tower_of_hanoi/TowerOfHanoi.swift"),
-            declarationNamed: "TowerOfHanoiModel")
-        let tla = try model.render(configuration: Self.configuration([("diskCount", .int(5)), ("pegCount", .int(3))]))
-            .tlaBundle.tla
-        #expect(tla.contains("FoldRight(LAMBDA factor, total : (factor * total), "))
-        #expect(tla.contains("FoldRight(LAMBDA diskBit, total : (diskBit + total), "))
-        #expect(tla.contains("FoldRight(LAMBDA tower, total : (tower + total), towers, 0)"))
-        #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
-        #expect(!tla.contains("foldSuffix"))
+        let source = try String(contentsOf: Self.port("tower_of_hanoi/TowerOfHanoi.swift"), encoding: .utf8)
+        let tla = try checkedModel(source: source, declaration: "TowerOfHanoiModel").exported().tla
+        #expect(tla.contains("SwiftSequenceFold0(SwiftRepeated(2, rank - 1), 1)"))
+        #expect(tla.contains("IN factor * total"))
+        #expect(tla.contains("mask(count) == SwiftSequenceFold1(bits(count), 0)"))
+        #expect(tla.contains("IN diskBit + total2"))
+        #expect(tla.contains("Inv == SwiftSequenceFold2(towers, 0) = allDisksMask"))
+        #expect(tla.contains("IN tower + total3"))
     }
 
-    @Test("Chameneos writes its meeting total as FoldRight")
+    @Test("Chameneos counts each meeting once in its total")
     func chameneos() throws {
-        let model = try CompiledModel(contentsOf: Self.port("Chameneos/Chameneos.swift"), declarationNamed: "ChameneosModel")
-        let tla = try model.render(configuration: Self.configuration([
-            ("meetingLimit", .int(4)), ("creatureCount", .int(4)),
-            ("faded", .constant("Faded")), ("empty", .constant("MeetingPlaceEmpty")),
-        ])).tlaBundle.tla
-        #expect(tla.contains("FoldRight(LAMBDA count, accumulated : (count + accumulated), "))
-        #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
-        #expect(!tla.contains("foldSuffix"))
+        let source = try String(contentsOf: Self.port("Chameneos/Chameneos.swift"), encoding: .utf8)
+        let tla = try checkedModel(source: source, declaration: "ChameneosModel").exported().tla
+        #expect(tla.contains("LET total == SwiftSequenceFold0(meetings, 0)"))
+        #expect(tla.contains("IN count + accumulated"))
+        #expect(Self.occurrences(of: "RECURSIVE SwiftSequenceFold0(_, _)", in: tla) == 1)
     }
 
     static let refinement = """
@@ -129,42 +109,44 @@ struct SequenceFoldExportTests {
         }
         """
 
-    @Test("a fold that only a refinement mapping writes calls the root module's FoldRight")
+    @Test("A fold used only by the mapping is declared in the root module")
     func foldInRefinementMapping() throws {
-        let target = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "TotalTarget")
-        let source = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "ListSource")
-        let tla = try source.render(linking: [target]).tlaBundle.tla
-        // Each struct refinement owns the instance `RefinementTarget_<property>`.
-        #expect(tla.contains(
-            "RefinementTarget_abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
-        #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base) ==\n", in: tla) == 1)
+        let tla = try checkedModel(source: Self.refinement, declaration: "ListSource").exported().tla
+        #expect(tla.contains("Total_target == INSTANCE TotalTarget WITH value <- SwiftSequenceFold0(values, 0)"))
+        #expect(tla.contains("Total_defined == SwiftSequenceFold0_defined(values, 0)"))
+        #expect(Self.occurrences(of: "RECURSIVE SwiftSequenceFold0(_, _)", in: tla) == 1)
     }
 }
 
 extension SequenceFoldExportTests {
-    @Test("Both sum actions guard the first overflowing combination in their own traversal order")
-    func checkedSumDirections() throws {
-        let model = try compiledFixture(SequenceDirectionMachine.self, in: "ArrayValueFixtures.swift")
-        let module = try model.render().tlaBundle.tla
-        let lines = module.split(separator: "\n")
-        for action in ["sumLeft", "sumRight"] {
-            let definition = try #require(lines.first { $0.hasPrefix("\(action) == ") })
-            #expect(definition.contains("_foldObservation_suffix"))
-            #expect(definition.contains("site |-> 1"))
-            let reversed = action == "sumLeft"
-            #expect(!definition.contains("FoldRight("))
-            #expect(definition.contains(" - __SequenceDirectionMachine_foldObservation_index") == reversed)
-        }
-        let failures = lines.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") && $0.contains("_foldObservation_suffix") }
-        #expect(failures.count == 4)
+    private func foldTurn<Fixture: CheckableModel>(_ fixture: Fixture.Type) throws -> CheckedTurn {
+        let name = String(describing: fixture)
+        let file = "ArrayValueFixtures.swift"
+        let declaration = try fixtureDeclaration(of: name, in: file)
+        return try CheckedTurn(source: declaration.description, declaration: name, file: file,
+            identity: CompilationIdentity(value: Fixture.Machine._compilationIdentity))
     }
 
-    @Test("Wide sequences require a TLC integer carrier before checking overflow direction", .enabled(if: pinnedTLCIsInstalled))
-    func reversedSequenceExchangesForwardAndBackwardFailure() throws {
-        let bundle = try compiledFixture(SequenceDirectionMachine.self, in: "ArrayValueFixtures.swift").render().tlaBundle
-        func number(_ value: Int) -> String {
-            bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value)
+    @Test("Both sum actions guard the first overflowing combination in their own traversal order")
+    func checkedSumDirections() throws {
+        let turn = try foldTurn(SequenceDirectionMachine.self)
+        let module = turn.bundle.tla
+        #expect(turn.bundle.usesConfiguredInt64)
+        for (index, action, input) in [(2, "sumLeft", "SwiftReversed(values)"), (3, "sumRight", "values")] {
+            let safe = try turn.safety(action)
+            #expect(module.contains("\(action) == IF \(safe) THEN"))
+            #expect(module.contains("\(safe) == SwiftSequenceFold\(index)_defined(\(input), "))
+            let line = try #require(module.split(separator: "\n").first { $0.hasPrefix("SwiftSequenceFold\(index)_defined(items, seed) ==") })
+            #expect(line.contains("__SwiftIntCanAdd"))
+            #expect(line.contains("SwiftSequenceFold\(index)_defined(SubSeq(items, 2, Len(items)), seed)"))
         }
+    }
+
+    @Test("Pinned TLC checks the two orders at the Int64 boundary", .enabled(if: pinnedTLCIsInstalled))
+    func reversedSequenceExchangesForwardAndBackwardFailure() throws {
+        let bundle = try foldTurn(SequenceDirectionMachine.self).bundle
+        try #require(bundle.usesConfiguredInt64)
+        func number(_ value: Int) -> String { ConfiguredInt64.literal(value) }
         let definitions = """
             ProbeInput == <<\(number(1)), \(number(2)), \(number(3))>>
             ProbeForward == <<\(number(Int.max)), \(number(1)), \(number(-1))>>
@@ -176,29 +158,12 @@ extension SequenceFoldExportTests {
                         ELSE values = ProbeInput /\\ result = \(number(0))
             """
         let outcome = try runDirectionProbe(bundle, probe: "ReversedCheckedFoldProbe", definitions: definitions)
-        if bundle.usesConfiguredInt64 {
-            #expect(outcome.outcome == .completed, "\(outcome.output)")
-        } else {
-            #expect(outcome.outcome == .failed(exitStatus: 255), "\(outcome.output)")
-            let lines = outcome.output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-            let limitError = "Error: TLC can't handle a number this big."
-            #expect(lines.filter { $0.hasPrefix("Error:") } == [limitError], "\(outcome.output)")
-            let position = try #require(lines.firstIndex(of: limitError), "\(outcome.output)")
-            #expect(lines.dropFirst(position + 1).first == String(Int.max))
-        }
-    }
-
-    private func remainderTurn() throws -> CheckedTurn {
-        let name = String(describing: SequenceModuloDirectionMachine.self)
-        let file = "ArrayValueFixtures.swift"
-        let declaration = try fixtureDeclaration(of: name, in: file)
-        return try CheckedTurn(source: declaration.description, declaration: name, file: file,
-            identity: CompilationIdentity(value: SequenceModuloDirectionMachine.Machine._compilationIdentity))
+        #expect(outcome.outcome == .completed, "\(outcome.output)")
     }
 
     @Test("The two folds guard different traversals before committing their result")
     func remainderGuards() throws {
-        let turn = try remainderTurn()
+        let turn = try foldTurn(SequenceModuloDirectionMachine.self)
         let left = try turn.safety("foldLeft")
         let right = try turn.safety("foldRight")
         #expect(left != "TRUE" && right != "TRUE" && left != right)
@@ -221,7 +186,7 @@ extension SequenceFoldExportTests {
             try machine.send(succeeds)
             #expect(machine.state.result == 0)
         }
-        let turn = try remainderTurn()
+        let turn = try foldTurn(SequenceModuloDirectionMachine.self)
         let leftSafe = try turn.safety("foldLeft")
         let rightSafe = try turn.safety("foldRight")
         let definitions = """
@@ -275,9 +240,10 @@ extension SequenceFoldExportTests {
         #expect(!machine.state.forward)
         #expect(machine.state.backward)
 
-        let rendered = try compiledFixture(FlagFoldMachine.self, in: "ArrayValueFixtures.swift").render()
-        try #require(rendered.checkNames.contains("Directions"))
-        let (count, output) = try pinnedTLCDistinctStates(rendered, id: "sequence-fold-directions")
+        let turn = try foldTurn(FlagFoldMachine.self)
+        let name = try #require(TLAName("Directions"))
+        let bundle = try turn.exported.comparisonBundle(checking: [name], checkDeadlock: false)
+        let (count, output) = try pinnedTLCDistinctStates(bundle, id: "sequence-fold-directions")
         #expect(count == 2, "\(output)")
     }
 }

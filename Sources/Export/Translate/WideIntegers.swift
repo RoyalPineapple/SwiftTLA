@@ -16,6 +16,7 @@ extension Model {
                 case .intMultiply: multiplication = true
                 case .intAdd, .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual, .intMinimum, .intMaximum,
                     .and, .or, .not, .equal, .notEqual, .setContains, .setIsEmpty, .setUnion, .setSubtracting, .arrayAppending,
+                    .arrayReversed, .arrayDroppingFirst, .arrayCount, .arraySubscript,
                     .closedRange, .halfOpenRange, .rangeMembers: break
                 default: unsupported = "\(operation)"
                 }
@@ -80,10 +81,11 @@ extension Model {
         // Never feed them a tuple or mix integer representations across an INSTANCE.
         if let unsupported { throw ExportDefect("Cannot export \(unsupported) with 64-bit integers") }
         for index in helpers.indices where helpers[index].value.calledHelpers.contains(index) {
-            // A shrinking set is checked by its TLC cardinality. A recursive
-            // integer bound would instead need to compare encoded words.
-            guard case .subtracting = helpers[index].recursion(at: index, helper: { helpers[$0] }) else {
-                throw ExportDefect("64-bit integers with this recursion bound are unsupported")
+            // A smaller substructure needs no runtime integer comparison.
+            // Set cardinalities are ordinary TLC integers even for sets of words.
+            switch helpers[index].recursion(at: index, helper: { helpers[$0] }) {
+            case .subtree, .subtracting: break
+            default: throw ExportDefect("64-bit integers with this recursion bound are unsupported")
             }
         }
         for field in fields {
@@ -102,6 +104,12 @@ extension Model {
 extension ConfiguredInteger {
     static func word(_ value: Int) -> TLA { TLA(literalSyntax(value), .closed) }
 
+    /// Sequence lengths and range offsets fit in the low two limbs.
+    private static func natural(_ value: TLA) -> TLA {
+        .tuple([TLA(marker, .closed), .int(0), .int(0),
+            .infix(.integerDivision, value, .int(65536)), .infix(.modulus, value, .int(65536))])
+    }
+
     /// TLC enumerates ordinary offsets. The Swift values are words even when
     /// both bounds happen to fit in a TLC integer. The last sum is at most upper.
     func members(from lower: Int, to upper: Int, closed: Bool, index: TLAName) throws(ExportDefect) -> TLA {
@@ -111,8 +119,7 @@ extension ConfiguredInteger {
         }
         let count = closed ? width + 1 : width
         if count == 0 { return .set([]) }
-        let offset = TLA.tuple([TLA(Self.marker, .closed), .int(0), .int(0),
-            .infix(.integerDivision, .name(index), .int(65536)), .infix(.modulus, .name(index), .int(65536))])
+        let offset = Self.natural(.name(index))
         let word = TLA.call(TLAName(add)!, [Self.word(lower), offset])
         return .map(word, index, in: .infix(.range, .int(0), .int(count - 1)))
     }
@@ -127,6 +134,17 @@ extension ConfiguredInteger {
         }
         let value: TLA
         switch op {
+        case .arrayCount:
+            value = Self.natural(call("Len", values))
+        case .arraySubscript:
+            // Compare all four limbs before using the low pair as a TLC index.
+            let index = values[1]
+            let size = Self.natural(call("Len", [values[0]]))
+            let inside = TLA.infix(.and, call(lessEqual, [Self.word(0), index]), call(less, [index, size]))
+            let high = TLA.infix(.times, .apply(index, [.int(4)]), .int(65536))
+            let offset = TLA.infix(.plus, high, .apply(index, [.int(5)]))
+            let item = TLA.apply(values[0], [.infix(.plus, offset, .int(1))])
+            return .init(tla: item, defined: Defined.all([defined, inside]))
         case .intAdd: return checked(add, canAdd, "addition", values)
         case .intSubtract: return checked(subtract, canSubtract, "subtraction", values)
         case .intMultiply: return checked(multiply, canMultiply, "multiplication", values)
