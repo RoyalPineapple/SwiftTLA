@@ -116,6 +116,9 @@ private struct ActionDomain {
             return .tuple((lower..<(operation == .closedRange ? upper + 1 : upper)).map(TLAValue.int))
         case .rangeMembers, .arrayElements: return .set(try Set(members(values[0])))
         case .rangeArray: return values[0]
+        case .arrayCount:
+            guard case .tuple(let elements) = values[0] else { throw failure }
+            return .int(elements.count)
         case .intAdd, .intSubtract, .intNegate:
             guard case .int(let first) = values[0], case .int(let last) = values[values.count - 1] else { throw failure }
             let lhs = operation == .intNegate ? 0 : first
