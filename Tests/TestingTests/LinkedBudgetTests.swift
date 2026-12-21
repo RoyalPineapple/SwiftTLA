@@ -4,6 +4,21 @@ import Foundation
 import Testing
 
 struct LinkedBudgetTests {
+    @Test("An interrupted first row charges every admitted key and installs no partial reduction")
+    func partialRow() throws {
+        typealias Machine = WideBudgetOwner.Machine
+        let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
+        let root = try #require(starts.first)
+        let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
+        let plan = try LinkedSearch(nodes, limit: 70)
+        #expect(plan.analyses == 1)
+        #expect(plan.discoveryStates == 70)
+        #expect(!plan.reduced)
+        let role = try #require(plan.roles.first)
+        #expect(role.fallback == "incomplete")
+        #expect(role.reduction == nil)
+    }
+
     private func prepared<Spec: SystemSpecification>(
         _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
         expectedStates: Int, expectedEdges: Int, expectedClasses: Int, reply: TLAValue

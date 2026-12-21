@@ -6,6 +6,11 @@ struct LinkedMaterial: Sendable {
 /// Optional, bounded evidence collected by the existing exhaustive visitor. A
 /// partial traversal or unsupported conversion leaves the ordinary verdict intact.
 package final class LinkedCapture<Machine: StateMachine> {
+    private struct Pending: Sendable {
+        var reply: TransitionEffectObservation?
+        var step: (Int?, [TransitionEffectObservation])?
+    }
+
     private let node: LinkedNode
     private let limit: Int
     private var valid = true
@@ -14,23 +19,35 @@ package final class LinkedCapture<Machine: StateMachine> {
     private var rows: [Int: LinkedGraph.Row] = [:]
     private var current: Int?
     private var row: LinkedGraph.Row?
-    private let reply = ArrivalCheckingRegisters<TransitionEffectObservation?>(nil)
+    // A nil buffer is permanently disabled, even for callbacks already in a checking context.
+    private let pending = Locked<Pending?>(Pending())
     private let children: LinkedSearch
     private let system: Bool
     private var source: Machine?
     private var actions: [FormalActionCall: Machine.Action] = [:]
-    private let systemStep = ArrivalCheckingRegisters<(Int?, [TransitionEffectObservation])?>(nil)
     private let input: (Machine.Action) throws -> FormalActionCall?
     private let hasReply: (Machine.Action) throws -> Bool
     private let names: Set<String>
 
     package var recordReply: @Sendable (TransitionEffectObservation?) -> Void {
-        { [reply] in reply.record($0) }
+        { [pending] reply in _ = pending.withLock { $0?.reply = reply } }
     }
 
     package var recordSystemStep: (@Sendable (Int?, [TransitionEffectObservation]) -> Void)? {
         guard system else { return nil }
-        return { [systemStep] in systemStep.record(($0, $1)) }
+        return { [pending] number, outputs in _ = pending.withLock { $0?.step = (number, outputs) } }
+    }
+
+    private func invalidate() {
+        valid = false
+        pending.withLock { $0 = nil }
+        keys.removeAll()
+        ids.removeAll()
+        rows.removeAll()
+        current = nil
+        row = nil
+        source = nil
+        actions.removeAll()
     }
 
     private init<M: SystemMemberMachine>(_ first: M, initial: [Machine], selection: Set<Int>, plan: LinkedSearch, limit: Int) throws {
@@ -111,7 +128,7 @@ package final class LinkedCapture<Machine: StateMachine> {
             }
             source = machine
             row = .init(observation: observation, edges: [])
-        } catch { valid = false }
+        } catch { invalidate() }
     }
 
     func record(_ action: Machine.Action, _ successor: Machine) {
@@ -122,8 +139,11 @@ package final class LinkedCapture<Machine: StateMachine> {
             let move: LinkedInteraction.Move
             var outputs = step.requests
             if system {
-                guard let (number, batch) = systemStep.current, let source else { throw LinkedPlanError.invalid }
-                systemStep.record(nil)
+                let recorded = pending.withLock { state in
+                    defer { state?.step = nil }
+                    return state?.step
+                }
+                guard let (number, batch) = recorded, let source else { throw LinkedPlanError.invalid }
                 outputs = batch
                 if let number {
                     move = .inside(number, try source.formalCall(for: action))
@@ -132,14 +152,16 @@ package final class LinkedCapture<Machine: StateMachine> {
                 }
             } else {
                 move = try accepted(action)
-                let result = reply.current
-                reply.record(nil)
+                let result = pending.withLock { state in
+                    defer { state?.reply = nil }
+                    return state?.reply
+                }
                 guard try hasReply(action) == (result != nil) else { throw LinkedPlanError.invalid }
                 if let result { outputs.append(result) }
             }
             let target = try admit(SystemMemberState(step.member))
             row?.edges.append(.init(label: .init(role: "", copy: nil, move: move, outputs: outputs), target: target))
-        } catch { valid = false }
+        } catch { invalidate() }
     }
 
     private func accepted(_ action: Machine.Action) throws -> LinkedInteraction.Move {
@@ -151,7 +173,8 @@ package final class LinkedCapture<Machine: StateMachine> {
     func end() {
         guard valid, let current, let row else { return }
         if let prior = rows[current], prior.observation != row.observation || Set(prior.edges) != Set(row.edges) {
-            valid = false
+            invalidate()
+            return
         }
         rows[current] = row
         source = nil
