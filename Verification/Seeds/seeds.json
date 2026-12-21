@@ -1332,26 +1332,6 @@
     "why": "Unqualified String equality in the client can be ambiguous and uses canonical equivalence instead of exact formal field spelling."
   },
   {
-    "id": "preferred-initializer-loses-field-type",
-    "construct": "Preferred initial values retain the authored field type",
-    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "let native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource",
-    "replace": "let native: String\n            if case .dictionary(let key, let element) = type, typeDeclarations.usesFormalIdentity(type) {\n                native = \"(\\(valueSource) as [\\(try swiftType(key)): \\(try swiftType(element))])\"\n            } else {\n                native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource\n            }",
-    "expect_layer": "tests",
-    "expect_test": "NestedComposableMacroConformanceTests/generatedTypedSurfaceCompilesExternally",
-    "why": "The generated preferred-start call gives a FormalDictionary alias field an ordinary Swift dictionary. The external client exercises a nonempty preferred value and checks that both legal starts and a typed dictionary update are available."
-  },
-  {
-    "id": "preferred-zero-based-sequence-loses-native-type",
-    "construct": "Preferred initial values for zero-based sequence fields",
-    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)",
-    "replace": "let needsType = needsStateProjection(field.id)",
-    "expect_layer": "tests",
-    "expect_test": "SequenceIndexConversionTests/preferredSequenceAliasPreservesAllLegalStarts",
-    "why": "A nonempty literal becomes an ordinary dictionary before the generated offset check and the preferred start fails to compile. An empty literal already names its type."
-  },
-  {
     "id": "control-label-preserves-reserved-spelling",
     "construct": "Control label and exported action identity",
     "file": "Sources/GateCore/ProcessReader.swift",

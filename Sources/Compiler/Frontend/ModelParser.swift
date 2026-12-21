@@ -375,8 +375,6 @@ package final class ParserSession {
         var namesFieldsBare = false
         var typeName: String?
         var fields: [Field] = []
-        /// The default start: each field's closed expression, which the lowerer folds.
-        var preferredStart: [(field: String, value: StateExpr)]?
     }
 
     let authoredState: AuthoredStateBinding

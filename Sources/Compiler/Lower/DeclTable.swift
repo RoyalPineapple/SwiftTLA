@@ -37,7 +37,6 @@ package struct CompiledVariableLayout: Hashable, Sendable {
     package let generatedSwiftType: String?
     package let resolvedValueType: CompiledValueType?
     package let authoredSwiftType: AuthoredSwiftType?
-    package fileprivate(set) var preferredValue: CompiledValue?
     package fileprivate(set) var formalName: String
     package var exposesPublicState: Bool { declaration.origin == .source }
 
@@ -109,8 +108,6 @@ package struct DeclTable: Hashable, Sendable {
 
     package let parameters: [CompiledParameterLayout]
     package private(set) var variables: [CompiledVariableLayout]
-    // A selected empty State has no field on which to store its preference.
-    private(set) var hasEmptyPreferredStart = false
     private(set) var stateProperties: [CompiledPropertyLayout]
     private(set) var temporalProperties: [CompiledPropertyLayout]
     private(set) var generatedRefinementProperties: [CompiledPropertyLayout]
@@ -221,30 +218,6 @@ package struct DeclTable: Hashable, Sendable {
         stateProperties = stateProperties.map(resolve)
         temporalProperties = temporalProperties.map(resolve)
         generatedRefinementProperties = generatedRefinementProperties.map(resolve)
-    }
-
-    mutating func bindPreferredStart(
-        _ start: [(field: String, value: StateExpr)], folding: (StateExpr, String) throws -> CompiledValue
-    ) throws {
-        func failure(_ field: String, actual: String) -> CompilationDiagnostic {
-            .init(code: .invalidFormalDeclaration, stage: .lowering, path: "variables.\(field).preferredStart",
-                expected: "exactly one preferred value for each public State field",
-                actual: actual, nextSafeAction: "Supply a complete preferred State with only its declared fields.")
-        }
-
-        var unbound = Dictionary(uniqueKeysWithValues: variables.filter(\.exposesPublicState).map {
-            ($0.declaration.name, $0.id)
-        })
-        for (field, expression) in start {
-            guard let id = unbound.removeValue(forKey: field) else {
-                throw failure(field, actual: "a repeated or undeclared public State field")
-            }
-            variables[id.ordinal].preferredValue = try folding(expression, "variables.\(field).preferredStart")
-        }
-        if let missing = unbound.values.min(by: { $0.ordinal < $1.ordinal }) {
-            throw failure(variables[missing.ordinal].declaration.name, actual: "no preferred value")
-        }
-        hasEmptyPreferredStart = start.isEmpty
     }
 
     mutating func resolveVariableNames(reserving names: Set<String>) {

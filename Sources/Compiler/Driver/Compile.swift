@@ -211,11 +211,6 @@ extension TLASpec {
             incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
         var semantics = try lowerer.lower()
-        if let preferredStart {
-            try layout.bindPreferredStart(preferredStart) { expression, path in
-                CompiledValue(formal: try lowerer.closedValue(expression, at: path))
-            }
-        }
         let hasAlgorithm = sourceAlgorithms.count == 1
         if hasAlgorithm { try lowerer.requireImmutableProcessPopulations(sourceAlgorithms[0].model) }
         let compiledGenerated = try compiledGeneratedRefinements(

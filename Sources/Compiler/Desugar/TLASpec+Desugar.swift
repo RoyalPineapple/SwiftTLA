@@ -131,7 +131,6 @@ extension TLASpec {
     lowered.generatedRefinements = generatedRefinements
     lowered.fairnessProfiles = fairnessProfiles
     lowered.algorithmPhase = .lowered
-    lowered.preferredStart = preferredStart
     return lowered
   }
 

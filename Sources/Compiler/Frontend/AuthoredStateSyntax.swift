@@ -42,7 +42,6 @@ package struct AuthoredStateField {
     }
 
     package let initial: ExprSyntax?
-    package let preferredInitial: ExprSyntax?
     /// The values a configuration field may be given, written `@In(values)` on it: any finite Swift collection of the
     /// field's type, read as a parameter's `@In` is. A field without `@In` has no domain: its value is always given.
     package let configurationDomain: ExprSyntax?
@@ -66,7 +65,7 @@ package struct AuthoredStateField {
         initialType: String = "Self", model: StructModelSyntax? = nil
     ) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
-        var preferred: [String: ExprSyntax]?
+        var preferred: Set<String>?
         var stored: [MemberBlockItemSyntax] = []
         for member in members {
             guard !configuration, let variable = member.decl.as(VariableDeclSyntax.self),
@@ -83,9 +82,9 @@ package struct AuthoredStateField {
                 throw SourceParseDiagnostic(
                     message: "Declare static var initial: \(initialType) with a single memberwise initializer.", source: member)
             }
-            var arguments: [String: ExprSyntax] = [:]
+            var arguments: Set<String> = []
             for argument in call.arguments {
-                guard let name = argument.label?.identifier?.name, arguments.updateValue(argument.expression, forKey: name) == nil else {
+                guard let name = argument.label?.identifier?.name, arguments.insert(name).inserted else {
                     throw SourceParseDiagnostic(message: "Name each initial State field once.", source: argument)
                 }
             }
@@ -170,10 +169,10 @@ package struct AuthoredStateField {
             earlierFields[identifier.sourceIdentifierName] = earlierFields.count
             return Self(name: identifier.sourceIdentifierName, tlaName: tlaName, displayLabel: displayLabel,
                         fieldType: type, initial: initial,
-                        preferredInitial: preferred.flatMap { $0[identifier.identifier?.name ?? identifier.text] ?? initial },
                         configurationDomain: domain, domainDependency: dependency, identifier: identifier)
         }
-        if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
+        if let preferred, !preferred.isSubset(of: Set(fields.map(\.name)))
+            || fields.contains(where: { $0.initial == nil && !preferred.contains($0.name) }) {
             throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: source)
         }
         return fields

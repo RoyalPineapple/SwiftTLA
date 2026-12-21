@@ -1196,18 +1196,8 @@ extension SwiftEmitter {
             statements
         }
         let makeDefault: String
-        let preferredFields = try model.api.variables.compactMap { field -> String? in
-            guard let value = program.layout.variables[field.id.ordinal].preferredValue else { return nil }
-            guard let type = program.variableTypes[field.id] else {
-                throw unsupported("preferred initial state field " + field.argumentLabel)
-            }
-            let valueSource = try literal(value, as: type)
-            let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)
-            let native = needsType ? "(\(valueSource) as \(try swiftType(type)))" : valueSource
-            return field.argumentLabel + ": " + authoredStateValue(field.id, from: native)
-        }
-        if !preferredFields.isEmpty || program.layout.hasEmptyPreferredStart {
-            makeDefault = "return try Self.makeMachine(State(" + preferredFields.joined(separator: ", ") + ")" + appendedArguments + ")"
+        if model.surface.authoredStruct?.hasPreferredStart == true {
+            makeDefault = "return try Self.makeMachine(\(model.surface.typeName).initial\(appendedArguments))"
         } else {
             makeDefault = """
             let execution = try SwiftTLA._singleNativeOutcome(

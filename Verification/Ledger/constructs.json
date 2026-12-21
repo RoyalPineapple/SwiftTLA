@@ -1791,7 +1791,7 @@
         "entryDisposition": "supported",
         "entryRule": "Preferred State selects the default execution start without reducing legal starts. Hidden control fields are excluded from this feature.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#preferredStart",
+          "Sources/Compiler/Frontend/StructModelSyntax.swift#preferredStart",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [

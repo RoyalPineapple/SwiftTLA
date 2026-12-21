@@ -347,9 +347,6 @@ public struct TLASpec: Sendable {
   package var algorithmPhase: AlgorithmPhase
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.
   package var diagnostics: [SourceParseDiagnostic] = []
-  /// The authored State's default start, one closed expression per field. The lowerer folds each to a value for
-  /// the generated `makeMachine()`; it is not part of the formal specification or its identity.
-  package var preferredStart: [(field: String, value: StateExpr)]?
 
   package init(
     name: String, variables: [NamedVar], constants: [ConstantDecl] = [],
