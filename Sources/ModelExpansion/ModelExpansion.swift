@@ -32,6 +32,10 @@ extension ModelExpansion {
         providingAttributesFor member: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AttributeSyntax] {
+        // A member-attribute callback runs once per declaration. Only nested
+        // types and asynchronous procedures can receive an attribute here.
+        guard member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self)
+            || member.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil else { return [] }
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads"
                   || (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
@@ -64,21 +68,20 @@ extension ModelExpansion {
            WiredSystemSyntax.recognizes(declaration) {
             return ["@_TLAProcessWitness"]
         }
-        // The types of a model with members and an own part are the own part's. A model declared inside is a member.
-        if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
-            if let model = member.as(StructDeclSyntax.self), ModelSourceCompiler.modelAttribute(in: model) != nil { return [] }
-            // A member and an @Outputs method are no part of the own part. Swift's expansion of the member attributes
-            // runs on a copy of the struct, so they are told apart by their marks, not by where they stand.
-            if let variable = member.as(VariableDeclSyntax.self), WiredSystemSyntax.isMarkedMember(variable) { return [] }
-            if let function = member.as(FunctionDeclSyntax.self), WiredSystemSyntax.isHandler(function) { return [] }
-            return try expandMemberAttributes(of: node, attachedTo: own.view, providingAttributesFor: member)
-        }
         if let record = member.as(StructDeclSyntax.self) {
             // Swift can present a generic parameter as a synthetic struct to a member-attribute macro.
             guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   declaration.memberBlock.members.contains(where: {
                       $0.decl.as(StructDeclSyntax.self)?.name.sourceIdentifierName == record.name.sourceIdentifierName
                   }) else { return [] }
+            // A nested model owns its declarations. For a record the own
+            // view determines whether SwiftTLA supplies value conformance.
+            if WiredSystemSyntax.recognizes(declaration) {
+                guard ModelSourceCompiler.modelAttribute(in: record) == nil else { return [] }
+                if let own = (try? WiredSystemSyntax.read(declaration))?.own {
+                    return ModelSourceCompiler.isStructModel(own.view) ? ["@_TLARecordValue"] : []
+                }
+            }
             return ModelSourceCompiler.isStructModel(declaration) ? ["@_TLARecordValue"] : []
         }
         guard let enumeration = member.as(EnumDeclSyntax.self),
@@ -103,10 +106,11 @@ extension ModelExpansion {
     /// Initializers and the methods that read each `@In` domain belong to the author's struct so
     /// `Self` and the names of stored properties resolve as they do where the author wrote them.
     private static func authoringMembers(
-        of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, compiled: MacroCompilation, ownPart: Bool
+        of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, compiled: MacroCompilation, ownPart: Bool,
+        system: WiredSystemSyntax.System?
     ) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let initializers = try modelInitializers(model, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
+        let initializers = try modelInitializers(model, system: system, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
             positionType: !ownPart && compiled.carriesStorage ? syntax.refinementPositionType : nil,
             carriesStorage: compiled.carriesStorage)
         return initializers + operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
@@ -238,12 +242,12 @@ extension ModelExpansion {
                 })
                 guard let own = system.own else {
                     return try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
-                        own: nil, sites: sites) + modelInitializers(host)
+                        own: nil, sites: sites) + modelInitializers(host, system: system)
                 }
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
+                    includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
                     try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
@@ -276,7 +280,8 @@ extension ModelExpansion {
     /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
     private static func compiledMembers(
         model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, includeSurface: Bool,
-        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil, in context: any MacroExpansionContext,
+        ownPart: Bool = false, system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
+        in context: any MacroExpansionContext,
         emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
@@ -284,7 +289,7 @@ extension ModelExpansion {
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart) : []
-            let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart)
+            let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
             return try surface + emit(compiled) + authoring
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))

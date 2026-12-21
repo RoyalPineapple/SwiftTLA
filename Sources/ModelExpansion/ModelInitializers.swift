@@ -8,10 +8,11 @@ extension ModelExpansion {
     /// A refinement builds a value of another model in the module, with each setting and state property
     /// in declaration order. Use Swift's memberwise initializer whenever it is available to the caller.
     static func modelInitializers(
-        _ model: StructDeclSyntax, syntax: StructModelSyntax? = nil, projectsState: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
+        _ model: StructDeclSyntax, system: WiredSystemSyntax.System?, syntax: StructModelSyntax? = nil,
+        projectsState: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
     ) throws -> [DeclSyntax] {
         let members = model.memberBlock.members
-        let links = try WiredSystemSyntax.read(model)?.requirements ?? []
+        let links = system?.requirements ?? []
         let required = Set(links.map(\.handle))
         let authored = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         let stored = members.compactMap(Gate.StoredProperty.init)
