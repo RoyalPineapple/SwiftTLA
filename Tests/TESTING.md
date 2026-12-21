@@ -16,6 +16,8 @@ The filter matches suite and test identifiers the way `swift test --filter`
 does. Pass a final `4` to use four compiler jobs on a large build, for example
 `./scripts/local-validation.sh swiftpm-test "FormalOperatorTests" 4`. The default
 is one compiler job. Both settings use the same cache lock and memory watchdog.
+To measure optimized code, append `--release` after the job count or attachments
+directory. For example, run `scripts/local-validation.sh swiftpm-test FormalOperatorTests 4 --release`.
 SwiftPM still builds every test target before running the selected
 suites. The wrapper keeps SwiftPM's incremental build cache in the worktree’s Git
 directory and records a source-content key. Product builds and tests share
