@@ -112,3 +112,96 @@ struct LinkedStorageExpansionTests {
         #expect(producers == ["chime": ["self.ring"], "silent": []])
     }
 }
+
+/// Generated members that Swift must accept for the kinds of member a model with settings holds.
+extension LinkedStorageExpansionTests {
+    private func loader(_ label: String, in source: String) throws -> InitializerDeclSyntax {
+        let owner = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let extensions = try MacroExpansionHost.ModelMacro.expansion(
+            of: AttributeSyntax("@TLAModel"), attachedTo: owner, providingExtensionsOf: TypeSyntax("Owner"),
+            conformingTo: ["SystemMemberModel"], in: BasicMacroExpansionContext())
+        let loaders = extensions.flatMap(\.memberBlock.members).compactMap { $0.decl.as(InitializerDeclSyntax.self) }
+        return try #require(loaders.first { $0.signature.parameterClause.parameters.first?.firstName.text == label })
+    }
+
+    /// Swift requires an initializer to set every stored property. A member built in the author's
+    /// init has no starting value of its own.
+    @Test("A process turn's loader sets each member that the authored constructor builds")
+    func processLoaderSetsBuiltMembers() throws {
+        let loader = try loader("_swiftTLALoading", in: """
+            @TLAModel
+            struct Owner {
+                let limit: Int
+                @Owned private(set) var button: Button
+                @Linked var journal: Journal
+                private(set) var receipt = 0
+
+                init(limit: Int) {
+                    self.limit = limit
+                    button = Button(limit: limit)
+                    journal = Journal(depth: limit)
+                }
+
+                @Process private mutating func write() async throws {
+                    receipt = try await journal.append(symbol: 1)
+                }
+            }
+            """)
+        let body = try #require(loader.body).statements.map(\.trimmedDescription)
+        #expect(body.contains { $0.hasPrefix("self.`_journal` =") })
+        #expect(body.contains { $0.hasPrefix("self.`_button` =") }, "Swift rejects this loader:\n\(loader)")
+    }
+
+    @Test("A configured model's loader takes a dictionary for its owned copies")
+    func configuredLoaderTakesOwnedCopies() throws {
+        let loader = try loader("_swiftTLASystemLoading", in: """
+            @TLAModel
+            struct Owner {
+                let limit: Int
+                @Owned private(set) var lamps: [MemberID<Lamp>: Lamp] = [:]
+                private(set) var paired = 0
+
+                init(limit: Int) { self.limit = limit }
+
+                @Action mutating func pair(_ id: MemberID<Lamp>) throws {
+                    try #when(paired < limit && lamps[id] == nil)
+                    lamps[id] = Lamp()
+                    paired += 1
+                }
+            }
+            """)
+        let parameter = try #require(loader.signature.parameterClause.parameters.first { $0.firstName.text == "lamps" })
+        #expect(parameter.type.trimmedDescription.filter { !$0.isWhitespace } == "[MemberID<Lamp>:Lamp]")
+    }
+
+    /// Swift requires a switch over the own machine's actions to cover its process turns too.
+    @Test("An own input beside a process leaves no own action out of the generated switches")
+    func ownSwitchesCoverProcessTurns() throws {
+        let owner = try expand("""
+            @TLAModel
+            struct Owner {
+                @Linked var journal = Journal()
+                private(set) var pokes = 0
+                private(set) var receipt = 0
+
+                @Action mutating func poke() throws {
+                    try #when(pokes < 1)
+                    pokes += 1
+                }
+
+                @Process private mutating func write() async throws {
+                    receipt = try await journal.append()
+                }
+            }
+            """)
+        let enums = owner.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+        let specification = try #require(enums.first { $0.name.text == "_SwiftTLASystem" })
+        let functions = specification.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        for name in ["perform", "movedChecks"] {
+            let function = try #require(functions.first { $0.name.text == name })
+            let labels = function.body?.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .keyword(.default) } ?? []
+            #expect(!labels.isEmpty || function.trimmedDescription.contains("processRegion_1"),
+                    "Swift rejects this switch:\n\(function)")
+        }
+    }
+}
