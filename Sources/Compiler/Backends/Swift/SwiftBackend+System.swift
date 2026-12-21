@@ -41,7 +41,8 @@ extension SwiftBackend {
     /// The `@Linked` members the model's own code can send to through their doors: all of them, when the model has
     /// code of its own.
     static func sendTargets(_ system: WiredSystemSyntax.System) -> [WiredSystemSyntax.System.Member] {
-        system.own == nil && system.handlers.isEmpty ? [] : system.members.filter(\.isLinked)
+        let destinations = Set(system.members.flatMap { $0.bindings.map(\.target) })
+        return system.members.filter { $0.isLinked && (system.own != nil || !system.handlers.isEmpty || destinations.contains($0.handle)) }
     }
 
     /// The `@Outputs` methods of the `@Linked` members: each is a wire, since the member's outputs are in flight. An
@@ -56,7 +57,10 @@ extension SwiftBackend {
     private static func linkedDeclarations(_ system: WiredSystemSyntax.System) -> [String] {
         system.members.filter(\.isLinked).map { member in
             let handler = system.handlers.first { $0.memberHandle == member.handle }
-            let takes = system.own != nil || !system.handlers.isEmpty
+            let injected = system.members.flatMap { caller in
+                caller.bindings.filter { $0.target == member.handle }.map { caller.handle + "." + $0.label }
+            }
+            let takes = system.own != nil || !system.handlers.isEmpty || !injected.isEmpty
             let reply = handler.map { String(reflecting: $0.method) } ?? "nil"
             let dropped = (handler?.dropped ?? []).map { String(reflecting: $0) }.joined(separator: ", ")
             let door = "$" + member.handle
@@ -74,10 +78,10 @@ extension SwiftBackend {
                     producers.append("self." + function.name.text)
                 }
             }
-            let sources = producers.map { String(reflecting: $0) }.joined(separator: ", ")
+            let sources = (producers + injected).map { String(reflecting: $0) }.joined(separator: ", ")
             return """
             SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(takes),
-                handler: \(reply), dropped: [\(dropped)], capacity: \(member.capacity))
+                handler: \(reply), dropped: [\(dropped)], capacity: \(member.capacity), returns: \(member.typeName).Machine._hasReplies)
             """
         }
     }
@@ -153,6 +157,19 @@ extension SwiftBackend {
                 \(many ? "copy: _id, " : "")delivery: .\(name(delivery))\(many ? "(_id)" : ""))
             """)
         }
+        let replyWires = sendTargets(system).compactMap { member -> String? in
+            guard !member.isCopies, !system.handlers.contains(where: { $0.memberHandle == member.handle }),
+                  system.members.contains(where: { caller in
+                      caller.bindings.contains { $0.target == member.handle }
+                  }) else { return nil }
+            let delivery = SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs")
+            actionCases.append("case \(name(delivery))")
+            descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
+            return """
+            + (\(member.typeName).Machine._hasReplies ? [SwiftTLA.SystemWire<\(specification)>(
+                returningFrom: \(index[member.handle] ?? 0), capacity: \(member.capacity), delivery: .\(name(delivery)))] : [])
+            """
+        }.joined()
         let observed = observedMembers(system, typeName: typeName, machineOf: machineOf)
 
         // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
@@ -381,6 +398,17 @@ extension SwiftBackend {
                 : "_system.\(name(storage(member.handle))) = \(member.machine)._systemRequesting("
                     + "_system.\(name(storage(member.handle))), as: \(mark))"
         }
+        let requirementMarks = system.requirements.map { member in
+            let field = "_system._\(member.handle)"
+            return "\(field) = \(field)._requesting(0, sender: SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent)))"
+        }
+        let requirements = system.requirements.map { String(reflecting: $0.handle) }
+        let bindings = system.members.flatMap { caller in
+            caller.bindings.map { link in
+                "SwiftTLA.SystemLinkReference(box: \(index[caller.handle] ?? 0), requirement: \(String(reflecting: link.label)), "
+                    + "target: \(String(reflecting: link.target)))"
+            }
+        }
         let stores = boxes.enumerated().map { position, member in
             copies.contains(member.handle)
                 ? "try _models.storedCopies(\(position), as: \(member.machine).self, _model.\(name(storage(member.handle))))"
@@ -541,6 +569,8 @@ extension SwiftBackend {
                 \(members.joined(separator: ",\n"))
             ]
 
+            public static var _requirements: [String] { [\(list(requirements))] }
+            public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] { [\(list(linkedDeclarations(system)))] }
             public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 
@@ -549,7 +579,7 @@ extension SwiftBackend {
                 return nil
             }
 
-            public static let wires: [SwiftTLA.SystemWire<\(specification)>] = [\(list(wires))]
+            public static let wires: [SwiftTLA.SystemWire<\(specification)>] = [\(list(wires))]\(replyWires)
             public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]
             public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph { \(typeName)._swiftTLAOutputGraph }
 
@@ -573,7 +603,7 @@ extension SwiftBackend {
 
             public static func requesting(_ _model: \(typeName), base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> \(typeName) {
                 var _system = _model
-                \(marks.joined(separator: "\n"))
+                \((marks + requirementMarks).joined(separator: "\n"))
                 return _system
             }
 

@@ -152,7 +152,10 @@ public struct Model: Hashable, Sendable {
 
     public struct Action: Hashable, Sendable {
         public let name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan
-        public init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan) {
+        /// Evaluated in the action's final scope, before returning control to its caller.
+        public let result: Expr?
+        public init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan, result: Expr? = nil) {
+            self.result = result
             self.name = name; self.parameters = parameters; self.fairness = fairness; self.body = body; self.span = span
         }
     }

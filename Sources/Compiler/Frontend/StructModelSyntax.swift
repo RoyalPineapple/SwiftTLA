@@ -36,6 +36,11 @@ package struct StructModelSyntax {
         let fairnessProjection: ExprSyntax?
         var isProcessTurn = false
         var turnResult = ProcessTurnResult.unit
+        var actionReturn: String? {
+            guard !isProcessTurn, let result = function.signature.returnClause?.type.trimmedDescription,
+                  !["Void", "Swift.Void", "()"].contains(result) else { return nil }
+            return result
+        }
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
     }
 
@@ -108,7 +113,7 @@ package struct StructModelSyntax {
                 domains: action.isProcessTurn ? [] : action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
-                }))
+                }, resultType: action.actionReturn))
         }
         var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: stateFields.compactMap { identifier($0)?.sourceIdentifierName },
             actions: Dictionary(methods) { first, _ in first }, process: processFacts,
@@ -661,9 +666,9 @@ package struct StructModelSyntax {
     ) throws -> ActionMethod {
         guard function.modifiers.contains(where: { $0.name.text == "mutating" }),
               !function.modifiers.contains(where: { $0.name.text == "static" }),
-              function.signature.returnClause == nil, ThrowingActionSyntax<StructDeclSyntax>.hasPlainEffects(function),
+              ThrowingActionSyntax<StructDeclSyntax>.hasPlainEffects(function),
               function.genericParameterClause == nil, function.body != nil else {
-            throw SourceParseDiagnostic(message: "An @Action is a mutating method with no result, async, thrown type or generics.",
+            throw SourceParseDiagnostic(message: "An @Action is synchronous and mutating, with no typed throws or generics.",
                 source: function.signature)
         }
         if let leftover = writtenName(in: attribute, owner: "action", by: "method") { throw leftover }

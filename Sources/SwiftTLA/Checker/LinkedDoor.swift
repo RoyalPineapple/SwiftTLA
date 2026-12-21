@@ -2,7 +2,18 @@
 
 /// Send an action to an independent member. Replies arrive through the parent's output handler.
 public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Sendable {
-    let member: Member
+    private let instance: Member?
+    var member: Member {
+        guard let instance else { preconditionFailure("A required link has no local state") }
+        return instance
+    }
+
+    @_documentation(visibility: internal)
+    public init(_requiring role: String, sender: Int = 1) {
+        instance = nil
+        self.role = role
+        self.sender = sender
+    }
     let role: String
     /// The mark of the model's own part, whose step sends: see `SystemRequestMarks`.
     let sender: Int
@@ -10,7 +21,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
 
     @_documentation(visibility: internal)
     public init(_ member: Member, role: String, sender: Int = 1) {
-        self.member = member
+        instance = member
         self.role = role
         self.sender = sender
     }
@@ -19,6 +30,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     /// step that sends it does not wait for it.
     public func send(_ action: Member.Machine.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
+        guard !Member.Machine._hasReply(action) else { throw LinkedDoorError.requiresCaller }
         let call = try Member.Machine._systemFormalCall(for: action)
         let fields = [OutputField("action", TLAValue.string(call.name))]
             + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
@@ -34,13 +46,15 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
 
     @_documentation(visibility: internal)
     public func _requesting(_ mark: Int, sender: Int) -> Self {
-        Self(Member.Machine._systemRequesting(member, as: mark), role: role, sender: sender)
+        guard let instance else { return Self(_requiring: role, sender: sender) }
+        return Self(Member.Machine._systemRequesting(instance, as: mark), role: role, sender: sender)
     }
 }
 
 public enum LinkedDoorError: Error, Equatable, Sendable {
     /// The member's actions cannot be named for a wire: a model with members cannot be sent to yet.
     case cannotSend(String)
+    case requiresCaller
 }
 
 /// How a message sent through a door waits on its wire: the request `_send_<role>` with the action's name first.

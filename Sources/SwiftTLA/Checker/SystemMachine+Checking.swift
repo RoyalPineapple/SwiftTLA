@@ -42,7 +42,17 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
     private static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
-        let starts = try Spec.members.map { try $0.initial(configuration) }
+        let required = Set(Spec._requirements)
+        guard required == SystemLinkReference.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        let targets = required.union(Spec._links.map(\.role))
+        let starts = try Spec.members.enumerated().map { index, member in
+            let bindings = Spec._bindings.filter { $0.box == index }
+            let names = Set(bindings.map(\.requirement))
+            guard bindings.count == names.count, bindings.allSatisfy({ targets.contains($0.target) }) else {
+                throw SystemMachineError.unresolvedLink(member.role)
+            }
+            return try SystemLinkReference.$supplied.withValue(names) { try member.initial(configuration) }
+        }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.filter { $0.bind == nil }.count)
         var carried = SystemConfiguration(value: configuration)

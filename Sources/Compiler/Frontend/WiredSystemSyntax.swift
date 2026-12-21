@@ -34,6 +34,14 @@ package enum WiredSystemSyntax {
             /// Whether the member is a dictionary of copies of the model, `[MemberID<Device>: Device]`, keyed by ids
             /// the app makes.
             package var isCopies = false
+            package var requiresLink = false
+            package var bindings: [Binding] = []
+        }
+
+        package struct Binding {
+            package let label: String
+            package let target: String
+            package let site: Syntax
         }
 
         /// One argument of a member's init: a configuration field of the member, and the system's value for it.
@@ -82,6 +90,7 @@ package enum WiredSystemSyntax {
         }
 
         package let members: [Member]
+        package let requirements: [Member]
         /// The `@Outputs(of: \.member)` methods: each takes every output of its member, in a step of the model's own.
         package let handlers: [Handler]
         /// One passthrough of the box `self` for each own action and output: the model's inputs and outputs.
@@ -402,7 +411,18 @@ package enum WiredSystemSyntax {
         let members = try marked.map {
             try member($0.variable, binding: $0.binding, name: $0.name, in: system, built: built.members[$0.name])
         }
-        let handlers = try handlers(of: system, members: members, qualifiers: qualifiers)
+        let requirements = members.filter(\.requiresLink)
+        let instances = members.filter { !$0.requiresLink }
+        for member in instances {
+            for link in member.bindings {
+                guard let target = members.first(where: { $0.handle == link.target }), target.isLinked, !target.isCopies,
+                      member.handle != target.handle else {
+                    throw SourceParseDiagnostic(message: "Supply '\(link.label)' with a different @Linked instance declared here.",
+                                                source: link.site)
+                }
+            }
+        }
+        let handlers = try handlers(of: system, members: instances, qualifiers: qualifiers)
         let fields = Set(configuration.map(\.field.name))
         for member in members {
             for argument in member.configuration ?? [] {
@@ -438,7 +458,7 @@ package enum WiredSystemSyntax {
         }
         // The own actions and outputs are the model's inputs and outputs, under their own names.
         let ownLines = ownPassthroughs(own, in: system)
-        return System(members: members, handlers: handlers, passthroughs: ownLines, claims: claims, own: own,
+        return System(members: instances, requirements: requirements, handlers: handlers, passthroughs: ownLines, claims: claims, own: own,
             configuration: configuration.map(\.field))
     }
 
@@ -490,6 +510,13 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "The member '\(name)' has a value and the init builds it again. "
                 + "Build it in one place.", source: variable)
         }
+        if built == nil, binding.initializer == nil, isLinked(variable), let type = binding.typeAnnotation?.type {
+            if let attribute = StructModelSyntax.attribute(named: "Linked", in: variable.attributes), attribute.arguments != nil {
+                throw SourceParseDiagnostic(message: "Set capacity at the @Linked constructor, not on a required link.", source: attribute)
+            }
+            return .init(handle: name, typeName: type.trimmedDescription, site: Syntax(variable), configuration: nil,
+                         isLinked: true, capacity: 1, requiresLink: true)
+        }
         guard let call = built ?? binding.initializer?.value.as(FunctionCallExprSyntax.self),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let typeName = typeSpelling(call.calledExpression) else {
@@ -497,13 +524,24 @@ package enum WiredSystemSyntax {
         }
         // A member built with arguments has a Configuration: each argument is one of its configuration fields, and
         // its value is one of the system's own configuration fields (in the init) or a literal.
-        let configuration = try call.arguments.isEmpty ? nil : call.arguments.map { argument -> System.ConfigurationArgument in
+        var links: [System.Binding] = []
+        let settings = try call.arguments.compactMap { argument -> System.ConfigurationArgument? in
             guard let label = argument.label?.text else {
                 throw SourceParseDiagnostic(message: "Build the member '\(name)' with labeled arguments, one for each "
                     + "of its configuration fields.", source: argument)
             }
+            if let path = argument.expression.as(KeyPathExprSyntax.self) {
+                guard path.root?.trimmedDescription == "Self", path.components.count == 1,
+                      let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
+                      property.declName.baseName.text.hasPrefix("$"), !links.contains(where: { $0.label == label }) else {
+                    throw SourceParseDiagnostic(message: "Supply '\(label)' once with a direct \\Self.$member path.", source: path)
+                }
+                links.append(.init(label: label, target: String(property.declName.baseName.text.dropFirst()), site: Syntax(path)))
+                return nil
+            }
             return .init(label: label, value: try configurationValue(argument.expression, member: name))
         }
+        let configuration = settings.isEmpty ? nil : settings
         if let root = typeName.split(separator: ".").first, generatedNames.contains(String(root)) {
             throw SourceParseDiagnostic(message: "Rename the model '\(typeName)': a system declares its own '\(root)'.",
                 source: variable)
@@ -535,7 +573,7 @@ package enum WiredSystemSyntax {
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
-            isLinked: isLinked(variable), capacity: try linkedCapacity(variable))
+            isLinked: isLinked(variable), capacity: try linkedCapacity(variable), bindings: links)
     }
 
     /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.

@@ -174,7 +174,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for (box, member) in Spec.members.enumerated() {
             guard rest > layout.memberCounts[box] else {
                 return try member.inside(snapshot.members[box], rest).flatMap { inside in
-                    try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
+                    let models = SystemModels(members: snapshot.members, configuration: snapshot.configuration)
+                    guard try Spec._allows(inside.action, in: models) else { return [Step]() }
+                    var step = SystemBoxStep(box: box, inside.step)
+                    if let request = try Spec._call(inside.action) {
+                        step = SystemBoxStep(members: step.members, requests: step.requests + [.init(box: box, request: request)])
+                    }
+                    return try sending(step, onto: snapshot.queues, as: inside.action, checking: &context)
                 }
             }
             rest -= layout.memberCounts[box]

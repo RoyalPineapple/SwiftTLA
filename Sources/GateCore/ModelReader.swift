@@ -929,16 +929,20 @@ struct ModelReader {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
                     throw expressions.refuse(function.name, "An action is a `mutating func` with a body.")
                 }
-                guard function.signature.returnClause == nil, function.signature.effectSpecifiers?.asyncSpecifier == nil else {
-                    throw expressions.refuse(function.signature, "An action returns nothing and is not `async`.")
+                guard function.signature.effectSpecifiers?.asyncSpecifier == nil else {
+                    throw expressions.refuse(function.signature, "An action is synchronous. Await a linked action in a process.")
                 }
                 let parameters = try domains(function.signature.parameterClause.parameters)
                 let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty)
-                let read = try actionReader.read(body.statements, &scope, action: true)
+                var resultType: ModelType?
+                if let type = function.signature.returnClause?.type, !["Void", "Swift.Void", "()"].contains(type.trimmedDescription) {
+                    resultType = try types.read(type)
+                }
+                let (read, result) = try actionReader.readBody(body.statements, &scope, action: true, returning: resultType)
                 if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions)), parameters: parameters,
-                        fairness: fairness, body: reset + read, span: expressions.span(function)))
+                        fairness: fairness, body: reset + read, span: expressions.span(function), result: result))
             } catch { refusals.append(error) }
         }
 

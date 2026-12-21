@@ -10,6 +10,8 @@ extension ModelExpansion {
         _ model: StructDeclSyntax, projectsState: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
     ) throws -> [DeclSyntax] {
         let members = model.memberBlock.members
+        let links = try WiredSystemSyntax.read(model)?.requirements ?? []
+        let required = Set(links.map(\.handle))
         let authored = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         let stored = members.compactMap { member -> (MemberBlockItemSyntax, VariableDeclSyntax, PatternBindingSyntax)? in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
@@ -30,6 +32,7 @@ extension ModelExpansion {
         var fields: [InitializerField] = []
         for (member, variable, binding) in stored {
             guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return [] }
+            if required.contains(name.sourceIdentifierName) { continue }
             let held = WiredSystemSyntax.isMarkedMember(variable)
             let type: String
             if let annotation = binding.typeAnnotation {
@@ -82,7 +85,19 @@ extension ModelExpansion {
             signatures.insert(settings, at: 0)
         }
         let existing = Set(authored.map { $0.signature.parameterClause.parameters.map(\.firstName.sourceIdentifierName) })
-        return signatures.filter { !existing.contains($0.map(\.name.sourceIdentifierName)) }.map(initializer) + projection
+        let needed = signatures.filter { !existing.contains($0.map(\.name.sourceIdentifierName)) }
+        guard !links.isEmpty else { return needed.map(initializer) + projection }
+        // The key paths check the endpoint types at the use site. Only the compiled
+        // route names survive. Loading a caller never constructs or copies its service.
+        let parameters = settings.map { "\($0.name.text): \($0.type)" } + links.map {
+            "\($0.handle): Swift.KeyPath<_Owner, SwiftTLA.LinkedDoor<\($0.typeName)>>"
+        }
+        let body = authored.isEmpty ? settings.map(\.assignment).joined(separator: "\n")
+            : "self.init(" + settings.map { "\($0.name.text): \($0.name.text)" }.joined(separator: ", ") + ")"
+        let bound: DeclSyntax = "init<_Owner>(\(raw: parameters.joined(separator: ", "))) { \(raw: body) }"
+        return needed.map { parameters -> DeclSyntax in
+            "private \(initializer(parameters))"
+        } + [bound] + projection
     }
 
     /// Only the target knows which inputs stay fixed. Its setting closures receive no state,

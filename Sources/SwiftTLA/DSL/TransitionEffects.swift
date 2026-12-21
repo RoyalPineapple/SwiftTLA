@@ -41,6 +41,7 @@ public struct TransitionEffectObservation: Hashable, Sendable {
     let baseName: String
     /// Address of a linked copy while routing. Its queue carries the address after routing.
     var copyNumber: Int?
+    var address: LinkedReturnAddress?
     public let arguments: [OutputField]
 
     @_documentation(visibility: internal)
@@ -50,7 +51,12 @@ public struct TransitionEffectObservation: Hashable, Sendable {
         arguments = fields
     }
 
-    func renamed(_ name: String) -> Self { Self(output, named: name, fields: arguments) }
+    func renamed(_ name: String) -> Self {
+        var changed = Self(output, named: name, fields: arguments)
+        changed.copyNumber = copyNumber
+        changed.address = address
+        return changed
+    }
 
     @_documentation(visibility: internal)
     public func value<Output>(as _: Output.Type) throws -> Output {
@@ -61,11 +67,13 @@ public struct TransitionEffectObservation: Hashable, Sendable {
     }
 
     public static func == (left: Self, right: Self) -> Bool {
-        left.copyNumber == right.copyNumber && left.baseName == right.baseName && left.arguments == right.arguments
+        left.copyNumber == right.copyNumber && left.address == right.address &&
+            left.baseName == right.baseName && left.arguments == right.arguments
     }
 
     public func hash(into hasher: inout Hasher) {
         if let copyNumber { hasher.combine(copyNumber) }
+        if let address { hasher.combine(address) }
         hasher.combine(baseName)
         hasher.combine(arguments)
     }
@@ -75,7 +83,8 @@ public struct TransitionEffectObservation: Hashable, Sendable {
     @_documentation(visibility: internal)
     public var formalValue: TLAValue {
         get throws {
-            let fields = try arguments.map { TLARecord.Field($0.label, try $0.formalValue) }
+            var fields = try arguments.map { TLARecord.Field($0.label, try $0.formalValue) }
+            if let address { fields.append(.init("_caller", address.formalValue)) }
             return .record(TLARecord([.init(baseName, fields.isEmpty ? .tuple([]) : .record(TLARecord(fields)))]))
         }
     }
@@ -162,5 +171,56 @@ package enum ProcessStepRequests {
 
     private static func assignment(_ requests: [StateExpr]) -> AlgorithmStatementModel {
         .set(target: .root(TransitionEffectCall.root), value: .tupleLiteral(requests))
+    }
+}
+
+/// The answer contributes to outcome identity only until the wire takes it.
+@_documentation(visibility: internal)
+public struct _LinkedCandidate<Snapshot: Hashable>: Hashable {
+    let snapshot: Snapshot
+    let reply: TransitionEffectObservation?
+
+    public init(snapshot: Snapshot, reply: TransitionEffectObservation?) {
+        self.snapshot = snapshot
+        self.reply = reply
+    }
+}
+
+@_documentation(visibility: internal)
+public func _linkedResult<Value: TLAValueType>(_ value: Value, operation: String) throws -> TransitionEffectObservation {
+    TransitionEffectObservation(value, named: "_return_" + operation, fields: [OutputField("result", value)])
+}
+
+/// The request owns its destination. A reply is addressed even when the value is false.
+public struct LinkedReturnAddress: Hashable, Codable, Sendable {
+    public internal(set) var path: [String]
+    public internal(set) var copy: Int?
+    public let family: Int?
+    public let process: String
+    public let site: Int
+    public let service: String
+    public let operation: String
+    public internal(set) var retired: Bool
+
+    var formalValue: TLAValue {
+        .record(.init([.init("path", .tuple(path.map(TLAValue.string))), .init("copy", .int(copy ?? 0)),
+                       .init("family", .tuple(family.map { [.int($0)] } ?? [])), .init("process", .string(process)),
+                       .init("site", .int(site)), .init("service", .string(service)), .init("operation", .string(operation)),
+                       .init("retired", .bool(retired))]))
+    }
+}
+
+extension TransitionEffectObservation {
+    @_documentation(visibility: internal)
+    public static func _call<M: SystemMemberMachine>(_ type: M.Type, _ action: M.Action, service: String,
+                                                     process: String, site: Int, family: Int? = nil) throws -> Self {
+        guard M._hasReply(action) else { throw LinkedDoorError.requiresCaller }
+        let call = try M._systemFormalCall(for: action)
+        let fields = [OutputField("action", TLAValue.string(call.name))]
+            + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
+        var message = Self(action, named: LinkedDoorSend.effectName(service), fields: fields)
+        message.address = .init(path: [], copy: nil, family: family, process: process, site: site,
+                                service: service, operation: call.name, retired: false)
+        return message
     }
 }

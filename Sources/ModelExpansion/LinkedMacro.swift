@@ -55,8 +55,10 @@ extension LinkedExpansion {
                 """
             ]
         }
+        let start = declaration.as(VariableDeclSyntax.self)?.bindings.first?.initializer == nil
+            ? " = .init(_requiring: \(String(reflecting: name)))" : ""
         return [
-            "private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>",
+            "private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>\(raw: start)",
             "var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { _\(raw: name) }"
         ]
     }

@@ -1,3 +1,20 @@
+/// A binding carries a declaration path only. Never store a Swift key path in a snapshot.
+@_documentation(visibility: internal)
+public struct SystemLinkReference: Sendable {
+    let box: Int
+    let requirement: String
+    let target: String
+
+    public init(box: Int, requirement: String, target: String) {
+        self.box = box
+        self.requirement = requirement
+        self.target = target
+    }
+
+    /// The start constructor recursively checks each use site. A root has no provider.
+    @TaskLocal static var supplied: Set<String> = []
+}
+
 /// The declarations at one owner, before the Swift backend constructs the scheduler's
 /// wire list. No value here enables a send. Every request still goes through its door.
 @_documentation(visibility: internal)
@@ -8,14 +25,16 @@ public struct SystemLink: Equatable, Sendable {
     var handler: String?
     var dropped: Set<String>
     var capacity: Int
+    var returns: Bool
 
-    public init(role: String, producers: [String], receives: Bool, handler: String?, dropped: Set<String>, capacity: Int) {
+    public init(role: String, producers: [String], receives: Bool, handler: String?, dropped: Set<String>, capacity: Int, returns: Bool = false) {
         self.role = role
         self.producers = producers
         self.receives = receives
         self.handler = handler
         self.dropped = dropped
         self.capacity = capacity
+        self.returns = returns
     }
 }
 
@@ -26,7 +45,7 @@ extension SystemMachine {
         let members = Spec.members
         let roles = members.filter(\.isLinked).map(\.role)
         guard routes == Spec._links, roles == routes.map(\.role), Set(roles).count == roles.count,
-              Spec.wires.count == routes.reduce(0, { $0 + ($1.receives ? 1 : 0) + ($1.handler == nil ? 0 : 1) })
+              Spec.wires.count == routes.reduce(0, { $0 + ($1.receives ? 1 : 0) + ($1.handler == nil && !$1.returns ? 0 : 1) })
         else { throw LinkedPlanError.invalid }
         let owner = members.firstIndex { $0.role == "self" } ?? members.count
         for route in routes {
@@ -37,7 +56,7 @@ extension SystemMachine {
             guard wires.allSatisfy({ $0.capacity == route.capacity }),
                   inputs.count == (route.receives ? 1 : 0),
                   inputs.allSatisfy({ $0.sender == owner && $0.carried == LinkedDoorSend.effectName(route.role) }),
-                  replies.count == (route.handler == nil ? 0 : 1),
+                  replies.count == (route.handler == nil && !route.returns ? 0 : 1),
                   replies.allSatisfy({ $0.sender == index && $0.dropped == route.dropped }),
                   Spec._outputSites.filter({ $0.sender == index }).map(\.method) == (route.handler.map({ [$0] }) ?? [])
             else { throw LinkedPlanError.invalid }
@@ -57,6 +76,7 @@ struct LinkedNode: Sendable {
 }
 
 protocol LinkedProvider {
+    func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress, from role: String) throws -> any SystemMemberMachine
     func verify(_ turns: [RecordedTurn], property: Int) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func projected(by children: LinkedSearch) throws -> SystemMemberState
@@ -145,7 +165,9 @@ extension SystemMachine {
                     throw LinkedPlanError.unsupported
                 }
                 let arguments = try message.arguments.dropFirst().map { try $0.formalValue }
-                return .record(.init([.init(action, .tuple(arguments))]))
+                var fields = [TLARecord.Field(action, .tuple(arguments))]
+                if let address = message.address { fields.append(.init("_caller", address.formalValue)) }
+                return .record(.init(fields))
             }
             queues.append(.init(name, .tuple(values)))
         }

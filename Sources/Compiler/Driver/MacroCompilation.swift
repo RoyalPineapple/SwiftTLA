@@ -55,6 +55,7 @@ package struct GeneratedSurface: Sendable {
             /// Every point at which the method can refuse or throw comes before its first write, and it makes no choice
             /// (`InPlaceStepSyntax`). A run to completion takes such a step on the state it holds, in place.
             package var refusesBeforeWriting = false
+            package var resultType: String?
         }
 
         /// The configuration inputs in the order the struct's initializer takes them.

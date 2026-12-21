@@ -247,7 +247,16 @@ extension ModelExpansion {
         let initializers = try modelInitializers(model, projectsState: !ownPart && facts?.projectsState == true,
             positionType: !ownPart && facts?.carriesStorage == true ? syntax.refinementPositionType : nil,
             carriesStorage: facts?.carriesStorage == true)
-        return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
+        let calls = model.memberBlock.members.compactMap { item -> String? in
+            guard let function = item.decl.as(FunctionDeclSyntax.self),
+                  function.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Action" }),
+                  let result = function.signature.returnClause?.type.trimmedDescription,
+                  !["Void", "Swift.Void", "()"].contains(result) else { return nil }
+            let head = function.name.text + function.signature.parameterClause.trimmedDescription
+            return "func \(head) async throws -> \(result) { SwiftTLA._unavailableProcessCall() }"
+        }
+        let surface: [DeclSyntax] = calls.isEmpty ? [] : ["struct _LinkedCalls { \(raw: calls.joined(separator: "\n")) }"]
+        return initializers + surface + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
     package static func expandMembers(
