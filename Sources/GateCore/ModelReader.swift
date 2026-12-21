@@ -15,6 +15,7 @@ struct ModelReader {
     private(set) var resolvedProcess: Model.Process?
     private(set) var stepResults: [String: Gate.StepResult] = [:]
     private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
+    private(set) var linkedCalls: [String: Gate.LinkedAwaitSyntax] = [:]
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
     /// The bound on each property that holds copies, by its name, as `#check` takes `copies: [\.lights: 3]`.
@@ -49,6 +50,7 @@ struct ModelReader {
         resolvedProcess = nil
         stepResults = [:]
         implicitSteps = [:]
+        linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
@@ -771,7 +773,7 @@ struct ModelReader {
         initializeFields()
 
         // The process: where it waits is a field of the state, named `position`.
-        let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration)
+        let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding)
         var process: (shape: ProcessReader.Shape, position: FieldID)?
         if let function = processFunction, let body = function.body, let signature = header.process {
             do throws(Refusal) {
@@ -789,6 +791,7 @@ struct ModelReader {
                 for site in shape.sites {
                     stepResults[site.step.name.text] = site.result.signature
                     if site.region != nil { implicitSteps[site.step.name.text] = site.step }
+                    if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
@@ -808,6 +811,13 @@ struct ModelReader {
                     fields.append(.init(name: Name("process.\(local.name)", tla: local.name), type: type, start: start, span: local.span,
                         storage: .carried))
                     scope.declare(field: "process.\(local.name)", type)
+                }
+                if shape.sites.contains(where: { $0.linked != nil }) {
+                    let type = processes.waitingType(shape)
+                    let start = try processes.startWaiting(shape, &scope)
+                    fields.append(.init(name: Name("process.waiting", tla: "process_waiting"), type: type, start: start,
+                        span: at, storage: .carried))
+                    scope.declare(field: "process.waiting", type)
                 }
             } catch { refusals.append(error) }
         } else if let procedure = procedureFunctions.values.min(by: {
