@@ -90,12 +90,15 @@ extension Model.Process {
         }
 
         package let entry: Int?
+        /// An endless single turn may omit its fixed position from the snapshot.
+        package let canOmitPosition: Bool
         package let locals: [Local]
         package let turns: [Turn]
         package var storesFrames: Bool { turns.contains { $0.frame != nil } }
         /// Existing per-member fields that also hold the result of a turn.
         package let forwarded: [FieldID: String]
-        package init(entry: Int?, locals: [Local], turns: [Turn], forwarded: [FieldID: String] = [:]) {
+        package init(entry: Int?, canOmitPosition: Bool, locals: [Local], turns: [Turn], forwarded: [FieldID: String] = [:]) {
+            self.canOmitPosition = canOmitPosition
             self.forwarded = forwarded
             self.entry = entry
             self.locals = locals

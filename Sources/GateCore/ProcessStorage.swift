@@ -133,6 +133,7 @@ extension Scope {
         }
         state.removeLast(plan.locals.count)
         discardProcessFields(plan.locals.count)
-        return (.success(updated), .init(entry: plan.entry, locals: [], turns: turns, forwarded: forwarded))
+        return (.success(updated), .init(entry: plan.entry, canOmitPosition: plan.canOmitPosition,
+            locals: [], turns: turns, forwarded: forwarded))
     }
 }

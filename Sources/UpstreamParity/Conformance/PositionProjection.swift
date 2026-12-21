@@ -52,7 +52,7 @@ package struct PositionProjection: Sendable, Equatable {
             default: throw failure
             }
         } else {
-            guard !family, steps.count == 1, process.plan?.entry == 0 else { throw failure }
+            guard process.plan?.canOmitPosition == true else { throw failure }
         }
         positions = values
     }

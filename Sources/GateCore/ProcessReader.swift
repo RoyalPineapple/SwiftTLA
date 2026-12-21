@@ -378,6 +378,18 @@ struct ProcessReader {
         }
     }
 
+    /// The attached macro may not know a sibling used in a claim. Even in
+    /// that case a reference to .finished needs a real terminal location.
+    private func canOmitPosition(_ shape: Shape, turns: [Model.Process.Plan.Turn]) -> Bool {
+        guard shape.family == nil, shape.entry == 0, shape.sites.count == 1,
+              shape.sites[0].exit == .plain(.site(0)), turns[0].bindings.isEmpty else { return false }
+        return !declaration.tokens(viewMode: .sourceAccurate).contains { token in
+            guard token.text == "finished", let member = token.parent?.parent?.as(MemberAccessExprSyntax.self),
+                  member.declName.baseName.id == token.id else { return false }
+            return member.base == nil || member.base?.trimmedDescription == "Position"
+        }
+    }
+
     /// One action for each step: possible where the process waits for it, it runs the step's
     /// body with its parameters bound to the arguments the process passed, then moves on. The
     /// kept values are the fields right after `position`.
@@ -537,7 +549,8 @@ struct ProcessReader {
             Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.name, type: local.wrapped,
                 start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
         }
-        let plan = Model.Process.Plan(entry: shape.entry, locals: locals, turns: turns)
+        let plan = Model.Process.Plan(entry: shape.entry, canOmitPosition: canOmitPosition(shape, turns: turns),
+            locals: locals, turns: turns)
         if let bodyIssue { return (.failure(bodyIssue), plan) }
         return (.success(actions), plan)
     }
