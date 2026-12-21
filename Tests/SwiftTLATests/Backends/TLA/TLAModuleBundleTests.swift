@@ -1,3 +1,6 @@
+import SwiftTLAGateCore
+import SwiftTLAExport
+@testable import UpstreamParity
 import SwiftTLACompilerSupport
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -39,10 +42,12 @@ struct TLAModuleBundleTests {
 
   @Test("a compiled bundle rejects an undeclared source file")
   func compiledBundleRejectsUndeclaredSource() throws {
-    let compiled = try TLASpec("Root") {
-      Var("count", 0)
-      Action("stay") { ActionExpr.unchanged(.named("count")) }
-    }.compile().productExport().tlaBundle
+    let compiled = try CheckedTurn(source: """
+      @TLAModel struct Root {
+        private(set) var count = 0
+        @Action mutating func stay() {}
+      }
+      """, declaration: "Root").bundle
     let bundle = TLAModuleBundle(
       root: compiled.root,
       imports: compiled.imports + [
@@ -80,13 +85,34 @@ struct TLAModuleBundleTests {
 
     let compilation = try consumer.compile()
     #expect(compilation.description.imports.map(\.name) == [name])
-    let bundle = try compilation.productExport().tlaBundle
-    #expect(bundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, \(expected)"))
-    #expect(!bundle.tla.contains("Twice(value) =="))
-    #expect(bundle.imports.map(\.name) == [expected])
-    #expect(try #require(bundle.imports.first).tla.hasPrefix("---- MODULE \(expected) ----\n"))
-    #expect(bundle.imports.first?.tla.contains("Twice(") == true)
+    let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+    let aliases = program.moduleImports.names(for: [name], rootName: program.moduleName,
+      namespace: false, configured: false, reserving: [])
+    #expect(aliases[name] == expected)
+    let consumerSource = """
+      import \(expected)
+      @TLAModel struct UsesFormalArithmetic {
+        private(set) var value = 1
+        @Invariant var TwiceIsTwo: Bool { \(name).Twice(value) == 2 }
+      }
+      """
+    let library = """
+      @TLALibrary enum \(name) {
+        static func Twice(_ value: Int) -> Int { value * 2 }
+      }
+      """
+    let files = [("UsesFormalArithmetic.swift", consumerSource)]
+    let input = Gate.check(sources: files, libraries: [expected: [("Arithmetic.swift", library)]])
+    try #require(input.diagnostics.isEmpty, "\(input.diagnostics)")
+    let checked = try #require(input.models.first)
+    let bundle = try checked.exported().comparisonBundle(checking: [], checkDeadlock: false, identity: program.identity)
+    // The checked export closes over library functions in the consumer's own module.
+    let helper = name.hasPrefix("WF_") || name.hasPrefix("SF_") ? "_\(name)_Twice" : "\(name)_Twice"
+    #expect(bundle.tla.contains("\(helper)(value2) == value2 * 2\n"))
+    #expect(bundle.tla.contains("TwiceIsTwo == \(helper)(value) = 2\n"))
+    #expect(bundle.imports.isEmpty)
     try bundle.validateDeclaredClosure()
+    #expect(!Gate.check(sources: files).diagnostics.isEmpty)
   }
 
   @Test("a named instance retains source identity and a distinct emitted namespace", arguments: [
@@ -113,13 +139,20 @@ struct TLAModuleBundleTests {
     #expect(compilation.layout.moduleInstances.map(\.namespace) == [name])
     let operation = try #require(compilation.bindings.sourceOperators["\(name)!Twice"])
     #expect(compilation.bindings.operatorName(operation) == "\(expected)!Twice")
-    let bundle = try compilation.productExport().tlaBundle
-    #expect(bundle.tla.contains("\(expected) == INSTANCE InstanceArithmetic"))
-    #expect(bundle.tla.contains("ValueIsTwoTimesOne == (\(expected)!Twice(value) = 2)"), "Rendered module: \(bundle.tla)")
-    #expect(!bundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, InstanceArithmetic"))
-    #expect(bundle.imports.map(\.name) == ["InstanceArithmetic"])
-    let importedModule = try #require(bundle.imports.first)
-    #expect(importedModule.tla.contains("Twice(value) =="))
+    let turn = try CheckedTurn(source: """
+      @TLALibrary enum \(name) {
+        static func Twice(_ value: Int) -> Int { value * 2 }
+      }
+      @TLAModel struct UsesInstanceArithmetic {
+        private(set) var value = 1
+        @Action mutating func Stay() { #when(value == 1) }
+        @Invariant var ValueIsTwoTimesOne: Bool { \(name).Twice(value) == 2 }
+      }
+      """, declaration: "UsesInstanceArithmetic")
+    let helper = name.hasPrefix("WF_") || name.hasPrefix("SF_") ? "_\(name)_Twice" : "\(name)_Twice"
+    #expect(try turn.definition(helper) == "value2 * 2")
+    #expect(try turn.definition("ValueIsTwoTimesOne") == "\(helper)(value) = 2")
+    #expect(turn.bundle.imports.isEmpty)
   }
 
   @Test("an instance keeps recursive calls and allocated exports inside its namespace", arguments: [
@@ -160,29 +193,49 @@ struct TLAModuleBundleTests {
     #expect(formalName.hasPrefix("\(expected)!"))
     let exportedName = try #require(formalName.split(separator: "!").last)
     #expect(!["Len", "Spec"].contains(String(exportedName)))
-    let bundle = try compilation.productExport().tlaBundle
-    #expect(bundle.root.tla.contains("\(formalName)("))
-    #expect(try #require(bundle.imports.first).tla.contains("RECURSIVE \(exportedName)("))
+    let turn = try CheckedTurn(source: """
+      @TLALibrary enum \(namespace) {
+        static func \(name)(_ number: Int) -> Int {
+          if number == 0 { 0 } else { 1 + \(name)(number - 1) }
+        }
+      }
+      @TLAModel struct UsesInstanceCounting {
+        private(set) var value = 3
+        @Action mutating func Stay() { #when(value == 3) }
+        @Invariant var CountsDown: Bool {
+          let \(occupied) = 99
+          return \(namespace).\(name)(value) == 3 && \(occupied) == 99
+        }
+      }
+      """, declaration: "UsesInstanceCounting")
+    let helper = (namespace == "WF_Math" ? "_WF_Math" : namespace) + "_" + name
+    #expect(turn.bundle.tla.contains("RECURSIVE \(helper)(_)\n"))
+    #expect(try turn.definition(helper).contains("THEN \(helper)(number - 1) ELSE Assert(FALSE"))
+    #expect(try turn.definition("CountsDown") == "LET \(occupied) == 99 IN \(helper)(value) = 3 /\\ \(occupied) = 99")
   }
 
-  // A root that declares only definitions has nothing for TLC to check. Its definitions reach TLA+ as an
-  // import of a model that uses them, so exporting it as a root is an error, not an empty module.
-  @Test("a library module exported as a root is refused with a diagnostic that names the model route")
+  @Test("a library may be checked but cannot be selected as a model")
   func libraryRootIsRefused() throws {
-    do {
-      _ = try Folds.module.compile().productExport()
-      Issue.record("A module of definitions alone was exported as a root")
-    } catch let diagnostic as CompilationDiagnostic {
-      #expect(diagnostic.code == .rootWithoutBehavior)
-      #expect(diagnostic.path == "export.Folds")
-      #expect(diagnostic.nextSafeAction.contains("imports this module"))
+    let source = """
+      @TLALibrary enum Folds {
+        static func plus(_ x: Int, _ y: Int) -> Int { x + y }
+      }
+      """
+    let input = Gate.check(source: source, file: "Folds.swift")
+    try #require(input.diagnostics.isEmpty, "\(input.diagnostics)")
+    #expect(input.models.isEmpty)
+    #expect(throws: EvidenceFormatError.invalidField(record: "Folds", field: "expected one checked model")) {
+      try CheckedGraphSpecification(result: input, declaration: "Folds")
     }
   }
 
   @Test("a root whose only behaviour is an assumption still exports")
   func assumptionRootExports() throws {
-    let specification = TLASpec("AssumptionOnly") { Assume(StateExpr.equal(.int(1), .int(1))) }
-    let module = try specification.compile().productExport().tlaBundle.root.tla
-    #expect(module.contains("ASSUME (1 = 1)"))
+    let turn = try CheckedTurn(source: """
+      @TLAModel struct AssumptionOnly { @Assumption var valid: Bool { 1 == 1 } }
+      """, declaration: "AssumptionOnly")
+    #expect(try turn.definition("valid") == "1 = 1")
+    #expect(turn.bundle.tla.contains("\nASSUME valid\n"))
+    #expect(!turn.bundle.tla.contains("\nNext =="))
   }
 }
