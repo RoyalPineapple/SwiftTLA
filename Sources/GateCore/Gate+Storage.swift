@@ -2,6 +2,62 @@ import struct SwiftTLACheckedModel.Name
 import SwiftSyntax
 
 extension Gate {
+    /// Resolve ownership and the optional queue bound before looking up the
+    /// held type. A required link inherits its capacity from its owner.
+    package enum MemberRole: Sendable {
+        case owned
+        case linked(capacity: Int?)
+
+        package var isLinked: Bool {
+            if case .linked = self { return true }
+            return false
+        }
+
+        package var bound: Int? {
+            if case .linked(let value) = self { return value }
+            return nil
+        }
+
+        package var capacity: Int { bound ?? 1 }
+
+        init?(_ variable: VariableDeclSyntax) throws(HeaderError) {
+            let owned = variable.attributes.has(Vocabulary.owned)
+            guard let mark = variable.attributes.attribute(Vocabulary.linked) else {
+                guard owned else { return nil }
+                self = .owned
+                return
+            }
+            guard !owned else {
+                throw HeaderError(message: "A member is @Owned or @Linked, not both.", source: mark)
+            }
+            guard let arguments = mark.argumentList, !arguments.isEmpty else {
+                self = .linked(capacity: nil)
+                return
+            }
+            guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "capacity" else {
+                throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: mark)
+            }
+            if argument.expression.is(KeyPathExprSyntax.self) {
+                throw HeaderError(message: "A capacity read from the model's Configuration is not supported yet. "
+                    + "Write the capacity as a number: capacity: 2.", source: argument)
+            }
+            guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
+                  let value = Int(literal.literal.text.filter { $0 != "_" }), value > 0 else {
+                throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: mark)
+            }
+            self = .linked(capacity: value)
+        }
+    }
+
+    struct MemberDeclarations: Sendable {
+        var roles: [Int: MemberRole] = [:]
+        var linkedNames: Set<String> = []
+        var hasHandlers = false
+        var isSystem: Bool { hasHandlers || !roles.isEmpty }
+    }
+}
+
+extension Gate {
     /// A stored property has a single role, even when a sibling type is unavailable
     /// to the attached macro. The initializer, state loader and exporter share it.
     package enum Storage {

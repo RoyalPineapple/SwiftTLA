@@ -168,7 +168,7 @@ struct PendingDeliveriesAndIdleTests {
     func capacityIsAPositiveLiteral() {
         for capacity in ["0", "-1", "two"] {
             expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.linkedStored(capacity: capacity),
-                body: WiredSystemSourceFixture.linkedBody), "Write the capacity as a whole number of 1 or more")
+                body: WiredSystemSourceFixture.linkedBody), "Write `@Linked(capacity: n)` with a positive number.")
         }
     }
 

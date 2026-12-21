@@ -118,11 +118,6 @@ struct ModelReader {
         var owned: [Declared] = []
         var requirements: [String: String] = [:]
         var bindings: [String: [String: String]] = [:]
-        let linkedNames = Set(declaration.memberBlock.members.compactMap { item -> String? in
-            guard let variable = item.decl.as(VariableDeclSyntax.self), variable.attributes.has(Vocabulary.linked) else { return nil }
-            return variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
-        })
-
         /// One immutable binding map for a constructed member role. A copy's
         /// runtime ID does not change the service referenced by its constructor.
         func links(_ made: FunctionCallExprSyntax, of member: Member, role: String) throws(Refusal) -> [String: String] {
@@ -134,7 +129,7 @@ struct ModelReader {
                 }
                 if member.model.settings.contains(where: { $0.name.swift == label }) { continue }
                 guard let link = Gate.LinkedBinding(argument), let expected = member.requirements[link.label],
-                      resolved[link.label] == nil, link.target != role, linkedNames.contains(link.target),
+                      resolved[link.label] == nil, link.target != role, header.members.linkedNames.contains(link.target),
                       declaration.memberBlock.members.contains(where: {
                           guard let property = $0.decl.as(VariableDeclSyntax.self)?.bindings.first,
                                 property.pattern.trimmedDescription == link.target else { return false }
@@ -168,8 +163,7 @@ struct ModelReader {
                         continue
                     }
                     let at = expressions.span(variable)
-                    let linked = variable.attributes.attribute(Vocabulary.linked)
-                    if linked != nil || variable.attributes.has(Vocabulary.owned) {
+                    if let role = header.memberRoles[index] {
                         let member: Member
                         let key: ModelType?
                         var constructor: FunctionCallExprSyntax?
@@ -208,8 +202,8 @@ struct ModelReader {
                                 throw expressions.refuse(variable, "Construct each model member once, here or in `init`.")
                             }
                             let source = binding.initializer?.value ?? assigned?.value
-                            if source == nil, let linked, let type = binding.typeAnnotation?.type.trimmedDescription {
-                                guard linked.argumentList == nil, members[type] != nil else {
+                            if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
+                                guard role.bound == nil, members[type] != nil else {
                                     throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
                                 }
                                 requirements[name] = type
@@ -226,7 +220,7 @@ struct ModelReader {
                             member = found
                             key = nil
                         }
-                        let door = linked == nil ? name : "$" + name
+                        let door = role.isLinked ? "$" + name : name
                         func store(_ label: Name, _ type: ModelType, start: Expr?) throws(Refusal) -> FieldID {
                             var value = start
                             if let key {
@@ -240,8 +234,8 @@ struct ModelReader {
                             scope.declare(field: label.swift, stored)
                             return FieldID(slots.count - 1)
                         }
-                        let field = try store(Name(door, tla: linked == nil ? nil : name), .record(member.record), start: nil)
-                        guard let linked else {
+                        let field = try store(Name(door, tla: role.isLinked ? name : nil), .record(member.record), start: nil)
+                        guard role.isLinked else {
                             slots[field.index].storage = .owned(member.model.fields.enumerated().compactMap { index, part in
                                 member.positions[index] == nil ? nil : part.storage
                             })
@@ -250,15 +244,7 @@ struct ModelReader {
                             continue
                         }
                         slots[field.index].storage = .linked
-                        // `@Linked(capacity: 2)`: room for that many messages each way. One by default.
-                        var capacity = 1
-                        if let arguments = linked.argumentList {
-                            guard arguments.count == 1, let only = arguments.first, only.label?.text == "capacity",
-                                let literal = only.expression.as(IntegerLiteralExprSyntax.self), let value = Int(literal.literal.text), value > 0
-                            else { throw expressions.refuse(linked, "Write `@Linked(capacity: n)` with a positive number.") }
-                            capacity = value
-                        }
-                        owned.append(.init(name: door, field: field, member: member, node: variable, capacity: capacity,
+                        owned.append(.init(name: door, field: field, member: member, node: variable, capacity: role.capacity,
                             copies: key != nil, constructor: constructor))
                         continue
                     }
@@ -426,9 +412,6 @@ struct ModelReader {
             guard let target = targets[type] else {
                 throw expressions.refuse(
                     annotation, "`\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.")
-            }
-            if !owned.isEmpty, let (node, message) = Gate.systemProjection(in: call) {
-                throw expressions.refuse(node, message)
             }
             // An explicit position maps different step labels. Otherwise carry the
             // position and the rest of the generated state by identity.

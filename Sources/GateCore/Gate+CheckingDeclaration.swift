@@ -64,12 +64,21 @@ extension Gate {
     }
 
     static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> (
-        checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration]
+        checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration], members: MemberDeclarations
     ) {
+        var members = MemberDeclarations()
         var refinements: [Int: RefinementDeclaration] = [:]
         var result: [Int: CheckingDeclaration] = [:]
         for (index, member) in model.memberBlock.members.enumerated() {
             guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
+            if let variable = member.decl.as(VariableDeclSyntax.self), let mark = try MemberRole(variable) {
+                members.roles[index] = mark
+                if mark.isLinked, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+                    members.linkedNames.insert(name)
+                }
+            } else if member.decl.is(FunctionDeclSyntax.self), attributes.has(Vocabulary.outputs) {
+                members.hasHandlers = true
+            }
             var role: CheckingRole?
             var refinement: AttributeSyntax?
             for entry in attributes {
@@ -106,7 +115,15 @@ extension Gate {
                 name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
                 fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil)
         }
-        return (result, refinements)
+        if members.isSystem {
+            for index in refinements.keys.sorted() {
+                if let node = refinements[index]?.systemProjection {
+                    throw HeaderError(message: "A refinement on a model with members must pass Swift values directly. "
+                        + "Remove `formalProjection`.", source: node)
+                }
+            }
+        }
+        return (result, refinements, members)
     }
 
     private static func checkingIdentifier(_ declaration: DeclSyntax, role: CheckingRole) throws(HeaderError) -> TokenSyntax {

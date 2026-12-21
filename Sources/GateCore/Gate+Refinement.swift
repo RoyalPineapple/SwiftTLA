@@ -29,6 +29,7 @@ extension Gate {
         package let target: String
         package let behavior: Model.Refinement.Behavior
         package let fields: [Field]
+        let systemProjection: ExprSyntax?
         package struct Binding {
             package let declaration: RefinementDeclaration
             package let variable: VariableDeclSyntax
@@ -64,6 +65,7 @@ extension Gate {
                     + "as in `Target(limit: limit, count: value)`.", source: result)
             }
             self.target = target
+            systemProjection = Gate.systemProjection(in: call)
             let names = try Gate.spellings(property.attributes, acceptsLabel: true)
             name = Name(identifier.text, tla: names.formal, displayLabel: names.label)
             if let arguments = mark.argumentList, let argument = arguments.first {
@@ -113,13 +115,13 @@ extension Gate {
 
     /// Systems run the authored getter. Only the single-machine emitter replaces
     /// formalProjection with a conversion, so never execute the placeholder in a system.
-    package static func systemProjection(in call: FunctionCallExprSyntax) -> (ExprSyntax, String)? {
+    private static func systemProjection(in call: FunctionCallExprSyntax) -> ExprSyntax? {
         for token in call.arguments.tokens(viewMode: .sourceAccurate) where token.text == "formalProjection" {
             guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { continue }
             let callee = reference.parent?.as(MemberAccessExprSyntax.self).map(ExprSyntax.init) ?? ExprSyntax(reference)
             if let invocation = callee.parent?.as(FunctionCallExprSyntax.self),
                 invocation.calledExpression.id == callee.id, ["formalProjection", "SwiftTLA.formalProjection"].contains(callee.trimmedDescription) {
-                return (callee, "A refinement on a model with members must pass Swift values directly. Remove `formalProjection`.")
+                return callee
             }
         }
         return nil

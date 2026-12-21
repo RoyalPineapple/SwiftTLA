@@ -24,6 +24,9 @@ extension Gate {
         package let initializer: ModelInitializer?
         package let checks: [Int: CheckingDeclaration]
         package let refinements: [Int: RefinementDeclaration]
+        let members: MemberDeclarations
+        package var memberRoles: [Int: MemberRole] { members.roles }
+        package var isSystem: Bool { members.isSystem }
         let inputs: Inputs
         package let nextFairness: Model.Fairness
         package let keyParameters: [String]
@@ -85,7 +88,7 @@ extension Gate {
         let process = try processHeader(in: model, inputs: &inputs)
         let checking = try checks(in: model, inputs: inputs)
         return try ModelHeader(name: name, output: output, process: process, initializer: ModelInitializer(model),
-            checks: checking.checks, refinements: checking.refinements, inputs: inputs,
+            checks: checking.checks, refinements: checking.refinements, members: checking.members, inputs: inputs,
             nextFairness: modelFairness(model), keyParameters: keyParameters(model))
     }
 

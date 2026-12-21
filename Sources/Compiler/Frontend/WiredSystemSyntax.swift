@@ -134,20 +134,6 @@ package enum WiredSystemSyntax {
         package let source: Syntax
     }
 
-    /// Whether `variable` is marked as a member, `@Owned` or `@Linked`. Both marks on one property are refused.
-    private static func memberMark(_ variable: VariableDeclSyntax) throws -> Bool {
-        let child = StructModelSyntax.attribute(named: "Owned", in: variable.attributes)
-        let peer = StructModelSyntax.attribute(named: "Linked", in: variable.attributes)
-        if child != nil, let peer {
-            throw SourceParseDiagnostic(message: "A member is @Owned or @Linked, not both.", source: peer)
-        }
-        return child != nil || peer != nil
-    }
-
-    package static func isLinked(_ variable: VariableDeclSyntax) -> Bool {
-        StructModelSyntax.attribute(named: "Linked", in: variable.attributes) != nil
-    }
-
     /// A peer goes through the front door: the model does not own it, so its own actions, steps and helpers reach it
     /// only through its door and its @Outputs method, never by calling it or reading it.
     /// `removed` holds the parts that are no own code (members, the init that builds the members).
@@ -276,8 +262,9 @@ package enum WiredSystemSyntax {
     }
 
     /// Whether `variable` carries `@Owned` or `@Linked`: a model holding one has members.
-    package static func isMarkedMember(_ variable: VariableDeclSyntax) -> Bool {
-        StructModelSyntax.attribute(named: "Owned", in: variable.attributes) != nil || isLinked(variable)
+    private static func isMarkedMember(_ variable: VariableDeclSyntax) -> Bool {
+        StructModelSyntax.attribute(named: "Owned", in: variable.attributes) != nil
+            || StructModelSyntax.attribute(named: "Linked", in: variable.attributes) != nil
     }
 
     package static func isHandler(_ function: FunctionDeclSyntax) -> Bool {
@@ -379,9 +366,6 @@ package enum WiredSystemSyntax {
     ) throws -> System.Claim? {
         if let projection = header.refinements[index] {
             guard let binding = projection.bind(to: variable) else { throw ModelMacroError.invalidHost }
-            if let (node, message) = Gate.systemProjection(in: binding.call) {
-                throw SourceParseDiagnostic(message: message, source: node)
-            }
             var roles: [String: String] = [:]
             for field in projection.fields {
                 if let source = field.member { roles[field.label] = String(source.drop(while: { $0 == "$" })) }
@@ -426,12 +410,13 @@ package enum WiredSystemSyntax {
 
     /// The model with members written in `declaration`, or nil when it has none.
     package static func read(_ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil) throws -> System? {
-        guard recognizes(declaration) else { return nil }
+        guard checked?.header?.isSystem ?? recognizes(declaration) else { return nil }
         guard let system = declaration.as(StructDeclSyntax.self) else {
             throw SourceParseDiagnostic(message: "Declare a system as a struct holding its models.", source: declaration)
         }
         // The stored properties and the claims. Everything else is the own part's.
         var stored: [(variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String)] = []
+        var marked: [(variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String, role: Gate.MemberRole)] = []
         var claims: [System.Claim] = []
         let header: Gate.ModelHeader
         if let checked {
@@ -456,9 +441,12 @@ package enum WiredSystemSyntax {
             guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
                   variable.bindings.count == 1, let binding = variable.bindings.first, binding.accessorBlock == nil,
                   let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { continue }
-            stored.append((variable, binding, name))
+            if let role = header.memberRoles[index] {
+                marked.append((variable, binding, name, role))
+            } else {
+                stored.append((variable, binding, name))
+            }
         }
-        guard recognizes(system) else { return nil }
         // The system's own claims and its built-in checks share one property type. Swift keeps a claim's name apart
         // from the roles: both are properties of the system.
         for claim in claims where builtInCheckNames.contains(claim.name) {
@@ -466,14 +454,10 @@ package enum WiredSystemSyntax {
                 + "(\(builtInCheckNames.sorted().joined(separator: ", "))).", source: claim.declaration)
         }
         let qualifiers: Set<String> = ["Self", system.name.sourceIdentifierName]
-        // A member is a stored property marked `@Owned` or `@Linked`. Any other stored property is own state.
-        let marked = try stored.filter { try memberMark($0.variable) }
-        let markedNames = Set(marked.map(\.name))
         // The system's own configuration: each stored `let` without a value that is no member. Its init sets them and
         // builds the members that have no value of their own.
         let configuration = try stored.filter { field in
             field.variable.bindingSpecifier.tokenKind == .keyword(.let) && field.binding.initializer == nil
-                && !markedNames.contains(field.name)
         }.map { field -> (field: System.ConfigurationField, site: SyntaxIdentifier) in
             guard let type = field.binding.typeAnnotation?.type else {
                 throw SourceParseDiagnostic(message: "Give the configuration field '\(field.name)' a type.", source: field.variable)
@@ -483,7 +467,7 @@ package enum WiredSystemSyntax {
         let built = try initializedMembers(of: system, members: marked.map(\.name),
             configuration: Set(configuration.map(\.field.name)))
         let members = try marked.map {
-            try member($0.variable, binding: $0.binding, name: $0.name, in: system, built: built.members[$0.name])
+            try member($0.variable, binding: $0.binding, name: $0.name, role: $0.role, in: system, built: built.members[$0.name])
         }
         let requirements = members.filter(\.requiresLink)
         let instances = members.filter { !$0.requiresLink }
@@ -556,7 +540,7 @@ package enum WiredSystemSyntax {
     }
 
     /// A stored property that holds one member model: `private(set) var phone = Phone()`.
-    private static func member(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String,
+    private static func member(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String, role: Gate.MemberRole,
                                in system: StructDeclSyntax, built: FunctionCallExprSyntax?) throws -> System.Member {
         let notState = "'\(name)' is marked as a member, but it does not hold a model."
         guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
@@ -566,7 +550,7 @@ package enum WiredSystemSyntax {
         let many = "Hold many copies of one model in a dictionary keyed by the ids the app makes, starting empty: "
             + "`@Owned private(set) var \(name): [MemberID<Device>: Device] = [:]`."
         if binding.typeAnnotation?.type.is(DictionaryTypeSyntax.self) == true {
-            var result = try copies(variable, binding: binding, name: name, many: many)
+            var result = try copies(variable, binding: binding, name: name, role: role, many: many)
             var previous: [String: String]?
             for construction in Gate.linkedConstructors(in: system, copies: name) {
                 var links: [String: String] = [:]
@@ -595,9 +579,9 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "The member '\(name)' has a value and the init builds it again. "
                 + "Build it in one place.", source: variable)
         }
-        if built == nil, binding.initializer == nil, isLinked(variable), let type = binding.typeAnnotation?.type {
-            if let attribute = StructModelSyntax.attribute(named: "Linked", in: variable.attributes), attribute.arguments != nil {
-                throw SourceParseDiagnostic(message: "Set capacity at the @Linked constructor, not on a required link.", source: attribute)
+        if built == nil, binding.initializer == nil, role.isLinked, let type = binding.typeAnnotation?.type {
+            if role.bound != nil {
+                throw SourceParseDiagnostic(message: "Set capacity at the @Linked constructor, not on a required link.", source: variable)
             }
             return .init(handle: name, typeName: type.trimmedDescription, site: Syntax(variable), configuration: nil,
                          isLinked: true, capacity: 1, requiresLink: true)
@@ -633,7 +617,7 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Give the member '\(name)' one model type.", source: variable)
         }
         // `@Linked` locks the getter and gives no setter, so it needs no `private(set)`; its macro refuses one.
-        guard variable.bindingSpecifier.tokenKind == .keyword(.var), isLinked(variable) || variable.modifiers.contains(where: {
+        guard variable.bindingSpecifier.tokenKind == .keyword(.var), role.isLinked || variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
         }) else {
             throw SourceParseDiagnostic(message: "Declare the member as `private(set) var \(name) = \(typeName)()`: "
@@ -656,18 +640,18 @@ package enum WiredSystemSyntax {
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
-            isLinked: isLinked(variable), capacity: try linkedCapacity(variable), bindings: links)
+            isLinked: role.isLinked, capacity: role.capacity, bindings: links)
     }
 
     /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.
     private static func copies(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax,
-                               name: String, many: String) throws -> System.Member {
+                               name: String, role: Gate.MemberRole, many: String) throws -> System.Member {
         guard let model = Gate.copyModel(in: binding)?.trimmedDescription,
               let value = binding.initializer?.value.as(DictionaryExprSyntax.self),
               value.content.is(TokenSyntax.self) else {
             throw SourceParseDiagnostic(message: many, source: variable)
         }
-        guard isLinked(variable) || variable.modifiers.contains(where: {
+        guard role.isLinked || variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
         }) else {
             throw SourceParseDiagnostic(message: "Declare the copies as `@Owned private(set) var \(name): "
@@ -678,7 +662,7 @@ package enum WiredSystemSyntax {
                 source: variable)
         }
         var member = System.Member(handle: name, typeName: model, site: Syntax(variable), configuration: nil,
-            isLinked: isLinked(variable), capacity: try linkedCapacity(variable))
+            isLinked: role.isLinked, capacity: role.capacity)
         member.isCopies = true
         return member
     }
@@ -797,32 +781,6 @@ package enum WiredSystemSyntax {
             }
         }
         return property.declName.baseName.sourceIdentifierName
-    }
-
-    /// The capacity of a linked member's queues, `@Linked(capacity: 2)`: a whole-number literal of 1 or more. 1 when the
-    /// mark says none.
-    private static func linkedCapacity(_ variable: VariableDeclSyntax) throws -> Int {
-        guard let attribute = StructModelSyntax.attribute(named: "Linked", in: variable.attributes),
-              case .argumentList(let arguments)? = attribute.arguments, !arguments.isEmpty else { return 1 }
-        guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "capacity" else {
-            throw SourceParseDiagnostic(message: "Write a linked member as @Linked or @Linked(capacity: 2).",
-                source: attribute)
-        }
-        return try capacity(argument)
-    }
-
-    /// The capacity of a linked member's queues: a whole-number literal of 1 or more.
-    private static func capacity(_ argument: LabeledExprSyntax) throws -> Int {
-        if argument.expression.is(KeyPathExprSyntax.self) {
-            throw SourceParseDiagnostic(message: "A capacity read from the model's Configuration is not supported yet. "
-                + "Write the capacity as a number: capacity: 2.", source: argument)
-        }
-        guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
-              let value = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")), value >= 1 else {
-            throw SourceParseDiagnostic(message: "Write the capacity as a whole number of 1 or more: capacity: 2. "
-                + "A message to or from a linked member waits for at least one place.", source: argument)
-        }
-        return value
     }
 
     /// The own part of `system`: the struct with `removed` (its members, its @Outputs methods and its claims) blanked
