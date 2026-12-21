@@ -147,13 +147,14 @@ package enum WiredSystemSyntax {
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
             let finder = LinkedReferenceFinder(peers: peers, receivers: receivers)
             // An `@Outputs(of: \Self.chime)` names its member in the attribute: only the method's body is own code.
-            if let function = item.decl.as(FunctionDeclSyntax.self), isHandler(function) {
-                function.body.map { finder.walk($0) }
+            let handler = handlers.first { $0.declaration.id == item.decl.id }
+            if let handler {
+                handler.declaration.body.map { finder.walk($0) }
             } else {
                 finder.walk(item.decl)
             }
             if let function = item.decl.as(FunctionDeclSyntax.self) {
-                let origin = handlers.first { $0.declaration.id == function.id }?.memberHandle ?? ownRole
+                let origin = handler?.memberHandle ?? ownRole
                 for role in finder.sends {
                     sites[role, default: []].append(origin + "." + function.name.text)
                 }
@@ -252,83 +253,6 @@ package enum WiredSystemSyntax {
         }
     }
 
-    /// Whether `declaration` is a model with members: it marks a member `@Owned` or `@Linked`, or has an `@Outputs`
-    /// method.
-    package static func recognizes(_ declaration: some DeclGroupSyntax) -> Bool {
-        declaration.memberBlock.members.contains {
-            $0.decl.as(VariableDeclSyntax.self).map(isMarkedMember) == true
-                || $0.decl.as(FunctionDeclSyntax.self).map(isHandler) == true
-        }
-    }
-
-    /// Whether `variable` carries `@Owned` or `@Linked`: a model holding one has members.
-    private static func isMarkedMember(_ variable: VariableDeclSyntax) -> Bool {
-        StructModelSyntax.attribute(named: "Owned", in: variable.attributes) != nil
-            || StructModelSyntax.attribute(named: "Linked", in: variable.attributes) != nil
-    }
-
-    package static func isHandler(_ function: FunctionDeclSyntax) -> Bool {
-        StructModelSyntax.attribute(named: "Outputs", in: function.attributes) != nil
-    }
-
-    /// The `@Outputs(of: \.member)` methods of `system`, each with the member it takes the outputs of.
-    private static func handlers(of system: StructDeclSyntax, members: [System.Member], qualifiers: Set<String>) throws
-        -> [Handler] {
-        var handled: Set<String> = []
-        return try system.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter(isHandler).map { function in
-            let form = "@Outputs(of: \\.member) mutating func name(_ output: Member.Output)"
-            guard let attribute = StructModelSyntax.attribute(named: "Outputs", in: function.attributes),
-                  case .argumentList(let arguments)? = attribute.arguments, arguments.count == 1,
-                  let argument = arguments.first, argument.label?.text == "of" else {
-                throw SourceParseDiagnostic(message: "Write a handler as \(form). A linked member's capacity is on "
-                    + "its mark: @Linked(capacity: 2).", source: function.attributes)
-            }
-            // An owned member is named by its property, a linked one by its door: Swift locks a linked property.
-            guard let path = keyPathMember(argument.expression, qualifiers: qualifiers),
-                  let member = members.first(where: { $0.handle == (path.hasPrefix("$") ? String(path.dropFirst()) : path) })
-            else {
-                throw SourceParseDiagnostic(message: "Name a member marked @Owned or @Linked with a key path to it: "
-                    + "@Outputs(of: \\Self.bell) for an owned member, @Outputs(of: \\Self.$chime) for a linked one.",
-                    source: argument)
-            }
-            guard member.isLinked == path.hasPrefix("$") else {
-                throw SourceParseDiagnostic(message: member.isLinked
-                    ? "'\(member.handle)' is @Linked: name it by its door, @Outputs(of: \\Self.$\(member.handle))."
-                    : "'\(member.handle)' is @Owned: name it by its property, @Outputs(of: \\Self.\(member.handle)).",
-                    source: argument)
-            }
-            let handle = member.handle
-            guard handled.insert(handle).inserted else {
-                throw SourceParseDiagnostic(message: "'\(handle)' already has an @Outputs method. One method takes every "
-                    + "output of a member: switch over it.", source: function.name)
-            }
-            // A dictionary of copies says which copy spoke: `(_ output: Member.Output, from id: MemberID<Member>)`.
-            let parameters = function.signature.parameterClause.parameters
-            let copyForm = "@Outputs(of: \\Self.\(handle)) mutating func name(_ output: Output, "
-                + "from id: MemberID<\(member.typeName)>)"
-            guard parameters.count == (member.isCopies ? 2 : 1),
-                  !member.isCopies || parameters.last.map({
-                      $0.firstName.text == "from" && Gate.memberIDArgument(in: $0.type)?.trimmedDescription == member.typeName
-                  }) == true,
-                  function.signature.effectSpecifiers?.asyncSpecifier == nil,
-                  function.signature.returnClause == nil,
-                  function.modifiers.contains(where: { $0.name.text == "mutating" }) else {
-                throw SourceParseDiagnostic(message: member.isCopies
-                    ? "Write the handler of the copies in '\(handle)' as \(copyForm): the output, the copy's id, no "
-                        + "result, not async."
-                    : "Write a handler as \(form): one parameter, the member's output, no result, not async.",
-                    source: function.signature)
-            }
-            if let marked = ["Action", "Process", "Step"].first(where: {
-                StructModelSyntax.attribute(named: $0, in: function.attributes) != nil
-            }) {
-                throw SourceParseDiagnostic(message: "A handler is not also @\(marked): it runs when its member's output "
-                    + "arrives.", source: function.attributes)
-            }
-            return Handler(memberHandle: handle, method: function.name.sourceIdentifierName, declaration: function)
-        }
-    }
-
     /// The outputs that `handler` drops: each `.name` or `.name(_)` pattern of a case of its body's one `switch` over
     /// its parameter whose only statement is `break`. A `default:` case drops nothing: only a named output is dropped.
     static func droppedOutputs(of handler: FunctionDeclSyntax) -> [String] {
@@ -410,7 +334,7 @@ package enum WiredSystemSyntax {
 
     /// The model with members written in `declaration`, or nil when it has none.
     package static func read(_ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil) throws -> System? {
-        guard checked?.header?.isSystem ?? recognizes(declaration) else { return nil }
+        guard checked?.header?.isSystem ?? Gate.hasMembers(declaration) else { return nil }
         guard let system = declaration.as(StructDeclSyntax.self) else {
             throw SourceParseDiagnostic(message: "Declare a system as a struct holding its models.", source: declaration)
         }
@@ -432,7 +356,12 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
         }
+        var handlers: [Handler] = []
         for (index, item) in system.memberBlock.members.enumerated() {
+            if let handler = header.outputHandlers[index], let method = item.decl.as(FunctionDeclSyntax.self) {
+                handlers.append(Handler(memberHandle: handler.handle, method: method.name.sourceIdentifierName, declaration: method))
+                continue
+            }
             guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
             if let claim = try systemClaim(variable, index: index, header: header) {
                 claims.append(claim)
@@ -453,7 +382,6 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Give the claim '\(claim.name)' a name that is not a built-in check "
                 + "(\(builtInCheckNames.sorted().joined(separator: ", "))).", source: claim.declaration)
         }
-        let qualifiers: Set<String> = ["Self", system.name.sourceIdentifierName]
         // The system's own configuration: each stored `let` without a value that is no member. Its init sets them and
         // builds the members that have no value of their own.
         let configuration = try stored.filter { field in
@@ -482,7 +410,6 @@ package enum WiredSystemSyntax {
                 }
             }
         }
-        let handlers = try handlers(of: system, members: instances, qualifiers: qualifiers)
         let fields = Set(configuration.map(\.field.name))
         for member in members {
             for argument in member.configuration ?? [] {
@@ -629,7 +556,7 @@ package enum WiredSystemSyntax {
         // because they are not `SystemMemberModel`s. A wired model is a member like any other, and so is a model with a
         // @Process: its turns are inside steps of the system.
         if let model = system.memberBlock.members.lazy.compactMap({ $0.decl.as(StructDeclSyntax.self) })
-            .first(where: { $0.name.sourceIdentifierName == typeName }), !recognizes(model) {
+            .first(where: { $0.name.sourceIdentifierName == typeName }), !Gate.hasMembers(model) {
             // A Configuration is a stored `let` without a value. A system gives its members none.
             let configured = model.memberBlock.members.contains { item in
                 guard let field = item.decl.as(VariableDeclSyntax.self), field.bindingSpecifier.tokenKind == .keyword(.let),
@@ -708,18 +635,6 @@ package enum WiredSystemSyntax {
         return prefix + "." + member.declName.baseName.text
     }
 
-    private static func keyPathMember(_ expression: ExprSyntax, qualifiers: Set<String>) -> String? {
-        guard let path = expression.as(KeyPathExprSyntax.self), path.components.count == 1,
-              case .property(let property)? = path.components.first?.component,
-              property.declName.argumentNames == nil else { return nil }
-        if let root = path.root {
-            guard let name = root.as(IdentifierTypeSyntax.self)?.name.sourceIdentifierName, qualifiers.contains(name) else {
-                return nil
-            }
-        }
-        return property.declName.baseName.sourceIdentifierName
-    }
-
     /// The own part of `system`: the struct with `removed` (its members, its @Outputs methods and its claims) blanked
     /// out, its actions and the effects it requests. Nil when nothing is left but helpers and types.
     private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
@@ -766,7 +681,7 @@ package enum WiredSystemSyntax {
         }
         let view = try blanked(system, removing: removed.union(users.helpers), emptying: users.actions)
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
-        if !handlers.isEmpty, requests.found.isEmpty, !StructModelSyntax.recognizes(view) { return nil }
+        if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
         return System.Own(view: view, actions: names, actionLabels: labels, outputs: requests.found)
     }
 

@@ -25,7 +25,7 @@ package enum ModelSourceCompiler {
 
     /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.
     package static func isStructModel(_ declaration: some DeclGroupSyntax) -> Bool {
-        declaration.as(StructDeclSyntax.self).map(StructModelSyntax.recognizes) == true
+        Gate.isStructModel(declaration)
     }
 
     /// Keep the exact declaration that supplied the machine for State, Action and initializer generation.

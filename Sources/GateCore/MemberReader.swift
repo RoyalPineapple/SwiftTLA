@@ -205,7 +205,7 @@ struct Holding {
     }
 
     /// `@Outputs(of: \\Self.name)` methods, by the member's property name.
-    var handlers: [String: FunctionDeclSyntax] = [:]
+    var handlers: [String: Gate.OutputHandler.Bound] = [:]
     /// Output methods in declaration order. The dictionary above also contains
     /// inline owned handlers, which have no queue.
     var linkedHandlers: [String] = []
@@ -714,17 +714,10 @@ extension StmtReader {
         if case .enumCase(let index, _) = output.kind { said = index }
         let visit = "\(held.name).\(said.map(String.init) ?? "?")"
         guard !holding.active.contains(visit) else {
-            throw expressions.refuse(method.name,
+            throw expressions.refuse(method.declaration.name,
                 "Carrying `\(held.name)`'s outputs did not end, but the loop check passed; this is a defect in SwiftTLA.")
         }
-        let parameters = Array(method.signature.parameterClause.parameters)
-        // Copies say which copy spoke: `from id: MemberID<Light>`.
-        let wanted = held.copies == nil ? 1 : 2
-        guard let parameter = parameters.first, parameters.count == wanted, let body = method.body else {
-            throw expressions.refuse(method.signature, held.copies == nil
-                ? "An `@Outputs(of:)` method takes the output as its one parameter."
-                : "An `@Outputs(of:)` method of copies takes the output and the copy's id: `(_ output: Out, from id: MemberID<Model>)`.")
-        }
+        let parameter = method.output
         var inner = self
         inner.holding.active.append(visit)
         let saved = scope.parameters
@@ -734,11 +727,11 @@ extension StmtReader {
             let id = block.bind((parameter.secondName ?? parameter.firstName).text, output.type, at: expressions.span(parameter))
             inner.holding.known[id] = said
             var bound: [Stmt] = [.local(id, output, at)]
-            if let copies = held.copies, let speaker = parameters.last {
+            if let copies = held.copies, let speaker = method.speaker {
                 let key = block.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                 bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
             }
-            return (bound, try inner.read(body.statements, &block))
+            return (bound, try inner.read(method.body.statements, &block))
         }
     }
 

@@ -241,30 +241,11 @@ package struct StructModelSyntax {
             effects: effectDeclaration)
     }
 
-    /// A struct model has an action, a process, an assumption, a constraint, a stored property or outputs. A struct
-    /// holding member models marked `@Owned` or `@Linked` is a model with members, read by `WiredSystemSyntax`.
-    static func recognizes(_ model: StructDeclSyntax) -> Bool {
-        (try? Gate.outputDeclaration(in: model)) != nil || model.memberBlock.members.contains { member in
-            if let function = member.decl.as(FunctionDeclSyntax.self) {
-                return actionAttribute(function) != nil || attribute(named: "Process", in: function.attributes) != nil
-            }
-            guard let property = member.decl.as(VariableDeclSyntax.self) else { return false }
-            return attribute(named: "Assumption", in: property.attributes) != nil
-                || attribute(named: "Constraint", in: property.attributes) != nil
-        } || (!WiredSystemSyntax.recognizes(model) && model.memberBlock.members.contains { member in
-            guard let property = member.decl.as(VariableDeclSyntax.self),
-                  !property.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) else { return false }
-            return property.bindings.contains { binding in
-                binding.accessorBlock.map { $0.isObserverOnly } ?? true
-            }
-        })
-    }
-
     /// The driver has already normalized throwing methods and model words.
     static func read(
         _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult
     ) throws -> Self? {
-        guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
+        guard let model = declaration.as(StructDeclSyntax.self), Gate.isStructModel(model, isSystem: checked.header?.isSystem) else { return nil }
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
         guard let header = checked.header else {
@@ -321,7 +302,7 @@ package struct StructModelSyntax {
             guard variable.bindings.count == 1, let binding = variable.bindings.first else {
                 throw SourceParseDiagnostic(message: "Declare one model property per line.", source: variable)
             }
-            if let accessors = binding.accessorBlock, !accessors.isObserverOnly {
+            if let accessors = binding.accessorBlock, !Gate.isStored(binding) {
                 guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
                       let body = accessors.getterBody else {
                     throw SourceParseDiagnostic(message: "A derived model property has only a getter.", source: binding)
@@ -539,10 +520,5 @@ extension AccessorBlockSyntax {
             guard list.count == 1, let getter = list.first, getter.accessorSpecifier.text == "get" else { return nil }
             return getter.body?.statements
         }
-    }
-
-    var isObserverOnly: Bool {
-        guard case .accessors(let list) = accessors else { return false }
-        return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
     }
 }

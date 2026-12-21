@@ -148,6 +148,7 @@ struct ModelReader {
         // Stored properties first, so a body can name a property declared below it.
         var computed: [VariableDeclSyntax] = []
         var functions: [FunctionDeclSyntax] = []
+        var handlers: [(String, Gate.OutputHandler.Bound)] = []
         for (index, member) in declaration.memberBlock.members.enumerated() {
             checks[member.decl.id] = header.checks[index]
             projections[member.decl.id] = header.refinements[index]
@@ -316,7 +317,14 @@ struct ModelReader {
                     slots.append(Slot(name: label, type: type, start: start, at: at, node: variable))
                     scope.declare(field: name, type)
                 } else if let function = member.decl.as(FunctionDeclSyntax.self) {
-                    functions.append(function)
+                    if let handler = header.outputHandlers[index] {
+                        guard let method = handler.bind(function) else {
+                            throw expressions.refuse(function, "An output handler needs an output and a body.")
+                        }
+                        handlers.append((handler.role, method))
+                    } else {
+                        functions.append(function)
+                    }
                 } else if member.decl.is(InitializerDeclSyntax.self) {
                     continue
                 } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) || member.decl.is(TypeAliasDeclSyntax.self) {
@@ -612,6 +620,15 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        for (role, method) in handlers {
+            guard let held = holding.owned[role] else {
+                refusals.append(expressions.refuse(method.declaration.name, "Handle the outputs of a member constructed by this model."))
+                continue
+            }
+            holding.handlers[role] = method
+            if held.queues != nil { holding.linkedHandlers.append(role) }
+        }
+
         var preferred: [String: ExprSyntax]?
         var others: [VariableDeclSyntax] = []
         for variable in computed {
@@ -664,21 +681,6 @@ struct ModelReader {
                 case .temporal: temporalFunctions.append((function, check))
                 default: throw expressions.refuse(function, check.role.methodForm)
                 }
-                return
-            }
-            if let mark = function.attributes.attribute(Vocabulary.outputs) {
-                let form = "Write `@Outputs(of: \\Self.member)`."
-                guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first, only.label?.text == "of",
-                    let path = only.expression.as(KeyPathExprSyntax.self), path.components.count == 1,
-                    let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self)
-                else { throw expressions.refuse(mark, form) }
-                let name = property.declName.baseName.text
-                guard owned.contains(where: { $0.name == name }) else {
-                    throw expressions.refuse(property, "`\(name)` is not a member of this model.")
-                }
-                guard holding.handlers[name] == nil else { throw expressions.refuse(mark, "`\(name)` has one `@Outputs(of:)` method.") }
-                holding.handlers[name] = function
-                if holding.owned[name]?.queues != nil { holding.linkedHandlers.append(name) }
                 return
             }
             if let input = header.action(of: function, in: declaration) {
@@ -1080,7 +1082,7 @@ struct ModelReader {
         let ownedHeld = holding.owned.values.filter { $0.queues == nil }
         let reading = OutputGraphReader.read(
             declaration, owned: Dictionary(uniqueKeysWithValues: ownedHeld.map { ($0.name, $0.member.model.name.swift) }),
-            handlers: holding.handlers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) },
+            handlers: holding.handlers.sorted { $0.key < $1.key }.map { ($0.key, $0.value.declaration) },
             isAction: { $0.attributes.has(Vocabulary.action) }
         ) { site in
             let line = locations.location(for: site.positionAfterSkippingLeadingTrivia).line
@@ -1248,7 +1250,7 @@ struct ModelReader {
         var deliveryNames = Set(actions.map { $0.name.tla ?? $0.name.unescapedSwift })
         var handlerNames: [String: String] = [:]
         for role in holding.linkedHandlers {
-            guard let method = holding.handlers[role] else { continue }
+            guard let method = holding.handlers[role]?.declaration else { continue }
             do throws(Refusal) {
                 let label = try ModelReader.rename(method.attributes, expressions) ?? method.name.text
                 handlerNames[role] = label
@@ -1320,24 +1322,19 @@ struct ModelReader {
             }
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                 func handler(_ output: Expr, _ inner: inout Scope) throws(Refusal) -> [Stmt] {
-                    guard let method, let code = method.body else { return [] }
-                    let parameters = method.signature.parameterClause.parameters
-                    guard let parameter = parameters.first, parameters.count == (held.copies == nil ? 1 : 2) else {
-                        throw expressions.refuse(method.signature, held.copies == nil
-                            ? "An `@Outputs(of:)` method takes the output as its one parameter."
-                            : "A handler for linked copies takes an output and `from id: MemberID<Model>`.")
-                    }
+                    guard let method else { return [] }
+                    let parameter = method.output
                     return try inner.block { (handlerScope: inout Scope) throws(Refusal) -> [Stmt] in
                         let id = handlerScope.bind((parameter.secondName ?? parameter.firstName).text, output.type, at: at)
                         var bound: [Stmt] = [.local(id, output, at)]
-                        if let copies = held.copies, let speaker = parameters.last {
-                            guard speaker.firstName.text == "from", try types.read(speaker.type) == copies.type else {
+                        if let copies = held.copies, let speaker = method.speaker {
+                            guard try types.read(speaker.type) == copies.type else {
                                 throw expressions.refuse(speaker, "Name the sender with `from id: \(copies.type)`.")
                             }
                             let key = handlerScope.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                             bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
                         }
-                        return bound + (try statements.read(code.statements, &handlerScope))
+                        return bound + (try statements.read(method.body.statements, &handlerScope))
                     }
                 }
                 let (message, taken) = try next(outbox, of: held, called: "reply", at: at, &inner)
@@ -1363,7 +1360,7 @@ struct ModelReader {
             }
             let formal = handlerNames[held.name] ?? deliveryLabel(String(held.name.dropFirst()) + "_outputs")
             return .init(name: Name("\(held.name).outputs", tla: formal), parameters: [], fairness: .weak, body: body,
-                span: method.map { expressions.span($0) } ?? at)
+                span: method.map { expressions.span($0.declaration) } ?? at)
         }
         /// The front of a queue, bound to `called`, and the queue without it.
         func next(_ queue: FieldID, of held: Held, called: String, at: SourceSpan, _ inner: inout Scope) throws(Refusal) -> (Expr, [Stmt]) {

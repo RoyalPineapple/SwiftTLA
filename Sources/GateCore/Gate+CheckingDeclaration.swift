@@ -64,9 +64,10 @@ extension Gate {
     }
 
     static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> (
-        checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration], members: MemberDeclarations
+        checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration], members: MemberDeclarations, initializer: ModelInitializer?
     ) {
         var members = MemberDeclarations()
+        var pending: [(Int, FunctionDeclSyntax, AttributeSyntax)] = []
         var refinements: [Int: RefinementDeclaration] = [:]
         var result: [Int: CheckingDeclaration] = [:]
         for (index, member) in model.memberBlock.members.enumerated() {
@@ -74,13 +75,14 @@ extension Gate {
             if let variable = member.decl.as(VariableDeclSyntax.self), let mark = try MemberRole(variable) {
                 members.roles[index] = mark
                 if let field = StoredProperty(member) {
-                    members.heldNames.insert(field.name)
+                    members.targets[field.name] = HandlerTarget(role: mark, identifier: field.identifier,
+                        copies: copyModel(in: field.binding), constructed: field.binding.initializer != nil)
                 }
                 if mark.isLinked, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
                     members.linkedNames.insert(name)
                 }
-            } else if member.decl.is(FunctionDeclSyntax.self), attributes.has(Vocabulary.outputs) {
-                members.hasHandlers = true
+            } else if let method = member.decl.as(FunctionDeclSyntax.self), let mark = handlerMark(method) {
+                pending.append((index, method, mark))
             }
             var role: CheckingRole?
             var refinement: AttributeSyntax?
@@ -118,6 +120,17 @@ extension Gate {
                 name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
                 fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil)
         }
+        let initializer = try ModelInitializer(model, wiring: members)
+        var handled: Set<String> = []
+        for (index, method, mark) in pending {
+            let handler = try OutputHandler(method, mark: mark, model: Name.unescaped(model.name.text),
+                targets: members.targets, initializer: initializer)
+            guard handled.insert(handler.handle).inserted else {
+                throw HeaderError(message: "'\(handler.handle)' already has an @Outputs method. One method takes every "
+                    + "output of a member: switch over it.", source: method.name)
+            }
+            members.handlers[index] = handler
+        }
         if members.isSystem {
             for index in refinements.keys.sorted() {
                 if let node = refinements[index]?.systemProjection {
@@ -126,7 +139,7 @@ extension Gate {
                 }
             }
         }
-        return (result, refinements, members)
+        return (result, refinements, members, initializer)
     }
 
     private static func checkingIdentifier(_ declaration: DeclSyntax, role: CheckingRole) throws(HeaderError) -> TokenSyntax {

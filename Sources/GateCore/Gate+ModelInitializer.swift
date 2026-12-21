@@ -67,7 +67,7 @@ extension Gate {
                         throw HeaderError(message: "`\(key)` takes the parameter of the same name, unchanged.", source: assignment.value)
                     }
                 } else {
-                    if wiring.isSystem, !wiring.heldNames.contains(key) || !assignment.value.is(FunctionCallExprSyntax.self) {
+                    if wiring.isSystem, wiring.targets[key] == nil || !assignment.value.is(FunctionCallExprSyntax.self) {
                         throw HeaderError(message: "The init of a model with members sets each configuration field from the parameter "
                             + "of its name (`self.count = count`) and builds members (`scc = SCC(count: count)`), and does nothing else.",
                             source: item)
@@ -79,6 +79,10 @@ extension Gate {
                 throw HeaderError(message: "Store the setting with `self.\(missing) = \(missing)`.", source: initializer.signature)
             }
             starts = stores
+        }
+
+        func constructs(_ name: String) -> Bool {
+            starts.values.contains { Name.unescaped($0) == name }
         }
 
         package func stateStarts(in initializer: InitializerDeclSyntax) throws(HeaderError) -> [Start] {

@@ -167,7 +167,7 @@ private struct Pass {
             else { continue }
             let name = variable.bindings.first?.pattern.trimmedDescription ?? "this property"
             if has(variable.modifiers, "static") || has(variable.modifiers, "class") {
-                guard variable.bindings.contains(where: isStored) else { continue }
+                guard variable.bindings.contains(where: Gate.isStored) else { continue }
                 let fix = variable.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil })
                     ? FixIt(message: Gate.AuthoringFix(message: "Declare it `static let`"), changes: [
                         .replace(oldNode: Syntax(variable.bindingSpecifier),
@@ -183,7 +183,7 @@ private struct Pass {
                 continue
             }
             // A computed property with a setter changes state just as a stored `var` does.
-            let settable = variable.bindings.contains { isStored($0) || hasSetter($0) }
+            let settable = variable.bindings.contains { Gate.isStored($0) || hasSetter($0) }
             guard settable, !isPrivate(variable.modifiers), !hasPrivateSetter(variable.modifiers) else { continue }
             let setter = nestedInModel ? "fileprivate(set)" : "private(set)"
             report(.settableState, at: variable.bindings.first.map { Syntax($0.pattern) } ?? Syntax(variable),
@@ -212,7 +212,7 @@ private struct Pass {
                         + "identifier of the other part, instead.")
                 continue
             }
-            for binding in variable.bindings where isStored(binding) {
+            for binding in variable.bindings where Gate.isStored(binding) {
                 let name = binding.pattern.trimmedDescription
                 if let type = binding.typeAnnotation?.type {
                     checkStoredType(type, named: name, classes: classNames)
@@ -448,7 +448,7 @@ private struct Pass {
         var unordered: Set<String> = []
         for member in model.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            for binding in variable.bindings where isStored(binding) {
+            for binding in variable.bindings where Gate.isStored(binding) {
                 guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.spelling else { continue }
                 if let type = binding.typeAnnotation?.type, isUnordered(type) { unordered.insert(name) }
                 if binding.typeAnnotation == nil, let value = binding.initializer?.value, isUnorderedValue(value) {
@@ -479,7 +479,7 @@ private struct Pass {
         for member in model.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
             let isStatic = has(variable.modifiers, "static") || has(variable.modifiers, "class")
-            guard isStatic || !variable.bindings.allSatisfy(isStored) else { continue }
+            guard isStatic || !variable.bindings.allSatisfy(Gate.isStored) else { continue }
             let words = StartingValueWords(viewMode: .sourceAccurate)
             words.walk(variable)
             let name = variable.bindings.first?.pattern.trimmedDescription ?? "this property"
@@ -584,14 +584,6 @@ func attributeName(_ attribute: AttributeSyntax) -> String? {
     guard let name = attribute.attributeName.as(MemberTypeSyntax.self),
         name.baseType.as(IdentifierTypeSyntax.self)?.name.spelling == "SwiftTLAMacros" else { return nil }
     return name.name.spelling
-}
-
-/// A stored binding: no accessors, or only `willSet` and `didSet`.
-private func isStored(_ binding: PatternBindingSyntax) -> Bool {
-    guard let block = binding.accessorBlock else { return true }
-    guard case .accessors(let accessors) = block.accessors else { return false }
-    let observers: [TokenKind] = [.keyword(.willSet), .keyword(.didSet)]
-    return accessors.allSatisfy { observers.contains($0.accessorSpecifier.tokenKind) }
 }
 
 // MARK: - Visitors
