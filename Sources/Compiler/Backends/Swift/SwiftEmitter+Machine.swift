@@ -243,7 +243,7 @@ extension SwiftEmitter {
         let fields = model.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
         let marking = model.effectsType == nil ? "" : "var _model = _model\n_model._swiftTLARequester = _requester\n"
         // One inside step for each turn of the process, in the order of its turns: each candidate of the turn's action.
-        let turns = processTurnActions
+        let turns = model.processTurnActions
         if let process = model.surface.authoredStruct?.process, turns.count != process.turns.count {
             throw unsupported("a process turn of a system member without its action")
         }
@@ -264,17 +264,20 @@ extension SwiftEmitter {
             """
         // A model holding this one as `@Linked` sends it an action through `$member.send(_:)`, which names the action
         // the way a wire's delivery does.
-        let formalBody = turns.isEmpty ? "try _formalCall(for: action)"
-            : insideInputRejection + "\nreturn try _formalCall(for: action)"
+        let formalBody = inputGuard.isEmpty ? "try _formalCall(for: action)"
+            : inputGuard + "return try _formalCall(for: action)"
         let formalCall = model.supportsPublicActions ? """
             @_documentation(visibility: internal)
             public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
                 \(formalBody)
             }
             """ : ""
-        let inputs = model.surface.authoredActionNames.sorted { $0.key < $1.key }.compactMap { formal, name -> String? in
-            guard model.surface.authoredStruct?.actions[name] != nil else { return nil }
-            return "\(String(reflecting: name)): \(String(reflecting: formal))"
+        let inputs = model.inputActions.sorted {
+            program[$0.action.compiledAction].declaration.name < program[$1.action.compiledAction].declaration.name
+        }.map { entry, method in
+            let action = program[entry.compiledAction]
+            let name = method.name
+            return "\(String(reflecting: name)): \(String(reflecting: action.renderedName))"
         }
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
@@ -311,11 +314,10 @@ extension SwiftEmitter {
     private func systemActionsSource() throws -> String {
         var entries: [String] = [], names: [String] = [], calls: [String] = []
         // A turn of the process is no input: only the system takes it, as an inside step of the member.
-        let turns = Set(processTurnActions.map(\.compiledAction))
-        for api in model.api.actions where !turns.contains(api.compiledAction) {
+        for (api, method) in model.inputActions {
             let name = api.swiftIdentifier
             let bindings = api.bindings.filter(\.isPublic)
-            if let method = authoredMethod(of: api.compiledAction), returnsValue(method.name) {
+            if returnsValue(method.name) {
                 let parameters = try bindings.enumerated().map { position, binding in
                     let type = try swiftType(program.bindingTypes[binding.binder]!)
                     let label = method.labels[position].map { "`\($0)`" } ?? "_"
@@ -373,21 +375,26 @@ extension SwiftEmitter {
         """
     }
 
-    /// The actions of the turns of the process, in the order of its turns: the inside steps of a member of a system.
-    /// None for a model without a process.
-    private var processTurnActions: [GeneratedMachineAPI.Action] {
-        guard let process = model.surface.authoredStruct?.process else { return [] }
-        return process.turns.compactMap { turn in
-            model.api.actions.first { program[$0.compiledAction].declaration.name == turn.action }
-        }
+    private var inputGuard: String {
+        model.inputActions.count == model.api.actions.count ? ""
+            : "guard Self._isInput(action) else { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor }\n"
     }
 
-    /// Internal turns remain available for explicit step/replay, but never
-    /// accept the input routes used by applications and linked doors.
-    private var insideInputRejection: String {
-        processTurnActions.map {
-            "if case .\($0.swiftIdentifier) = action { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor }"
-        }.joined(separator: "\n")
+    /// The checker can step every action. Only an authored input can cross an application or linked boundary.
+    private var inputAdmission: String {
+        guard !inputGuard.isEmpty else { return "" }
+        let cases = model.inputActions.map { "case .\($0.action.swiftIdentifier): return true" }
+        let match = cases.isEmpty ? "false" : "switch action {\n" + cases.joined(separator: "\n") + "\ndefault: return false\n}"
+        return """
+        private static func _isInput(_ action: Action) -> \(nativeBoolType) {
+            \(match)
+        }
+        @_documentation(visibility: internal)
+        public func _acceptsArguments(_ action: Action) throws -> \(nativeBoolType) {
+            guard Self._isInput(action) else { return false }
+            return try actionCandidates().contains(action)
+        }
+        """
     }
 
     private mutating func machineBody() throws -> [DeclSyntax] {
@@ -505,7 +512,7 @@ extension SwiftEmitter {
         let requests = program.layout.variables.contains { $0.declaration.name == TransitionEffectCall.root }
             ? "Self._effectObservations(in: next._execution)" : "[]"
         // One inside step for each turn of the process, in the order of its turns, as a system numbers a member's.
-        let turns = processTurnActions
+        let turns = model.processTurnActions
         let insideCases = turns.enumerated().map { index, action in
             "case \(index + 1): return try _liveTurnOutcomes({ if case .\(action.swiftIdentifier) = $0 { true } else { false } }, "
                 + "requests: { next in \(requests) })"
@@ -529,12 +536,13 @@ extension SwiftEmitter {
         return try outputDeclarations() + nativeDeclarations("""
         @_documentation(visibility: internal)
         public var _liveState: State { state }
+        \(inputAdmission)
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            \(turns.isEmpty ? "" : insideInputRejection + "\n")var next = self
+            \(inputGuard)var next = self
             try next.step(action)
             return [(machine: next, requests: \(requests))]
         }
@@ -1556,20 +1564,8 @@ extension SwiftEmitter {
     }
 
     /// The author's method that `action` runs, when the machine steps through it.
-    func authoredMethod(of action: ActionID) -> (name: String, labels: [String?], turnIndex: Int?)? {
-        guard let authored = model.surface.authoredStruct,
-              let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
-        // A checked turn gets arguments from the call site. Only the family ID is an action binding.
-        if let process = authored.process,
-           let index = process.turns.firstIndex(where: { $0.action == program[action].declaration.name }) {
-            let turn = process.turns[index]
-            return (turn.name, turn.inputs.map(\.label), index)
-        }
-        // A process's `Terminating` step is the stutter after it finished, which the expansion writes as a method.
-        if program[action].isTermination, authored.process != nil { return ("_swiftTLATerminating", [], nil) }
-        let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-        guard let method = authored.actions[name], method.labels.count == program[action].bindings.count else { return nil }
-        return (name, method.labels, nil)
+    func authoredMethod(of action: ActionID) -> MacroCompilation.Method? {
+        model.methods[action]
     }
 
     private typealias ProcedureFrame = SwiftTLACheckedModel.Model.Process.Plan.Frame

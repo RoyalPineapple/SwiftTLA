@@ -121,14 +121,15 @@ extension SwiftTLACheckedModel.Model.Process {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
+    typealias Method = (name: String, labels: [String?], turnIndex: Int?)
+    let methods: [ActionID: Method]
+    let processTurnActions: [GeneratedMachineAPI.Action]
+    typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
+    let inputActions: [Input]
+    package let terminalActionName: String?
     /// Only reachable calls require a reply wire. Swift also checks unreachable source.
-    package var calledOperations: [String: Set<String>] {
-        var calls: [String: Set<String>] = [:]
-        for turn in surface.authoredStruct?.process?.turns ?? [] {
-            if let call = turn.call { calls[call.role, default: []].insert(call.sourceOperation) }
-        }
-        return calls
-    }
+    package let calledOperations: [String: Set<String>]
+
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
     /// neither (the own part of a model whose only own steps are `@Outputs` methods),
     /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
@@ -182,6 +183,39 @@ package final class MacroCompilation: Sendable {
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
+        let authored = surface.authoredStruct
+        let turns = authored?.process?.turns ?? []
+        let indices = Dictionary(uniqueKeysWithValues: turns.indices.map { (turns[$0].action, $0) })
+        var ordered = [GeneratedMachineAPI.Action?](repeating: nil, count: turns.count)
+        var inputs: [Input] = []
+        var methods: [ActionID: Method] = [:]
+        var calls: [String: Set<String>] = [:]
+        var terminal: String?
+        for entry in api.actions {
+            let id = entry.compiledAction
+            let action = program[id]
+            if let index = indices[action.declaration.name] {
+                let turn = turns[index]
+                ordered[index] = entry
+                methods[id] = (turn.name, turn.inputs.map(\.label), index)
+                if let call = turn.call { calls[call.role, default: []].insert(call.sourceOperation) }
+            } else if action.isTermination {
+                terminal = entry.swiftIdentifier
+                if authored?.process != nil { methods[id] = ("_swiftTLATerminating", [], nil) }
+            } else {
+                let name = surface.authoredActionNames[action.declaration.name] ?? action.declaration.name
+                if let method = authored?.actions[name], method.labels.count == action.bindings.count {
+                    let input: Method = (name, method.labels, nil)
+                    methods[id] = input
+                    inputs.append((entry, input))
+                }
+            }
+        }
+        self.methods = methods
+        inputActions = inputs
+        terminalActionName = terminal
+        processTurnActions = ordered.compactMap { $0 }
+        calledOperations = calls
         try Self.requireAuthoredSteps(program: program, surface: surface)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
@@ -504,10 +538,6 @@ package final class MacroCompilation: Sendable {
             guard let type = program.bindingTypes[parameter.binder], program.enums.hasAliasedCases(type) else { return nil }
             return parameter.reference.name
         }
-    }
-
-    package var terminalActionName: String? {
-        api.actions.first { program[$0.compiledAction].isTermination }?.swiftIdentifier
     }
 
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
