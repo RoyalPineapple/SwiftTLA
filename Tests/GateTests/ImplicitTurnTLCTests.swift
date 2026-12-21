@@ -49,3 +49,20 @@ extension CheckedOutputTLCTests {
         ])
     }
 }
+
+extension CheckedOutputTLCTests {
+    @Test func zeroResultViolatesOnlyTheSelectedNegativeClaimAtCompletion() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Frontend/ImplicitTurnFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        let model = try #require(result.models.first { $0.name.swift == "ImplicitDecline" }, "\(result.diagnostics)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, output, _) = try runTLC(model, in: directory)
+        #expect(status != 0)
+        #expect(output.contains("Invariant AlwaysPositive is violated"), "\(output)")
+        #expect(output.contains("accepted = FALSE") && output.contains("score = 0") && output.contains("answered = TRUE"))
+        #expect(!output.contains("score = 1\n"))
+    }
+}
