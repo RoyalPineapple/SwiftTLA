@@ -2,7 +2,6 @@ import Foundation
 import SwiftTLAGateCore
 import SwiftTLAExport
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
 
 @Suite("Checked record views in invariant predicates")
@@ -35,22 +34,25 @@ struct CheckedViewInvariantTests {
             _ = try? machine.violatedInvariants(checking: [.WithinLimit], atLevel: 1)
         }
     }
+
+    @Test("A view in a skipped branch cannot justify a later required read")
+    func requiredViewAfterSkippedBranchStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so the required read must stop the process.
+            guard var machine = try? CheckedViewInvariantMachine.Machine.makeMachine() else { return }
+            guard (try? machine.step(.replace)) != nil, machine.state.slot.firstValue == 0 else { return }
+            _ = try? machine.violatedInvariants(checking: [.RequiredView], atLevel: 1)
+        }
+    }
     #endif
 
-    @Test("A view in a skipped branch cannot justify a later read")
+    @Test("The skipped view needs no record but the required view holds with a record")
     func skippedViewCannotBeReused() throws {
-        let compiled = try syntaxSpecification(CheckedViewInvariantMachine.self, in: "CheckedViewInvariantFixtures.swift")
-        let property = try #require(compiled.semantics.behavior.invariants.first { $0.name == "WithinLimit" })
-        let predicate = property.predicate.expression
-        let slot = try #require(compiled.layout.variables.first { $0.declaration.name == "slot" })
-        let evaluator = IREvaluator(variableValues: [slot.id: .integer(0)], operators: compiled.semantics.operators)
-        // On the replaced state the left arm succeeds without checking the record.
-        let skipped = IRExpr(operation: .or, resultType: .bool,
-            children: [.value(.boolean(true)), predicate.children[0]])
-        let required = IRExpr(operation: .and, resultType: .bool,
-            children: [skipped, predicate.children[1]])
-        #expect(try evaluator.evaluate(skipped) == .boolean(true))
-        #expect(throws: EvalError.noMatchingCase) { try evaluator.evaluate(required) }
+        var machine = try CheckedViewInvariantMachine.Machine.makeMachine()
+        #expect(try machine.violatedInvariants(checking: [.SkippedView, .RequiredView], atLevel: 0).isEmpty)
+        try machine.step(.replace)
+        #expect(machine.state.slot.firstValue == 0)
+        #expect(try machine.violatedInvariants(checking: [.SkippedView], atLevel: 1).isEmpty)
     }
 
     @Test("The formal view is checked again after a skipped read")
