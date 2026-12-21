@@ -117,11 +117,15 @@ struct StmtReader {
             }
             return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
         }
-        if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
         if let call = expression.as(FunctionCallExprSyntax.self),
-            call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert" {
-            guard !scope.helpers.contains(where: { $0.name == "assert" }), scope.specializations.templates["assert"] == nil,
-                call.arguments.count == 1,
+            (call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert" && mutations["assert"]?.isMutating != true)
+                || expressions.swiftMember(call.calledExpression, named: "assert", in: scope) {
+            if call.calledExpression.is(DeclReferenceExprSyntax.self),
+                mutations["assert"] != nil || scope.helpers.contains(where: { $0.name == "assert" })
+                    || scope.specializations.templates["assert"] != nil {
+                throw expressions.refuse(call.calledExpression, "Write `Swift.assert(...)` to name the model primitive.")
+            }
+            guard call.arguments.count == 1,
                 let only = call.arguments.first, only.label == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
                 throw expressions.refuse(call, "Write `assert(condition)` with a Boolean condition.")
             }
@@ -129,6 +133,7 @@ struct StmtReader {
             guard test.type == .bool else { throw expressions.refuse(only, "An assertion checks a Boolean condition.") }
             return [.assertion(test, at)]
         }
+        if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
             do {
                 return try OutputRoute.standalone(output.field).emit(output.value, at: at)
@@ -469,7 +474,7 @@ struct TypeReader {
             }
             if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }
             if named.genericArgumentClause == nil, let found = expressions.records[named.name.text] { return .record(found) }
-            if named.genericArgumentClause == nil, let found = expressions.aliases[named.name.text] { return found }
+            if named.genericArgumentClause == nil, let found = expressions.aliases[Name.unescaped(named.name.text)] { return found }
         }
         throw expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
     }

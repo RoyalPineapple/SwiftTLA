@@ -1,3 +1,5 @@
+import SwiftTLAGateCore
+import SwiftTLAExport
 import Foundation
 import SwiftTLA
 import SwiftTLACompiler
@@ -19,9 +21,16 @@ struct CollectionConstructorBindingTests {
         let explicit = text.replacingOccurrences(of: "setResult = Set([2, 4])", with: "setResult = self.Set([2, 4])")
             .replacingOccurrences(of: "arrayResult = Array([2, 4])", with: "arrayResult = self.Array([2, 4])")
         try #require(explicit != text)
-        let actual = try CompiledModel(source: text, declarationNamed: "CollectionMemberBindingModel").render()
-        let control = try CompiledModel(source: explicit, declarationNamed: "CollectionMemberBindingModel").render()
-        #expect(actual.tlaBundle.root.tla == control.tlaBundle.root.tla)
+        let actual = try checkedModel(source: text, declaration: "CollectionMemberBindingModel").exported()
+        let control = try checkedModel(source: explicit, declaration: "CollectionMemberBindingModel").exported()
+        #expect(actual.tla == control.tla)
+        #expect(actual.tla.contains("setResult' = Set(<<2, 4>>)"))
+        #expect(actual.tla.contains("arrayResult' = Array(<<2, 4>>)"))
+        #expect(actual.tla.contains("setResult' = {2, 4}"))
+        #expect(actual.tla.contains("arrayResult' = <<2, 4>>"))
+        let shadowed = text.replacingOccurrences(of: "struct CollectionMemberBindingModel {",
+            with: "struct CollectionMemberBindingModel { typealias Swift = Int")
+        #expect(!Gate.check(source: shadowed, file: "Shadowed.swift").diagnostics.isEmpty)
     }
 
     @Test func moduleQualifiedConstructorsKeepTheirOwnBehavior() throws {

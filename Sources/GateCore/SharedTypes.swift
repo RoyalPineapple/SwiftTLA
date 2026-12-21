@@ -53,7 +53,7 @@ extension ExprReader {
                         guard alias.genericParameterClause == nil else {
                             throw refuse(alias.name, "A generic `typealias` is not in the subset.")
                         }
-                        aliases[alias.name.text] = try TypeReader(expressions: self).read(alias.initializer.value)
+                        aliases[Name.unescaped(alias.name.text)] = try TypeReader(expressions: self).read(alias.initializer.value)
                     }
                     return false
                 } catch {

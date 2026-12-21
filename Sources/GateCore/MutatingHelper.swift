@@ -10,6 +10,7 @@ struct MutatingHelper {
         let type: ModelType
     }
 
+    let isMutating: Bool
     let parameters: [Parameter]
     let body: CodeBlockItemListSyntax
 
@@ -34,6 +35,7 @@ struct MutatingHelper {
             let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
             parameters.append(Parameter(label: label, name: name, type: try types.read(parameter.type)))
         }
+        isMutating = function.modifiers.contains { $0.name.tokenKind == .keyword(.mutating) }
         self.parameters = parameters
         body = code.statements
     }

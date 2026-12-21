@@ -472,7 +472,8 @@ struct ExprReader {
             return try apply(.recordReturning, [value, result], call, span(call))
         }
         if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text {
-            if scope.localFunctions.contains(where: { $0.function.name == name }) || scope.forwarded[name] != nil {
+            if scope.localFunctions.contains(where: { $0.function.name == name }) || scope.forwarded[name] != nil
+                || (["Array", "Set"].contains(name) && !scope.functions(name).isEmpty) {
                 return try helperCall(name, call, &scope)
             }
             let qualified = scope.library.map { "\($0).\(name)" } ?? name
@@ -507,15 +508,20 @@ struct ExprReader {
         return try declaredCall(call, &scope, expecting: expecting)
     }
 
+    func swiftMember(_ node: ExprSyntax, named name: String, in scope: Scope) -> Bool {
+        guard let member = node.as(MemberAccessExprSyntax.self), member.declName.baseName.text == name,
+            member.declName.argumentNames == nil, let owner = member.base?.as(DeclReferenceExprSyntax.self),
+            owner.baseName.text == "Swift", scope.reference("Swift", at: span(node)) == nil else { return false }
+        return modelName != "Swift" && enums["Swift"] == nil && records["Swift"] == nil && aliases["Swift"] == nil
+    }
+
     private func standardCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr? {
         let at = span(call)
         func isSet(_ base: ExprSyntax) -> Bool {
-            if base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set" { return true }
-            guard let member = base.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "Set",
-                member.declName.argumentNames == nil, let owner = member.base?.as(DeclReferenceExprSyntax.self),
-                owner.baseName.text == "Swift", scope.reference("Swift", at: at) == nil else { return false }
-            return modelName != "Swift" && enums["Swift"] == nil && records["Swift"] == nil && aliases["Swift"] == nil
+            base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set" || swiftMember(base, named: "Set", in: scope)
         }
+        let isArray = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Array"
+            || swiftMember(call.calledExpression, named: "Array", in: scope)
         // A specialization supplies the type of an empty collection or unqualified enum cases.
         func setElement(_ base: ExprSyntax) throws(Refusal) -> ModelType? {
             guard let generic = base.as(GenericSpecializationExprSyntax.self),
@@ -573,14 +579,14 @@ struct ExprReader {
             let element = try TypeReader(expressions: self).read(TypeSyntax(IdentifierTypeSyntax(name: named.baseName)))
             return try malformed(call) { () throws(Expr.Malformed) in try .arrayLiteral([], of: element, at: at) }
         }
-        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Array", call.trailingClosure == nil,
+        if isArray, call.trailingClosure == nil,
             call.arguments.map({ $0.label?.text }) == ["repeating", "count"], let first = call.arguments.first, let last = call.arguments.last {
             let value = try read(first.expression, &scope, expecting: expecting?.element)
             let count = try read(last.expression, &scope, expecting: .int)
             return try apply(.arrayRepeating, [value, count], call, at)
         }
         // `Array(xs.dropFirst())` and its kin: a new array from part of another.
-        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Array", call.arguments.count == 1,
+        if isArray, call.arguments.count == 1,
             let inner = call.arguments.first?.expression.as(FunctionCallExprSyntax.self), inner.trailingClosure == nil,
             let access = inner.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base,
             let view = Subset.views[access.declName.baseName.text] {
@@ -599,10 +605,11 @@ struct ExprReader {
             }
             return try apply(view.op, [receiver, try read(count.expression, &scope, expecting: .int)], call, at)
         }
-        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Array",
-            call.trailingClosure == nil, call.arguments.count == 1, let only = call.arguments.first, only.label == nil {
-            let range = try read(only.expression, &scope)
-            if case .range = range.type { return try apply(.rangeArray, [range], call, at) }
+        if isArray, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+            call.arguments.count == 1, let only = call.arguments.first, only.label == nil {
+            let value = try read(only.expression, &scope, expecting: only.expression.is(ArrayExprSyntax.self) ? expecting : nil)
+            if case .range = value.type { return try apply(.rangeArray, [value], call, at) }
+            if case .array = value.type { return value }
         }
         // `min(a, b)`, `max(a, b)` and `abs(x)`, unless the model has a function of that name.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let op = Subset.free[callee.baseName.text],

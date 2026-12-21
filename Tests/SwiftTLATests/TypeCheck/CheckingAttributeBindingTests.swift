@@ -1,3 +1,4 @@
+import SwiftTLAExport
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -17,9 +18,10 @@ struct CheckingAttributeBindingTests {
         try generated.send(.advance)
         #expect(try generated.violatedInvariants(atLevel: 1) == [.AtMostZero])
 
-        let model = try CompiledModel(contentsOf: testSourceFile("CheckingAttributeBindingFixtures.swift"),
-            declarationNamed: "QualifiedCheckingAttributeControl")
-        #expect(try model.render().invariantNames.contains("AtMostZero"))
+        let source = try String(contentsOf: testSourceFile("CheckingAttributeBindingFixtures.swift"), encoding: .utf8)
+        let exported = try checkedModel(source: source, declaration: "QualifiedCheckingAttributeControl").exported()
+        #expect(exported.configuration.contains("INVARIANT AtMostZero"))
+        #expect(exported.tla.contains("AtMostZero == value = 0"))
     }
 
     @Test(arguments: ["Invariant", "Reachable", "Temporal", "Assumption", "Constraint", "Symmetry"])

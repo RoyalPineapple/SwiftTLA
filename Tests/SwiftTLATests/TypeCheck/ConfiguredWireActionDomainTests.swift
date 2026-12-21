@@ -7,8 +7,7 @@ extension ExecutableFieldIdentityTests {
     @Test("TLC checks signed and cross-limb wire ranges and explores the emitted Next",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredWireActionDomains() throws {
-        let model = try compiledFixture(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
-        let bundle = try model.render().tlaBundle
+        let bundle = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift").bundle
         try #require(bundle.usesConfiguredInt64)
 
         func word(_ high: Int, _ first: Int, _ second: Int, _ low: Int) -> String {
