@@ -165,6 +165,11 @@ extension Model {
                             declarations.append(.define(before, parameters: parameters, as: writes))
                             checks.actionBefore[actionName] = before
                         }
+                        if let sites = failure.sites {
+                            let name = translate.fresh(actionName.text + "_sites")
+                            declarations.append(.define(name, parameters: parameters, as: sites))
+                            checks.actionSites[actionName] = name
+                        }
                     case .unordered: checks.unorderedFailures.insert(actionName)
                     }
                 }

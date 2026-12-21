@@ -30,22 +30,25 @@ struct Sequencer {
     }
 
     func step(_ body: [Stmt], _ scope: Translator.Scope) throws(ExportDefect) -> Step {
-        // With repeated assignments a copied expression can no longer identify
-        // which write a later read used. Give each write its own local name.
+        // Keep physical bindings for repeated assignments and direct copies.
+        // Equal values alone cannot identify which write a later read used.
         var fields: Set<Int> = []
         let bindWrites = translate.reportingFailures && body.contains { statement in
-            guard case .assign(let field, _, _) = statement else { return false }
+            guard case .assign(let field, let value, _) = statement else { return false }
+            if case .field(let source) = value.kind, fields.contains(source.index) { return true }
             return !fields.insert(field.index).inserted
         }
-        return try step(body, scope, writes: [], bindWrites: bindWrites)
+        return try step(body, scope, writes: [], branch: [], bindWrites: bindWrites)
     }
 
-    private func step(_ body: [Stmt], _ scope: Translator.Scope, writes: [TLA], bindWrites: Bool) throws(ExportDefect) -> Step {
+    private func step(
+        _ body: [Stmt], _ scope: Translator.Scope, writes: [(target: Int, value: TLA)], branch: [Int], bindWrites: Bool
+    ) throws(ExportDefect) -> Step {
         guard let first = body.first else { return Step(transition: .update(scope.assigned), defined: nil) }
         let rest = Array(body.dropFirst())
-        func here(_ condition: TLA?) -> TLA? {
+        func here(_ condition: TLA?, target: Int? = nil) -> TLA? {
             guard translate.reportingFailures, let failure = condition?.failure else { return condition }
-            return condition?.reporting(failure.after(writes))
+            return condition?.reporting(failure.after(writes, target: target, branch: branch))
         }
         func reached(_ guardCondition: TLA?, _ value: TLA) -> TLA {
             guard let guardCondition else { return value }
@@ -59,7 +62,7 @@ struct Sequencer {
                     assertions: Dictionary(uniqueKeysWithValues: sites.map { ($0, .bool(true)) }))
             }
             let test = try translate.expression(condition, scope)
-            let after = try step(rest, scope, writes: writes, bindWrites: bindWrites)
+            let after = try step(rest, scope, writes: writes, branch: branch, bindWrites: bindWrites)
             // What follows a `#when` runs only if it let the step through.
             return Step(
                 transition: .guarded(test.tla, after.transition),
@@ -67,7 +70,7 @@ struct Sequencer {
                 assertions: after.assertions.mapValues { reached(test.defined, reached(test.tla, $0)) })
         case .assertion(let condition, let site):
             let test = try translate.expression(condition, scope)
-            let after = try step(rest, scope, writes: writes, bindWrites: bindWrites)
+            let after = try step(rest, scope, writes: writes, branch: branch, bindWrites: bindWrites)
             // A failed assertion violates the invariant, even when a later guard
             // refuses the step or a different choice can complete it.
             var assertions = after.assertions.mapValues { reached(test.defined, reached(test.tla, $0)) }
@@ -80,19 +83,19 @@ struct Sequencer {
             let name = bindWrites ? translate.fresh("__write") : nil
             let saved = name.map(TLA.name) ?? assigned.tla
             next.assigned[field.index] = saved
-            let prefix = translate.reportingFailures ? writes + [saved] : []
-            let after = try step(rest, next, writes: prefix, bindWrites: bindWrites)
+            let prefix = translate.reportingFailures ? writes + [(target: field.index, value: saved)] : []
+            let after = try step(rest, next, writes: prefix, branch: branch, bindWrites: bindWrites)
             if let name {
                 return Step(transition: .bind(name, assigned.tla, after.transition),
-                    defined: Defined.all([here(assigned.defined), Defined.binding(name, assigned.tla, after.defined)]),
+                    defined: Defined.all([here(assigned.defined, target: field.index), Defined.binding(name, assigned.tla, after.defined)]),
                     assertions: after.assertions.mapValues { reached(assigned.defined, .letIn(name, assigned.tla, $0)) })
             }
-            return Step(transition: after.transition, defined: Defined.all([here(assigned.defined), after.defined]),
+            return Step(transition: after.transition, defined: Defined.all([here(assigned.defined, target: field.index), after.defined]),
                 assertions: after.assertions.mapValues { reached(assigned.defined, $0) })
         case .pick(let local, let values, _):
             let domain = try translate.members(values, scope)
             let name = translate.names.locals[local.index]
-            let after = try step(rest, scope, writes: writes, bindWrites: bindWrites)
+            let after = try step(rest, scope, writes: writes, branch: branch, bindWrites: bindWrites)
             // Existence gives the transitions. Safety must hold for every choice, even
             // when a different member can complete the step without a trap.
             return Step(transition: .pick(name, domain.tla, after.transition),
@@ -103,7 +106,7 @@ struct Sequencer {
             // binder that reuses one of its bound names would change meaning.
             let bound = try translate.expression(value, scope)
             let name = translate.names.locals[local.index]
-            let after = try step(rest, scope, writes: writes, bindWrites: bindWrites)
+            let after = try step(rest, scope, writes: writes, branch: branch, bindWrites: bindWrites)
             return Step(
                 transition: .bind(name, bound.tla, after.transition),
                 defined: Defined.all([here(bound.defined), Defined.binding(name, bound.tla, after.defined)]),
@@ -111,8 +114,8 @@ struct Sequencer {
         case .branch(let condition, let yes, let no, _):
             // What follows the `if` runs after either arm, so it continues both.
             let test = try translate.expression(condition, scope)
-            let taken = try step(yes + rest, scope, writes: writes, bindWrites: bindWrites)
-            let other = try step(no + rest, scope, writes: writes, bindWrites: bindWrites)
+            let taken = try step(yes + rest, scope, writes: writes, branch: branch + [0], bindWrites: bindWrites)
+            let other = try step(no + rest, scope, writes: writes, branch: branch + [1], bindWrites: bindWrites)
             var assertions: [SourceSpan: TLA] = [:]
             for site in Set(taken.assertions.keys).union(other.assertions.keys) {
                 let check = Defined.either(test.tla, taken.assertions[site], other.assertions[site])

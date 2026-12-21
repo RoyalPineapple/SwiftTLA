@@ -68,6 +68,11 @@ struct CheckedTurn {
         return try #require(exported.checks.actionFailure[id]).text
     }
 
+    func sites(_ name: String) throws -> String {
+        let id = try identifier(name)
+        return try #require(exported.checks.actionSites[id]).text
+    }
+
     func before(_ name: String) throws -> String {
         let id = try identifier(name)
         return try #require(exported.checks.actionBefore[id]).text
