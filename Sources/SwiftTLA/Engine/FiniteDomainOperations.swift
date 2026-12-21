@@ -348,7 +348,7 @@ package struct FiniteDomainOperations {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank__2"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -422,7 +422,7 @@ package struct FiniteDomainOperations {
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
         fileprivate static var _configurationIdentity: String {
-            "49b4d0f7c95f7466a51ae5fda2609ffa93be55aff22ac7feee3ebff888958da0"
+            "86e0b753573c0b3809ebb841a876fad86178ed25c6a883404cce021cf2a2f707"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`dimensions`: .init(swiftName: "dimensions", formalName: "dimensions"),
@@ -490,7 +490,7 @@ package struct FiniteDomainOperations {
             "FiniteDomainOperations"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "49b4d0f7c95f7466a51ae5fda2609ffa93be55aff22ac7feee3ebff888958da0"
+            "86e0b753573c0b3809ebb841a876fad86178ed25c6a883404cce021cf2a2f707"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -499,7 +499,7 @@ package struct FiniteDomainOperations {
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try FiniteDomainOperations.Machine._nativeFormalValue0(state.phase)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank__2")!, value: SwiftTLA._nativeFormalInt(state.rank)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, value: SwiftTLA._nativeFormalInt(state.rank)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "points")!, value: try FiniteDomainOperations.Machine._nativeFormalValue2(state.points)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "picked")!, value: try FiniteDomainOperations.Machine._nativeFormalValue3(state.picked))])
         }
@@ -600,7 +600,7 @@ package struct FiniteDomainOperations {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "rank__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "points")!, SwiftTLA._nativeFormalProjectionToken(validating: "picked")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, SwiftTLA._nativeFormalProjectionToken(validating: "points")!, SwiftTLA._nativeFormalProjectionToken(validating: "picked")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.phase)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.rank)),

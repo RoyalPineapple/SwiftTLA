@@ -298,7 +298,7 @@ package struct TemporalEvidence {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.missing: .init(swiftName: "missing", formalName: "missing"), \State.request: .init(swiftName: "request", formalName: "request__2"), \State.decision: .init(swiftName: "decision", formalName: "decision__2"), \State.validIdentity: .init(swiftName: "validIdentity", formalName: "validIdentity"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+            [\State.missing: .init(swiftName: "missing", formalName: "missing"), \State.request: .init(swiftName: "request", formalName: "request"), \State.decision: .init(swiftName: "decision", formalName: "decision"), \State.validIdentity: .init(swiftName: "validIdentity", formalName: "validIdentity"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -369,7 +369,7 @@ package struct TemporalEvidence {
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
         fileprivate static var _configurationIdentity: String {
-            "caf5510d3d0537ebe9ab8e54e61be2427386ba64a5e2174115fbda151f45ca4b"
+            "d68e644fcb2c799b1375df1e76e57aeb87e602a3c1a9ba0d702d6f64474ebece"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traversal`: .init(swiftName: "traversal", formalName: "traversal"),
@@ -442,7 +442,7 @@ package struct TemporalEvidence {
             "TemporalEvidence"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "caf5510d3d0537ebe9ab8e54e61be2427386ba64a5e2174115fbda151f45ca4b"
+            "d68e644fcb2c799b1375df1e76e57aeb87e602a3c1a9ba0d702d6f64474ebece"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -451,8 +451,8 @@ package struct TemporalEvidence {
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "missing")!, value: try TemporalEvidence.Machine._nativeFormalValue0(state.missing)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "request__2")!, value: try TemporalEvidence.Machine._nativeFormalValue1(state.request)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision__2")!, value: try TemporalEvidence.Machine._nativeFormalValue2(state.decision)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "request")!, value: try TemporalEvidence.Machine._nativeFormalValue1(state.request)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, value: try TemporalEvidence.Machine._nativeFormalValue2(state.decision)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "validIdentity")!, value: SwiftTLA.TLAValue.bool(state.validIdentity)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
         }
@@ -550,7 +550,7 @@ package struct TemporalEvidence {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "missing")!, SwiftTLA._nativeFormalProjectionToken(validating: "request__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "decision__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "validIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "missing")!, SwiftTLA._nativeFormalProjectionToken(validating: "request")!, SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "validIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.missing)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue1(snapshot.state.request)),
