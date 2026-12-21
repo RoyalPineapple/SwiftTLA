@@ -67,9 +67,11 @@ struct LinkedPreparationTests {
                     state.ended.append(job)
                 }
             }
-            guard beginning, job == held, let release else { return }
+            guard beginning, let held, let release, job == held || job == release else { return }
+            // Even when the released worker wins the race to start, it must
+            // observe its sibling before finishing. Both orders exercise overlap.
             let deadline = Date().addingTimeInterval(5)
-            while !storage.withLock({ $0.ended.contains(release) }) {
+            while !storage.withLock({ job == held ? $0.ended.contains(release) : $0.began.contains(held) }) {
                 if Date() >= deadline {
                     storage.withLock { $0.timedOut = true }
                     return
