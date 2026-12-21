@@ -239,7 +239,7 @@ extension ModelExpansion {
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
                     try linkedStorage(system) + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
-                        + serviceInterfaces(system, in: host)
+                        + serviceInterfaces(system, for: model.calledServices)
                 }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))

@@ -61,8 +61,7 @@ extension Gate {
         package let hasMachine: Bool
 
         package init(_ declaration: StructDeclSyntax, checked: DeclarationResult) {
-            let process = declaration.memberBlock.members.lazy.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-                .first { $0.attributes.has(Vocabulary.process) }
+            let process = checked.header?.process?.function
             // Keep the author's spelling of a family key, including type aliases.
             position = process.map { method in
                 method.signature.parameterClause.parameters.first.map { Position.family($0.type) } ?? .single
