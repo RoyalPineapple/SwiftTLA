@@ -171,7 +171,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         self.behavior = behavior
         module = exported
         positionProjection = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
-        var labels = try Self.actions(model, exported, settings: settings, procedure: positionProjection?.procedure)
+        var labels = try Self.actions(model, exported, procedure: positionProjection?.procedure)
         if positionProjection?.native != nil, let end = exported.identifiers.terminating {
             labels.append(RenderedAction(sourceName: end.text, arguments: [], renderedName: end.text))
         }
@@ -184,7 +184,7 @@ struct CheckedGraphSpecification: GraphSpecification {
     }
 
     private static func actions(
-        _ model: Model, _ exported: ExportedModule, settings: TLAStateProjection?, procedure: ProcedureProjection?
+        _ model: Model, _ exported: ExportedModule, procedure: ProcedureProjection?
     ) throws -> [RenderedAction] {
         try model.actions.flatMap { action -> [RenderedAction] in
             let name = action.name.tla ?? action.name.swift
@@ -193,8 +193,9 @@ struct CheckedGraphSpecification: GraphSpecification {
             }
             var calls: [[TLAValue]] = [[]]
             for parameter in action.parameters {
-                let values = try model.actionValues(parameter, settings: settings)
-                calls = calls.flatMap { arguments in values.map { arguments + [$0] } }
+                calls = try calls.flatMap { arguments in
+                    try model.actionValues(parameter, after: arguments).map { arguments + [$0] }
+                }
             }
             return calls.map { arguments in
                 let invocation = FormalActionCall(name: name, arguments: arguments)

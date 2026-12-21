@@ -66,12 +66,41 @@ extension ComparisonOptionTests {
 }
 
 extension ComparisonOptionTests {
+    @Test func configuredSetsAndBoundedSequencesSupplyEachCallExactlyOnce() throws {
+        let source = #"""
+            @TLAModel struct Inputs {
+                struct Batch: Hashable { let elems: [Int] }
+                private(set) var chosen = 0
+                var seats: Range<Int> { 1..<2 + 1 }
+                var available: Set<Int> { Set(seats).subtracting([1]).union([3]) }
+                var subsets: Set<Set<Int>> { Set.all(subsetsOf: available) }
+                var batches: Set<Batch> { Set(Array.all(of: available, counts: 1...2).map { Batch(elems: $0) }) }
+                @Action mutating func choose(@In(\Self.seats) seat: Int) { chosen = seat }
+                @Action mutating func take(@In(\Self.subsets) group: Set<Int>) { chosen = group.count }
+                @Action mutating func send(@In(\Self.batches) batch: Batch) { chosen = batch.elems.count }
+            }
+            """#
+        let run = try CheckedGraphSpecification(source: source, file: "Inputs.swift", declaration: "Inputs")
+        func inputs(_ name: String) -> [TLAValue] {
+            run.actions.filter { $0.sourceName == name }.flatMap(\.arguments)
+        }
+        #expect(inputs("choose") == [.int(1), .int(2)])
+        let subsets = inputs("take")
+        #expect(subsets.count == 4)
+        #expect(Set(subsets) == [.set([]), .set([.int(2)]), .set([.int(3)]), .set([.int(2), .int(3)])])
+        let batches = inputs("send")
+        let words = [[2], [3], [2, 2], [2, 3], [3, 2], [3, 3]]
+        let expected = words.map { TLAValue.record(["elems": .tuple($0.map(TLAValue.int))]) }
+        #expect(batches.count == 6)
+        #expect(Set(batches) == Set(expected))
+    }
+
     @Test func aComputedPopulationCannotLoseAllItsActionLabels() {
         let source = """
             @TLAModel struct Filtered {
                 private static let numbers = [1, 2, 3]
                 private(set) var chosen = 0
-                @Action mutating func choose(@In(Self.numbers.map { n in n + 1 }) number: Int) { chosen = number }
+                @Action mutating func choose(@In(Self.numbers.filter { n in n > 1 }) number: Int) { chosen = number }
             }
             """
         #expect(throws: EvidenceFormatError.invalidField(record: "number", field: "finite action domain")) {
