@@ -11,18 +11,7 @@ import enum SwiftTLAGateCore.InPlaceStepSyntax
 /// A model written as one Swift struct. Stored properties declare configuration and state,
 /// mutating methods declare actions and marked getters declare the checks.
 package struct StructModelSyntax {
-    package struct Parameter {
-        /// The action case's payload label: the argument label, or the local name when the label is `_`.
-        let label: String
-        let name: String
-        let type: TypeSyntax
-        /// The domain written on the parameter as `@In(domain)`, when there is one.
-        let domain: ExprSyntax?
-        let syntax: FunctionParameterSyntax
-
-        /// Whether the parameter is the id of a copy of a member, `MemberID<Device>`.
-        var isMemberID: Bool { StructModelSyntax.isMemberID(type) }
-    }
+    package typealias Parameter = Gate.InputParameter
 
     /// Whether `type` is `MemberID<Model>`, the key of a dictionary member.
     package static func isMemberID(_ type: TypeSyntax) -> Bool {
@@ -104,8 +93,7 @@ package struct StructModelSyntax {
     /// What the generated machine needs to build the author's struct and call its `@Action` methods.
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
         let methods = actions.filter { !$0.isProcessTurn }.map { action in
-            (action.function.name.sourceIdentifierName, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
-                .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
+            (action.function.name.sourceIdentifierName, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
@@ -127,10 +115,8 @@ package struct StructModelSyntax {
         facts.claimSwiftNames.merge(claimProperties(.temporal)) { first, _ in first }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
         facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
-            guard let method = property.declaration.as(FunctionDeclSyntax.self) else { return nil }
-            return (property.name, method.signature.parameterClause.parameters.map { parameter -> String? in
-                parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
-            })
+            guard property.declaration.is(FunctionDeclSyntax.self) else { return nil }
+            return (property.name, property.parameters.map(\.callLabel))
         }) { first, _ in first }
         facts.defaultsChoose = state.contains { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
         return facts
@@ -200,17 +186,6 @@ package struct StructModelSyntax {
     ///
     /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
     /// it does where the author wrote it.
-    /// Reads the key path `\Self.name` on `self`. A path of plain property names is read as `self.name`: Swift builds a
-    /// key path object each time a subscript by key path runs, and a domain is read in every state.
-    private static func keyPathRead(_ keyPath: String) -> String {
-        let prefix = "\\Self."
-        let path = keyPath.dropFirst(prefix.count)
-        let isPlain = keyPath.hasPrefix(prefix) && !path.isEmpty && path.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { name in
-            !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
-        }
-        return isPlain ? "self.\(path)" : "self[keyPath: \(keyPath)]"
-    }
-
     package var domainFunctions: [String] {
         let constantNames = Set(constants.compactMap {
             $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
@@ -235,8 +210,8 @@ package struct StructModelSyntax {
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
                 constantNames.contains(reference.baseName.sourceIdentifierName) ? "Self.\(reference.trimmedDescription)" : nil
             }
-            let values = domain.is(KeyPathExprSyntax.self) ? Self.keyPathRead(domain.trimmedDescription)
-                : constant ?? domain.trimmedDescription
+            let property = Gate.modelPropertyName(in: domain, model: typeName)
+            let values = property.map { "self." + $0.text } ?? constant ?? domain.trimmedDescription
             let type = parameter.type.trimmedDescription
             return ["""
             private func \(name)() -> [\(type)] {
@@ -325,7 +300,7 @@ package struct StructModelSyntax {
                 throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
         }
-        let process = try processMethod(header.process, in: model, checked: checked)
+        let process = processMethod(header, in: model, checked: checked)
         let nextFairness: FairnessCondition? = header.nextFairness == .none ? nil
             : header.nextFairness == .strong ? .strongFairnessNext : .weakFairnessNext
         let procedures = try procedureMethods(in: model, process: process)
@@ -339,14 +314,15 @@ package struct StructModelSyntax {
         var properties: [CheckingProperty] = []
         for member in members {
             if let function = member.decl.as(FunctionDeclSyntax.self) {
-                if let property = try checkingDeclaration(member.decl, attributes: function.attributes, primitives: primitives) {
+                let inputs = header.parameters(of: function, in: model)
+                if let property = try checkingDeclaration(member.decl, attributes: function.attributes, primitives: primitives, inputs: inputs) {
                     properties.append(property)
                 } else if let attribute = actionAttribute(function) {
                     guard process?.names.contains(function.name.sourceIdentifierName) != true else {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: attribute)
                     }
-                    actions.append(try actionMethod(function, attribute: attribute, checked: checkedActions[function.name.text]))
+                    actions.append(try actionMethod(function, attribute: attribute, checked: checkedActions[function.name.text], parameters: inputs))
                 } else if let process, process.names.contains(function.name.sourceIdentifierName),
                           !procedures.contains(where: { $0.swiftName == function.name.sourceIdentifierName }) {
                     actions.append(try process.turn(function, primitives: primitives))
@@ -588,7 +564,7 @@ package struct StructModelSyntax {
     }
 
     private static func actionMethod(
-        _ function: FunctionDeclSyntax, attribute: AttributeSyntax, checked: Name?
+        _ function: FunctionDeclSyntax, attribute: AttributeSyntax, checked: Name?, parameters: [Parameter]
     ) throws -> ActionMethod {
         guard function.modifiers.contains(where: { $0.name.text == "mutating" }),
               !function.modifiers.contains(where: { $0.name.text == "static" }),
@@ -611,7 +587,6 @@ package struct StructModelSyntax {
         } else {
             formalName = try Self.formalName(in: function.attributes, swiftName: function.name.sourceIdentifierName)
         }
-        let parameters = try parameters(of: function)
         var fairness: String?
         var fairnessProjection: ExprSyntax?
         if let mark = try fairMark(in: function.attributes) {
@@ -627,31 +602,8 @@ package struct StructModelSyntax {
             fairness: fairness, fairnessProjection: fairnessProjection)
     }
 
-    static func parameters(of function: FunctionDeclSyntax) throws -> [Parameter] {
-        var parameters: [Parameter] = []
-        for parameter in function.signature.parameterClause.parameters {
-            let name = (parameter.secondName ?? parameter.firstName).text
-            let label = parameter.firstName.text == "_" ? name : parameter.firstName.text
-            guard parameter.defaultValue == nil, parameter.ellipsis == nil, name != "_" else {
-                throw SourceParseDiagnostic(message: "Name each parameter, with no default value.", source: parameter)
-            }
-            var domain: ExprSyntax?
-            for entry in parameter.attributes {
-                guard let wrapper = entry.as(AttributeSyntax.self), wrapper.attributeName.trimmedDescription == "In",
-                      let values = wrapper.arguments?.as(LabeledExprListSyntax.self), values.count == 1,
-                      let value = values.first, value.label == nil, domain == nil else {
-                    throw SourceParseDiagnostic(message: "A parameter takes one attribute: its domain, `@In(values)`.",
-                        source: entry)
-                }
-                domain = value.expression
-            }
-            parameters.append(Parameter(label: label, name: name, type: parameter.type, domain: domain, syntax: parameter))
-        }
-        return parameters
-    }
-
     private static func checkingDeclaration(
-        _ declaration: DeclSyntax, attributes: AttributeListSyntax, primitives: ModelPrimitiveBindings
+        _ declaration: DeclSyntax, attributes: AttributeListSyntax, primitives: ModelPrimitiveBindings, inputs: [Parameter] = []
     ) throws -> CheckingProperty? {
         var property: CheckingProperty?
         for entry in attributes {
@@ -691,7 +643,7 @@ package struct StructModelSyntax {
                 identifier = function.name
                 resultType = type
                 body = statements
-                parameters = try Self.parameters(of: function)
+                parameters = inputs
             } else {
                 if role == .actionConstraint {
                     throw SourceParseDiagnostic(message: actionConstraintForm, source: declaration)
@@ -804,4 +756,8 @@ extension AccessorBlockSyntax {
         guard case .accessors(let list) = accessors else { return false }
         return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
     }
+}
+
+extension Gate.InputParameter {
+    var isMemberID: Bool { StructModelSyntax.isMemberID(type) }
 }

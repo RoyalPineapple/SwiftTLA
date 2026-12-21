@@ -21,6 +21,7 @@ extension Gate {
         package let name: Name
         package let output: OutputDeclaration?
         package let process: ProcessHeader?
+        let inputs: Inputs
         package let nextFairness: Model.Fairness
         package let keyParameters: [String]
     }
@@ -76,8 +77,11 @@ extension Gate {
         _ model: StructDeclSyntax, names: Set<String> = builtInModels
     ) throws(HeaderError) -> ModelHeader {
         let name = try moduleName(model, names: names)
-        return try ModelHeader(name: name, output: outputDeclaration(in: model, names: names),
-            process: processHeader(in: model), nextFairness: modelFairness(model), keyParameters: keyParameters(model))
+        let output = try outputDeclaration(in: model, names: names)
+        var inputs = Inputs()
+        let process = try processHeader(in: model, inputs: &inputs)
+        return try ModelHeader(name: name, output: output, process: process, inputs: inputs,
+            nextFairness: modelFairness(model), keyParameters: keyParameters(model))
     }
 
     private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {

@@ -1,0 +1,71 @@
+import SwiftSyntax
+
+extension Gate {
+    /// The machine's action payload and the argument label at a Swift call
+    /// are distinct. An unlabeled input still has a named payload.
+    package struct InputParameter: Sendable {
+        package let label: String
+        package let name: String
+        package let callLabel: String?
+        package private(set) var syntax: FunctionParameterSyntax
+        package var type: TypeSyntax { syntax.type }
+        var mark: AttributeSyntax? { syntax.attributes.first?.as(AttributeSyntax.self) }
+        package var domain: ExprSyntax? { mark?.argumentList?.first?.expression }
+
+        init(_ parameter: FunctionParameterSyntax, process: Bool) throws(HeaderError) {
+            syntax = parameter
+            name = (parameter.secondName ?? parameter.firstName).text
+            callLabel = parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
+            label = process ? "process" : callLabel ?? name
+            guard parameter.defaultValue == nil, parameter.ellipsis == nil, name != "_" else {
+                throw HeaderError(message: "Name each parameter, with no default value.", source: parameter)
+            }
+            guard !parameter.attributes.isEmpty else { return }
+            guard parameter.attributes.count == 1, let mark,
+                  [Vocabulary.domain, "SwiftTLA.In"].contains(mark.attributeName.trimmedDescription),
+                  let arguments = mark.argumentList, arguments.count == 1, arguments.first?.label == nil else {
+                throw HeaderError(message: "A parameter takes one attribute: its domain, `@In(values)`.", source: parameter.attributes)
+            }
+        }
+
+        func bound(to parameter: FunctionParameterSyntax) -> Self {
+            var copy = self
+            copy.syntax = parameter
+            return copy
+        }
+    }
+
+    /// The gate folds operators and the Swift writer blanks plain `try` and
+    /// `throws`. Both retain the method's byte offset relative to its model.
+    struct Inputs: Sendable {
+        var methods: [Int: [InputParameter]] = [:]
+
+        mutating func record(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) throws(HeaderError) {
+            let process = method.attributes.has(Vocabulary.process)
+            guard process || method.attributes.has(Vocabulary.action) || method.attributes.has(Vocabulary.temporal)
+                || method.attributes.has(Vocabulary.fairness) || method.attributes.has(Vocabulary.actionConstraint) else { return }
+            let key = method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+            var inputs: [InputParameter] = []
+            for parameter in method.signature.parameterClause.parameters {
+                inputs.append(try InputParameter(parameter, process: process))
+            }
+            methods[key] = inputs
+        }
+    }
+
+    /// A property of this model, as written in a domain or fairness projection.
+    package static func modelPropertyName(in expression: ExprSyntax, model: String?) -> TokenSyntax? {
+        guard let path = expression.as(KeyPathExprSyntax.self), path.components.count == 1,
+              path.root == nil || path.root?.trimmedDescription == "Self" || path.root?.trimmedDescription == model,
+              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
+        return property.declName.baseName.trimmed
+    }
+}
+
+extension Gate.ModelHeader {
+    package func parameters(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> [Gate.InputParameter] {
+        let key = method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        guard let inputs = inputs.methods[key] else { return [] }
+        return zip(inputs, method.signature.parameterClause.parameters).map { $0.bound(to: $1) }
+    }
+}

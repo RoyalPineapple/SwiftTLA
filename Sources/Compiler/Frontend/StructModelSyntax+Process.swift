@@ -118,12 +118,10 @@ extension StructModelSyntax {
     }
 
     static func processMethod(
-        _ signature: Gate.ProcessHeader?, in model: StructDeclSyntax, checked: Gate.DeclarationResult?
-    ) throws -> ProcessMethod? {
-        guard let method = signature?.function else { return nil }
-        let parameter = try parameters(of: method).first.map { id in
-            Parameter(label: "process", name: id.name, type: id.type, domain: id.domain, syntax: id.syntax)
-        }
+        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked: Gate.DeclarationResult?
+    ) -> ProcessMethod? {
+        guard let method = header.process?.function else { return nil }
+        let parameter = header.parameters(of: method, in: model).first
         return ProcessMethod(function: method, parameter: parameter,
             awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:],
             checked: checked?.process, diagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {

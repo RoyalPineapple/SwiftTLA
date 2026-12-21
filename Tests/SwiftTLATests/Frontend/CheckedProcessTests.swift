@@ -2,6 +2,19 @@ import Testing
 @testable import SwiftTLA
 
 @Suite struct CheckedProcessTests {
+    @Test func aQualifiedDomainAndShadowedInputsUseTheCheckedBindings() throws {
+        var machine = try CheckedInputLabels.Machine.makeMachine()
+        #expect(Set(try machine.enabledActions()) == [.sample(process: 1), .sample(process: 2), .set(to: 1), .set(to: 2)])
+        #expect(try !machine.isEnabled(.set(to: 3)))
+        try machine.step(.sample(process: 1))
+        try machine.step(.sample(process: 2))
+        try machine.step(.set(to: 2))
+        try machine.step(.put(process: 1))
+        #expect(machine.state.total == 8)
+        try machine.step(.put(process: 2))
+        #expect(machine.state.total == 9)
+    }
+
     @Test func aSystemAndALiveMachineNumberTurnsInAwaitOrder() throws {
         let start = try CheckedStepOrder.Machine.makeMachine()
         #expect(try start._systemInsideSteps(2).isEmpty)
