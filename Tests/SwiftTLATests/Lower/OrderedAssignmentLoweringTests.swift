@@ -183,7 +183,7 @@ struct OrderedAssignmentLoweringTests {
             @Step private func finish() {}
         }
         """
-        let parsed = try CompiledModel(source: authored, declarationNamed: "ProcessOrderControl").parsedSpecification
+        let checked = try checkedModel(source: authored, declaration: "ProcessOrderControl")
         try OrderedIntSourceWitness.verify(source: authored, declarationNamed: "ProcessOrderControl")
         let mutations = [
             ("self.input = input", "self.input = otherInput", "variables.authoredInputs"),
@@ -206,7 +206,7 @@ struct OrderedAssignmentLoweringTests {
             try #require(changed != authored)
             let syntax = try #require(Parser.parse(source: changed).statements.first?.item.as(StructDeclSyntax.self))
             do {
-                try OrderedIntSourceWitness.verifyStruct(syntax, parsed: parsed)
+                try OrderedIntSourceWitness.verifyProcessStruct(syntax, checked: checked)
                 Issue.record("The process witness accepted \(before) changed to \(after)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path == path)
@@ -514,9 +514,28 @@ struct OrderedAssignmentLoweringTests {
         let roots = ["first", "second"]
         // Both writes in the authored copy turn read the entry value of second.
         let expected: [String: Symbol] = ["first": .initial("second"), "second": .initial("second")]
-        let program = compiled.program
-        let action = try #require(program.behavior.actions.first)
-        #expect(try compiledResult(action.body, program: program) == expected)
+        let file = testSourceFile("OrderedStepFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let checked = try checkedModel(source: source, declaration: "OrderedAlgorithmCopyProofModel", file: file.path)
+        let first = try #require(checked.fields.firstIndex { $0.name.swift == "first" })
+        let second = try #require(checked.fields.firstIndex { $0.name.swift == "second" })
+        let process = try #require(checked.processes.first)
+        let step = try #require(process.steps.first)
+        let action = checked.actions[step]
+        #expect(action.name.swift == "copy")
+        try #require(action.body.count == 4)
+        guard case .when(let condition, _) = action.body[0],
+              case .apply(.equal, let positionCheck) = condition.kind,
+              case .assign(let firstWrite, let firstValue, _) = action.body[1],
+              case .assign(let secondWrite, let secondValue, _) = action.body[2],
+              case .assign(let position, let repeatPosition, _) = action.body[3] else {
+            Issue.record("Expected the two ordered writes between process position checks")
+            return
+        }
+        #expect(positionCheck.map(\.kind) == [.field(process.position), .enumCase(0, [])])
+        #expect(firstWrite.index == first && firstValue.kind == .field(.init(second)))
+        #expect(secondWrite.index == second && secondValue.kind == .field(.init(first)))
+        #expect(position == process.position && repeatPosition.kind == .enumCase(0, []))
 
         let turn = try CheckedTurn(machine: OrderedAlgorithmCopyProofModel.Machine.self, in: "OrderedStepFixtures.swift")
         let declaration = try definition(turn.action("copy"), in: turn.bundle.tla)
