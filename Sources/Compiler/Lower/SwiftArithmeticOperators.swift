@@ -6,14 +6,13 @@ import SwiftTLA
 /// small-operand test first, so it decides most sites without building the 64-bit bounds.
 final class SwiftArithmeticOperators {
     enum Check: CaseIterable {
-        case add, subtract, multiply, negate
+        case add, subtract, multiply
 
         var stem: String {
             switch self {
             case .add: "SwiftAddOK"
             case .subtract: "SwiftSubtractOK"
             case .multiply: "SwiftMultiplyOK"
-            case .negate: "SwiftNegateOK"
             }
         }
     }
@@ -33,11 +32,6 @@ final class SwiftArithmeticOperators {
         }
         lhs = fresh("lhs")
         rhs = fresh("rhs")
-    }
-
-    /// Reserve more names before the first check is written.
-    func reserve(_ names: Set<String>) {
-        occupied.formUnion(names)
     }
 
     private func name(_ stem: String) -> String {
@@ -81,22 +75,16 @@ final class SwiftArithmeticOperators {
         for check in Check.allCases {
             guard let name = names[check] else { continue }
             let small = check == .multiply ? 40000 : 1000000000
-            switch check {
-            case .negate:
-                result.append("LOCAL \(name)(\(lhs)) == "
-                    + "IF \(lhs) >= -\(small) /\\ \(lhs) <= \(small) THEN TRUE ELSE \(lhs) # \(minimum)")
-            case .add, .subtract, .multiply:
-                let operandsAreSmall = "\(lhs) >= -\(small) /\\ \(lhs) <= \(small) /\\ \(rhs) >= -\(small) /\\ \(rhs) <= \(small)"
-                let exact = switch check {
-                case .add:
-                    "IF \(rhs) > 0 THEN \(lhs) <= \(maximum) - \(rhs) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(minimum) - \(rhs) ELSE TRUE"
-                case .subtract:
-                    "IF \(rhs) > 0 THEN \(lhs) >= \(minimum) + \(rhs) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(maximum) + \(rhs) ELSE TRUE"
-                default:
-                    "\(lhs) * \(rhs) >= \(minimum) /\\ \(lhs) * \(rhs) <= \(maximum)"
-                }
-                result.append("LOCAL \(name)(\(lhs), \(rhs)) == IF \(operandsAreSmall) THEN TRUE ELSE \(exact)")
+            let operandsAreSmall = "\(lhs) >= -\(small) /\\ \(lhs) <= \(small) /\\ \(rhs) >= -\(small) /\\ \(rhs) <= \(small)"
+            let exact = switch check {
+            case .add:
+                "IF \(rhs) > 0 THEN \(lhs) <= \(maximum) - \(rhs) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(minimum) - \(rhs) ELSE TRUE"
+            case .subtract:
+                "IF \(rhs) > 0 THEN \(lhs) >= \(minimum) + \(rhs) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(maximum) + \(rhs) ELSE TRUE"
+            case .multiply:
+                "\(lhs) * \(rhs) >= \(minimum) /\\ \(lhs) * \(rhs) <= \(maximum)"
             }
+            result.append("LOCAL \(name)(\(lhs), \(rhs)) == IF \(operandsAreSmall) THEN TRUE ELSE \(exact)")
         }
         return result
     }

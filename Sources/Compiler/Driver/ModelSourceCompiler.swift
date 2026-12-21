@@ -313,7 +313,6 @@ package enum AuthoredBranchLocationSpelling {
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
     private let sourceMachinePath: String
-    private let sourceTargetPaths: [String: String]
 
     /// The specification the syntax parser read from this model's source.
     package let parsedSpecification: TLASpec
@@ -364,8 +363,6 @@ public struct CompiledModel: Sendable {
         specification = verified.specification
         let sourceHost = Self.typePath(containing: Syntax(original))
         sourceMachinePath = sourceHost + String(verified.model.machineTypeName.dropFirst(verified.model.typeName.count))
-        sourceTargetPaths = Self.resolveLocalTargets(verified.model.program.generatedRefinements.map(\.targetModelType),
-            at: Syntax(original))
     }
 
     /// Selects one top-level model. Supply its Swift module and file as `fileID` when known.
@@ -443,40 +440,6 @@ public struct CompiledModel: Sendable {
         return names.reversed().joined(separator: ".")
     }
 
-    /// Qualifies a relative target when its first name is declared in an enclosing source scope.
-    /// A declaration in the nearest scope shadows an equally named declaration farther out.
-    private static func resolveLocalTargets(_ targets: [String], at declaration: Syntax) -> [String: String] {
-        guard !targets.isEmpty else { return [:] }
-        var resolved: [String: String] = [:]
-        var ancestor: Syntax? = declaration
-        while let node = ancestor {
-            if let scope = node.asProtocol(DeclGroupSyntax.self) {
-                let localTypes = Set(scope.memberBlock.members.compactMap { member -> String? in
-                    if let alias = member.decl.as(TypeAliasDeclSyntax.self) { return alias.name.sourceIdentifierName }
-                    guard member.decl.isProtocol(DeclGroupSyntax.self) else { return nil }
-                    return member.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName
-                })
-                for target in targets where resolved[target] == nil {
-                    guard let head = target.split(separator: ".", maxSplits: 1).first,
-                          localTypes.contains(String(head)) else { continue }
-                    resolved[target] = typePath(containing: node) + "." + target
-                }
-            }
-            ancestor = node.parent
-        }
-        return resolved
-    }
-
-    public var refinementTargetNames: [String] {
-        compilation.program.generatedRefinements.map(\.targetModelType)
-    }
-
-    /// The compiled validation owns its parameter bindings and property selection.
-    public func render(validation name: String? = nil,
-        linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
-        try compilation.program.render(validation: name, refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
-    }
-
     /// Tie a native run to the same source declaration before choosing its formal checks.
     package func validatedIdentity<Scenario: ModelValidationScenario>(for scenario: Scenario) throws -> CompilationIdentity {
         guard scenario.compilationIdentity == compilation.program.identity.value,
@@ -486,49 +449,6 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
         return compilation.program.identity
-    }
-
-    /// Projects the authored typed expectations from the compiled Swift scenario.
-    package func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
-        _ = try validatedIdentity(for: scenario)
-        guard try scenario.formalInteractions().isEmpty else {
-            throw CompiledValueType.diagnostic("validation.Expect", "Public sends require the checked export.")
-        }
-        if let parameters = try scenario.externalRunParameters() {
-            return try compilation.program.render(external: scenario, parameters: parameters,
-                refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
-        }
-        return try compilation.program.render(validation: scenario.name,
-            refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
-    }
-
-    public func render<Configuration: GeneratedModelConfiguration>(configuration: Configuration, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
-        let owner = Configuration.modelCompilationIdentity
-        guard owner == compilation.program.identity.value ||
-                (Configuration.self == EmptyModelConfiguration.self && compilation.program.layout.parameters.isEmpty) else {
-            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: "configuration",
-                expected: compilation.program.identity.value, actual: owner ?? "unconfigured",
-                nextSafeAction: "Supply a configuration generated by the same model declaration.")
-        }
-        return try render(configuration: configuration.formalParameters(), linking: targets)
-    }
-
-    /// Renders the default checks with explicit parameter values keyed by their Swift declaration names.
-    public func render(configuration: TLAStateProjection, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
-        try compilation.program.render(validation: nil, configuration: configuration, refinementTargets: linkedPrograms(targets),
-            sourceTargetPaths: sourceTargetPaths)
-    }
-
-    private func linkedPrograms(_ targets: [CompiledModel]) throws -> [String: CompiledRefinementLink] {
-        var result: [String: CompiledRefinementLink] = [:]
-        for target in targets {
-            let linked = CompiledRefinementLink(program: target.program, includesControl: target.compilation.isParameterlessRefinementTarget,
-                sourceTargetPaths: target.sourceTargetPaths)
-            guard result.updateValue(linked, forKey: target.sourceMachinePath) == nil else {
-                throw CompiledValueType.diagnostic("refinements", "duplicate target " + target.sourceMachinePath)
-            }
-        }
-        return result
     }
 }
 
