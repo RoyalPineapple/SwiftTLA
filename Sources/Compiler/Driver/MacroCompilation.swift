@@ -59,10 +59,6 @@ package struct GeneratedSurface: Sendable {
             package var refusesBeforeWriting = false
         }
 
-        /// The configuration inputs in the order the struct's initializer takes them.
-        package var inputs: [String]
-        /// The stored state properties that `State` holds, in the order `State`'s initializer takes them.
-        package var state: [String]
         /// The empty value, `[]` or `[:]`, of each stored state property declared with an array, set or dictionary type,
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
         /// the collection, so that the struct is the buffer's only holder.

@@ -1371,7 +1371,7 @@ extension SwiftEmitter {
         guard let authored = model.surface.authoredStruct else { return nil }
         // State and Configuration hold the author's own types, so each moves as it is.
         var arguments = ["_swiftTLALoading: state.state"]
-        if !authored.inputs.isEmpty { arguments.append("configuration: configuration") }
+        if !machineArguments.isEmpty { arguments.append(machineArguments) }
         guard program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil || $0.declaration.origin != .source }) else {
             throw unsupported("a stored field outside State")
         }

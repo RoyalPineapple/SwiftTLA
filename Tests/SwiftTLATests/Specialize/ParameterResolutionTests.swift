@@ -117,7 +117,7 @@ struct ParameterResolutionTests {
             if needsAlias { #expect(!module.renderedModuleSource.contains("CONSTANTS \(name)\n")) }
             // The generated configuration of the model's authored struct: its input is the parameter, its state `limit`.
             var surface = GeneratedSurface(typeName: "ParameterNames")
-            surface.authoredStruct = GeneratedSurface.AuthoredStruct(inputs: [name], state: ["limit"], actions: ["advance": .init(labels: [])])
+            surface.authoredStruct = GeneratedSurface.AuthoredStruct(actions: ["advance": .init(labels: [])])
             var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
             let declarations = try emitter.configurationDeclarations()
             let configuration = try #require(declarations.compactMap { $0.as(StructDeclSyntax.self) }

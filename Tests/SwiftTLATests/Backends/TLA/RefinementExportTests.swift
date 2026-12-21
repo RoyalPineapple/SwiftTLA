@@ -138,7 +138,7 @@ struct RefinementExportTests {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
         // The machine of the authored struct: `count` is its stored state, `stay` its @Action method.
         var surface = GeneratedSurface(typeName: "ConcreteTargets")
-        surface.authoredStruct = GeneratedSurface.AuthoredStruct(inputs: [], state: ["count"], actions: ["stay": .init(labels: [])])
+        surface.authoredStruct = GeneratedSurface.AuthoredStruct(actions: ["stay": .init(labels: [])])
         let swiftMembers = try SwiftBackend.members(for: MacroCompilation(program: program, surface: surface))
         let module = try program.renderModule()
         #expect(module.configuration.refinements == ["SecondClaim", "FirstClaim"])

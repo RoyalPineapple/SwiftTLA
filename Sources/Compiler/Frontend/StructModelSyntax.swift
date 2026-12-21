@@ -102,13 +102,6 @@ package struct StructModelSyntax {
 
     /// What the generated machine needs to build the author's struct and call its `@Action` methods.
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
-        func identifier(_ field: MemberBlockItemSyntax) -> TokenSyntax? {
-            field.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier
-        }
-        func name(_ field: MemberBlockItemSyntax) -> String? { identifier(field)?.text }
-        let initializer = model.memberBlock.members.lazy.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
-        let inputs = initializer.map { $0.signature.parameterClause.parameters.map(\.firstName.text) }
-            ?? configurationFields.compactMap(name)
         let methods = actions.map { action in
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
@@ -117,27 +110,22 @@ package struct StructModelSyntax {
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
                 }))
         }
-        var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: stateFields.compactMap { identifier($0)?.sourceIdentifierName },
+        var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, process: processFacts,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
-        facts.constraints = claimNames(.constraint).map(\.swiftName)
-        facts.actionConstraints = claimNames(.actionConstraint).map(\.swiftName)
-        facts.stateConstraintNames = properties.filter { $0.role == .constraint }.map(\.name)
-        facts.actionConstraintNames = properties.filter { $0.role == .actionConstraint }.map(\.name)
+        let constraints = claimNames(.constraint), transitions = claimNames(.actionConstraint)
+        facts.constraints = constraints.map(\.swiftName)
+        facts.actionConstraints = transitions.map(\.swiftName)
+        facts.stateConstraintNames = constraints.map(\.formalName)
+        facts.actionConstraintNames = transitions.map(\.formalName)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
         facts.views = claimProperties(.stateView)
         facts.fairnessGroups = claimProperties(.fairness)
-        facts.claimSwiftNames = Dictionary(properties.filter { [.invariant, .reachable, .temporal].contains($0.role) }
-            .compactMap { property -> (String, String)? in
-                if let method = property.declaration.as(FunctionDeclSyntax.self) {
-                    return (property.name, method.name.sourceIdentifierName)
-                }
-                guard let token = property.declaration.as(VariableDeclSyntax.self)?.bindings.first?.pattern
-                    .as(IdentifierPatternSyntax.self)?.identifier else { return nil }
-                return (property.name, token.sourceIdentifierName)
-            }) { first, _ in first }
+        facts.claimSwiftNames = facts.invariants
+        facts.claimSwiftNames.merge(facts.reachable) { first, _ in first }
+        facts.claimSwiftNames.merge(claimProperties(.temporal)) { first, _ in first }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
         facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
             guard let method = property.declaration.as(FunctionDeclSyntax.self) else { return nil }
@@ -172,7 +160,8 @@ package struct StructModelSyntax {
                 // Fairness methods are called with their population, not as zero-argument getters.
                 let getters = Set(properties.filter { $0.declaration.is(VariableDeclSyntax.self) }.map(\.name))
                 return checkedModel.fairnessGroups.map { names($0.name) }.filter { getters.contains($0.0) }
-            case .temporal, .symmetry: return []
+            case .temporal: return checkedModel.temporals.map { names($0.name) }
+            case .symmetry: return []
             default:
                 let kind: SwiftTLACheckedModel.Model.Claim.Role
                 switch role {
@@ -190,7 +179,7 @@ package struct StructModelSyntax {
         // checks the body, while Swift still needs call sites for the declared properties.
         return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if let method = property.declaration.as(FunctionDeclSyntax.self) {
-                return role == .actionConstraint ? (property.name, method.name.sourceIdentifierName) : nil
+                return role == .actionConstraint || role == .temporal ? (property.name, method.name.sourceIdentifierName) : nil
             }
             guard let variable = property.declaration.as(VariableDeclSyntax.self),
                   let token = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }

@@ -59,7 +59,7 @@ struct ResolvedFunctionRenderingTests {
         }
         // The machine of the authored struct whose stored state is `count`.
         var surface = GeneratedSurface(typeName: "UnsupportedClosure")
-        surface.authoredStruct = GeneratedSurface.AuthoredStruct(inputs: [], state: ["count"], actions: [:])
+        surface.authoredStruct = GeneratedSurface.AuthoredStruct(actions: [:])
         var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
@@ -123,7 +123,7 @@ struct ResolvedFunctionRenderingTests {
 
         // The machine of the authored struct: `count` is its stored state, `advance` its @Action method.
         var surface = GeneratedSurface(typeName: "ResolvedCalls")
-        surface.authoredStruct = GeneratedSurface.AuthoredStruct(inputs: [], state: ["count"], actions: ["advance": .init(labels: [])])
+        surface.authoredStruct = GeneratedSurface.AuthoredStruct(actions: ["advance": .init(labels: [])])
         var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
