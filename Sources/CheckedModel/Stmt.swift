@@ -24,3 +24,14 @@ public indirect enum Stmt: Hashable, Sendable {
         }
     }
 }
+
+extension Stmt {
+    /// A later statement may be reached through both arms of a checked process decision.
+    package var assertionSites: Set<SourceSpan> {
+        switch self {
+        case .assertion(_, let span): [span]
+        case .branch(_, let yes, let no, _): Set((yes + no).flatMap(\.assertionSites))
+        case .assign, .local, .when, .pick: []
+        }
+    }
+}

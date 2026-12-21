@@ -168,8 +168,10 @@ struct IndependentAtomicStepTests {
         let file = testSourceFile(path)
         let checked = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(checked.diagnostics.isEmpty)
-        let exported = try #require(checked.models.first).exported()
+        let exported = try #require(checked.models.first).exportedForComparison()
         #expect(exported.tla == rendered.tlaBundle.tla)
+        #expect(rendered.invariantNames.contains("__step_assert_advance_0"))
+        #expect(rendered.violationOperator(for: "__step_assert_advance_0") == "advance_defined")
 
         let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: path)
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))

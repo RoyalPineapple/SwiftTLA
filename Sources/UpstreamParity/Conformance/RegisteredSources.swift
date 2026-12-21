@@ -12,7 +12,7 @@ extension PortCatalog.Sources {
             guard let source = String(data: bytes, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
             let key = owner + "/" + file.lastPathComponent
             guard SHA256.hex(bytes) == digests[key] else {
-                if file == rootFile, !Gate.check(source: source, file: file.path).declarations.contains(where: { $0.record.name == declaration }) {
+                if file == rootFile, !Gate.declares(declaration, in: source) {
                     throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: file.path,
                         expected: declaration, actual: "no matching checked declaration", nextSafeAction: "Supply the model's source.")
                 }

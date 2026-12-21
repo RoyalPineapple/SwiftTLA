@@ -191,6 +191,9 @@ extension Model {
             if let defined {
                 declarations.append(.define(names.actionsDefined[index], as: defined))
                 checks.invariants.append(names.actionsDefined[index])
+                if forComparison, action.body.contains(where: { !$0.assertionSites.isEmpty }) {
+                    checks.assertionChecks[actionName] = names.actionsDefined[index]
+                }
             }
             stepsByIndex[index] = step
             var frame = TLA.name(variables)
