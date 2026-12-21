@@ -65,10 +65,25 @@ extension Model.Process {
             return stack
         }
 
+        /// The binding made for a step parameter, distinct from any
+        /// same-named local in the process or an enclosing procedure.
+        package struct Input: Hashable, Sendable {
+            package let binding: LocalID
+            package let name: String
+            package let label: String?
+            package let type: ModelType
+
+            package init(binding: LocalID, name: String, label: String?, type: ModelType) {
+                self.binding = binding
+                self.name = name
+                self.label = label
+                self.type = type
+            }
+        }
+
         package struct Turn: Hashable, Sendable {
-            /// The original method, including the argument labels needed to call it.
             package let method: Name
-            package let labels: [String?]
+            package let inputs: [Input]
             package let resultKind: TurnResult
             package let payload: String?
             package var name: String { Name.unescaped(method.swift) }
@@ -79,8 +94,25 @@ extension Model.Process {
             }
             package let fairness: Model.Fairness
             package let frame: Frame?
-            /// The last bindings are the arguments of the author's method, in order.
+            /// Caller-local reads and arguments in evaluation order.
             package let bindings: [Stmt]
+
+            package func arguments<Value>(
+                reading read: (Expr, [LocalID: Value]) throws -> Value
+            ) rethrows -> [(input: Input, value: Value)]? {
+                var bound: [LocalID: Value] = [:]
+                for statement in bindings {
+                    guard case .local(let id, let value, _) = statement else { return nil }
+                    bound[id] = try read(value, bound)
+                }
+                var result: [(Input, Value)] = []
+                for input in inputs {
+                    guard let value = bound[input.binding] else { return nil }
+                    result.append((input, value))
+                }
+                return result
+            }
+
             package let result: FieldID?
             package let conditional: Bool
             package let completed: [Stmt]
@@ -91,12 +123,12 @@ extension Model.Process {
             package let callReturnsHere: Bool
 
             package init(
-                method: Name, labels: [String?], resultKind: TurnResult, payload: String?,
+                method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
                 fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
                 conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?, callReturnsHere: Bool
             ) {
                 self.method = method
-                self.labels = labels
+                self.inputs = inputs
                 self.resultKind = resultKind
                 self.payload = payload
                 self.fairness = fairness

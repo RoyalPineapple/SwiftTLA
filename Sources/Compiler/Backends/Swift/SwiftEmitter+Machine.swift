@@ -1516,7 +1516,7 @@ extension SwiftEmitter {
         // A checked turn gets arguments from the call site. Only the family ID is an action binding.
         if let process = authored.process,
            let turn = process.turns.first(where: { $0.action == program[action].declaration.name }) {
-            return (turn.name, turn.labels)
+            return (turn.name, turn.inputs.map(\.label))
         }
         // A process's `Terminating` step is the stutter after it finished, which the expansion writes as a method.
         if program[action].isTermination, authored.process != nil { return ("_swiftTLATerminating", []) }

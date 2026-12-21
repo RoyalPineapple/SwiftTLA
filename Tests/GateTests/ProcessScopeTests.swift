@@ -81,6 +81,32 @@ struct ProcessScopeTests {
         #expect(family.index == 0)
     }
 
+    @Test func aStepInputUsesItsOwnBindingWhenItShadowsASavedResult() throws {
+        let model = try checked("""
+            @TLAModel struct Handoff {
+                private(set) var total = 0
+                @Process private static func run() async throws {
+                    let amount = try await sample()
+                    try await put(7, plus: amount)
+                }
+                @Step private func sample() -> Int { 4 }
+                @Step private mutating func put(_ amount: Int, plus other: Int) { total = amount + other }
+            }
+            """)
+        let put = try #require(model.processes.first?.plan?.turns.last)
+        #expect(put.inputs.map(\.name) == ["amount", "other"])
+        #expect(put.inputs.map(\.label) == [nil, "plus"])
+        guard case .local(let saved, _, _) = put.bindings.first,
+              case .local(let literal, let seven, _) = put.bindings.dropFirst().first, case .int(7) = seven.kind,
+              case .local(let second, let reference, _) = put.bindings.last, case .local(let caller) = reference.kind else {
+            Issue.record("Expected a saved value and two step inputs")
+            return
+        }
+        #expect(put.inputs.map(\.binding) == [literal, second])
+        #expect(caller == saved)
+        #expect(caller != literal)
+    }
+
     @Test func aStepCannotSeeTheFamilyParameterOrAValueKeptByTheCaller() throws {
         let model = try checked("""
             @TLAModel struct Family {

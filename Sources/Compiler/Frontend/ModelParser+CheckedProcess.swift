@@ -56,14 +56,20 @@ extension ParserSession {
             let other = try call.otherwise.map(bindings.move) ?? completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
                 onFalse: other, onNil: call.absent.map(bindings.move))
-            let inputs = action.function.signature.parameterClause.parameters
+            guard let arguments = try call.arguments(reading: bindings.expression) else { throw bindings.unsupported }
             var scope = sourceScope
-            let arguments = try bindings.arguments(call.bindings).suffix(inputs.count)
-            guard arguments.count == inputs.count else { throw bindings.unsupported }
-            for (input, argument) in zip(inputs, arguments) {
-                let name = (input.secondName ?? input.firstName).text
-                let type = try CompiledValueType.checkedStorage(argument.type) ?? sourceTypeResolver.resolve(input.type)
-                scope = scope.extending(binding: name, to: argument.value, shape: type)
+            for (input, value) in arguments {
+                let type: CompiledValueType
+                if let resolved = CompiledValueType.checkedStorage(input.type) {
+                    type = resolved
+                } else {
+                    // A nominal parameter still needs its Swift spelling in the old layout.
+                    guard let parameter = action.function.signature.parameterClause.parameters.first(where: {
+                        ($0.secondName ?? $0.firstName).text == input.name
+                    }) else { throw bindings.unsupported }
+                    type = try sourceTypeResolver.resolve(parameter.type)
+                }
+                scope = scope.extending(binding: input.name, to: value, shape: type)
             }
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
             if let field = call.result, plan.forwarded[field] != nil {
@@ -107,16 +113,6 @@ private struct CheckedCall {
 
     var unsupported: SourceParseDiagnostic {
         .init(message: "This process call cannot be represented in the native machine.", source: source)
-    }
-
-    func arguments(_ bindings: [Stmt]) throws -> [(value: StateExpr, type: ModelType)] {
-        var bound: [LocalID: StateExpr] = [:]
-        return try bindings.map { binding in
-            guard case .local(let id, let value, _) = binding else { throw unsupported }
-            let argument = try expression(value, in: bound)
-            bound[id] = argument
-            return (argument, value.type)
-        }
     }
 
     func move(_ statements: [Stmt]) throws -> [AlgorithmStatementModel] {
