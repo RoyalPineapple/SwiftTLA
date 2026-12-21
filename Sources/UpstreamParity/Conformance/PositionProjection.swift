@@ -72,22 +72,29 @@ package struct PositionProjection: Sendable, Equatable {
             guard let value = state.removeValue(forKey: slot.native), state[field] == nil else { throw failure }
             state[field] = try slot.restore(value, family: family)
         }
-        func restore(_ value: TLAValue) throws -> TLAValue {
-            guard case .string(let name) = value, let match = positions.first(where: { $0.value == name }) else { throw failure }
-            return .string(match.key)
-        }
         if let native {
             guard let value = state.removeValue(forKey: native) else { throw failure }
-            if family {
-                guard case .function(let entries) = value else { throw failure }
-                state[exported] = .function(try entries.mapValues(restore))
-            } else {
-                if let procedure, case .string(let label) = value {
-                    for (field, expected) in procedure.values(at: label) {
-                        guard state.removeValue(forKey: field) == expected else { throw failure }
-                    }
+            func map(_ transform: (String) throws -> TLAValue) throws -> TLAValue {
+                func one(_ input: TLAValue) throws -> TLAValue {
+                    guard case .string(let label) = input else { throw failure }
+                    return try transform(label)
                 }
-                state[exported] = try restore(value)
+                if !family { return try one(value) }
+                guard case .function(let entries) = value else { throw failure }
+                return .function(try entries.mapValues(one))
+            }
+            if let procedure {
+                for field in procedure.idle.keys {
+                    let expected = try map { label in
+                        guard let saved = procedure.values(at: label)[field] else { throw failure }
+                        return saved
+                    }
+                    guard state.removeValue(forKey: field) == expected else { throw failure }
+                }
+            }
+            state[exported] = try map { label in
+                guard let match = positions.first(where: { $0.value == label }) else { throw failure }
+                return .string(match.key)
             }
         } else {
             guard positions.count == 1, let step = positions.keys.first, state[exported] == nil else { throw failure }
@@ -106,21 +113,22 @@ package struct PositionProjection: Sendable, Equatable {
             guard let value = result.removeValue(forKey: field), result[slot.native] == nil else { throw TLCTraceError.invalidState(index) }
             result[slot.native] = try slot.trace(value, family: family, at: index)
         }
-        let mapped: Any
-        if !family {
-            let label = try map(raw)
-            if let procedure {
-                for (field, value) in try procedure.trace(at: label) {
-                    guard result[field] == nil else { throw TLCTraceError.invalidState(index) }
-                    result[field] = value
+        func project(_ transform: (String) throws -> Any) throws -> Any {
+            if !family { return try transform(map(raw)) }
+            if let sequence = raw as? [Any] { return try sequence.map { try transform(map($0)) } }
+            if let keyed = raw as? [String: Any] { return try keyed.mapValues { try transform(map($0)) } }
+            throw TLCTraceError.invalidState(index)
+        }
+        if let procedure {
+            for field in procedure.idle.keys {
+                guard result[field] == nil else { throw TLCTraceError.invalidState(index) }
+                result[field] = try project { label in
+                    guard let value = try procedure.trace(at: label)[field] else { throw TLCTraceError.invalidState(index) }
+                    return value
                 }
             }
-            mapped = label
-        } else if let sequence = raw as? [Any] {
-            mapped = try sequence.map(map)
-        } else if let keyed = raw as? [String: Any] {
-            mapped = try keyed.mapValues(map)
-        } else { throw TLCTraceError.invalidState(index) }
+        }
+        let mapped = try project { $0 }
         if let native {
             guard result[native] == nil else { throw TLCTraceError.invalidState(index) }
             result[native] = mapped

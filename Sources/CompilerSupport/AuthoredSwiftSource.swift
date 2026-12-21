@@ -1,15 +1,6 @@
-import Dispatch
-import Foundation
 import SwiftParser
 import SwiftSyntax
-#if canImport(Darwin)
-import Darwin
-#endif
-#if canImport(os)
-import os
-#else
-import Synchronization
-#endif
+import SwiftTLACompilerStack
 
 /// Swift source accepted by model compilation, independent of how SwiftParser was built.
 package enum AuthoredSwiftSource {
@@ -80,7 +71,7 @@ package enum AuthoredSwiftSource {
 
     private static func parseOnDedicatedStack(_ source: String, as grammar: Grammar) -> Syntax {
         let required = grammar == .type && source.utf8.count <= 64 ? 4 << 20 : 12 << 20
-        return onDedicatedStack(required: required) { parseSyntax(source, grammar) }
+        return CompilerStack.run(required: required) { parseSyntax(source, grammar) }
     }
 
     /// The Debug source reader and renderer also walk recursive syntax after the
@@ -88,32 +79,7 @@ package enum AuthoredSwiftSource {
     package static func withCompilerStack<Value: Sendable>(
         _ body: @escaping @Sendable () throws -> Value
     ) throws -> Value {
-        try onDedicatedStack(required: 4 << 20) { Result { try body() } }.get()
-    }
-
-    private static func onDedicatedStack<Value: Sendable>(
-        required: Int, _ body: @escaping @Sendable () -> Value
-    ) -> Value {
-        #if canImport(Darwin)
-        let caller = pthread_self()
-        let bottom = UInt(bitPattern: pthread_get_stackaddr_np(caller)) - UInt(pthread_get_stacksize_np(caller))
-        var local = UInt8(0)
-        if withUnsafePointer(to: &local, { UInt(bitPattern: $0) >= bottom + UInt(required) }) {
-            return body()
-        }
-        #endif
-
-        let result = StackResult<Value>()
-        let thread = Thread { result.complete(with: body()) }
-        // SwiftParser's nesting bound limits recursion depth. Its Debug frames can still exceed
-        // the stack of a cooperative executor worker before reaching that bound.
-        thread.stackSize = 16 << 20
-        #if canImport(Darwin)
-        // The caller waits synchronously for this parse, including on user-initiated tasks.
-        thread.qualityOfService = Thread.current.qualityOfService
-        #endif
-        thread.start()
-        return result.wait()
+        try CompilerStack.run(required: 4 << 20) { Result { try body() } }.get()
     }
 
     private static func parseSyntax(_ source: String, _ grammar: Grammar) -> Syntax {
@@ -123,25 +89,6 @@ package enum AuthoredSwiftSource {
         case .expression: Syntax(ExprSyntax.parse(from: &parser))
         case .declaration: Syntax(DeclSyntax.parse(from: &parser))
         case .type: Syntax(TypeSyntax.parse(from: &parser))
-        }
-    }
-
-    private final class StackResult<Value: Sendable>: Sendable {
-        private let ready = DispatchSemaphore(value: 0)
-        #if canImport(os)
-        private let storage = OSAllocatedUnfairLock<Value?>(initialState: nil)
-        #else
-        private let storage = Mutex<Value?>(nil)
-        #endif
-
-        func complete(with result: Value) {
-            storage.withLock { $0 = result }
-            ready.signal()
-        }
-
-        func wait() -> Value {
-            ready.wait()
-            return storage.withLock { $0! }
         }
     }
 }

@@ -2,6 +2,15 @@ import Testing
 @testable import SwiftTLA
 
 @Suite struct RefinementStorageTests {
+    @Test func aSingleRepeatingStepNeedsNoCarriedPosition() throws {
+        var machine = try LoopingSwitch.Machine.makeMachine()
+        let start = machine.snapshot
+        try machine.step(.flip)
+        #expect(machine.state.on)
+        try machine.step(.flip)
+        #expect(machine.snapshot == start)
+    }
+
     @Test func aSavedValueAndItsContinuationSurviveTheMapping() throws {
         let graph = try ReachabilityGraph(initialMachines: ReadingSource.Machine.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 3)

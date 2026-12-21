@@ -97,12 +97,12 @@ extension ModelExpansion {
     /// Initializers and the methods that read each `@In` domain belong to the author's struct so
     /// `Self` and the names of stored properties resolve as they do where the author wrote them.
     private static func authoringMembers(
-        of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, ownPart: Bool
+        of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, compiled: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let initializers = try modelInitializers(model, projectsState: !ownPart && syntax.projectsState,
-            positionType: !ownPart && syntax.carriesStorage ? syntax.refinementPositionType : nil,
-            carriesStorage: syntax.carriesStorage)
+        let initializers = try modelInitializers(model, projectsState: !ownPart && compiled.projectsState,
+            positionType: !ownPart && compiled.carriesStorage ? syntax.refinementPositionType : nil,
+            carriesStorage: compiled.carriesStorage)
         return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
@@ -123,9 +123,7 @@ extension ModelExpansion {
                     // An outer model can use the author's own macro in place of @TLAModel.
                     return !outer.attributes.isEmpty
                 }
-                let result = try AuthoredSwiftSource.withCompilerStack {
-                    Gate.check(declaration: model, nestedInModel: nested)
-                }
+                let result = Gate.check(declaration: model, nestedInModel: nested)
                 let diagnostics: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
                     ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
                 result.diagnostics.forEach { diagnostics.diagnose($0) }
@@ -265,7 +263,7 @@ extension ModelExpansion {
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let surface = includeSurface ? structModelDeclarations(declarations, for: compiled) : []
-            let authoring = try authoringMembers(of: declaration, syntax: syntax, ownPart: ownPart)
+            let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart)
             return try surface + emit(compiled) + authoring
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))

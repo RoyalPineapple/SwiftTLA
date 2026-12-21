@@ -2,6 +2,7 @@ import SwiftOperators
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLACompilerStack
 
 /// Checks all model declarations in a target before export.
 ///
@@ -26,6 +27,15 @@ public enum Gate {
     public static func check(
         sources: [(file: String, source: String)], values: [String: String] = [:],
         copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:]
+    ) -> Result {
+        CompilerStack.run {
+            read(sources: sources, values: values, copies: copies, libraries: libraries)
+        }
+    }
+
+    private static func read(
+        sources: [(file: String, source: String)], values: [String: String],
+        copies: [String: Int], libraries: [String: [(file: String, source: String)]]
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]

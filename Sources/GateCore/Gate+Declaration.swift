@@ -2,11 +2,12 @@ import SwiftDiagnostics
 import SwiftOperators
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLACompilerStack
 
 extension Gate {
     /// An attached macro receives one declaration. Swift does not supply the declarations of
     /// adjacent types, sibling models, output enums or imported libraries to that callback.
-    package struct DeclarationResult {
+    package struct DeclarationResult: Sendable {
         package let header: Name?
         package let model: Model?
         package let process: Model.Process?
@@ -20,6 +21,10 @@ extension Gate {
 
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
     package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
+        CompilerStack.run { read(declaration: declaration, nestedInModel: nestedInModel) }
+    }
+
+    private static func read(declaration: StructDeclSyntax, nestedInModel: Bool) -> DeclarationResult {
         let name: Name
         do { name = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)

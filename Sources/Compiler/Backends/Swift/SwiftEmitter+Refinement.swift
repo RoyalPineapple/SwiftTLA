@@ -275,8 +275,7 @@ extension SwiftEmitter {
                     return "\(binding.fieldName): { state in \(value) }"
                 }.joined(separator: ", ")
                 let arguments = inputs.isEmpty ? "" : ", " + inputs
-                let carries = program.layout.variables.contains { !$0.exposesPublicState }
-                let storage = carries ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
+                let storage = model.carriesStorage ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
                 // A trailing closure can bind to an omitted field. Keep the checker inside the
                 // argument list so Swift diagnoses the missing field by its label.
                 checks.append("""

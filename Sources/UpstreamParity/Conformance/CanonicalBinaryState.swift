@@ -344,15 +344,14 @@ enum CanonicalBinaryState {
             if name == position.exported {
                 guard !found else { throw CodingError.malformed }
                 found = true
-                let (value, label) = try cursor.position(position)
-                if let native = position.native { fields.append((native, value)) }
-                if let procedure = position.procedure, let label {
-                    for (field, saved) in procedure.values(at: label) {
-                        var writer = CanonicalWriter()
-                        try writer.value(saved)
-                        fields.append((field, Data(writer.bytes)))
+                if let procedure = position.procedure {
+                    for field in procedure.idle.keys {
+                        var copy = cursor
+                        fields.append((field, try copy.position(position, field: field)))
                     }
                 }
+                let value = try cursor.position(position)
+                if let native = position.native { fields.append((native, value)) }
             } else if let slot = slots.removeValue(forKey: name) {
                 let mapped = try cursor.savedValue(slot, family: position.family)
                 fields.append((slot.native, mapped))
@@ -482,23 +481,25 @@ enum CanonicalBinaryState {
             return data[start..<offset]
         }
 
-        private mutating func label(_ projection: PositionProjection, to output: inout Data) throws -> String {
-            guard try byte() == 3 else { throw CodingError.malformed }
-            let name = String(decoding: try stringBytes(), as: UTF8.self)
-            output.append(3)
-            let mapped = try projection.position(name)
-            try CanonicalBinaryState.appendString(mapped, to: &output)
-            return mapped
-        }
-
-        mutating func position(_ projection: PositionProjection) throws -> (Data, String?) {
-            var result = Data()
-            if !projection.family {
-                let value = try label(projection, to: &result)
-                return (result, value)
+        mutating func position(_ projection: PositionProjection, field: String? = nil) throws -> Data {
+            func write(_ cursor: inout Cursor, _ output: inout Data) throws {
+                guard try cursor.byte() == 3 else { throw CodingError.malformed }
+                let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
+                let label = try projection.position(name)
+                if let field {
+                    guard let saved = projection.procedure?.values(at: label)[field] else { throw CodingError.malformed }
+                    var writer = CanonicalWriter()
+                    try writer.value(saved)
+                    output.append(contentsOf: writer.bytes)
+                } else {
+                    output.append(3)
+                    try CanonicalBinaryState.appendString(label, to: &output)
+                }
             }
-            let mapped = try mapFunction { input, output in _ = try input.label(projection, to: &output) }
-            return (mapped, nil)
+            if projection.family { return try mapFunction(write) }
+            var result = Data()
+            try write(&self, &result)
+            return result
         }
 
         mutating func savedValue(_ slot: ProcessSlot, family: Bool) throws -> Data {

@@ -166,13 +166,13 @@ extension ProcessControl {
     private mutating func branch(
         _ node: IfExprSyntax, then next: Gate.ProcessNext, breakTo: Gate.ProcessNext?
     ) throws(Refusal) -> Gate.ProcessNext {
-        let yes = try sequence(Array(node.body.statements), then: next, breakTo: breakTo)
         var no = next
         switch node.elseBody {
         case .none: break
         case .codeBlock(let block): no = try sequence(Array(block.statements), then: next, breakTo: breakTo)
         case .ifExpr(let chained): no = try branch(chained, then: next, breakTo: breakTo)
         }
+        let yes = try sequence(Array(node.body.statements), then: next, breakTo: breakTo)
         return try condition(node.conditions, yes: yes, no: no)
     }
 }

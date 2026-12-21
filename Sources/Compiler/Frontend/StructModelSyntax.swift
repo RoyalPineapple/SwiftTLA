@@ -315,15 +315,6 @@ package struct StructModelSyntax {
     package static let configurationTypeName = "Configuration"
     package static let actionTypeName = "Action"
 
-    /// The public fields form State. The snapshot also carries the process
-    /// position, saved values and pending output requests across refinements.
-    package var carriesStorage: Bool {
-        guard let checkedModel else { return process != nil || effectDeclaration != nil }
-        return !checkedModel.processes.isEmpty || checkedModel.fields.contains { $0.name.swift == "$effects" }
-    }
-
-    package var projectsState: Bool { !state.isEmpty || carriesStorage }
-
     /// Whether the model has a machine: state, steps, outputs or more. A model with state and no steps is checked on its
     /// starting states; its `Action` has no cases. The own part of a model with members whose `@Outputs` methods send
     /// its outputs may have neither state nor steps. A model with none is a stateless assumption module.
