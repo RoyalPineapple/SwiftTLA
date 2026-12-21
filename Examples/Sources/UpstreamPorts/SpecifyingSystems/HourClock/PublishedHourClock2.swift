@@ -12,7 +12,7 @@ package struct PublishedHourClock2Model {
         hr = hr == 12 ? 1 : hr + 1
     }
 
-    @TLAName("HC2") @Refinement(behavior: .initialAndNext) var moduloClock: HourClock2Model.State {
-        .init(hr: hr)
+    @TLAName("HC2") @Refinement(behavior: .initialAndNext) var moduloClock: HourClock2Model {
+        HourClock2Model(hr: hr)
     }
 }

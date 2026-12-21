@@ -4,17 +4,27 @@ public indirect enum ModelType: Hashable, Sendable {
     case bool
     case int
     case string
+    /// Even empty ranges keep both bounds. Their sets of elements would all be equal.
+    public enum Bounds: Hashable, Sendable { case closed, halfOpen }
+    case range(Bounds)
     case set(ModelType)
     case array(ModelType)
     /// `T?`, one level only: `Expr` and `Model` refuse an optional of an optional.
     case optional(ModelType)
     /// An enum with its case declarations in source order.
     case enumeration(Enumeration)
+    /// In the payload of an indirect enum, a reference to its enclosing declaration.
+    case recursiveEnum(String)
 
     /// `[Key: Value]`: a value for each of some keys.
     case dictionary(ModelType, ModelType)
+    /// `TotalMap<Key, Value>` keeps the keys it was given. Both reads and writes require an existing key.
+    case totalMap(ModelType, ModelType)
     /// A Swift `struct` of stored properties: a value with named parts.
     case record(Record)
+    /// `MemberID<Light>`: the key of one copy of the member model `Light`. Two ids are equal or not, and nothing else
+    /// is known about them. A check takes them from a pool of a given size.
+    case identifier(String)
 
     public struct Record: Hashable, Sendable {
         public struct Field: Hashable, Sendable {
@@ -25,38 +35,106 @@ public indirect enum ModelType: Hashable, Sendable {
         public init(name: String, fields: [Field]) { self.name = name; self.fields = fields }
     }
 
-    /// An enum by its name and its cases, in the order written. `text` is what a case is
-    /// called outside Swift: its raw `String` value when it has one, otherwise its name.
+    /// An enum by its name and its cases, in the order written. `text` is the formal
+    /// spelling. Only its encoding says whether that spelling is a string or a model value.
     public struct Enumeration: Hashable, Sendable {
+        public enum Encoding: Hashable, Sendable { case string, modelValue, integer(Int) }
+
         public struct Case: Hashable, Sendable {
             public let name: String, text: String
             public let fields: [Record.Field]
-            public init(name: String, text: String, fields: [Record.Field] = []) {
+            /// A model value and a string can have the same spelling and are never equal.
+            public let tuplePayload: Bool
+            public let encoding: Encoding
+            public var isModelValue: Bool { encoding == .modelValue }
+            /// The Swift raw value can differ from both the case name and its formal value.
+            public let rawValue: String?
+            public init(
+                name: String, text: String, fields: [Record.Field] = [], isModelValue: Bool = false,
+                rawValue: String? = nil, tuplePayload: Bool = false
+            ) {
+                self.tuplePayload = tuplePayload
                 self.name = name
                 self.text = text
+                encoding = isModelValue ? .modelValue : .string
+                self.rawValue = rawValue
                 self.fields = fields
+            }
+
+            package init(name: String, integer: Int) {
+                self.name = name
+                text = String(integer)
+                tuplePayload = false
+                encoding = .integer(integer)
+                rawValue = nil
+                fields = []
             }
         }
         public let name: String, cases: [Case]
+        /// An authored payload case uses a flat tagged record. Output and input
+        /// messages keep their own one-key representation.
+        public let tagField: String?
         public let tagged: Bool
-        public init(name: String, cases: [Case], effects: Bool = false) {
+        /// A Swift `OneOf` has cases but its formal value is the untagged payload.
+        public let isUnion: Bool
+        /// `NoneEncodedOptionalElement` reserves the formal string "none" for nil.
+        package let usesStringNil: Bool
+
+        public var recursive: Bool {
+            cases.contains { $0.fields.contains { $0.type == .recursiveEnum(name) } }
+        }
+
+        /// Resolve one level of payloads without building an infinite type tree.
+        public func payload(_ index: Int) -> [Record.Field] {
+            cases[index].fields.map { field in
+                field.type == .recursiveEnum(name) ? .init(name: field.name, type: .enumeration(self)) : field
+            }
+        }
+
+        public init(name: String, cases: [Case], effects: Bool = false, tagField: String = "tag", usesStringNil: Bool = false) {
+            self.usesStringNil = usesStringNil
             self.name = name
             self.cases = cases
             tagged = effects || cases.contains { !$0.fields.isEmpty }
+            self.tagField = tagged && !effects ? tagField : nil
+            isUnion = false
+        }
+
+        package init(unionOf first: ModelType, and second: ModelType) {
+            name = "OneOf<\(first), \(second)>"
+            cases = [
+                .init(name: "first", text: "first", fields: [.init(name: "value0", type: first)]),
+                .init(name: "second", text: "second", fields: [.init(name: "value0", type: second)])
+            ]
+            tagged = true
+            tagField = nil
+            isUnion = true
+            usesStringNil = false
         }
     }
 
     /// Whether an optional appears directly inside an optional anywhere in the type.
     public var hasNestedOptional: Bool {
         switch self {
-        case .bool, .int, .string: false
+        case .bool, .int, .string, .identifier, .range, .recursiveEnum: false
         case .enumeration(let declared): declared.cases.contains { $0.fields.contains { $0.type.hasNestedOptional } }
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
-        case .dictionary(let key, let value): key.hasNestedOptional || value.hasNestedOptional
+        case .dictionary(let key, let value), .totalMap(let key, let value): key.hasNestedOptional || value.hasNestedOptional
         case .optional(.optional): true
         case .optional(let inner): inner.hasNestedOptional
         }
+    }
+
+    package var mapTypes: (key: ModelType, value: ModelType)? {
+        switch self {
+        case .dictionary(let key, let value), .totalMap(let key, let value): (key, value)
+        default: nil
+        }
+    }
+
+    package var usesStringNil: Bool {
+        if case .optional(.enumeration(let family)) = self { family.usesStringNil } else { false }
     }
 
     public var isOptional: Bool { if case .optional = self { true } else { false } }
@@ -64,8 +142,9 @@ public indirect enum ModelType: Hashable, Sendable {
     /// The element type of a collection, or `nil` for a type that has no elements.
     public var element: ModelType? {
         switch self {
+        case .range: .int
         case .set(let element), .array(let element): element
-        case .bool, .int, .string, .optional, .enumeration, .record, .dictionary: nil
+        case .bool, .int, .string, .identifier, .recursiveEnum, .optional, .enumeration, .record, .dictionary, .totalMap: nil
         }
     }
 }
@@ -76,12 +155,42 @@ extension ModelType: CustomStringConvertible {
         case .bool: "bool"
         case .int: "int"
         case .string: "string"
+        case .range(.closed): "ClosedRange<Int>"
+        case .range(.halfOpen): "Range<Int>"
         case .set(let element): "set(\(element))"
         case .array(let element): "array(\(element))"
         case .optional(let wrapped): "optional(\(wrapped))"
+        case .recursiveEnum(let name): "enum(\(name))"
         case .enumeration(let declared): "enum(\(declared.name))"
         case .record(let declared): "record(\(declared.name))"
+        case .totalMap(let key, let value): "TotalMap(\(key), \(value))"
         case .dictionary(let key, let value): "dictionary(\(key), \(value))"
+        case .identifier(let model): "MemberID<\(model)>"
+        }
+    }
+}
+
+extension ModelType {
+    /// A formal projection preserves the value's TLA+ shape. When the receiving
+    /// type has a smaller domain, Export checks membership in it at every state.
+    package func canProject(to target: ModelType) -> Bool {
+        if self == target { return true }
+        if let source = mapTypes, let destination = target.mapTypes {
+            return source.key.canProject(to: destination.key) && source.value.canProject(to: destination.value)
+        }
+        switch (self, target) {
+        case (.optional(let from), .optional(let to)):
+            return usesStringNil == target.usesStringNil && from.canProject(to: to)
+        case (.set(let from), .set(let to)), (.array(let from), .array(let to)):
+            return from.canProject(to: to)
+        case (.int, .enumeration(let family)), (.enumeration(let family), .int):
+            return family.cases.allSatisfy { if case .integer = $0.encoding { true } else { false } }
+        case (.enumeration(let from), .enumeration(let to)):
+            guard !from.tagged && !to.tagged else { return false }
+            return from.cases.allSatisfy { source in
+                to.cases.contains { $0.encoding == source.encoding && $0.text == source.text }
+            }
+        default: return false
         }
     }
 }

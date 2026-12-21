@@ -146,6 +146,24 @@ def cases():
            "Semantic probe · owned-request-and-answer · TLC=three states, exact labeled edges")
     yield ("CheckedOutputTLCTests/linkedMessagesWaitInFlight",
            "Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two, eight held")
+    yield ("CheckedOutputTLCTests/copiesTakeEveryIdOfThePool",
+           "Semantic probe · owned-copies-take-every-id · TLC=3, 9 and 27 states for 1, 2 and 3 ids, exact labeled edges for 2")
+    yield ("CheckedOutputTLCTests/linkedCopies",
+           "Semantic probe · linked-copies · TLC=81 states and 342 labeled edges for 2 ids")
+    yield ("CheckedOutputTLCTests/linkedCopyFindings",
+           "Semantic probe · linked-copy-findings · TLC=refusal and overfill detected")
+    yield ("CheckedOutputTLCTests/reinsertingALiveIDKeepsItsQueues",
+           "Semantic probe · linked-copy-lifetime · TLC=reinsertion preserves the graph, replacement clears both queues")
+    yield ("CheckedOutputTLCTests/roomForTwoAtOneAddress",
+           "Semantic probe · linked-copy-capacity · TLC=19 states and 51 labeled edges with room for two")
+    yield ("CheckedOutputTLCTests/processCopies",
+           "Semantic probe · process-copies · TLC=10 owned states, 50 linked states, exact labeled edges for 2 ids")
+    yield ("CheckedOutputTLCTests/singletonRunsBeforeHire",
+           "Semantic probe · mixed-process-copies · TLC=owned singleton runs before the first hire")
+    yield ("CheckedOutputTLCTests/unfinishedCopiesCanDeadlock",
+           "Semantic probe · stalled-process-copies · TLC=deadlock for blocked owned and linked workers")
+    yield ("CheckedOutputTLCTests/refusedMessageIsAFinding",
+           "Semantic probe · refused-linked-message · TLC=NoUnacceptedMessage violated where the chime refuses a ring")
     for probe, result in (("unicode-choice", "native=z · TLC=completed"),
                           ("unicode-choice-reversed", "TLC=safetyViolation")):
         yield ("UnicodeChoiceTests/choosesByOriginalByteOrder", f"Semantic probe · {probe} · {result}")

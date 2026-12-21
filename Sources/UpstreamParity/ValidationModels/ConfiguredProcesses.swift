@@ -19,7 +19,8 @@ package struct ConfiguredProcessMachine {
         try await visit(member)
     }
 
-    @TLAName("visit") @Step private mutating func visit(_ member: Int) {
+    // This scenario deliberately permits an infinite wait, so AllVisited has a counterexample.
+    @Unfair @TLAName("visit") @Step private mutating func visit(_ member: Int) {
         selected.insert(member)
         visited[member] = true
     }
@@ -27,7 +28,9 @@ package struct ConfiguredProcessMachine {
     @TLAName("Members") @Invariant var members: Bool { selected.isSubset(of: nodes) }
     @TLAName("Complete") @Reachable var complete: Bool { selected == nodes }
     @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
+}
 
+extension ConfiguredProcessMachine {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
@@ -48,7 +51,7 @@ package struct WeaklyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Fair @TLAName("Visits") @Process
+    @TLAName("Visits") @Process
     private static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }
@@ -56,7 +59,9 @@ package struct WeaklyFairConfiguredProcessMachine {
     @TLAName("visit") @Step private mutating func visit(_ member: Int) { selected.insert(member) }
 
     @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
+}
 
+extension WeaklyFairConfiguredProcessMachine {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),
@@ -86,7 +91,9 @@ package struct StronglyFairConfiguredProcessMachine {
     @TLAName("visit") @Step private mutating func visit(_ member: Int) { selected.insert(member) }
 
     @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
+}
 
+extension StronglyFairConfiguredProcessMachine {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),

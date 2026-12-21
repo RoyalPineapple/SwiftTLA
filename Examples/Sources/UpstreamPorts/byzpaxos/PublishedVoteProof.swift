@@ -141,7 +141,7 @@ package struct PublishedVoteProofModel {
 
     // Raising a ballot or casting a vote short of a quorum can leave Consensus's view unchanged.
     @TLAName("Refines") @Refinement(behavior: .initialAndNext)
-    var consensus: (configuration: ConsensusModel.Configuration, state: ConsensusModel.State) {
-        (configuration: .init(choices: SwiftTLA.formalProjection(proposals)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
+    var consensus: ConsensusModel {
+        ConsensusModel(choices: SwiftTLA.formalProjection(proposals), chosen: SwiftTLA.formalProjection(chosen))
     }
 }

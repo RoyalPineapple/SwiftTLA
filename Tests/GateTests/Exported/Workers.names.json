@@ -1,0 +1,12 @@
+{
+  "module": "Workers",
+  "variables": {
+    "done": "done",
+    "position": "position",
+    "ticket": "process.ticket"
+  },
+  "actions": {
+    "finish": "finish",
+    "issue": "issue"
+  }
+}

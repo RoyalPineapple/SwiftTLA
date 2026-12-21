@@ -1,0 +1,10 @@
+{
+  "module": "DetailedSwitch",
+  "variables": {
+    "requestedEffects": "$effects",
+    "uses": "uses"
+  },
+  "actions": {
+    "light": "light"
+  }
+}

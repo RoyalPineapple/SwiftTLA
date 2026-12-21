@@ -11,7 +11,7 @@ struct HelperReader {
     static let shape = "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value."
 
     func value(
-        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType, at node: some SyntaxProtocol
+        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType?, at node: some SyntaxProtocol
     ) throws(Refusal) -> Expr {
         let read = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in
             try value(Array(body)[...], &inner, result)
@@ -21,7 +21,7 @@ struct HelperReader {
     }
 
     /// The value the statements give, or nil when they end without one.
-    private func value(_ items: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr? {
+    private func value(_ items: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr? {
         guard let first = items.first else { return nil }
         let rest = items.dropFirst()
         let at = expressions.span(first.item)
@@ -41,15 +41,12 @@ struct HelperReader {
             return .binding(id, value: held, body: body, at: at)
         }
         if let check = first.item.as(GuardStmtSyntax.self) {
-            guard check.conditions.count == 1, case .expression(let condition)? = check.conditions.first?.condition else {
-                throw expressions.refuse(check.conditions, "A `guard` in a helper has one plain condition in the subset.")
-            }
-            let test = try expressions.read(condition, &scope, expecting: .bool)
+            let match = try conditions(check.conditions, &scope)
             guard let otherwise = try block(check.body.statements, &scope, result) else {
                 throw expressions.refuse(check.body, Self.shape)
             }
-            guard let then = try self.value(rest, &scope, result) else { return nil }
-            return try checked(first) { () throws(Expr.Malformed) in try .conditional(test, then, otherwise, at: at) }
+            guard let then = try arm(match, rest, &scope, result) else { return nil }
+            return try checked(first) { () throws(Expr.Malformed) in try .conditional(match.test, then, otherwise, at: at) }
         }
         var expression = first.item.as(ExprSyntax.self)
         if let wrapped = first.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
@@ -61,13 +58,13 @@ struct HelperReader {
         return try final(expression, &scope, result)
     }
 
-    private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr {
+    private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr {
         let read = try expressions.read(value, &scope, expecting: result)
-        guard read.type == result else { throw expressions.refuse(value, "This helper gives \(result) but this is \(read.type).") }
+        if let result, read.type != result { throw expressions.refuse(value, "This helper gives \(result) but this is \(read.type).") }
         return read
     }
 
-    private func block(_ statements: CodeBlockItemListSyntax, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr? {
+    private func block(_ statements: CodeBlockItemListSyntax, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr? {
         try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in try value(Array(statements)[...], &inner, result) }
     }
 
@@ -77,13 +74,12 @@ struct HelperReader {
 
     /// `if c { a } else { b }`, or `if c { return a }` in front of the rest.
     private func branch(
-        _ node: IfExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType
+        _ node: IfExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?
     ) throws(Refusal) -> Expr? {
-        guard node.conditions.count == 1, case .expression(let condition)? = node.conditions.first?.condition else {
-            throw expressions.refuse(node.conditions, "An `if` in a helper has one plain condition in the subset; join several with `&&`.")
+        let match = try conditions(node.conditions, &scope)
+        guard let then = try arm(match, Array(node.body.statements)[...], &scope, result) else {
+            throw expressions.refuse(node.body, Self.shape)
         }
-        let test = try expressions.read(condition, &scope, expecting: .bool)
-        guard let then = try block(node.body.statements, &scope, result) else { throw expressions.refuse(node.body, Self.shape) }
         let otherwise: Expr?
         switch node.elseBody {
         case .none: otherwise = try value(rest, &scope, result)
@@ -95,16 +91,106 @@ struct HelperReader {
             otherwise = try branch(chained, [], &scope, result)
         }
         guard let otherwise else { return nil }
-        return try checked(node) { () throws(Expr.Malformed) in try .conditional(test, then, otherwise, at: expressions.span(node)) }
+        return try checked(node) { () throws(Expr.Malformed) in try .conditional(match.test, then, otherwise, at: expressions.span(node)) }
+    }
+
+    private struct Match {
+        let test: Expr
+        var bindings: [(String, Expr)] = []
+    }
+
+    /// Keep each projection inside the matching arm, even if a field has the same name.
+    private func arm(
+        _ match: Match, _ items: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?
+    ) throws(Refusal) -> Expr? {
+        try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in
+            let at = match.test.span
+            let bindings = match.bindings.map { (inner.bind($0.0, $0.1.type, at: at), $0.1) }
+            guard let answer = try value(items, &inner, result) else { return nil }
+            return bindings.reversed().reduce(answer) { .binding($1.0, value: $1.1, body: $0, at: at) }
+        }
+    }
+
+    /// Boolean tests after a case see its payload only when the case matched.
+    /// The right side of each conjunction is evaluated only if needed.
+    private func conditions(_ list: ConditionElementListSyntax, _ scope: inout Scope) throws(Refusal) -> Match {
+        guard let first = list.first else { throw expressions.refuse(list, "Give a condition.") }
+        let match = try condition(first, &scope)
+        guard list.count > 1 else { return match }
+        let at = match.test.span
+        let extra = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+            let bindings = match.bindings.map { (inner.bind($0.0, $0.1.type, at: at), $0.1) }
+            var tests: Expr?
+            for item in list.dropFirst() {
+                guard case .expression(let condition) = item.condition else {
+                    throw expressions.refuse(item, "After the first condition, give Boolean tests.")
+                }
+                let test = try expressions.read(condition, &inner, expecting: .bool)
+                if let previous = tests {
+                    tests = try expressions.apply(.and, [previous, test], item, expressions.span(item))
+                } else { tests = test }
+            }
+            guard let tests, tests.type == .bool else { throw expressions.refuse(list, "A condition must give a Bool.") }
+            return bindings.reversed().reduce(tests) { .binding($1.0, value: $1.1, body: $0, at: at) }
+        }
+        let test = try expressions.apply(.and, [match.test, extra], list, at)
+        return Match(test: test, bindings: match.bindings)
+    }
+
+    private func condition(_ first: ConditionElementSyntax, _ scope: inout Scope) throws(Refusal) -> Match {
+        switch first.condition {
+        case .expression(let condition): return Match(test: try expressions.read(condition, &scope, expecting: .bool))
+        case .matchingPattern(let pattern): return try matches(pattern, &scope)
+        default: throw expressions.refuse(first, "Use a Boolean condition or a case pattern.")
+        }
+    }
+
+    private func matches(_ pattern: MatchingPatternConditionSyntax, _ scope: inout Scope) throws(Refusal) -> Match {
+        let subject = try expressions.read(pattern.initializer.value, &scope)
+        guard case .enumeration(let family) = subject.type else {
+            throw expressions.refuse(pattern, "Match a case of an enum.")
+        }
+        let outer = pattern.pattern.as(ValueBindingPatternSyntax.self)
+        if let outer, outer.bindingSpecifier.tokenKind != .keyword(.let) {
+            throw expressions.refuse(outer, "Use `let` to bind a case payload.")
+        }
+        let (index, arguments) = try StmtReader(expressions: expressions).caseHead(outer?.pattern ?? pattern.pattern, family)
+        var bindings: [(String, Expr)] = []
+        let at = expressions.span(pattern)
+        var test = try checked(pattern) { () throws(Expr.Malformed) in try Expr.isCase(subject, index, at: at) }
+        for (offset, argument) in (arguments ?? []).enumerated() {
+            if argument.expression.is(DiscardAssignmentExprSyntax.self) { continue }
+            let field = try checked(argument) { () throws(Expr.Malformed) in try Expr.caseField(subject, index, offset, at: at) }
+            if let nested = argument.expression.as(PatternExprSyntax.self)?.pattern {
+                if outer != nil, let name = nested.as(IdentifierPatternSyntax.self) {
+                    bindings.append((name.identifier.text, field))
+                } else if outer == nil, let binding = nested.as(ValueBindingPatternSyntax.self),
+                    binding.bindingSpecifier.tokenKind == .keyword(.let), let name = binding.pattern.as(IdentifierPatternSyntax.self) {
+                    bindings.append((name.identifier.text, field))
+                } else { throw expressions.refuse(argument, "Bind a case payload with `let`.") }
+                continue
+            }
+            if outer != nil, let name = argument.expression.as(DeclReferenceExprSyntax.self) {
+                bindings.append((name.baseName.text, field))
+                continue
+            }
+            let expected = try expressions.read(argument.expression, &scope, expecting: field.type)
+            let equal = try expressions.apply(.equal, [field, expected], argument, at)
+            test = try expressions.apply(.and, [test, equal], argument, at)
+        }
+        return Match(test: test, bindings: bindings)
     }
 
     /// `switch subject { case a, b: ...; default: ... }` over values that can be compared.
     private func choice(
-        _ node: SwitchExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType
+        _ node: SwitchExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?
     ) throws(Refusal) -> Expr? {
         guard rest.isEmpty else { throw expressions.refuse(node, Self.shape) }
         let subject = try expressions.read(node.subject, &scope)
         let at = expressions.span(node)
+        if case .enumeration(let family) = subject.type, family.tagged {
+            return try taggedChoice(node, subject, family, &scope, result)
+        }
         var arms: [(test: Expr?, value: Expr)] = []
         for element in node.cases {
             guard case .switchCase(let one) = element else { throw expressions.refuse(element, "A conditional case is not in the subset.") }
@@ -136,5 +222,52 @@ struct HelperReader {
             value = try checked(node) { () throws(Expr.Malformed) in try .conditional(test, arm.value, other, at: at) }
         }
         return value
+    }
+}
+
+extension HelperReader {
+    /// Each arm binds only its own payload. Reading it before testing the tag would
+    /// evaluate a projection that is undefined in all the other cases.
+    private func taggedChoice(
+        _ node: SwitchExprSyntax, _ subject: Expr, _ family: ModelType.Enumeration,
+        _ scope: inout Scope, _ result: ModelType?
+    ) throws(Refusal) -> Expr {
+        let patterns = StmtReader(expressions: expressions)
+        var rest: Expr?
+        var covered: Set<Int> = []
+        for element in node.cases.reversed() {
+            guard let clause = element.as(SwitchCaseSyntax.self) else { throw expressions.refuse(element, Self.shape) }
+            let at = expressions.span(clause)
+            switch clause.label {
+            case .default:
+                guard rest == nil else { throw expressions.refuse(clause, "`default` comes last.") }
+                covered = Set(family.cases.indices)
+                rest = try value(of: clause.statements, &scope, giving: result, at: clause)
+            case .case(let label):
+                for item in label.caseItems.reversed() {
+                    guard item.whereClause == nil else { throw expressions.refuse(item, "A `where` on a case is not in the subset.") }
+                    let (index, names) = try patterns.casePattern(item.pattern, family)
+                    covered.insert(index)
+                    let arm = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+                        var bindings: [(LocalID, Expr)] = []
+                        for (position, name) in names {
+                            let field = try checked(item) { () throws(Expr.Malformed) in try Expr.caseField(subject, index, position, at: at) }
+                            bindings.append((inner.bind(name, field.type, at: at), field))
+                        }
+                        let answer = try value(of: clause.statements, &inner, giving: result, at: clause)
+                        return bindings.reversed().reduce(answer) { .binding($1.0, value: $1.1, body: $0, at: at) }
+                    }
+                    if let other = rest {
+                        rest = try checked(item) { () throws(Expr.Malformed) in
+                            try .conditional(.isCase(subject, index, at: at), arm, other, at: at)
+                        }
+                    } else { rest = arm }
+                }
+            }
+        }
+        guard let rest, covered.count == family.cases.count else {
+            throw expressions.refuse(node, "Give a value for every case of `\(family.name)`.")
+        }
+        return rest
     }
 }

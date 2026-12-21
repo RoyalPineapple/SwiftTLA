@@ -1,0 +1,13 @@
+{
+  "module": "Dispatcher",
+  "variables": {
+    "position": "position",
+    "worker": "$worker",
+    "worker_inbox": "$worker.inbox"
+  },
+  "actions": {
+    "start": "start",
+    "worker_receive": "$worker.receive",
+    "worker_work": "worker.work"
+  }
+}

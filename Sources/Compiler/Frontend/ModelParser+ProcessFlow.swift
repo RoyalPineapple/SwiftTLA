@@ -13,6 +13,13 @@ enum ProcessFlow {
         case progressUnit
         case progressBoolean
         case progressValue
+
+        var mayPend: Bool {
+            switch self {
+            case .progressUnit, .progressBoolean, .progressValue: true
+            case .unit, .boolean, .value, .optional: false
+            }
+        }
     }
 
     struct Value {
@@ -697,7 +704,8 @@ enum ProcessFlow {
             let carriers = Set(usedResults.compactMap { name in
                 bindings.values[name].flatMap { ProcessResultStorage(expression: $0.expression)?.root }
             })
-            if !carriers.isEmpty, let target = ProcessResultStorage.writes(in: statements).first(where: { carriers.contains($0.root) }) {
+            if step.kind.mayPend, !carriers.isEmpty,
+               let target = ProcessResultStorage.writes(in: statements).first(where: { carriers.contains($0.root) }) {
                 throw SourceParseDiagnostic(message: "A step that consumes a stored process result cannot write '\(target.root)'. "
                     + "A pending turn must retain the result for its next attempt.", source: invocation.call)
             }

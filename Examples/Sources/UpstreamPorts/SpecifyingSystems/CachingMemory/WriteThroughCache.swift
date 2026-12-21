@@ -6,6 +6,10 @@ import SwiftTLAMacros
 
 @TLAName("MCWriteThroughCache") @TLAModel
 package struct WriteThroughCacheModel {
+    package enum Phase: String, CaseIterable {
+        case ready = "rdy", busy, waiting, done
+    }
+
     package enum Atom: CaseIterable {
         case p1, p2, a1, a2, a3, v1, v2
         @TLAName("NoVal") case noVal
@@ -39,7 +43,7 @@ package struct WriteThroughCacheModel {
     @TLAName("NoVal_1") package let noValue: Atom
 
     @TLAName("wmem") private(set) package var memory: TotalMap<Atom, Atom>
-    @TLAName("ctl") private(set) package var phase: TotalMap<Atom, String>
+    @TLAName("ctl") private(set) package var phase: TotalMap<Atom, Phase>
     @TLAName("buf") private(set) package var buffer: TotalMap<Atom, Message>
     private(set) package var cache: TotalMap<Atom, TotalMap<Atom, Atom>>
     @TLAName("memQ") private(set) package var queue: [QueuedRequest]
@@ -52,8 +56,8 @@ package struct WriteThroughCacheModel {
         self.values = values
         self.noValue = noValue
         memory = #anyOf(TotalMap.all(from: addresses, to: values))
-        phase = TotalMap(keys: processes) { p in "rdy" }
-        buffer = TotalMap(keys: processes) { p in Message.reply(noValue) }
+        phase = TotalMap(keys: processes, repeating: Phase.ready)
+        buffer = TotalMap(keys: processes, repeating: Message.reply(noValue))
         cache = TotalMap(keys: processes) { p in TotalMap(keys: addresses) { a in noValue } }
         queue = []
         memoryInterface = Interface(process: #choose(from: processes) { _ in true }, message: Message.reply(noValue))
@@ -113,38 +117,38 @@ package struct WriteThroughCacheModel {
         TotalMap(keys: addresses) { a in latestValue(a, queue, writes, memory) }
     }
 
-    static func projectedPhase(_ processes: Set<Atom>, _ phase: TotalMap<Atom, String>) -> TotalMap<Atom, String> {
-        TotalMap(keys: processes) { p in phase[p] == "waiting" ? "busy" : phase[p] }
+    static func projectedPhase(_ phase: TotalMap<Atom, Phase>) -> TotalMap<Atom, String> {
+        phase.mapValues { state in state == .ready ? "rdy" : (state == .done ? "done" : "busy") }
     }
 
     var omem: TotalMap<Atom, Atom> { Self.projectedMemory(addresses, queue, writes, memory) }
-    var octl: TotalMap<Atom, String> { Self.projectedPhase(processes, phase) }
+    var octl: TotalMap<Atom, String> { Self.projectedPhase(phase) }
 
     @TLAName("Req") @Action mutating func request(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p] == "rdy")
+        try #when(phase[p] == .ready)
         let request = try #oneOf(requestMessages)
         memoryInterface = Interface(process: p, message: request)
         buffer[p] = request
-        phase[p] = "busy"
+        phase[p] = .busy
     }
 
     @TLAName("RdMiss") @Action mutating func miss(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p] == "busy" && !writeMessages.contains(buffer[p]))
+        try #when(phase[p] == .busy && !writeMessages.contains(buffer[p]))
         // A busy buffer that holds no write holds a read.
         let request = #choose(from: reads) { read in buffer[p] == Message.request(read) }
         let address = Self.requestAddress(request)
         try #when(cache[p][address] == noValue && queue.count < queueLimit)
         queue.append(QueuedRequest(process: p, request: request))
-        phase[p] = "waiting"
+        phase[p] = .waiting
     }
 
     @TLAName("DoRd") @Action mutating func read(@In(\Self.processes) p: Atom) throws {
-        try #when((phase[p] == "busy" || phase[p] == "waiting") && !writeMessages.contains(buffer[p]))
+        try #when((phase[p] == .busy || phase[p] == .waiting) && !writeMessages.contains(buffer[p]))
         let request = #choose(from: reads) { read in buffer[p] == Message.request(read) }
         let cached = cache[p][Self.requestAddress(request)]
         try #when(cached != noValue)
         buffer[p] = Message.reply(cached)
-        phase[p] = "done"
+        phase[p] = .done
     }
 
     static func updatedCache(_ entries: TotalMap<Atom, Atom>, _ address: Atom, _ value: Atom) -> TotalMap<Atom, Atom> {
@@ -152,7 +156,7 @@ package struct WriteThroughCacheModel {
     }
 
     @TLAName("DoWr") @Action mutating func write(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p] == "busy" && writeMessages.contains(buffer[p]) && queue.count < queueLimit)
+        try #when(phase[p] == .busy && writeMessages.contains(buffer[p]) && queue.count < queueLimit)
         let request = #choose(from: writes) { write in buffer[p] == Message.request(write) }
         switch request {
         case .write(let adr, let val):
@@ -164,7 +168,7 @@ package struct WriteThroughCacheModel {
         }
         queue.append(QueuedRequest(process: p, request: request))
         buffer[p] = Message.reply(noValue)
-        phase[p] = "done"
+        phase[p] = .done
     }
 
     @TLAName("MemQWr") @Action mutating func flush() throws {
@@ -188,29 +192,29 @@ package struct WriteThroughCacheModel {
 
     @TLAName("Evict") @Action mutating func evict(@In(\Self.processes) p: Atom, @In(\Self.addresses) a: Atom) throws {
         // A waiting buffer holds a read, so its address is `a` exactly when it holds the read of `a`.
-        try #when(phase[p] != "waiting" || buffer[p] != Message.request(Request.read(adr: a)))
+        try #when(phase[p] != .waiting || buffer[p] != Message.request(Request.read(adr: a)))
         cache[p][a] = noValue
     }
 
     @TLAName("Rsp") @Action mutating func respond(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p] == "done")
+        try #when(phase[p] == .done)
         memoryInterface = Interface(process: p, message: buffer[p])
-        phase[p] = "rdy"
+        phase[p] = .ready
     }
 
     var bufferOK: Bool {
-        Set(buffer.keys) == processes && processes.allSatisfy { p in requestMessages.union(replyValues).contains(buffer[p]) }
+        Set(buffer.keys) == processes && Set(buffer.values).isSubset(of: requestMessages.union(replyValues))
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]) }
+        let requests = reads.union(writes)
+        let cacheValues = values.union([noValue])
+        return Set(memory.keys) == addresses && memory.values.allSatisfy { values.contains($0) }
             && Set(phase.keys) == processes && Set(cache.keys) == processes && bufferOK
-            && processes.allSatisfy { p in
-                Set(["rdy", "busy", "waiting", "done"]).contains(phase[p])
-                    && Set(cache[p].keys) == addresses
-                    && addresses.allSatisfy { a in values.union([noValue]).contains(cache[p][a]) }
+            && cache.values.allSatisfy { entries in
+                Set(entries.keys) == addresses && entries.values.allSatisfy { cacheValues.contains($0) }
             }
-            && (0..<queue.count).allSatisfy { i in processes.contains(queue[i].process) && reads.union(writes).contains(queue[i].request) }
+            && queue.allSatisfy { processes.contains($0.process) && requests.contains($0.request) }
     }
 
     @TLAName("Coherence") @Invariant var coherence: Bool {
@@ -222,16 +226,16 @@ package struct WriteThroughCacheModel {
     @TLAName("LM_Inner_TypeInvariant") @Invariant var innerTypeInvariant: Bool {
         Set(omem.keys) == addresses && addresses.allSatisfy { a in values.contains(omem[a]) }
             && Set(octl.keys) == processes && bufferOK
-            && processes.allSatisfy { p in Set(["rdy", "busy", "done"]).contains(octl[p]) }
+            && octl.values.allSatisfy { $0 == "rdy" || $0 == "busy" || $0 == "done" }
     }
 
     @TLAName("LM_Inner_ISpec") @Refinement(behavior: .initialAndNext)
-    var inner: (configuration: InternalMemoryModel.Configuration, state: InternalMemoryModel.State) {
-        get throws {
-            (configuration: .init(processes: SwiftTLA.formalProjection(processes), addresses: SwiftTLA.formalProjection(addresses),
-                                      values: SwiftTLA.formalProjection(values), noValue: SwiftTLA.formalProjection(noValue)),
-             state: .init(memory: SwiftTLA.formalProjection(omem), requestPhase: SwiftTLA.formalProjection(octl),
-                          messageBuffer: SwiftTLA.formalProjection(buffer), memoryInterface: SwiftTLA.formalProjection(memoryInterface)))
-        }
+    var inner: InternalMemoryModel {
+        InternalMemoryModel(
+            processes: SwiftTLA.formalProjection(processes), addresses: SwiftTLA.formalProjection(addresses),
+            values: SwiftTLA.formalProjection(values), noValue: SwiftTLA.formalProjection(noValue),
+            memory: SwiftTLA.formalProjection(omem), requestPhase: SwiftTLA.formalProjection(octl),
+            messageBuffer: SwiftTLA.formalProjection(buffer), memoryInterface: SwiftTLA.formalProjection(memoryInterface)
+        )
     }
 }

@@ -1,0 +1,9 @@
+{
+  "module": "BadChoice",
+  "variables": {
+    "value": "value"
+  },
+  "actions": {
+    "divide": "divide"
+  }
+}

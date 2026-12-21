@@ -103,21 +103,17 @@ package struct APGermanControlModel {
     }
 
     @TLAName("Coherence") @Invariant var coherence: Bool {
-        nodes.allSatisfy { node in nodes.allSatisfy { peer in
-            node == peer || ((cache[node] != .exclusive || cache[peer] == .invalid)
-                && (cache[node] != .shared || cache[peer] == .invalid || cache[peer] == .shared))
-        } }
+        !cache.values.contains(.exclusive) || nodes.filter { cache[$0] != .invalid }.count == 1
     }
 
     @TLAName("Refinement") @Refinement(behavior: .initialAndNext)
-    var abstract: (configuration: GermanCMPWithMutexModel.Configuration, state: GermanCMPWithMutexModel.State) {
-        get throws {
-            (configuration: .init(nodes: nodes, noNode: noNode, other: other),
-             state: .init(cache: cache, requestChannel: requestChannel,
-                          responseChannel: responseChannel, acknowledgementChannel: acknowledgementChannel,
-                          awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
-                          currentCommand: currentCommand, requester: requester))
-        }
+    var abstract: GermanCMPWithMutexModel {
+        GermanCMPWithMutexModel(
+            nodes: nodes, noNode: noNode, other: other, cache: cache, requestChannel: requestChannel,
+            responseChannel: responseChannel, acknowledgementChannel: acknowledgementChannel,
+            awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
+            currentCommand: currentCommand, requester: requester
+        )
     }
 
     @Symmetry var nodeSymmetry: Set<Node> { nodes }

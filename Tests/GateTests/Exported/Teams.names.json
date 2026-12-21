@@ -1,0 +1,16 @@
+{
+  "module": "Teams",
+  "variables": {
+    "left": "left",
+    "position": "position",
+    "right": "right",
+    "started": "started"
+  },
+  "actions": {
+    "left_workers_finish": "left.workers.finish",
+    "left_workers_issue": "left.workers.issue",
+    "right_workers_finish": "right.workers.finish",
+    "right_workers_issue": "right.workers.issue",
+    "start": "start"
+  }
+}

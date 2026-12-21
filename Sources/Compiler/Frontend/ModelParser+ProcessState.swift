@@ -3,17 +3,6 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension ParserSession {
-    /// `@Fair` on a family's `@Process`: one obligation per member over its turns, without the `@Unfair` ones.
-    /// The struct reader has already rejected `@Unfair` anywhere but on a step of a fair family.
-    func processFairness(_ process: StructModelSyntax.ProcessMethod, model: StructModelSyntax)
-        -> (AlgorithmFairness, [AlgorithmLabelModel]) {
-        guard let fairness = process.fairness else { return (.none, []) }
-        let unfair = model.actions.filter {
-            $0.isProcessTurn && StructModelSyntax.attribute(named: "Unfair", in: $0.function.attributes) != nil
-        }
-        return (fairness.strong ? .strong : .weak, unfair.map { AlgorithmLabelModel(name: $0.formalName) })
-    }
-
     /// `position == .step` for a single process and `position[member] == .step` for a family, or `!=`. `.finished` is the
     /// location after the process function returns.
     func decodeProcessPositionComparison(

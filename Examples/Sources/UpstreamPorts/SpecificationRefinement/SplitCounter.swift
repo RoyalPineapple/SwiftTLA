@@ -23,7 +23,7 @@ package struct SplitCounter {
     }
 
     // Reading is invisible in the atomic machine. Writing must perform the increment.
-    @TLAName("Refinement") @Refinement var atomic: AtomicCounter.State {
-        .init(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
+    @TLAName("Refinement") @Refinement var atomic: AtomicCounter {
+        AtomicCounter(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
     }
 }

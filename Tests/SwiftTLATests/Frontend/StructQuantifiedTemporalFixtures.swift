@@ -11,4 +11,8 @@ struct TemporalMembers {
     @TLAName("EveryMember") @Temporal func everyMember(@In(\Self.members) member: Int) -> TemporalProperty {
         .alwaysEventually(value == member)
     }
+
+    @Temporal func everyPair(@In(\Self.members) first: Int, @In(\Self.members) _ second: Int) -> TemporalProperty {
+        .always(first == second || value == 0)
+    }
 }

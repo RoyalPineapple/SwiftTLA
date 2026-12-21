@@ -160,6 +160,17 @@ package indirect enum CompiledValueType: Hashable, Sendable {
 }
 
 extension CompiledValueType {
+    /// The type parameter that stands for `MemberID<model>`: `MemberID_Device`, `MemberID_Hub__Device` for `Hub.Device`.
+    package static func memberIDParameter(model: String) -> String {
+        "MemberID_" + model.filter { !$0.isWhitespace }.split(separator: ".").joined(separator: "__")
+    }
+
+    /// The model `parameter` names the ids of, when it stands for a `MemberID`.
+    package static func memberIDModel(parameter: String) -> String? {
+        guard parameter.hasPrefix("MemberID_") else { return nil }
+        return parameter.dropFirst("MemberID_".count).split(separator: "__").joined(separator: ".")
+    }
+
     package static func diagnostic(_ path: String, _ actual: String) -> CompilationDiagnostic {
         .init(code: .unsupportedGeneratedValueShape, stage: .lowering,
               path: "nativeMachine.\(path)", expected: "a statically resolved native Swift value shape",

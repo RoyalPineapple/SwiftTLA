@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/ewd998/AsyncTerminationDetection.tla and its N = 4 configuration.
 @TLAName("AsyncTerminationDetection") @TLAModel
 package struct EWD998TerminationModel {
     @TLAName("N") package let nodeCount: Int
@@ -24,7 +23,7 @@ package struct EWD998TerminationModel {
     var terminated: Bool { nodes.allSatisfy { node in !active[node] && pendingMessages[node] == 0 } }
 
     @Assumption var positiveNodeCount: Bool { nodeCount > 0 }
-    @Constraint var boundedPendingMessages: Bool { nodes.allSatisfy { node in pendingMessages[node] <= 3 } }
+    @Constraint var boundedPendingMessages: Bool { pendingMessages.values.allSatisfy { $0 <= 3 } }
 
     @TLAName("Terminate") @Action mutating func deactivateNode(@In(\Self.nodes) node: Int) throws {
         try #when(active[node])
@@ -50,7 +49,8 @@ package struct EWD998TerminationModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(active.keys) == Set(nodes) && nodes.allSatisfy { node in pendingMessages[node] >= 0 }
+        Set(active.keys) == Set(nodes) && Set(pendingMessages.keys) == Set(nodes)
+            && pendingMessages.values.allSatisfy { $0 >= 0 }
     }
 
     @TLAName("Safe") @Invariant var safe: Bool { !terminationDetected || terminated }

@@ -12,7 +12,7 @@ package struct ScopedTemporalClaims {
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Fair @TLAName("Toggle") @Process
+    @TLAName("Toggle") @Process
     private static func toggler(@In(\Self.members) member: Int) async throws {
         while true { try await toggle(member) }
     }
@@ -31,7 +31,9 @@ package struct ScopedTemporalClaims {
     @TLAName("Bounded") @Temporal var bounded: TemporalProperty { .always(value >= 0 && value <= 1) }
     @TLAName("Responds") @Temporal var responds: TemporalProperty { .leadsTo(value == 0, value == 1) }
     @TLAName("Started") @Temporal var started: TemporalProperty { .eventually(value == 1) }
+}
 
+extension ScopedTemporalClaims {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         [.init("All", configuration: .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]
     }

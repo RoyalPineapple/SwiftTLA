@@ -1,0 +1,10 @@
+{
+  "module": "MissingRead",
+  "variables": {
+    "result": "result",
+    "scores": "scores"
+  },
+  "actions": {
+    "read": "read"
+  }
+}

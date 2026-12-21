@@ -1588,6 +1588,17 @@ package struct ReplayControl {
         }
     }
 
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, traceCount _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, verdict _field2: @escaping (_Source) throws -> Verdict, step _field3: @escaping (_Source) throws -> Int, dispatched _field4: @escaping (_Source) throws -> Int, matched _field5: @escaping (_Source) throws -> Int, shapesAccepted _field6: @escaping (_Source) throws -> Int, branchesAccepted _field7: @escaping (_Source) throws -> Int, configurationsAccepted _field8: @escaping (_Source) throws -> Int, observedAction _field9: @escaping (_Source) throws -> Bool, observedBranchEvidence _field10: @escaping (_Source) throws -> Bool, observedBranchMatch _field11: @escaping (_Source) throws -> Bool, observedDispatch _field12: @escaping (_Source) throws -> Bool, observedConfiguration _field13: @escaping (_Source) throws -> Bool, observedSnapshot _field14: @escaping (_Source) throws -> Bool,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(traceCount: _field0(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(phase: _field1(_snapshot), verdict: _field2(_snapshot), step: _field3(_snapshot), dispatched: _field4(_snapshot), matched: _field5(_snapshot), shapesAccepted: _field6(_snapshot), branchesAccepted: _field7(_snapshot), configurationsAccepted: _field8(_snapshot), observedAction: _field9(_snapshot), observedBranchEvidence: _field10(_snapshot), observedBranchMatch: _field11(_snapshot), observedDispatch: _field12(_snapshot), observedConfiguration: _field13(_snapshot), observedSnapshot: _field14(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1598,6 +1609,31 @@ package struct ReplayControl {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ReplayControl")
+    }
+
+    func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .shape)
+    }
+
+    func _swiftTLAChecks_answerBranch(hasEvidence: @autoclosure () -> Bool, matchesArm: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .branch)
+    }
+
+    func _swiftTLAChecks_answerDispatch(succeeded: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .dispatch)
+    }
+
+    func _swiftTLAChecks_answerConfiguration(matches: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .configuration)
+    }
+
+    func _swiftTLAChecks_answerSnapshot(matches: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .snapshot)
     }
 }
 

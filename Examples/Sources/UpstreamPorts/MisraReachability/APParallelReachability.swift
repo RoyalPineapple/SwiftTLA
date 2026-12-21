@@ -22,18 +22,18 @@ package struct APParallelReachabilityModel {
         self.root = root
         self.successors = successors
         frontier = Set([root])
-        current = TotalMap(keys: workers) { worker in root }
-        pending = TotalMap(keys: workers) { worker in Set<String>() }
+        current = TotalMap(keys: workers, repeating: root)
+        pending = TotalMap(keys: workers, repeating: Set<String>())
     }
 
     var allFinished: Bool { workers.allSatisfy { worker in position[worker] == .finished } }
 
     @Assumption var validPopulation: Bool { nodes.contains(root) && !workers.isEmpty }
     @Assumption var validSuccessors: Bool {
-        Set(successors.keys) == nodes && nodes.allSatisfy { node in successors[node].isSubset(of: nodes) }
+        Set(successors.keys) == nodes && successors.values.allSatisfy { $0.isSubset(of: nodes) }
     }
 
-    @Fair @TLAName("p") @Process
+    @TLAName("p") @Process
     private static func p(@In(\Self.workers) id: String) async throws {
         while try await claimFrontierNode(id) {
             if try await markOrRemoveNode(id) {
@@ -42,7 +42,6 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    /// Claims a frontier node, or finds the frontier empty and finishes.
     @TLAName("a") @Step private mutating func claimFrontierNode(_ id: String) throws -> Bool {
         if frontier.isEmpty {
             return false
@@ -54,7 +53,6 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    /// Marks the claimed node and goes on to publish its successors, or removes a marked node and claims again.
     @TLAName("b") @Step private mutating func markOrRemoveNode(_ id: String) -> Bool {
         let node = current[id]
         if marked.contains(node) {
@@ -85,7 +83,7 @@ package struct APParallelReachabilityModel {
             && workers.allSatisfy { worker in
                 nodes.contains(current[worker]) && pending[worker].isSubset(of: nodes)
                     && (position[worker] == .publishNextSuccessor || pending[worker].isEmpty)
-                    && (position[worker] != .markOrRemoveNode || frontier.union(marked).contains(current[worker]))
+                    && (position[worker] != .markOrRemoveNode || frontier.contains(current[worker]) || marked.contains(current[worker]))
             }
     }
 }

@@ -1404,7 +1404,7 @@
   {
     "id": "formal-output-normalizes-unicode-function-keys",
     "construct": "distinct formal function keys with canonically equivalent Unicode spellings",
-    "file": "Sources/SwiftTLA/Values/TLAValue.swift",
+    "file": "Sources/FormalStrings/FormalStringEncoding.swift",
     "find": "let bytes = value.utf8",
     "replace": "let bytes = value.precomposedStringWithCanonicalMapping.utf8",
     "expect_layer": "tests",
@@ -1650,5 +1650,25 @@
     "expect_layer": "tests",
     "expect_test": "VariantCaseLiteralTests/misplacedFieldsAreRejected",
     "why": "A record whose payload fields are exchanged or renamed is accepted as the enum case, so the machine builds a case from values that the record gives to other fields."
+  },
+  {
+    "id": "gate-moves-checks-past-a-write",
+    "construct": "member calls one after another: checks run first",
+    "file": "Sources/GateCore/CallOrder.swift",
+    "find": "if let clash = written.first(where: { reads.contains($0.field) }) {",
+    "replace": "if let clash = written.first(where: { _ in false }) {",
+    "expect_layer": "tests",
+    "expect_test": "IndependentMemberCheckTests/aCheckOfWhatAnEarlierCallWritesIsRefusedAtTheCall",
+    "why": "A later call's checks run before an earlier call's body that writes what they read, so the TLA+ step refuses or proceeds on a state the Swift written in order never sees."
+  },
+  {
+    "id": "debug-run-skips-moved-check-comparison",
+    "construct": "member calls one after another: checks run first",
+    "file": "Sources/SwiftTLA/Checker/SystemMembers.swift",
+    "find": "if !moved.isEmpty { try confirm(moved, steps, states, configuration, action) }",
+    "replace": "if moved.isEmpty { try confirm(moved, steps, states, configuration, action) }",
+    "expect_layer": "tests",
+    "expect_test": "IndependentMemberCheckCountTests/movedCheckThatChangesTheStepFails",
+    "why": "Without the debug comparison, a model the gate never read runs a moved check on a state the written order would have changed, and the checker reports the wrong graph without a word."
   }
 ]

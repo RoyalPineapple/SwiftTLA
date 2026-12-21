@@ -75,6 +75,14 @@ struct PendingDeliveriesAndIdleTests {
             Issue.record("the claim never saw the refused ring waiting:\n\(report)")
             return
         }
+        // The refused ring is a finding: the built-in check fails at the second press.
+        let refused = try StuckBell.Interleaving.makeMachine().checkReport(properties: [.NoUnacceptedMessage],
+            checkDeadlock: false, maximumStates: 1_000)
+        guard case .counterexample(let witness) = refused.outcome else {
+            Issue.record("the refused ring passed the check:\n\(refused)")
+            return
+        }
+        #expect(witness.transitions.compactMap(\.action) == [.press, .deliver_self__send_lamp, .press])
     }
 
     @Test("A message waiting inside a member keeps the model holding it from being idle")

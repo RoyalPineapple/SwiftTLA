@@ -68,14 +68,14 @@ struct AbstractLabelTarget {
 struct EmptyRefinementLabel {
     private(set) var count = 0
     @Action mutating func step() { count += 1 }
-    @TLAName(label: "") @TLAName("Empty") @Refinement var abstract: AbstractLabelTarget.State { .init(value: count) }
+    @TLAName(label: "") @TLAName("Empty") @Refinement var abstract: AbstractLabelTarget { AbstractLabelTarget(value: count) }
 }
 
 @TLAModel
 struct InterpolatedRefinementLabel {
     private(set) var count = 0
     @Action mutating func step() { count += 1 }
-    @TLAName(label: "Claim \(1)") @TLAName("Interpolated") @Refinement var abstract: AbstractLabelTarget.State { .init(value: count) }
+    @TLAName(label: "Claim \(1)") @TLAName("Interpolated") @Refinement var abstract: AbstractLabelTarget { AbstractLabelTarget(value: count) }
 }
 
 @TLAModel

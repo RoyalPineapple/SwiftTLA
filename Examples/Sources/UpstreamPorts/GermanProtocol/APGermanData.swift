@@ -197,16 +197,16 @@ package struct APGermanDataModel {
     }
 
     @TLAName("Refinement") @Refinement(behavior: .initialAndNext)
-    var abstract: (configuration: APGermanControlModel.Configuration, state: APGermanControlModel.State) {
-        get throws {
-            (configuration: .init(nodes: nodes, noNode: noNode, other: Node.other),
-             state: .init(cache: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in cache[node].state }),
-                          requestChannel: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in requestChannel[node].cmd }),
-                          responseChannel: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in responseChannel[node].cmd }),
-                          acknowledgementChannel: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in acknowledgementChannel[node].cmd }),
-                          awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
-                          currentCommand: currentCommand, requester: requester))
-        }
+    var abstract: APGermanControlModel {
+        APGermanControlModel(
+            nodes: nodes, noNode: noNode, other: Node.other,
+            cache: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in cache[node].state }),
+            requestChannel: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in requestChannel[node].cmd }),
+            responseChannel: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in responseChannel[node].cmd }),
+            acknowledgementChannel: SwiftTLA.formalProjection(TotalMap(keys: nodes) { node in acknowledgementChannel[node].cmd }),
+            awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
+            currentCommand: currentCommand, requester: requester
+        )
     }
 
     @Symmetry var symmetry: (Set<Node>, Set<Payload>) { (nodes, data) }

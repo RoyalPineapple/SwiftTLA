@@ -18,7 +18,9 @@ struct SelectedChecksModel {
     @TLAName("InitiallyZero") @Invariant var initiallyZero: Bool { value == 0 }
     @TLAName("Reached") @Reachable var reached: Bool { value == 1 }
     @TLAName("StaysZero") @Temporal var staysZero: TemporalProperty { .always(value == 0) }
+}
 
+extension SelectedChecksModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [
             .init("All", checking: Set(Machine.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
@@ -49,7 +51,9 @@ struct UnselectedPredicateModel {
     @TLAName("UndefinedInvariant") @Invariant var undefinedInvariant: Bool { 1 / divisor == 0 }
     @TLAName("UndefinedGoal") @Reachable var undefinedGoal: Bool { 1 / divisor == 0 }
     @TLAName("UndefinedTemporal") @Temporal var undefinedTemporal: TemporalProperty { .always(1 / divisor == 0) }
+}
 
+extension UnselectedPredicateModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("graphOnly", label: "Graph only", checking: [], deadlock: nil)]
     }

@@ -5,7 +5,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Dijkstra's termination detector from EWD 840.
 @TLAName("EWD840") @TLAModel
 package struct EWD840Model {
     package enum Color: String, CaseIterable {
@@ -17,58 +16,59 @@ package struct EWD840Model {
 
     private(set) package var active: TotalMap<Int, Bool>
     private(set) package var color: TotalMap<Int, Color>
-    private(set) package var tpos: Int
-    private(set) package var tcolor: Color = .black
+    @TLAName("tpos") private(set) package var tokenPosition: Int
+    @TLAName("tcolor") private(set) package var tokenColor: Color = .black
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
         active = #anyOf(TotalMap.all(from: 0..<nodeCount, to: [true, false]))
         color = #anyOf(TotalMap.all(from: 0..<nodeCount, to: Color.allCases))
-        tpos = #anyOf(0..<nodeCount)
+        tokenPosition = #anyOf(0..<nodeCount)
     }
 
     var nodes: Range<Int> { 0..<nodeCount }
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
     @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
-        try #when(tpos == 0 && (tcolor == .black || color[0] == .black))
-        tpos = nodeCount - 1
-        tcolor = .white
+        try #when(tokenPosition == 0 && (tokenColor == .black || color[0] == .black))
+        tokenPosition = nodeCount - 1
+        tokenColor = .white
         color[0] = .white
     }
 
-    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.nodes) i: Int) throws {
-        try #when(i != 0 && tpos == i && (!active[i] || color[i] == .black || tcolor == .black))
-        tpos = i - 1
-        tcolor = color[i] == .black ? .black : tcolor
-        color[i] = .white
+    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.nodes) node: Int) throws {
+        try #when(node != 0 && tokenPosition == node)
+        try #when(!active[node] || color[node] == .black || tokenColor == .black)
+        tokenPosition = node - 1
+        if color[node] == .black { tokenColor = .black }
+        color[node] = .white
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
-    @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) i: Int) throws {
-        try #when(active[i])
+    @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int) throws {
+        try #when(active[sender])
         let recipient = try #oneOf(nodes)
-        try #when(recipient != i)
+        try #when(recipient != sender)
         active[recipient] = true
-        if recipient > i { color[i] = .black }
+        if recipient > sender { color[sender] = .black }
     }
 
-    @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) i: Int) throws {
-        try #when(active[i])
-        active[i] = false
+    @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node])
+        active[node] = false
     }
 
-    var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0] == .white && !active[0] }
-    var terminated: Bool { nodes.allSatisfy { node in !active[node] } }
+    var terminationDetected: Bool { tokenPosition == 0 && tokenColor == .white && color[0] == .white && !active[0] }
+    var terminated: Bool { active.values.allSatisfy { !$0 } }
     var inductiveInvariant: Bool {
-        nodes.allSatisfy { node in tpos >= node || !active[node] }
-            || (0...tpos).contains { node in color[node] == .black }
-            || tcolor == .black
+        nodes.allSatisfy { node in tokenPosition >= node || !active[node] }
+            || (0...tokenPosition).contains { node in color[node] == .black }
+            || tokenColor == .black
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes) && nodes.contains(tpos)
+        Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes) && nodes.contains(tokenPosition)
     }
     @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool { !terminationDetected || terminated }
     @TLAName("Inv") @Invariant var invariant: Bool { inductiveInvariant }
@@ -76,9 +76,7 @@ package struct EWD840Model {
     @TLAName("JsonInv") @Invariant var jsonInvariant: Bool { inductiveInvariant }
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 
-    @TLAName("TDSpec") @Refinement var terminationReference: (
-        configuration: SyncTerminationDetectionModel.Configuration, state: SyncTerminationDetectionModel.State
-    ) {
-        (configuration: .init(nodeCount: nodeCount), state: .init(active: active, terminationDetected: terminationDetected))
+    @TLAName("TDSpec") @Refinement var terminationReference: SyncTerminationDetectionModel {
+        SyncTerminationDetectionModel(nodeCount: nodeCount, active: active, terminationDetected: terminationDetected)
     }
 }

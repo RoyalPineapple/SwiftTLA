@@ -100,9 +100,11 @@ package struct GlowingProductModel {
 
     @Invariant var thirdCycleProduct: Bool { cycle >= 3 || product == 0 }
 
-    @TLAName("stagesSpec") @Refinement var stages: (configuration: GlowingStagesModel.Configuration, state: GlowingStagesModel.State) {
-        (configuration: .init(initialDNA: initialDNA, initialPrimer: initialPrimer),
-         state: .init(tee: tee, primer: primer, dna: doubles, template: templates, hybrid: hybrids, stage: stage, cycle: cycle))
+    @TLAName("stagesSpec") @Refinement var stages: GlowingStagesModel {
+        GlowingStagesModel(
+            initialDNA: initialDNA, initialPrimer: initialPrimer, tee: tee, primer: primer, dna: doubles,
+            template: templates, hybrid: hybrids, stage: stage, cycle: cycle
+        )
     }
 
     @Temporal var primerDepleted: TemporalProperty { .eventually(primer == 0) }

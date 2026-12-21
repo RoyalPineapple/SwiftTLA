@@ -2,9 +2,9 @@
 @TLAModel struct Lift {
     static let floors: Set<Int> = Set(0...2)
 
-    var floor = 0
-    var calls: Set<Int> = []
-    var served = 0
+    private(set) var floor = 0
+    private(set) var calls: Set<Int> = []
+    private(set) var served = 0
 
     @Action mutating func call(@In(\Self.floors) from: Int) throws {
         try #when(from != floor)
@@ -30,8 +30,8 @@
 
 // Nothing makes `move` happen, so a call can wait for ever.
 @TLAModel struct LiftUnfair {
-    var floor = 0
-    var called = false
+    private(set) var floor = 0
+    private(set) var called = false
 
     @Action mutating func call() throws {
         try #when(floor == 0)

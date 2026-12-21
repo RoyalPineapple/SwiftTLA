@@ -12,7 +12,8 @@ struct CheckingMachinesTogetherTests {
     @Test("a claim over both members and the built-in queue check hold on the model that holds them")
     func ruleOverBothMembersHolds() throws {
         let report = try LendingCounter.Interleaving.makeMachine().checkReport(
-            properties: [.heldBookNeedsOpenDesk, .NoQueueOverfill, .borrower(.canHold), .desk(.canOpen)],
+            properties: [.heldBookNeedsOpenDesk, .NoQueueOverfill, .NoUnacceptedMessage, .borrower(.canHold),
+                         .desk(.canOpen)],
             checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted = report.outcome else {
             Issue.record("\(report)")
@@ -27,6 +28,17 @@ struct CheckingMachinesTogetherTests {
         }
         #expect(report.description.contains("heldBookNeedsOpenDesk"))
         #expect(report.description.contains("NoQueueOverfill"))
+        #expect(report.description.contains("NoUnacceptedMessage"))
+    }
+
+    @Test("a member that refuses the message at the front of its door fails the built-in check at that message")
+    func refusedMessageFails() throws {
+        // The forgetful desk refuses `close` when it is closed: the message would wait for good and hold back every
+        // message behind it.
+        let report = try ForgetfulLendingCounter.Interleaving.makeMachine().checkReport(
+            properties: [.NoUnacceptedMessage], checkDeadlock: false, maximumStates: 10_000)
+        #expect(actions(report) == [.close])
+        #expect(report.description.contains("NoUnacceptedMessage"))
     }
 
     @Test("a missing effect passes the check of each model alone and fails the check of the two together")

@@ -1,6 +1,6 @@
 @TLAModel struct Divider {
-    var count = 7
-    var last = 0
+    private(set) var count = 7
+    private(set) var last = 0
 
     @Action mutating func divide(@In(-2...2) by: Int) throws {
         try #when(by != 0 && count / by > -10)
@@ -14,8 +14,8 @@
 
 // The same step without its guard: dividing by zero is reachable, and the check must say so.
 @TLAModel struct DividerUnguarded {
-    var count = 7
-    var last = 0
+    private(set) var count = 7
+    private(set) var last = 0
 
     @Action mutating func divide(@In(-2...2) by: Int) throws {
         last = count % by

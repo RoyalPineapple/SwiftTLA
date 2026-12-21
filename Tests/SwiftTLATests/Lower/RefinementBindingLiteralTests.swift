@@ -11,11 +11,11 @@ struct RefinementBindingLiteralTests {
             enum Node: CaseIterable {
                 case n1, other
             }
-            var owner: Node = Node.n1
+            private(set) var owner: Node = Node.n1
             @Action mutating func hand() { owner = Node.other }
             @TLAName("Refinement") @Refinement
-            var refinement: (configuration: AbstractOwnerModel.Configuration, state: AbstractOwnerModel.State) {
-                (configuration: .init(other: Node.other), state: .init(owner: owner))
+            var refinement: AbstractOwnerModel {
+                AbstractOwnerModel(other: Node.other, owner: owner)
             }
         }
         """#
@@ -25,7 +25,8 @@ struct RefinementBindingLiteralTests {
         let swift = try CompiledModel(fixtureSource: Self.source, declarationNamed: "ConstantBindingModel")
             .nativeMembers().map(\.description).joined(separator: "\n")
         // Hand-written expectation: the abstract configuration receives the enum case.
-        #expect(swift.contains("other: Node.`other`"))
+        #expect(swift.contains("other: { state in"))
+        #expect(swift.contains("Node.`other`"))
         #expect(!swift.contains("_ModelValue.other"))
         #expect(!swift.contains("_ModelValue.`other`"))
     }

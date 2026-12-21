@@ -46,7 +46,8 @@ package struct SafraTerminationDetectionModel {
 
     @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) node: Int) throws {
         try #when(!active[node] && token.pos == node)
-        token = Token(pos: node - 1, q: token.q + counter[node], color: color[node] == .black ? .black : token.color)
+        let nextColor = color[node] == .black ? Color.black : token.color
+        token = Token(pos: node - 1, q: token.q + counter[node], color: nextColor)
         color[node] = .white
     }
 
@@ -79,7 +80,7 @@ package struct SafraTerminationDetectionModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes)
             && Set(counter.keys) == Set(nodes) && Set(pending.keys) == Set(nodes)
-            && nodes.allSatisfy { node in pending[node] >= 0 } && nodes.contains(token.pos)
+            && pending.values.allSatisfy { $0 >= 0 } && nodes.contains(token.pos)
     }
 
     var inFlight: Int { sum(pending, over: Set(nodes)) }
@@ -91,14 +92,16 @@ package struct SafraTerminationDetectionModel {
     var remaining: ClosedRange<Int> { 0...token.pos }
 
     @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool {
-        !detected || (inFlight == 0 && nodes.allSatisfy { node in !active[node] })
+        !detected || (inFlight == 0 && active.values.allSatisfy { !$0 })
     }
+    var probeIsAccurate: Bool {
+        passed.allSatisfy { !active[$0] }
+            && token.q == (token.pos == n - 1 ? 0 : sum(counter, over: Set(passed)))
+    }
+
     @TLAName("Inv") @Invariant var invariant: Bool {
         inFlight == sum(counter, over: Set(nodes))
-            && ((passed.allSatisfy { node in !active[node] }
-                    && token.q == (token.pos == n - 1 ? 0 : sum(counter, over: Set(passed))))
-                || sum(counter, over: Set(remaining)) + token.q > 0
-                || remaining.contains { node in color[node] == .black }
-                || token.color == .black)
+            && (probeIsAccurate || sum(counter, over: Set(remaining)) + token.q > 0
+                || remaining.contains { color[$0] == .black } || token.color == .black)
     }
 }

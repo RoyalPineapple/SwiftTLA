@@ -240,15 +240,12 @@ package struct TCPModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        // Bool, Phase and [Segment] values need no test: the Swift types hold only those. The keys are tested.
         Set(hasControlBlock.keys) == peers && Set(phase.keys) == peers && Set(inbox.keys) == peers
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
-        peers.allSatisfy { peer in peers.allSatisfy { other in
-            !inbox[peer].isEmpty || !inbox[other].isEmpty
-                || ((phase[peer] == .established) == (phase[other] == .established))
-        } }
+        let quiet = peers.filter { inbox[$0].isEmpty }
+        return quiet.allSatisfy { phase[$0] == .established } || quiet.allSatisfy { phase[$0] != .established }
     }
 
     @TLAName("Prop") @Temporal func progress(@In(\Self.peers) peer: Peer) -> TemporalProperty {
@@ -256,9 +253,8 @@ package struct TCPModel {
     }
 
     @Constraint var noAdjacentDuplicates: Bool {
-        peers.allSatisfy { peer in
-            let messages = inbox[peer]
-            return messages.count < 2 || (1..<messages.count).allSatisfy { i in messages[i - 1] != messages[i] }
+        inbox.values.allSatisfy { messages in
+            messages.count < 2 || (1..<messages.count).allSatisfy { i in messages[i - 1] != messages[i] }
         }
     }
 

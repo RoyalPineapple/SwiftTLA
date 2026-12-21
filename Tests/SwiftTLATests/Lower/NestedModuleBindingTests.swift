@@ -7,16 +7,16 @@ struct NestedModuleBindingTests {
         let source = """
             @TLAModel
             struct Inner {
-                var count = 2
+                private(set) var count = 2
                 @Action mutating func advance() { count += 1 }
             }
 
             @TLAModel
             struct Outer {
                 let increment: Int
-                var count = 10
+                private(set) var count = 10
                 @Action mutating func advance() { count += increment }
-                @Refinement var target: Inner.State { .init(count: count - 8) }
+                @Refinement var target: Inner { Inner(count: count - 8) }
             }
             """
         let inner = try CompiledModel(fixtureSource: source, declarationNamed: "Inner")

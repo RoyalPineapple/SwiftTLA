@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/CigaretteSmokers/CigaretteSmokers.tla.
 @TLAModel
 package struct CigaretteSmokersModel {
     package enum Ingredient: String, CaseIterable {
@@ -40,19 +39,21 @@ package struct CigaretteSmokersModel {
 
     @Action mutating func startSmoking() throws {
         try #when(!offered.isEmpty)
-        smokers = TotalMap(keys: ingredients) { ingredient in Smoker(smoking: offered.union([ingredient]) == ingredients) }
+        smokers = TotalMap(keys: ingredients) { ingredient in
+            Smoker(smoking: offered.union([ingredient]) == ingredients)
+        }
         offered = []
     }
 
     @Action mutating func stopSmoking() throws {
         try #when(offered.isEmpty)
-        let ingredient = #choose(from: ingredients) { ingredient in
-            smokers[ingredient].smoking && ingredients.allSatisfy { other in !smokers[other].smoking || other == ingredient }
-        }
+        let ingredient = #choose(from: activeSmokers) { _ in activeSmokers.count == 1 }
         let offer = try #oneOf(offers)
         smokers[ingredient].smoking = false
         offered = offer
     }
+
+    var activeSmokers: Set<Ingredient> { ingredients.filter { smokers[$0].smoking } }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(smokers.keys) == ingredients
@@ -60,6 +61,6 @@ package struct CigaretteSmokersModel {
     }
 
     @TLAName("AtMostOne") @Invariant var atMostOne: Bool {
-        ingredients.filter { ingredient in smokers[ingredient].smoking }.count <= 1
+        activeSmokers.count <= 1
     }
 }

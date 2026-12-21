@@ -2,6 +2,7 @@ import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import enum SwiftTLAGateCore.Gate
 
 /// Reads the members, the `@Outputs` methods, the claims and the own part of a model with members.
 ///
@@ -30,6 +31,9 @@ package enum WiredSystemSyntax {
             /// sends through the door) and its outbox (its outputs on their way to the `@Outputs` method). The
             /// `@Linked(capacity:)` literal, or 1. An `@Owned` member has no queue: 1, unused.
             package let capacity: Int
+            /// Whether the member is a dictionary of copies of the model, `[MemberID<Device>: Device]`, keyed by ids
+            /// the app makes.
+            package var isCopies = false
         }
 
         /// One argument of a member's init: a configuration field of the member, and the system's value for it.
@@ -53,6 +57,7 @@ package enum WiredSystemSyntax {
 
         package enum ClaimKind {
             case invariant, reachable, temporal
+            case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
         }
 
         package struct Claim {
@@ -125,7 +130,7 @@ package enum WiredSystemSyntax {
         return child != nil || peer != nil
     }
 
-    private static func isLinked(_ variable: VariableDeclSyntax) -> Bool {
+    package static func isLinked(_ variable: VariableDeclSyntax) -> Bool {
         StructModelSyntax.attribute(named: "Linked", in: variable.attributes) != nil
     }
 
@@ -231,12 +236,20 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "'\(handle)' already has an @Outputs method. One method takes every "
                     + "output of a member: switch over it.", source: function.name)
             }
-            guard function.signature.parameterClause.parameters.count == 1,
+            // A dictionary of copies says which copy spoke: `(_ output: Member.Output, from id: MemberID<Member>)`.
+            let parameters = function.signature.parameterClause.parameters
+            let copyForm = "@Outputs(of: \\Self.\(handle)) mutating func name(_ output: Output, "
+                + "from id: MemberID<\(member.typeName)>)"
+            guard parameters.count == (member.isCopies ? 2 : 1),
+                  !member.isCopies || parameters.last.map({ $0.firstName.text == "from" && StructModelSyntax.isMemberID($0.type) }) == true,
                   function.signature.effectSpecifiers?.asyncSpecifier == nil,
                   function.signature.returnClause == nil,
                   function.modifiers.contains(where: { $0.name.text == "mutating" }) else {
-                throw SourceParseDiagnostic(message: "Write a handler as \(form): one parameter, the member's output, no "
-                    + "result, not async.", source: function.signature)
+                throw SourceParseDiagnostic(message: member.isCopies
+                    ? "Write the handler of the copies in '\(handle)' as \(copyForm): the output, the copy's id, no "
+                        + "result, not async."
+                    : "Write a handler as \(form): one parameter, the member's output, no result, not async.",
+                    source: function.signature)
             }
             if let marked = ["Action", "Process", "Step"].first(where: {
                 StructModelSyntax.attribute(named: $0, in: function.attributes) != nil
@@ -280,7 +293,28 @@ package enum WiredSystemSyntax {
         return dropped
     }
 
-    private static func claimKind(_ variable: VariableDeclSyntax) -> System.ClaimKind? {
+    private static func claimKind(_ variable: VariableDeclSyntax) throws -> System.ClaimKind? {
+        if let attribute = StructModelSyntax.attribute(named: "Refinement", in: variable.attributes) {
+            guard !variable.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }),
+                  let binding = variable.bindings.first, let result = binding.typeAnnotation?.type,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                  let body = singleExpression(binding), let call = Gate.refinementInitializer(result: result, expression: body) else {
+                throw SourceParseDiagnostic(message: "Construct the declared refinement type with every setting and state property.",
+                    source: variable)
+            }
+            if let (node, message) = Gate.systemProjection(in: call) {
+                throw SourceParseDiagnostic(message: message, source: node)
+            }
+            var roles: [String: String] = [:]
+            for argument in call.arguments {
+                guard let label = argument.label?.sourceIdentifierName else { continue }
+                if let source = Gate.refinementMember(argument.expression) {
+                    roles[label] = String(source.drop(while: { $0 == "$" }))
+                }
+            }
+            return try .refinement(target: result.trimmedDescription, behavior: StructModelSyntax.refinementBehavior(attribute),
+                roles: roles, formalName: StructModelSyntax.formalName(in: variable.attributes, swiftName: name))
+        }
         if StructModelSyntax.attribute(named: "Invariant", in: variable.attributes) != nil { return .invariant }
         if StructModelSyntax.attribute(named: "Reachable", in: variable.attributes) != nil { return .reachable }
         if StructModelSyntax.attribute(named: "Temporal", in: variable.attributes) != nil { return .temporal }
@@ -298,7 +332,8 @@ package enum WiredSystemSyntax {
     package static let observedNames: Set<String> = ["pendingDeliveries", "isIdle"]
 
     /// The names of the checks every system with wires has.
-    package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName]
+    package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName,
+                                                         SystemFormalNames.unacceptedCheckName]
 
     private static let shapeMessage = "A model with members declares each member as `@Owned private(set) var name = Model()` "
         + "and takes its outputs in an @Outputs(of: \\Self.name) method. Its other stored properties and its @Action methods "
@@ -315,7 +350,7 @@ package enum WiredSystemSyntax {
         var claims: [System.Claim] = []
         for item in system.memberBlock.members {
             guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
-            if let kind = claimKind(variable) {
+            if let kind = try claimKind(variable) {
                 guard variable.bindings.count == 1, let binding = variable.bindings.first,
                       let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
                       let body = singleExpression(binding) else {
@@ -430,12 +465,14 @@ package enum WiredSystemSyntax {
               binding.accessorBlock == nil else {
             throw SourceParseDiagnostic(message: notState + " " + shapeMessage, source: variable)
         }
-        let many = "Members stored in a collection (many copies of one model) are not supported in a system yet. "
-            + "Declare each member as its own property."
-        if let type = binding.typeAnnotation?.type, type.is(DictionaryTypeSyntax.self) || type.is(ArrayTypeSyntax.self) {
-            throw SourceParseDiagnostic(message: many, source: variable)
+        let many = "Hold many copies of one model in a dictionary keyed by the ids the app makes, starting empty: "
+            + "`@Owned private(set) var \(name): [MemberID<Device>: Device] = [:]`."
+        if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
+            return try copies(variable, binding: binding, dictionary: dictionary, name: name, many: many)
         }
-        if let value = binding.initializer?.value, value.is(DictionaryExprSyntax.self) || value.is(ArrayExprSyntax.self) {
+        if binding.typeAnnotation?.type.is(ArrayTypeSyntax.self) == true || binding.initializer.map({
+            $0.value.is(DictionaryExprSyntax.self) || $0.value.is(ArrayExprSyntax.self)
+        }) == true {
             throw SourceParseDiagnostic(message: many, source: variable)
         }
         // The member's type is the type its initial value is built with. Swift checks that the type is a model.
@@ -489,6 +526,34 @@ package enum WiredSystemSyntax {
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
             isLinked: isLinked(variable), capacity: try linkedCapacity(variable))
+    }
+
+    /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.
+    private static func copies(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, dictionary: DictionaryTypeSyntax,
+                               name: String, many: String) throws -> System.Member {
+        let model = dictionary.value.trimmedDescription
+        guard StructModelSyntax.isMemberID(dictionary.key),
+              let argument = dictionary.key.as(IdentifierTypeSyntax.self)?.genericArgumentClause?.arguments.first
+                ?? dictionary.key.as(MemberTypeSyntax.self)?.genericArgumentClause?.arguments.first,
+              argument.argument.as(TypeSyntax.self)?.trimmedDescription == model,
+              let value = binding.initializer?.value.as(DictionaryExprSyntax.self),
+              value.content.is(TokenSyntax.self) else {
+            throw SourceParseDiagnostic(message: many, source: variable)
+        }
+        guard isLinked(variable) || variable.modifiers.contains(where: {
+            ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
+        }) else {
+            throw SourceParseDiagnostic(message: "Declare the copies as `@Owned private(set) var \(name): "
+                + "[MemberID<\(model)>: \(model)] = [:]`: only the model's checked steps change a member.", source: variable)
+        }
+        if let root = model.split(separator: ".").first, generatedNames.contains(String(root)) {
+            throw SourceParseDiagnostic(message: "Rename the model '\(model)': a system declares its own '\(root)'.",
+                source: variable)
+        }
+        var member = System.Member(handle: name, typeName: model, site: Syntax(variable), configuration: nil,
+            isLinked: isLinked(variable), capacity: try linkedCapacity(variable))
+        member.isCopies = true
+        return member
     }
 
     /// The value of one argument a member is built with: a configuration field of the system (`count`, `self.count`,

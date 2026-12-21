@@ -1,0 +1,9 @@
+{
+  "module": "CheckedChoice",
+  "variables": {
+    "value": "value"
+  },
+  "actions": {
+    "choose": "choose"
+  }
+}

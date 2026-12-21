@@ -1,0 +1,17 @@
+{
+  "module": "Relay",
+  "variables": {
+    "message": "process.message",
+    "position": "position",
+    "received": "received",
+    "reported": "reported",
+    "sent": "sent",
+    "total": "process.total"
+  },
+  "actions": {
+    "count": "count",
+    "deliver": "deliver",
+    "next": "next",
+    "report": "report"
+  }
+}

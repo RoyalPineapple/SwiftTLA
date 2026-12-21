@@ -8,7 +8,7 @@ struct RetryFairnessFamily {
     private(set) var finished: Set<Int> = []
     var workers: ClosedRange<Int> { 1...2 }
 
-    @Fair @TLAName("RetryFamily") @Process
+    @TLAName("RetryFamily") @Process
     private static func serve(@In(\Self.workers) worker: Int) async throws {
         try await attempt(worker)
     }
@@ -70,6 +70,5 @@ struct IntermittentRetryFairness {
         completed = true
     }
 
-    @Fairness var retryScheduling: FairnessRule<Action> { .weak(.retry) }
     @TLAName("Finishes") @Temporal var finishes: TemporalProperty { .eventually(position == .finished) }
 }

@@ -8,7 +8,7 @@ package enum AtomicCommitProtocolChecks {
     package static var simpleBroadcast: Run {
         get throws {
             .init("simpleBroadcast",
-                configuration: .init(participants: [.p0, .p1, .p2], stringTags: false),
+                configuration: .init(participants: [.p0, .p1, .p2]),
                 checking: [], deadlock: nil)
         }
     }
@@ -16,7 +16,7 @@ package enum AtomicCommitProtocolChecks {
     package static var apSimpleBroadcast: Run {
         get throws {
             .init("APACP_SB",
-                configuration: .init(participants: [.ap1, .ap2, .ap3], stringTags: true),
+                configuration: .init(participants: [.ap1, .ap2, .ap3]),
                 checking: [.TypeInv], deadlock: nil, behavior: .initialAndNext)
         }
     }

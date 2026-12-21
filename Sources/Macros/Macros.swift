@@ -44,14 +44,14 @@ public macro Action() = #externalMacro(module: "SwiftTLAModelPlugin", type: "For
 /// Marks a step of the model's `@Process`: a private synchronous instance method that the process function, or an
 /// async procedure it awaits, awaits. Each await is one atomic turn. Only the process and its procedures may call a
 /// step: `@Step private mutating func take() throws { try #when(!inbox.isEmpty); current = inbox.removeFirst() }`.
-/// `@TLAName("Name")` gives the step another TLA+ label, and `@Unfair @Step` leaves it out of a fair family's fairness.
+/// `@TLAName("Name")` gives the step another TLA+ label, and `@Unfair @Step` lets it wait forever.
 @attached(peer)
 public macro Step() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Makes the thing it marks fair. With no mark there is no fairness.
+/// Adds fairness to an action or a model. A process is weakly fair by default.
 ///
 /// - On an `@Action` method: `@Fair @Action mutating func receive()` is TLA+ `WF_vars(receive)`.
-/// - On the `@Process` function of a family: `@Fair @Process` is a PlusCal `fair process`.
+/// - On `@Process`, use `@Fair(.strong)` for strong fairness. A plain `@Fair` is an error.
 /// - On the `@TLAModel` struct: `@Fair @TLAModel struct M` is `WF_vars(Next)`.
 @attached(peer)
 public macro Fair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -83,8 +83,8 @@ public macro Fair(_ strength: FairStrength, _ scope: FairScope, on value: AnyKey
 
 /// A fairness obligation that no single declaration carries: a group of actions taken together, a selectable
 /// profile, or the next step counted only by a projection, optionally quantified over one method parameter.
-/// `@Fairness var serve: FairnessRule<Action> { .weak(anyOf: [.request, .reply]) }`. Fairness of one action, one
-/// process family or the whole model is `@Fair` on that declaration.
+/// `@Fairness var serve: FairnessRule<Action> { .weak(anyOf: [.request, .reply]) }`. Fairness of one action
+/// or the whole model is `@Fair` on that declaration.
 @attached(peer)
 public macro Fairness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
@@ -131,7 +131,7 @@ public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 /// `@Outputs(of:)` method takes the outputs of a call into the member right after the call returns, before the
 /// caller's next line. `@Owned private(set) var phone = Phone()`. Every member carries `@Owned` or `@Linked`.
 @attached(accessor, names: named(init), named(get), named(set), named(_modify))
-@attached(peer, names: prefixed(_))
+@attached(peer, names: prefixed(_), prefixed(_swiftTLAMark_))
 public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "OwnedMacro")
 
 /// Marks a stored property of a model as a member that runs on its own, reached only through its front door:
@@ -236,14 +236,16 @@ public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String]
 @attached(peer, names: suffixed(Requests))
 public macro Outputs() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A computed projection into another model's State, named by its property. Include its Configuration as
-/// the first element of a (configuration: ..., state: ...) tuple for a configured model.
+/// A computed property that returns the simpler model, giving every setting and state property
+/// in declaration order. Use `.initialAndNext` to check the start and steps without fairness.
 @attached(peer)
 public macro Refinement(behavior: ModelBehavior = .specification) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Each awaited `@Step` method owns one atomic turn. Give a process family an `@In` parameter.
 /// A procedure needs no mark: an async instance method that awaits steps is one. Await it after a step.
+/// An enabled process runs under weak fairness. This applies to each member of a family.
+/// Use `@Fair(.strong)` on the process for strong fairness or `@Unfair` on a step that can wait forever.
 /// The process is named by its function; `@TLAName("Name") @Process` gives it another TLA+ name.
 @attached(peer)
 public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -257,7 +259,7 @@ public macro Process(_ name: StaticString?, label: StaticString? = nil) =
 @attached(peer)
 public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A step of a `@Fair` process family where a member may stop forever, like PlusCal's `ncs:-` label:
-/// `@Unfair @Step private func outside(_ id: ID) {}`. The family's fairness does not promise that this step is taken.
+/// A step where a process may stop forever, like PlusCal's `ncs:-` label:
+/// `@Unfair @Step private func outside(_ id: ID) {}`. The process can wait here forever.
 @attached(peer)
 public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

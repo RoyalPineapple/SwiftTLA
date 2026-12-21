@@ -3,9 +3,9 @@
 @TLAModel struct Shelf {
     static let books: Set<Int> = Set(1...3)
 
-    var row: [Int] = []
-    var lent: [Int: Int] = [:]
-    var marked: Set<Int> = []
+    private(set) var row: [Int] = []
+    private(set) var lent: [Int: Int] = [:]
+    private(set) var marked: Set<Int> = []
 
     var onShelf: Set<Int> { Set(row) }
     var newest: Int? { onShelf.max() }
@@ -54,7 +54,7 @@
 
 // `remove(at:)` past the end stops a Swift program.
 @TLAModel struct ShelfUnguarded {
-    var row: [Int] = [1]
+    private(set) var row: [Int] = [1]
 
     @Action mutating func take(@In(0...1) position: Int) throws {
         row.remove(at: position)

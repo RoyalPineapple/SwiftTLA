@@ -3,6 +3,8 @@ EXTENDS Integers, Sequences
 
 CONSTANT None
 
+CONSTANTS Glossy, plain
+
 VARIABLES queue, done, tray
 
 SwiftAbs(n) == IF n < 0 THEN -n ELSE n
@@ -24,7 +26,7 @@ lengths == [i \in DOMAIN queue |-> LET job == queue[i] IN job + Len(queue)]
 Init ==
     /\ queue = <<>>
     /\ done = {}
-    /\ tray = <<"plain", "Glossy">>
+    /\ tray = <<plain, Glossy>>
 
 submit(job) ==
     /\ ~job \in {queue[i] : i \in DOMAIN queue} /\ ~job \in done
@@ -38,7 +40,7 @@ print ==
     /\ ~(IF Len(queue) = 0 THEN None ELSE queue[0 + 1]) = None
     /\ queue' = Tail(queue)
     /\ done' = done \union {queue[0 + 1]}
-    /\ tray' = SubSeq(tray, 2, Len(tray)) \o <<"plain">>
+    /\ tray' = SubSeq(tray, 2, Len(tray)) \o <<plain>>
 
 print_defined == (Len(queue) = 0 \/ 0 \in 0..Len(queue) - 1) /\ (~(IF Len(queue) = 0 THEN None ELSE queue[0 + 1]) = None => 0 \in 0..Len(queue) - 1 /\ queue /= <<>>)
 
@@ -65,10 +67,10 @@ doubledAreEven == (\A each3 \in doubled : SwiftRem(each3, 2) = 0) /\ Len(lengths
 
 trayIsFull_defined == Len(tray) = 2 => Len(tray) - 1 \in 0..Len(tray) - 1
 
-trayIsFull == (Len(tray) = 2 /\ tray[Len(tray) - 1 + 1] = "plain") \/ (done = {} /\ waiting \subseteq jobs)
+trayIsFull == (Len(tray) = 2 /\ tray[Len(tray) - 1 + 1] = plain) \/ (done = {} /\ waiting \subseteq jobs)
 
 TypeOK ==
     /\ queue \in Seq(Int)
     /\ done \in SUBSET Int
-    /\ tray \in Seq({"plain", "Glossy"})
+    /\ tray \in Seq({plain, Glossy})
 ====

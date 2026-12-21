@@ -1,13 +1,15 @@
 ---- MODULE Crossing ----
 
+CONSTANTS amber, green, red
+
 VARIABLES cars, people, seen
 
-stopped == {"red"}
+stopped == {red}
 
 vars == <<cars, people, seen>>
 
 Init ==
-    /\ cars = "red"
+    /\ cars = red
     /\ people = "WAIT"
     /\ seen = {}
 
@@ -24,17 +26,17 @@ signal(to) ==
     /\ UNCHANGED <<cars, seen>>
 
 Next ==
-    \/ \E to \in {"red", "amber", "green"} : change(to)
+    \/ \E to \in {red, amber, green} : change(to)
     \/ \E to \in {"WAIT", "GO"} : signal(to)
 
 Spec == Init /\ [][Next]_vars
 
-peopleCrossOnlyOnRed == people = "WAIT" \/ cars = "red"
+peopleCrossOnlyOnRed == people = "WAIT" \/ cars = red
 
-seenIsALight == \A each \in seen : each \in {"red", "amber", "green"}
+seenIsALight == \A each \in seen : each \in {red, amber, green}
 
 TypeOK ==
-    /\ cars \in {"red", "amber", "green"}
+    /\ cars \in {red, amber, green}
     /\ people \in {"WAIT", "GO"}
-    /\ seen \in SUBSET {"red", "amber", "green"}
+    /\ seen \in SUBSET {red, amber, green}
 ====

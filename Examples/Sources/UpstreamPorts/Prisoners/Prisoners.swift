@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/Prisoners/Prisoners.tla, Prisoners.cfg.
 @TLAName("Prisoners") @TLAModel
 package struct PrisonersModel {
     package enum PrisonerID: CaseIterable {
@@ -50,27 +49,18 @@ package struct PrisonersModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(timesSwitched.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(timesSwitched[prisoner]) }
+        Set(timesSwitched.keys) == otherPrisoners && timesSwitched.values.allSatisfy { (0...2).contains($0) }
             && (0...(2 * prisoners.count - 1)).contains(count)
     }
 
-    static func sum(_ counts: TotalMap<PrisonerID, Int>, _ members: Set<PrisonerID>) -> Int {
-        func total(_ remaining: Set<PrisonerID>) -> Int {
-            guard !remaining.isEmpty else { return 0 }
-            let prisoner = #choose(from: remaining) { _ in true }
-            return counts[prisoner] + total(remaining.subtracting([prisoner]))
-        }
-        return total(members)
-    }
-
     @TLAName("CountInvariant") @Invariant var countInvariant: Bool {
-        let total = Self.sum(timesSwitched, otherPrisoners)
+        let total = sum(timesSwitched, over: otherPrisoners)
         let lowest = switchAUp ? total - 1 : total
         return count == lowest || count == lowest + 1
     }
 
     @TLAName("Safety") @Temporal var safety: TemporalProperty {
-        .always(!done || otherPrisoners.allSatisfy { prisoner in timesSwitched[prisoner] > 0 })
+        .always(!done || timesSwitched.values.allSatisfy { $0 > 0 })
     }
 
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(done) }

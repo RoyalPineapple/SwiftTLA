@@ -1,0 +1,76 @@
+import SwiftSyntax
+
+/// Only a marked enum supplies shared functions. Follow calls so that an unused
+/// library member can use Swift outside the model subset.
+struct LibraryReader {
+    struct Method {
+        let owner: String
+        let function: FunctionDeclSyntax
+        var name: String { "\(owner).\(function.name.text)" }
+    }
+
+    private var methods: [String: [Method]] = [:]
+
+    init(_ declarations: [EnumDeclSyntax]) {
+        for declaration in declarations { collect(declaration, prefix: "") }
+    }
+
+    private mutating func collect(_ declaration: EnumDeclSyntax, prefix: String) {
+        let owner = prefix + declaration.name.text
+        for member in declaration.memberBlock.members {
+            if let nested = member.decl.as(EnumDeclSyntax.self) { collect(nested, prefix: owner + ".") }
+            guard declaration.attributes.has(Vocabulary.library), let function = member.decl.as(FunctionDeclSyntax.self) else { continue }
+            let method = Method(owner: owner, function: function)
+            methods[method.name, default: []].append(method)
+        }
+    }
+
+    func used(by declaration: StructDeclSyntax) -> [Method] {
+        let calls = Calls(viewMode: .sourceAccurate)
+        calls.walk(declaration)
+        var used: [Method] = []
+        var visited: Set<String> = []
+        var index = 0
+        while index < calls.names.count {
+            let name = calls.names[index]
+            index += 1
+            guard visited.insert(name).inserted, let matches = methods[name] else { continue }
+            for method in matches {
+                used.append(method)
+                calls.owner = method.owner
+                if let body = method.function.body { calls.walk(body) }
+            }
+        }
+        return used
+    }
+
+    static func name(_ call: FunctionCallExprSyntax, owner: String?) -> String? {
+        let callee = call.calledExpression
+        if let function = callee.as(DeclReferenceExprSyntax.self) {
+            return owner.map { "\($0).\(function.baseName.text)" }
+        }
+        guard let access = callee.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
+        if let reference = base.as(DeclReferenceExprSyntax.self), ["Self", "self"].contains(reference.baseName.text) {
+            return owner.map { "\($0).\(access.declName.baseName.text)" }
+        }
+        var path = [access.declName.baseName.text]
+        var receiver = base
+        while let member = receiver.as(MemberAccessExprSyntax.self), let prefix = member.base {
+            path.append(member.declName.baseName.text)
+            receiver = prefix
+        }
+        guard let root = receiver.as(DeclReferenceExprSyntax.self) else { return nil }
+        path.append(root.baseName.text)
+        return path.reversed().joined(separator: ".")
+    }
+
+    private final class Calls: SyntaxVisitor {
+        var owner: String?
+        var names: [String] = []
+
+        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            if let name = LibraryReader.name(node, owner: owner) { names.append(name) }
+            return .visitChildren
+        }
+    }
+}

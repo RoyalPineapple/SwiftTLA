@@ -1,5 +1,13 @@
 import SwiftTLACheckedModel
 
+/// Only marked enum optionals use the literal string. Other optionals
+/// need the model value chosen by Names.
+struct NilEncoding: Sendable {
+    let name: TLAName
+    let isString: Bool
+    var value: TLA { isString ? .string("none") : .name(name) }
+}
+
 /// How one operation of the subset is written in TLA+.
 struct Rule {
     /// Builds the TLA+ from the translated operands.
@@ -27,7 +35,9 @@ extension Op {
 
     /// The table: one row for every operation the gate can accept. The `switch` has no
     /// `default`, so a new `Op` does not compile until it has a row here.
-    var rule: Rule {
+    var rule: Rule { rule(none: NilEncoding(name: Prelude.none, isString: false)) }
+
+    func rule(none: NilEncoding) -> Rule {
         switch self {
         // Overflow: TLC stops with an error past 32 bits, so a finished run proves no value left
         // that range, which is inside Swift's Int.
@@ -61,13 +71,15 @@ extension Op {
         case .and: Rule(tla: { .infix(.and, $0[0], $0[1]) })
         case .or: Rule(tla: { .infix(.or, $0[0], $0[1]) })
         case .not: Rule(tla: { .prefix(.not, $0[0]) })
-        // Swift traps when a range's lower bound is above its upper bound; TLA+ gives the empty set.
-        case .closedRange:
-            Rule(tla: { .infix(.range, $0[0], $0[1]) }, module: .integers, definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
-        case .halfOpenRange:
-            Rule(
-                tla: { .infix(.range, $0[0], .infix(.minus, $0[1], .int(1))) }, module: .integers,
-                definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
+        case .closedRange, .halfOpenRange:
+            Rule(tla: { .record([(TLAName("lowerBound")!, $0[0]), (TLAName("upperBound")!, $0[1])]) },
+                module: .integers, definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
+        case .lowerBound: Rule(tla: { .field($0[0], TLAName("lowerBound")!) })
+        case .upperBound: Rule(tla: { .field($0[0], TLAName("upperBound")!) })
+        // The translator reads a range's type to choose its last element.
+        case .rangeMembers, .rangeArray: Rule(tla: { $0[0] })
+        case .setFlatten: Rule(tla: { .prefix(.bigUnion, $0[0]) })
+        case .arrayFlatten: Rule(tla: { .call(Prelude.flatten.name, [$0[0]]) }, module: .sequences, prelude: .flatten)
         case .setIsSubset: Rule(tla: { .infix(.subsetOrEqual, $0[0], $0[1]) })
         case .arrayConcat: Rule(tla: { .infix(.concatenation, $0[0], $0[1]) }, module: .sequences)
         // `SubSeq` from 2 is the empty sequence when there is nothing after the first element.
@@ -86,6 +98,9 @@ extension Op {
             Rule(
                 tla: { Self.subSeq($0[0], .int(1), .ifThenElse(.infix(.lessOrEqual, $0[1], Self.len($0[0])), $0[1], Self.len($0[0]))) },
                 module: .sequences, definedWhen: { .infix(.greaterOrEqual, $0[1], .int(0)) })
+        case .arrayFormalPrefix:
+            Rule(tla: { Self.subSeq($0[0], .int(1), .ifThenElse(.infix(.less, $0[1], .int(0)), .int(0), $0[1])) }, module: .sequences,
+                definedWhen: { .infix(.lessOrEqual, $0[1], Self.len($0[0])) })
         case .arraySuffix:
             Rule(
                 tla: {
@@ -108,6 +123,7 @@ extension Op {
                     let after = Self.subSeq($0[0], .infix(.plus, $0[2], .int(1)), Self.len($0[0]))
                     return .infix(.concatenation, .infix(.concatenation, before, .tuple([$0[1]])), after)
                 }, module: .sequences, definedWhen: { .infix(.isIn, $0[2], .infix(.range, .int(0), Self.len($0[0]))) })
+        case .powerSet: Rule(tla: { .prefix(.powerSet, $0[0]) })
         case .setContains: Rule(tla: { .infix(.isIn, $0[1], $0[0]) })
         case .setUnion: Rule(tla: { .infix(.union, $0[0], $0[1]) })
         case .setIntersection: Rule(tla: { .infix(.intersection, $0[0], $0[1]) })
@@ -127,6 +143,12 @@ extension Op {
         case .setIsEmpty: Rule(tla: { .infix(.equal, $0[0], .set([])) })
         case .arrayCount: Rule(tla: { .call(TLAName("Len")!, [$0[0]]) }, module: .sequences)
         // A Swift array counts from 0 and a TLA+ sequence from 1. Swift traps outside the array.
+        case .arrayRepeating:
+            Rule(tla: { .call(Prelude.repeated.name, $0) }, module: .integers,
+                definedWhen: { .infix(.greaterOrEqual, $0[1], .int(0)) }, prelude: .repeated)
+        case .arraySetting:
+            Rule(tla: { .except($0[0], index: .infix(.plus, $0[1], .int(1)), $0[2]) }, module: .sequences,
+                definedWhen: { .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, Self.len($0[0]), .int(1)))) })
         case .arraySubscript:
             Rule(
                 tla: { .apply($0[0], [.infix(.plus, $0[1], .int(1))]) }, module: .sequences,
@@ -141,8 +163,8 @@ extension Op {
             Rule(tla: { .apply($0[0], [$0[1]]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
         case .dictLookup:
             Rule(
-                tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), .name(Prelude.none)) },
-                usesNone: true)
+                tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), none.value) },
+                usesNone: !none.isString)
         case .dictValueOrDefault:
             Rule(tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), $0[2]) })
         // `@@` keeps the left side where both have the key, so this replaces or adds.
@@ -153,12 +175,25 @@ extension Op {
         case .dictKeys: Rule(tla: { .prefix(.domain, $0[0]) })
         case .dictCount: Rule(tla: { .call(TLAName("Cardinality")!, [.prefix(.domain, $0[0])]) }, module: .finiteSets)
         case .dictIsEmpty: Rule(tla: { .infix(.equal, .prefix(.domain, $0[0]), .set([])) })
-        case .dictAll: Rule(tla: { .functionSet($0[0], $0[1]) })
-        // An optional that holds a value is written as the value; `nil` is `None`.
+        case .dictAll, .totalMapAll: Rule(tla: { .functionSet($0[0], $0[1]) })
+        case .mapSum:
+            Rule(tla: { .call(Prelude.mapSum.name, $0 + [.int(0)]) }, module: .integers,
+                definedWhen: { .infix(.subsetOrEqual, $0[1], .prefix(.domain, $0[0])) }, prelude: .mapSum)
+        case .foldSum: Rule(tla: { .call(Prelude.foldSum.name, $0) }, module: .sequences, prelude: .foldSum)
+        case .foldProduct: Rule(tla: { .call(Prelude.foldProduct.name, $0) }, module: .sequences, prelude: .foldProduct)
+        case .sequences: Rule(tla: { .call(TLAName("Seq")!, $0) }, module: .sequences)
+        case .arrays, .sortedArrays:
+            Rule(tla: { .call(self == .arrays ? Prelude.arrays.name : Prelude.sortedArrays.name, $0) }, module: .integers,
+                definedWhen: { .infix(.subsetOrEqual, $0[1], .name(TLAName("Nat")!)) },
+                prelude: self == .arrays ? .arrays : .sortedArrays)
+        case .fixedDomain: Rule(tla: { $0[0] })
+        case .replacingValue:
+            Rule(tla: { .except($0[0], index: $0[1], $0[2]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
+        // An optional that holds a value is written as the value.
         case .optionalSome: Rule(tla: { $0[0] })
-        case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(Prelude.none)) }, usesNone: true)
+        case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], none.value) }, usesNone: !none.isString)
         case .optionalUnwrap:
-            Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], .name(Prelude.none)) }, usesNone: true)
+            Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], none.value) }, usesNone: !none.isString)
         case .arrayAppending: Rule(tla: { .call(TLAName("Append")!, [$0[0], $0[1]]) }, module: .sequences)
         }
     }

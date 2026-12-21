@@ -1,0 +1,14 @@
+{
+  "module": "Decisions",
+  "variables": {
+    "index": "index",
+    "marks": "marks",
+    "position": "position",
+    "selected": "process.selected"
+  },
+  "actions": {
+    "sample": "sample",
+    "select": "select",
+    "skip": "skip"
+  }
+}

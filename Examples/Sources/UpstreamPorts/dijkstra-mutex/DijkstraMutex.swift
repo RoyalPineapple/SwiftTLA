@@ -44,7 +44,7 @@ package struct DijkstraMutexModel {
         }
     }
 
-    @Fair @TLAName("DijkstraMutex") @Process
+    @TLAName("DijkstraMutex") @Process
     private static func compete(@In(\Self.processes) process: Process) async throws {
         while true {
             try await announceIntent(process)

@@ -40,12 +40,10 @@ package struct BackupTransactionManagerModel {
     @TLAName("tmState") private(set) package var coordinatorDecision: Decision = .undecided
     @TLAName("pc") private(set) package var locations: TotalMap<Process, Location>
 
-    var anyCommitted: Bool { resourceManagers.contains { manager in resourceManagerStates[manager] == .committed } }
-    var canCommit: Bool { resourceManagers.allSatisfy { manager in resourceManagerStates[manager] == .prepared } || anyCommitted }
+    var anyCommitted: Bool { resourceManagerStates.values.contains(.committed) }
+    var canCommit: Bool { anyCommitted || resourceManagerStates.values.allSatisfy { $0 == .prepared } }
     var canAbort: Bool {
-        resourceManagers.contains { manager in
-            resourceManagerStates[manager] == .aborted || resourceManagerStates[manager] == .failed
-        } && !anyCommitted
+        !anyCommitted && resourceManagerStates.values.contains { $0 == .aborted || $0 == .failed }
     }
     var finished: Bool { locations.values.allSatisfy { location in location == .done } }
 
@@ -157,7 +155,7 @@ package struct BackupTransactionManagerModel {
     }
 
     @TLAName("Consistency") @Invariant var consistency: Bool {
-        !anyCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == .aborted }
+        !anyCommitted || !resourceManagerStates.values.contains(.aborted)
     }
 
     @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(finished) }

@@ -1,0 +1,119 @@
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+
+struct DomainGateTests {
+    private func checked(_ source: String) throws -> Model {
+        let result = Gate.check(source: source, file: "Domains.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return try #require(result.models.first)
+    }
+
+    @Test func nestedMapChoicesPreserveFixedKeysAndTheDeclaredElementType() throws {
+        let source = """
+            @TLAModel struct Grid {
+                enum Flag: CaseIterable { case off, on }
+                private(set) var marks: TotalMap<Int, TotalMap<Int, Flag>> =
+                    #anyOf(TotalMap.all(from: [0, 1], to: TotalMap.all(from: [1], to: [.off, .on])))
+                @Action mutating func clear() { marks[0][1] = .off }
+            }
+            """
+        let model = try checked(source)
+        let field = try #require(model.fields.first)
+        guard case .totalMap(.int, .totalMap(.int, .enumeration(let flag))) = field.type else {
+            Issue.record("Expected a grid of fixed-domain maps.")
+            return
+        }
+        #expect(flag.name == "Flag")
+        let tla = try model.exported().tla
+        #expect(tla.contains("marks \\in [{0, 1} -> [{1} -> {off, on}]]"))
+        #expect(tla.contains("0 \\in DOMAIN marks"))
+        #expect(tla.contains("1 \\in DOMAIN marks[0]"))
+    }
+
+    @Test func emptyKeysStillGiveOneMapWhenThereAreNoValues() throws {
+        let source = """
+            @TLAModel struct Empty {
+                private(set) var table = #anyOf(SwiftTLA.TotalMap<Int, Bool>.all(from: [], to: []))
+            }
+            """
+        let model = try checked(source)
+        #expect(model.fields.first?.type == .totalMap(.int, .bool))
+        #expect(try model.exported().tla.contains("table \\in [{} -> {}]"))
+    }
+
+    @Test func requestedLengthsAndRepetitionsSurviveSortedAndUnsortedChoices() throws {
+        let source = """
+            @TLAModel struct Lists {
+                private(set) var flags: [Bool] = #anyOf(Array.all(of: [false, true], counts: [0, 2]))
+                private(set) var numbers: [Int] = #anyOf(Array.allSorted(of: [1, 2], counts: 1...3))
+                @Invariant var valid: Bool { Array.all(of: [false, true]).contains(flags) }
+            }
+            """
+        let tla = try checked(source).exported().tla
+        #expect(tla.contains("flags \\in SwiftArrays({FALSE, TRUE}, {0, 2})"))
+        #expect(tla.contains("numbers \\in SwiftSortedArrays({1, 2}, 1..3)"))
+        #expect(tla.contains("UNION {[(1..n) -> a] : n \\in b}"))
+        #expect(tla.contains("\\A i \\in 2..n : s[i - 1] <= s[i]"))
+        #expect(tla.contains("flags \\in Seq({FALSE, TRUE})"))
+    }
+
+    @Test func negativeLengthsAreNotSilentlyTurnedIntoEmptyArrays() throws {
+        let source = """
+            @TLAModel struct Sizes {
+                private(set) var numbers = #anyOf(Array.all(of: [1], counts: [-1, 0]))
+                @Action mutating func replace(@In(-1...1) size: Int) throws {
+                    let choice = try #oneOf(Array.allSorted(of: [1], counts: [size]))
+                    numbers = choice
+                }
+            }
+            """
+        let tla = try checked(source).exported().tla
+        #expect(tla.contains("ASSUME {-1, 0} \\subseteq Nat"))
+        #expect(tla.contains("replace_defined =="))
+        #expect(tla.contains("{size} \\subseteq Nat"))
+    }
+
+    @Test func onlyAnEmptyAlphabetHasAnEnumerableUnboundedDomain() throws {
+        let source = """
+            @TLAModel struct Unbounded {
+                private(set) var letters: [String] = #anyOf(Array.all(of: []))
+                @Invariant var valid: Bool { Array<String>.all(of: ["a", "b"]).contains(letters) }
+            }
+            """
+        let tla = try checked(source).exported().tla
+        #expect(tla.contains("letters \\in {<<>>}"))
+        #expect(tla.contains("letters \\in Seq({\"a\", \"b\"})"))
+        #expect(!tla.contains("SwiftArrays"))
+    }
+
+    @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
+        let source = """
+            @TLAModel struct SumSequence {
+                private(set) var values: [Int] = #anyOf(Array.all(of: [0, 1]))
+            }
+            """
+        let result = Gate.check(source: source, file: "SumSequence.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("TLC cannot enumerate") && $0.message.contains("counts:") })
+    }
+
+    @Test(arguments: [
+        "TotalMap<Int, Bool>.all(from: [false], to: [true])",
+        "TotalMap<Int, Bool>.all(from: [1], to: [2])",
+        "TotalMap.all(keys: [1], to: [2])",
+        "Array.all(of: [1], counts: [true])",
+        "Array.allSorted(of: [true], counts: [0])",
+        "Array<Int>.all(of: [true], counts: [1])",
+        "Array.all(of: [1]).count",
+        "Array.all(of: [1]).contains([false])"
+    ])
+    func unsupportedDomainsAreRejected(expression: String) {
+        let source = "@TLAModel struct Invalid { private(set) var value = \(expression) }"
+        let result = Gate.check(source: source, file: "Invalid.swift")
+        #expect(!result.diagnostics.isEmpty)
+        #expect(result.models.isEmpty)
+    }
+}

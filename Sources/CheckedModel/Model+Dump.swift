@@ -33,19 +33,42 @@ extension Model {
             lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
             lines += text(action.body, action.parameters.map(\.name), indent: 1)
         }
+        for process in processes {
+            let family = [process.copy, process.family].compactMap { $0 }.map { "\($0.name.swift): \($0.type)" }.joined(separator: ", ")
+            let steps = process.steps.map { actions[$0].name.swift }.joined(separator: ", ")
+            let path = process.path.isEmpty ? "" : String(describing: process.path)
+            lines.append("process \(process.name.swift)(\(family)) at \(fields[process.position.index].name.swift)\(path): \(steps)")
+        }
+        for take in takes {
+            lines.append("take \(take.name.swift) from \(fields[take.field.index].name.swift)\(take.path)")
+            lines += text(take.body, take.address.map { [$0.name] } ?? [], indent: 1)
+        }
         for claim in claims {
-            lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
+            let next = claim.role == .actionConstraint ? fields.map { Name("next." + $0.name.swift) } : []
+            lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, next))")
+        }
+        for refinement in refinements {
+            let parts = zip(refinement.target.settings.map(\.name) + refinement.target.fields.map(\.name), refinement.settings + refinement.fields)
+                .map { "\($0.swift): \(text($1, []))" }
+            lines.append("refinement \(refinement.name.swift) = \(refinement.target.name.swift)(\(parts.joined(separator: ", ")))")
         }
         for temporal in temporals {
             let names = temporal.parameters.map(\.name)
-            let shape =
-                switch temporal.shape {
+            func describe(_ shape: Temporal.Shape) -> String {
+                switch shape {
                 case .always(let one): "always(\(text(one, names)))"
                 case .eventually(let one): "eventually(\(text(one, names)))"
                 case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"
                 case .eventuallyAlways(let one): "eventuallyAlways(\(text(one, names)))"
                 case .leadsTo(let from, let to): "leadsTo(\(text(from, names)), \(text(to, names)))"
+                case .conditional(let condition, let yes, let no):
+                    "conditional(\(text(condition, names)), then: \(describe(yes)), else: \(describe(no)))"
+                case .alwaysStep(let selected, let before, let after, let predicate):
+                    "alwaysStep(on: \(text(selected, names))) { \(locals[before.index].name.swift), \(locals[after.index].name.swift) in "
+                        + "\(text(predicate, names)) }"
                 }
+            }
+            let shape = describe(temporal.shape)
             lines.append("temporal \(temporal.name.swift)(\(names.map(\.swift).joined(separator: ", "))) = \(shape)")
         }
         return lines.joined(separator: "\n") + "\n"
@@ -57,8 +80,12 @@ extension Model {
             switch statement {
             case .when(let condition, _):
                 return ["\(pad)when \(text(condition, parameters))"]
+            case .assertion(let condition, _):
+                return ["\(pad)assert \(text(condition, parameters))"]
             case .assign(let id, let value, _):
                 return ["\(pad)assign \(fields[id.index].name.swift) = \(text(value, parameters))"]
+            case .pick(let id, let values, _):
+                return ["\(pad)let \(locals[id.index].name.swift) = oneOf \(text(values, parameters))"]
             case .local(let id, let value, _):
                 return ["\(pad)let \(locals[id.index].name.swift) = \(text(value, parameters))"]
             case .branch(let condition, let yes, let no, _):
@@ -111,6 +138,8 @@ extension Model {
         case .setting(let id): settings[id.index].name.swift
         case .parameter(let id): parameters[id.index].swift
         case .local(let id): locals[id.index].name.swift
+        case .enabled(let id, let arguments):
+            "isEnabled(\(actions[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
         case .call(let id, let arguments):
             "\(helpers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", ")))"
         case .apply(let op, let operands):

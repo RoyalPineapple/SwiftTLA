@@ -140,3 +140,47 @@ struct AnsweringHolder {
 
     @Invariant var everyQuestionAnswered: Bool { asker.asked == asker.answered && heard == asker.answered }
 }
+
+/// A light, held in copies by `ExportHub`.
+@TLAModel(outputs: ExportLightOut.self)
+struct ExportLight {
+    private(set) var on = false
+
+    @Action mutating func toggle() {
+        on = !on
+        outputs.switched(on: on)
+    }
+}
+
+@Outputs enum ExportLightOut: Hashable, Sendable { case switched(on: Bool) }
+
+/// Copies of a light keyed by id, for the TLA+ export. Each id is unpaired, off or on, so n ids make 3^n states.
+@TLAModel
+struct ExportHub {
+    @Owned private(set) var lights: [MemberID<ExportLight>: ExportLight] = [:]
+    private(set) var lit = 0
+
+    @Action mutating func pair(_ id: MemberID<ExportLight>) throws {
+        try #when(lights[id] == nil)
+        lights[id] = ExportLight()
+    }
+
+    @Action mutating func toggle(_ id: MemberID<ExportLight>) throws {
+        try #when(lights[id] != nil)
+        lights[id]?.toggle()
+    }
+
+    @Action mutating func unpair(_ id: MemberID<ExportLight>) throws {
+        try #when(lights[id] != nil && lights[id]!.on == false)
+        lights[id] = nil
+    }
+
+    @Outputs(of: \Self.lights)
+    private mutating func lightSaid(_ output: ExportLightOut, from id: MemberID<ExportLight>) {
+        switch output {
+        case .switched(let on): lit += on ? 1 : -1
+        }
+    }
+
+    @Invariant var litCounted: Bool { lit == lights.keys.filter { lights[$0]!.on }.count }
+}

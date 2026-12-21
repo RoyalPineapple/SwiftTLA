@@ -109,6 +109,8 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
 
     /// The model's type name, as `#check` names it.
     public let model: String
+    /// Why the model has no record from the SwiftTLAGate build plugin, if one is missing.
+    public internal(set) var gateNotice: String?
     public let outcome: Outcome
     /// Every checked claim by its Swift name, with what the search found. A member's claim is `role.name`.
     public let claims: [String: ClaimResult]
@@ -133,10 +135,14 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public let trace: Trace?
     /// For each `@Reachable` claim the search reached, the steps to a state where it is true.
     public let witnesses: [String: Trace]
+    /// The bound the check put on each of the model's dictionary members, by name, `["devices": 3]`: what holds,
+    /// holds within them. Empty for a model without one, whose check is exhaustive.
+    public let copies: [String: Int]
 
     public init(model: String, outcome: Outcome, claims: [String: ClaimResult], claimsLeftOut: [String],
                 constraintsApplied: [String], fairnessAssumed: [String]?, maximumStates: Int,
-                distinctStates: Int?, transitions: Int?, depth: Int?, trace: Trace?, witnesses: [String: Trace]) {
+                distinctStates: Int?, transitions: Int?, depth: Int?, trace: Trace?, witnesses: [String: Trace],
+                copies: [String: Int] = [:]) {
         self.model = model
         self.outcome = outcome
         self.claims = claims
@@ -149,7 +155,11 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         self.depth = depth
         self.trace = trace
         self.witnesses = witnesses
+        self.copies = copies
     }
+
+    /// The bounds as the report states them: `3 devices at once`, by name.
+    public var bounds: [String] { copies.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key) at once" } }
 
     /// The checked claims, sorted.
     public var claimsChecked: [String] { claims.keys.sorted() }

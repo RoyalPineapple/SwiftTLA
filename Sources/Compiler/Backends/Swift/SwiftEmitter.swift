@@ -235,7 +235,7 @@ struct SwiftEmitter {
         case .modelValue: return "_ModelValue"
         case .controlLocation: return "_ControlLocation"
         // A nested type of a generic model sees the model's type parameter by name.
-        case .parameter(let name): return name
+        case .parameter(let name): return CompiledValueType.memberIDModel(parameter: name).map { "SwiftTLA.MemberID<\($0)>" } ?? name
         case .named(let name):
             if name.hasSuffix("?") { return "Swift.Optional<\(try swiftType(.named(String(name.dropLast()))))>" }
             // A shared declaration of a linked module is a top-level type, not a member of the model.

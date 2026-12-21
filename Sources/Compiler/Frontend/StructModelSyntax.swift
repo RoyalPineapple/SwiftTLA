@@ -14,6 +14,15 @@ package struct StructModelSyntax {
         /// The domain written on the parameter as `@In(domain)`, when there is one.
         let domain: ExprSyntax?
         let syntax: FunctionParameterSyntax
+
+        /// Whether the parameter is the id of a copy of a member, `MemberID<Device>`.
+        var isMemberID: Bool { StructModelSyntax.isMemberID(type) }
+    }
+
+    /// Whether `type` is `MemberID<Model>`, the key of a dictionary member.
+    package static func isMemberID(_ type: TypeSyntax) -> Bool {
+        let spelling = type.trimmedDescription
+        return spelling.hasPrefix("MemberID<") || spelling.hasPrefix("SwiftTLA.MemberID<")
     }
 
     package struct ActionMethod {
@@ -97,7 +106,8 @@ package struct StructModelSyntax {
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
                 domains: action.isProcessTurn ? [] : action.parameters.indices.map {
-                    action.parameters[$0].domain == nil ? nil : Self.domainFunctionName(method: action.swiftName, parameter: $0)
+                    action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
+                        : Self.domainFunctionName(method: action.swiftName, parameter: $0)
                 }))
         }
         var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: stateFields.compactMap { identifier($0)?.sourceIdentifierName },
@@ -121,7 +131,7 @@ package struct StructModelSyntax {
                     .as(IdentifierPatternSyntax.self)?.identifier else { return nil }
                 return (property.name, token.sourceIdentifierName)
             }) { first, _ in first }
-        // A `@Temporal` method takes its `@In` parameter by the label the machine calls it with.
+        // A `@Temporal` method takes its parameters by the labels the machine calls it with.
         facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
             guard let method = property.declaration.as(FunctionDeclSyntax.self) else { return nil }
             return (property.name, method.signature.parameterClause.parameters.map { parameter -> String? in
@@ -185,14 +195,18 @@ package struct StructModelSyntax {
         }
     }
 
+    /// The same action names identify the turns for execution and fairness, including procedure calls.
+    var processTurns: [(turn: ActionMethod, action: String)] {
+        actions.filter(\.isProcessTurn).map { ($0, $0.formalName) }
+            + procedures.flatMap { procedure in procedure.turns.map { ($0, procedure.actionName($0)) } }
+    }
+
     /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
     /// The parser adds where the calls stand at each of them.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
         guard let process else { return nil }
         let immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
-        let owned: [(ActionMethod, String)] = actions.filter(\.isProcessTurn).map { ($0, $0.formalName) }
-            + procedures.flatMap { procedure in procedure.turns.map { ($0, procedure.actionName($0)) } }
-        let turns = owned.map { turn, action -> GeneratedSurface.ProcessTurn in
+        let turns = processTurns.map { turn, action -> GeneratedSurface.ProcessTurn in
             let result: GeneratedSurface.ProcessTurnKind
             switch turn.resultKind {
             case .unit: result = .unit
@@ -248,6 +262,19 @@ package struct StructModelSyntax {
         })
         // Each method is its own string: one string is parsed as one declaration.
         func function(_ name: String, _ parameter: Parameter) -> [String] {
+            // An id parameter without `@In` ranges over the check's pool of ids. The app may send any id it made.
+            if parameter.domain == nil, parameter.isMemberID {
+                let type = parameter.type.trimmedDescription
+                return ["""
+                private func \(name)() -> [\(type)] {
+                    SwiftTLA._memberIDPool(\(type).self)
+                }
+                """, """
+                private func \(name)(contains _: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    true
+                }
+                """]
+            }
             guard let domain = parameter.domain else { return [] }
             // The author may name a `static let` constant bare, `@In(ballots)`; in an instance method Swift wants `Self.`.
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
@@ -343,9 +370,9 @@ package struct StructModelSyntax {
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
         let process = try processMethod(in: model)
-        try validateFairnessMarks(in: model, process: process)
         let nextFairness = try modelFairness(model)
         let procedures = try procedureMethods(in: model, process: process)
+        try validateFairnessMarks(in: model, process: process, procedures: procedures)
         let effects = try effectDeclaration(in: model)
         // A step of the process requests outputs like an action. The process function and its procedures only order the
         // steps, so a request there belongs to no step.
@@ -556,6 +583,13 @@ package struct StructModelSyntax {
         member.decl.as(VariableDeclSyntax.self).map { DeclSyntax(Self.withoutPrivateAccess($0)) } ?? member.decl
     }
 
+    /// The same position type used by the process loader. Explicit refinements can change
+    /// the waiting step of each family member when they translate one algorithm into another.
+    package var refinementPositionType: String? {
+        guard let parameter = process?.parameter, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
+        return "[\(parameter.type.trimmedDescription): Position]"
+    }
+
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
     package func generatedDeclarations() -> [DeclSyntax] {
         let access = model.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
@@ -609,7 +643,7 @@ package struct StructModelSyntax {
         }
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
-                procedures: procedures.map(\.function), throwing: throwingMethods)
+                procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }
@@ -635,7 +669,7 @@ package struct StructModelSyntax {
         if let leftover = writtenName(in: attribute, owner: "action", by: "method") { throw leftover }
         if let extra = attribute.arguments?.as(LabeledExprListSyntax.self)?.first {
             if ["fairness", "on"].contains(extra.label?.text) {
-                throw oldFairnessArgument(in: attribute, kind: "Action", what: "the action")
+                throw oldActionFairness(in: attribute)
             }
             throw SourceParseDiagnostic(message: "An @Action takes nothing; write a parameter's domain on the "
                 + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action`.", source: extra)
@@ -726,15 +760,17 @@ package struct StructModelSyntax {
             }
             if let function = declaration.as(FunctionDeclSyntax.self) {
                 let actionConstraint = role == .actionConstraint
+                let arity = function.signature.parameterClause.parameters.count
                 guard [.temporal, .fairness, .actionConstraint].contains(role), actionAttribute(function) == nil,
                       !function.modifiers.contains(where: { ["static", "mutating"].contains($0.name.text) }),
                       function.genericParameterClause == nil, function.signature.effectSpecifiers == nil,
-                      function.signature.parameterClause.parameters.count == 1,
+                      role == .temporal ? arity > 0 : arity == 1,
                       !actionConstraint || Self.takesNextState(function),
                       let type = function.signature.returnClause?.type, try matchesResult(type),
                       let statements = function.body?.statements else {
                     let message = actionConstraint ? actionConstraintForm
-                        : "Use @Temporal or @Fairness on a nonmutating method with one parameter and result \(role.result)."
+                        : role == .temporal ? "Use @Temporal on a nonmutating method with finite parameters and result TemporalProperty."
+                        : "Use @Fairness on a nonmutating method with one parameter and result \(role.result)."
                     throw SourceParseDiagnostic(message: message, source: function.signature)
                 }
                 identifier = function.name

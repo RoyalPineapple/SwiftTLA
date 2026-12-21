@@ -115,10 +115,8 @@ package struct InternalMemoryModel {
         .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy")
     }
 
-    @TLAName("Liveness") @Temporal func liveness(@In(\Self.processes) p: Atom) -> TemporalProperty {
-        .all([
-            .leadsTo(requestPhase[p] == "busy", requestPhase[p] != "busy"),
-            .leadsTo(requestPhase[p] == "done", requestPhase[p] != "done")
-        ])
+    @TLAName("Liveness") @Temporal
+    func liveness(@In(\Self.processes) p: Atom, @In(["busy", "done"]) phase: String) -> TemporalProperty {
+        .leadsTo(requestPhase[p] == phase, requestPhase[p] != phase)
     }
 }

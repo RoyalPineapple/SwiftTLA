@@ -1,0 +1,9 @@
+{
+  "module": "MissingWrite",
+  "variables": {
+    "scores": "scores"
+  },
+  "actions": {
+    "write": "write"
+  }
+}

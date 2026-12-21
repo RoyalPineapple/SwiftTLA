@@ -73,7 +73,9 @@ package struct RecordUnionOrderingModel {
     @TLAName("Terminating") @Action mutating func terminating() throws {
         try #when(pc == .done)
     }
+}
 
+extension RecordUnionOrderingModel {
     package static func scenarios() -> [CheckRequest<Machine>] {
         [.init("allRecordAlternatives", label: "All record alternatives", checking: [])]
     }
@@ -104,7 +106,9 @@ package struct RecordUnionFieldDomainModel {
     @TLAName("Terminating") @Action mutating func terminating() throws {
         try #when(pc == .done)
     }
+}
 
+extension RecordUnionFieldDomainModel {
     package static func scenarios() -> [CheckRequest<Machine>] {
         [.init("allFieldDomains", label: "All field domains", checking: [])]
     }
@@ -177,7 +181,9 @@ package struct SignedBlockAlternativesModel {
     @TLAName("Terminating") @Action mutating func terminating() throws {
         try #when(pc == .done)
     }
+}
 
+extension SignedBlockAlternativesModel {
     package static func scenarios() -> [CheckRequest<Machine>] {
         [.init("allAlternatives", label: "All signed-block alternatives", checking: [])]
     }

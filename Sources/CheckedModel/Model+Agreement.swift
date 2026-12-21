@@ -20,7 +20,20 @@ extension Model {
                 try check(value, parameters: [])
                 try require(value.type == field.type, "\(field.name.swift) is \(field.type) but starts as \(value.type)")
             case .anyOf(let choices):
-                try check(choices, parameters: [])
+                if field.type.hasMixedRecordDomain {
+                    guard case .enumeration(let family) = field.type, family.isUnion,
+                        case .setLiteral(let members) = choices.kind else {
+                        throw Expr.Malformed(description: "OneOf records with matching keys need literal initial alternatives")
+                    }
+                    for member in members {
+                        guard case .enumCase(_, let payload) = member.kind else {
+                            throw Expr.Malformed(description: "Write each initial OneOf alternative as a case")
+                        }
+                        for part in payload { try check(part, parameters: []) }
+                    }
+                } else {
+                    try check(choices, parameters: [])
+                }
                 try require(
                     choices.type.element == field.type, "\(field.name.swift) is \(field.type) but starts as any of \(choices.type)")
             }
@@ -29,13 +42,22 @@ extension Model {
             try check(helper.value, parameters: helper.parameters.map(\.type))
             try require(!reaches(index, from: index), "\(helper.name.swift) calls itself")
         }
+        try require(nextFairness != .weakEach && nextFairness != .strongEach, "Next has no parameters")
+        for group in fairnessGroups {
+            try require(!group.actions.isEmpty && group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
+        }
+        let queries = Self.helperQueries(helpers)
+        try require(initialOrder(reads: helperReads, queries: queries) != nil,
+            "A starting value can read earlier values, but cannot form a cycle or ask whether an action is enabled")
+        try require(Self.actionOrder(actions, queries: queries) != nil, "a cycle in enabledness queries")
         for action in actions {
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {
                 case .wholeType:
                     var finite = parameter.type == .bool
                     if case .enumeration(let type) = parameter.type { finite = !type.tagged }
-                    try require(finite, "\(parameter.name.swift): only bool and an enum have a whole-type domain")
+                    if case .identifier(let model) = parameter.type { finite = pools.contains { $0.model == model } }
+                    try require(finite, "\(parameter.name.swift): only bool, an enum and an id with a pool have a whole-type domain")
                 case .members(let members):
                     // A domain may read state and the parameters before it, not its own or later ones.
                     try check(members, parameters: action.parameters.prefix(index).map(\.type))
@@ -46,6 +68,92 @@ extension Model {
             }
             try check(action.body, parameters: action.parameters.map(\.type))
         }
+        func stored(_ field: FieldID, at path: [Int], copy: Parameter? = nil) throws(Expr.Malformed) -> ModelType {
+            try require(fields.indices.contains(field.index), "no field \(field.index)")
+            var type = fields[field.index].type
+            var address = copy
+            for position in path {
+                if let id = address, case .dictionary(let key, let value) = type, key == id.type {
+                    type = value
+                    address = nil
+                }
+                guard case .record(let declared) = type, declared.fields.indices.contains(position) else {
+                    throw Expr.Malformed(description: "no property at \(path)")
+                }
+                type = declared.fields[position].type
+            }
+            try require(address == nil, "The process position needs a member dictionary")
+            return type
+        }
+        for process in processes {
+            let position = ModelType.enumeration(process.positions)
+            let held = try stored(process.position, at: process.path, copy: process.copy)
+            if let family = process.family {
+                try require(held == .dictionary(family.type, position), "\(process.name.swift): a family keeps a position per member")
+            } else {
+                try require(held == position, "\(process.name.swift): the position field is \(held)")
+            }
+            try require(process.positions.cases.count == process.steps.count + 1, "\(process.name.swift): one case per step, and one for the end")
+            try require(process.steps.allSatisfy(actions.indices.contains), "\(process.name.swift) names a step that is not an action")
+            if let copy = process.copy {
+                guard copy.domain == .wholeType, case .identifier(let model) = copy.type,
+                    pools.contains(where: { $0.model == model })
+                else { throw Expr.Malformed(description: "\(process.name.swift) needs a whole pool of member ids") }
+                let parameters = [copy] + (process.family.map { [$0] } ?? [])
+                for step in process.steps {
+                    let actual = actions[step].parameters
+                    try require(actual.map(\.type) == parameters.map(\.type) && actual.map(\.domain) == parameters.map(\.domain),
+                        "\(process.name.swift) needs its member id before any family argument")
+                }
+            }
+            try check(process.finished, parameters: [])
+            try require(process.finished.type == .bool, "\(process.name.swift): finished is \(process.finished.type)")
+        }
+        for take in takes {
+            var type = try stored(take.field, at: take.path)
+            if let address = take.address {
+                guard address.domain == .wholeType, case .dictionary(let key, let value) = type,
+                    case .identifier(let model) = key, key == address.type, pools.contains(where: { $0.model == model })
+                else {
+                    throw Expr.Malformed(description: "\(take.name.swift) needs a queue keyed by \(address.type)")
+                }
+                type = value
+            }
+            guard case .array = type else {
+                throw Expr.Malformed(description: "\(take.name.swift) takes from a \(type), which is no queue")
+            }
+            try check(take.body, parameters: take.address.map { [$0.type] } ?? [])
+        }
+        for symmetry in symmetries {
+            try require((1...2).contains(symmetry.domains.count), "A symmetry has one or two domains")
+            for domain in symmetry.domains {
+                try check(domain, parameters: [])
+                guard case .set(.enumeration(let family)) = domain.type else {
+                    throw Expr.Malformed(description: "Symmetry needs a set of model values")
+                }
+                switch domain.kind {
+                case .setting: break
+                case .apply(.arrayElements, let values) where values.count == 1:
+                    guard case .allCases = values[0].kind, family.cases.allSatisfy(\.isModelValue) else {
+                        throw Expr.Malformed(description: "Expected all cases of a model value enum")
+                    }
+                default: throw Expr.Malformed(description: "A symmetry cannot depend on the current state")
+                }
+            }
+        }
+        for refinement in refinements {
+            let target = refinement.target
+            try require(refinement.settings.count == target.settings.count, "\(refinement.name.swift) gives every setting of \(target.name.swift)")
+            try require(refinement.fields.count == target.fields.count, "\(refinement.name.swift) gives every field of \(target.name.swift)")
+            for (value, setting) in zip(refinement.settings, target.settings) {
+                try check(value, parameters: [])
+                try require(value.type.canProject(to: setting.type), "\(refinement.name.swift) gives \(setting.name.swift) a \(value.type)")
+            }
+            for (value, field) in zip(refinement.fields, target.fields) {
+                try check(value, parameters: [])
+                try require(value.type.canProject(to: field.type), "\(refinement.name.swift) gives \(field.name.swift) a \(value.type)")
+            }
+        }
         for temporal in temporals {
             for (index, parameter) in temporal.parameters.enumerated() {
                 if case .members(let members) = parameter.domain {
@@ -53,13 +161,29 @@ extension Model {
                     try require(members.type.element == parameter.type, "\(parameter.name.swift) does not range over \(members.type)")
                 }
             }
+            func checkSteps(_ shape: Temporal.Shape) throws(Expr.Malformed) {
+                switch shape {
+                case .conditional(_, let yes, let no):
+                    try checkSteps(yes)
+                    try checkSteps(no)
+                case .alwaysStep(let selected, let before, let after, _):
+                    try check(selected, parameters: temporal.parameters.map(\.type))
+                    try require(before != after, "a step has two distinct bindings")
+                    for id in [before, after] {
+                        try require(locals.indices.contains(id.index), "no local \(id.index)")
+                        try require(locals[id.index].type == selected.type, "a step binds two values of type \(selected.type)")
+                    }
+                default: break
+                }
+            }
+            try checkSteps(temporal.shape)
             for condition in temporal.shape.conditions {
                 try check(condition, parameters: temporal.parameters.map(\.type))
                 try require(condition.type == .bool, "\(temporal.name.swift) holds \(condition.type), not bool")
             }
         }
         for claim in claims {
-            try check(claim.condition, parameters: [])
+            try check(claim.condition, parameters: claim.role == .actionConstraint ? fields.map(\.type) : [])
             try require(claim.condition.type == .bool, "\(claim.name.swift) is \(claim.condition.type), not bool")
         }
     }
@@ -70,11 +194,18 @@ extension Model {
             case .when(let condition, _):
                 try check(condition, parameters: parameters)
                 try require(condition.type == .bool, "#when takes bool, not \(condition.type)")
+            case .assertion(let condition, _):
+                try check(condition, parameters: parameters)
+                try require(condition.type == .bool, "assert takes bool, not \(condition.type)")
             case .assign(let id, let value, _):
                 try check(value, parameters: parameters)
                 try require(fields.indices.contains(id.index), "no field \(id.index)")
                 let field = fields[id.index]
                 try require(field.type == value.type, "\(field.name.swift) is \(field.type), assigned \(value.type)")
+            case .pick(let id, let values, _):
+                try check(values, parameters: parameters)
+                try require(locals.indices.contains(id.index), "no local \(id.index)")
+                try require(values.type.element == locals[id.index].type, "#oneOf needs a collection of the local's type")
             case .local(let id, let value, _):
                 try check(value, parameters: parameters)
                 try require(locals.indices.contains(id.index), "no local \(id.index)")
@@ -91,6 +222,7 @@ extension Model {
 
     private func check(_ expression: Expr, parameters: [ModelType]) throws(Expr.Malformed) {
         try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
+        try require(!expression.type.hasMixedRecordDomain, "OneOf records with matching keys are supported only in literal initial alternatives")
         switch expression.kind {
         case .bool, .int, .string, .none, .allCases:
             break
@@ -122,6 +254,11 @@ extension Model {
         case .local(let id):
             let declared = locals.indices.contains(id.index) ? locals[id.index].type : nil
             try require(declared == expression.type, "local \(id.index) is not \(expression.type)")
+        case .enabled(let id, let arguments):
+            for argument in arguments { try check(argument, parameters: parameters) }
+            try require(actions.indices.contains(id.index), "no action \(id.index)")
+            let action = actions[id.index]
+            try require(action.parameters.map(\.type) == arguments.map(\.type), "\(action.name.swift) does not take these arguments")
         case .call(let id, let arguments):
             for argument in arguments { try check(argument, parameters: parameters) }
             try require(helpers.indices.contains(id.index), "no helper \(id.index)")
@@ -151,6 +288,7 @@ extension Model {
     private func reaches(_ target: Int, from start: Int) -> Bool {
         var seen: Set<Int> = []
         var pending = Array(helpers[start].value.calledHelpers)
+        if helpers[start].recursion(at: start) != nil { pending.removeAll { $0 == start } }
         while let next = pending.popLast() {
             if next == target { return true }
             if seen.insert(next).inserted, helpers.indices.contains(next) { pending += helpers[next].value.calledHelpers }
@@ -169,7 +307,7 @@ extension Expr {
         switch kind {
         case .bool, .int, .string, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
         case .enumCase(_, let parts), .setLiteral(let parts), .arrayLiteral(let parts),
-             .apply(_, let parts), .call(_, let parts), .record(let parts): parts
+             .apply(_, let parts), .call(_, let parts), .enabled(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
         case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
         case .binding(_, let value, let body): [value, body]

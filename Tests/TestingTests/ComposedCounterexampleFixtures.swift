@@ -183,11 +183,13 @@ struct ConfiguredLink {
 struct EchoPeer {
     private(set) var started = false
 
-    @Action mutating func begin() throws {
-        try #when(!started)
-        started = true
-        outputs.ping()
-        outputs.ping()
+    /// Takes every `begin`: a refused one would fail `NoUnacceptedMessage`.
+    @Action mutating func begin() {
+        if !started {
+            started = true
+            outputs.ping()
+            outputs.ping()
+        }
     }
 }
 

@@ -351,6 +351,7 @@ struct ReachableInvariantFailure {
         let rendered = try compiledFixture(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
         let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered.tlaBundle.root.tla)
         _ = try #require(physicalModule.wire)
+        #expect(rendered.tlaBundle.root.tla.contains("WF_<<count, pc>>((advance))"))
         let mathematicalModule = physicalModule.view
         #expect(Int.min == -Int.max - 1)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
