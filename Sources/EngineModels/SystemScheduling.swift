@@ -84,7 +84,7 @@ struct SystemScheduling {
     }
 
     static func returnRoute(retired: Bool, operationMatches: Bool, recipientMatches: Bool) -> ReturnRoute {
-        !operationMatches ? .invalid : (retired ? .retire : (recipientMatches ? .resume : .invalid))
+        operationMatches && recipientMatches ? (retired ? .retire : .resume) : .invalid
     }
 
     /// Every outstanding address for this exact instance becomes retired when it is removed.
@@ -372,9 +372,9 @@ struct SystemScheduling {
         try #when(length[wire - 1] > 0)
         let route = Self.returnRoute(retired: retired, operationMatches: operationMatches, recipientMatches: recipientMatches)
         // The three independent requirements describe exactly which decisions are legal.
-        assert((route == ReturnRoute.retire) == (retired && operationMatches))
+        assert((route == ReturnRoute.retire) == (retired && operationMatches && recipientMatches))
         assert((route == ReturnRoute.resume) == (!retired && operationMatches && recipientMatches))
-        assert((route == ReturnRoute.invalid) == (!operationMatches || (!retired && !recipientMatches)))
+        assert((route == ReturnRoute.invalid) == (!operationMatches || !recipientMatches))
         if route == ReturnRoute.invalid {
             accepting.remove(wire)
         } else {
