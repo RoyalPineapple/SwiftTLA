@@ -1,3 +1,4 @@
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -54,7 +55,7 @@ import Testing
         let cases: [(SignedModuloOutputModel.Action, Int)] = [
             (.modulo, dividend % divisor),
             (.literalModulo, dividend % divisor),
-            (.negativeModulo, 3 % -divisor),
+            (.negativeModulo, 3 % -divisor)
         ]
         for (action, expected) in cases {
             var machine = try SignedModuloOutputModel.Machine.makeMachine()
@@ -88,18 +89,14 @@ import Testing
 
     @Test("Swift division failure in the emitted action follows the left-to-right check")
     func formalFirstOperandFailure() throws {
-        let program = try compiledFixture(SwiftOperandFailureOrderModel.self, in: "SwiftIntegerArithmeticFixtures.swift").program
-        let action = try #require(program.behavior.actions.first)
-        let renderer = TLAEmitter(moduleName: "SwiftOperandFailureOrderModel", reservedNames: [],
-            layout: program.layout, bindings: .init(binders: program.binderNames), operators: .init(),
-            actions: program.behavior.actions, functions: program.functions)
-        let failures = try renderer.evaluationFailures(action.body)
-        try #require(failures.count >= 2)
-        guard case .overflow(.addition, _) = failures[0].payload, case .divisionByZero = failures[1].payload else {
-            Issue.record("The emitted action must report overflow before the right operand is reached")
-            return
-        }
-        #expect(failures[1].predicate.text.contains("ELSE FALSE"))
+        let turn = try CheckedTurn(machine: SwiftOperandFailureOrderModel.Machine.self, in: "SwiftIntegerArithmeticFixtures.swift")
+        #expect(try turn.arithmetic("compute") == [.intAdd, .intDivide, .intDivide])
+        let first = "__SwiftIntCanAdd(numerator, \(ConfiguredInt64.literal(1)))"
+        let report = try turn.definition(turn.failure("compute"))
+        let overflow = "<<\"integerOverflow.addition\", <<numerator, \(ConfiguredInt64.literal(1))>>>>"
+        let right = "IF divisor /= \(ConfiguredInt64.literal(0)) THEN"
+        #expect(report.contains("IF \(first) THEN \(right)"))
+        #expect(report.hasSuffix("ELSE <<\"divisionByZero\", <<divisor>>>> ELSE \(overflow)"), "\(report)")
     }
 
     @Test("Generated checking exhausts the signed inputs and reaches independently expected outcomes")
@@ -127,8 +124,7 @@ import Testing
     func configuredSignedMatrix() throws {
         typealias Machine = SwiftSignedMatrixModel.Machine
         let scenario = CheckRequest<Machine>("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
-        let rendered = try compiledFixture(SwiftSignedMatrixModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "SwiftIntegerArithmeticFixtures.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "signed-swift-integers")
         try #require(distinct == 12, "\(stdout)")
         print("Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
@@ -136,13 +132,12 @@ import Testing
 
     @Test("The export guards an integer operation in a called helper")
     func helperFailure() throws {
-        let rendered = try compiledFixture(SwiftHelperDivisionFailureModel.self, in: "SwiftIntegerArithmeticFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
-        let source = rendered.tlaBundle.root.tla
-        #expect(source.contains("LOCAL __SwiftTLACheckedCall"))
-        #expect(source.split(separator: "\n").contains {
-            $0.hasPrefix("__SwiftTLADivisionByZeroFailure") && $0.contains("__SwiftTLACheckedCall")
-        })
+        let turn = try CheckedTurn(machine: SwiftHelperDivisionFailureModel.Machine.self, in: "SwiftIntegerArithmeticFixtures.swift")
+        #expect(turn.bundle.cfg.contains("INVARIANT compute_defined\n"))
+        #expect(try turn.definition(turn.safety("compute")) == "quotient_defined(dividend, divisor)")
+        #expect(try turn.definition("quotient_defined") == "denominator /= 0")
+        #expect(try turn.definition(turn.failure("compute")) == "quotient_failure(dividend, divisor)")
+        #expect(try turn.definition("quotient_failure") == #"<<"divisionByZero", <<denominator>>>>"#)
     }
 
     #if os(macOS) || os(Linux)
@@ -158,11 +153,11 @@ import Testing
     @Test("Pinned TLC observes the evaluation guard when a called helper divides by zero",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredHelperFailure() throws {
-        let rendered = try compiledFixture(SwiftHelperDivisionFailureModel.self, in: "SwiftIntegerArithmeticFixtures.swift").render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let bundle = try CheckedTurn(machine: SwiftHelperDivisionFailureModel.Machine.self,
+            in: "SwiftIntegerArithmeticFixtures.swift").bundle
         let (outcome, output) = try pinnedTLCRun(bundle: bundle, id: "swift-helper-division-by-zero")
         #expect(outcome == .safetyViolation, "\(output)")
-        #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(output)")
+        #expect(output.contains("Invariant compute_defined is violated"), "\(output)")
     }
 
 }
