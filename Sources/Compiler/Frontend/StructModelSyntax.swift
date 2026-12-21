@@ -403,6 +403,10 @@ package struct StructModelSyntax {
     }
 
     /// The action enum and the dispatch table share the same case names and labels.
+    package var linkedOperations: [FunctionDeclSyntax] {
+        actions.compactMap { !$0.isProcessTurn && $0.function.signature.returnClause != nil ? $0.function : nil }
+    }
+
     var actionCases: [ActionMethod] {
         actions + procedures.flatMap(\.turns).map { turn in
             let name = process?.checked?.turns.first { $0.name == turn.swiftName }?.action ?? turn.formalName

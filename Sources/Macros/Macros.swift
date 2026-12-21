@@ -249,16 +249,19 @@ public macro Refinement(behavior: ModelBehavior = .specification) =
 /// Use `@Fair(.strong)` on the process for strong fairness or `@Unfair` on a step that can wait forever.
 /// The process is named by its function; `@TLAName("Name") @Process` gives it another TLA+ name.
 @attached(peer)
-public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+@attached(body)
+public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessMacro")
 
 /// The old spellings of a process name and label. Each is an error that shows the new spelling.
 @available(*, unavailable, message: "Write @TLAName(\"Name\") @Process to give the process another TLA+ name.")
 @attached(peer)
+@attached(body)
 public macro Process(_ name: StaticString?, label: StaticString? = nil) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessMacro")
 @available(*, unavailable, message: "Remove label: from @Process. The process is named by its function or by @TLAName.")
 @attached(peer)
-public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+@attached(body)
+public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessMacro")
 
 /// A step where a process may stop forever, like PlusCal's `ncs:-` label:
 /// `@Unfair @Step private func outside(_ id: ID) {}`. The process can wait here forever.

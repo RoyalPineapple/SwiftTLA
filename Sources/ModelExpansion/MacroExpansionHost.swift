@@ -62,6 +62,7 @@ package enum MacroExpansionHost {
     package struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
     package struct AuthoredStateMacro: AuthoredStateExpansion {}
     package struct FormalNameMacro: FormalNameExpansion {}
+    package struct ProcessMacro: ProcessExpansion {}
     package struct LinkedMacro: LinkedExpansion {}
     package struct OwnedMacro: OwnedExpansion {}
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
@@ -86,7 +87,7 @@ package enum MacroExpansionHost {
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["GeneratedModelConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),
         "TLATag": MacroSpec(type: FormalNameMacro.self),
-        "Process": MacroSpec(type: FormalNameMacro.self),
+        "Process": MacroSpec(type: ProcessMacro.self),
         "StateView": MacroSpec(type: FormalNameMacro.self),
         "Action": MacroSpec(type: FormalNameMacro.self),
         "Step": MacroSpec(type: FormalNameMacro.self),
