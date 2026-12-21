@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import UpstreamParity
+import SwiftTLAExport
 
 struct AuthoredBranchWitnessTests {
     @Test("Reports keep portable authored invariant locations that follow the source when it moves")
@@ -155,10 +155,10 @@ struct AuthoredBranchWitnessTests {
         try #require(broken.components(separatedBy: rule).count == 2)
         let moved = broken.replacingOccurrences(of: "BrokenClock", with: "MovedClock")
             .replacingOccurrences(of: rule, with: "\n\n    " + rule)
-        let brokenBundle = try CheckedGraphSpecification(source: broken, file: "Clock.swift", declaration: "BrokenClock").tlaBundle
-        let movedBundle = try CheckedGraphSpecification(source: moved, file: "Clock.swift", declaration: "MovedClock").tlaBundle
+        let brokenBundle = try checkedModel(source: broken, declaration: "BrokenClock", file: "Clock.swift").exported()
+        let movedBundle = try checkedModel(source: moved, declaration: "MovedClock", file: "Clock.swift").exported()
         #expect(brokenBundle.tla == movedBundle.tla)
-        #expect(brokenBundle.cfg == movedBundle.cfg)
+        #expect(brokenBundle.configuration == movedBundle.configuration)
         let client = try runExternalGeneratedConsumer([broken, moved, clock, #"""
         import Foundation
         @main struct Client {
