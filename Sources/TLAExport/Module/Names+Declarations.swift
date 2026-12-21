@@ -2,7 +2,7 @@ import SwiftTLACheckedModel
 import SwiftTLAFormalStrings
 
 extension Names {
-    enum Role { case field, setting, property }
+    enum Role { case field, setting, property, binder }
 
     /// Keep the native machine's formal names in the exported variables,
     /// parameters and checks. Only state and setting requests are exact.
@@ -17,7 +17,7 @@ extension Names {
         var result: [TLAName] = []
         for (declaration, original) in zip(names, originals) {
             let stem = DeclarationNames.tlaDeclarationStem(original)
-            if declaration.tla != nil {
+            if declaration.tla != nil && role != .binder {
                 let exact = role != .property
                 guard DeclarationNames.isTLADeclarationName(original),
                     !exact || (stem == original && !reserved.contains(original) && original != "vars") else {
