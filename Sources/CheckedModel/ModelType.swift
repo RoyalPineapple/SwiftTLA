@@ -188,7 +188,7 @@ extension ModelType {
         case (.set(let from), .set(let to)), (.array(let from), .array(let to)):
             return from.canProject(to: to)
         case (.record(let from), .record(let to)):
-            guard from.fields.count == to.fields.count else { return false }
+            guard from.isTuple == to.isTuple, from.fields.count == to.fields.count else { return false }
             return from.fields.allSatisfy { field in
                 guard let destination = to.fields.first(where: { $0.name == field.name }) else { return false }
                 return field.type.canProject(to: destination.type)
