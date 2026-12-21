@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAIntegerEncoding
 
 package struct NativeAssumptionReport: Codable, Sendable {
     package let schema: String
@@ -128,7 +128,7 @@ package enum AssumptionValidationEvidence {
                 .map { try Data(contentsOf: $0) }
                 .contains { bytes in
                     SHA256.hex(bytes) == right.moduleSHA256
-                        && String(data: bytes, encoding: .utf8).map(ConfiguredInt64.isDeclared(in:)) == true
+                        && String(data: bytes, encoding: .utf8).map(ConfiguredInteger.isDeclared(in:)) == true
                 }
             guard markedRoot else { throw AssumptionValidationError.invalidEvidence("TLC integer encoding") }
         }

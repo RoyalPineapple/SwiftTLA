@@ -1,6 +1,5 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import TLAPlusParser
 import TLAPlusSyntax
 

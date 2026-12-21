@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAStandardLibraries
 
 /// One case of the comparison tool: a native search of a port and the TLC configuration it is compared with. The
 /// settings past the claims (`deadlock:`, `behavior:`, `symmetry:`, `checkingMode:`, `freezing:`) are the TLC run's;

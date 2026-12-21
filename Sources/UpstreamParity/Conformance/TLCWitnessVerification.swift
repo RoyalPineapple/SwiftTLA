@@ -1,6 +1,5 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 
 /// Replays a TLC counterexample against the generated machine only at the
 /// comparison boundary; neither evidence producer reads the other engine.

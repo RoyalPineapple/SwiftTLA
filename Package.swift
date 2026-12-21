@@ -193,6 +193,7 @@ let package = Package(
             name: "UpstreamParity",
             dependencies: [
                 "SwiftTLAExport", "SwiftTLAGateCore", "SwiftTLACheckedModel",
+                "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding", "SwiftTLAStandardLibraries",
                 "SwiftTLA",
                 "ParityModels",
                 "SwiftTLACompilerSupport",
@@ -205,7 +206,7 @@ let package = Package(
             ],
             path: "Sources/UpstreamParity/Conformance", swiftSettings: settings
         ),
-        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/PortChecker")
+        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "UpstreamParity"], path: "Sources/PortChecker")
     ]
 )
 

@@ -1,6 +1,5 @@
 import SwiftTLA
 import SwiftTLACheckedModel
-import SwiftTLACompiler
 import SwiftTLAExport
 
 extension CheckedGraphSpecification {

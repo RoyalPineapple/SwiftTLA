@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLACompiler
 
 package enum ScenarioExpectationError: Error, Equatable, Sendable {
     case unexpectedOutcome(check: ModelCheck, expected: ValidationExpectation, actual: PropertyResult)
