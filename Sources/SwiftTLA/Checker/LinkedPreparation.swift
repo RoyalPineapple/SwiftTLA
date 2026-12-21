@@ -16,6 +16,7 @@ package struct LinkedPreparation: Sendable {
     }
 
     package static let defaultWorkers = max(1, min(8, ProcessInfo.processInfo.activeProcessorCount - 1))
+    private static let queue = DispatchQueue(label: "SwiftTLA.linkedPreparation", attributes: .concurrent)
     let workers: Int
     let observe: (@Sendable (Event) -> Void)?
 
@@ -32,7 +33,7 @@ package struct LinkedPreparation: Sendable {
     /// The caller checks cancellation at the join before any publication. A worker
     /// that sees cancellation stops dispatching other jobs from this wave.
     func map<Input: Sendable, Output: Sendable>(
-        _ inputs: [Input], _ work: @Sendable (Input) throws -> Output
+        _ inputs: [Input], _ work: @escaping @Sendable (Input) throws -> Output
     ) throws -> [Output] {
         try Task.checkCancellation()
         let width = min(workers, inputs.count)
@@ -49,7 +50,7 @@ package struct LinkedPreparation: Sendable {
         #else
         let jobs = Mutex(initial)
         #endif
-        DispatchQueue.concurrentPerform(iterations: width) { _ in
+        @Sendable func run() {
             MemberIDPools.$current.withValue(pools) {
                 while let index = jobs.withLock({ state -> Int? in
                     guard state.next < inputs.count else { return nil }
@@ -67,6 +68,13 @@ package struct LinkedPreparation: Sendable {
                 }
             }
         }
+        // concurrentPerform may run the entire loop on a single caller under
+        // contention. Make the other lanes independently schedulable. Only the
+        // coordinator joins, after taking its own share of the work.
+        let group = DispatchGroup()
+        for _ in 1..<width { Self.queue.async(group: group, execute: run) }
+        run()
+        group.wait()
         try Task.checkCancellation()
         return try jobs.withLock { $0.results }.map {
             guard let result = $0 else { throw CancellationError() }
