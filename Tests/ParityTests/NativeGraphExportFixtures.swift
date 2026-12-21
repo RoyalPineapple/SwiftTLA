@@ -40,11 +40,3 @@ struct CyclicExportModel {
     @Action mutating func advance() { value = 1 - value }
     @TLAName("ReachesTwo") @Temporal var reachesTwo: TemporalProperty { .eventually(value == 2) }
 }
-
-struct CollidingExportSnapshot: Hashable, Sendable {
-    let value: Int
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(0)
-    }
-}

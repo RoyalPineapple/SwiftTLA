@@ -60,8 +60,10 @@ struct ScenarioExpectationTests {
     @Test("expected failures change only the validation verdict")
     func distinguishesExpectedDeadlock() throws {
         let scenarios = DeadlockScenarios.scenarios()
-        let unexpected = try NativeScenarioRun(scenarios[0], rendered: compiledFixture(DeadlockScenarios.self, in: "ScenarioValidationFixtures.swift").render(validation: scenarios[0]), maximumStates: 1)
-        let expected = try NativeScenarioRun(scenarios[1], rendered: compiledFixture(DeadlockScenarios.self, in: "ScenarioValidationFixtures.swift").render(validation: scenarios[1]), maximumStates: 1)
+        let unexpected = try NativeScenarioRun(scenarios[0],
+            rendered: checkedFixture(scenarios[0], in: "ScenarioValidationFixtures.swift"), maximumStates: 1)
+        let expected = try NativeScenarioRun(scenarios[1],
+            rendered: checkedFixture(scenarios[1], in: "ScenarioValidationFixtures.swift"), maximumStates: 1)
         #expect(unexpected.native.graph == expected.native.graph)
         #expect(unexpected.native.checks == expected.native.checks)
         #expect(unexpected.expectations.isEmpty)
@@ -92,11 +94,11 @@ struct ScenarioExpectationTests {
         #expect(originalRun.native.checks == changedRun.native.checks)
         #expect(originalRun.native.checks.properties["AllVisited"] == .satisfied)
         #expect(originalRun.native.checks.deadlock == .satisfied)
-        let originalBundle = try compiledFixture(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: original).tlaBundle
-        let changedBundle = try compiledFixture(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: changed).tlaBundle
+        let originalBundle = try renderCorpusValidation(original).tlaBundle
+        let changedBundle = try renderCorpusValidation(changed).tlaBundle
         #expect(originalBundle.tla == changedBundle.tla)
         #expect(originalBundle.cfg == changedBundle.cfg)
-        #expect(originalBundle.tla.contains("WF_<<selected, pc>>(visit(process))"))
+        #expect(originalBundle.tla.contains("\\A member \\in nodes : WF_vars(visit(member))"))
         try originalRun.validateExpectations()
         #expect(throws: ScenarioExpectationError.unexpectedOutcome(
             check: .property("AllVisited"), expected: .violated, actual: .satisfied)) {
