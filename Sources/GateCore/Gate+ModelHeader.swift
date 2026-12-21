@@ -21,6 +21,7 @@ extension Gate {
         package let name: Name
         package let output: OutputDeclaration?
         package let process: ProcessHeader?
+        package let nextFairness: Model.Fairness
     }
 
     package struct OutputDeclaration: Sendable {
@@ -74,7 +75,8 @@ extension Gate {
         _ model: StructDeclSyntax, names: Set<String> = builtInModels
     ) throws(HeaderError) -> ModelHeader {
         let name = try moduleName(model, names: names)
-        return try ModelHeader(name: name, output: outputDeclaration(in: model, names: names), process: processHeader(in: model))
+        return try ModelHeader(name: name, output: outputDeclaration(in: model, names: names),
+            process: processHeader(in: model), nextFairness: modelFairness(model))
     }
 
     private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {

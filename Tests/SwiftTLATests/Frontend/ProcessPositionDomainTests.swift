@@ -1,6 +1,4 @@
-import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import Testing
 
 struct ProcessPositionDomainTests {
@@ -15,13 +13,10 @@ struct ProcessPositionDomainTests {
         }
         #expect(machine.state.observed == [0, 1])
 
-        let source = try String(contentsOf: testSourceFile("ProcessPositionDomainFixtures.swift"), encoding: .utf8)
-        let model = try CompiledModel(source: source, declarationNamed: "ProcessPositionDomainFixture")
-        let module = try model.render().tlaBundle.tla
+        let checked = try CheckedTurn(machine: ProcessPositionDomainFixture.Machine.self, in: "ProcessPositionDomainFixtures.swift")
         for name in ["ExactDomain", "SmallerDomain", "OtherKey"] {
-            let start = try #require(module.range(of: "\n\(name) =="))
-            let definition = String(module[start.upperBound...]).components(separatedBy: "\n\n")[0]
-            #expect(definition.firstMatch(of: #/DOMAIN\s+\(?pc\b/#) != nil)
+            let definition = try checked.definition(name)
+            #expect(definition.firstMatch(of: #/DOMAIN\s+\(?position\b/#) != nil)
         }
     }
 }

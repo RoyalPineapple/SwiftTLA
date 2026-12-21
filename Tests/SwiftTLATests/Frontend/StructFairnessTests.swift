@@ -1,4 +1,8 @@
 import Testing
+import SwiftSyntax
+import SwiftTLAExport
+import struct SwiftTLACheckedModel.Model
+import enum SwiftTLAGateCore.Gate
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -25,10 +29,13 @@ struct StructFairnessTests {
         let qualifiedGraph = try qualifiedRun.explore(maximumStates: 10)
         #expect(plainGraph.temporalResults[.Done]?.status == .satisfied)
         #expect(qualifiedGraph.temporalResults[.Done]?.status == .satisfied)
-        let plainModel = try compiledFixture(StructNextFairCountdown.self, in: "StructModelFixtures.swift")
-        let qualifiedModel = try compiledFixture(QualifiedNextFairCountdown.self, in: "StructModelFixtures.swift")
-        let plainWF = try plainModel.render(validation: plainRun).tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
-        let qualifiedWF = try qualifiedModel.render(validation: qualifiedRun).tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        func obligations(_ name: String) throws -> [Substring] {
+            let source = try fixtureDeclaration(of: name, in: "StructModelFixtures.swift")
+            let checked = try checkedModel(source: source.description, declaration: name, values: ["start": "3"])
+            return try checked.exported().tla.split(separator: "\n").filter { $0.contains("WF_") }
+        }
+        let plainWF = try obligations("StructNextFairCountdown")
+        let qualifiedWF = try obligations("QualifiedNextFairCountdown")
         #expect(!plainWF.isEmpty)
         #expect(qualifiedWF == plainWF)
     }
@@ -37,7 +44,7 @@ struct StructFairnessTests {
     func rejectForeignFairness() {
         let source = """
         @TLAModel struct Foreign {
-            var n = 0
+            private(set) var n = 0
             @TLAName("Inc") @Action mutating func inc() { n += 1 }
             @Other.Fairness var progress: FairnessRule<Action> { .weak(.next) }
         }
@@ -52,11 +59,19 @@ struct StructFairnessTests {
 
     @Test("The first argument selects a process and the remaining payload is existential")
     func processGroup() throws {
-        let spec = try syntaxSource(FairGroup.self, in: fixture)
-        #expect(spec.fairness == [
-            .strongFairnessEachActionGroup(["Take", "Drop"]),
-            .weakFairnessActionGroup(["Take", "Drop"])
-        ])
+        let source = try fixtureDeclaration(of: "FairGroup", in: fixture)
+        let model = try checkedModel(source: source.description, declaration: "FairGroup", values: ["seats": "Set([1, 2])"])
+        let each = try #require(model.fairnessGroups.first { $0.name.swift == "progress" })
+        let combinedGroup = try #require(model.fairnessGroups.first { $0.name.swift == "combined" })
+        guard case .each(let seat) = each.target else {
+            Issue.record("The seat should be bound by the outer universal quantifier")
+            return
+        }
+        #expect(seat.name.swift == "seat")
+        #expect(each.strong)
+        #expect(!combinedGroup.strong && combinedGroup.target == .families)
+        #expect(each.actions == combinedGroup.actions)
+        #expect(each.actions.map { model.actions[$0].name.tla } == ["Take", "Drop"])
         let configuration = FairGroup.Configuration(seats: [1, 2])
         let machine = try FairGroup.Machine.makeMachine(configuration: configuration)
         let conditions = try machine.fairnessConditions()
@@ -68,7 +83,7 @@ struct StructFairnessTests {
         let combined = try #require(conditions.first { !$0.isStrong })
         #expect(combined.matches(.take(seat: 1, active: true)))
         #expect(combined.matches(.drop(seat: 2)))
-        let tla = try compiledFixture(FairGroup.self, in: fixture).render(configuration: configuration).tlaBundle.tla
+        let tla = try model.exported().tla
         #expect(tla.contains("SF_"))
         #expect(tla.contains("WF_"))
     }
@@ -119,7 +134,7 @@ struct StructFairnessTests {
     func rejectsWrongProcess(rule: String) {
         let source = """
         @TLAModel struct Bad {
-            var value = 0
+            private(set) var value = 0
             @TLAName("Take") @Action mutating func take(@In(1...2) seat: Int) { value = seat }
             @TLAName("Drop") @Action mutating func drop(@In(1...3) seat: Int) { value = seat }
             @Fairness func progress(@In(1...2) seat: Int) -> FairnessRule<Action> { \(rule) }
@@ -166,11 +181,12 @@ struct StructFairnessTests {
     ])
     func processFairness(mark: String, strong: Bool, excludeRest: Bool) throws {
         let source = Self.family(mark: mark, restMark: excludeRest ? "@Unfair " : "")
-        let spec = try CompiledModel(source: source, declarationNamed: "FairFamily").parsedSpecification
+        let model = try checkedModel(source: source, declaration: "FairFamily")
+        let plan = try #require(model.processes.first?.plan)
         let names = excludeRest ? ["work"] : ["rest", "work"]
-        let expected: FairnessCondition = strong ? .strongFairnessEachActionGroup(names) : .weakFairnessEachActionGroup(names)
-        #expect(spec.fairness == [expected])
-        #expect(try spec.loweredSourceModel().fairness == [expected])
+        let expected: Model.Fairness = strong ? .strongEach : .weakEach
+        #expect(plan.turns.filter { $0.fairness == expected }.map(\.action) == names)
+        #expect(model.actions.map(\.fairness) == [excludeRest ? .none : expected, expected])
     }
 
     @Test("A process accepts only a strong fairness mark", arguments: [
@@ -194,7 +210,11 @@ struct StructFairnessTests {
         ("", "@Fair var twice: Int { value * 2 }", "Put @Fair on an @Action method, the @Process function or the @TLAModel struct.")
     ])
     func rejectsMarkPlacement(restMark: String, extra: String, message: String) {
-        let reason = rejection(Self.family(mark: "", extra: extra, restMark: restMark), model: "FairFamily")
+        let source = Self.family(mark: "", extra: extra, restMark: restMark)
+        let result = Gate.check(source: source, file: "FairFamily.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.first?.message.contains(message) == true)
+        let reason = rejection(source, model: "FairFamily")
         #expect(reason?.contains(message) == true, "\(reason ?? "accepted")")
     }
 
@@ -213,14 +233,16 @@ struct StructFairnessTests {
 
     @Test("A single process makes its own promise, independent of actions")
     func singleProcessFairness() throws {
-        for (mark, expected) in [("@Process", FairnessCondition.weakFairnessActionGroup(["step"])),
-                                 ("@Fair(.strong) @Process", .strongFairnessActionGroup(["step"]))] {
-            let model = try CompiledModel(source: Self.single(mark), declarationNamed: "FairSingle")
-            #expect(try model.parsedSpecification.loweredSourceModel().fairness == [expected])
+        for (mark, expected) in [("@Process", Model.Fairness.weak), ("@Fair(.strong) @Process", .strong)] {
+            let model = try checkedModel(source: Self.single(mark), declaration: "FairSingle")
+            let fair = model.actions.filter { $0.fairness != .none }
+            #expect(fair.map(\.name.swift) == ["step"])
+            #expect(fair.map(\.fairness) == [expected])
         }
         let source = Self.single("@Process", stepMark: "@Unfair ")
-        let exempt = try CompiledModel(source: source, declarationNamed: "FairSingle")
-        #expect(try exempt.parsedSpecification.loweredSourceModel().fairness.isEmpty)
+        let exempt = try checkedModel(source: source, declaration: "FairSingle")
+        #expect(exempt.actions.allSatisfy { $0.fairness == .none })
+        #expect(try !exempt.exported().tla.contains("WF_"))
     }
 
     @Test("Only eligible turns of procedures join the process's promise")
@@ -243,9 +265,10 @@ struct StructFairnessTests {
             @TLAName("Commit") @Step private mutating func apply() { value = 1 }
         }
         """
-        let model = try CompiledModel(source: source, declarationNamed: "FairProcedure")
-        let fairness = try model.parsedSpecification.loweredSourceModel().fairness
-        #expect(fairness == [.weakFairnessActionGroup(["start", "procedure.handle.Commit"])])
+        let model = try checkedModel(source: source, declaration: "FairProcedure")
+        let plan = try #require(model.processes.first?.plan)
+        #expect(plan.turns.filter { $0.fairness == .weak }.map(\.action) == ["start", "procedure.handle.Commit"])
+        #expect(model.actions.map(\.fairness) == [.weak, .none, .weak])
     }
 
     @Test("A procedure shares its caller's family even when the member list is unsorted")
@@ -264,13 +287,13 @@ struct StructFairnessTests {
             @Step private mutating func apply(_ id: Int) { value = id }
         }
         """
-        let model = try CompiledModel(source: source, declarationNamed: "FairFamilyProcedure")
-        let fairness = try model.parsedSpecification.loweredSourceModel().fairness
-        #expect(fairness == [.strongFairnessEachActionGroup(["start", "procedure.handle.apply"])])
-        let obligations = try model.render().tlaBundle.tla.split(separator: "\n").filter { $0.contains("SF_") }
+        let model = try checkedModel(source: source, declaration: "FairFamilyProcedure")
+        let plan = try #require(model.processes.first?.plan)
+        #expect(plan.turns.filter { $0.fairness == .strongEach }.map(\.action) == ["start", "procedure.handle.apply"])
+        let obligations = try model.exported().tla.split(separator: "\n").filter { $0.contains("SF_") }
         try #require(obligations.count == 1)
-        #expect(obligations[0].contains("start(process)"))
-        #expect(obligations[0].contains("apply(process)"))
+        #expect(obligations[0].contains(#"\A id \in"#))
+        #expect(obligations[0].contains(#"SF_vars(start(id) \/ apply(id))"#))
     }
 
     @Test("A single process also rejects redundant marks and the old spelling", arguments: [
@@ -283,13 +306,17 @@ struct StructFairnessTests {
     }
 
     @Test("A separate promise on the whole model still covers the next step", arguments: [
-        ("@Fair ", FairnessCondition.weakFairnessNext),
-        ("@Fair(.strong) ", FairnessCondition.strongFairnessNext)
+        ("@Fair ", Model.Fairness.weak),
+        ("@Fair(.strong) ", Model.Fairness.strong)
     ])
-    func modelFairness(mark: String, condition: FairnessCondition) throws {
+    func modelFairness(mark: String, condition: Model.Fairness) throws {
         let source = mark + Self.family(mark: "")
-        let spec = try CompiledModel(source: source, declarationNamed: "FairFamily").parsedSpecification
-        #expect(spec.fairness == [.weakFairnessEachActionGroup(["rest", "work"]), condition])
+        let model = try checkedModel(source: source, declaration: "FairFamily")
+        #expect(model.actions.map(\.name.swift) == ["rest", "work"])
+        #expect(model.actions.map(\.fairness) == [.weakEach, .weakEach])
+        #expect(model.nextFairness == condition)
+        let next = condition == .weak ? "WF_vars(Next)" : "SF_vars(Next)"
+        #expect(try model.exported().tla.contains(next))
     }
 
     @Test("On the model struct @Fair takes nothing or .strong", arguments: ["@Fair(.each) ", "@Fair(on: \\Self.value) "])
@@ -312,7 +339,7 @@ struct StructFairnessTests {
     private static func oneAction(mark: String = "", attribute: String = "@TLAName(\"Inc\") @Action", extra: String = "") -> String {
         """
         @TLAModel struct OneAction {
-            var n = 0
+            private(set) var n = 0
             \(mark)\(attribute) mutating func inc(@In(1...2) by: Int) throws {
                 try #when(n < 2)
                 n += by
@@ -322,28 +349,33 @@ struct StructFairnessTests {
         """
     }
 
-    @Test("@Fair on an action lowers to the condition fairness: lowered", arguments: [
-        ("@Fair ", FairnessCondition.weakFairness("Inc")),
-        ("@Fair(.strong) ", FairnessCondition.strongFairness("Inc")),
-        ("@Fair(.each) ", FairnessCondition.weakFairnessEachAction("Inc")),
-        ("@Fair(.strong, .each) ", FairnessCondition.strongFairnessEachAction("Inc")),
-        ("@SwiftTLAMacros.Fair ", FairnessCondition.weakFairness("Inc"))
+    @Test("@Fair keeps the strength and scope of the marked action", arguments: [
+        ("@Fair ", Model.Fairness.weak),
+        ("@Fair(.strong) ", Model.Fairness.strong),
+        ("@Fair(.each) ", Model.Fairness.weakEach),
+        ("@Fair(.strong, .each) ", Model.Fairness.strongEach),
+        ("@SwiftTLAMacros.Fair ", Model.Fairness.weak)
     ])
-    func actionFairness(mark: String, condition: FairnessCondition) throws {
-        let spec = try CompiledModel(source: Self.oneAction(mark: mark), declarationNamed: "OneAction").parsedSpecification
-        #expect(spec.fairness == [condition])
+    func actionFairness(mark: String, condition: Model.Fairness) throws {
+        let model = try checkedModel(source: Self.oneAction(mark: mark), declaration: "OneAction")
+        #expect(model.actions.map(\.name.tla) == ["Inc"])
+        #expect(model.actions.map(\.fairness) == [condition])
+        #expect(model.actions.first?.fairnessProjection == nil)
     }
 
     @Test("@Fair(on:) counts only steps that change a model property", arguments: [
         ("@Fair(on: \\Self.n) ", false), ("@Fair(.strong, on: \\Self.n) ", true)
     ])
     func projectedActionFairness(mark: String, strong: Bool) throws {
-        let spec = try CompiledModel(source: Self.oneAction(mark: mark), declarationNamed: "OneAction").parsedSpecification
-        try #require(spec.fairness.count == 1)
-        switch spec.fairness[0] {
-        case .projected(.weakFairness("Inc"), _) where !strong, .projected(.strongFairness("Inc"), _) where strong: break
-        default: Issue.record("Expected projected fairness of Inc, found \(spec.fairness[0])")
+        let model = try checkedModel(source: Self.oneAction(mark: mark), declaration: "OneAction")
+        #expect(model.actions.map(\.name.tla) == ["Inc"])
+        #expect(model.actions.map(\.fairness) == [strong ? .strong : .weak])
+        let projection = try #require(model.actions.first?.fairnessProjection)
+        guard case .field(let field) = projection.kind else {
+            Issue.record("Expected an action projected on one field")
+            return
         }
+        #expect(model.fields[field.index].name.swift == "n")
     }
 
     @Test("An action's old fairness arguments and a misused @Fair are rejected with the mark to write", arguments: [
@@ -387,7 +419,7 @@ struct StructFairnessTests {
             struct Counter: Hashable, Sendable {
                 var value: Int
             }
-            var counter: Counter = Counter(value: 0)
+            private(set) var counter: Counter = Counter(value: 0)
             @TLAName("Inc") @Action mutating func inc() throws {
                 try #when(counter.value < 2)
                 counter.value += 1
@@ -395,10 +427,17 @@ struct StructFairnessTests {
             @Fairness var progress: FairnessRule<Action> { .weak(.inc, on: counter.value) }
         }
         """
-        let spec = try CompiledModel(source: source, declarationNamed: "OneAction").parsedSpecification
-        try #require(spec.fairness.count == 1)
-        guard case .projected(.weakFairness("Inc"), _) = spec.fairness[0] else {
-            Issue.record("Expected projected weak fairness of Inc, found \(spec.fairness[0])")
+        let model = try checkedModel(source: source, declaration: "OneAction")
+        try #require(model.fairnessGroups.count == 1)
+        let group = model.fairnessGroups[0]
+        #expect(!group.strong)
+        #expect(group.actions.map { model.actions[$0].name.tla } == ["Inc"])
+        guard case .projected(nil, let projection?, nil) = group.target else {
+            Issue.record("Expected a projection beyond a single property")
+            return
+        }
+        guard case .recordField = projection.kind else {
+            Issue.record("Expected a field of the nested counter")
             return
         }
     }
