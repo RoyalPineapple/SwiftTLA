@@ -108,7 +108,7 @@ extension StructModelSyntax {
                 source += overload(procedure, result: procedure.signature.returnClause?.type)
             }
             let instanceProcess = !function.modifiers.contains { $0.name.text == "static" }
-            for turn in turns + procedureTurns where implicitSteps[turn.swiftName] == nil {
+            for turn in turns + procedureTurns where turn.processTurn?.isImplicit == false {
                 if instanceProcess || !procedures.isEmpty {
                     source += overload(turn.function, result: turn.payloadType, instance: true)
                 }

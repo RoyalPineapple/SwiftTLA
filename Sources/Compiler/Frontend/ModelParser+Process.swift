@@ -19,8 +19,7 @@ extension ParserSession {
         // Preserve declaration order for position numbering. A stored procedure
         // has at least one turn of its own, all sharing the same checked frame.
         let declarations = try (plan.storesFrames ? model.procedures : []).map { procedure -> AlgorithmComponentModel in
-            guard let step = procedure.turns.first,
-                  let frame = plan.turns.first(where: { $0.name == step.swiftName })?.frame else {
+            guard let frame = procedure.turns.first?.processTurn?.frame else {
                 throw SourceParseDiagnostic(message: "Missing a checked procedure frame.", source: procedure.function.name)
             }
             let parameters = try frame.arguments.enumerated().map { index, argument -> AlgorithmProcedureParameterModel in
