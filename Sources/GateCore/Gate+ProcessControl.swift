@@ -1,6 +1,13 @@
 import SwiftSyntax
 
 extension Gate {
+    /// A step can use the spelling of Swift's terminal case as its TLA+ name.
+    package static func finishedLabel(among steps: [String]) -> String {
+        var terminal = "finished"
+        while steps.contains(terminal) { terminal += "_" }
+        return terminal
+    }
+
     /// Where the process waits after a step.
     package enum ProcessNext: Hashable {
         case site(Int)

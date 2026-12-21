@@ -42,6 +42,15 @@ import Testing
         #expect(active._hasUnfinishedProcess)
     }
 
+    @Test func theLastStepAndItsReturnHaveDifferentLabels() throws {
+        #expect(FinalLabelTarget.Position.finish.rawValue == "finished")
+        #expect(FinalLabelTarget.Position.finished.rawValue == "finished_")
+        let active = try FinalLabelTarget.Machine._machineForRefinement(.init(count: 1), position: [1: .finish, 2: .finished])
+        #expect(active._hasUnfinishedProcess)
+        let done = try FinalLabelTarget.Machine._machineForRefinement(.init(count: 2), position: [1: .finished, 2: .finished])
+        #expect(!done._hasUnfinishedProcess)
+    }
+
     @Test func aProcedureReturnsToTheSameStepInTheTarget() throws {
         let graph = try ReachabilityGraph(initialMachines: CopySource.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.keys.contains { $0.state.value == 8 })
