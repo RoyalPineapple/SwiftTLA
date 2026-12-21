@@ -22,9 +22,8 @@ struct Member {
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
     let authored: Int
-    /// Retain the action's original Swift parameter and result types for callers.
-    /// The checked action supplies their meanings, including nested types and aliases.
-    var authoredSignatures: [String: FunctionDeclSyntax] = [:]
+    /// Swift call labels in the order of the explicitly authored actions.
+    var inputLabels: [[String?]] = []
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
     var requirements: [String: String] = [:]
@@ -34,6 +33,12 @@ struct Member {
     var queues: [(path: [Int], room: Int)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
     let outputGraph: OwnedOutputGraph
+
+    func input(named operation: String) -> (action: Model.Action, labels: [String?])? {
+        guard let index = model.actions.prefix(authored).firstIndex(where: { $0.name.unescapedSwift == Name.unescaped(operation) }),
+              inputLabels.indices.contains(index) else { return nil }
+        return (model.actions[index], inputLabels[index].map { $0.map(Name.unescaped) })
+    }
 
     init(_ model: Model, authored: Int, outputGraph: OwnedOutputGraph) {
         self.model = model
@@ -199,10 +204,6 @@ struct Holding {
         requiredLinks[role] ?? owned["$" + role]?.member
     }
 
-    func serviceAction(role: String, operation: String) -> Model.Action? {
-        guard let member = service(role) else { return nil }
-        return member.model.actions.prefix(member.authored).first { $0.name.swift == operation }
-    }
     /// `@Outputs(of: \\Self.name)` methods, by the member's property name.
     var handlers: [String: FunctionDeclSyntax] = [:]
     /// Output methods in declaration order. The dictionary above also contains
