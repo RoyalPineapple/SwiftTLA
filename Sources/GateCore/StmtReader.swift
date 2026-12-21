@@ -352,7 +352,7 @@ struct StmtReader {
                 name = access.declName.baseName.text
             } else {
                 let outer = try place(base, &scope)
-                guard case .record(let declared) = outer.type,
+                guard case .record(let declared) = outer.type, !declared.isTuple,
                     let index = declared.fields.firstIndex(where: { $0.name == access.declName.baseName.text })
                 else { throw refusal }
                 return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
@@ -397,6 +397,10 @@ struct TypeReader {
     }
 
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA",
+            let tuple = TupleType(rawValue: qualified.name.text) {
+            return .record(try tuple.read(qualified.genericArgumentClause, using: self, at: node))
+        }
         if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA", qualified.name.text == "OneOf" {
             return try oneOf(qualified.genericArgumentClause, at: node)
         }
@@ -422,6 +426,9 @@ struct TypeReader {
         if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
         if let dictionary = node.as(DictionaryTypeSyntax.self) { return .dictionary(try read(dictionary.key), try read(dictionary.value)) }
         if let named = node.as(IdentifierTypeSyntax.self) {
+            if let tuple = TupleType(rawValue: named.name.text), named.genericArgumentClause != nil {
+                return .record(try tuple.read(named.genericArgumentClause, using: self, at: node))
+            }
             if ["ClosedRange", "Range"].contains(named.name.text) {
                 guard let arguments = named.genericArgumentClause?.arguments, arguments.count == 1,
                     case .type(let bound)? = arguments.first?.argument, try read(bound) == .int

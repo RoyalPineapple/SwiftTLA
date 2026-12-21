@@ -11,7 +11,7 @@ extension TypeReader {
         var sentinels: Set<String> = []
         for shape in union.alternatives {
             switch shape {
-            case .record(let record):
+            case .record(let record) where !record.isTuple:
                 guard records.allSatisfy({ Self.disjoint(record, $0) }) else {
                     throw expressions.refuse(node, "Two records in this `OneOf` can have the same formal value.")
                 }

@@ -182,18 +182,21 @@ final class Translator {
             guard case .record(let declared) = expression.type else { throw ExportDefect("a record without its struct") }
             var parts: [Translated] = []
             for value in values { parts.append(try self.expression(value, scope)) }
+            if declared.isTuple { return Translated(tla: .tuple(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined))) }
             var named: [(TLAName, TLA)] = []
             for (field, part) in zip(declared.fields, parts) { named.append((try property(field.name), part.tla)) }
             return Translated(tla: .record(named), defined: Defined.all(parts.map(\.defined)))
         case .recordField(let base, let index):
             guard case .record(let declared) = base.type else { throw ExportDefect("a property of something that is not a struct") }
             let whole = try self.expression(base, scope)
-            return Translated(tla: .field(whole.tla, try property(declared.fields[index].name)), defined: whole.defined)
+            let part = declared.isTuple ? TLA.apply(whole.tla, [.int(index + 1)]) : .field(whole.tla, try property(declared.fields[index].name))
+            return Translated(tla: part, defined: whole.defined)
         case .recordWith(let base, let index, let value):
             guard case .record(let declared) = base.type else { throw ExportDefect("a property of something that is not a struct") }
             let whole = try self.expression(base, scope), new = try self.expression(value, scope)
             return Translated(
-                tla: .except(whole.tla, field: try property(declared.fields[index].name), new.tla),
+                tla: declared.isTuple ? .except(whole.tla, index: .int(index + 1), new.tla)
+                    : .except(whole.tla, field: try property(declared.fields[index].name), new.tla),
                 defined: Defined.all([whole.defined, new.defined]))
         case .apply(.rangeArray, let operands):
             return try range(operands[0], scope, as: .array)
@@ -580,11 +583,7 @@ final class Translator {
                 var checks = [keys]
                 if item.tuplePayload {
                     let tuple = TLA.field(value, TLAName("values")!)
-                    modules.insert(.sequences)
-                    checks.append(.infix(.equal, .call(TLAName("Len")!, [tuple]), .int(fields.count)))
-                    for (offset, field) in fields.enumerated() {
-                        checks.append(belongs(.apply(tuple, [.int(offset + 1)]), to: field.type))
-                    }
+                    checks += tupleChecks(tuple, fields: fields)
                 } else {
                     for field in fields { checks.append(belongs(.field(value, TLAName(field.name)!), to: field.type)) }
                 }
@@ -596,6 +595,15 @@ final class Translator {
                 : belongs(payload, to: .record(.init(name: item.name, fields: declared.payload(index))))
             return .ifThenElse(matches, valid, other)
         }
+    }
+
+    private func tupleChecks(_ tuple: TLA, fields: [ModelType.Record.Field]) -> [TLA] {
+        modules.insert(.sequences)
+        var checks = [TLA.infix(.equal, .call(TLAName("Len")!, [tuple]), .int(fields.count))]
+        for (offset, field) in fields.enumerated() {
+            checks.append(belongs(.apply(tuple, [.int(offset + 1)]), to: field.type))
+        }
+        return checks
     }
 
     /// Whether `value` is a value of the type, for `TypeOK`. A type whose values form a set TLC
@@ -635,7 +643,8 @@ final class Translator {
             let both = TLA.infix(.and, belongs(.name(each), to: key), belongs(.apply(value, [.name(each)]), to: held))
             return .quantified(.forAll, each, in: .prefix(.domain, value), both)
         case .record(let declared):
-            let parts = declared.fields.map { belongs(.field(value, TLAName($0.name)!), to: $0.type) }
+            let parts = declared.isTuple ? tupleChecks(value, fields: declared.fields)
+                : declared.fields.map { belongs(.field(value, TLAName($0.name)!), to: $0.type) }
             return parts.dropFirst().reduce(parts[0]) { .infix(.and, $0, $1) }
         }
     }
@@ -679,7 +688,7 @@ extension ModelType {
         case .enumeration(let declared): declared.tagged
         case .dictionary, .totalMap, .range: true
         case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck
-        case .record(let declared): declared.fields.contains { $0.type.needsStructuralCheck }
+        case .record(let declared): declared.isTuple || declared.fields.contains { $0.type.needsStructuralCheck }
         }
     }
 }
