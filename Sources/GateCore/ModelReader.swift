@@ -562,7 +562,6 @@ struct ModelReader {
                 return
             }
             if function.attributes.has(Vocabulary.process) {
-                guard processFunction == nil else { throw expressions.refuse(function.name, "A model has one `@Process`.") }
                 processFunction = function
                 return
             }
@@ -727,12 +726,9 @@ struct ModelReader {
         // The process: where it waits is a field of the state, named `position`.
         let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration)
         var process: (shape: ProcessReader.Shape, position: FieldID)?
-        if let function = processFunction {
+        if let function = processFunction, let body = function.body, let signature = header.process {
             do throws(Refusal) {
                 let parameters = function.signature.parameterClause.parameters
-                guard parameters.count <= 1 else {
-                    throw expressions.refuse(function.signature, "A process has at most one parameter: the member of its family.")
-                }
                 let family = try domains(parameters).first
                 if case .members(let members)? = family?.domain, !members.readFields.isEmpty {
                     throw expressions.refuse(parameters, "A process family's members come from constants and settings, not state.")
@@ -741,8 +737,8 @@ struct ModelReader {
                     throw expressions.refuse(function.name, "`position` is where the process waits; name the property something else.")
                 }
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
-                let shape = try processes.shape(function, family: family, steps: stepFunctions, procedures: procedureFunctions,
-                    name: name, state: scope)
+                let shape = try processes.shape(function, body: body, strong: signature.strong, family: family,
+                    steps: stepFunctions, procedures: procedureFunctions, name: name, state: scope)
                 for site in shape.sites { stepResults[site.step.name.text] = site.result.signature }
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)

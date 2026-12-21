@@ -44,6 +44,25 @@ struct DeclarationGateTests {
         #expect(Gate.check(source: source, file: "Signal.swift").models.count == 1)
     }
 
+    @Test func anUnknownSiblingDoesNotHideAnInvalidProcessSignature() throws {
+        let source = """
+            @TLAModel struct Transfer {
+                private(set) var pair: Pair = .empty
+                @Process private static func run(_ first: Bool, _ second: Bool) async throws {
+                    try await advance()
+                }
+                @Step private func advance() {}
+            }
+            """
+        let declaration = try read(source)
+        let issue = try #require(declaration.diagnostics.first)
+        #expect(issue.message == "A process has at most one parameter: the member of its family.")
+        #expect(issue.node.trimmedDescription == "(_ first: Bool, _ second: Bool) async throws")
+        let module = Gate.check(source: source, file: "Transfer.swift")
+        #expect(module.models.isEmpty)
+        #expect(module.diagnostics.map(\.message) == [issue.message])
+    }
+
     @Test func anUnresolvedRefinementDoesNotDiscardTheCheckedProcess() throws {
         let source = """
             @TLAModel struct Source {

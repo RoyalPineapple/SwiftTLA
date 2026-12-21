@@ -7,7 +7,6 @@ import SwiftTLAGateCore
 extension StructModelSyntax {
     struct ProcessMethod {
         let function: FunctionDeclSyntax
-        let name: String
         let parameter: Parameter?
         let awaited: [String: Set<String>]
         let stepResults: [String: Gate.StepResult]
@@ -115,38 +114,21 @@ extension StructModelSyntax {
     }
 
     static func processMethod(in model: StructDeclSyntax, checked: Gate.DeclarationResult?) throws -> ProcessMethod? {
-        var result: ProcessMethod?
-        for member in model.memberBlock.members {
-            guard let method = member.decl.as(FunctionDeclSyntax.self),
-                  attribute(named: "Process", in: method.attributes) != nil else { continue }
-            let parameters = try parameters(of: method)
-            guard result == nil, parameters.count <= 1 else {
-                throw SourceParseDiagnostic(message: "Declare one @Process on a static async method with no result.",
-                    source: method.signature)
+        let signature: Gate.ProcessHeader?
+        if let header = checked?.header {
+            signature = header.process
+        } else {
+            do { signature = try Gate.processHeader(in: model) } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
-            let name: String
-            if let process = checked?.process {
-                name = process.name.tla ?? Name.unescaped(process.name.swift)
-            } else {
-                do { _ = try Gate.processHeader(method) } catch {
-                    throw SourceParseDiagnostic(message: error.message, source: error.source)
-                }
-                name = try formalName(in: method.attributes, swiftName: method.name.sourceIdentifierName)
-            }
-            let parameter = parameters.first.map { id in
-                Parameter(label: "process", name: id.name, type: id.type, domain: id.domain, syntax: id.syntax)
-            }
-            let process = ProcessMethod(function: method, name: name, parameter: parameter,
-                awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:])
-            guard !process.names.isEmpty else {
-                throw SourceParseDiagnostic(message: "A process needs at least one awaited step.",
-                    source: method.body.map(Syntax.init) ?? Syntax(method))
-            }
-            result = process
         }
-        return result
+        guard let method = signature?.function else { return nil }
+        let parameter = try parameters(of: method).first.map { id in
+            Parameter(label: "process", name: id.name, type: id.type, domain: id.domain, syntax: id.syntax)
+        }
+        return ProcessMethod(function: method, parameter: parameter,
+            awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:])
     }
-
 }
 
 extension StructModelSyntax.ActionMethod {

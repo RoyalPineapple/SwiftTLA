@@ -89,16 +89,10 @@ struct ProcessReader {
 
     /// Reads the order of the steps. `family` is the process's parameter, read by the caller.
     func shape(
-        _ process: FunctionDeclSyntax, family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
+        _ process: FunctionDeclSyntax, body: CodeBlockSyntax, strong: Bool,
+        family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
         procedures: [String: FunctionDeclSyntax], name: Name, state: Scope
     ) throws(Refusal) -> Shape {
-        let body: CodeBlockSyntax, strong: Bool
-        do { (body, strong) = try Gate.processHeader(process) } catch {
-            throw expressions.refuse(error.source, error.message)
-        }
-        if let mark = process.attributes.unknown(besides: [Vocabulary.process, Vocabulary.fair, Vocabulary.rename]).first {
-            throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` on a process is not accepted by the new reader yet.")
-        }
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
         var flow = ProcessControl(reader: self, steps: steps, procedures: procedures)

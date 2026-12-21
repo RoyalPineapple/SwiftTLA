@@ -20,6 +20,7 @@ extension Gate {
     package struct ModelHeader: Sendable {
         package let name: Name
         package let output: OutputDeclaration?
+        package let process: ProcessHeader?
     }
 
     package struct OutputDeclaration: Sendable {
@@ -73,7 +74,7 @@ extension Gate {
         _ model: StructDeclSyntax, names: Set<String> = builtInModels
     ) throws(HeaderError) -> ModelHeader {
         let name = try moduleName(model, names: names)
-        return try ModelHeader(name: name, output: outputDeclaration(in: model, names: names))
+        return try ModelHeader(name: name, output: outputDeclaration(in: model, names: names), process: processHeader(in: model))
     }
 
     private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {
@@ -88,7 +89,8 @@ extension Gate {
             for entry in attributes {
                 guard let attribute = entry.as(AttributeSyntax.self), let name = attributeName(attribute),
                       [Vocabulary.action, Vocabulary.process, Vocabulary.step].contains(name) else { continue }
-                throw HeaderError(message: "Put @\(name) on an instance method of a @TLAModel struct.", source: Syntax(attribute))
+                let kind = name == Vocabulary.process ? "async" : "instance"
+                throw HeaderError(message: "Put @\(name) on an \(kind) method of a @TLAModel struct.", source: attribute)
             }
         }
         let marks = model.attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { attributeName($0) == Vocabulary.rename }

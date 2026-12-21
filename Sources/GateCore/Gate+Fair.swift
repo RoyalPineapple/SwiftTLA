@@ -41,14 +41,36 @@ extension Gate {
     private static let fairArguments = "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`, "
         + "then optionally `on: \\Self.value`."
 
-    /// Both readers see the same header. A macro may already have stripped plain `throws`.
-    package static func processHeader(_ method: FunctionDeclSyntax) throws(HeaderError) -> (body: CodeBlockSyntax, strong: Bool) {
+    package struct ProcessHeader: Sendable {
+        package let function: FunctionDeclSyntax
+        let strong: Bool
+    }
+
+    /// The process signature is available even when a sibling type is not.
+    package static func processHeader(in model: StructDeclSyntax) throws(HeaderError) -> ProcessHeader? {
+        var header: ProcessHeader?
+        for member in model.memberBlock.members {
+            guard let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.has(Vocabulary.process) else { continue }
+            guard header == nil else { throw HeaderError(message: "A model has one `@Process`.", source: method.name) }
+            header = try processHeader(method)
+        }
+        return header
+    }
+
+    private static func processHeader(_ method: FunctionDeclSyntax) throws(HeaderError) -> ProcessHeader {
         let effects = method.signature.effectSpecifiers
-        guard let body = method.body, effects?.asyncSpecifier != nil,
+        guard method.body != nil, effects?.asyncSpecifier != nil,
               hasPlainThrows(method),
               method.signature.returnClause == nil, method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
               method.genericParameterClause == nil, method.genericWhereClause == nil else {
             throw HeaderError(message: "Declare one @Process on a static async method with no result.", source: method.signature)
+        }
+        guard method.signature.parameterClause.parameters.count <= 1 else {
+            throw HeaderError(message: "A process has at most one parameter: the member of its family.", source: method.signature)
+        }
+        if let mark = method.attributes.unknown(besides: [Vocabulary.process, Vocabulary.fair, Vocabulary.rename]).first {
+            throw HeaderError(message: "`@\(mark.attributeName.trimmedDescription)` on a process is not accepted by the new reader yet.",
+                source: mark)
         }
         let marker = method.attributes.attribute(Vocabulary.process)
         let arguments = marker?.arguments?.as(LabeledExprListSyntax.self)
@@ -72,6 +94,6 @@ extension Gate {
                 throw HeaderError(message: "A process is fair already. Remove `@Fair` or use `@Fair(.strong)`.", source: mark.attribute)
             }
         }
-        return (body, mark != nil)
+        return ProcessHeader(function: method, strong: mark != nil)
     }
 }

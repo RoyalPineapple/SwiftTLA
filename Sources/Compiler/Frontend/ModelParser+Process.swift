@@ -17,6 +17,7 @@ extension ParserSession {
             throw model.processDiagnostic ?? SourceParseDiagnostic(message: "The gate could not resolve this process.",
                 source: process.function)
         }
+        let name = checked.name.tla ?? Name.unescaped(checked.name.swift)
         let turns = try checkedTurns(model, process: checked, plan: plan, population: population,
             helpers: helpers, captures: captures, into: &components)
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
@@ -38,15 +39,15 @@ extension ParserSession {
                 ?? parameter.syntax.positionAfterSkippingLeadingTrivia).utf8Offset)
             let family = AlgorithmProcessModel(typeName: population.element.swiftType, population: .family(population.domain),
                 fairness: .none, components: instructions, resolvedElementType: population.element)
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, startsFinished: startsFinished,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: name, startsFinished: startsFinished,
                 components: declarations + [.process(family)])))
         } else if plan.canOmitPosition, let step = steps.first, step.statements.last == .goto(step.label) {
             let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
                 loopCondition: .value(.bool(true)))
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: name,
                 components: [.step(loop)])))
         } else {
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, startsFinished: startsFinished,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: name, startsFinished: startsFinished,
                 components: declarations + instructions)))
         }
     }
