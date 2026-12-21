@@ -52,6 +52,68 @@ struct ConfigurationValueExportTests {
         }
     }
 
+    @Test("The names reserved in a CFG binding match the pinned parser’s directive grammar")
+    func directiveGrammar() {
+        var directives: Set<String> = []
+        for raw in UInt8.min...UInt8.max {
+            guard let keyword = TLAPlusSyntax.Keyword(rawValue: raw) else { continue }
+            let name = TLAPlusSyntax.TokenSyntax.keyword(keyword).text
+            if !Parser.parseConfigFile(source: name).directives.isEmpty { directives.insert(name) }
+        }
+        #expect(directives == tlcDirectiveNames)
+    }
+
+    private func directiveValues() throws -> ExportedModule {
+        let model = try checkedModel(source: """
+            enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+                case NEXT, VIEW, k1
+                static let finiteValues = allCases
+                var tlaValue: TLAValue { .constant(rawValue) }
+                init?(formalValue: TLAValue) {
+                    guard case .constant(let name) = formalValue else { return nil }
+                    self.init(rawValue: name)
+                }
+            }
+            @TLAModel struct DirectiveValues {
+                let NEXT: Member
+                let VIEW: Set<Set<Member>>
+                private(set) var value = 0
+                @Action mutating func stay() throws { try #when(value == 0) }
+                @Invariant var INVARIANT: Bool {
+                    NEXT == Member.NEXT && VIEW == Set([Set([Member.NEXT, Member.k1]), Set([Member.VIEW])])
+                }
+            }
+            """, declaration: "DirectiveValues")
+        let nested: TLAValue = .set([.set([.constant("NEXT"), .constant("k1")]), .set([.constant("VIEW")])])
+        let first = try #require(TLAStateProjection.Token(validating: "NEXT"))
+        let second = try #require(TLAStateProjection.Token(validating: "VIEW"))
+        let settings = try TLAStateProjection(validating: [
+            .init(token: first, value: .constant("NEXT")), .init(token: second, value: nested)
+        ])
+        return try model.configured(with: settings).exported()
+    }
+
+    @Test("settings and property names move aside without renaming the model values")
+    func configurationAliases() throws {
+        let module = try directiveValues()
+        let cfg = module.configuration
+        #expect(!Parser.parseConfigFile(source: cfg).hasError)
+        #expect(cfg.contains("CONSTANT NEXT_1 = NEXT\n"))
+        #expect(cfg.contains("CONSTANT VIEW_1 = {{NEXT, k1}, {VIEW}}\n"))
+        #expect(cfg.contains("CONSTANT __SwiftTLAKey_NEXT = NEXT\n"))
+        #expect(cfg.contains("CONSTANT __SwiftTLAKey_VIEW = VIEW\n"))
+        #expect(cfg.contains("INVARIANT INVARIANT__2\n"))
+        #expect(module.tla.contains("INVARIANT__2 == NEXT_1 = __SwiftTLAKey_NEXT"))
+    }
+
+    @Test("Pinned TLC reads directive spellings in both scalar and nested model values", .enabled(if: pinnedTLCIsInstalled))
+    func checksConfigurationAliases() throws {
+        let key = try #require(TLAName("INVARIANT__2"))
+        let bundle = try directiveValues().comparisonBundle(checking: [key], checkDeadlock: true)
+        let result = try pinnedTLCDistinctStates(bundle, id: "directive-model-values")
+        #expect(result.distinct == 1, "\(result.output)")
+    }
+
     @Test("directive spellings remain bare model values in equality and nested set positions")
     func contextualModelValueBindings() {
         let text = """
@@ -74,7 +136,6 @@ struct ConfigurationValueExportTests {
     @Test("contextual model values do not allow unpromoted composite configuration values")
     func contextualModelValueRequiresLiteralBinding() {
         let mixed: TLAValue = .set([.constant("NEXT"), .tuple([.int(1)])])
-        #expect(!mixed.isTLCConfigurationLiteral)
         #expect(throws: EvidenceFormatError.self) { try export(mixed, as: "Set<Member>") }
     }
 
@@ -85,7 +146,6 @@ struct ConfigurationValueExportTests {
         (.set([.set([]), .set([.int(3), .int(5)])]), "Set<Set<Int>>", "{{}, {3, 5}}")])
     func preservesLiterals(_ input: (value: TLAValue, type: String, expression: String)) throws {
         let module = try export(input.value, as: input.type)
-        #expect(input.value.isTLCConfigurationLiteral)
         #expect(module.configuration.contains("CONSTANT Input = \(input.expression)\n"))
         #expect(!module.tla.contains("__SwiftTLASetting0__ =="))
         #expect(!Parser.parseConfigFile(source: module.configuration).hasError)
@@ -123,7 +183,6 @@ struct ConfigurationValueExportTests {
     func substitutesCompositeValues(_ input: (value: TLAValue, type: String, expression: String)) throws {
         let module = try export(input.value, as: input.type)
         let selected = try module.comparisonBundle(checking: [], checkDeadlock: false)
-        #expect(!input.value.isTLCConfigurationLiteral)
         for configuration in [module.configuration, selected.cfg] {
             #expect(configuration.contains("CONSTANT Input <- __SwiftTLASetting0__\n"))
             #expect(!configuration.contains("CONSTANT Input ="))
@@ -143,7 +202,6 @@ struct ConfigurationValueExportTests {
         (.record(["e\u{301}": .int(2)]), #"[__tla_fn_0 \in {"__SwiftTLA_UTF8_V1__65CC81"} |-> 2]"#),
         (.record(["Jug": .constant("Jug")]), "[Jug |-> Jug]")])
     func formalRecordKeys(_ input: (value: TLAValue, expression: String)) throws {
-        #expect(!input.value.isTLCConfigurationLiteral)
         #expect(try TLAExpressionSource.literal(input.value).description == input.expression)
     }
 

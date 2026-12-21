@@ -5,6 +5,7 @@ import SwiftTLAFormalStrings
 package func isFormalIdentifier(_ name: String) -> Bool { DeclarationNames.isFormalIdentifier(name) }
 
 package let tlaPredefinedIdentifierNames = DeclarationNames.tlaPredefinedIdentifierNames
+package let tlcDirectiveNames = DeclarationNames.tlcDirectives
 
 package func isTLADeclarationName(_ name: String) -> Bool { DeclarationNames.isTLADeclarationName(name) }
 

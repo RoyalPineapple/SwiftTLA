@@ -55,7 +55,7 @@ struct PropertyDeclarationNamesTests {
     }
 
     @Test("property binding names preserve selections independently of labels",
-        arguments: ["safe", "Len", "Spec"], ["Invariant", "Reachable", "Always"])
+        arguments: ["safe", "Len", "Spec", "INVARIANT"], ["Invariant", "Reachable", "Always"])
     func excludesLabelsFromIdentity(name: String, kind: String) throws {
         func source(_ label: String) -> String {
             // The model needs an action to hold state; `stay` changes nothing.
@@ -88,7 +88,7 @@ struct PropertyDeclarationNamesTests {
         let selected = module.checks.claims.keys
         #expect(selected.count == 1)
         let formalName = try #require(selected.first).text
-        #expect(!["Len", "Spec"].contains(formalName))
+        #expect(!["Len", "Spec", "INVARIANT"].contains(formalName))
         #expect(module.tla.contains("\(formalName) =="))
         // The generated machine's `formalPropertyNames` maps the property's case to its formal name.
         let nativeNames = try model.nativeMembers().map(\.description).joined(separator: "\n")

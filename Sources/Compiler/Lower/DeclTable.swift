@@ -211,7 +211,7 @@ package struct DeclTable: Hashable, Sendable {
             specificationName = "SwiftTLABehavior"
             while taken.contains(specificationName) { specificationName += "_" }
         }
-        let reserved = names.union(["Init", "Next", specificationName, "vars"])
+        let reserved = names.union(["Init", "Next", specificationName, "vars"]).union(tlcDirectiveNames)
         var used = reserved.union(properties.map(\.declaration.name))
         func resolve(_ property: CompiledPropertyLayout) -> CompiledPropertyLayout {
             let stem = tlaDeclarationStem(property.declaration.name)

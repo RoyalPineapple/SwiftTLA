@@ -146,9 +146,10 @@ struct Names {
         symmetries = try names(model.symmetries.map(\.name))
         groups = try names(model.fairnessGroups.map(\.name))
         actions = try Self.declarations(model.actions.map(\.name), role: .action)
-        let properties = try Self.declarations(model.claims.map(\.name) + model.temporals.map(\.name), role: .property)
+        let propertyNames = model.claims.map(\.name) + model.temporals.map(\.name) + model.refinements.map(\.name)
+        let properties = try Self.declarations(propertyNames, role: .property)
         claims = Array(properties.prefix(model.claims.count))
-        temporals = Array(properties.dropFirst(model.claims.count))
+        temporals = Array(properties.dropFirst(model.claims.count).prefix(model.temporals.count))
         temporalsDefined = temporals.map { TLAName($0.text + "_defined")! }
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
@@ -157,11 +158,12 @@ struct Names {
         // An exact refinement name must not replace their standard definitions.
         for refinement in model.refinements {
             let text = refinement.name.tla ?? refinement.name.swift
+            guard TLAName(text) != nil else { throw ExportDefect("`\(text)` is not a TLA+ identifier") }
             if DeclarationNames.tlaPredefinedIdentifierNames.contains(text) {
                 throw ExportDefect("`\(text)` is a predefined TLA+ name")
             }
         }
-        refinements = try names(model.refinements.map(\.name))
+        refinements = Array(properties.suffix(model.refinements.count))
         refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
@@ -201,7 +203,8 @@ struct Names {
             if atoms.contains(token) && (!DeclarationNames.isFormalIdentifier(token) || ["TRUE", "FALSE"].contains(token)) {
                 throw ExportDefect("Invalid model value \(token)")
             }
-            var symbol = try name(Name(atoms.contains(token) ? "__SwiftTLAKey_" + token : token))
+            let alias = atoms.contains(token) || DeclarationNames.tlcDirectives.contains(token)
+            var symbol = try name(Name(alias ? "__SwiftTLAKey_" + token : token))
             while !used.insert(symbol).inserted { symbol = TLAName(symbol.text + "_")! }
             symbols[token] = symbol
         }
