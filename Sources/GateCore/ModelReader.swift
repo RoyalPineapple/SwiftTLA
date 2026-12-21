@@ -11,6 +11,8 @@ struct ModelReader {
     private(set) var refusals: [Refusal] = []
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
+    /// The bound on each property that holds copies, by its name, as `#check` takes `copies: [\.lights: 3]`.
+    var copies: [String: Int] = [:]
     var declarationFiles: [SyntaxIdentifier: String] = [:]
 
     /// The target’s file-level enum and struct declarations.
@@ -87,6 +89,8 @@ struct ModelReader {
         var claims: [Model.Claim] = []
         struct Declared {
             let name: String, field: FieldID, member: Member, node: VariableDeclSyntax, queues: Held.Queues?
+            /// Copies of the member keyed by `MemberID`, rather than one member.
+            var copies = false
         }
         var owned: [Declared] = []
 
@@ -105,6 +109,30 @@ struct ModelReader {
                     }
                     let at = expressions.span(variable)
                     let linked = variable.attributes.attribute(Vocabulary.linked)
+                    // `@Owned private(set) var lights: [MemberID<Light>: Light] = [:]`: copies of a member, each under its id.
+                    if linked == nil, variable.attributes.has(Vocabulary.owned), let annotation = binding.typeAnnotation,
+                        let dictionary = annotation.type.as(DictionaryTypeSyntax.self) {
+                        let form = "Hold copies of a member as `[MemberID<Model>: Model] = [:]`."
+                        guard let held = dictionary.value.as(IdentifierTypeSyntax.self), held.genericArgumentClause == nil,
+                            try types.read(dictionary.key) == .identifier(held.name.text),
+                            let empty = binding.initializer?.value.as(DictionaryExprSyntax.self), empty.content.is(TokenSyntax.self)
+                        else { throw expressions.refuse(variable, form) }
+                        guard let member = members[held.name.text] else {
+                            throw expressions.refuse(held, "`\(held.name.text)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
+                        }
+                        guard member.model.processes.isEmpty, member.model.takes.isEmpty else {
+                            throw expressions.refuse(variable, "A dictionary can hold copies only of a member without processes or deliveries.")
+                        }
+                        let type = ModelType.dictionary(.identifier(held.name.text), .record(member.record))
+                        let start: Expr
+                        do { start = try .dictionaryLiteral([], key: .identifier(held.name.text), value: .record(member.record), at: at) } catch {
+                            throw expressions.refuse(variable, error.description)
+                        }
+                        slots.append(Slot(name: Name(name), type: type, start: .value(start), at: at, node: variable))
+                        scope.declare(field: name, type)
+                        owned.append(.init(name: name, field: FieldID(slots.count - 1), member: member, node: variable, queues: nil, copies: true))
+                        continue
+                    }
                     if linked != nil || variable.attributes.has(Vocabulary.owned) {
                         guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self), made.arguments.isEmpty,
                             made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
@@ -264,6 +292,9 @@ struct ModelReader {
                     domain = .members(members)
                 } else if type == .bool {
                     domain = .wholeType
+                } else if case .identifier = type {
+                    // Every id of the check's pool.
+                    domain = .wholeType
                 } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
                     domain = .wholeType
                 } else {
@@ -363,10 +394,11 @@ struct ModelReader {
                     read = try expressions.mappedPositions(argument.expression, to: part.type, scope: &scope)
                 } else if members[type]?.ownedRoles.contains(part.name) == true {
                     guard let source = Gate.refinementMember(argument.expression),
-                        let held = owned.first(where: { $0.name == source && $0.queues == nil }) else {
+                        let held = owned.first(where: { $0.name == source && $0.queues == nil }),
+                        let (_, type) = scope.field(source) else {
                         throw expressions.refuse(argument, "Map `\(part.name)` to one owned member, so its process and state stay together.")
                     }
-                    read = .field(held.field, .record(held.member.record), at: expressions.span(argument.expression))
+                    read = .field(held.field, type, at: expressions.span(argument.expression))
                 } else if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
                     let door = "$" + part.name
                     guard Gate.refinementMember(argument.expression) == door,
@@ -415,7 +447,15 @@ struct ModelReader {
         for declared in owned {
             let (name, field, member, node, queues) = (declared.name, declared.field, declared.member, declared.node, declared.queues)
             do throws(Refusal) {
-                let held = Held(name: name, field: field, member: member, helperBase: helpers.count, queues: queues)
+                var held = Held(name: name, field: field, member: member, helperBase: helpers.count, queues: queues)
+                if declared.copies {
+                    // What the member's code reads as its own state is the copy under this id, for each id the
+                    // dictionary holds.
+                    held.copies = scope.block { (inner: inout Scope) in
+                        let type = ModelType.identifier(member.model.name.swift)
+                        return Held.Copies(key: inner.bind("id", type, at: expressions.span(node)), type: type)
+                    }
+                }
                 let name = queues == nil ? name : String(name.dropFirst())
                 let at = expressions.span(node)
                 guard member.model.settings.isEmpty else { throw expressions.refuse(node, "A member made with values is not exported to TLA+ yet.") }
@@ -429,6 +469,7 @@ struct ModelReader {
                 }
                 let outputs = member.outputs.map(\.index)
                 for helper in member.model.helpers {
+                    guard !declared.copies else { throw expressions.refuse(node, "A member with helpers is not exported in copies yet.") }
                     guard outputs.map({ !helper.value.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(helper.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
@@ -444,17 +485,33 @@ struct ModelReader {
                     }
                     values.append(held.carried(value, &scope))
                 }
-                do { slots[field.index].start = .value(try Expr.record(member.record, values, at: at)) } catch {
+                do {
+                    let start = try Expr.record(member.record, values, at: at)
+                    if declared.copies { held.copies?.fresh = start } else { slots[field.index].start = .value(start) }
+                } catch {
                     throw expressions.refuse(node, error.description)
                 }
                 for claim in member.model.claims {
                     guard outputs.map({ !claim.condition.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
+                    let transition = claim.role == .actionConstraint
+                    var condition = held.carried(claim.condition, next: transition, &scope)
+                    if let copies = held.copies {
+                        do {
+                            let at = claim.span
+                            var keys = try Expr.apply(.dictKeys, [held.whole(at: at)], at: at)
+                            // A transition compares the same live copy before and after the step.
+                            if transition {
+                                let after = try Expr.apply(.dictKeys, [held.whole(at: at, next: true)], at: at)
+                                keys = try .apply(.setIntersection, [keys, after], at: at)
+                            }
+                            condition = try .quantified(claim.role == .reachable ? .containsWhere : .allSatisfy,
+                                copies.key, over: keys, body: condition, at: at)
+                        } catch { throw expressions.refuse(node, error.description) }
+                    }
                     claims.append(.init(name: Name("\(name).\(claim.name.swift)", tla: "\(name)_\(claim.name.tla ?? claim.name.swift)",
-                        displayLabel: claim.name.displayLabel),
-                        role: claim.role, condition: held.carried(claim.condition, next: claim.role == .actionConstraint, &scope),
-                        span: claim.span))
+                        displayLabel: claim.name.displayLabel), role: claim.role, condition: condition, span: claim.span))
                 }
                 holding.owned[held.name] = held
             } catch { refusals.append(error) }
@@ -1080,13 +1137,30 @@ struct ModelReader {
         guard refusals.isEmpty else { return nil }
         do {
             let name = Name(declaration.name.text, tla: try ModelReader.rename(declaration.attributes, expressions))
+            // One pool of ids for each model held in copies, sized by the bound given for its property; and the pools of
+            // the members, whose ids the holder's state holds too.
+            var pools: [Model.Pool] = []
+            for declared in owned {
+                for pool in declared.member.model.pools where !pools.contains(where: { $0.model == pool.model }) { pools.append(pool) }
+                guard declared.copies else { continue }
+                let model = declared.member.model.name.swift
+                let size = copies[declared.name]
+                if let other = pools.firstIndex(where: { $0.model == model }) {
+                    guard pools[other].size == size else {
+                        throw Refusal(message: "Two properties hold copies of `\(model)`; give them the same bound.",
+                            span: expressions.span(declared.node))
+                    }
+                    continue
+                }
+                pools.append(.init(model: model, size: size))
+            }
             // Checked on its own, a model admits each step over every queue in its state. Held by
             // another model, its steps are the holder's, which admits them over the whole step.
             func made(_ actions: [Model.Action]) throws -> Model {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
                     takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
-                    nextFairness: nextFairness, fairnessGroups: promises)
+                    nextFairness: nextFairness, fairnessGroups: promises, pools: pools)
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)

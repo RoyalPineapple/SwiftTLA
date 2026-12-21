@@ -28,7 +28,7 @@ extension Model {
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
-        if !settings.isEmpty { declarations.append(.constants(names.settings)) }
+        if !settings.isEmpty || !names.pools.isEmpty { declarations.append(.constants(names.settings + names.pools)) }
         if !names.modelValues.isEmpty { declarations.append(.constants(names.modelValues)) }
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
@@ -271,6 +271,7 @@ extension Model {
                 guard let local = names.modelValueSymbols[text] else { throw ExportDefect("Missing model value \(text)") }
                 substitutions.append((token, .name(local)))
             }
+            for pool in targetNames.pools { substitutions.append((pool, .name(pool))) }
             // The target's own `None` is this module's.
             let imported = try target.exported()
             imports[names.refinementTargets[index]] = imported
@@ -334,6 +335,11 @@ extension Model {
             let written = try translate.configuration(value, &traps)
             guard traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
             checks.constants.append(.init(name: names.settings[index], value: written.text))
+        }
+        // A pool is a set of model values. An unspecified size leaves the set open for the check.
+        for (index, pool) in names.poolDefinitions.enumerated() {
+            let ids = pool.size == nil ? nil : "{\(pool.ids.joined(separator: ", "))}"
+            checks.constants.append(.init(name: names.pools[index], value: ids))
         }
         checks.invariants.append(names.typeInvariant)
         checks.properties = names.temporals + names.refinements + actionProperties

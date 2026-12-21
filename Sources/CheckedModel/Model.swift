@@ -9,6 +9,18 @@ public struct Model: Hashable, Sendable {
     public let constants: [Constant]
     public let settings: [Setting]
     public let fields: [Field]
+    /// The ids of copies of a member, one pool for each member model: `MemberID<Light>` values are `Light1`, `Light2`,
+    /// and so on.
+    public let pools: [Pool]
+
+    /// The ids a check takes `MemberID<model>` over. `size` is what one export was told, as `#check` is told
+    /// `copies: [\.lights: 3]`; `nil` leaves it to whoever runs the check.
+    public struct Pool: Hashable, Sendable {
+        public let model: String, size: Int?
+        public init(model: String, size: Int?) { self.model = model; self.size = size }
+        /// The ids, as model values: `Light1`, `Light2`.
+        public var ids: [String] { size.map { count in (0..<count).map { "\(model)\($0 + 1)" } } ?? [] }
+    }
 
     /// A value the model is made with (`let size: Int`, set by `init`). `value` is what one
     /// export was told to use for it, if anything; it reads no state and no other setting.
@@ -211,7 +223,7 @@ public struct Model: Hashable, Sendable {
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
         processes: [Process] = [], refinements: [Refinement] = [], symmetries: [Symmetry] = [],
-        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = []
+        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = []
     ) throws(Expr.Malformed) {
         self.nextFairness = nextFairness
         self.fairnessGroups = fairnessGroups
@@ -219,6 +231,7 @@ public struct Model: Hashable, Sendable {
         self.symmetries = symmetries
         self.refinements = refinements
         self.takes = takes
+        self.pools = pools
         self.settings = settings
         self.temporals = temporals
         self.helpers = helpers

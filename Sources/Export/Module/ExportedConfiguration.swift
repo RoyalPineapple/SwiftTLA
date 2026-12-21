@@ -38,8 +38,10 @@ package struct ExportedConfiguration: Equatable, Sendable {
         let value: String?
     }
     var constants: [Constant] = []
+    private let pools: Set<TLAName>
 
     init(_ names: Names, checksDeadlock: Bool) {
+        pools = Set(names.pools)
         symmetries = names.symmetries
         specification = names.specification
         initial = names.initial
@@ -99,7 +101,8 @@ package struct ExportedConfiguration: Equatable, Sendable {
             if let value = constant.value {
                 lines.append("CONSTANT \(constant.name.text) = \(value)")
             } else {
-                lines.append("\\* CONSTANT \(constant.name.text) = (give a value)")
+                let request = pools.contains(constant.name) ? "give a set of model values" : "give a value"
+                lines.append("\\* CONSTANT \(constant.name.text) = (\(request))")
             }
         }
         lines += invariants.filter(include).map { "INVARIANT \($0.text)" }

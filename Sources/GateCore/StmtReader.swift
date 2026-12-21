@@ -38,7 +38,7 @@ struct StmtReader {
         return expression?.as(FunctionCallExprSyntax.self)
     }
 
-    private static func method(of call: FunctionCallExprSyntax) -> String {
+    static func method(of call: FunctionCallExprSyntax) -> String {
         call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text ?? call.calledExpression.trimmedDescription
     }
 
@@ -132,6 +132,7 @@ struct StmtReader {
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, &scope) }
         if let choice = expression.as(SwitchExprSyntax.self) { return try switchStatement(choice, &scope) }
         if let call = expression.as(FunctionCallExprSyntax.self), let carried = try memberCall(call, &scope) { return carried }
+        if let infix = expression.as(InfixOperatorExprSyntax.self), let changed = try copyChange(infix, &scope) { return changed }
         // `d[k] = nil` takes the key out, whatever the values are.
         if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self),
             infix.rightOperand.is(NilLiteralExprSyntax.self), let keyed = infix.leftOperand.as(SubscriptCallExprSyntax.self),
@@ -436,6 +437,10 @@ struct TypeReader {
             case ("TotalMap", _): return try totalMap(named.genericArgumentClause, at: node)
             case ("OneOf", _): return try oneOf(named.genericArgumentClause, at: node)
             case ("Array", .type(let element)?): return .array(try read(element))
+            // The key of one copy of a member: `MemberID<Light>`.
+            case ("MemberID", .type(let model)?):
+                guard let named = model.as(IdentifierTypeSyntax.self), named.genericArgumentClause == nil else { break }
+                return .identifier(named.name.text)
             default: break
             }
             if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }

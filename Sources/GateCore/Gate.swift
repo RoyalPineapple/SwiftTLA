@@ -16,14 +16,15 @@ public enum Gate {
 
     /// `values` gives a setting its value for this export, by name, as Swift text (`"3"`,
     /// `"[.a, .b]"`). How values are passed is provisional; nothing else depends on it.
-    public static func check(source: String, file: String, values: [String: String] = [:]) -> Result {
-        check(sources: [(file, source)], values: values)
+    /// `copies` bounds each property that holds copies of a member, by name, as `#check` does.
+    public static func check(source: String, file: String, values: [String: String] = [:], copies: [String: Int] = [:]) -> Result {
+        check(sources: [(file, source)], values: values, copies: copies)
     }
 
     /// Resolve file-level declarations in the target before reading any model body.
     public static func check(
         sources: [(file: String, source: String)], values: [String: String] = [:],
-        libraries: [String: [(file: String, source: String)]] = [:]
+        copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:]
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
@@ -121,6 +122,7 @@ public enum Gate {
                 var reader = ModelReader(file: file, shared: shared + (imported[file] ?? []), sharedStructs: plain)
                 reader.declarationFiles = files
                 reader.values = values
+                reader.copies = copies
                 for (name, id) in dependencies[declaration.id, default: [:]] {
                     reader.members[name] = members[id]
                     reader.targets[name] = read[id]
@@ -181,7 +183,12 @@ extension Gate {
             }
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                 variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked),
-                let made = variable.bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self),
+                let binding = variable.bindings.first else { continue }
+            if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
+                result.insert(dictionary.value.trimmedDescription)
+                continue
+            }
+            guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),
                 let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text else { continue }
             result.insert(type)
         }

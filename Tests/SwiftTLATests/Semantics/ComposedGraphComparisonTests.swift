@@ -15,22 +15,30 @@ struct ComposedGraphComparisonTests {
         try compare(RoomyLinkedDoorbell.Machine.self, "RoomyLinkedDoorbell", in: "LinkedMemberFixtures.swift")
     }
 
+    @Test("The Swift checker's hub of two lights, held in copies, is TLC's")
+    func copies() throws {
+        try compare(ExportHub.Machine.self, "ExportHub", in: "OwnedMemberExportFixtures.swift", copies: ["lights": 2])
+    }
+
     @Test("The Swift checker's owned doorbell and tally watcher are TLC's")
     func owned() throws {
         try compare(ExportDoorbell.Machine.self, "ExportDoorbell", in: "OwnedMemberExportFixtures.swift")
         try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "OwnedMemberExportFixtures.swift")
     }
 
-    func compare<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String) throws
+    func compare<Spec: SystemSpecification>(
+        _ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
+    ) throws
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemMachine<Spec>
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let source = here.appendingPathComponent(fixture)
-        let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path)
+        let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path, copies: copies)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == name })
         let names = try model.exported().identifiers
-        let report = try CheckRequest<M>(name, checking: Set(M.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<M>(name, checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(copies: copies), failures: []) }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
             return
@@ -78,6 +86,17 @@ struct Rendering {
                 text = "<<" + (try messages.map { try inbox($0, role) }).joined(separator: ",") + ">>"
             } else if swift.hasSuffix(".outbox") {
                 text = render(try take("_queue_" + role + "_outputs"))
+            } else if case .dictionary(.identifier, .record(let record)) = field.type {
+                // Copies: one function per property of the member, from each id held to that copy's value.
+                var copies: [String: [String]] = [:]
+                for part in record.fields {
+                    guard case .function(let values) = try take(SystemFormalNames.variableName(role: role, field: part.name)) else {
+                        throw Unmapped(description: "copies of `\(swift).\(part.name)` are not a function")
+                    }
+                    for (id, value) in values { copies[render(id), default: []].append("\(part.name)|->" + render(value)) }
+                }
+                text = copies.isEmpty ? "<<>>"
+                    : "(" + copies.keys.sorted().map { "\($0):>[" + copies[$0]!.joined(separator: ",") + "]" }.joined(separator: "@@") + ")"
             } else if case .record(let record) = field.type {
                 text = "[" + (try record.fields.map { part in
                     "\(part.name)|->" + render(try take(SystemFormalNames.variableName(role: role, field: part.name)))
@@ -90,7 +109,10 @@ struct Rendering {
         // Whatever else the Swift checker holds must be what the export leaves out: outputs, and
         // none are waiting between steps.
         for (token, value) in values where !used.contains(token) {
-            guard token.hasSuffix("RequestedEffects"), value == .tuple([]) else {
+            // Copies keep one list per id.
+            var empty = value == .tuple([])
+            if case .function(let lists) = value { empty = lists.values.allSatisfy { $0 == .tuple([]) } }
+            guard token.hasSuffix("RequestedEffects"), empty else {
                 throw Unmapped(description: "the Swift state holds `\(token) = \(value)`, which the export does not")
             }
         }
@@ -106,7 +128,10 @@ struct Rendering {
         return "[\(action)|-><<>>]"
     }
 
-    func action(_ label: String) throws -> String {
+    func action(_ written: String) throws -> String {
+        // TLC names a step by its action alone (`toggle`, not `toggle(id: ExportLight1)`); the states on each side say
+        // which id moved.
+        let label = String(written.prefix { $0 != "(" })
         for (tla, swift) in names.actions {
             let checker: String
             if swift.hasSuffix(".receive"), swift.hasPrefix("$") {
@@ -126,6 +151,7 @@ struct Rendering {
         case .int(let number): "\(number)"
         case .bool(let truth): truth ? "TRUE" : "FALSE"
         case .string(let text): "\"\(text)\""
+        case .constant(let name): name
         case .tuple(let items): "<<" + items.map(render).joined(separator: ",") + ">>"
         case .record(let record): "[" + record.fields.map { "\($0.name)|->" + render($0.value) }.joined(separator: ",") + "]"
         default: "\(value)".filter { !$0.isWhitespace }

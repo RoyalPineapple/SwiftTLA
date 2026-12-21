@@ -11,6 +11,9 @@ struct Names {
     let none: TLAName
     let fields: [TLAName]
     let settings: [TLAName]
+    /// The pool of ids of each model held in copies: `LightIDs`.
+    let pools: [TLAName]
+    let poolDefinitions: [Model.Pool]
     let locals: [TLAName]
     let helpers: [TLAName]
     let helperParameters: [[TLAName]]
@@ -64,6 +67,24 @@ struct Names {
     /// Every name the module uses, so a name made later is new.
     let taken: Set<String>
 
+    /// An INSTANCE shares the pool for each MemberID type with the enclosing check.
+    private static func pools(in model: Model) throws(ExportDefect) -> [Model.Pool] {
+        var result = model.pools
+        for refinement in model.refinements {
+            for pool in try pools(in: refinement.target) {
+                guard let index = result.firstIndex(where: { $0.model == pool.model }) else {
+                    result.append(pool)
+                    continue
+                }
+                if let size = pool.size, let other = result[index].size, size != other {
+                    throw ExportDefect("Conflicting pool sizes for MemberID<\(pool.model)>")
+                }
+                if result[index].size == nil { result[index] = pool }
+            }
+        }
+        return result
+    }
+
     init(_ model: Model) throws(ExportDefect) {
         func name(_ name: Name) throws(ExportDefect) -> TLAName {
             let text = name.tla ?? name.swift
@@ -75,11 +96,16 @@ struct Names {
             for item in list { result.append(try name(item)) }
             return result
         }
+        let definitions = try Self.pools(in: model)
         // A stored property of a struct is a record field. Checked here once, so the rest of
         // the export can take these names as given.
         func properties(_ type: ModelType) throws(ExportDefect) {
             switch type {
             case .bool, .int, .string, .range, .recursiveEnum: break
+            case .identifier(let member):
+                guard definitions.contains(where: { $0.model == member }) else {
+                    throw ExportDefect("Missing pool for MemberID<\(member)>")
+                }
             case .enumeration(let declared):
                 if let tag = declared.tagField, TLAName(tag) == nil { throw ExportDefect("Invalid tag field \(tag)") }
                 for item in declared.cases where declared.tagged {
@@ -102,6 +128,8 @@ struct Names {
         constants = try names(model.constants.map(\.name))
         var wantedFields = try names(model.fields.map(\.name))
         settings = try names(model.settings.map(\.name))
+        poolDefinitions = definitions
+        pools = try names(definitions.map { Name($0.model + "IDs") })
         helpers = try names(model.helpers.map(\.name))
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
         symmetries = try names(model.symmetries.map(\.name))
@@ -117,7 +145,7 @@ struct Names {
         refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
-            Prelude.names, constants, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            Prelude.names, constants, settings, pools, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
             temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName("Permutations")!]
         ]
         for list in declaredLists {

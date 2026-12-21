@@ -599,7 +599,7 @@ final class Translator {
             let lower = Op.lowerBound.rule.tla([value]), upper = Op.upperBound.rule.tla([value])
             let record = TLA.infix(.isIn, value, values(of: type))
             return .infix(.and, record, .infix(.lessOrEqual, lower, upper))
-        case .bool, .int, .string: return .infix(.isIn, value, values(of: type))
+        case .bool, .int, .string, .identifier: return .infix(.isIn, value, values(of: type))
         case .enumeration(let declared):
             if declared.isUnion { return unionTest(value, declared) }
             guard declared.recursive else { return tagged(value, declared) }
@@ -640,6 +640,10 @@ final class Translator {
             modules.insert(.integers)
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
+        // The pool of ids a check takes, a constant set of model values: `HubLightIDs`.
+        case .identifier(let model):
+            // Names checks the pool for each stored id type.
+            return .name(names.pools[names.poolDefinitions.firstIndex { $0.model == model }!])
         case .enumeration(let declared): return .set(declared.cases.map { caseValue($0, of: declared) })
         case .dictionary(let key, let value), .totalMap(let key, let value):
             // Not every dictionary: only those with every key. `belongs` does not come here.
@@ -661,7 +665,7 @@ extension ModelType {
     /// Dictionaries and tagged cases need a membership test at the actual value.
     var needsStructuralCheck: Bool {
         switch self {
-        case .bool, .int, .string, .recursiveEnum: false
+        case .bool, .int, .string, .recursiveEnum, .identifier: false
         case .enumeration(let declared): declared.tagged
         case .dictionary, .totalMap, .range: true
         case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck
