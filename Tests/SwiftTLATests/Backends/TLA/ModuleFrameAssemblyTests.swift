@@ -63,7 +63,8 @@ struct ModuleFrameAssemblyTests {
             #expect(bundle.tla.contains("CONSTANTS limit, stopAtLimit, enabled, allowedValues, minimum\n"))
             let bindings = bundle.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }
             #expect(bindings == ["CONSTANT limit = 1", "CONSTANT stopAtLimit = TRUE", "CONSTANT enabled = TRUE",
-                "CONSTANT allowedValues = {1, 2}", "CONSTANT minimum = -1"])
+                "CONSTANT allowedValues = {1, 2}", "CONSTANT minimum <- __SwiftTLASetting4"])
+            #expect(bundle.tla.contains("__SwiftTLASetting4 == -1\n"))
             try bundle.validateDeclaredClosure()
         }
     }
