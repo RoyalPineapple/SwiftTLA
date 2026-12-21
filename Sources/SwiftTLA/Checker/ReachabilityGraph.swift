@@ -322,7 +322,6 @@ public protocol _ConfiguredStarts: StateMachine {
 /// `State` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
 public protocol ConfiguredGeneratedModel: _ConfiguredStarts {
     associatedtype State
-    associatedtype RefinementState: GeneratedModelFields = State
     var state: State { get }
     static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self
 }
