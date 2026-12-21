@@ -273,3 +273,16 @@ import SwiftTLAMacros
         return .pending
     }
 }
+
+@TLAModel struct CheckedEarlyExit {
+    private(set) var count: Int = #anyOf(0...1)
+
+    @TLAName("Count") @Process
+    private static func countOnce() async throws { try await increment() }
+
+    @Step private mutating func increment() -> Progress<Void> {
+        if count == 0 { return .pending }
+        count += 1
+        return .completed()
+    }
+}

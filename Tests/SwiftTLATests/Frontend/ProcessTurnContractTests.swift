@@ -56,23 +56,43 @@ struct ProcessTurnContractTests {
     }
 
     @Test("An early return inside a branch must not fall through to a later write")
-    func rejectFallthrough() {
+    func preventsFallthrough() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedEarlyExit.Machine.initialMachines(), maximumStates: 4)
+        #expect(Set(graph.initialStates.map(\.state.count)) == [0, 1])
+        try #require(graph.transitions.count == 3)
+        for (start, edges) in graph.transitions {
+            try #require(edges.count == 1)
+            let edge = try #require(edges.first)
+            if start.state.count == 1 {
+                #expect(edge.action == .increment)
+                #expect(edge.target.state.count == 2)
+            } else {
+                #expect(edge.action == (start.state.count == 0 ? .increment : .Terminating))
+                #expect(edge.target == start)
+            }
+        }
+    }
+
+    @Test("Each path must return exactly once", arguments: [
+        ("if count == 0 { return .pending }; count += 1", "This way through the step returns nothing."),
+        ("return .pending; count += 1", "No statements may follow a return.")
+    ])
+    func rejectsInvalidReturns(_ body: String, _ diagnostic: String) {
         let source = """
         @TLAModel struct EarlyExit {
             private(set) var count = 0
             @TLAName("Count") @Process private static func countOnce() async throws { try await increment() }
-            @Step private mutating func increment() -> Progress<Void> {
-                if count == 0 { return .pending }
-                count += 1
-                return .completed()
-            }
+            @Step private mutating func increment() -> Progress<Void> { \(body) }
         }
         """
+        let result = Gate.check(source: source, file: "EarlyExit.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message == diagnostic })
         do {
             _ = try CompiledModel(source: source, declarationNamed: "EarlyExit")
-            Issue.record("Unexpectedly scheduled a write after a conditional return")
+            Issue.record("Unexpectedly scheduled a turn with an invalid return")
         } catch {
-            #expect(String(describing: error).contains("end of each branch"))
+            #expect(String(describing: error).contains(diagnostic))
         }
     }
 

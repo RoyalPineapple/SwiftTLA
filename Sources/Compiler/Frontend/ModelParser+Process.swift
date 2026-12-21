@@ -74,20 +74,7 @@ extension ParserSession {
         algorithmParseFailure = nil
         algorithmSourceDiagnostic = nil
         let kind = action.resultKind
-        func result(_ syntax: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
-            let payload: ExprSyntax
-            if kind.mayPend {
-                guard let progress = Gate.ProgressReturn(syntax) else { return nil }
-                switch progress {
-                case .pending: return paths.pending
-                case .completed(let value):
-                    if kind == .progressUnit { return value == nil ? paths.completed : nil }
-                    guard let value else { return nil }
-                    payload = value
-                }
-            } else {
-                payload = syntax
-            }
+        func result(_ payload: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
             if let onNil = paths.onNil {
                 return immediateBooleanReturn(payload, scope: local, paths: paths, onNil: onNil)
             }
@@ -106,24 +93,48 @@ extension ParserSession {
             return [.ifElse(value, paths.completed, paths.onFalse)]
         }
 
-        // A step of a model with effects assigns its whole list of requests once, also when it makes none.
-        func requesting(_ statements: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
-            effectBinding == nil ? statements : ProcessStepRequests.assignedOnce(statements)
+        func instructions(
+            _ block: Gate.StepBody.Block, in local: TypedFacadeScope, continuing next: [AlgorithmStatementModel]?
+        ) -> [AlgorithmStatementModel]? {
+            // A plain step's transfer follows the complete lexical block.
+            if kind == .unit, case .advance(nil) = block.exit {
+                return parseAlgorithmStatements(block.statements, scope: local, helpers: helpers).map { $0 + paths.completed }
+            }
+            return parseAlgorithmStatements(block.statements, scope: local, helpers: helpers) { scope in
+                switch block.exit {
+                case .continuation: return next
+                case .pending: return paths.pending
+                case .advance(nil): return paths.completed
+                case .advance(let value?): return result(value, scope)
+                case .branch(let tests, let yes, let no, let after, _):
+                    guard let predicate = self.parseSwiftIfConditions(tests, scope: scope, primitives: helpers.primitives)
+                    else { return nil }
+                    let tail: [AlgorithmStatementModel]?
+                    if let after {
+                        guard let rest = instructions(after, in: scope, continuing: next) else { return nil }
+                        tail = rest
+                    } else {
+                        tail = next
+                    }
+                    guard let yes = instructions(yes, in: scope, continuing: tail),
+                          let no = instructions(no, in: scope, continuing: tail) else { return nil }
+                    return [predicate.branch(yes, otherwise: no)]
+                }
+            }
         }
-        if kind != .unit, let value = Self.singleExpression(in: action.body), let direct = result(value, scope) {
-            return requesting(direct)
+
+        guard let exits = action.turnResult.body else {
+            throw SourceParseDiagnostic(message: "Missing the checked step results.", source: action.function)
         }
-        guard let statements = parseAlgorithmStatements(action.body, scope: scope,
-            helpers: helpers, processReturn: kind == .unit ? nil : result) else {
+        let block: Gate.StepBody.Block
+        do { block = try exits.bind(Array(action.body)) } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
+        }
+        guard let statements = instructions(block, in: scope, continuing: nil) else {
             throw algorithmSourceDiagnostic ?? SourceParseDiagnostic(
                 message: algorithmParseFailure ?? "Unsupported process step.", source: action.function)
         }
-        if kind == .unit { return requesting(statements + paths.completed) }
-        guard Self.finishesTurn(statements) else {
-            throw SourceParseDiagnostic(message: "End every branch with a step result. No statements may follow a return.",
-                source: action.function)
-        }
-        return requesting(statements)
+        return effectBinding == nil ? statements : ProcessStepRequests.assignedOnce(statements)
     }
 
     private func immediateBooleanReturn(
@@ -152,15 +163,5 @@ extension ParserSession {
         }
         guard let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: .bool) else { return nil }
         return [.ifElse(value, paths.completed, paths.onFalse)]
-    }
-
-    private static func finishesTurn(_ statements: [AlgorithmStatementModel]) -> Bool {
-        guard let last = statements.last else { return false }
-        switch last {
-        case .goto, .stop, .return, .call: return true
-        case .letBinding(_, _, let body), .with(_, _, let body): return finishesTurn(body)
-        case .ifElse(_, let yes, let no): return finishesTurn(yes) && finishesTurn(no)
-        default: return false
-        }
     }
 }
