@@ -176,7 +176,7 @@ extension SwiftBackend {
             actionCases.append("case \(name(delivery))")
             descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
             return """
-            + (\(member.typeName).Machine._hasReplies ? [SwiftTLA.SystemWire<\(specification)>(
+             + (\(member.typeName).Machine._hasReplies ? [SwiftTLA.SystemWire<\(specification)>(
                 returningFrom: \(index[member.handle] ?? 0), capacity: \(member.capacity), delivery: .\(name(delivery)))] : [])
             """
         }.joined()
