@@ -1,0 +1,136 @@
+import Foundation
+
+extension LinkedSearch {
+    struct Analysis {
+        var origin: String?
+        var receipt: LinkedReceipt?
+        var table: Table?
+        var discovered: Int?
+        var partitioned = false
+        var states = 0
+        var edges = 0
+        var fallback: String?
+
+        init(fallback: String) { self.fallback = fallback }
+
+        private init(_ node: LinkedNode) { origin = node.path }
+
+        /// One batch has identical local code, configuration and legal starts. Cache by
+        /// exact observation and input scope before forming the open graph of misses.
+        static func prepare(_ nodes: [LinkedNode], children: LinkedSearch, limit: Int,
+                            storage: (any LinkedReductionStore)?) throws -> [Self] {
+            try Task.checkCancellation()
+            var results = nodes.map(Self.init)
+            let scopes = nodes.compactMap { node -> LinkedScope? in
+                guard storage != nil, let machine = node.starts.first?.base else { return nil }
+                return try? LinkedScope(node: node, machine: machine, children: children, limit: limit)
+            }
+            if let storage, scopes.count == nodes.count {
+                let receipts = try storage.resolve(keys: scopes.map(\.key), accept: { index, payload in
+                    try Task.checkCancellation()
+                    guard let table = try? scopes[index].restore(payload, node: nodes[index], children: children) else { return false }
+                    results[index].install(table)
+                    return true
+                }, build: { missing in
+                    try explore(nodes, missing: missing, children: children, limit: limit, results: &results)
+                    var payloads: [Int: Data] = [:]
+                    for index in missing {
+                        if let archive = results[index].table?.archive {
+                            payloads[index] = try? scopes[index].encode(archive)
+                        }
+                    }
+                    return payloads
+                })
+                for (index, item) in receipts.enumerated() {
+                    let behavior = try? results[index].table?.archive?.canonicalBehavior().data
+                    results[index].receipt = LinkedReceipt(handle: item.handle, loaded: item.loaded, bytes: item.bytes,
+                                                           behavior: behavior.map(storage.digest))
+                }
+            } else {
+                try explore(nodes, missing: Array(nodes.indices), children: children, limit: limit, results: &results)
+            }
+            try Task.checkCancellation()
+            return results
+        }
+
+        private mutating func install(_ found: Table) {
+            table = found
+            states = found.ordered.count
+            if let archive = found.archive { edges = archive.rows.reduce(0) { $0 + $1.edges.count } }
+            if found.classes == states { fallback = "no equivalent states" }
+        }
+
+        private static func explore(_ nodes: [LinkedNode], missing: [Int], children: LinkedSearch,
+                                    limit: Int, results: inout [Self]) throws {
+            guard let first = missing.first else { return }
+            var union = nodes[first]
+            guard let machine = union.starts.first?.base else { throw LinkedPlanError.invalid }
+            for index in missing.dropFirst() {
+                union.selection.formUnion(nodes[index].selection)
+                if let before = union.route?.operations, let extra = nodes[index].route?.operations {
+                    union.route?.operations = before.union(extra)
+                } else {
+                    union.route?.operations = nil
+                }
+            }
+            var graph = LinkedGraph(starts: [], rows: [], complete: false)
+            let keys: [SystemMemberState]
+            do {
+                keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                for index in missing { results[index].fallback = String(describing: error) }
+                results[first].discovered = graph.rows.count
+                return
+            }
+            results[first].discovered = keys.count
+            for index in missing {
+                try Task.checkCancellation()
+                do {
+                    let (local, positions) = try graph.restricted(to: nodes[index])
+                    results[index].states = local.rows.count
+                    results[index].edges = local.rows.reduce(0) { $0 + $1.edges.count }
+                    let table = try LinkedSearch.validate(local, keys: positions.map { keys[$0] }, children: children)
+                    results[index].partitioned = true
+                    results[index].install(table)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    results[index].fallback = String(describing: error)
+                }
+            }
+        }
+    }
+}
+
+extension LinkedGraph {
+    /// Restrict before minimization. A mixed history possible only in the open
+    /// graph can neither split this owner's classes nor serve as its witness.
+    func restricted(to node: LinkedNode) throws -> (LinkedGraph, [Int]) {
+        let inputs = node.route?.operations
+        func permits(_ call: FormalActionCall) -> Bool { inputs?.contains(call.name) ?? true }
+        guard complete, !starts.isEmpty else { throw LinkedPlanError.incomplete }
+        var order = starts.sorted()
+        var ids = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
+        var local = LinkedGraph(starts: Set(order.indices), rows: [], complete: true)
+        while local.rows.count < order.count {
+            let source = order[local.rows.count]
+            guard rows.indices.contains(source) else { throw LinkedPlanError.invalid }
+            var row = rows[source]
+            row.observation.refused = row.observation.refused.filter(permits)
+            row.observation.failed.formIntersection(node.selection)
+            row.observation.reached.formIntersection(node.selection)
+            row.edges = row.edges.compactMap { edge in
+                if case .input(let call) = edge.label.move, !permits(call) { return nil }
+                if ids[edge.target] == nil {
+                    ids[edge.target] = order.count
+                    order.append(edge.target)
+                }
+                return ids[edge.target].map { Edge(label: edge.label, target: $0) }
+            }
+            local.rows.append(row)
+        }
+        return (local, order)
+    }
+}

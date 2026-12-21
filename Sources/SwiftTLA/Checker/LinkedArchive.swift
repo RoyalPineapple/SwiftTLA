@@ -60,6 +60,14 @@ struct LinkedArchive: Codable, Sendable {
               mapping.count == concrete.count, mapping.allSatisfy(concrete.indices.contains),
               concrete.allSatisfy({ row in row.edges.allSatisfy { concrete.indices.contains($0.target) } })
         else { throw LinkedPlanError.invalid }
+        var reachable = Set(starts)
+        var pending = starts
+        while let source = pending.popLast() {
+            for edge in concrete[source].edges where reachable.insert(edge.target).inserted {
+                pending.append(edge.target)
+            }
+        }
+        guard reachable.count == concrete.count else { throw LinkedPlanError.invalid }
         let classes = Set(mapping)
         guard classes == Set(0..<classes.count) else { throw LinkedPlanError.invalid }
         var witnesses: [Int: LinkedGraph.Row] = [:]

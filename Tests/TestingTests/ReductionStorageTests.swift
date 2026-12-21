@@ -109,6 +109,64 @@ struct ReductionStorageTests {
         #expect(values.first?.count == 65_536)
     }
 
+    @Test("Overlapping batches acquire locks in the same order and build each key once")
+    func reversedBatches() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root
+        let first = Data("inventory".utf8)
+        let second = Data("warehouse".utf8)
+        let builds = try await withThrowingTaskGroup(of: [Data].self) { group in
+            for keys in [[first, second], [second, first]] {
+                group.addTask {
+                    var discovered: [Data] = []
+                    let results = try ReductionStorage(root: directory).resolve(keys: keys, accept: { index, payload in
+                        #expect(payload == keys[index])
+                        return payload == keys[index]
+                    }, build: { missing in
+                        discovered.append(contentsOf: missing.map { keys[$0] })
+                        return Dictionary(uniqueKeysWithValues: missing.map { ($0, keys[$0]) })
+                    })
+                    #expect(results.count == keys.count)
+                    #expect(results.allSatisfy { $0.handle != nil })
+                    #expect(results.filter { !$0.loaded }.count == discovered.count)
+                    return discovered
+                }
+            }
+            var completed: [[Data]] = []
+            for try await result in group { completed.append(result) }
+            return completed
+        }
+        #expect(builds.filter { !$0.isEmpty }.count == 1)
+        #expect(builds.flatMap { $0 }.count == 2)
+        #expect(Set(builds.flatMap { $0 }) == [first, second])
+    }
+
+    @Test("A batch validates every hit first and publishes the missing keys independently")
+    func mixedBatch() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = ReductionStorage(root: root)
+        _ = try store(key, payload)
+        let blockedKey = Data("blocked".utf8)
+        let freshKey = Data("fresh".utf8)
+        let blocked = root.appendingPathComponent(storage.digest(blockedKey) + ".reduction")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: false)
+        var accepted: [Int] = []
+        var builds = 0
+        let results = try storage.resolve(keys: [blockedKey, key, freshKey], accept: { index, data in
+            accepted.append(index)
+            return data == payload
+        }, build: { missing in
+            builds += 1
+            #expect(accepted == [1])
+            #expect(missing == [0, 2])
+            return [0: payload, 2: payload]
+        })
+        #expect(builds == 1)
+        #expect(results[0].handle == nil)
+        #expect(results[1].loaded)
+        #expect(results[2].handle != nil && !results[2].loaded)
+    }
+
     @Test("An unusable cache directory, a blocked publish and an absent reduction never repeat a build")
     func storageIsOptional() throws {
         defer { try? FileManager.default.removeItem(at: root) }

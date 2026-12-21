@@ -2,8 +2,8 @@ import Foundation
 
 /// A checker may persist evidence. Executing a generated machine never requires a store.
 package protocol LinkedReductionStore: Sendable {
-    func resolve(key: Data, accept: (Data) throws -> Bool, build: () throws -> Data?) throws
-        -> (handle: String?, loaded: Bool, bytes: Int)
+    func resolve(keys: [Data], accept: (Int, Data) throws -> Bool, build: ([Int]) throws -> [Int: Data]) throws
+        -> [(handle: String?, loaded: Bool, bytes: Int)]
     func digest(_ behavior: Data) -> String
 }
 
@@ -12,6 +12,7 @@ public struct LinkedReductionSummary: Codable, Equatable, Sendable {
     public let behavior: String?
     public let loaded: Bool
     public let built: Bool
+    public let partitioned: Bool
     public let bytes: Int
 }
 
@@ -21,8 +22,8 @@ struct LinkedReceipt: Sendable {
     let bytes: Int
     let behavior: String?
 
-    func summary(built: Bool) -> LinkedReductionSummary {
-        .init(handle: handle, behavior: behavior, loaded: loaded, built: built, bytes: bytes)
+    func summary(built: Bool, partitioned: Bool) -> LinkedReductionSummary {
+        .init(handle: handle, behavior: behavior, loaded: loaded, built: built, partitioned: partitioned, bytes: bytes)
     }
 }
 
@@ -41,7 +42,7 @@ extension SystemMemberState {
 /// only what can be observed through their actual interfaces.
 struct LinkedScope {
     private struct Identity: Encodable {
-        let version = 1
+        let version = 2
         let implementation: String
         let configuration: [LinkedArchive.Field]
         let selection: [Int]
@@ -75,7 +76,7 @@ struct LinkedScope {
         let starts = try node.starts.map { state in
             let initial = try state.machine(as: M.self)
             guard machine.hasSameConfiguration(as: initial) else { throw LinkedPlanError.invalid }
-            return try encoder.encode(fields(children.project(state).reductionProjection()))
+            return try encoder.encode(fields(children.archiveKey(children.project(state))))
         }
         let identity = Identity(implementation: digest, configuration: try fields(settings),
                                 selection: node.selection.sorted(), operations: node.route?.operations?.sorted(),
@@ -97,7 +98,12 @@ struct LinkedScope {
         }
         try archive.validate()
         let projections = try archive.projectedKeys()
-        let keys = try restoreKeys(first, projections)
+        let keys: [SystemMemberState]
+        if first is any LinkedProvider {
+            keys = try archive.rebind(starts: node.starts, keys: projections, children: children)
+        } else {
+            keys = try restoreKeys(first, projections)
+        }
         guard Set(try node.starts.map(children.project)) == Set(archive.starts.map { keys[$0] }) else {
             throw LinkedPlanError.invalid
         }

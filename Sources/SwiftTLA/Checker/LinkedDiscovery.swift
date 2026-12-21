@@ -34,14 +34,7 @@ package struct LinkedSearch: Sendable {
 
     package private(set) var roles: [LinkedCheckScope] = []
     private var entries: [Entry] = []
-    private var boundaries: [LinkedArchive?] = []
-
-    func dependencies() throws -> [Data] {
-        try boundaries.map { archive in
-            guard let archive else { throw LinkedPlanError.unsupported }
-            return try archive.canonicalBehavior().data
-        }
-    }
+    var boundaries: [Int: Boundary] = [:]
     package var reduced: Bool { !entries.isEmpty }
     package private(set) var discoveryStates = 0
     private(set) var analyses = 0
@@ -118,15 +111,18 @@ package struct LinkedSearch: Sendable {
     init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = 64, storage: (any LinkedReductionStore)? = nil) throws {
         var groups = LeafGroups()
         if reason == nil { try groups.collect(nodes) }
-        let leaves = try groups.unique.map { try Analysis($0, children: LinkedSearch(), limit: limit, storage: storage) }
-        try self.init(nodes, reason: reason, limit: limit, groups: groups, leaves: leaves, storage: storage)
+        var leaves: [Analysis] = []
+        for batch in groups.batches {
+            leaves += try Analysis.prepare(batch, children: LinkedSearch(), limit: limit, storage: storage)
+        }
+        try self.init(nodes, reason: reason, limit: limit, byPath: groups.byPath, leaves: leaves, storage: storage)
     }
 
-    private init(_ nodes: [LinkedNode], reason: String?, limit: Int, groups: LeafGroups, leaves: [Analysis],
+    private init(_ nodes: [LinkedNode], reason: String?, limit: Int, byPath: [String: Int], leaves: [Analysis],
                  storage: (any LinkedReductionStore)?) throws {
         for node in nodes {
             try Task.checkCancellation()
-            let children = try LinkedSearch(node.children, reason: reason, limit: limit, groups: groups, leaves: leaves, storage: storage)
+            let children = try LinkedSearch(node.children, reason: reason, limit: limit, byPath: byPath, leaves: leaves, storage: storage)
             roles += children.roles
             discoveryStates += children.discoveryStates
             analyses += children.analyses
@@ -135,23 +131,27 @@ package struct LinkedSearch: Sendable {
                 let result: Analysis
                 if let fallback = reason ?? node.reason {
                     result = Analysis(fallback: fallback)
-                } else if let id = groups.byPath[node.path] {
+                } else if let id = byPath[node.path] {
                     result = leaves[id]
                 } else {
-                    result = try Analysis(node, children: children, limit: limit, storage: storage)
+                    result = try Analysis.prepare([node], children: children, limit: limit, storage: storage)[0]
                 }
-                let built = result.origin == node.path && result.receipt?.loaded != true
+                let origin = result.origin == node.path
+                let built = origin && result.discovered != nil
                 if built {
-                    discoveryStates += result.states
+                    discoveryStates += result.discovered ?? 0
                     analyses += 1
                 }
-                boundaries.append(result.table?.archive)
+                boundaries[node.index] = Boundary(result.table)
                 table = result.fallback == nil ? result.table : nil
                 let dependencies = children.roles.filter { $0.fallback == nil }.map(\.name)
                 roles.append(.init(name: node.path, states: result.states, edges: result.edges,
                                    classes: result.table?.classes ?? result.states, fallback: result.fallback,
                                    dependencies: dependencies, producers: route.producers, handler: route.handler, capacity: route.capacity,
-                                   operations: route.operations?.sorted(), reduction: result.receipt?.summary(built: built)))
+                                   operations: route.operations?.sorted(),
+                                   reduction: result.receipt?.summary(built: built, partitioned: origin && result.partitioned)))
+            } else if !children.boundaries.isEmpty {
+                boundaries[node.index] = .owned(children)
             }
             if table != nil || children.reduced {
                 entries.append(Entry(path: node.path, index: node.index, copies: node.copies, children: children, table: table))
@@ -159,60 +159,11 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    struct Analysis {
-        var origin: String?
-        var receipt: LinkedReceipt?
-        var table: Table?
-        var states = 0
-        var edges = 0
-        var fallback: String?
-
-        init(fallback: String) { self.fallback = fallback }
-
-        init(_ node: LinkedNode, children: LinkedSearch, limit: Int, storage: (any LinkedReductionStore)?) throws {
-            try Task.checkCancellation()
-            guard let machine = node.starts.first?.base else { throw LinkedPlanError.invalid }
-            origin = node.path
-            var graph = LinkedGraph(starts: [], rows: [], complete: false)
-            var found: Table?
-            do {
-                func build() throws {
-                    found = try discoverMember(machine, node: node, children: children, limit: limit, graph: &graph)
-                }
-                if let storage, let scope = try? LinkedScope(node: node, machine: machine, children: children, limit: limit) {
-                    let result = try storage.resolve(key: scope.key, accept: { payload in
-                        try Task.checkCancellation()
-                        found = try? scope.restore(payload, node: node, children: children)
-                        return found != nil
-                    }, build: {
-                        try build()
-                        return try? found?.archive.map(scope.encode)
-                    })
-                    let behavior = try? found?.archive?.canonicalBehavior().data
-                    receipt = LinkedReceipt(handle: result.handle, loaded: result.loaded, bytes: result.bytes,
-                                            behavior: behavior.map(storage.digest))
-                } else {
-                    try build()
-                }
-                try Task.checkCancellation()
-                guard let found else { throw LinkedPlanError.invalid }
-                table = found
-                if found.classes == found.ordered.count { fallback = "no equivalent states" }
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                fallback = String(describing: error)
-            }
-            states = table?.ordered.count ?? graph.rows.count
-            edges = table?.archive?.rows.reduce(0) { $0 + $1.edges.count } ?? graph.rows.reduce(0) { $0 + $1.edges.count }
-        }
-    }
-
-    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState]) throws -> Table {
+    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch) throws -> Table {
         let relation = try graph.partition()
         guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
         var table = try bind(keys: keys, mapping: relation.mapping)
-        table.archive = try? LinkedArchive(keys: keys.map { try $0.reductionProjection() }, graph: graph, relation: relation)
+        table.archive = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation)
         return table
     }
 
@@ -267,28 +218,43 @@ private struct LeafGroups {
         }
     }
 
+    private struct Scope: Hashable {
+        let selection: Set<Int>
+        let operations: Set<String>?
+    }
+
     private var ids: [Key: Int] = [:]
-    private(set) var byPath: [String: Int] = [:]
-    private(set) var unique: [LinkedNode] = []
+    private var scopes: [[Scope: Int]] = []
+    private var occurrences: [String: (Int, Int)] = [:]
+    private(set) var batches: [[LinkedNode]] = []
+
+    var byPath: [String: Int] {
+        var offset = 0
+        let offsets = batches.map { batch in
+            defer { offset += batch.count }
+            return offset
+        }
+        return occurrences.mapValues { offsets[$0.0] + $0.1 }
+    }
 
     mutating func collect(_ nodes: [LinkedNode]) throws {
         for node in nodes {
             try Task.checkCancellation()
             try collect(node.children)
-            guard node.route != nil, node.reason == nil, let key = Key(node) else { continue }
-            let id = ids[key] ?? unique.count
-            if id == unique.count {
-                ids[key] = id
-                unique.append(node)
-            } else {
-                unique[id].selection.formUnion(node.selection)
-                if let before = unique[id].route?.operations, let extra = node.route?.operations {
-                    unique[id].route?.operations = before.union(extra)
-                } else {
-                    unique[id].route?.operations = nil
-                }
+            guard let route = node.route, node.reason == nil, let key = Key(node) else { continue }
+            let batch = ids[key] ?? batches.count
+            if batch == batches.count {
+                ids[key] = batch
+                batches.append([])
+                scopes.append([:])
             }
-            guard byPath.updateValue(id, forKey: node.path) == nil else { throw LinkedPlanError.invalid }
+            let scope = Scope(selection: node.selection, operations: route.operations)
+            let id = scopes[batch][scope] ?? batches[batch].count
+            if id == batches[batch].count {
+                scopes[batch][scope] = id
+                batches[batch].append(node)
+            }
+            guard occurrences.updateValue((batch, id), forKey: node.path) == nil else { throw LinkedPlanError.invalid }
         }
     }
 }
@@ -297,9 +263,9 @@ private struct LeafGroups {
 /// role, copy and caller when it actually executes the transition and records the turn.
 /// Saturate the same typed domain the inbox checks on delivery. Use the first concrete
 /// witness of each child-projected key for execution, including the real scheduler.
-private func discoverMember<M: SystemMemberMachine>(
+func discoverMember<M: SystemMemberMachine>(
     _ first: M, node: LinkedNode, children: LinkedSearch, limit: Int, graph: inout LinkedGraph
-) throws -> LinkedSearch.Table {
+) throws -> [SystemMemberState] {
     guard !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,
           M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty, M._systemCopyRoles.isEmpty else { throw LinkedPlanError.unsupported }
     var states: [SystemMemberState] = [], keys: [SystemMemberState] = [], ids: [SystemMemberState: Int] = [:]
@@ -323,38 +289,52 @@ private func discoverMember<M: SystemMemberMachine>(
         let state = states[graph.rows.count]
         let machine = try state.machine(as: M.self)
         var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
-        for action in try machine.actionCandidates() {
-            let call: FormalActionCall
-            do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
-                // Scheduled deliveries are not external inputs. Enumerate them below.
-                continue
-            }
-            if let retained = node.route?.operations, !retained.contains(call.name) { continue }
-            if let other = names[call], other != action { throw LinkedPlanError.unsupported }
-            names[call] = action
-            let outcomes = try machine._systemSteps(for: action)
-            work += 1 + outcomes.count
-            guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
-            if outcomes.isEmpty { row.observation.refused.insert(call) }
-            for outcome in outcomes {
-                let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
-                row.edges.append(.init(label: label, target: try admit(SystemMemberState(outcome.member))))
-            }
+        var edges = [LinkedGraph.Edge]()
+        try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
+                        names: &names, work: &work, limit: limit, refused: &row.observation.refused) { label, next in
+            edges.append(.init(label: label, target: try admit(next)))
         }
-        for number in 1..<(M._systemInsideStepCount + 1) {
-            let outcomes = try machine._systemInsideSteps(number)
-            work += 1 + outcomes.count
-            guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
-            for outcome in outcomes {
-                let call = try machine.formalCall(for: outcome.action)
-                let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
-                row.edges.append(.init(label: label, target: try admit(SystemMemberState(outcome.member))))
-            }
-        }
+        row.edges = edges
         graph.rows.append(row)
     }
     graph.complete = true
-    return try LinkedSearch.validate(graph, keys: keys)
+    return keys
+}
+
+/// Binding a stored witness and exploring an open graph use the same typed transitions.
+func visitMember<M: SystemMemberMachine>(
+    _ machine: M, input: (FormalActionCall) -> Bool, inside: (Int) -> Bool,
+    names: inout [FormalActionCall: M.Action], work: inout Int, limit: Int, refused: inout Set<FormalActionCall>,
+    visit: (LinkedInteraction, SystemMemberState) throws -> Void
+) throws {
+    for action in try machine.actionCandidates() {
+        let call: FormalActionCall
+        do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
+            // Scheduled deliveries are not external inputs. Enumerate them below.
+            continue
+        }
+        guard input(call) else { continue }
+        if let other = names[call], other != action { throw LinkedPlanError.unsupported }
+        names[call] = action
+        let outcomes = try machine._systemSteps(for: action)
+        work += 1 + outcomes.count
+        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
+        if outcomes.isEmpty { refused.insert(call) }
+        for outcome in outcomes {
+            let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
+            try visit(label, SystemMemberState(outcome.member))
+        }
+    }
+    for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
+        let outcomes = try machine._systemInsideSteps(number)
+        work += 1 + outcomes.count
+        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
+        for outcome in outcomes {
+            let call = try machine.formalCall(for: outcome.action)
+            let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
+            try visit(label, SystemMemberState(outcome.member))
+        }
+    }
 }
 
 extension CheckRequest {

@@ -1,6 +1,7 @@
+import Foundation
 @testable import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLATesting
+@testable import SwiftTLATesting
 import Testing
 
 @TLAModel
@@ -82,6 +83,19 @@ struct SharedUnionStore {
     @Reachable var warehouseWins: Bool { warehouse.granted && checkout.answered && !checkout.granted }
 }
 
+@TLAModel
+struct IndependentScopedInventoryStore {
+    @Linked(capacity: 2) var first = ReducedInventory(debugChangesReserve: true)
+    @Linked(capacity: 2) var second = ReducedInventory(debugChangesReserve: true)
+    @Owned private(set) var checkout = ReducedCheckout(inventory: \Self.$first)
+    @Owned private(set) var warehouse = ReducedWarehouse(inventory: \Self.$second)
+
+    @Reachable var bothGranted: Bool { checkout.answered && warehouse.answered && checkout.reserved && warehouse.removed }
+    @Reachable var anyDenied: Bool {
+        (checkout.answered && !checkout.reserved) || (warehouse.answered && !warehouse.removed)
+    }
+}
+
 struct UnionAnalysisTests {
     @Test("Separate owners share the required action table but never consume each other's unit")
     func separateOwners() async throws {
@@ -94,10 +108,10 @@ struct UnionAnalysisTests {
         #expect(plan.roles.map(\.producers) == [["checkout.inventory"], ["warehouse.inventory"]])
         #expect(plan.analyses == 1)
         #expect(plan.discoveryStates == 3)
-        // Each of the three states admits reserve and remove. Neither owner's narrower request set
-        // alone would reach both empty markers. Restock would add an extra edge from every state.
-        #expect(plan.roles.map(\.states) == [3, 3])
-        #expect(plan.roles.map(\.edges) == [6, 6])
+        // The shared exploration reaches three states. Each local scope reaches
+        // just its own empty marker. Restock would add a fourth state to discovery.
+        #expect(plan.roles.map(\.states) == [2, 2])
+        #expect(plan.roles.map(\.edges) == [2, 2])
         #expect(plan.roles.map(\.classes) == [2, 2])
         #expect(Machine.capacities == [2, 2, 2, 2])
         #expect(start.snapshot.queues.count == 4)
@@ -108,7 +122,7 @@ struct UnionAnalysisTests {
         #expect(checked.claims["bothGranted"] == .reached)
         #expect(checked.claims["anyDenied"] == .notReached)
         #expect(checked.witnesses["anyDenied"] == nil)
-        #expect(checked.replayedLinkedWitnesses == true)
+        #expect(checked.distinctStates == concrete.distinctStates)
         let witness = try #require(checked.witnesses["bothGranted"])
         let messages = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)
         for (role, caller, operation) in [("first", "checkout", "reserve"), ("second", "warehouse", "remove")] {
@@ -160,4 +174,99 @@ struct UnionAnalysisTests {
             #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(false)]])
         }
     }
+
+    @Test("An independent reserve-only and remove-only scope each has two classes even though their union needs three")
+    func separateScopedPartitions() async throws {
+        typealias Machine = IndependentScopedInventoryStore.Machine
+        let start = try Machine.makeMachine()
+        let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = ReductionStorage(root: root)
+        let cold = try LinkedSearch(nodes, storage: storage)
+        #expect(cold.analyses == 1 && cold.discoveryStates == 3)
+        #expect(cold.roles.map(\.name) == ["first", "second"])
+        #expect(cold.roles.map(\.operations) == [["reserve"], ["remove"]])
+        #expect(cold.roles.map(\.states) == [3, 3])
+        #expect(cold.roles.map(\.edges) == [6, 6])
+        #expect(cold.roles.map(\.classes) == [2, 2])
+        #expect(cold.roles.allSatisfy { $0.fallback == nil })
+        let coldSummaries = cold.roles.compactMap(\.reduction)
+        try #require(coldSummaries.count == 2)
+        #expect(coldSummaries.filter { $0.built }.count == 1)
+        #expect(coldSummaries.filter { $0.partitioned }.count == 2)
+        #expect(coldSummaries.allSatisfy { !$0.loaded })
+        let handles = coldSummaries.compactMap(\.handle)
+        try #require(handles.count == 2)
+        #expect(Set(handles).count == 2)
+        #expect(coldSummaries[0].behavior != coldSummaries[1].behavior)
+
+        let warm = try LinkedSearch(nodes, storage: storage)
+        #expect(warm.analyses == 0 && warm.discoveryStates == 0)
+        let loaded = warm.roles.compactMap(\.reduction)
+        try #require(loaded.count == 2)
+        #expect(loaded.compactMap(\.handle) == handles)
+        #expect(loaded.allSatisfy { $0.loaded && !$0.built && !$0.partitioned })
+        #expect(warm.roles.map(\.classes) == [2, 2])
+        let coldKey = try cold.key(start.snapshot)
+        let warmKey = try warm.key(start.snapshot)
+        #expect(coldKey == warmKey)
+
+        let request = CheckRequest<Machine>("IndependentScopedInventoryStore", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let concrete = try request.checkReport(maximumStates: 500)
+        let first = try request.checkReport(initial: [start], maximumStates: 500, plan: cold)
+        let second = try request.checkReport(initial: [start], maximumStates: 500, plan: warm)
+        guard case .exhausted(let full) = concrete.outcome,
+              case .exhausted(let built) = first.outcome,
+              case .exhausted(let reused) = second.outcome else {
+            Issue.record("All three searches must exhaust")
+            return
+        }
+        let projected = try Set(full.states.map(cold.key))
+        let builtKeys = try Set(built.states.map(cold.key))
+        let reusedKeys = try Set(reused.states.map(warm.key))
+        #expect(projected == builtKeys)
+        #expect(reusedKeys == builtKeys)
+
+        let checked = try await #check(IndependentScopedInventoryStore.self)
+        #expect(checked.claims["bothGranted"] == .reached)
+        #expect(checked.claims["anyDenied"] == .notReached)
+        let witness = try #require(checked.witnesses["bothGranted"])
+        let turns = witness.steps.compactMap(\.turn)
+        let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "first" || $0.sender == "second" }
+        #expect(Set(replies.map(\.receiver)) == ["checkout", "warehouse"])
+        #expect(replies.count == 2 && replies.allSatisfy { $0.arguments == [.bool(true)] })
+        let property = try #require(Machine.Property.allCases.firstIndex {
+            Machine.formalPropertyNames[$0] == "bothGranted"
+        })
+        try start.verify(turns, property: property)
+    }
+
+    @Test("A shared observable inventory retains the reply distinction in its union and reaches a double grant")
+    func sharedObservableScope() async throws {
+        typealias Machine = ObservableInventoryStore.Machine
+        let start = try Machine.makeMachine()
+        let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
+        let plan = try LinkedSearch(nodes)
+        #expect(plan.analyses == 1 && plan.discoveryStates == 3)
+        #expect(plan.roles.map(\.operations) == [["remove", "reserve"]])
+        #expect(plan.roles.map(\.states) == [3])
+        #expect(plan.roles.map(\.edges) == [12])
+        #expect(plan.roles.map(\.classes) == [3])
+        #expect(plan.roles.first?.fallback == "no equivalent states")
+        #expect(Machine.capacities == [2, 2])
+
+        let checked = try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins)
+        let witness = try #require(checked.witnesses["bothWin"])
+        #expect(checked.claims["bothWin"] == .reached)
+        let turns = witness.steps.compactMap(\.turn)
+        let delivered = turns.flatMap(\.events.delivered)
+        #expect(delivered.filter { $0.receiver == "inventory" }.map(\.effect) == ["remove", "reserve"])
+        let replies = delivered.filter { $0.sender == "inventory" }
+        #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
+        #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
+        let property = try #require(Machine.Property.allCases.firstIndex { Machine.formalPropertyNames[$0] == "bothWin" })
+        try start.verify(turns, property: property)
+    }
+
 }
