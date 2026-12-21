@@ -465,17 +465,19 @@ extension StmtReader {
         let at = expressions.span(call)
         let message = try expressions.read(only.expression, &scope, expecting: .enumeration(held.member.inputs))
         let type = ModelType.array(.enumeration(queues.delivery.inputs))
+        let request: Expr
+        if queues.delivery.inputs == held.member.inputs {
+            request = message
+        } else {
+            guard case .enumCase(let index, let arguments) = message.kind, held.member.model.actions[index].result == nil else {
+                throw expressions.refuse(only, "A linked value action must be awaited by a process.")
+            }
+            request = try malformed(call) { () throws(Expr.Malformed) -> Expr in
+                try Expr.enumCase(queues.delivery.inputs, index, values: arguments, at: at)
+            }
+        }
         return [try malformed(call) { () throws(Expr.Malformed) -> Stmt in
             let list = try held.queue(queues.inbox, type: type, at: at)
-            let request: Expr
-            if queues.delivery.inputs == held.member.inputs {
-                request = message
-            } else {
-                guard case .enumCase(let index, let arguments) = message.kind, held.member.model.actions[index].result == nil else {
-                    throw Expr.Malformed(description: "A linked value action must be awaited by a process")
-                }
-                request = try Expr.enumCase(queues.delivery.inputs, index, values: arguments, at: at)
-            }
             return try held.writing(.apply(.arrayAppending, [list, request], at: at), to: queues.inbox, at: at)
         }]
     }
