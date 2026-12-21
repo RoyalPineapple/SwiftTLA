@@ -52,6 +52,9 @@ import Testing
     @Test func onlyAStableEntryCanStandInForTheReturnedValue() throws {
         let stable = try checked()
         #expect(stable.fields.map(\.name.swift) == ["values", "seen", "position"])
+        let output = try stable.exported().tla
+        let definition = try #require(output.split(separator: "\n").first { $0.hasPrefix("produce_defined ==") })
+        #expect(definition.contains("DOMAIN values"))
         let models = try [
             checked(writer: "values[1] = 3"),
             checked(writer: "values = TotalMap(keys: 0...1, repeating: 3)"),

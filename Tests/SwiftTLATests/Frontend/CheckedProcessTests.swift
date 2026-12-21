@@ -69,6 +69,17 @@ import Testing
         #expect(done.state.observed == 2)
     }
 
+    @Test func eachMemberCanReuseAnEntryThatOnlyItWrites() throws {
+        var machine = try CheckedOwnEntry.Machine.makeMachine()
+        try machine.step(.reserve(process: 1))
+        try machine.step(.reserve(process: 2))
+        let projected = try machine.formalProjection(of: machine.snapshot)
+        #expect(Set(projected.entries.map(\.token.description)) == ["pc", "reserved", "observed"])
+        try machine.step(.record(process: 2))
+        try machine.step(.record(process: 1))
+        #expect(machine.state.observed == [5, 4])
+    }
+
     @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
         var machine = try CheckedFramedRead.Machine.makeMachine()
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
