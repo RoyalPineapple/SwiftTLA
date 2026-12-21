@@ -150,9 +150,9 @@ enum AlgorithmLowerer {
             })
             return process.components.compactMap { component -> ModelPredicateClause? in
                 guard case .stateConstraint(let constraint) = component else { return nil }
-                return .init(.forAll(process.domain, processBinding.rawValue,
-                    rewrite(constraint.expression, localRoots: localRoots)),
-                    sourceOffset: constraint.sourceOffset)
+                return constraint.mapExpression {
+                    .forAll(process.domain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
         let processActionConstraints = processes.flatMap { process -> [ModelPredicateClause] in
@@ -162,9 +162,9 @@ enum AlgorithmLowerer {
             })
             return process.components.compactMap { component -> ModelPredicateClause? in
                 guard case .actionConstraint(let constraint) = component else { return nil }
-                return .init(.forAll(process.domain, processBinding.rawValue,
-                    rewrite(constraint.expression, localRoots: localRoots)),
-                    sourceOffset: constraint.sourceOffset)
+                return constraint.mapExpression {
+                    .forAll(process.domain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
 

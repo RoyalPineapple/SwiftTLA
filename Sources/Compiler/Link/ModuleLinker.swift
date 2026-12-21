@@ -456,8 +456,9 @@ package struct ModuleLinker: Sendable {
       }
       freeNames.formUnion(scoped.freeVariableNames)
     }
-    module.constraints.forEach { freeNames.formUnion($0.expression.freeVariableNames) }
-    module.assumptions.forEach { freeNames.formUnion($0.expression.freeVariableNames) }
+    for clause in module.constraints + module.assumptions + module.actionConstraints {
+      if case .expression(let expression) = clause.body { freeNames.formUnion(expression.freeVariableNames) }
+    }
     for function in module.recursiveFuncs {
       freeNames.formUnion(function.body.freeVariableNames.subtracting(Set(function.params)))
     }

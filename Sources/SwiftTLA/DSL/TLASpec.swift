@@ -230,26 +230,31 @@ package struct NamedTemporal: Sendable, CustomStringConvertible, Equatable {
     return NamedTemporal(name: name, expr: expression, bindings: bindings, reference: reference)
   }
 }
-package struct NamedStatePredicate: Sendable, CustomStringConvertible, Equatable {
-  /// Gate-checked getters have an identity for specialization, but no second executable body.
-  package enum Body: Sendable, Equatable {
-    case expression(StateExpr)
-    case getter(identity: String)
+/// Gate-checked getters have an identity for specialization, but no second executable body.
+package enum PredicateBody: Sendable, Equatable {
+  case expression(StateExpr)
+  case getter(identity: String)
+
+  package func mapExpression(_ transform: (StateExpr) -> StateExpr) -> Self {
+    guard case .expression(let expression) = self else { return self }
+    return .expression(transform(expression))
   }
+}
+
+package struct NamedStatePredicate: Sendable, CustomStringConvertible, Equatable {
   package let name: String
-  package let body: Body
+  package let body: PredicateBody
   package let reference: PropertyReference?
   package init(name: String, body: StateExpr, reference: PropertyReference? = nil) {
     self.init(name: name, body: .expression(body), reference: reference)
   }
-  package init(name: String, body: Body, reference: PropertyReference? = nil) {
+  package init(name: String, body: PredicateBody, reference: PropertyReference? = nil) {
     self.name = name
     self.body = body
     self.reference = reference
   }
   package func mapExpression(_ transform: (StateExpr) -> StateExpr) -> Self {
-    guard case .expression(let expression) = body else { return self }
-    return .init(name: name, body: transform(expression), reference: reference)
+    .init(name: name, body: body.mapExpression(transform), reference: reference)
   }
   package var description: String {
     switch body {
@@ -672,12 +677,20 @@ extension TLASpec {
   }
 }
 package struct ModelPredicateClause: Sendable, Equatable {
-  package let expression: StateExpr
+  package let body: PredicateBody
   package let sourceOffset: Int?
 
   package init(_ expression: StateExpr, sourceOffset: Int? = nil) {
-    self.expression = expression
+    self.init(body: .expression(expression), sourceOffset: sourceOffset)
+  }
+
+  package init(body: PredicateBody, sourceOffset: Int? = nil) {
+    self.body = body
     self.sourceOffset = sourceOffset
+  }
+
+  package func mapExpression(_ transform: (StateExpr) -> StateExpr) -> Self {
+    .init(body: body.mapExpression(transform), sourceOffset: sourceOffset)
   }
 }
 
