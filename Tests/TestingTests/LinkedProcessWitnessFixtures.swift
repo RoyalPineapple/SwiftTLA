@@ -36,7 +36,7 @@ struct UnreachableLinkedWitnessStore {
     @Process private mutating func buy() async throws {
         reserved = try await inventory.reserve()
         answered = true
-        return
+        return;
         reserved = try await spare.reserve()
     }
 

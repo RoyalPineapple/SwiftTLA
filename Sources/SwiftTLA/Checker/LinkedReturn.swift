@@ -81,7 +81,7 @@ extension SystemSpecification {
             for slot in queues[position].indices {
                 guard let hops = queues[position][slot].address?.hops, hops.count >= path.count else { continue }
                 let candidate = hops[path.count - 1]
-                if SystemScheduling.retiresCaller(
+                if AdmissionRules.retiresCaller(
                     sameRole: hops.starts(with: path.dropLast()) && candidate.role == removed.role && candidate.requirement == removed.requirement,
                     sameCopy: candidate.copy == removed.copy) {
                     queues[position][slot].address?.retired = true

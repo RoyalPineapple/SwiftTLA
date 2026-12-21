@@ -174,7 +174,7 @@ extension ProcessControl {
         guard let expression else { throw expressions.refuse(item, "This kind of statement is not in a process yet.") }
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, then: next, breakTo: breakTo) }
         if let assignment = expression.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self),
-           let invocation = Gate.AwaitedCall(assignment.rightOperand), invocation.receiver != nil {
+           let invocation = Gate.AwaitedCall(assignment.rightOperand) {
             let kept = generatedBinding(for: invocation)
             let update = assignment.with(\.rightOperand, ExprSyntax(DeclReferenceExprSyntax(baseName: kept.identifier)))
             // Make the assignment part of the resumed region, which may also

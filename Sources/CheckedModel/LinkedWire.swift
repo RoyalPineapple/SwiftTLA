@@ -11,16 +11,41 @@ package enum LinkedWire: Equatable, Sendable {
         }
     }
 
-    /// The macro knows the candidate services. Swift binds each sibling's
-    /// result capability at its declaration. The module reader knows it here.
-    package static func layout(
-        members: [String], handlers: [String], hasOwnSteps: Bool,
-        injected: Set<String>, calls: Set<String>, canReply: Set<String>
-    ) -> (wires: [Self], callers: Set<String>) {
-        let inputs = members.filter { hasOwnSteps || injected.contains($0) }
-        let callers = calls.union(injected).intersection(canReply).intersection(inputs)
-        let dedicated = callers.subtracting(handlers)
-        let wires = handlers.map(Self.output) + inputs.map(Self.input) + inputs.filter(dedicated.contains).map(Self.reply)
-        return (wires, callers)
+    /// One resolved initializer argument. A declaration macro can bind a
+    /// sibling by name but only Swift can read its generated requirement usage.
+    package struct Binding {
+        package enum Use { case oneWay, awaited, sibling }
+        package let caller: String
+        package let requirement: String
+        package let target: String
+        package let use: Use
+
+        package init(caller: String, requirement: String, target: String, use: Use) {
+            self.caller = caller
+            self.requirement = requirement
+            self.target = target
+            self.use = use
+        }
+    }
+
+    package struct Layout {
+        package let wires: [LinkedWire]
+        package let bindings: [Binding]
+        package let sources: [String: [Binding]]
+        package let calls: Set<String>
+        package let callers: Set<String>
+
+        package init(members: [String], handlers: [String], hasOwnSteps: Bool,
+                     bindings: [Binding], calls: Set<String>) {
+            self.bindings = bindings
+            self.calls = calls
+            let byTarget = Dictionary(grouping: bindings, by: \.target)
+            sources = byTarget
+            let inputs = members.filter { hasOwnSteps || byTarget[$0] != nil }
+            let returning = bindings.lazy.filter { $0.use != .oneWay }.map(\.target)
+            callers = calls.union(returning).intersection(inputs)
+            let dedicated = callers.subtracting(handlers)
+            wires = handlers.map(LinkedWire.output) + inputs.map(LinkedWire.input) + inputs.filter(dedicated.contains).map(LinkedWire.reply)
+        }
     }
 }
