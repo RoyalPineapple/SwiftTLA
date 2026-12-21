@@ -1380,15 +1380,13 @@ extension SwiftEmitter {
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = authored.process {
             let slot = "state." + variable(counter.id)
-            // A family whose members the machine stores in another type than the author's finds each member's entry the way
-            // a step does: with the key its position guard reads.
+            // The loader and the turn use the same conversion from a member to the stored position key.
             var key = ""
             if process.hasParameter, let turn = process.turns.first,
-               let action = emittedActions.first(where: { authoredMethod(of: $0.id)?.0 == turn.name }) {
-                if let member = action.bindings.first.map({ binder($0.binder) }),
-                   let read = try processKey(of: action, counter: counter.id), read != member {
-                    key = ", key: { \(member) in \(read) }"
-                }
+               let action = emittedActions.first(where: { authoredMethod(of: $0.id)?.0 == turn.name }),
+               let binding = action.bindings.first?.binder,
+               let read = try processKey(binding, for: counter.id), read != binder(binding) {
+                key = ", key: { \(binder(binding)) in \(read) }"
             }
             arguments.append("position: " + (process.hasParameter
                 ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(key))" : "Self._authoredPosition(\(slot))"))
