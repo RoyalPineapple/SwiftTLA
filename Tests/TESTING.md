@@ -101,6 +101,27 @@ constraints at reached boundaries, signed arithmetic and overflow, bounded
 queues, traversal-dependent writes, VIEW and refinement. Missing, skipped
 and duplicate observations fail the job.
 
+### Process turns and linked calls
+
+To compare the Inventory example, install the pinned tools with
+`scripts/setup-finite-graph-tools.sh --skip-inputs` and run
+
+```sh
+FINITE_GRAPH_TOOL_ROOT="$PWD/.build/finite-graph-tools" scripts/local-validation.sh swiftpm-test \
+  'CheckedOutputTLCTests|StoreNativeGraphTests|DirectedCallsTests|DirectedScheduleTests|ImplicitTurnTests' 4
+```
+
+`DirectedStoreGraphTests` and `ImplicitTurnTLCTests` extend the serialized
+`CheckedOutputTLCTests` suite. Without the tool root Swift Testing skips those
+comparisons. The Store and MixedStore clients use the same two operations.
+TwoCounters sends the same operation twice, so its ledger distinguishes the
+callers by role. Each ledger contains the initial state and 44 labeled edges.
+The two requests can arrive in either order. The service and delivery queues
+preserve that order, but the callers can resume in either order. This gives
+38 complete schedules and 31 distinct states. The native tests also replay
+each edge. The formal tests check completion under fairness and require TLC
+to find the broken result and refused message in the mutated services.
+
 ### Tool-dependent verification tiers
 
 - **Ordinary.** Run each selected test from `scripts/check-semantic-probes.py`
