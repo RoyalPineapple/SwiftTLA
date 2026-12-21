@@ -649,6 +649,10 @@ struct RecordReader {
         let types = TypeReader(expressions: expressions)
         var fields: [ModelType.Record.Field] = []
         for member in declaration.memberBlock.members {
+            // Non-witness overloads have no part in a record's formal identity.
+            // A call to one is still outside the set of checked record operations.
+            if let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.isEmpty,
+                ["hash", "=="].contains(method.name.text), !Gate.mayDefineIdentity(method) { continue }
             guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindings.count == 1, let binding = variable.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, binding.accessorBlock == nil,
                 binding.initializer == nil, let annotation = binding.typeAnnotation,
