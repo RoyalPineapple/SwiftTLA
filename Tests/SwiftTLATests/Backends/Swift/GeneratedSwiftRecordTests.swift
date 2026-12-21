@@ -70,7 +70,10 @@ struct GeneratedSwiftRecordTests {
                 == (input == 1 ? [] : [.Bounded]))
         }
         var unchanged = machine
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try unchanged.send(.advance(process: 0)) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try unchanged.step(.advance(process: 0)) }
+        #expect(unchanged.snapshot == machine.snapshot)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try unchanged.send(.advance(process: 0)) }
+        #expect(unchanged.snapshot == machine.snapshot)
         #expect(unchanged.state.packet.count == 0 && !unchanged.state.packet.ready)
         #expect(unchanged.state.previousCount == -1)
         #expect(unchanged.state.history.map(\.count) == [0])
