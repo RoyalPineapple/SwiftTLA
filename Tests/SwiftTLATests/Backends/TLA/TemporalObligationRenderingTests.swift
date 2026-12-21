@@ -53,7 +53,9 @@ struct TemporalObligationRenderingTests {
     @Test("nested branch guards stay lazy and check selection retains the chosen behavior")
     func preservesNestedGuardsAndBehavior() throws {
         let scenario = try #require(ConditionalTemporalClaims.scenarios().first)
-        let rendered = try renderCorpusValidation(scenario)
+        let model = try compiledFixture(ConditionalTemporalClaims.self,
+            in: "../../Sources/UpstreamParity/ValidationModels/ConditionalTemporalClaims.swift")
+        let rendered = try model.render(validation: scenario)
         let original = try #require(rendered.temporalObligations["startsHere"])
         #expect(original.contains { $0.initialCondition.contains("THEN FALSE ELSE (IF") })
         let selected = try rendered.selectingChecks(ModelChecks(properties: ["startsHere"], checkDeadlock: false),
