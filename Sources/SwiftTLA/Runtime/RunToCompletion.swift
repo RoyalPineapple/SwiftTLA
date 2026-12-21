@@ -24,7 +24,7 @@ public enum _RunToCompletion {
 
     @usableFromInline
     static func admission(_ steps: Int, limit: Int, at location: String) throws {
-        let cancelled = LiveExecution.cancellationDue(steps: steps, interval: cancellationInterval) && Task.isCancelled
+        let cancelled = LiveExecution.cancellationDue(steps: steps, interval: cancellationInterval) && LinkedPreparation.isCancelled
         switch LiveExecution.stepAdmission(steps: steps, limit: limit, cancelled: cancelled) {
         case .admit: break
         case .cancelled: throw CancellationError()

@@ -48,6 +48,10 @@ package struct LinkedPreparation: Sendable {
         if wave?.cancelled == true { throw CancellationError() }
     }
 
+    static var isCancelled: Bool {
+        Task.isCancelled || wave?.cancelled == true
+    }
+
     private struct Jobs<Value: Sendable>: Sendable {
         var next = 0
         var results: [Result<Value, any Error>?]

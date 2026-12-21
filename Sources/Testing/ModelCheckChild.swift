@@ -63,9 +63,9 @@ private func linkedReport<Machine: StateMachine>(
                                         storage: recovering ? nil : ReductionStorage.local)
     let capture = recovering ? nil : LinkedCapture.prepare(request, initial: initial, maximumStates: maximumStates, plan: plan)
     var exhausted = false
-    func run(_ plan: LinkedSearch, limit: Int, recording: LinkedCapture<Machine>? = nil) throws -> CheckReport {
+    func run(_ plan: LinkedSearch, limit: Int, workers: Int, recording: LinkedCapture<Machine>? = nil) throws -> CheckReport {
         let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan, capture: recording,
-                                             rootWorkers: recovering ? 1 : LinkedPreparation.defaultWorkers)
+                                             rootWorkers: workers)
         if speculative { writeUnbuffered(ReportOutput.discovered, to: 1) }
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
@@ -90,11 +90,11 @@ private func linkedReport<Machine: StateMachine>(
     func recover(spent: Int) throws -> CheckReport {
         let remaining = maximumStates - spent - plan.discoveryStates
         guard remaining > 0 else { throw ExplorationError.stateLimitExceeded(maximumStates) }
-        return try run(request.linkedSearch(initial: initial, maximumStates: remaining, recovery: true), limit: remaining)
+        return try run(request.linkedSearch(initial: initial, maximumStates: remaining, recovery: true, workers: 1), limit: remaining, workers: 1)
     }
     var report: CheckReport
     do {
-        report = try run(plan, limit: maximumStates, recording: capture)
+        report = try run(plan, limit: maximumStates, workers: recovering ? 1 : LinkedPreparation.defaultWorkers, recording: capture)
     } catch let failure as LinkedProjectionFailure {
         return try recover(spent: failure.admitted)
     }
