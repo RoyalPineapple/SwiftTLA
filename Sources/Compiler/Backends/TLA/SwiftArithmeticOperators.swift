@@ -75,8 +75,8 @@ final class SwiftArithmeticOperators {
     var definitions: [String] {
         guard let (minimum, maximum) = boundNames else { return [] }
         var result = [
-            "LOCAL \(minimum) == \(InitialIntFailureObservation.checkedIntegerLiteral(.min))",
-            "LOCAL \(maximum) == \(InitialIntFailureObservation.checkedIntegerLiteral(.max))"
+            "LOCAL \(minimum) == \(CheckedIntegerSyntax.checkedIntegerLiteral(.min))",
+            "LOCAL \(maximum) == \(CheckedIntegerSyntax.checkedIntegerLiteral(.max))"
         ]
         for check in Check.allCases {
             guard let name = names[check] else { continue }

@@ -3,6 +3,8 @@ import Foundation
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
+import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
 import Testing
@@ -30,15 +32,18 @@ struct DependentInitializationOutputProofTests {
 
         // Each probe changes how the fixture starts `choice`, so the start can overflow at seed 1.
         let authoredSource = try String(contentsOf: testSourceFile("DependentInitializationOutputProofFixtures.swift"), encoding: .utf8)
-        func probe(_ start: String) throws -> (compiled: MacroCompilation, model: CompiledModel) {
+        func probe(_ start: String) throws -> (compiled: MacroCompilation, model: CompiledModel, export: ExportedModule) {
             let original = "choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))"
             try #require(authoredSource.contains(original))
             let source = authoredSource.replacingOccurrences(of: original, with: start)
             let declaration = try #require(Parser.parse(source: source).statements.compactMap {
                 $0.item.as(StructDeclSyntax.self)
             }.first { $0.name.text == "DependentInitializationOutputProofModel" })
+            let result = Gate.check(source: source, file: "DependentInitializationOutputProofFixtures.swift")
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let export = try #require(result.models.first).exportedForComparison()
             return (try ModelSourceCompiler.parseAndVerify(declaration),
-                try CompiledModel(fixtureSource: source, declarationNamed: "DependentInitializationOutputProofModel"))
+                try CompiledModel(fixtureSource: source, declarationNamed: "DependentInitializationOutputProofModel"), export)
         }
 
         let fallible = try probe("choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([seed, seed + 9_223_372_036_854_775_807]))")
@@ -50,17 +55,19 @@ struct DependentInitializationOutputProofTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
         })
         try #require(native.description.contains("SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)"))
-        let fallibleTLA = try fallibleProgram.renderModule().renderedModuleSource
-        #expect(try fallible.model.render().tlaBundle.root.tla == fallibleTLA)
-        #expect(fallibleTLA.split(separator: "\n").contains { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
-        if !fallibleTLA.contains("__SwiftTLAInitialOverflowFailure\(choiceID.ordinal)(") {
-            Issue.record("Fallible memberOf domain lost its TLA initial failure relation")
-        } else {
-            try #require(fallibleTLA.split(separator: "\n").contains {
-                $0.hasPrefix("  /\\ (IF ") && $0.contains("THEN choice \\in ")
-            })
-            #expect(!fallibleTLA.contains("__SwiftTLASelectedInitialFailureRecord"))
-        }
+        #expect(try fallible.model.render().tlaBundle.root.tla == fallibleProgram.renderModule().renderedModuleSource)
+        let fallibleTLA = fallible.export.tla
+        let events = try #require(fallibleTLA.split(separator: "\n").first { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
+        #expect(events.contains("UNION {") && events.contains("site |-> \(choiceID.ordinal)"))
+        #expect(events.contains("name |-> \"seed\", value |-> initial_seed"))
+        #expect(events.contains("__SwiftIntCanAdd(initial_seed"))
+        let start = try #require(fallibleTLA.components(separatedBy: "\nInit ==").dropFirst().first)
+        let guardIndex = try #require(start.range(of: "__SwiftIntCanAdd(seed,"))
+        let choiceIndex = try #require(start.range(of: "choice \\in "))
+        #expect(guardIndex.lowerBound < choiceIndex.lowerBound)
+        #expect(fallible.export.initialProbe() != nil)
+        #expect(fallible.export.initialProbe(capturingRecord: true) == nil)
+        #expect(!fallibleTLA.contains("__SwiftTLASelectedInitialFailureRecord"))
 
         for (label, start) in [
             ("plainSet", "choice = #anyOf(Set<Int>([seed, seed + 9_223_372_036_854_775_807]))"),
@@ -73,9 +80,11 @@ struct DependentInitializationOutputProofTests {
             _ = try emitter.machineMembers()
             let tla = try program.renderModule().renderedModuleSource
             #expect(try specification.model.render().tlaBundle.root.tla == tla)
-            if !tla.contains("__SwiftTLAInitialOverflowFailure\(choice.ordinal)(") {
-                Issue.record("Fallible Int initialization lost its TLA failure relation: \(label)")
-            }
+            let failures = try #require(specification.export.tla.split(separator: "\n").first {
+                $0.hasPrefix("__SwiftTLAInitialFailureEvents == ")
+            })
+            #expect(failures.contains("site |-> \(choice.ordinal)") && failures.contains("__SwiftIntCanAdd(initial_seed"),
+                "Fallible Int initialization lost its TLA failure relation: \(label)")
         }
     }
 

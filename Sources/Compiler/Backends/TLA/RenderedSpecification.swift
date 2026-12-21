@@ -16,8 +16,6 @@ public struct RenderedSpecification: Sendable {
     /// Model-value aliases used by configured operators, absent from the refinement template.
     private let configurationModelValueSymbols: [String: String]
     private let refinementModule: FramedModuleBundle
-    private let initialEvaluationFailure: String?
-    private let initialEvaluationFailureRecord: String?
     public let actions: [RenderedAction]
     let fairnessProfileOperators: [String: String]
     package let temporalObligations: [String: [_RenderedTemporalObligation]]
@@ -27,7 +25,6 @@ public struct RenderedSpecification: Sendable {
                  configurationDefinitionNames: Set<String> = [],
                  configurationModelValueSymbols: [String: String] = [:],
                  refinementModule: FramedModuleBundle? = nil,
-                 initialEvaluationFailure: String? = nil, initialEvaluationFailureRecord: String? = nil,
                  actions: [RenderedAction],
                  fairnessProfileOperators: [String: String] = [:],
                  temporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
@@ -111,8 +108,6 @@ public struct RenderedSpecification: Sendable {
             constantValues.indices.map { "\(prefix)\($0)" }).union(newSymbols)
         self.configurationModelValueSymbols = configuredSymbols
         self.refinementModule = refinementModule ?? tlaModule
-        self.initialEvaluationFailure = initialEvaluationFailure
-        self.initialEvaluationFailureRecord = initialEvaluationFailureRecord
         self.actions = actions
         self.fairnessProfileOperators = fairnessProfileOperators
         self.temporalObligations = temporalObligations.mapValues { obligations in
@@ -134,8 +129,6 @@ public struct RenderedSpecification: Sendable {
                  _generatedImports: [(name: String, source: String, structuralPath: [String])] = [],
                  _generatedDependencies: [(importingModule: String, importedModule: String, structuralPath: [String])] = [],
                  _generatedFairnessProfileOperators: [String: String] = [:],
-                 _generatedInitialEvaluationFailure: String? = nil,
-                 _generatedInitialEvaluationFailureRecord: String? = nil,
                  _generatedTemporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         guard _generatedIntegerBitWidth == Int.bitWidth else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
@@ -169,8 +162,6 @@ public struct RenderedSpecification: Sendable {
         try self.init(root: module, configuration: configuration,
             constantValues: _generatedConstants + _generatedParameters.map { .init($0.name, $0.value) },
             parameterNames: Set(_generatedParameters.map(\.name)),
-            initialEvaluationFailure: _generatedInitialEvaluationFailure,
-            initialEvaluationFailureRecord: _generatedInitialEvaluationFailureRecord,
             actions: actions,
             fairnessProfileOperators: _generatedFairnessProfileOperators,
             temporalObligations: _generatedTemporalObligations)
@@ -320,8 +311,7 @@ public struct RenderedSpecification: Sendable {
             configurationDefinitionNames: configurationDefinitionNames,
             configurationModelValueSymbols: configurationModelValueSymbols,
             refinementModule: template,
-            initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actions: actions,
+            actions: actions,
             fairnessProfileOperators: fairnessProfileOperators, temporalObligations: temporalObligations)
     }
 
@@ -349,45 +339,6 @@ public struct RenderedSpecification: Sendable {
     public var checksDeadlock: Bool { configuration.checkDeadlock }
     public var isAssumptionsOnly: Bool { configuration.assumptionsOnly }
     public var behavior: ModelBehavior { configuration.behavior }
-
-    /// A zero-state TLC input for checking initial evaluation failure before graph exploration.
-    public func initialEvaluationFailureBundle(capturingRecord: Bool = false) throws -> TLAModuleBundle? {
-        guard let initialEvaluationFailure else { return nil }
-        guard !capturingRecord || initialEvaluationFailureRecord != nil else { return nil }
-        let base = tlaBundle.root.name
-        var name = base + "__InitialFailureCheck"
-        while tlaBundle.files.contains(where: { $0.name == name }) { name += "_" }
-        var probeInit = name + "__ProbeInit"
-        while tlaBundle.files.contains(where: { $0.tla.contains(probeInit) }) { probeInit += "_" }
-        var probeNext = name + "__ProbeNext"
-        while tlaBundle.files.contains(where: { $0.tla.contains(probeNext) }) { probeNext += "_" }
-        var probeState = name + "__ProbeState"
-        while tlaBundle.files.contains(where: { $0.tla.contains(probeState) }) { probeState += "_" }
-        let record = capturingRecord
-            ? (initialEvaluationFailureRecord.map { "PrintT(\($0)) /\\ " } ?? "")
-            : ""
-        let source = TLAModuleSource(name: name, extends: [base] + (capturingRecord ? ["TLC"] : []), body: [
-            "VARIABLE \(probeState)",
-            "ASSUME \(record)~\(initialEvaluationFailure)",
-            "\(probeInit) == FALSE /\\ Init /\\ \(probeState) = 0",
-            "\(probeNext) == FALSE /\\ \(probeState)' = \(probeState)"])
-        let check = try TLCConfiguration(start: .initialAndNext(initial: probeInit, next: probeNext),
-            declarations: configuration.declarations.filter(\.bindsConstant), checkDeadlock: false,
-            invariants: [], properties: [], symmetry: []).render(usesSymmetryReduction: false)
-        guard case .compiled(let identity, let ownership, let dependencies) = tlaBundle.provenance else {
-            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-                path: "initial evaluation failure", expected: "compiled TLA+ provenance",
-                actual: "external TLA+ provenance", nextSafeAction: "Render the compiled model first.")
-        }
-        let bundle = TLAModuleBundle(root: .init(name: name, tla: source.text, cfg: check),
-            imports: tlaBundle.files.map { .init(name: $0.name, tla: $0.tla) },
-            provenance: .compiled(identity: identity,
-                ownership: ownership + [.init(moduleName: name, owningRoot: name, structuralPath: [])],
-                dependencies: dependencies + [.init(importingModule: name, importedModule: base,
-                    structuralPath: [])]))
-        try bundle.validateDeclaredClosure()
-        return bundle
-    }
 
     public func temporalObligationBundles(checking name: String) throws -> [TLAModuleBundle]? {
         _ = try configuration.selecting([name], checkDeadlock: false)
@@ -455,8 +406,7 @@ public struct RenderedSpecification: Sendable {
             configurationDefinitionNames: configurationDefinitionNames,
             configurationModelValueSymbols: configurationModelValueSymbols,
             refinementModule: refinementModule,
-            initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actions: actions,
+            actions: actions,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
     }

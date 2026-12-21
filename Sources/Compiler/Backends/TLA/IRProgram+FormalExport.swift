@@ -288,8 +288,6 @@ extension IRProgram {
                 return (file.name, file.tla, owner.structuralPath)
             }, _generatedDependencies: module.dependencies.map { ($0.importingModule, $0.importedModule, $0.structuralPath) },
             _generatedFairnessProfileOperators: Dictionary(uniqueKeysWithValues: behavior.fairnessProfiles.map { ($0.name, $0.operatorName) }),
-            _generatedInitialEvaluationFailure: module.initialEvaluationFailure,
-            _generatedInitialEvaluationFailureRecord: module.initialEvaluationFailureRecord,
             _generatedTemporalObligations: obligations)
         return (result, bindings, config.assumptionsOnly)
     }
