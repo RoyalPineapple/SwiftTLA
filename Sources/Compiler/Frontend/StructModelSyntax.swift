@@ -5,6 +5,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
+import enum SwiftTLACheckedModel.Stmt
 import enum SwiftTLAGateCore.Gate
 import enum SwiftTLAGateCore.InPlaceStepSyntax
 
@@ -56,8 +57,8 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
-    /// A complete, assertion-free process can bind directly to the checked
-    /// turns. Effect payload layouts still come from request lowering.
+    /// Assertions, diagnostic arm locations for choices and effect payload
+    /// layouts still require the corresponding lowering metadata.
     let turnIdentity: String?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
@@ -376,10 +377,17 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
+        func needsLowering(_ statement: Stmt) -> Bool {
+            switch statement {
+            case .assertion, .pick: true
+            case .branch(_, let yes, let no, _): yes.contains(where: needsLowering) || no.contains(where: needsLowering)
+            case .when, .assign, .local, .send: false
+            }
+        }
         let identity: String?
         if let process, let resolved = checked.model, effects == nil,
            process.checked.steps.allSatisfy({ index in
-               resolved.actions[index].body.allSatisfy { $0.assertionSites.isEmpty }
+               !resolved.actions[index].body.contains(where: needsLowering)
            }) {
             identity = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
         } else {

@@ -298,6 +298,9 @@ enum AlgorithmLowerer {
                     value: .tupleLiteral([]),
                     localRoots: []
                 )),
+                resolvedValueType: processes.first?.resolvedElementType.flatMap { key in
+                    methodStack(procedures).map { .dictionary(key, $0) }
+                },
                 origin: .procedureStack
             ))
         }
@@ -607,6 +610,7 @@ enum AlgorithmLowerer {
                     name: parameter.root,
                     initialization: .expression(parameter.initial),
                     generatedSwiftType: parameter.swiftTypeName,
+                    resolvedValueType: parameter.resolvedValueType,
                     origin: .compiler
                 ))
             }
@@ -660,6 +664,7 @@ enum AlgorithmLowerer {
             variables.append(NamedVar(
                 name: CompilerControlSymbol.stack.rawValue,
                 initialization: .value(.tuple([])),
+                resolvedValueType: methodStack(procedures),
                 origin: .procedureStack
             ))
         }
@@ -911,11 +916,26 @@ enum AlgorithmLowerer {
         )
     }
 
+    /// The empty initial stack has no element to infer from. A checked turn
+    /// restores each caller slot from the typed frame rather than a lowered call.
+    private static func methodStack(_ procedures: [AlgorithmProcedureModel]) -> CompiledValueType? {
+        guard procedures.first?.steps.first?.method != nil else { return nil }
+        var fields: [CompiledFieldType] = [
+            .init(name: CompilerControlSymbol.procedure.rawValue, type: .string),
+            .init(name: CompilerControlSymbol.programCounter.rawValue, type: .controlLocation)
+        ]
+        for slot in procedureSlots(procedures) {
+            guard let type = slot.resolvedValueType else { return nil }
+            fields.append(.init(name: slot.root, type: type))
+        }
+        return .array(.record(fields.sorted { $0.name < $1.name }))
+    }
+
     private static func procedureSlots(
         _ procedures: [AlgorithmProcedureModel]
     ) -> [(root: String, initial: StateExpr, displayLabel: String?, swiftTypeName: String?, resolvedValueType: CompiledValueType?)] {
         procedures.flatMap { procedure in
-            procedure.parameters.map { ($0.root, $0.initial, nil as String?, $0.swiftTypeName, nil as CompiledValueType?) }
+            procedure.parameters.map { ($0.root, $0.initial, nil as String?, $0.swiftTypeName, $0.resolvedValueType) }
                 + procedure.locals.map {
                     ($0.root, deterministicInitialization(
                         $0.initialization,

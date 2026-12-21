@@ -241,10 +241,13 @@ package struct AlgorithmProcedureParameterModel: Sendable {
     package let initial: StateExpr
     package let swiftTypeName: String?
 
-    package init(root: String, initial: StateExpr, swiftTypeName: String?) {
+    package let resolvedValueType: CompiledValueType?
+
+    package init(root: String, initial: StateExpr, swiftTypeName: String?, resolvedValueType: CompiledValueType? = nil) {
         self.root = root
         self.initial = initial
         self.swiftTypeName = swiftTypeName
+        self.resolvedValueType = resolvedValueType
     }
 }
 

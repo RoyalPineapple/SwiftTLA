@@ -28,7 +28,8 @@ extension ParserSession {
                       let initial = AlgorithmProcedureParameterModel.initialValue(for: type) else {
                     throw SourceParseDiagnostic(message: "Missing a checked procedure argument.", source: procedure.name)
                 }
-                return .init(root: AlgorithmProcedureParameterModel.rootName(at: index), initial: .value(initial), swiftTypeName: type.swiftType)
+                return .init(root: AlgorithmProcedureParameterModel.rootName(at: index), initial: .value(initial),
+                    swiftTypeName: type.swiftType, resolvedValueType: type)
             }
             let body = turns.compactMap { $0.owner == frame.procedure ? AlgorithmComponentModel.step($0.step) : nil }
             return .procedure(.init(name: frame.procedure, parameters: parameters, components: body))
