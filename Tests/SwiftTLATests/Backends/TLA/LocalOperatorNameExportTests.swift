@@ -1,3 +1,7 @@
+import SwiftTLACompilerSupport
+@testable import SwiftTLA
+@testable import SwiftTLAModelExpansion
+@testable import SwiftTLACompiler
 import SwiftTLAExport
 import Testing
 
@@ -119,6 +123,22 @@ struct LocalOperatorNameExportTests {
         #expect(text.contains("\nOuter_Inner(n, input) == n + input\n"))
         #expect(text.contains("\nOuter(input) == Outer_Inner(1, input)\n"))
         #expect(!text.contains("resolvedFunction"))
+    }
+
+    @Test("a nullary local in value position is a native call without arguments")
+    func nullaryLocalInValuePosition() throws {
+        let local = StateExpr.letIn([LocalOperator("item", body: .bool(true))], .variable("item"))
+        let compiled = try TLASpec(name: "InvariantLocal", variables: [.init(name: "count", initial: .int(0))],
+            actions: [.init(name: "advance", body: .assign(.named("count"), .int(1)))],
+            invariants: [.init(name: "Check", body: .and(local, .lessOrEqual(.variable("count"), .int(1))))]).compile()
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let count = try #require(compiled.layout.testVariableID(named: "count"))
+        let check = try #require(program.behavior.invariants.first { $0.name == "Check" })
+        for value in [1, 2] {
+            let evaluator = IREvaluator(variableValues: [count: .integer(value)],
+                operators: compiled.semantics.operators, functions: program.functions)
+            #expect(try evaluator.evaluate(check.predicate.expression) == .boolean(value == 1))
+        }
     }
 
     @Test("an invariant exports its local operator under a qualified name")
