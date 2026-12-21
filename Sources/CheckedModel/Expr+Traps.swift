@@ -27,7 +27,7 @@ extension Expr {
     /// A literal or an enum case without values: its value is in the source.
     public var isWrittenOut: Bool {
         switch kind {
-        case .bool, .int, .string: true
+        case .bool, .int, .string, .keyValue: true
         case .enumCase:
             if case .enumeration(let declared) = type { !declared.tagged } else { false }
         default: false

@@ -268,8 +268,7 @@ public enum StandardModule: String, Sendable, Hashable, CaseIterable {
     case .naturals: ["Nat"]
     case .finiteSets: DeclarationNames.finiteSets
     case .sequences: DeclarationNames.sequences
-    case .tlc: ["Print", "PrintT", "Assert", "JavaTime", "TLCGet", "TLCSet",
-                "Permutations", "SortSeq", "RandomElement", "Any", "ToString", "TLCEval"]
+    case .tlc: DeclarationNames.tlc
     case .randomization: ["RandomSubset", "RandomSetOfSubsets", "TestRandomSetOfSubsets"]
     }
   }

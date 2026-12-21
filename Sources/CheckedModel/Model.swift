@@ -7,6 +7,7 @@ public struct Model: Hashable, Sendable {
     public let name: Name
     public let span: SourceSpan
     public let constants: [Constant]
+    public let keyParameters: [String]
     public private(set) var settings: [Setting]
 
     /// Bind one run's typed values without reading the source again. Preserve
@@ -272,7 +273,7 @@ public struct Model: Hashable, Sendable {
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
         processes: [Process] = [], refinements: [Refinement] = [], symmetries: [Symmetry] = [],
-        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = []
+        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = [], keyParameters: [String] = []
     ) throws(Expr.Malformed) {
         self.nextFairness = nextFairness
         self.fairnessGroups = fairnessGroups
@@ -281,6 +282,7 @@ public struct Model: Hashable, Sendable {
         self.refinements = refinements
         self.takes = takes
         self.pools = pools
+        self.keyParameters = keyParameters
         self.settings = settings
         self.temporals = temporals
         self.helpers = helpers

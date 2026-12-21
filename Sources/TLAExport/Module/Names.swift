@@ -12,6 +12,7 @@ struct Names {
     let none: TLAName
     let fields: [TLAName]
     let settings: [TLAName]
+    let keys: [TLAName]
     /// The pool of ids of each model held in copies: `LightIDs`.
     let pools: [TLAName]
     let poolDefinitions: [Model.Pool]
@@ -103,6 +104,8 @@ struct Names {
         func properties(_ type: ModelType) throws(ExportDefect) {
             switch type {
             case .bool, .int, .string, .range, .recursiveEnum: break
+            case .key(let key):
+                guard model.keyParameters.contains(key) else { throw ExportDefect("Unknown key parameter \(key)") }
             case .identifier(let member):
                 guard definitions.contains(where: { $0.model == member }) else {
                     throw ExportDefect("Missing pool for MemberID<\(member)>")
@@ -136,6 +139,7 @@ struct Names {
         constants = try names(model.constants.map(\.name))
         var wantedFields = try Self.declarations(model.fields.map(\.name), role: .field)
         settings = try Self.declarations(model.settings.map(\.name), role: .setting)
+        keys = try Self.declarations(model.keyParameters.map { Name($0) }, role: .setting)
         poolDefinitions = definitions
         pools = try names(definitions.map { Name($0.model + "IDs") })
         symmetries = try names(model.symmetries.map(\.name))
@@ -160,7 +164,7 @@ struct Names {
         refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
-            Prelude.names, constants, settings, pools, actions, claims, actionsDefined, claimsDefined, temporals,
+            Prelude.names, constants, keys, settings, pools, actions, claims, actionsDefined, claimsDefined, temporals,
             temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName("Permutations")!]
         ]
         for list in declaredLists {
@@ -186,11 +190,17 @@ struct Names {
         authored += helpers + helpersDefined
         // The configuration gives a model value its exact formal spelling. Its module
         // identifier can move aside when that spelling already names a declaration.
-        let tokens = model.modelValueNames.sorted()
+        let atoms = Set(model.keyDomains.values.flatMap { $0 }.compactMap { atom -> String? in
+            if case .modelValue(let name) = atom { name } else { nil }
+        })
+        let tokens = model.modelValueNames.union(atoms).sorted()
         var symbols: [String: TLAName] = [:]
         var used = Set(authored + wantedFields)
         for token in tokens {
-            var symbol = try name(Name(token))
+            if atoms.contains(token) && (!DeclarationNames.isFormalIdentifier(token) || ["TRUE", "FALSE"].contains(token)) {
+                throw ExportDefect("Invalid model value \(token)")
+            }
+            var symbol = try name(Name(atoms.contains(token) ? "__SwiftTLAKey_" + token : token))
             while !used.insert(symbol).inserted { symbol = TLAName(symbol.text + "_")! }
             symbols[token] = symbol
         }

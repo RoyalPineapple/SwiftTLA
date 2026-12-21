@@ -34,7 +34,8 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package let next: TLAName
     package internal(set) var profiles: [TLAName] = []
     package internal(set) var views: [TLAName] = []
-    package let symmetries: [TLAName]
+    package internal(set) var symmetries: [TLAName]
+    package internal(set) var derivedSymmetry: TLAName?
     var primitiveSymmetries: Set<TLAName> = []
     package let checksDeadlock: Bool
     package internal(set) var hasUnboundedInitialDomain = false

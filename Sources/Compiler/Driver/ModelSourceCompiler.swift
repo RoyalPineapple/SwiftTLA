@@ -96,18 +96,18 @@ package enum ModelSourceCompiler {
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
-        let moduleName: String
-        if let header = checked?.header {
-            moduleName = header.name.tla ?? header.name.swift
+        let header: Gate.ModelHeader
+        if let checked = checked?.header {
+            header = checked
         } else {
             do {
-                let header = try Gate.modelHeader(structure)
-                moduleName = header.name.tla ?? header.name.swift
+                header = try Gate.modelHeader(structure)
             } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
         }
         if var model = try StructModelSyntax.read(declaration, checked: checked) {
             model.throwingMethods.formUnion(throwingMethods)
-            return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
+            return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
+                linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
         }
         throw SourceParseDiagnostic(message: "'\(typeName)' declares no state, actions, process, or assumptions.",
@@ -126,7 +126,7 @@ package enum ModelSourceCompiler {
     /// Reads an authored struct's members and supplies the generated State, Configuration and Action
     /// declarations to the shared source type resolver.
     private static func parsedStructModel(
-        _ model: StructModelSyntax, moduleName: String, linked: LinkedDeclarations,
+        _ model: StructModelSyntax, moduleName: String, typeParameters: [String], linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?
     ) throws -> ParsedModel {
         let declaration = model.model
@@ -135,7 +135,6 @@ package enum ModelSourceCompiler {
         try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
         let declarations = model.generatedDeclarations()
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
-        let typeParameters = try ModelTypeParameters.read(declaration)
         let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
             actionNamespace: header.actions)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,

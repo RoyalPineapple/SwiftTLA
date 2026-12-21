@@ -18,35 +18,6 @@ struct DerivedKeySymmetry: Sendable {
     /// The configured constant that holds the classes, when the operator does not permute every key.
     let classes: (name: String, value: TLAValue)?
 
-    /// The classes of keys in `candidates` that no configured value tells apart, each with at least two
-    /// keys, in key order. There is no size limit: a bound on TLC's work belongs to the validation tooling. `fixed` names model values the module itself writes; those
-    /// keys are told apart by the module and are in no class.
-    static func interchangeableClasses(of candidates: Set<TLAValue>, configuration: [TLAValue],
-                                       fixed: Set<String>) -> [[TLAValue]] {
-        let keys = candidates.filter { key in
-            guard case .constant(let name) = key else { return false }
-            return !fixed.contains(name)
-        }.sorted { $0.description < $1.description }
-        var parent = Array(keys.indices)
-        func root(_ index: Int) -> Int {
-            var index = index
-            while parent[index] != index { index = parent[index] }
-            return index
-        }
-        for i in keys.indices {
-            for j in keys.indices where j > i && root(i) != root(j) {
-                guard case .constant(let a) = keys[i], case .constant(let b) = keys[j] else { continue }
-                let swap = [a: b, b: a]
-                if configuration.allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {
-                    parent[root(j)] = root(i)
-                }
-            }
-        }
-        var classes: [Int: [TLAValue]] = [:]
-        for index in keys.indices { classes[root(index), default: []].append(keys[index]) }
-        return classes.keys.sorted().compactMap { classes[$0] }.filter { $0.count > 1 }
-    }
-
     /// The symmetry over the key type parameters `keys` (each name's configured set), given the configured
     /// `parameters`, or nil when every key is told apart or a key type does not export as model values.
     ///
@@ -60,7 +31,7 @@ struct DerivedKeySymmetry: Sendable {
         }
         guard !eligible.isEmpty else { return nil }
         let candidates = eligible.reduce(into: Set<TLAValue>()) { $0.formUnion(keys[$1] ?? []) }
-        let classes = interchangeableClasses(of: candidates, configuration: parameters.map(\.value), fixed: fixed)
+        let classes = TLAValue.interchangeableClasses(of: candidates, configuration: parameters.map(\.value), fixed: fixed)
         guard !classes.isEmpty else { return nil }
 
         func available(_ base: String) -> String {

@@ -248,7 +248,7 @@ extension Model {
         try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
         try require(!expression.type.hasMixedRecordDomain, "OneOf records with matching keys are supported only in literal initial alternatives")
         switch expression.kind {
-        case .bool, .int, .string, .none, .allCases:
+        case .bool, .int, .string, .keyValue, .none, .allCases:
             break
         case .mapped(let variable, let keys, let value), .dictionaryFrom(let variable, let keys, let value):
             try check(keys, parameters: parameters)
@@ -331,7 +331,7 @@ extension Expr {
     /// The parts this expression is built from, one level down.
     public var children: [Expr] {
         switch kind {
-        case .bool, .int, .string, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
+        case .bool, .int, .string, .keyValue, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
         case .enumCase(_, let parts), .setLiteral(let parts), .arrayLiteral(let parts),
              .apply(_, let parts), .call(_, let parts), .enabled(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts

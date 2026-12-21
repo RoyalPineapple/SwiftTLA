@@ -444,6 +444,9 @@ struct TypeReader {
         if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
         if let dictionary = node.as(DictionaryTypeSyntax.self) { return .dictionary(try read(dictionary.key), try read(dictionary.value)) }
         if let named = node.as(IdentifierTypeSyntax.self) {
+            if named.genericArgumentClause == nil, case .key(let key) = expressions.aliases[Name.unescaped(named.name.text)] {
+                return .key(key)
+            }
             if let tuple = TupleType(rawValue: named.name.text), named.genericArgumentClause != nil {
                 return .record(try tuple.read(named.genericArgumentClause, using: self, at: node))
             }

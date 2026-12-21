@@ -58,6 +58,7 @@ private struct ActionDomain {
         case .int(let n): return .int(n)
         case .bool(let b): return .bool(b)
         case .string(let s): return .string(s)
+        case .keyValue(let key): return key.formalValue
         case .enumCase(let index, let payload):
             guard case .enumeration(let family) = expression.type, !family.tagged, !family.isUnion, payload.isEmpty else { throw failure }
             return family.cases[index].formalValue

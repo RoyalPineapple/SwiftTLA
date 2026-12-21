@@ -30,31 +30,34 @@ extension Model {
 
     /// The comparison asks separately about invalid starts and every valid successor.
     package func exportedForComparison(
-        freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
+        freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
     ) throws(ExportDefect) -> ExportedModule {
-        try write(forComparison: true, freezing: selection, temporalBindings: temporalBindings)
+        try write(forComparison: true, freezing: selection, temporalBindings: temporalBindings, keyClasses: keyClasses)
     }
 
     private func write(
-        forComparison: Bool, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
+        forComparison: Bool, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
     ) throws(ExportDefect) -> ExportedModule {
         let result: Result<ExportedModule, ExportDefect> = CompilerStack.run {
             do throws(ExportDefect) {
-                return .success(try exported(forComparison: forComparison, freezing: selection, temporalBindings: temporalBindings))
+                return .success(try exported(forComparison: forComparison, freezing: selection,
+                    temporalBindings: temporalBindings, keyClasses: keyClasses))
             } catch { return .failure(error) }
         }
         return try result.get()
     }
 
     private func exported(
-        forComparison: Bool, inheritedWords: Bool = false, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
+        forComparison: Bool, inheritedWords: Bool = false, freezing selection: FreezeSelection? = nil,
+        temporalBindings: [Int: [[Expr]]] = [:], keyClasses: [[String]] = []
     ) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
         let translate = try Translator(self, names, reportingFailures: forComparison, inheritedWords: inheritedWords)
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
-        if !settings.isEmpty || !names.pools.isEmpty { declarations.append(.constants(names.settings + names.pools)) }
+        let parameters = names.keys + names.settings + names.pools
+        if !parameters.isEmpty { declarations.append(.constants(parameters)) }
         if !names.modelValues.isEmpty { declarations.append(.constants(names.modelValues)) }
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
@@ -87,6 +90,9 @@ extension Model {
                 permutations = permutations.map { .infix(.union, $0, group) } ?? group
             }
             if let permutations { declarations.append(.define(names.symmetries[index], as: permutations)) }
+        }
+        if !keyClasses.isEmpty {
+            try translate.keySymmetry(keyClasses, declarations: &declarations, checks: &checks)
         }
         if fields.count != 1 && !checks.assumptionsOnly {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
@@ -524,7 +530,7 @@ extension Translator {
     /// TLC's configuration grammar has no tuples, records or functions. Bind those
     /// settings to definitions in the module, before collecting the required imports.
     func settings(_ declarations: inout [TLADeclaration], suppliedByInstance: Bool) throws(ExportDefect) -> [ExportedConfiguration.Constant] {
-        var constants: [ExportedConfiguration.Constant] = []
+        var constants = try keyConstants()
         for (index, setting) in model.settings.enumerated() {
             let name = names.settings[index]
             guard let value = setting.value else {
@@ -553,6 +559,7 @@ extension Translator {
 
     /// A configuration names the formal value itself, even when its module identifier moved aside.
     func configuration(_ value: Expr, _ traps: inout [TLA]) throws(ExportDefect) -> TLA {
+        if case .keyValue(let atom) = value.kind { return try key(atom, configuration: true) }
         if case .setLiteral(let members) = value.kind {
             var values: [TLA] = []
             for member in members { values.append(try configuration(member, &traps)) }
@@ -569,7 +576,7 @@ extension Translator {
 extension Expr {
     var isSettingLiteral: Bool {
         switch kind {
-        case .bool, .int, .string, .none: true
+        case .bool, .int, .string, .keyValue, .none: true
         case .enumCase, .record, .arrayLiteral, .dictionaryLiteral, .setLiteral,
             .apply(.intNegate, _), .apply(.optionalSome, _), .apply(.fixedDomain, _):
             children.allSatisfy(\.isSettingLiteral)
@@ -580,7 +587,7 @@ extension Expr {
     /// What a TLC configuration file can hold: numbers, strings, booleans and sets of them.
     var isConfigurationValue: Bool {
         switch kind {
-        case .bool, .int, .string: true
+        case .bool, .int, .string, .keyValue: true
         case .enumCase:
             if case .enumeration(let declared) = type { !declared.tagged } else { false }
         case .setLiteral(let elements): elements.allSatisfy(\.isConfigurationValue)
