@@ -3019,8 +3019,14 @@ package final class ParserSession {
         guard let call = expression.as(FunctionCallExprSyntax.self),
               let access = call.calledExpression.as(MemberAccessExprSyntax.self),
               ["map", "flatMap"].contains(access.declName.baseName.text),
-              let values = access.base, case .set(let element) = typedFacadeValueType(values, scope: scope),
+              let values = access.base,
+              let receiver = typedFacadeValueType(values, scope: scope),
               let closure = collectionClosure(in: call, scope: scope) else { return nil }
+        let element: CompiledValueType
+        switch receiver {
+        case .set(let value), .array(let value): element = value
+        default: return nil
+        }
         let inner = scope.extending(binding: closure.sourceName, to: .variable(closure.binder), shape: element)
         if access.declName.baseName.text == "map" { return typedFacadeValueType(closure.body, scope: inner) }
         return setImageElement(closure.body, scope: inner)
@@ -3032,30 +3038,27 @@ package final class ParserSession {
     private func flattenedSet(_ map: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard let access = map.calledExpression.as(MemberAccessExprSyntax.self),
               access.declName.baseName.text == "flatMap", let values = access.base,
-              case .set(let element) = typedFacadeValueType(values, scope: scope),
-              let domain = decodeTypedFacadeValue(values, scope: scope),
+              let input = choiceDomain(values, scope: scope),
               let closure = collectionClosure(in: map, scope: scope) else { return nil }
-        let inner = scope.extending(binding: closure.sourceName, to: .variable(closure.binder), shape: element)
+        let inner = scope.extending(binding: closure.sourceName, to: .variable(closure.binder), shape: input.element)
         let members: StateExpr
         if let nested = closure.body.as(FunctionCallExprSyntax.self),
            let member = nested.calledExpression.as(MemberAccessExprSyntax.self),
            member.declName.baseName.text == "map", let keys = member.base,
-           case .set(let key) = typedFacadeValueType(keys, scope: inner),
-           let source = decodeTypedFacadeValue(keys, scope: inner),
+           let source = choiceDomain(keys, scope: inner),
            let transform = collectionClosure(in: nested, scope: inner) {
-            let leaf = inner.extending(binding: transform.sourceName, to: .variable(transform.binder), shape: key)
+            let leaf = inner.extending(binding: transform.sourceName, to: .variable(transform.binder), shape: source.element)
             guard let body = decodeTypedFacadeValue(transform.body, scope: leaf) else { return nil }
-            members = .setMap(body, transform.binder, source)
+            members = .setMap(body, transform.binder, source.domain)
         } else if let literals = closure.body.as(ArrayExprSyntax.self) {
             let values = literals.elements.compactMap { decodeTypedFacadeValue($0.expression, scope: inner) }
             guard values.count == literals.elements.count else { return nil }
             members = .setLiteral(values)
         } else {
-            guard case .set = typedFacadeValueType(closure.body, scope: inner),
-                  let body = decodeTypedFacadeValue(closure.body, scope: inner) else { return nil }
-            members = body
+            guard let image = choiceDomain(closure.body, scope: inner) else { return nil }
+            members = image.domain
         }
-        return .unionAll(.setMap(members, closure.binder, domain))
+        return .unionAll(.setMap(members, closure.binder, input.domain))
     }
 
     /// Collection constructors over a set whose elements can be used as unique keys.

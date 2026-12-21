@@ -39,4 +39,11 @@ extension StructRangeMappingTests {
         try machine.send(.select)
         #expect(machine.state.chosen == 48)
     }
+
+    @Test("Set consumes the flattened image of an ordered range filter")
+    func filteredSetImage() throws {
+        var machine = try FilteredSetImages.Machine.makeMachine()
+        try machine.send(.collect)
+        #expect(machine.state.image == [0, 4, 5, 6, 7, 8, 9])
+    }
 }
