@@ -130,7 +130,8 @@ struct RootSearchBenchmarkTests {
     ) throws -> Bool {
         typealias Machine = SystemMachine<Spec>
         let report = try SwiftTLATesting.CheckReport(model: request.name, search: checked, describedBy: root, claims: claims)
-        guard report.witnesses.count == selected.intersection(Machine.reachabilityProperties).count else { return false }
+        guard report.outcome == .held,
+              report.witnesses.count == selected.intersection(Machine.reachabilityProperties).count else { return false }
         for (name, witness) in report.witnesses {
             guard let property = selected.first(where: { ClaimSelection<Machine>.name($0) == name }) else { return false }
             let turns = witness.steps.compactMap(\.turn)
@@ -146,7 +147,7 @@ struct RootSearchBenchmarkTests {
     ) throws {
         typealias Machine = SystemMachine<Spec>
         let root = try #require(initial.first)
-        let request = CheckRequest<Machine>(name, checking: selected, deadlock: nil, starts: { _ in
+        let request = CheckRequest<Machine>(name, checking: selected, deadlock: Machine._checksStopping ? .satisfied : nil, starts: { _ in
             .init(states: initial, failures: [])
         })
         let claims = try ClaimSelection<Machine>(model: name, selection: selected.map(ClaimSelection<Machine>.name))
@@ -172,7 +173,7 @@ struct RootSearchBenchmarkTests {
 
                 for cold in [true, false] {
                     let before = DispatchTime.now().uptimeNanoseconds
-                    let plan = try request.linkedSearch(initial: initial, maximumStates: 1_000_000, storage: storage, workers: 1)
+                    let plan = try request.linkedSearch(initial: initial, maximumStates: LinkedSearch.defaultMaximumStates, storage: storage, workers: 1)
                     let preparationMs = Self.milliseconds(since: before)
                     let rootStart = DispatchTime.now().uptimeNanoseconds
                     let checked = try request.checkReport(initial: initial, maximumStates: rootLimit, plan: plan, rootWorkers: workers)
@@ -240,12 +241,12 @@ struct RootSearchBenchmarkTests {
         let skuCount = Int(Self.environment["SWIFTTLA_ROOT_BENCH_SKUS"] ?? "8") ?? 8
         let depth = Int(Self.environment["SWIFTTLA_ROOT_BENCH_DEPTH"] ?? "9") ?? 9
         let seedCount = Int(Self.environment["SWIFTTLA_ROOT_BENCH_SEED_SKUS"] ?? String(min(4, skuCount - 3))) ?? 4
-        let rootLimit = Int(Self.environment["SWIFTTLA_ROOT_BENCH_ROOT_LIMIT"] ?? "250000") ?? 250_000
+        let rootLimit = Self.environment["SWIFTTLA_ROOT_BENCH_ROOT_LIMIT"].flatMap(Int.init) ?? LinkedSearch.defaultMaximumStates
         let scenarios = Set((Self.environment["SWIFTTLA_ROOT_BENCH_SCENARIOS"] ??
             "fulfillment_shared,protocol_queue,inventory_triple,inventory_shared").split(separator: ",").map(String.init))
         try #require(repetitions > 0 && (4...12).contains(skuCount) && (6...13).contains(depth))
         try #require(seedCount >= 0 && seedCount <= skuCount - 3)
-        try #require((1...1_000_000).contains(rootLimit))
+        try #require((1...LinkedSearch.defaultMaximumStates).contains(rootLimit))
         try #require(!Self.workerCounts.isEmpty && Self.workerCounts.allSatisfy { [1, 2, 4, 8].contains($0) })
 
         if scenarios.contains("fulfillment_shared") {

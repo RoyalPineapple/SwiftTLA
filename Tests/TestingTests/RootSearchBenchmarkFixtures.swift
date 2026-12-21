@@ -83,7 +83,7 @@ struct BenchmarkProtocolJournal {
     }
 
     @Action mutating func read() -> Int {
-        history
+        return history
     }
 }
 

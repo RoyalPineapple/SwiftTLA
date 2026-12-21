@@ -65,6 +65,64 @@ and temporal/symmetry conformance checks:
 ./scripts/local-validation.sh swiftpm-test "UpstreamParityTests"
 ```
 
+## Linked preparation and root search
+
+Run the native correctness checks from the package root. These tests use
+generated machines and need no TLC installation.
+
+```sh
+scripts/local-validation.sh swiftpm-test \
+  'RootSearchTests|RootShortestStopTests|RootTrapRecoveryTests|ChildProcessCheckTests' 4
+scripts/local-validation.sh swiftpm-test \
+  'LinkedBudgetTests|LinkedPreparationTests|WorkerCancellationTests' 4
+```
+
+The root tests force two sources to finish in reverse order and compare
+discovery order, labeled edges, verdicts and replay with one worker. A blocked
+process must give a shorter trace than a sibling's failing next turn. The
+child tests cover finished and blocked processes, crashes and recovery when
+a later source traps. The trap recovery and default preparation overlap tests
+require at least three active processors.
+
+The budget cases exercise 63, 64, 65 and 81 service states, a two-state
+service with 1,200 edges, and a partial row that consumes its admission
+budget. Cancellation must reach a background worker during a join, discard
+unfinished root work and leave no partial reduction for a retry.
+
+### Measuring traversal and child processes
+
+Use the opt-in release benchmarks separately. This small run compares one
+and eight root workers on two workloads. The `4` controls compiler jobs.
+
+```sh
+log="$(mktemp -t swifttla-root)"
+scenarios=fulfillment_shared,protocol_queue
+SWIFTTLA_ROOT_BENCH=1 SWIFTTLA_ROOT_BENCH_SCENARIOS="$scenarios" \
+  SWIFTTLA_ROOT_BENCH_WORKERS=1,8 SWIFTTLA_ROOT_BENCH_SKUS=4 SWIFTTLA_ROOT_BENCH_DEPTH=6 \
+  scripts/local-validation.sh swiftpm-test RootSearchBenchmarkTests 4 --release >"$log" 2>&1 &&
+  python3 scripts/summarize-root-search.py --scenarios "$scenarios" --workers 1,8 "$log"
+
+SWIFTTLA_LINKED_CHILD_BENCH=1 \
+  scripts/local-validation.sh swiftpm-test LinkedChildBenchmarkTests 4 --release
+```
+
+`ROOT_BENCH` keeps preparation serial and compares each concrete and planned
+search against the serial graph, including projected edges, claims and live
+witness replay. Fulfillment can merge private audit choices. The journal's
+receipts distinguish every history. Each cold and warm pair shares one
+concrete timing. Total time adds preparation and traversal per sample.
+The separate validation time includes replay. The
+[summarizer](../scripts/summarize-root-search.py) includes a five-process
+recipe with rotating worker order and both Inventory
+controls. It checks coverage and reports medians, paired wins and cumulative
+process peak memory when available. Pass `--repetitions` to match
+`SWIFTTLA_ROOT_BENCH_REPETITIONS` within each log.
+
+`LINKED_CHILD` times separate fulfillment checker processes for serial
+concrete recovery, a cold check and a warm check sharing the cold cache.
+The elapsed time includes launch, checking, any replay and publication,
+and report decoding. Compare these lines separately from traversal timings.
+
 ## What hosted CI runs
 
 On branches with the manual upstream suite, automatic CI runs the ordinary
