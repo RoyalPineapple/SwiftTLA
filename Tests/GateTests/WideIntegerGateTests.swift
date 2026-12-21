@@ -51,6 +51,30 @@ struct WideIntegerGateTests {
         #expect(wide.configuration.contains("INVARIANT update_defined"))
     }
 
+    @Test func theMinimumLiteralIsRepresentableButItsNegationStillOverflows() throws {
+        func model(_ number: String) -> String {
+            """
+            @TLAModel struct Minimum {
+                private(set) var value = \(number)
+                @Action mutating func flip() { value = -value }
+            }
+            """
+        }
+        let named = try export(model("Int.min"))
+        #expect(named.tla.contains(#"Init == value = <<"__SwiftTLA_UTF8_V1__INT64", -32768, 0, 0, 0>>"#))
+        #expect(named.tla.contains("flip_defined == __SwiftIntCanSubtract("))
+        for spelling in ["-9_223_372_036_854_775_808", "-9223372036854775808"] {
+            let literal = try export(model(spelling))
+            #expect(literal.tla == named.tla)
+            #expect(literal.configuration == named.configuration)
+        }
+        for spelling in ["9223372036854775808", "-9223372036854775809", "-18446744073709551616"] {
+            let result = Gate.check(source: model(spelling), file: "Integers.swift")
+            #expect(result.models.isEmpty)
+            #expect(result.diagnostics.contains { $0.message.contains("integer literal") })
+        }
+    }
+
     @Test func aWideSettingIsBoundToAModuleDefinition() throws {
         let module = try export("""
             @TLAModel struct Configured {
