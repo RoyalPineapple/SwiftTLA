@@ -3721,6 +3721,8 @@ package enum ModelParser {
         package let branchLocations: [Int: String]
         package let invariantLocations: [String: String]
         package let declarationLocations: DeclarationLocations
+        /// The reached Swift library declarations, by Swift name. Nil when a dependency cannot be represented here.
+        package let reachedLibrarySources: [String: String]?
     }
 
     /// Parses one model and throws the first source diagnostic.

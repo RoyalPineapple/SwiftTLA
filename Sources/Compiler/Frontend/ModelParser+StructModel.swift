@@ -38,7 +38,26 @@ extension ModelParser {
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations)
+            declarationLocations: parser.declarationLocations,
+            reachedLibrarySources: reachedLibrarySources(of: specification, from: input.linkedLibrarySources))
+    }
+
+    /// The implicit instances contain precisely the Swift libraries reached by the parser, including nested calls.
+    private static func reachedLibrarySources(of specification: TLASpec, from sources: [String: LinkedDeclarations.LibrarySource])
+        -> [String: String]? {
+        let builtInImports: Set<String> = [FunctionsModule.module.name, ZSequences.module.name]
+        var reached: [String: String] = [:]
+        var pending = [specification]
+        while let module = pending.popLast() {
+            guard module.imports.allSatisfy({ builtInImports.contains($0.name) }) else { return nil }
+            for instance in module.moduleInstances {
+                guard instance.name == instance.module.name, instance.arguments.isEmpty,
+                      case .declaration(let source, formalModule: nil) = sources[instance.name] else { return nil }
+                reached[instance.name] = source
+                pending.append(instance.module)
+            }
+        }
+        return reached
     }
 }
 
