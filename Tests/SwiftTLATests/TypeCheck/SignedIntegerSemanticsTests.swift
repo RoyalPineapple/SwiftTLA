@@ -1,3 +1,4 @@
+import SwiftTLAExport
 import SwiftTLACompilerSupport
 import Foundation
 @testable import SwiftTLA
@@ -31,7 +32,7 @@ import Testing
             (1_000_000_000_999_999_999, "(1000000000 * 1000000000 + 999999999)"),
             (1_000_000_001_000_000_000, "((1 * 1000000000 + 1) * 1000000000 + 0)"),
             (-1_000_000_000_000_000_000, "(-1000000000 * 1000000000 + 0)"),
-            (-1_000_000_000_000_000_001, "(-1000000000 * 1000000000 - 1)"),
+            (-1_000_000_000_000_000_001, "(-1000000000 * 1000000000 - 1)")
         ]
         func expectedConfiguredWord(_ value: Int) -> String {
             var high = value
@@ -46,15 +47,14 @@ import Testing
         }
         for (value, expected) in radixBoundaries {
             #expect(TLAValue.int(value).description == expected)
-            let specification = TLASpec(name: "MinimumIntegerLiteral", variables: [NamedVar(
-                name: "minimum", initialization: .value(.int(value)), generatedSwiftType: "Int", origin: .source)],
-                actions: [], invariants: [])
-            let compilation = try specification.compile()
             do {
-                let rendered = try compilation.productExport().tlaBundle.tla
-                let scalar = (-2_147_483_648...2_147_483_647).contains(value)
-                    ? expected : expectedConfiguredWord(value)
-                let assignment = "  /\\ minimum = \(scalar)"
+                let rendered = try checkedModel(source: """
+                    @TLAModel struct MinimumIntegerLiteral {
+                        private(set) var minimum: Int = \(value)
+                    }
+                    """, declaration: "MinimumIntegerLiteral").exported().tla
+                let scalar = Int32(exactly: value) == nil ? expectedConfiguredWord(value) : String(value)
+                let assignment = "Init == minimum = \(scalar)"
                 #expect(rendered.split(separator: "\n").contains(Substring(assignment)))
             } catch {
                 Issue.record("A valid signed literal \(value) failed its emitted-output check: \(error)")
