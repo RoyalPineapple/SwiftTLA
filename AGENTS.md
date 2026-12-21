@@ -65,7 +65,7 @@ Then discover that it really is.
 
 - Author a model in one way: a plain Swift struct marked `@TLAModel`, with state in `private(set) var` properties. The generated machine runs the author's own compiled methods. A model has three kinds of method:
   - `@Action`: an input. The application sends it; the checker tries it in every state.
-  - `@Step`: a `private` synchronous method awaited only by the model's one `@Process` (a `private static async throws` function) and the `async` helpers it awaits. Each awaited step is one atomic turn. The process is plain Swift control flow: loops, `if`, values returned by steps.
+  - `@Process` schedules internal work. A private mutating instance process groups each synchronous region into one atomic turn. A private static process orders turns. Both are `async throws`. A private synchronous `@Step` gives an awaited turn a deliberate boundary and name. Only a process or its async procedures can await it. A linked value call suspends the caller until its result is delivered. The caller resumes in a separate turn.
   - A plain `func`: a helper. Plain Swift recursion, local functions and closure parameters are allowed.
 - The model words are macros: `try #when(condition)`, `let x = try #oneOf(values)`, `#anyOf(values)` for starting values, `#choose(from: values) { test }`. Every other operator keeps its Swift meaning; a Swift trap is a finding.
 - Outputs are the cases of an `@Outputs` enum, and only an enum. Claims are computed properties (`@Invariant`, `@Reachable`, `@Temporal`, `@Constraint`, `@ActionConstraint`, `@Assumption`, `@StateView`, `@Symmetry`, `@Refinement`), named by the property; `@TLAName` renames. Fairness is `@Fair`, `@Fair(.strong)`, `@Fair(.each)`, `@Unfair` or a `@Fairness` group.
