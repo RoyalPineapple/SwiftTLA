@@ -5,6 +5,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
+import enum SwiftTLAGateCore.InPlaceStepSyntax
 
 // MARK: - Shared parsing and verification
 
@@ -61,6 +62,7 @@ package enum ModelSourceCompiler {
 
     /// What the syntax parser read from one model declaration, before compilation.
     struct ParsedModel {
+        let authored: StructModelSyntax
         let typeName: String
         let members: MemberBlockItemListSyntax
         let header: SpecTypeHeader
@@ -144,7 +146,7 @@ package enum ModelSourceCompiler {
         input.invariantLocation = invariantLocation
         input.armLocation = armLocation
         input.effectBinding = model.effectDeclaration.map { _ in "outputs" }
-        return ParsedModel(typeName: model.typeName, members: withGenerated, header: header,
+        return ParsedModel(authored: model, typeName: model.typeName, members: withGenerated, header: header,
             effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
@@ -176,17 +178,17 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
-        inPlaceSteps: Set<String>? = nil,
+        inPlaceSteps inPlaceStepsFromSource: Set<String>? = nil,
         ownPart: Bool = false, checkedModel: SwiftTLACheckedModel.Model? = nil,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
         // Read from the authored source before its `try`s are blanked: they mark where a step can refuse or throw.
-        let inPlaceSteps = inPlaceSteps ?? declaration.as(StructDeclSyntax.self).map { InPlaceStepSyntax.methods(of: $0) } ?? []
+        let inPlaceSteps = inPlaceStepsFromSource ?? declaration.as(StructDeclSyntax.self).map { InPlaceStepSyntax.methods(of: $0) } ?? []
         // The source driver has no macro callback. Read its process before stripping try/throws.
         var checkedModel = checkedModel
-        if checkedModel == nil, let model = declaration.as(StructDeclSyntax.self),
+        if inPlaceStepsFromSource == nil, checkedModel == nil, let model = declaration.as(StructDeclSyntax.self),
            model.memberBlock.members.contains(where: { member in
                member.decl.as(FunctionDeclSyntax.self)?.attributes.contains {
                    $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process"
@@ -271,17 +273,16 @@ package enum ModelSourceCompiler {
                 }
             }
         }
-        if let authored = try? StructModelSyntax.read(declaration) {
-            for action in authored.actions {
-                let function = Syntax(action.function)
-                surface.actionLocations[action.swiftName] = locate?(function, function)
-            }
-            surface.authoredStruct = authored.generatedMachineFacts
-            surface.authoredStruct?.process?.handed = facts.processHandedValues
-            surface.authoredStruct?.process?.procedures = facts.processProcedureCalls
-            surface.authoredStruct?.process?.destinations = facts.processDestinations
-            for name in inPlaceSteps { surface.authoredStruct?.actions[name]?.refusesBeforeWriting = true }
+        let authored = read.authored
+        for action in authored.actions {
+            let function = Syntax(action.function)
+            surface.actionLocations[action.swiftName] = locate?(function, function)
         }
+        surface.authoredStruct = authored.generatedMachineFacts
+        surface.authoredStruct?.process?.handed = facts.processHandedValues
+        surface.authoredStruct?.process?.procedures = facts.processProcedureCalls
+        surface.authoredStruct?.process?.destinations = facts.processDestinations
+        for name in inPlaceSteps { surface.authoredStruct?.actions[name]?.refusesBeforeWriting = true }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
             if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {
