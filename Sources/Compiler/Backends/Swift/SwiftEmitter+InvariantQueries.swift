@@ -18,9 +18,7 @@ extension StructModelSyntax {
         var result: [String: GeneratedSurface.AuthoredStruct.Query] = [:]
         for property in properties where property.role == .invariant {
             guard let declaration = property.declaration.as(VariableDeclSyntax.self) else { continue }
-            let access = declaration.modifiers.map(\.name.text)
-            guard !access.contains("private"), !access.contains("fileprivate") else { continue }
-            let visibility = access.contains("public") ? "public " : access.contains("package") ? "package " : ""
+            guard let visibility = InvariantQueries.access(declaration.modifiers) else { continue }
             let requirement = claims.first { ($0.name.tla ?? $0.name.swift) == property.name }?.requirements
             let context: GeneratedSurface.AuthoredStruct.Query.Context
             if let requirement, !requirement.needsMachine, !requirement.needsMembers {
@@ -47,6 +45,43 @@ struct InvariantQueries {
     var state = ""
     var snapshot = ""
     var machine = ""
+
+    static func access(_ modifiers: DeclModifierListSyntax) -> String? {
+        let access = modifiers.map(\.name.text)
+        guard !access.contains("private"), !access.contains("fileprivate") else { return nil }
+        return access.contains("public") ? "public " : access.contains("package") ? "package " : ""
+    }
+
+    struct Selection {
+        let getter: String
+        let property: String
+        let access: String
+        let read: String
+    }
+
+    /// Keep the checker's property ID inside the token. Only the author's
+    /// eligible Swift names construct it, at the getter's access level.
+    static func selector(
+        _ name: String, for group: [Selection], owner: String, readable: Bool
+    ) -> String {
+        let readType = "@Sendable (\(owner)) -> \(nativeBoolType)"
+        let members = group.map { entry in
+            let read = readable ? ", read: { \(entry.read)($0) }" : ""
+            return "\(entry.access)static var `\(entry.getter)`: Self { Self(.\(entry.property)\(read)) }"
+        }
+        return """
+        public struct \(name): Sendable {
+            fileprivate let _property: Machine.Property
+            \(readable ? "fileprivate let _read: " + readType : "")
+            private init(_ property: Machine.Property\(readable ? ", read: @escaping " + readType : "")) {
+                self._property = property
+                \(readable ? "self._read = read" : "")
+            }
+            \(members.joined(separator: "\n"))
+        }
+
+        """
+    }
 }
 
 extension SwiftEmitter {
@@ -84,23 +119,11 @@ extension SwiftEmitter {
             if let existing = selectors[group.count] { return existing }
             selectors[group.count] = name
             let readable = group.allSatisfy { $0.query.context != .machine }
-            let readType = "@Sendable (\(owner)) -> \(nativeBoolType)"
-            let members = group.map { entry in
-                let read = readable ? ", read: { Machine._readInvariant\(entry.ordinal)($0) }" : ""
-                return "\(entry.query.access)static var `\(entry.getter)`: Self { Self(.\(entry.property)\(read)) }"
+            let selections = group.map {
+                InvariantQueries.Selection(getter: $0.getter, property: $0.property, access: $0.query.access,
+                    read: "Machine._readInvariant\($0.ordinal)")
             }
-            output.owner += """
-            public struct \(name): Sendable {
-                fileprivate let _property: Machine.Property
-                \(readable ? "fileprivate let _read: " + readType : "")
-                private init(_ property: Machine.Property\(readable ? ", read: @escaping " + readType : "")) {
-                    self._property = property
-                    \(readable ? "self._read = read" : "")
-                }
-                \(members.joined(separator: "\n"))
-            }
-
-            """
+            output.owner += InvariantQueries.selector(name, for: selections, owner: owner, readable: readable)
             return name
         }
         func methods(_ name: String, _ group: [Entry], loading load: String, throwing: Bool = false, onModel: Bool = false) -> String {
