@@ -5,6 +5,8 @@ import SwiftTLACompiler
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
+import TLAPlusParser
+import TLAPlusSyntax
 import UpstreamParity
 
 func checkedModel(source: String, declaration: String, file: String = "Model.swift") throws -> Model {
@@ -42,6 +44,14 @@ struct CheckedTurn {
     }
 
     func action(_ name: String) throws -> String { try identifier(name).text }
+
+    func definition(_ name: String) throws -> String {
+        let parsed = TLAPlusParser.Parser.parse(source: bundle.tla)
+        try #require(!parsed.hasError)
+        let definitions = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }.filter { $0.definedName == name }
+        try #require(definitions.count == 1, "Expected one definition of \(name)")
+        return try #require(definitions.first).body.trimmedDescription
+    }
 
     /// The arithmetic sites in the straight-line test fixtures, operands before their parent.
     func arithmetic(_ name: String) throws -> [Op] {
