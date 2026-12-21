@@ -488,10 +488,10 @@ struct EnumReader {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
         let known = [
             "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement",
-            "FiniteTLAValueDomain", "FormalCollectionElement"
+            "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible"
         ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
-            throw expressions.refuse(other, "An enum is plain or `String` here, and may be `CaseIterable`.")
+            throw expressions.refuse(other, "An enum is plain, `Int` or `String` here, and may be `CaseIterable`.")
         }
         guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic enum is not in the subset.") }
         let stringNil = inherited.contains("NoneEncodedOptionalElement")
@@ -500,6 +500,9 @@ struct EnumReader {
         }
         if inherited.contains("Int") { return try integerEnum(declaration, inherited: inherited) }
         let tag = try tagField(declaration)
+        let rawDomain = inherited.contains("String") && inherited.contains("FiniteTLAValueDomain") && !declaration.attributes.has(Vocabulary.outputs)
+        var rawSpellings: Set<[UInt8]> = []
+        var hasAliases = false
         var cases: [ModelType.Enumeration.Case] = []
         for member in declaration.memberBlock.members {
             guard let list = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
@@ -551,6 +554,18 @@ struct EnumReader {
                 }
                 let labels = Set(fields.map(\.name))
                 guard labels.count == fields.count else { throw expressions.refuse(element, "Each associated value needs a distinct label.") }
+                if rawDomain, fields.isEmpty {
+                    let raw = element.rawValue?.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue ?? element.name.text
+                    guard rawSpellings.insert(Array(raw.utf8)).inserted else {
+                        throw expressions.refuse(element, "Each String case needs a distinct raw spelling.")
+                    }
+                    // Swift can spell the same canonical string two ways. The finite
+                    // domain must expose just the first representative for each one.
+                    if cases.contains(where: { $0.rawValue == raw }) {
+                        hasAliases = true
+                        continue
+                    }
+                }
                 guard !cases.contains(where: { other in
                     other.text == text && (!declaration.attributes.has(Vocabulary.outputs)
                         || other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
@@ -565,7 +580,7 @@ struct EnumReader {
         let outputs = declaration.attributes.has(Vocabulary.outputs)
         let iterable = inherited.contains("CaseIterable") || stringNil
         let finite = (iterable || inherited.contains("FiniteTLAValueDomain")) && !outputs && cases.allSatisfy { $0.fields.isEmpty }
-        let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"))
+        let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"), aliases: hasAliases)
         if declaration.attributes.has("TLATag"), outputs || !cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Put `@TLATag` on an enum whose cases carry payloads.")
         }
@@ -576,7 +591,7 @@ struct EnumReader {
         if type.tagged && iterable && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }
-        return Declared(type: type, isCaseIterable: iterable, isFiniteDomain: finite)
+        return Declared(type: type, isCaseIterable: iterable && !hasAliases, isFiniteDomain: finite)
     }
 }
 

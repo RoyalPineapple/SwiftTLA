@@ -2,22 +2,23 @@ import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
+@testable import UpstreamParity
 
 struct EnumDomainTests {
-  private func renderIntegerToggle(named name: String, withTypeInvariant: Bool = false) throws -> RenderedSpecification {
+  private func renderIntegerToggle(named name: String, withTypeInvariant: Bool = false) throws -> any GraphSpecification {
     let invariant = withTypeInvariant ? #"@TLAName("TypeOK") @Invariant var definedMode: Bool { mode == .idle || mode == .active }"# : ""
-    return try CompiledModel(source: """
+    return try CheckedGraphSpecification(source: """
       @TLAName("\(name)") @TLAModel
       struct IntegerToggle {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
-        var mode: Mode = .idle
+        private(set) var mode: Mode = .idle
 
         @Action mutating func toggle() {
           mode = mode == .idle ? .active : .idle
         }
         \(invariant)
       }
-      """, declarationNamed: "IntegerToggle").render()
+      """, file: "IntegerToggle.swift", declaration: "IntegerToggle")
   }
 
   @Test("Int-backed enum TLA+ output uses raw values")
@@ -29,17 +30,17 @@ struct EnumDomainTests {
 
   @Test("String-backed enum defaults use canonical Swift strings in TLA+ output")
   func stringEnumTLAOutput() throws {
-    let tla = try CompiledModel(source: #"""
+    let tla = try CheckedGraphSpecification(source: #"""
       @TLAModel
       struct StringEnum {
         enum Status: String, CaseIterable { case on = "e\u{301}", off }
-        var state: Status = .on
+        private(set) var state: Status = .on
 
         @Action mutating func toggle() {
           state = state == .on ? .off : .on
         }
       }
-      """#, declarationNamed: "StringEnum").render().tlaBundle.tla
+      """#, file: "StringEnum.swift", declaration: "StringEnum").tlaBundle.tla
     #expect(tla.contains("state = \(TLAValue.string("é").description)"))
     #expect(tla.contains("toggle =="))
   }
@@ -54,15 +55,15 @@ struct EnumDomainTests {
 
   @Test("Enum vars work with stays expression")
   func enumStays() throws {
-    let tla = try CompiledModel(source: """
+    let tla = try CheckedGraphSpecification(source: """
       @TLAModel
       struct EnumStays {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
-        var phase: Mode = .idle
+        private(set) var phase: Mode = .idle
 
         @Action mutating func noop() throws { try #when(phase == .idle) }
       }
-      """, declarationNamed: "EnumStays").render().tlaBundle.tla
+      """, file: "EnumStays.swift", declaration: "EnumStays").tlaBundle.tla
     #expect(tla.contains("UNCHANGED phase"))
   }
 
@@ -88,7 +89,7 @@ struct EnumDomainTests {
     #expect(graph.transitions[active]?.first?.target.state.mode.rawValue == 0)
     #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.toggle, .toggle])
     #expect(graph.safetyViolations.isEmpty)
-    #expect(try compiledFixture(IntEnumToggleModel.self, in: "EnumDomainFixtures.swift").render().tlaBundle.tla.contains("mode = 0"))
+    #expect(try checkedFixture(IntEnumToggleModel.Machine.self, in: "EnumDomainFixtures.swift").tlaBundle.tla.contains("mode = 0"))
   }
 
   @Test("authored identity overrides on enum state are rejected",
@@ -142,6 +143,7 @@ struct EnumDomainTests {
     #expect(graph.transitions[off]?.first?.target.state.status == .on)
     #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.toggle, .toggle])
     #expect(graph.safetyViolations.isEmpty)
-    #expect(try compiledFixture(StringEnumToggleModel.self, in: "EnumDomainFixtures.swift").render().tlaBundle.tla.contains("status = \(TLAValue.string("é").description)"))
+    let output = try checkedFixture(StringEnumToggleModel.Machine.self, in: "EnumDomainFixtures.swift")
+    #expect(output.tlaBundle.tla.contains("status = \(TLAValue.string("é").description)"))
   }
 }
