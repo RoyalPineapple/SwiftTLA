@@ -403,6 +403,7 @@ final class Translator {
         if words != nil, op == .closedRange || op == .halfOpenRange {
             throw ExportDefect("Cannot store a range with 64-bit integer bounds")
         }
+        if op == .setFlatten, let product = try recordProduct(operands[0], scope) { return product }
         // A forced union view already has a definedness test on its payload.
         if op == .optionalUnwrap, let payload = operands[0].unionProjection {
             return try self.expression(payload, scope)
@@ -502,7 +503,7 @@ final class Translator {
         return .ifThenElse(matches, .infix(.equal, .prefix(.domain, payload), labels), .bool(false))
     }
 
-    private func property(_ name: String) throws(ExportDefect) -> TLAName {
+    func property(_ name: String) throws(ExportDefect) -> TLAName {
         guard let checked = TLAName(name) else { throw ExportDefect("`\(name)` is not a TLA+ identifier") }
         return checked
     }
