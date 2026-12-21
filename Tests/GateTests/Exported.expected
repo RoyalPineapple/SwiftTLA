@@ -49,7 +49,8 @@ Relay ok 10
 Rounds ok 9
 SafetyCounter ok 10
 Seats ok 2
-SeatsAmbiguous violates take_defined
+SeatsAmbiguous ok 2
+SeatsUnavailable violates take_defined
 Selection ok 80
 SharedCounter ok 4
 Shelf ok 624
@@ -58,6 +59,7 @@ Signal ok 3
 SimplePanel ok 2
 SimpleSwitch ok 2
 SimpleWorker ok 3
+SmallestSequence ok 2
 Statuses ok 2
 StepHistory ok 4
 Stuck deadlocks

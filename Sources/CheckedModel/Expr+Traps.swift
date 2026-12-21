@@ -35,7 +35,7 @@ extension Expr {
     }
 
     /// Whether evaluating this expression can stop the program, not counting what a helper it
-    /// calls does: an operation that can trap, `#choose` (exactly one element must match), or a
+    /// calls does: an operation that can trap, `#choose` (at least one element must match), or a
     /// dictionary literal whose keys are not written out and different.
     public var canTrapItself: Bool {
         switch kind {
