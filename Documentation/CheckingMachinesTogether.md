@@ -507,6 +507,11 @@ model values, `LightIDs`; `swifttla-export --copies lights=2` writes
 parameter ranges over that set, `lights[id]?.toggle()` runs the copy's action
 only when the model holds the id, and a member's claim holds of every copy.
 
+For linked copies, `swifttla-export --copies lights=2` also writes an inbox
+and an outbox for each live id. Each delivery takes a message from that
+id's queue and is weakly fair for that id. Removing a light drops its
+messages. Adding it again starts it with empty queues.
+
 Beside `<Name>.tla` and `<Name>.cfg`, `swifttla-export` writes
 `<Name>.names.json`: the Swift name behind each TLA+ variable and action
 (`chime_inbox` is `$chime.inbox`, `chime_receive` is `$chime.receive`,
@@ -520,8 +525,7 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 - A linked member's capacity comes from a literal, not from a configuration
   field.
 - Copies with temporal claims and copies that hold members of their own.
-- TLA+ export of linked copies, copies with a `@Process`, and copies of a
-  member with helpers.
+- TLA+ export of copies with a `@Process` or helpers.
 - The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a member made with values, a member with temporal claims,
   or a member that starts with `#anyOf`.

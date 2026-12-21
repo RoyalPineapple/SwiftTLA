@@ -72,7 +72,9 @@ extension Model {
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
             // The step must run without a trap for every choice too.
-            var step = TLA.call(names.actions[index], parameters.map { .name($0) })
+            let call = TLA.call(names.actions[index], parameters.map { .name($0) })
+            var step = call
+            var domains: [TLA] = []
             var defined = body.defined
             for (position, parameter) in action.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
@@ -81,6 +83,7 @@ extension Model {
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
+                domains.insert(domain.tla, at: 0)
                 step = .quantified(.exists, parameters[position], in: domain.tla, step)
                 defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])
             }
@@ -93,6 +96,10 @@ extension Model {
             case .none: break
             case .weak: fairness.append(.fairness(.weak, variables, step))
             case .strong: fairness.append(.fairness(.strong, variables, step))
+            case .weakEach, .strongEach:
+                var each = TLA.fairness(action.fairness == .weakEach ? .weak : .strong, variables, call)
+                for position in parameters.indices.reversed() { each = .quantified(.forAll, parameters[position], in: domains[position], each) }
+                fairness.append(each)
             }
         }
         declarations.append(.define(names.next, as: .disjunction(steps)))
@@ -123,8 +130,6 @@ extension Model {
         // behind it. The room check is left out of each take: a full queue waits, it does not refuse.
         var takers: [TLA] = []
         for (index, take) in takes.enumerated() {
-            let body = try sequencer.step(take.body, .init())
-            declarations.append(.define(names.takes[index], as: formula(body.transition, names)))
             var queue = TLA.name(names.fields[take.field.index])
             var type = fields[take.field.index].type
             for position in take.path {
@@ -132,7 +137,16 @@ extension Model {
                 queue = .field(queue, TLAName(declared.fields[position].name)!)
                 type = declared.fields[position].type
             }
-            takers.append(.infix(.or, .infix(.equal, queue, .tuple([])), .prefix(.enabled, .name(names.takes[index]))))
+            // The same id must select both the queue and the receiver that can take its front.
+            let domain: TLA? = take.address == nil ? nil : .prefix(.domain, queue)
+            let parameters = domain == nil ? [] : [names.position]
+            let arguments = parameters.map { TLA.name($0) }
+            let body = try sequencer.step(take.body, .init(parameters: arguments))
+            declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names)))
+            if domain != nil { queue = .apply(queue, arguments) }
+            let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
+            let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
+            takers.append(domain.map { .quantified(.forAll, names.position, in: $0, accepts) } ?? accepts)
         }
         if !takers.isEmpty {
             declarations.append(.define(names.unaccepted, as: .conjunction(takers)))

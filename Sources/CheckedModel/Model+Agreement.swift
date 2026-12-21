@@ -56,10 +56,18 @@ extension Model {
                 }
                 type = declared.fields[position].type
             }
+            if let address = take.address {
+                guard address.domain == .wholeType, case .dictionary(let key, let value) = type,
+                    case .identifier(let model) = key, key == address.type, pools.contains(where: { $0.model == model })
+                else {
+                    throw Expr.Malformed(description: "\(take.name.swift) needs a queue keyed by \(address.type)")
+                }
+                type = value
+            }
             guard case .array = type else {
                 throw Expr.Malformed(description: "\(take.name.swift) takes from a \(type), which is no queue")
             }
-            try check(take.body, parameters: [])
+            try check(take.body, parameters: take.address.map { [$0.type] } ?? [])
         }
         for temporal in temporals {
             for (index, parameter) in temporal.parameters.enumerated() {
