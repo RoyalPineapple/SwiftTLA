@@ -124,7 +124,13 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// The state limit the search ran with.
     public let maximumStates: Int
     /// The distinct states the search reached. Nil when the check crashed: the search did not finish counting.
-    public let distinctStates: Int?
+    public internal(set) var distinctStates: Int?
+    /// The linked roles considered by this check and the reason each stayed concrete, if any.
+    public internal(set) var linkedRoles: [LinkedCheckScope]?
+    /// Explored parent keys when the search merged equivalent linked states.
+    public internal(set) var exploredKeys: Int?
+    /// True when the checker replayed all reported reduced witnesses on concrete machines.
+    public internal(set) var replayedLinkedWitnesses: Bool?
     /// The transitions between them that the search kept. Nil when the check crashed.
     public let transitions: Int?
     /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the
@@ -190,6 +196,8 @@ public struct CheckReportUnavailable: Error, CustomStringConvertible {
 /// The report as the first child writes it on standard output, between two marker lines, and as the parent reads it.
 /// The author's own code may print too, so the markers say where the report is.
 enum ReportOutput {
+    static let discovery = "SWIFTTLA-LINKED-DISCOVERY\n"
+    static let discovered = "SWIFTTLA-LINKED-READY\n"
     static let begin = "SWIFTTLA-REPORT-BEGIN"
     static let end = "SWIFTTLA-REPORT-END"
 

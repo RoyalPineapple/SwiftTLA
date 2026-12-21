@@ -50,7 +50,7 @@ extension ModelExpansion {
                 value = "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))"
             } else {
                 input = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
-                value = linked ? "SwiftTLA.look(\(name.text)[dynamicMember: \\.self])" : name.text
+                value = linked ? "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))" : name.text
             }
             let storage = held ? "_" + name.sourceIdentifierName : name.text
             fields.append(InitializerField(name: name, type: input, setting: variable.bindingSpecifier.tokenKind == .keyword(.let),

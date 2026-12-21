@@ -386,7 +386,7 @@ package struct FairComponentVerdict {
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
         fileprivate static var _configurationIdentity: String {
-            "aba0f742dac899cbd17910b44b5d6ad33729df3613c1816f7f8c8fb817679d0e"
+            "4c1d11caecb27b304aafe2f0c491f045ea0da5b02bd75764c0f0acef0c4b0e67"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -458,7 +458,7 @@ package struct FairComponentVerdict {
             "FairComponentVerdict"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "aba0f742dac899cbd17910b44b5d6ad33729df3613c1816f7f8c8fb817679d0e"
+            "4c1d11caecb27b304aafe2f0c491f045ea0da5b02bd75764c0f0acef0c4b0e67"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {

@@ -67,6 +67,10 @@ public struct CheckMacro: ExpressionMacro {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         SwiftTLATesting._runCheckInChild(\(child))
                     }
+                }, recovering: {
+                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
+                        SwiftTLATesting._runCheckInChild(recovering: true, \(child))
+                    }
                 }, tracing: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent]) {
                         SwiftTLATesting._runTracedCheckInChild(\(child))

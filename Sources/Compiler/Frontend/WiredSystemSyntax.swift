@@ -135,8 +135,8 @@ package enum WiredSystemSyntax {
     }
 
     /// A peer goes through the front door: the model does not own it, so its own actions, steps and helpers reach it
-    /// only through its door and its @Outputs method, never by calling it or reading it. Its claims may read it: the check sees everything.
-    /// `removed` holds the parts that are no own code (members, claims, the init that builds the members).
+    /// only through its door and its @Outputs method, never by calling it or reading it.
+    /// `removed` holds the parts that are no own code (members, the init that builds the members).
     private static func checkLinkedReachedByFrontDoor(_ system: StructDeclSyntax, peers: Set<String>,
                                                       removed: Set<SyntaxIdentifier>) throws {
         guard !peers.isEmpty else { return }
@@ -150,13 +150,13 @@ package enum WiredSystemSyntax {
             }
             if let found = finder.found {
                 let name = found.baseName.text
-                if name == "look" {
-                    throw SourceParseDiagnostic(message: "Only a claim reads a @Linked member with look: the model's own "
-                        + "code learns about it from its outputs, in an @Outputs method.", source: found)
+                if name.hasPrefix("$") || name.hasPrefix("_") {
+                    throw SourceParseDiagnostic(message: "An @Linked member runs independently. Check its state inside "
+                        + "that member, or handle its output here.", source: found)
                 }
                 throw SourceParseDiagnostic(message: "'\(name)' is @Linked: the model does not own it, so its own code "
                     + "cannot call it or read it. Send it an action with $\(name).send(_:), and take its outputs in an "
-                    + "@Outputs method; a claim reads it with look($\(name).field). Mark it @Owned to own it.", source: found)
+                    + "@Outputs method. Mark it @Owned to own it.", source: found)
             }
         }
     }
@@ -172,9 +172,19 @@ package enum WiredSystemSyntax {
         }
 
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-            // `look` opens what a door shows: a claim's word.
-            if found == nil, node.baseName.text == "look", node.parent?.is(FunctionCallExprSyntax.self) == true {
+            let name = node.baseName.text
+            if found == nil, name.hasPrefix("_"), peers.contains(String(name.dropFirst())) {
                 found = node
+                return .skipChildren
+            }
+            if found == nil, name.hasPrefix("$"), peers.contains(String(name.dropFirst())) {
+                let base = node.parent?.as(MemberAccessExprSyntax.self).flatMap {
+                    $0.declName.id == node.id ? Syntax($0) : nil
+                } ?? Syntax(node)
+                if let access = base.parent?.as(MemberAccessExprSyntax.self),
+                   !["send", "insert", "removeValue"].contains(access.declName.baseName.text) {
+                    found = node
+                }
                 return .skipChildren
             }
             guard found == nil, peers.contains(node.baseName.text) else { return .skipChildren }
@@ -412,7 +422,7 @@ package enum WiredSystemSyntax {
             + handlers.map { Syntax($0.declaration).id })
         // A handler is own code: it may not call or read a linked member either.
         try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)),
-            removed: removed.subtracting(handlers.map { Syntax($0.declaration).id }))
+            removed: removed.subtracting(handlers.map { Syntax($0.declaration).id } + claims.map { Syntax($0.declaration).id }))
         let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers)
         // A configured model builds its members in its init and is rebuilt from its Configuration for each step, so
         // its own actions and @Outputs methods may reach its members. State of its own would need the init to start it

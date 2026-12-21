@@ -109,5 +109,5 @@ struct StuckBell {
         }
     }
 
-    @Reachable var waitsWhileLit: Bool { look($lamp.lit) && !isIdle && pendingDeliveries == [.sentTo_lamp] }
+    @Reachable var waitsWhileLit: Bool { bell.presses == 2 && !isIdle && pendingDeliveries == [.sentTo_lamp] }
 }

@@ -17,10 +17,19 @@ final class Translator {
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
 
-    init(_ model: Model, _ names: Names) {
+    private let linked: LinkedEncoding?
+
+    private func current(_ index: Int) -> TLA {
+        let variable = TLA.name(names.fields[index])
+        return linked?.decode(variable, field: index) ?? variable
+    }
+
+    init(_ model: Model, _ names: Names, linked: LinkedEncoding? = nil) {
+        self.linked = linked
         self.model = model
         self.names = names
         self.reads = model.helperReads
+        if linked != nil { modules.insert(.tlc) }
     }
 
     /// A recursive call cannot inline its own body after an assignment. Pass the fields
@@ -68,7 +77,7 @@ final class Translator {
         _ index: Int, _ helper: RecursiveHelper, _ parts: [Translated], _ scope: Scope
     ) throws(ExportDefect) -> Translated {
         var next = parts.map(\.tla)
-        next += helper.fields.map { scope.assigned[$0.id] ?? .name(names.fields[$0.id]) }
+        next += helper.fields.map { scope.assigned[$0.id] ?? current($0.id) }
         var conditions = parts.map(\.defined)
         var progress: TLA?
         if scope.caller == index {
@@ -206,7 +215,7 @@ final class Translator {
             let key = TLA.name(names.position)
             return Translated(
                 tla: .map(.apply(function.tla, [key]), names.position, in: .prefix(.domain, function.tla)), defined: function.defined)
-        case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))
+        case .field(let id): return plain(scope.assigned[id.index] ?? current(id.index))
         case .constant(let id): return plain(.name(names.constants[id.index]))
         case .setting(let id): return plain(.name(names.settings[id.index]))
         case .parameter(let id): return plain(scope.parameters[id.index])

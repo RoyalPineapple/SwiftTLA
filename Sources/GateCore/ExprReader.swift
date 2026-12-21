@@ -50,6 +50,23 @@ struct ExprReader {
         return try nonCall(node, &scope, expecting: expecting)
     }
 
+    /// Sends and whole-door refinement arguments are resolved separately. A value
+    /// expression cannot extract a door, including through a local alias or subscript.
+    private static func doorName(_ expression: ExprSyntax) -> String? {
+        if let reference = expression.as(DeclReferenceExprSyntax.self), reference.baseName.text.hasPrefix("$") {
+            return reference.baseName.text
+        }
+        guard let access = expression.as(MemberAccessExprSyntax.self), access.base?.trimmedDescription == "self",
+              access.declName.baseName.text.hasPrefix("$") else { return nil }
+        return access.declName.baseName.text
+    }
+
+    private func refuseDoorRead(_ name: String, in scope: Scope, at site: some SyntaxProtocol) throws(Refusal) {
+        if name.hasPrefix("$"), scope.field(name + ".inbox") != nil {
+            throw refuse(site, "An @Linked member runs independently. Check its state there, or handle its output here.")
+        }
+    }
+
     private func nonCall(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let at = span(node)
         if let literal = node.as(IntegerLiteralExprSyntax.self) {
@@ -73,6 +90,7 @@ struct ExprReader {
         }
         if let reference = node.as(DeclReferenceExprSyntax.self) {
             let name = reference.baseName.text
+            try refuseDoorRead(name, in: scope, at: reference)
             guard let value = scope.reference(name, at: at) else {
                 throw refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
             }
@@ -277,6 +295,7 @@ struct ExprReader {
             return try enumCase(found.type, name, access)
         }
         if let owner = base.as(DeclReferenceExprSyntax.self), ["self", "Self"].contains(owner.baseName.text) {
+            try refuseDoorRead(name, in: scope, at: access)
             guard let value = scope.member(name, at: span(access)) else { throw refuse(access, "`\(name)` is not a property of this model.") }
             return value
         }
@@ -351,7 +370,19 @@ struct ExprReader {
         let at = span(node)
         // `x == nil` and `x != nil` ask whether an optional holds a value.
         if ["==", "!="].contains(token.text), node.rightOperand.is(NilLiteralExprSyntax.self) {
-            let empty = try apply(.optionalIsNil, [try read(node.leftOperand, &scope)], node, at)
+            // The owner knows which ids exist. Do not expose the optional member
+            // as a value that could be unwrapped, bound to a local or projected.
+            let optional: Expr
+            if let index = node.leftOperand.as(SubscriptCallExprSyntax.self),
+               index.arguments.count == 1, let argument = index.arguments.first, argument.label == nil,
+               let name = Self.doorName(index.calledExpression), scope.field(name + ".inbox") != nil,
+               let base = scope.member(name, at: span(index.calledExpression)), case .dictionary(let key, _) = base.type {
+                let id = try read(argument.expression, &scope, expecting: key)
+                optional = try apply(.dictLookup, [base, id], index, span(index))
+            } else {
+                optional = try read(node.leftOperand, &scope)
+            }
+            let empty = try apply(.optionalIsNil, [optional], node, at)
             return token.text == "==" ? empty : try apply(.not, [empty], node, at)
         }
         guard let candidates = Subset.infix[token.text] else { throw refuse(token, "The operator `\(token.text)` is not in the subset.") }
@@ -416,12 +447,6 @@ struct ExprReader {
         if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {
             return try enabled(call, &scope)
-        }
-        // `look($chime.heard)`: a claim reads a linked member's state. Its own code cannot.
-        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "look", call.arguments.count == 1,
-            let only = call.arguments.first, only.label == nil {
-            guard readsArrival else { throw refuse(call, "Read a linked member with `look` in a claim.") }
-            return try read(only.expression, &scope, expecting: expecting)
         }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
             let name = member.declName.baseName.text

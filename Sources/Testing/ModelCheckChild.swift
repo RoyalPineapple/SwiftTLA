@@ -23,7 +23,7 @@ enum CheckChildExit: CInt {
 /// `#check` calls it inside the first child.
 @_documentation(visibility: internal)
 public func _runCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
+    recovering: Bool = false, named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
@@ -36,8 +36,8 @@ public func _runCheckInChild<Machine: StateMachine>(
             deadlock: Machine._checksStopping ? .satisfied : nil, view: view, fairness: fairness,
             starts: { _ in .init(states: try initialMachines(), failures: []) })
         let initial = try request.initialMachines()
-        let search = try request.checkReport(maximumStates: maximumStates)
-        let report = try CheckReport(model: model, search: search, describedBy: initial[0], claims: claims)
+        let report = try linkedReport(request, initial: initial, claims: claims, maximumStates: maximumStates,
+                                      recovering: recovering)
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -46,6 +46,64 @@ public func _runCheckInChild<Machine: StateMachine>(
         finishChild(.failed, message: error.description)
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
+    }
+}
+
+/// Speculative execution can visit inputs no reachable parent ever sends. A Swift trap
+/// during that phase must be retried on the composed machine in a fresh child.
+private func linkedReport<Machine: StateMachine>(
+    _ request: CheckRequest<Machine>, initial: [Machine], claims: ClaimSelection<Machine>,
+    maximumStates: Int, recovering: Bool
+) throws -> CheckReport {
+    guard let first = initial.first else { throw ExplorationError.noInitialStates }
+    if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
+    let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering)
+    if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
+    func run(_ plan: LinkedSearch, limit: Int) throws -> CheckReport {
+        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan)
+        var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
+        if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
+        return report
+    }
+    func recover(spent: Int) throws -> CheckReport {
+        let remaining = maximumStates - spent - plan.discoveryStates
+        guard remaining > 0 else { throw ExplorationError.stateLimitExceeded(maximumStates) }
+        return try run(request.linkedSearch(initial: initial, maximumStates: remaining, recovery: true), limit: remaining)
+    }
+    var report: CheckReport
+    do {
+        report = try run(plan, limit: maximumStates)
+    } catch let failure as LinkedProjectionFailure {
+        return try recover(spent: failure.admitted)
+    }
+    guard plan.reduced else { return report }
+    report.exploredKeys = report.distinctStates
+    report.distinctStates = nil
+    var replayed = 0
+    do {
+        var witnesses = report.witnesses
+        if case .violated(let name) = report.outcome {
+            guard let trace = report.trace else { throw CheckReportUnavailable(model: request.name) }
+            witnesses[name] = trace
+        }
+        guard report.claims.allSatisfy({ $0.value != .reached || witnesses[$0.key] != nil })
+        else { throw CheckReportUnavailable(model: request.name) }
+        for (name, trace) in witnesses {
+            try Task.checkCancellation()
+            let turns = trace.steps.compactMap(\.turn)
+            guard !turns.isEmpty, turns.count == trace.steps.count,
+                  let property = claims.checked.first(where: { ClaimSelection<Machine>.name($0) == name }) else {
+                throw CheckReportUnavailable(model: request.name)
+            }
+            replayed += turns.count
+            try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+        }
+        if !witnesses.isEmpty { report.replayedLinkedWitnesses = true }
+        return report
+    } catch is CancellationError {
+        throw CancellationError()
+    } catch {
+        return try recover(spent: (report.exploredKeys ?? maximumStates) + replayed)
     }
 }
 

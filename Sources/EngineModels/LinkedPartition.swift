@@ -1,0 +1,72 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// Strong bisimulation on a finite labelled transition system. The adapter interns each
+/// complete interaction (including its ordered batch) and each vector of observations.
+/// Unlike value numbering this graph may have cycles. Each round reads only the last
+/// completed partition. Blocks are named by their first concrete state in discovery order.
+@Fair
+@TLAModel
+package struct LinkedPartition {
+    package let observations: [Int]
+    package let offsets: [Int]
+    package let labels: [Int]
+    package let targets: [Int]
+    private(set) package var blocks: [Int]
+    private(set) package var next: [Int] = []
+    private(set) package var done = false
+
+    init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int]) {
+        self.observations = observations
+        self.offsets = offsets
+        self.labels = labels
+        self.targets = targets
+        blocks = observations
+    }
+
+    @Assumption var validGraph: Bool {
+        observations.count > 0 && offsets.count == observations.count + 1
+            && offsets[0] == 0 && offsets[observations.count] == targets.count && labels.count == targets.count
+            && (0..<observations.count).allSatisfy { i in
+                observations[i] >= 0 && observations[i] < observations.count && offsets[i] <= offsets[i + 1]
+            }
+            && (0..<targets.count).allSatisfy { i in
+                labels[i] >= 0 && labels[i] < targets.count && targets[i] >= 0 && targets[i] < observations.count
+            }
+    }
+
+    func continuations(_ state: Int) -> Set<Int> {
+        Set((offsets[state]..<offsets[state + 1]).map { edge in
+            labels[edge] * observations.count + blocks[targets[edge]]
+        })
+    }
+
+    @Action mutating func classify() throws {
+        try #when(!done && next.count < blocks.count)
+        let state = next.count
+        let matches = (0..<state + 1).filter { earlier in
+            blocks[earlier] == blocks[state] && continuations(earlier) == continuations(state)
+        }
+        next.append(matches[0])
+    }
+
+    @Action mutating func finishRound() throws {
+        try #when(!done && next.count == blocks.count)
+        done = blocks == next
+        blocks = next
+        next = []
+    }
+
+    @Invariant var stable: Bool {
+        !done || (0..<blocks.count).allSatisfy { i in
+            observations[i] == observations[blocks[i]] && continuations(i) == continuations(blocks[i])
+        }
+    }
+
+    @Temporal var terminates: TemporalProperty { .eventually(done) }
+}
+
+extension LinkedPartition.Configuration {
+    /// At most one naming round, N-1 strict splits and one stable round.
+    package var stepBound: Int { (observations.count + 2) * (observations.count + 1) }
+}

@@ -1,8 +1,6 @@
 // The front door of a `@Linked` member: what a model's own code may do with a member it does not own.
 
-/// The front door of a `@Linked` member, `$chime`: the model's own code sends it actions, and the model's claims read
-/// its state through `look`. Its own code cannot read the member: `@Linked` locks the property's getter.
-@dynamicMemberLookup
+/// Send an action to an independent member. Replies arrive through the parent's output handler.
 public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Sendable {
     let member: Member
     let role: String
@@ -30,21 +28,14 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         _ = _recordAuthoredEffect(message, requester: sender, arriving: nil)
     }
 
-    /// The member's state at `path`, for a claim to read with `look`.
-    public subscript<Value>(dynamicMember path: KeyPath<Member, Value>) -> Observed<Value> {
-        Observed(value: member[keyPath: path])
+    /// A refinement can carry the whole door to a differently named role.
+    @_documentation(visibility: internal)
+    public func _assigned(to role: String) -> Self { Self(member, role: role) }
+
+    @_documentation(visibility: internal)
+    public func _requesting(_ mark: Int, sender: Int) -> Self {
+        Self(Member.Machine._systemRequesting(member, as: mark), role: role, sender: sender)
     }
-}
-
-/// A value of a `@Linked` member's state, as its door shows it. Only a claim opens it, with `look`.
-public struct Observed<Value> {
-    let value: Value
-}
-
-/// The value a claim reads through a `@Linked` member's door: `look($chime.heard)`. The model's own code may not call
-/// it: it learns about a linked member only from the member's outputs.
-public func look<Value>(_ observed: Observed<Value>) -> Value {
-    observed.value
 }
 
 public enum LinkedDoorError: Error, Equatable, Sendable {
@@ -65,7 +56,7 @@ enum LinkedDoorSend {
     }
 }
 
-/// A linked dictionary exposes membership and addressed doors. Only claims can read a copy's fields.
+/// A linked dictionary exposes membership and addressed doors.
 public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     var models: [MemberID<Member>: Member]
     let role: String

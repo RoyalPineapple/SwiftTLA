@@ -603,7 +603,7 @@ package struct RefinementSearch {
         public typealias Action = RefinementSearch.Action
         public typealias Configuration = RefinementSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "5d5619274db44d5741a55397c702f7da0f0b616d44a0b3838349cb1a72dd0a9d"
+            "f531f9ec7e4968fee38fd743b17f1eea7552c7eb22f9c5fe34111dd4e0f08770"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`initialAllowed`: .init(swiftName: "initialAllowed", formalName: "initialAllowed"),
@@ -730,7 +730,7 @@ package struct RefinementSearch {
             "RefinementSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "5d5619274db44d5741a55397c702f7da0f0b616d44a0b3838349cb1a72dd0a9d"
+            "f531f9ec7e4968fee38fd743b17f1eea7552c7eb22f9c5fe34111dd4e0f08770"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {

@@ -1200,6 +1200,9 @@ struct ClaimReview {
                 property: Property.`resolution`)
         ]
 
+        public static var _links: [SwiftTLA.SystemLink] {
+            []
+        }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, ClaimInspection.Machine.self,
@@ -1382,7 +1385,6 @@ struct ClaimReview {
             _system = ClaimReview.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
             _system.`_inspection` = ClaimInspection.Machine._systemRequesting(_system.`_inspection`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
             _system.`_resolution` = ClaimResolution.Machine._systemRequesting(_system.`_resolution`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 2))
-
             return _system
         }
 

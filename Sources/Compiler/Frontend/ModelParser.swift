@@ -1824,6 +1824,12 @@ package final class ParserSession {
             }
             switch access.declName.baseName.sourceIdentifierName {
             case "filter":
+                // Swift's Range.filter returns an ordered Array. Keep its zero-based indexed reads.
+                if let range = Self.integerRangeParts(unparenthesized(baseSyntax)) {
+                    guard let sequence = decodeRangeMap(range, scope: scope, parameter: closure.binder,
+                                                        body: .variable(closure.binder)) else { return nil }
+                    return .sequenceSelect(sequence, closure.binder, expression)
+                }
                 if case .array = baseType { return .sequenceSelect(base, closure.binder, expression) }
                 return .setFilter(base, closure.binder, expression)
             case "map":
@@ -2740,6 +2746,11 @@ package final class ParserSession {
            let argument = call.arguments.first, argument.label == nil,
            let element = setImageElement(argument.expression, scope: scope) {
             return .set(element)
+        }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.declName.baseName.text == "filter", let base = member.base {
+            if Self.integerRangeParts(unparenthesized(base)) != nil { return .array(.int) }
+            if case .array(let element) = typedFacadeValueType(base, scope: scope) { return .array(element) }
         }
         // Plain Swift collection tests are Bool, whatever the collection.
         if decodesHelperBody, let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base != nil,

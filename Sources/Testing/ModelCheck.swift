@@ -88,11 +88,19 @@ public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 @_documentation(visibility: internal)
 public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
-    gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
+    gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?,
+    recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
     // Without a result Swift Testing could not run the child, and it has already recorded why.
-    guard let checked = await checking() else { throw CheckReportUnavailable(model: model) }
+    guard var checked = await checking() else { throw CheckReportUnavailable(model: model) }
+    if case .signal = checked.exitStatus {
+        let output = String(decoding: checked.standardOutputContent, as: UTF8.self)
+        if output.contains(ReportOutput.discovery), !output.contains(ReportOutput.discovered) {
+            guard let result = await recovering() else { throw CheckReportUnavailable(model: model) }
+            checked = result
+        }
+    }
     var report: CheckReport
     switch checked.exitStatus {
     case .exitCode(CheckChildExit.reported.rawValue):

@@ -1,0 +1,154 @@
+/// The declarations at one owner, before the Swift backend constructs the scheduler's
+/// wire list. No value here enables a send. Every request still goes through its door.
+@_documentation(visibility: internal)
+public struct SystemLink: Equatable, Sendable {
+    var role: String
+    var producers: [String]
+    var receives: Bool
+    var handler: String?
+    var dropped: Set<String>
+    var capacity: Int
+
+    public init(role: String, producers: [String], receives: Bool, handler: String?, dropped: Set<String>, capacity: Int) {
+        self.role = role
+        self.producers = producers
+        self.receives = receives
+        self.handler = handler
+        self.dropped = dropped
+        self.capacity = capacity
+    }
+}
+
+extension SystemMachine {
+    /// Compare the actual boxes, wires and handler sites against the declaration ledger.
+    /// A shared inbox occurs once even if multiple handlers write to it.
+    static func validateRoutes(_ routes: [SystemLink]) throws {
+        let members = Spec.members
+        let roles = members.filter(\.isLinked).map(\.role)
+        guard routes == Spec._links, roles == routes.map(\.role), Set(roles).count == roles.count,
+              Spec.wires.count == routes.reduce(0, { $0 + ($1.receives ? 1 : 0) + ($1.handler == nil ? 0 : 1) })
+        else { throw LinkedPlanError.invalid }
+        let owner = members.firstIndex { $0.role == "self" } ?? members.count
+        for route in routes {
+            guard let index = members.firstIndex(where: { $0.role == route.role }) else { throw LinkedPlanError.invalid }
+            let wires = Spec.wires.filter { $0.linkedMember == index }
+            let inputs = wires.filter { $0.carried != nil }
+            let replies = wires.filter { $0.carried == nil }
+            guard wires.allSatisfy({ $0.capacity == route.capacity }),
+                  inputs.count == (route.receives ? 1 : 0),
+                  inputs.allSatisfy({ $0.sender == owner && $0.carried == LinkedDoorSend.effectName(route.role) }),
+                  replies.count == (route.handler == nil ? 0 : 1),
+                  replies.allSatisfy({ $0.sender == index && $0.dropped == route.dropped }),
+                  Spec._outputSites.filter({ $0.sender == index }).map(\.method) == (route.handler.map({ [$0] }) ?? [])
+            else { throw LinkedPlanError.invalid }
+        }
+    }
+}
+
+struct LinkedNode: Sendable {
+    let path: String
+    let index: Int
+    let starts: [SystemMemberState]
+    let route: SystemLink?
+    let copies: Bool
+    var children: [LinkedNode]
+    var reason: String?
+    let observe: @Sendable (SystemMemberState) throws -> LinkedObservation
+}
+
+protocol LinkedProvider {
+    func verify(_ turns: [RecordedTurn], property: Int) throws
+    func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
+    func projected(by children: LinkedSearch) throws -> SystemMemberState
+    func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord]
+}
+
+extension SystemMachine: LinkedProvider {
+    func verify(_ turns: [RecordedTurn], property: Int) throws {
+        let replay = try SystemReplay<Spec>(configuration: configuration, copies: copyBounds,
+            turns: turns, cycleStart: nil, property: Array(Property.allCases)[property])
+        var value = replay.start
+        try replay.run(&value)
+    }
+
+    func projected(by children: LinkedSearch) throws -> SystemMemberState {
+        let key = try children.key(snapshot)
+        return SystemMemberState(Self(members: key.members, queues: key.queues, configuration: key.configuration))
+    }
+
+    /// Resolve every owner and every legal start before any exploration. Mutual sends
+    /// stay visible as typed messages. No caller assumes its peer's result.
+    func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool = true) throws -> [LinkedNode] {
+        let properties = Array(Property.allCases)
+        let selected = Set(selection.map { properties[$0] })
+        let routes = Spec._links
+        try Self.validateRoutes(routes)
+        var nodes: [LinkedNode] = []
+        for (index, member) in Spec.members.enumerated() where member.role != "self" {
+            try Task.checkCancellation()
+            let path = prefix + member.role
+            let initial: [SystemMemberState]
+            if member.isCopies {
+                guard member.isLinked else { continue }
+                initial = discovering ? (try? member.copyStarts?()) ?? [] : []
+            } else {
+                initial = starts.map { $0.members[index] }
+            }
+            var children: [LinkedNode] = []
+            let machine = initial.first?.base
+            if let nested = machine as? any LinkedProvider {
+                let selections = Set(member.properties.enumerated().compactMap { selected.contains($0.element) ? $0.offset : nil })
+                let snapshots = initial.compactMap { $0.base?.snapshot as? SystemSnapshot }
+                guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
+                children = try nested.topology(snapshots, selection: selections, prefix: path + ".", discovering: discovering)
+            }
+            guard member.isLinked || !children.isEmpty else { continue }
+            let route = routes.first { $0.role == member.role }
+            let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty ? "no compatible starts" : nil)
+            nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
+                                    children: children, reason: reason) { original in
+                var state = original
+                if member.isCopies, let base = original.base {
+                    // Child predicates are pointwise. Only the owner sees addresses and lifecycle.
+                    state = SystemMemberState(copies: [SystemMemberCopy(number: 1, machine: base)])
+                }
+                guard try member.holdsConstraints(state) else { throw LinkedPlanError.unsupported }
+                return LinkedObservation(refused: [],
+                    failed: Set(try member.violated(state, selected, 1).compactMap { properties.firstIndex(of: $0) }),
+                    reached: Set(try member.reached(state, selected).compactMap { properties.firstIndex(of: $0) }),
+                    idle: try member.idle(state), queues: (state.base?.snapshot as? SystemSnapshot)?.queues ?? [])
+            })
+        }
+        return nodes
+    }
+}
+
+extension SystemMachine {
+    func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord] {
+        let members = Spec.members
+        var rows: [[TLARecord.Field]] = [[]]
+        for (index, member) in members.enumerated() {
+            let variants = try plan.alternatives(at: index, key: snapshot.members[index])
+            guard !variants.isEmpty, rows.count <= 512 / variants.count else { throw LinkedPlanError.incomplete }
+            rows = rows.flatMap { row in
+                variants.map { value in
+                    row + (member.role == "self" ? value.fields : [.init(member.role, .record(value))])
+                }
+            }
+        }
+        var queues: [TLARecord.Field] = []
+        for (wire, messages) in zip(wires, snapshot.queues) {
+            let name = members[wire.linkedMember].role + (wire.carried == nil ? "_outbox" : "_inbox")
+            let values = try messages.map { message -> TLAValue in
+                guard wire.carried != nil else { return try message.formalValue }
+                guard let first = message.arguments.first, case .string(let action) = try first.formalValue else {
+                    throw LinkedPlanError.unsupported
+                }
+                let arguments = try message.arguments.dropFirst().map { try $0.formalValue }
+                return .record(.init([.init(action, .tuple(arguments))]))
+            }
+            queues.append(.init(name, .tuple(values)))
+        }
+        return rows.map { TLARecord($0 + queues) }
+    }
+}

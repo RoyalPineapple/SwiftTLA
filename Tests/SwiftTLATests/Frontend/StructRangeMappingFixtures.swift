@@ -50,3 +50,13 @@ struct CollectionImages {
         sums = Set(sums.flatMap { value in [value, value + 1] })
     }
 }
+
+@TLAModel
+struct FilteredOffsets {
+    private(set) var chosen = 0
+
+    @Action mutating func select() {
+        let offsets = (3..<9).filter { index in index % 2 == 0 }
+        chosen = offsets[0] * 10 + offsets[2]
+    }
+}

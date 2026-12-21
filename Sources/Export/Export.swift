@@ -23,8 +23,13 @@ extension Model {
     /// Writes the model as TLA+. Every model the gate accepts can be written; a thrown
     /// `ExportDefect` is a defect in this package.
     public func exported() throws(ExportDefect) -> ExportedModule {
+        try exported(linked: nil)
+    }
+
+    package func exported(linked: LinkedEncoding?) throws(ExportDefect) -> ExportedModule {
+        let encoding = linked?.model == self ? linked : nil
         let names = try Names(self)
-        let translate = Translator(self, names)
+        let translate = Translator(self, names, linked: encoding)
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
@@ -76,7 +81,8 @@ extension Model {
             }
             switch field.start {
             case .value(let value):
-                starts.append(.infix(.equal, .name(names.fields[index]), initial(try translate.expression(value, .init()))))
+                let start = initial(try translate.expression(value, .init()))
+                starts.append(.infix(.equal, .name(names.fields[index]), encoding?.encode(start, field: index) ?? start))
             case .anyOf(let choices):
                 // TLC cannot sort a set of records with incompatible field types.
                 if case .enumeration(let family) = field.type, family.isUnion, case .setLiteral(let items) = choices.kind, !items.isEmpty {
@@ -104,7 +110,7 @@ extension Model {
             let parameters = names.parameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope)
-            declarations.append(.define(names.actions[index], parameters: parameters, as: formula(body.transition, names)))
+            declarations.append(.define(names.actions[index], parameters: parameters, as: formula(body.transition, names, encoding)))
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
             // The step must run without a trap for every choice too.
@@ -221,7 +227,7 @@ extension Model {
             let parameters = domain == nil ? [] : [names.position]
             let arguments = parameters.map { TLA.name($0) }
             let body = try sequencer.step(take.body, .init(parameters: arguments))
-            declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names)))
+            declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names, encoding)))
             if domain != nil { queue = .apply(queue, arguments) }
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
             let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
@@ -366,7 +372,7 @@ extension Model {
     /// The outermost list is bulleted, one conjunct per line. The arms of an `IF` are written on
     /// one line with `/\\`: a bulleted list inside another is placed by column, and laying that
     /// out is the formatter's job, which this path does not use yet.
-    private func formula(_ transition: Transition, _ names: Names, bulleted: Bool = true) -> TLA {
+    private func formula(_ transition: Transition, _ names: Names, _ encoding: LinkedEncoding?, bulleted: Bool = true) -> TLA {
         var conjuncts: [TLA] = []
         var current = transition
         while case .guarded(let condition, let rest) = current {
@@ -377,14 +383,17 @@ extension Model {
         case .guarded:
             break
         case .pick(let name, let domain, let rest):
-            conjuncts.append(.quantified(.exists, name, in: domain, formula(rest, names, bulleted: false)))
+            conjuncts.append(.quantified(.exists, name, in: domain, formula(rest, names, encoding, bulleted: false)))
         case .bind(let name, let value, let rest):
-            conjuncts.append(.letIn(name, value, formula(rest, names, bulleted: false)))
+            conjuncts.append(.letIn(name, value, formula(rest, names, encoding, bulleted: false)))
         case .branch(let condition, let yes, let no):
-            conjuncts.append(.ifThenElse(condition, formula(yes, names, bulleted: false), formula(no, names, bulleted: false)))
+            conjuncts.append(.ifThenElse(condition, formula(yes, names, encoding, bulleted: false), formula(no, names, encoding, bulleted: false)))
         case .update(let assigned):
             for index in fields.indices {
-                if let value = assigned[index] { conjuncts.append(.infix(.equal, .prime(.name(names.fields[index])), value)) }
+                if let value = assigned[index] {
+                    let stored = encoding?.encode(value, field: index) ?? value
+                    conjuncts.append(.infix(.equal, .prime(.name(names.fields[index])), stored))
+                }
             }
             let untouched = fields.indices.filter { assigned[$0] == nil }.map { TLA.name(names.fields[$0]) }
             if !untouched.isEmpty {

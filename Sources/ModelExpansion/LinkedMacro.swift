@@ -6,7 +6,7 @@ import SwiftTLACompiler
 
 /// `@Linked var chime = Chime()`: a member the model does not own. The property's getter is locked, so the model's own
 /// code cannot read the member or call it; it reaches the member through its front door, `$chime`, which sends it
-/// actions, and its claims read the member with `look($chime.heard)`. The member is stored in `_chime`.
+/// actions. The member is stored in `_chime`.
 public protocol LinkedExpansion: AccessorMacro, PeerMacro {}
 
 extension LinkedExpansion {
@@ -27,12 +27,16 @@ extension LinkedExpansion {
             ]
         }
         let message = "'\(name)' is @Linked: the model does not own it. "
-            + "Send it an action with $\(name).send(_:); a claim reads it with look($\(name).field)"
+            + "Send it an action with $\(name).send(_:) and handle its outputs here."
         return [
-            "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
+            """
+            @storageRestrictions(initializes: _\(raw: name)) init(initialValue) {
+                _\(raw: name) = SwiftTLA.LinkedDoor(initialValue, role: \(literal: name))
+            }
+            """,
             """
             @available(*, unavailable, message: \(literal: message))
-            get { _\(raw: name) }
+            get { fatalError() }
             """
         ]
     }
@@ -52,17 +56,8 @@ extension LinkedExpansion {
             ]
         }
         return [
-            "private var _\(raw: name): \(raw: type)",
-            """
-            /// The mark of the model's own part, which sends through the door: set by a step of the model's own.
-            private var _swiftTLASender_\(raw: name): SwiftTLA.TLAValue.IntegerLiteralType = 1
-            """,
-            """
-            /// The front door of the `@Linked` member `\(raw: name)`: send it actions; a claim reads it with `look`.
-            var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> {
-                SwiftTLA.LinkedDoor(_\(raw: name), role: \(literal: name), sender: _swiftTLASender_\(raw: name))
-            }
-            """
+            "private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>",
+            "var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { _\(raw: name) }"
         ]
     }
 

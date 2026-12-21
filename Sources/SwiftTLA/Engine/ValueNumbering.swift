@@ -492,7 +492,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "434da707ca143ccebf328909b594e244acf0c5a22109988c50ecca42ada3a3ff"
+            "ef94166d1457084317bd96d2824ca1a4c5686458db75d231c68f40ea86af2f73"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -580,7 +580,7 @@ package struct ValueNumbering {
             "ValueNumbering"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "434da707ca143ccebf328909b594e244acf0c5a22109988c50ecca42ada3a3ff"
+            "ef94166d1457084317bd96d2824ca1a4c5686458db75d231c68f40ea86af2f73"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {

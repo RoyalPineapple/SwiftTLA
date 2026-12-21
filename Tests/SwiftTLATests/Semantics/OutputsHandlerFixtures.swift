@@ -52,6 +52,7 @@ struct HandledLinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
     @Linked var chime = LinkedChime()
     private(set) var chimes = 0
+    private(set) var confirmed = 0
 
     @Action mutating func press() throws {
         try bell.press()
@@ -67,12 +68,14 @@ struct HandledLinkedDoorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: LinkedChimeOut) {
         switch output {
-        case .chimed: chimes += 1
+        case .chimed(let count):
+            confirmed = count
+            chimes += 1
         }
     }
 
-    @Invariant var chimesNoMoreThanHeard: Bool { chimes <= look($chime.heard) }
-    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
+    @Invariant var eachChimeConfirmed: Bool { chimes == confirmed }
+    @Invariant var noExtraChimes: Bool { chimes <= bell.rings }
 }
 
 /// A repeater: each time it hears, it says so.

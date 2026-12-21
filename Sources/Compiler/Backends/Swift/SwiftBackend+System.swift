@@ -51,6 +51,37 @@ extension SwiftBackend {
         return system.handlers.filter { linked.contains($0.memberHandle) }
     }
 
+    /// Record declaration facts separately from wire construction. The inbox accepts
+    /// the complete typed domain even when a helper obscures the initiating call.
+    private static func linkedDeclarations(_ system: WiredSystemSyntax.System) -> [String] {
+        system.members.filter(\.isLinked).map { member in
+            let handler = system.handlers.first { $0.memberHandle == member.handle }
+            let takes = system.own != nil || !system.handlers.isEmpty
+            let reply = handler.map { String(reflecting: $0.method) } ?? "nil"
+            let dropped = (handler?.dropped ?? []).map { String(reflecting: $0) }.joined(separator: ", ")
+            let door = "$" + member.handle
+            var producers = system.handlers.compactMap { source -> String? in
+                guard source.declaration.body?.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == door }) == true else { return nil }
+                return source.memberHandle + "." + source.method
+            }
+            var declaration: Syntax? = member.site
+            while let current = declaration, !current.is(StructDeclSyntax.self) { declaration = current.parent }
+            if let model = declaration?.as(StructDeclSyntax.self) {
+                for item in model.memberBlock.members {
+                    guard let function = item.decl.as(FunctionDeclSyntax.self),
+                          !system.handlers.contains(where: { $0.declaration.id == function.id }),
+                          function.body?.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == door }) == true else { continue }
+                    producers.append("self." + function.name.text)
+                }
+            }
+            let sources = producers.map { String(reflecting: $0) }.joined(separator: ", ")
+            return """
+            SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(takes),
+                handler: \(reply), dropped: [\(dropped)], capacity: \(member.capacity))
+            """
+        }
+    }
+
     static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String]) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -290,8 +321,9 @@ extension SwiftBackend {
             var value = copies.contains(member.handle)
                 ? "try _models.copies(\(position), as: \(member.machine).self)"
                 : "try _models.model(\(position), as: \(member.machine).self)"
-            if copies.contains(member.handle) && linkedHandles.contains(member.handle) {
-                value = "SwiftTLA.LinkedCopies(\(value), role: \(String(reflecting: member.handle)))"
+            if linkedHandles.contains(member.handle) {
+                let storage = copies.contains(member.handle) ? "LinkedCopies" : "LinkedDoor"
+                value = "SwiftTLA.\(storage)(\(value), role: \(String(reflecting: member.handle)))"
             }
             return (handle: member.handle, value: value)
         }
@@ -341,12 +373,13 @@ extension SwiftBackend {
                     + "_system.\(name(storage(member.handle))) = SwiftTLA._systemRequestingCopies("
                     + "_system.\(name(storage(member.handle))), as: \(member.machine).self, base: \(mark))"
             }
+            if linkedHandles.contains(member.handle) {
+                let storage = "_system._\(member.handle)"
+                return "\(storage) = \(storage)._requesting(\(mark), sender: SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent)))"
+            }
             return member.handle == ownRole ? "_system = \(member.machine)._systemRequesting(_system, as: \(mark))"
                 : "_system.\(name(storage(member.handle))) = \(member.machine)._systemRequesting("
                     + "_system.\(name(storage(member.handle))), as: \(mark))"
-        }
-        let senderMarks = sendTargets(system).filter { !$0.isCopies }.map {
-            "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent))"
         }
         let stores = boxes.enumerated().map { position, member in
             copies.contains(member.handle)
@@ -508,6 +541,7 @@ extension SwiftBackend {
                 \(members.joined(separator: ",\n"))
             ]
 
+            public static var _links: [SwiftTLA.SystemLink] { [\(list(linkedDeclarations(system)))] }
             public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 
             public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
@@ -540,7 +574,6 @@ extension SwiftBackend {
             public static func requesting(_ _model: \(typeName), base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> \(typeName) {
                 var _system = _model
                 \(marks.joined(separator: "\n"))
-                \(senderMarks.joined(separator: "\n"))
                 return _system
             }
 

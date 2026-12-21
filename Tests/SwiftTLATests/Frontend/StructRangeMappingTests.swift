@@ -31,3 +31,12 @@ extension StructRangeMappingTests {
         #expect(machine.state.sums == expected.sums)
     }
 }
+
+extension StructRangeMappingTests {
+    @Test("The filtered range starts at index zero and keeps the ascending offsets")
+    func orderedFilter() throws {
+        var machine = try FilteredOffsets.Machine.makeMachine()
+        try machine.send(.select)
+        #expect(machine.state.chosen == 48)
+    }
+}

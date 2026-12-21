@@ -179,6 +179,7 @@ public protocol SystemSpecification: Sendable {
     static func output(_ request: TransitionEffectObservation) throws -> Output
     static var members: [SystemMember<Self>] { get }
     /// Source information used only when explaining a counterexample.
+    static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
@@ -211,6 +212,8 @@ public protocol SystemSpecification: Sendable {
 }
 
 extension SystemSpecification {
+    public static var _links: [SystemLink] { [] }
+
     /// A model without own actions moves no checks.
     public static func movedChecks(of _: OwnAction) -> [MovedCheck] { [] }
 
@@ -631,6 +634,14 @@ public struct SystemModels: Sendable {
         return try members[index].machine(as: Machine.self)._systemModel()
     }
 
+    /// Only the system loader can turn a linked door back into member storage.
+    @_documentation(visibility: internal)
+    public func stored<Member: SystemMemberModel & Sendable>(
+        _ index: Int, as machine: Member.Machine.Type, _ door: LinkedDoor<Member>
+    ) throws -> SystemMemberState {
+        try stored(index, as: machine, door.member)
+    }
+
     /// The box at `index`, whose machine is `Machine`, at the state that `model` holds.
     public func stored<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type, _ model: Machine.SystemModel) throws
         -> SystemMemberState {
@@ -820,6 +831,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         -> [(member: SystemMemberState, outputs: [TransitionEffectObservation])]
     /// Whether the member is a dictionary of copies of one model, keyed by `MemberID`.
     let isCopies: Bool
+    /// Starts of a new, addressed machine, before the owning dictionary stores it.
+    let copyStarts: (@Sendable () throws -> [SystemMemberState])?
     /// The dictionary members inside the box, at any depth, by name and the model of their copies: itself, for copies.
     let copyRoles: [(role: String, model: ObjectIdentifier)]
 
@@ -835,6 +848,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         isCopies = true
+        copyStarts = { try Machine.initialMachines().map { SystemMemberState($0) } }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
         isLinked = linked
         insideStepCount = Machine._systemInsideStepCount
@@ -1042,6 +1056,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
         isCopies = false
+        copyStarts = nil
         copyRoles = Machine._systemCopyRoles
         linkedRunners = Machine._systemLinkedRunners
         answerSteps = Machine._systemAnswerSteps

@@ -305,7 +305,7 @@ package struct ChoiceEnumeration {
         public typealias Action = ChoiceEnumeration.Action
         public typealias Configuration = ChoiceEnumeration.Configuration
         fileprivate static var _configurationIdentity: String {
-            "da7c05b8cf630bae2dc8cbc5c9990a372e5f0068716388738f891351855d2933"
+            "5e5776fd364f3b744967edb2c5884d893279dac235381fabcb208a45fb8939ce"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`offered`: .init(swiftName: "offered", formalName: "offered"),
@@ -357,7 +357,7 @@ package struct ChoiceEnumeration {
             "ChoiceEnumeration"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "da7c05b8cf630bae2dc8cbc5c9990a372e5f0068716388738f891351855d2933"
+            "5e5776fd364f3b744967edb2c5884d893279dac235381fabcb208a45fb8939ce"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
