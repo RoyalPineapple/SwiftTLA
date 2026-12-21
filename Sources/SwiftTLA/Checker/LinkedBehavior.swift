@@ -37,7 +37,7 @@ extension LinkedArchive {
         guard quotient.count == count else { throw LinkedPlanError.invalid }
         var numbering = try Self.number(quotient.map(\.observation))
         while Set(numbering).count < count {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             let profiles = try quotient.enumerated().map { index, row in
                 let profile = BehaviorProfile(previous: numbering[index], arcs: row.remap(numbering).arcs)
                 return try encoder.encode(profile)

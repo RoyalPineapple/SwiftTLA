@@ -42,6 +42,7 @@ struct LinkedGraph: Sendable {
             throw LinkedPlanError.incomplete
         }
         for (index, row) in rows.enumerated() {
+            try LinkedPreparation.checkCancellation()
             if observations[row.observation] == nil { observations[row.observation] = index }
             colors.append(observations[row.observation] ?? index)
             for edge in row.edges {
@@ -124,7 +125,7 @@ extension LinkedPartition {
         var machine = try Machine.makeMachine(configuration: configuration)
         var steps = 0
         while !machine.state.done {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             guard steps < configuration.stepBound else { throw LinkedPlanError.incomplete }
             let choices = try machine.successors()
             guard choices.count == 1 else { throw LinkedPlanError.invalid }

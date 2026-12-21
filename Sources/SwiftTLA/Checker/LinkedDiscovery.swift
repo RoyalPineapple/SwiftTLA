@@ -128,7 +128,7 @@ package struct LinkedSearch: Sendable {
     private init(_ nodes: [LinkedNode], reason: String?, limit: Int, byPath: [String: Int], leaves: [Analysis],
                  storage: (any LinkedReductionStore)?) throws {
         for node in nodes {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             let children = try LinkedSearch(node.children, reason: reason, limit: limit, byPath: byPath, leaves: leaves, storage: storage)
             roles += children.roles
             discoveryStates += children.discoveryStates
@@ -246,7 +246,7 @@ private struct LeafGroups {
 
     mutating func collect(_ nodes: [LinkedNode]) throws {
         for node in nodes {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             try collect(node.children)
             guard let route = node.route, node.reason == nil, let key = Key(node) else { continue }
             let batch = ids[key] ?? batches.count
@@ -291,7 +291,7 @@ func discoverMember<M: SystemMemberMachine>(
     graph.starts = try Set(node.starts.map(admit))
     var names: [FormalActionCall: M.Action] = [:]
     while graph.rows.count < states.count {
-        try Task.checkCancellation()
+        try LinkedPreparation.checkCancellation()
         let state = states[graph.rows.count]
         let machine = try state.machine(as: M.self)
         var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
@@ -322,20 +322,20 @@ func visitMember<M: SystemMemberMachine>(
         guard input(call) else { continue }
         if let other = names[call], other != action { throw LinkedPlanError.unsupported }
         names[call] = action
-        try Task.checkCancellation()
+        try LinkedPreparation.checkCancellation()
         let outcomes = try machine._systemSteps(for: action)
         if outcomes.isEmpty { refused.insert(call) }
         for outcome in outcomes {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
             try visit(label, SystemMemberState(outcome.member))
         }
     }
     for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
-        try Task.checkCancellation()
+        try LinkedPreparation.checkCancellation()
         let outcomes = try machine._systemInsideSteps(number)
         for outcome in outcomes {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             let call = try machine.formalCall(for: outcome.action)
             let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
             try visit(label, SystemMemberState(outcome.member))

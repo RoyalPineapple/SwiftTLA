@@ -32,7 +32,7 @@ struct RootExpansion: Sendable {
                 var context = CheckingContext(registers: try machine.initialCheckingRegisters(), observations: observations, level: level)
                 if capture { context.linkedStepRecorder = { step.record(($0, $1)) } }
                 return try machine.visitValidationOutcomes(checking: &context, { action, next in
-                    try Task.checkCancellation()
+                    try LinkedPreparation.checkCancellation()
                     buffer.append(Event(action: action, outcome: .success(next), step: capture ? step.current : nil,
                                         rejections: observations.queueCapacityRejections))
                     return true
@@ -52,7 +52,7 @@ struct RootExpansion: Sendable {
             var counted = 0
             var found = false
             for event in events {
-                try Task.checkCancellation()
+                try LinkedPreparation.checkCancellation()
                 context._recordQueueCapacityRejections(event.rejections - counted)
                 counted = event.rejections
                 switch event.outcome {

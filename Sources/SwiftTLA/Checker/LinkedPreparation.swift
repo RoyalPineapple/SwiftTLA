@@ -25,6 +25,29 @@ package struct LinkedPreparation: Sendable {
         self.observe = observe
     }
 
+    // Dispatch workers have no Swift task. Keep cancellation scoped to
+    // this wave, including the time the caller waits for slower siblings.
+    private final class Cancellation: Sendable {
+        #if canImport(os)
+        private let flag = OSAllocatedUnfairLock(initialState: false)
+        #else
+        private let flag = Mutex(false)
+        #endif
+
+        func cancel() { flag.withLock { $0 = true } }
+        var cancelled: Bool { flag.withLock { $0 } }
+    }
+
+    @TaskLocal private static var wave: Cancellation?
+
+    static func checkCancellation() throws {
+        if Task.isCancelled {
+            wave?.cancel()
+            throw CancellationError()
+        }
+        if wave?.cancelled == true { throw CancellationError() }
+    }
+
     private struct Jobs<Value: Sendable>: Sendable {
         var next = 0
         var results: [Result<Value, any Error>?]
@@ -44,13 +67,14 @@ package struct LinkedPreparation: Sendable {
             }
         }
         let pools = MemberIDPools.current
+        let cancellation = Cancellation()
         let initial = Jobs<Output>(results: Array(repeating: nil, count: inputs.count))
         #if canImport(os)
         let jobs = OSAllocatedUnfairLock(initialState: initial)
         #else
         let jobs = Mutex(initial)
         #endif
-        @Sendable func run() {
+        @Sendable func consume() {
             MemberIDPools.$current.withValue(pools) {
                 while let index = jobs.withLock({ state -> Int? in
                     guard state.next < inputs.count else { return nil }
@@ -58,7 +82,7 @@ package struct LinkedPreparation: Sendable {
                     return state.next
                 }) {
                     let result = Result {
-                        try Task.checkCancellation()
+                        try Self.checkCancellation()
                         return try work(inputs[index])
                     }
                     jobs.withLock { state in
@@ -68,13 +92,18 @@ package struct LinkedPreparation: Sendable {
                 }
             }
         }
+        @Sendable func run() {
+            Self.$wave.withValue(cancellation) { consume() }
+        }
         // concurrentPerform may run the entire loop on a single caller under
         // contention. Make the other lanes independently schedulable. Only the
         // coordinator joins, after taking its own share of the work.
         let group = DispatchGroup()
         for _ in 1..<width { Self.queue.async(group: group, execute: run) }
         run()
-        group.wait()
+        while group.wait(timeout: .now() + .milliseconds(10)) == .timedOut {
+            if Task.isCancelled { cancellation.cancel() }
+        }
         try Task.checkCancellation()
         return try jobs.withLock { $0.results }.map {
             guard let result = $0 else { throw CancellationError() }

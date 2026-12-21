@@ -92,7 +92,7 @@ extension LinkedSearch {
             } else {
                 _ = try build(Array(nodes.indices))
             }
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             return results
         }
 
@@ -162,8 +162,9 @@ extension LinkedGraph {
         let inputs = node.route?.operations
         func permits(_ call: FormalActionCall) -> Bool { inputs?.contains(call.name) ?? true }
         guard complete, !starts.isEmpty else { throw LinkedPlanError.incomplete }
-        let outgoing = rows.map { row in
-            row.edges.filter { edge in
+        let outgoing = try rows.map { row in
+            try LinkedPreparation.checkCancellation()
+            return row.edges.filter { edge in
                 if case .input(let call) = edge.label.move { return permits(call) }
                 return true
             }
@@ -172,6 +173,7 @@ extension LinkedGraph {
         let ids = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
         var local = LinkedGraph(starts: Set(0..<starts.count), rows: [], complete: true)
         for source in order {
+            try LinkedPreparation.checkCancellation()
             var row = rows[source]
             row.observation.refused = row.observation.refused.filter(permits)
             row.observation.failed.formIntersection(node.selection)

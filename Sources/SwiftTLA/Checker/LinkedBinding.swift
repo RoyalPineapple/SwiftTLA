@@ -76,7 +76,7 @@ extension LinkedArchive.Validated {
               Set(graph.starts.map { targets[$0] }) == Set(archive.starts) else { throw LinkedPlanError.invalid }
         var order = targets
         for (index, position) in targets.enumerated() {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             var row = graph.rows[index]
             row.edges = try row.edges.map { edge in
                 guard targets.indices.contains(edge.target) else { throw LinkedPlanError.invalid }
@@ -122,7 +122,7 @@ extension LinkedArchive {
         }
 
         for index in rows.indices {
-            try Task.checkCancellation()
+            try LinkedPreparation.checkCancellation()
             guard let machine = bound[index]?.base else { throw LinkedPlanError.invalid }
             let missing = rows[index].edges.filter { bound[$0.target] == nil }
             if !missing.isEmpty { try bind(machine, edges: missing) }
