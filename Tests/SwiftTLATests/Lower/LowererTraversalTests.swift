@@ -1,4 +1,5 @@
 import Testing
+import SwiftTLAExport
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -60,12 +61,25 @@ struct LowererTraversalTests {
         #expect(assigned == value)
         #expect(referenced == previousBinder)
 
+        let bindings = (0..<128).map { level in
+            "let bound\(level) = " + (level == 0 ? "value" : "bound\(level - 1)")
+        }
+        let model = try checkedModel(source: """
+            @TLAModel struct DeepActionBindings {
+                private(set) var value = 0
+                @Action mutating func deep() {
+                    \(bindings.joined(separator: "\n"))
+                    value = bound127
+                }
+            }
+            """, declaration: "DeepActionBindings")
         var renderedBody = "value' = bound127"
         for level in (0..<128).reversed() {
             let value = level == 0 ? "value" : "bound\(level - 1)"
-            renderedBody = "(LET bound\(level) == \(value) IN \(renderedBody))"
+            renderedBody = "LET bound\(level) == \(value) IN \(renderedBody)"
         }
-        #expect(try compilation.productExport().tlaBundle.tla.contains("deep == \(renderedBody)"))
+        let module = try model.exportedForComparison()
+        #expect(module.tla.contains("\ndeep == \(renderedBody)\n"))
     }
 
     @Test("local operator calls retain their bound compiler identities")

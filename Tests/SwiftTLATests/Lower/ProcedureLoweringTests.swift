@@ -3,6 +3,7 @@ import Foundation
 @testable import SwiftTLACompiler
 import Testing
 import UpstreamParity
+import SwiftTLAExport
 import SwiftTLAMacros
 
 @Suite("Procedure Lowering")
@@ -86,12 +87,40 @@ struct ProcedureLoweringTests {
         )
 
         #expect(AlgorithmValidator.validate(model).isEmpty)
-        let spec = algorithmSpecification(model)
-        let compilation = try spec.compile()
-        let rendered = try compilation.productExport().tlaBundle.root.tla
-        #expect(rendered.contains("pc' = \"enter\""))
-        #expect(rendered.contains("pc' = \"procedure.work.enter\"") == false)
-        #expect(rendered.contains("[procedure |-> \"work\", pc |->"))
+        _ = try algorithmSpecification(model).compile()
+        let call = inWhile ? "while try await start() { try await work(7) }" : "try await start(); try await work(7)"
+        let result = inWhile ? " -> Bool { output == 0 }" : " {}"
+        let checked = try checkedModel(source: """
+            @TLAModel struct ProcedureFrame {
+                private(set) var output = 0
+                @Process private static func run() async throws {
+                    \(call)
+                    try await finish()
+                }
+                private mutating func work(_ workValue: Int) async { await enter(workValue) }
+                @Step private func start()\(result)
+                @Step private mutating func enter(_ workValue: Int) {
+                    let workOffset = 1
+                    output = workValue + workOffset
+                }
+                @TLAName("finished") @Step private func finish() {}
+            }
+            """, declaration: "ProcedureFrame")
+        let process = try #require(checked.processes.first)
+        let plan = try #require(process.plan)
+        let enter = try #require(process.positions.cases.firstIndex { $0.text == "enter" })
+        let frames = try #require(plan.frames(at: enter))
+        try #require(frames.count == 1)
+        let frame = frames[0]
+        let resume = try #require(frame.resume)
+        let target = inWhile ? "start" : "finished"
+        #expect(frame.procedure == "work")
+        #expect(frame.arguments.map(\.kind) == [.int(7)])
+        #expect(process.positions.cases[resume].text == target)
+        let rendered = try checked.exported().tla
+        #expect(rendered.contains(#"position' = "enter""#))
+        #expect(!rendered.contains(#"position' = "procedure.work.enter""#))
+        #expect(rendered.contains("LET workValue == 7 IN LET workOffset == 1 IN output' = workValue + workOffset /\\ position' = \"\(target)\""))
     }
 
     @Test("cross-procedure tail call keeps the original continuation and restores every frame slot")
