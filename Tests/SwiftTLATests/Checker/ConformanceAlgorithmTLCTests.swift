@@ -1,7 +1,6 @@
-import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 /// The pinned TLC, run on the exported models of the algorithms the conformance tools run, finds the
 /// states the committed generated machines find.
@@ -16,10 +15,6 @@ struct ConformanceAlgorithmTLCTests {
         ([], 0)
     ]
 
-    private static func source(_ name: String) -> URL {
-        packageRoot().appendingPathComponent("Sources/EngineModels/\(name).swift")
-    }
-
     @Test("TLC checks the exported bipartite matching model and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled), arguments: matchings.indices)
     func tlcFindsTheMatchingStates(index: Int) throws {
@@ -29,8 +24,7 @@ struct ConformanceAlgorithmTLCTests {
             checking: Set(BipartiteMatching.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try CompiledModel(contentsOf: Self.source("BipartiteMatching"), declarationNamed: "BipartiteMatching")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/BipartiteMatching.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "bipartite-matching-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }

@@ -1,7 +1,7 @@
 import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 struct StronglyConnectedComponentsPerInputTLCTests {
     @Test("the generated SCC search agrees with TLC on the complete labeled graph and selected outcomes",
@@ -19,9 +19,7 @@ struct StronglyConnectedComponentsPerInputTLCTests {
             checking: [.edgesLeaveAFinishedComponentOnlyForEarlierOnes,
                 .finishedComponentsAreStronglyConnected, .finishedRunPutsEveryStateInAComponent, .terminates],
             deadlock: nil)
-        let source = packageRoot().appendingPathComponent("Sources/EngineModels/StronglyConnectedComponents.swift")
-        let rendered = try CompiledModel(contentsOf: source, declarationNamed: "StronglyConnectedComponents")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/StronglyConnectedComponents.swift")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: id,

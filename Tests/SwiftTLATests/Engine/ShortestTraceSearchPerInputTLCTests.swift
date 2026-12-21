@@ -1,7 +1,6 @@
 import Foundation
 import SwiftTLA
 @testable import SwiftTLAEngineModels
-import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
@@ -40,9 +39,7 @@ struct ShortestTraceSearchPerInputTLCTests {
             .terminates
         ]
         let scenario = CheckRequest<Machine>(id, configuration: configuration, checking: checks, deadlock: nil)
-        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
-        let compiler = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
-        let rendered = try compiler.render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
 
         var machine = try Machine.makeMachine(configuration: configuration)
         let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
@@ -67,7 +64,8 @@ struct ShortestTraceSearchPerInputTLCTests {
                 checking: checks, deadlock: nil)
             let crossedNative = directory.appendingPathComponent("crossed-swift")
             let crossedReport = try NativeValidationRunner.run(scenario: crossed, caseID: id,
-                rendered: compiler.render(validation: crossed), maximumStates: maximumStates, to: crossedNative)
+                rendered: checkedScenario(crossed, in: "../../Sources/EngineModels/ShortestTraceSearch.swift"),
+                maximumStates: maximumStates, to: crossedNative)
             try #require(crossedReport.graphComplete && crossedReport.states == swiftReport.states
                 && crossedReport.initialStates == swiftReport.initialStates && crossedReport.edges == swiftReport.edges)
             #expect(crossedReport.properties == swiftReport.properties)

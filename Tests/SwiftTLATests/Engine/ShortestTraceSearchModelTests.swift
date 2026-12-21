@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UpstreamParity
 import SwiftTLA
 @testable import SwiftTLAEngineModels
 @testable import SwiftTLACompiler
@@ -172,19 +173,13 @@ struct ShortestTraceSearchModelTests {
 
     @Test("the exported TLA+ writes the level and the found-from state of a discovered state with EXCEPT")
     func exportsElementWrites() throws {
-        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
-        let rendered = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
-            .render(validation: scenario(fixedGraphs[7], goal: 4))
+        let rendered = try checkedScenario(scenario(fixedGraphs[7], goal: 4), in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: true)
         let module = bundle.files.map(\.tla).joined(separator: "\n")
-        let candidateIndex = "((candidate - 1) + 1)"
-        let currentIndex = "((current - 1) + 1)"
-        let walkerLevel = "level[((walker - 1) + 1)]"
-        let traceIndex = "((\(walkerLevel) - 1) + 1)"
-        #expect(module.contains("[level EXCEPT ![\(candidateIndex)] = (level[\(currentIndex)] + 1)]"))
-        #expect(module.contains("[parent EXCEPT ![\(candidateIndex)] = current]"))
-        #expect(module.contains("[level EXCEPT ![\(candidateIndex)] = 1]"))
-        #expect(module.contains("[trace EXCEPT ![\(traceIndex)] = walker]"))
+        #expect(module.contains("level' = [level EXCEPT ![candidate - 1 + 1] = level[current - 1 + 1] + 1]"))
+        #expect(module.contains("parent' = [parent EXCEPT ![candidate - 1 + 1] = current]"))
+        #expect(module.contains("level' = [level EXCEPT ![candidate - 1 + 1] = 1]"))
+        #expect(module.contains("trace' = [trace EXCEPT ![level[walker - 1 + 1] - 1 + 1] = walker]"))
     }
 
     @Test("a check catches a search that gives a discovered state the level of the state it was found from")

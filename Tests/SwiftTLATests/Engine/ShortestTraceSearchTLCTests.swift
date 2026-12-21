@@ -1,8 +1,8 @@
 import Foundation
 import SwiftTLA
 @testable import SwiftTLAEngineModels
-import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 /// The pinned TLC, run on the search model's exported TLA+, finds the states the generated machine finds.
 ///
@@ -29,9 +29,7 @@ struct ShortestTraceSearchTLCTests {
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
 
-        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
-        let rendered = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "shortest-trace-search-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
         print("ShortestTraceSearch: search \(index), generated machine \(graph.transitions.count) states, TLC \(distinct)")
