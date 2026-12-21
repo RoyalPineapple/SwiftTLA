@@ -1664,6 +1664,11 @@ package struct CheckVerdict {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("CheckVerdict.swift:CheckVerdict:cfa5001b8a352521")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("CheckVerdict", "cfa5001b8a352521")
+    }
+
     func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {
         try SwiftTLA._when(report == .pending && recorded < maximumRequirements)
     }

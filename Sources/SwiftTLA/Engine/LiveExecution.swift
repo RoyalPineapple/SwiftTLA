@@ -1235,6 +1235,11 @@ package struct LiveExecution {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("LiveExecution.swift:LiveExecution:78398a0bf70c0352")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("LiveExecution", "78398a0bf70c0352")
+    }
+
     func _swiftTLAChecks_begin(inDomain: @autoclosure () -> Bool) throws {
         let inDomain = inDomain()
         try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit)

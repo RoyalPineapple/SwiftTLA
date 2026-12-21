@@ -1864,6 +1864,11 @@ package struct StronglyConnectedComponents {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("StronglyConnectedComponents.swift:StronglyConnectedComponents:7d7d9fdfe738a4b8")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("StronglyConnectedComponents", "7d7d9fdfe738a4b8")
+    }
+
     func _swiftTLAChecks_nextRoot() throws {
         try SwiftTLA._when(pc == .nextRoot)
     }

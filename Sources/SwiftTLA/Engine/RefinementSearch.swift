@@ -1938,6 +1938,11 @@ package struct RefinementSearch {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("RefinementSearch.swift:RefinementSearch:c1a34a6b266956a1")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("RefinementSearch", "c1a34a6b266956a1")
+    }
+
     func _swiftTLAChecks_scanInitial() throws {
         try SwiftTLA._when(phase == .initials)
     }

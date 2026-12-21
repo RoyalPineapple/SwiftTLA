@@ -1484,6 +1484,11 @@ package struct AdmissionPolicy {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy.swift:AdmissionPolicy:98e900ac3e1d89b7")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("AdmissionPolicy", "98e900ac3e1d89b7")
+    }
+
     func _swiftTLAChecks_decide() throws {
         try SwiftTLA._when(!finished)
     }

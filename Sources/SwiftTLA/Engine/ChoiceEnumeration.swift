@@ -1134,6 +1134,11 @@ package struct ChoiceEnumeration {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ChoiceEnumeration.swift:ChoiceEnumeration:13179eeb8d17a58a")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ChoiceEnumeration", "13179eeb8d17a58a")
+    }
+
     func _swiftTLAChecks_ask() throws {
         try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]))
     }

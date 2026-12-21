@@ -1455,6 +1455,11 @@ package struct InitializationCertificate {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate.swift:InitializationCertificate:e5e4e98608bce60b")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("InitializationCertificate", "e5e4e98608bce60b")
+    }
+
     func _swiftTLAChecks_admit() throws {
         try SwiftTLA._when(pc == .admit)
     }

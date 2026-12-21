@@ -1734,6 +1734,11 @@ package struct PostOrderClosure {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("PostOrderClosure.swift:PostOrderClosure:f3dbce44f6b7732b")
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("PostOrderClosure", "f3dbce44f6b7732b")
+    }
+
     func _swiftTLAChecks_nextRoot() throws {
         try SwiftTLA._when(pc == .nextRoot)
     }
