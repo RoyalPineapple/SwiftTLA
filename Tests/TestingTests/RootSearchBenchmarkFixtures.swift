@@ -97,6 +97,8 @@ struct BenchmarkProtocolWriter {
     private(set) var observed = 0
     private(set) var finished = false
 
+    init(symbol: Int) { self.symbol = symbol }
+
     @Process private mutating func write() async throws {
         first = try await journal.append(symbol: symbol)
         second = try await journal.append(symbol: symbol)
