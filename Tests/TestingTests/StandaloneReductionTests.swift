@@ -70,6 +70,8 @@ struct StandaloneReductionTests {
         #expect(leaf.claims["bounded"] == .held)
         #expect(leaf.distinctStates == 2)
         let receipt = try #require(leaf.reduction)
+        #expect(receipt.operations == ["ask"])
+        #expect(receipt.states == 2 && receipt.edges == 4 && receipt.classes == 1)
         let handle = try #require(receipt.handle)
         let behavior = try #require(receipt.behavior)
 
@@ -118,6 +120,8 @@ extension StandaloneReductionTests {
         #expect(relay.claimsLeftOut.isEmpty)
         #expect(relay.exploredKeys == 7)
         let published = try #require(relay.reduction)
+        #expect(published.operations == ["begin"])
+        #expect(published.states == 7 && published.classes == 4)
         let handle = try #require(published.handle)
         let behavior = try #require(published.behavior)
 
@@ -169,6 +173,8 @@ extension StandaloneReductionTests {
         #expect(selected.exploredKeys == 31)
         #expect(selected.replayedLinkedWitnesses == true)
         let receipt = try #require(selected.reduction)
+        #expect(receipt.operations == [])
+        #expect(receipt.states == 31 && receipt.edges == 44)
         #expect(receipt.handle != nil && receipt.behavior != nil)
         #expect(receipt.bytes > 0)
 

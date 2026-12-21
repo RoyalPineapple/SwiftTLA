@@ -11,19 +11,21 @@ public struct LinkedReductionSummary: Codable, Equatable, Sendable {
     public let handle: String?
     public let behavior: String?
     public let loaded: Bool
-    public let built: Bool
-    public let partitioned: Bool
+    public internal(set) var built: Bool
+    public internal(set) var partitioned: Bool
     public let bytes: Int
-}
+    /// The local graph before and after this reduction. Its children can already be reduced.
+    public let states: Int
+    public let edges: Int
+    public let classes: Int
+    /// Formal operations considered at this boundary. Nil denotes an unrestricted domain.
+    public let operations: [String]?
 
-struct LinkedReceipt: Sendable {
-    let handle: String?
-    let loaded: Bool
-    let bytes: Int
-    let behavior: String?
-
-    func summary(built: Bool, partitioned: Bool) -> LinkedReductionSummary {
-        .init(handle: handle, behavior: behavior, loaded: loaded, built: built, partitioned: partitioned, bytes: bytes)
+    func attributed(to origin: Bool) -> Self {
+        var summary = self
+        summary.built = origin && built
+        summary.partitioned = origin && partitioned
+        return summary
     }
 }
 

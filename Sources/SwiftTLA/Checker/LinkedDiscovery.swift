@@ -149,7 +149,7 @@ package struct LinkedSearch: Sendable {
                                    classes: result.table?.classes ?? result.states, fallback: result.fallback,
                                    dependencies: dependencies, producers: route.producers, handler: route.handler, capacity: route.capacity,
                                    operations: route.operations?.sorted(),
-                                   reduction: result.receipt?.summary(built: built, partitioned: origin && result.partitioned)))
+                                   reduction: result.receipt?.attributed(to: origin)))
             } else if !children.boundaries.isEmpty {
                 boundaries[node.index] = .owned(children)
             }
