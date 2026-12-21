@@ -90,16 +90,16 @@ extension TLCReferenceConfiguration {
   }
 }
 
-extension RenderedSpecification {
+extension GraphSpecification {
   /// Keep the upstream model's own source and declarations; only the selected
   /// check directives come from the independently rendered SwiftTLA model.
   package func referenceBundle(
     checking names: Set<String>, checkDeadlock: Bool, declarations: String, in reference: TLAModuleBundle
   ) throws -> TLAModuleBundle {
-    let selected = try checkSelection(checking: names, checkDeadlock: checkDeadlock)
+    let selected = try referenceChecks(names, checkDeadlock: checkDeadlock)
     let configuration = TLCConfiguration(start: .declared,
-      declarations: declarations.split(separator: "\n").map { .external(String($0)) }, checkDeadlock: selected.checkDeadlock,
-      invariants: selected.tlcInvariantNames, properties: selected.tlcPropertyNames, symmetry: [])
+      declarations: declarations.split(separator: "\n").map { .external(String($0)) }, checkDeadlock: checkDeadlock,
+      invariants: selected.invariants, properties: selected.properties, symmetry: [])
     return reference.replacingConfiguration(try configuration.render(usesSymmetryReduction: false))
   }
 }

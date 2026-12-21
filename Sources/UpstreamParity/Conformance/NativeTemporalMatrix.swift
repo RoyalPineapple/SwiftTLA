@@ -1,5 +1,3 @@
-import Foundation
-import SwiftTLACompiler
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -102,27 +100,15 @@ private struct StronglyFairTemporalMatrix {
 package func temporalConformanceRun(
   fairness: TemporalFairnessMode, maximumStates: Int
 ) throws -> NativeModelRun {
-  let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    .appendingPathComponent("Sources/UpstreamParity/Conformance/NativeTemporalMatrix.swift")
-  switch fairness {
-  case .none:
-    return try exportTemporalRun(UnfairTemporalMatrix.Machine.initialMachines(),
-      rendered: CompiledModel(contentsOf: source, declarationNamed: "UnfairTemporalMatrix").render(),
-      maximumStates: maximumStates)
-  case .weak:
-    return try exportTemporalRun(WeaklyFairTemporalMatrix.Machine.initialMachines(),
-      rendered: CompiledModel(contentsOf: source, declarationNamed: "WeaklyFairTemporalMatrix").render(),
-      maximumStates: maximumStates)
-  case .strong:
-    return try exportTemporalRun(StronglyFairTemporalMatrix.Machine.initialMachines(),
-      rendered: CompiledModel(contentsOf: source, declarationNamed: "StronglyFairTemporalMatrix").render(),
-      maximumStates: maximumStates)
+  func run<Machine: StateMachine>(_ initial: [Machine]) throws -> NativeModelRun {
+    let file = "Sources/UpstreamParity/Conformance/NativeTemporalMatrix.swift"
+    let exported = try CheckedGraphSpecification(file: file, declaration: Machine._modelDeclarationName)
+    return try NativeModelRun(ReachabilityGraph(initialMachines: initial, maximumStates: maximumStates),
+      rendered: exported)
   }
-}
-
-private func exportTemporalRun<Machine: StateMachine>(
-  _ initialMachines: [Machine], rendered: RenderedSpecification, maximumStates: Int
-) throws -> NativeModelRun {
-  try NativeModelRun(ReachabilityGraph(initialMachines: initialMachines, maximumStates: maximumStates),
-    rendered: rendered)
+  switch fairness {
+  case .none: return try run(UnfairTemporalMatrix.Machine.initialMachines())
+  case .weak: return try run(WeaklyFairTemporalMatrix.Machine.initialMachines())
+  case .strong: return try run(StronglyFairTemporalMatrix.Machine.initialMachines())
+  }
 }

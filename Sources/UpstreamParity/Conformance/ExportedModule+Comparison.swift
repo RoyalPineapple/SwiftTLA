@@ -4,7 +4,10 @@ import SwiftTLAExport
 extension ExportedModule {
     /// Use the same names, selected checks and transitive INSTANCE imports as the gate export.
     /// Two paths can reach the same target. TLC needs the file once and both dependency edges.
-    package func comparisonBundle(checking names: Set<TLAName>, checkDeadlock: Bool) throws -> TLAModuleBundle {
+    package func comparisonBundle(
+        checking names: Set<TLAName>, checkDeadlock: Bool,
+        behavior: ExportedConfiguration.Behavior = .specification, symmetry: TLAName? = nil
+    ) throws -> TLAModuleBundle {
         var modules: [String: TLAModuleFile] = [:]
         var edges: [TLAModuleBundle.ModuleDependency] = []
         func visit(_ current: ExportedModule) throws {
@@ -20,7 +23,7 @@ extension ExportedModule {
                 try visit(target)
             }
         }
-        let configuration = try checks.selecting(names, checkDeadlock: checkDeadlock)
+        let configuration = try checks.selecting(names, checkDeadlock: checkDeadlock, behavior: behavior, symmetry: symmetry)
         try visit(self)
         let bundle = TLAModuleBundle.external(
             root: .init(name: identifiers.module.text, tla: tla, cfg: configuration),

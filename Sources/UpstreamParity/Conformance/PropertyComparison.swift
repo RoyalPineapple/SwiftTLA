@@ -13,7 +13,7 @@ package enum ModelCheck: Equatable, Encodable, Sendable {
     }
   }
 
-  package func bundle(from rendered: RenderedSpecification) throws -> TLAModuleBundle {
+  package func bundle(from rendered: any GraphSpecification) throws -> TLAModuleBundle {
     switch self {
     case .property(let name): try rendered.tlaBundle(checking: [name], checkDeadlock: false)
     case .deadlock: try rendered.tlaBundle(checking: [], checkDeadlock: true)

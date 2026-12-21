@@ -179,7 +179,7 @@ let package = Package(
         .target(
             name: "UpstreamParity",
             dependencies: [
-                "SwiftTLAExport",
+                "SwiftTLAExport", "SwiftTLAGateCore", "SwiftTLACheckedModel",
                 "SwiftTLA",
                 "SwiftTLAMacros",
                 "SwiftTLACompilerSupport",
