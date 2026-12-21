@@ -171,6 +171,10 @@ private struct CheckedCall {
                     throw SourceParseDiagnostic(message: "A procedure call must return to the next awaited step in source order.",
                         source: source)
                 }
+                guard from == nil || resume != nil else {
+                    throw SourceParseDiagnostic(message: "A procedure needs a step after its call to '\(to.procedure)' to return to.",
+                        source: source)
+                }
                 guard let name = names[to.procedure] else { throw unsupported }
                 return .call(target: name, arguments: try to.arguments.map { try expression($0) })
             }

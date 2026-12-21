@@ -358,6 +358,30 @@ struct ProcessContinuationTests {
         }
     }
 
+    @Test("An inner procedure needs a step in its caller to return to")
+    func rejectsNestedTailCall() throws {
+        let source = """
+            @TLAModel struct TailCall {
+                private(set) var value = 0
+                @Process private static func run() async throws {
+                    try await begin()
+                    try await outer()
+                }
+                private func outer() async { await enter(); await inner() }
+                private func inner() async { await finish() }
+                @Step private func begin() {}
+                @Step private func enter() {}
+                @Step private func finish() {}
+            }
+            """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "TailCall")
+            Issue.record("Accepted a nested call without a return step")
+        } catch {
+            #expect(String(describing: error).contains("A procedure needs a step after its call to 'inner' to return to."))
+        }
+    }
+
     private func lower(_ body: String, family: Bool = false, members: String) throws -> [AlgorithmStepModel] {
         let parameter = family ? "@In(1...2) id: Int" : ""
         let source = """
