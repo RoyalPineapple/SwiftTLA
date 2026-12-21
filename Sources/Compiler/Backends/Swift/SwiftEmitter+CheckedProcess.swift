@@ -107,16 +107,10 @@ extension SwiftEmitter {
                 }
             }.joined(separator: "\n")
         }
-        var bound: [LocalID: String] = [:]
-        let values = try call.bindings.map { statement -> String in
-            guard case .local(let id, let value, _) = statement else { throw unsupported("a process binding") }
-            let argument = try read(value, bound: bound)
-            bound[id] = argument
-            return argument
+        guard let arguments = try call.arguments(reading: { try read($0, bound: $1) }) else {
+            throw unsupported("a process turn missing a checked argument")
         }
-        guard values.count >= call.labels.count else { throw unsupported("a process turn missing a checked argument") }
-        let arguments = values.suffix(call.labels.count)
-        let inputs = zip(call.labels, arguments).map { label, value in label.map { "\($0): \(value)" } ?? value }
+        let inputs = arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }
         let invoke = "$0.`\(call.name)`(\(inputs.joined(separator: ", ")))"
         let saved = call.result.flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let entry: String, method: String, result: String, progresses: Bool

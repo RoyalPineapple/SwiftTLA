@@ -520,6 +520,7 @@ struct ProcessReader {
                 return [.branch(value, then: completed, else: otherwise, value.span)]
             }
             var bindings: [Stmt] = []
+            var inputs: [Model.Process.Plan.Input] = []
             var frame: Model.Process.Plan.Frame?
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt]? in
                 let waiting = try built(at) { () throws(Expr.Malformed) -> Expr in
@@ -527,7 +528,7 @@ struct ProcessReader {
                     return try .apply(.equal, [now, .enumCase(shape.positions, index, at: at)], at: at)
                 }
                 var result: [Stmt] = [.when(waiting, at)]
-                (bindings, frame) = try bind(site, shape.locals, read, statements.helpers, &inner)
+                (bindings, inputs, frame) = try bind(site, shape.locals, read, statements.helpers, &inner)
                 result += bindings
                 // A step may refer to a linked library unavailable to an attached
                 // macro. Finish checking the call sites, but fail the whole action list.
@@ -551,10 +552,7 @@ struct ProcessReader {
             let label = shape.labels[index]
             let source = label.tla ?? label.swift
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
-            let labels = step.signature.parameterClause.parameters.map {
-                $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text
-            }
-            turns.append(.init(method: label, labels: labels, resultKind: site.result.signature.kind,
+            turns.append(.init(method: label, inputs: inputs, resultKind: site.result.signature.kind,
                 payload: site.result.signature.payload?.trimmedDescription, fairness: fairness, frame: frame, bindings: bindings,
                 result: site.local.map { kept($0).field }, conditional: site.kept?.conditional == true,
                 completed: completed, otherwise: otherwise, absent: absent, callReturnsHere: resume == .site(index)))
@@ -578,8 +576,9 @@ struct ProcessReader {
     private func bind(
         _ site: Site, _ locals: [Local], _ read: (Int) throws(Refusal) -> Expr,
         _ helpers: [HelperFacts], _ scope: inout Scope
-    ) throws(Refusal) -> ([Stmt], Model.Process.Plan.Frame?) {
+    ) throws(Refusal) -> ([Stmt], [Model.Process.Plan.Input], Model.Process.Plan.Frame?) {
         var bound: [Stmt] = []
+        var inputs: [Model.Process.Plan.Input] = []
         var passed: [String: Expr]?
         var frame: Model.Process.Plan.Frame?
         for (index, arguments) in site.calls.enumerated() {
@@ -631,12 +630,13 @@ struct ProcessReader {
                 if isStep {
                     let id = scope.bind(argument.name, argument.type, at: expressions.span(argument.parameter))
                     bound.append(.local(id, value, expressions.span(argument.actual)))
+                    inputs.append(.init(binding: id, name: argument.name, label: argument.actual.label?.text, type: argument.type))
                 } else {
                     passed?[argument.name] = value
                 }
             }
         }
-        return (bound, frame)
+        return (bound, inputs, frame)
     }
 
     private func stable(_ value: Expr, _ helpers: [HelperFacts]) -> Bool {
