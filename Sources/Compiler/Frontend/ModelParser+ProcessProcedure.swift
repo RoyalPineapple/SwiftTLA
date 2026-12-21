@@ -59,7 +59,7 @@ extension StructModelSyntax {
                         source: body)
                 }
             }
-            let local = ProcessMethod(function: method, name: name, parameter: nil, names: names)
+            let local = ProcessMethod(function: method, name: name, parameter: process.parameter, names: names)
             let turns = try methods.filter { names.contains($0.name.sourceIdentifierName) }.map { turn in
                 guard ownedTurns.insert(turn.name.sourceIdentifierName).inserted,
                       attribute(named: "Action", in: turn.attributes) == nil else {

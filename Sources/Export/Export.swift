@@ -24,6 +24,15 @@ extension Model {
     /// Writes the model as TLA+. Every model the gate accepts can be written; a thrown
     /// `ExportDefect` is a defect in this package.
     public func exported() throws(ExportDefect) -> ExportedModule {
+        try exported(separateInitialFailures: false)
+    }
+
+    /// The comparison asks separately about invalid starts and every valid successor.
+    package func exportedForComparison() throws(ExportDefect) -> ExportedModule {
+        try exported(separateInitialFailures: true)
+    }
+
+    private func exported(separateInitialFailures: Bool) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
         let translate = try Translator(self, names)
         let sequencer = Sequencer(translate: translate)
@@ -79,15 +88,25 @@ extension Model {
         guard let initialOrder = initialOrder(reads: translate.reads, queries: queries) else {
             throw ExportDefect("cyclic or action-dependent starting value")
         }
+        if separateInitialFailures, let failure = try translate.initialFailure(initialOrder) {
+            let name = names.fresh("__SwiftTLAAnyInitialEvaluationFailure")
+            checks.initialFailure = name
+            declarations.append(.define(name, as: failure))
+        }
         var starts: [TLA] = []
         for (index, readsState) in initialOrder {
             let field = fields[index]
             func initial(_ part: Translator.Translated) -> TLA {
-                translate.initial(part, field: names.fields[index], readsState: readsState, assumed: &assumed)
+                if separateInitialFailures {
+                    if let defined = part.defined { starts.append(defined) }
+                    return part.tla
+                }
+                return translate.initial(part, field: names.fields[index], readsState: readsState, assumed: &assumed)
             }
             switch field.start {
             case .value(let value):
-                starts.append(.infix(.equal, .name(names.fields[index]), initial(try translate.expression(value, .init()))))
+                let rhs = initial(try translate.expression(value, .init()))
+                starts.append(.infix(.equal, .name(names.fields[index]), rhs))
             case .anyOf(let choices):
                 // TLC cannot sort a set of records with incompatible field types.
                 if case .enumeration(let family) = field.type, family.isUnion, case .setLiteral(let items) = choices.kind, !items.isEmpty {
@@ -98,8 +117,8 @@ extension Model {
                     starts.append(alternatives.dropFirst().reduce(alternatives[0]) { .infix(.or, $0, $1) })
                     continue
                 }
-                let members = try translate.members(choices, .init())
-                starts.append(.infix(.isIn, .name(names.fields[index]), initial(members)))
+                let members = initial(try translate.members(choices, .init()))
+                starts.append(.infix(.isIn, .name(names.fields[index]), members))
             }
         }
         for condition in assumed { declarations.append(.assume(condition)) }

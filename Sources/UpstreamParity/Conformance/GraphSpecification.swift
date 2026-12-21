@@ -69,7 +69,10 @@ struct CheckedGraphSpecification: GraphSpecification {
     let compiledValidation: (name: String, model: CompilationIdentity)?
     let publicActionChecks: [RenderedPublicActionCheck] = []
 
-    func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle? { nil }
+    func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle? {
+        guard !capturingRecord, let probe = module.initialProbe else { return nil }
+        return try tlaBundle.withProbe(.init(name: probe.name, tla: probe.tla, cfg: probe.configuration))
+    }
 
     func violationOperator(for name: String) -> String {
         if let key = TLAName(name), case .reachable(let probe) = module.checks.claims[key] { return probe.text }
@@ -125,14 +128,10 @@ struct CheckedGraphSpecification: GraphSpecification {
         guard !model.hasUnboundedInitialDomain else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "TLC cannot enumerate an unbounded initial domain")
         }
-        guard model.settings.allSatisfy({ $0.value != nil }), model.fields.allSatisfy({ field in
-            switch field.start {
-            case .value(let value), .anyOf(let value): !value.canTrapItself && value.calledHelpers.isEmpty
-            }
-        }) else {
+        guard model.settings.allSatisfy({ $0.value != nil }) else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "unsupported comparison start")
         }
-        let exported = try model.exported()
+        let exported = try model.exportedForComparison()
         let available = Set(exported.checks.claims.keys.map(\.text))
         let selected = selection ?? available
         guard selected.isSubset(of: available) else {

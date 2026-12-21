@@ -73,6 +73,18 @@ import Testing
         #expect(try model.exported().configuration.contains("CHECK_DEADLOCK TRUE"))
     }
 
+    @Test func aStepNamedFinishedInTLAStillHasToReturn() throws {
+        let path = Self.folder.appendingPathComponent("../../Sources/UpstreamParity/ValidationModels/OrderedCallModel.swift")
+        let source = try String(contentsOf: path, encoding: .utf8)
+        let model = try #require(Gate.check(source: source, file: path.lastPathComponent).models.first)
+        let positions = try #require(model.processes.first?.positions.cases)
+        #expect(positions.map(\.name) == ["start", "write", "finish", "finished"])
+        #expect(positions.map(\.text) == ["start", "enter", "finished", "finished_"])
+        let tla = try model.exported().tla
+        #expect(tla.contains(#"position' = "finished_""#))
+        #expect(tla.contains("Terminating ==\n    /\\ position = \"finished_\""))
+    }
+
     @Test func anEmptyRangeStartsFinished() throws {
         let source = """
             @TLAModel struct Empty {
@@ -100,6 +112,8 @@ import Testing
 
     /// Each refusal names the authored place.
     @Test(arguments: [
+        ("@Process private static func run() async throws { try await finished() }\n@Step private func finished() {}",
+            "`finished` is the position after the last step; name the step something else.", "finished"),
         ("@Process private static func run() async throws { if let v = try await a() {} }\n@Step private mutating func a() -> Int { 1 }",
             "The process binds `a` in a condition, so it returns an optional.", "a()"),
         ("@Process private static func run() async throws { guard let v = try await a() else { return } }\n@Step private mutating func a() {}",
@@ -152,7 +166,7 @@ import Testing
             "The procedure `p` returns nothing. Await it on its own line.", "p()"),
         ("@Process private static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "static func p() async throws {}",
-            "A procedure is a `private func name() async throws` and may return a value.", "p"),
+            "A procedure is a `private func name() async throws` and may return a value.", "p")
     ] as [(String, String, String)])
     func aProcessOutsideTheSubsetIsRefused(members: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    private(set) var x = 0\n\(members)\n}\n"

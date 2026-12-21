@@ -83,6 +83,7 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
+    let resolvedProcess: SwiftTLACheckedModel.Model.Process?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
@@ -228,17 +229,29 @@ package struct StructModelSyntax {
         }
     }
 
-    /// The same action names identify the turns for execution and fairness, including procedure calls.
-    var processTurns: [(turn: ActionMethod, action: String)] {
-        actions.filter(\.isProcessTurn).map { ($0, $0.formalName) }
-            + procedures.flatMap { procedure in procedure.turns.map { ($0, procedure.actionName($0)) } }
+    /// A void call between two ordinary steps has an observable stack frame.
+    /// A procedure at the entry has no calling step to create a frame. The
+    /// checked plan already identifies its first step and its return site.
+    var checkedProcess: SwiftTLACheckedModel.Model.Process? {
+        guard let own = resolvedProcess, let plan = own.plan else { return nil }
+        if !procedures.isEmpty, procedures.allSatisfy({ $0.function.signature.returnClause == nil }),
+           !plan.locals.contains(where: { $0.start != nil }), let entry = plan.entry,
+           actions.contains(where: { $0.isProcessTurn && $0.function.name.text == own.positions.cases[entry].name }) {
+            return nil
+        }
+        return own
     }
 
-    /// Old procedures have observable stack frames. Returning procedures instead
-    /// bind the caller's result in the checked process.
-    var checkedProcess: SwiftTLACheckedModel.Model.Process? {
-        guard procedures.allSatisfy({ $0.function.signature.returnClause != nil }) else { return nil }
-        return checkedModel?.processes.first { $0.path.isEmpty && $0.plan != nil }
+    var procedureTurns: [(turn: ActionMethod, action: String)] {
+        let inlined = checkedProcess != nil
+        return procedures.flatMap { procedure in
+            procedure.turns.map { ($0, inlined ? $0.formalName : procedure.actionName($0)) }
+        }
+    }
+
+    /// The same action names identify the turns for execution and fairness, including procedure calls.
+    var processTurns: [(turn: ActionMethod, action: String)] {
+        actions.filter(\.isProcessTurn).map { ($0, $0.formalName) } + procedureTurns
     }
 
     /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
@@ -378,7 +391,7 @@ package struct StructModelSyntax {
     /// Whether the model has a machine: state, steps, outputs or more. A model with state and no steps is checked on its
     /// starting states; its `Action` has no cases. The own part of a model with members whose `@Outputs` methods send
     /// its outputs may have neither state nor steps. A model with none is a stateless assumption module.
-    var hasMachine: Bool { !actions.isEmpty || !stateFields.isEmpty || effectDeclaration != nil }
+    var hasMachine: Bool { process != nil || !actions.isEmpty || !stateFields.isEmpty || effectDeclaration != nil }
 
     package var header: SpecTypeHeader {
         SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
@@ -406,14 +419,14 @@ package struct StructModelSyntax {
     }
 
     package static func read(
-        _ declaration: some DeclGroupSyntax, checkedModel: SwiftTLACheckedModel.Model? = nil
+        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil
     ) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
         // Every reader of a model reads it without `throws` and `try`, and with its model words as calls, whichever
         // entry it came through.
         try ModelWordSyntax.rejectOldSpellings(in: model)
         if let throwing = ThrowingActionSyntax(model) {
-            var read = try read(throwing.declaration, checkedModel: checkedModel)
+            var read = try read(throwing.declaration, checked: checked)
             read?.throwingMethods = throwing.throwingMethods
             return read
         }
@@ -494,7 +507,7 @@ package struct StructModelSyntax {
             }
         }
         // A model with state and no steps is valid: it is checked on its starting states.
-        if actions.isEmpty {
+        if actions.isEmpty, process == nil {
             // Outputs are sent by steps. With neither steps nor state, the struct is the own part of a model with members,
             // whose `@Outputs(of:)` methods send them; anything else is refused later for holding no state.
             if let effects, !state.isEmpty {
@@ -519,7 +532,8 @@ package struct StructModelSyntax {
             initialDomains[name] = try primitives.anyOfArgument(in: initial)
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
-            derived: derived, process: process, checkedModel: checkedModel, procedures: procedures, effectDeclaration: effects?.name,
+            derived: derived, process: process, checkedModel: checked?.model, resolvedProcess: checked?.process,
+            procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
     }
@@ -644,13 +658,10 @@ package struct StructModelSyntax {
         if !configurationFields.isEmpty {
             source += "\(access)struct \(Self.configurationTypeName) {\n\(members(configurationFields.map(generatedConfigurationField)))\n}\n"
         }
-        let procedureCases = procedures.flatMap { procedure in
-            procedure.turns.map { turn in
-                let name = procedure.actionName(turn)
-                return ActionMethod(function: turn.function, formalName: name,
-                    swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
-                    parameters: process?.parameter.map { [$0] } ?? [], fairness: nil, fairnessProjection: nil)
-            }
+        let procedureCases = procedureTurns.map { turn, name in
+            ActionMethod(function: turn.function, formalName: name,
+                swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
+                parameters: turn.parameters, fairness: nil, fairnessProjection: nil)
         }
         let allActions = actions + procedureCases
         let cases = allActions.map { action in
@@ -669,7 +680,7 @@ package struct StructModelSyntax {
             // A model with state and no steps has an `Action` with no cases: nothing can be sent to it.
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
-        if !actions.isEmpty { source += Self.enablednessDeclarations }
+        if !allActions.isEmpty { source += Self.enablednessDeclarations }
         if let effectDeclaration {
             let requests = effectDeclaration + "Requests"
             // `_swiftTLARequester` marks which model makes a request. It is 0 except while a model holding this one
@@ -687,7 +698,7 @@ package struct StructModelSyntax {
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
                 procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil,
-                checked: checkedModel?.processes.first { $0.path.isEmpty && $0.plan != nil })
+                checked: resolvedProcess)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

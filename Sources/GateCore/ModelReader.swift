@@ -9,6 +9,9 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     private(set) var refusals: [Refusal] = []
+    /// A declaration can resolve its own process even when its refinement
+    /// target is in a different file. This never grants a model a success record.
+    private(set) var resolvedProcess: Model.Process?
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
     /// The bound on each property that holds copies, by its name, as `#check` takes `copies: [\.lights: 3]`.
@@ -37,6 +40,7 @@ struct ModelReader {
     }
 
     mutating func read(_ declaration: StructDeclSyntax) -> Read? {
+        resolvedProcess = nil
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -1049,6 +1053,7 @@ struct ModelReader {
                 var own = Model.Process(name: shape.name, family: shape.family, position: position, positions: shape.positions,
                     steps: Array(actions.count..<(actions.count + read.count)), finished: finished, span: expressions.span(shape.process))
                 own.plan = plan
+                resolvedProcess = own
                 processList.append(own)
                 actions += read
             } catch { refusals.append(error) }
