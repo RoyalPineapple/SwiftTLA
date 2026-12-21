@@ -1203,17 +1203,17 @@ struct ProcessControl {
         let source: Gate.LinkedAwaitSyntax
         do { source = try .init(invocation, in: reader.declaration) } catch { throw expressions.refuse(error.source, error.message) }
         let service = reader.holding.service(receiver.text)
-        let action = reader.holding.serviceAction(role: receiver.text, operation: invocation.name)
+        let input = service?.input(named: invocation.name)
+        let action = input?.action
         let result: ModelType
-        if let action, let returned = action.result, let signature = service?.authoredSignatures[invocation.name] {
+        if let input, let returned = input.action.result {
             result = returned.type
-            let declared = signature.signature.parameterClause.parameters
-            guard declared.count == invocation.call.arguments.count else {
+            guard input.labels.count == invocation.call.arguments.count else {
                 throw expressions.refuse(invocation.call, "Pass one value for each input of the linked action.")
             }
-            for (parameter, argument) in zip(declared, invocation.call.arguments) {
-                let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
-                guard argument.label?.text == label, !Gate.AwaitedCalls(in: argument.expression).foundAwait else {
+            for (label, argument) in zip(input.labels, invocation.call.arguments) {
+                guard argument.label.map({ Name.unescaped($0.text) }) == label,
+                      !Gate.AwaitedCalls(in: argument.expression).foundAwait else {
                     throw expressions.refuse(argument, "Pass the linked action's labeled input without another await.")
                 }
             }
