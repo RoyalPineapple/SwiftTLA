@@ -37,7 +37,7 @@ extension SwiftEmitter {
             guard let field = program.layout.variables.first(where: { $0.declaration.name == name }) else {
                 throw unsupported("a missing process local")
             }
-            slots[id] = "state." + variable(field.id)
+            slots[id] = try stateValue(field.id)
         }
         func slot(_ id: FieldID, before: Bool) throws -> String {
             guard let value = slots[id] else { throw unsupported("a process argument outside the saved locals") }
