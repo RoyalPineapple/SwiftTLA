@@ -311,7 +311,7 @@ extension DeclarationGateTests {
         let model = try #require(checked.model, "\(checked.unresolved)")
         let expansion = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked)
         let authored = try #require(expansion.model.surface.authoredStruct)
-        #expect(authored.process?.turns.map(\.name) == model.processes.first?.turns.map(\.name))
+        #expect(authored.process == model.processes.first)
         #expect(authored.actions.isEmpty)
         #expect(authored.inPlaceSteps == ["prepare"])
     }

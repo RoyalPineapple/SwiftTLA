@@ -11,10 +11,10 @@ extension ParserSession {
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
-        let procedures = model.checkedProcess?.plan?.storesFrames != false ? model.procedures : []
-        let slots = try procedures.map { try procedureSlots(for: $0, in: model.checkedProcess?.plan) }
-        guard let checked = model.checkedProcess, let plan = checked.plan else {
-            throw model.processDiagnostic ?? SourceParseDiagnostic(message: "The gate could not resolve this process.",
+        let procedures = process.checked?.plan?.storesFrames != false ? model.procedures : []
+        let slots = try procedures.map { try procedureSlots(for: $0, in: process.checked?.plan) }
+        guard let checked = process.checked, let plan = checked.plan else {
+            throw process.diagnostic ?? SourceParseDiagnostic(message: "The gate could not resolve this process.",
                 source: process.function)
         }
         let name = checked.name.tla ?? Name.unescaped(checked.name.swift)
