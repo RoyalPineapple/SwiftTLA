@@ -2,6 +2,17 @@ import Testing
 @testable import SwiftTLA
 
 @Suite struct CheckedProcessTests {
+    @Test func aPendingTurnWithoutACounterPublishesEachWriteOnce() throws {
+        var machine = try CheckedProgressLoop.Machine.makeMachine()
+        for value in [1, 2] {
+            try machine.step(.advance)
+            #expect(machine.state.value == value)
+            let fields = try machine.formalProjection(of: machine.snapshot)
+            #expect(fields.entries.map(\.token.description) == ["value"])
+        }
+        #expect(try machine.enabledActions().isEmpty)
+    }
+
     @Test func nestedRangesAdvanceInOrderAndSkipAnEmptyRange() throws {
         let graph = try ReachabilityGraph(initialMachines: CheckedRounds.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 9)

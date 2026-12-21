@@ -27,7 +27,11 @@ extension ParserSession {
             if let lower = local.start {
                 initial = .value(.int(lower))
                 type = .int
+            } else if let element = CompiledValueType.checkedStorage(local.type) {
+                initial = .tupleLiteral([])
+                type = .array(element)
             } else {
+                // A nominal payload still needs its Swift declaration for the old layout.
                 guard let producer = plan.turns.firstIndex(where: { $0.result == local.field }),
                       let payload = try turn(producer).payloadType else {
                     throw SourceParseDiagnostic(message: "Missing the step that returns '\(local.name)'.", source: model.model)
@@ -53,11 +57,14 @@ extension ParserSession {
             let other = try call.otherwise.map(bindings.move) ?? completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
                 onFalse: other, onNil: call.absent.map(bindings.move))
-            let inputs = try StructModelSyntax.parameters(of: action.function)
+            let inputs = action.function.signature.parameterClause.parameters
             var scope = sourceScope
             let arguments = try bindings.arguments(call.bindings).suffix(inputs.count)
-            for (input, value) in zip(inputs, arguments) {
-                scope = scope.extending(binding: input.name, to: value, shape: try sourceTypeResolver.resolve(input.type))
+            guard arguments.count == inputs.count else { throw bindings.unsupported }
+            for (input, argument) in zip(inputs, arguments) {
+                let name = (input.secondName ?? input.firstName).text
+                let type = try CompiledValueType.checkedStorage(argument.type) ?? sourceTypeResolver.resolve(input.type)
+                scope = scope.extending(binding: name, to: argument.value, shape: type)
             }
             let save: ((StateExpr?) -> [AlgorithmStatementModel])?
             if let field = call.result, plan.forwarded[field] != nil {
@@ -102,13 +109,13 @@ private struct CheckedCall {
         .init(message: "This process call cannot be represented in the native machine.", source: source)
     }
 
-    func arguments(_ bindings: [Stmt]) throws -> [StateExpr] {
+    func arguments(_ bindings: [Stmt]) throws -> [(value: StateExpr, type: ModelType)] {
         var bound: [LocalID: StateExpr] = [:]
         return try bindings.map { binding in
             guard case .local(let id, let value, _) = binding else { throw unsupported }
             let argument = try expression(value, in: bound)
             bound[id] = argument
-            return argument
+            return (argument, value.type)
         }
     }
 

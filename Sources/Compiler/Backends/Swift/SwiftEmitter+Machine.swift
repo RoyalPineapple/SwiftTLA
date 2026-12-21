@@ -1604,10 +1604,8 @@ extension SwiftEmitter {
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels) = authoredMethod(of: action.id) else { return nil }
-        let checked = model.surface.authoredStruct?.process.flatMap { process in
-            process.turns.contains(where: { $0.name == name }) ? process.checked : nil
-        }
-        let arguments = checked != nil ? "" : zip(labels, action.bindings).map { label, binding in
+        let turn = model.surface.authoredStruct?.process?.turns.first { $0.name == name }
+        let arguments = turn != nil ? "" : zip(labels, action.bindings).map { label, binding in
             let value = binder(binding.binder)
             return label.map { "\($0): \(value)" } ?? value
         }.joined(separator: ", ")
@@ -1628,16 +1626,16 @@ extension SwiftEmitter {
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = model.surface.authoredStruct?.process {
             let slot = "state." + variable(counter.id)
-            if let index = process.turns.firstIndex(where: { $0.name == name }) {
-                let here = "_ControlLocation.location\(try location(ofAction: process.turns[index].action).ordinal)"
-                guard let checked, action.bindings.count == (checked.family == nil ? 0 : 1) else {
+            if let turn {
+                let here = "_ControlLocation.location\(try location(ofAction: turn.action).ordinal)"
+                guard let checked = process.checked, action.bindings.count == (checked.family == nil ? 0 : 1) else {
                     throw unsupported("a process turn without its checked family binding")
                 }
                 let binding = action.bindings.first?.binder
                 let key = try processKey(binding, for: counter.id)
                 let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
-                let step = try checkedTurn(process.turns[index], process: checked, binding: binding, here: here, kept: &kept)
+                let step = try checkedTurn(turn, process: checked, binding: binding, here: here, kept: &kept)
                 entry += "\n" + step.entry
                 call = step.call
                 destination = step.destination
@@ -1656,6 +1654,10 @@ extension SwiftEmitter {
                     }
                 }
             }
+        } else if turn?.result == .progressUnit {
+            // A one-step endless loop has the same destination for pending and completed.
+            // Keep the writes from either result even when the counter is omitted.
+            call = "_ = try SwiftTLA._authoredResult($0.`\(name)`())"
         }
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
             guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
