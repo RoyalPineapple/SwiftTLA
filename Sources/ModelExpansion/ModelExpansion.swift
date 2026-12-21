@@ -320,7 +320,11 @@ extension ModelExpansion {
     private static func structModelDeclarations(
         _ declarations: [DeclSyntax], for model: MacroCompilation, includeQueries: Bool
     ) throws -> [DeclSyntax] {
-        try declarations.map { generated in
+        let implicitMethods = Set(model.surface.authoredStruct?.process?.turns.filter(\.isImplicit).map(\.name) ?? [])
+        return try declarations.map { generated in
+            if let method = generated.as(FunctionDeclSyntax.self), implicitMethods.contains(method.name.sourceIdentifierName) {
+                return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
+            }
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
             var declaration = generated
             if includeQueries, var state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
