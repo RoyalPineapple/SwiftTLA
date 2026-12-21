@@ -1,4 +1,5 @@
-@testable import SwiftTLACompiler
+import Foundation
+import SwiftTLAGateCore
 import SwiftTLAExport
 import Testing
 @testable import UpstreamParity
@@ -105,92 +106,133 @@ struct TLCConfigurationSelectionTests {
         }
     }
 
+    private func configuration() throws -> ExportedConfiguration {
+        let source = """
+            @TLAModel struct Abstract {
+                private(set) var value = 0
+                @Action mutating func clear() { value = 0 }
+            }
+            @TLAModel struct Selection {
+                enum Node: CaseIterable { case a, b }
+                let N: Int
+                let Text: String
+                private(set) var value = 0
+                @Fair(.each) @Action mutating func clear(node: Node) { value = 0 }
+                @Fairness var Behavior: FairnessRule<Action> { .excluding([.clear]) }
+                @Symmetry var Nodes: Set<Node> { Set(Node.allCases) }
+                @StateView var Visible: Int { value }
+                @Constraint var Bound: Bool { value <= N }
+                @Invariant var Second: Bool { value >= 0 }
+                @Invariant var First: Bool { value < N }
+                @Reachable var Witness: Bool { value == 0 }
+                @Temporal var Progress: TemporalProperty { .eventually(value == 0) }
+                @Refinement(behavior: .initialAndNext) var Steps: Abstract { Abstract(value: value) }
+                @Refinement var FairBehavior: Abstract { Abstract(value: value) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Selection.swift", values: ["N": "3", "Text": #""a  b""#])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Selection" })
+        return try model.exported().checks
+    }
+
+    private let nodes = TLAName("Nodes")!
+    private let progress = TLAName("Progress")!
+    private let first = TLAName("First")!
+    private let second = TLAName("Second")!
+    private let steps = TLAName("Steps")!
+
     @Test("symmetry can select a step refinement while a specification refinement stays unreduced")
     func selectsOnlyStepRefinementsWithSymmetry() throws {
-        let configuration = TLCConfiguration(declarations: [], checkDeadlock: true,
-            invariants: [], properties: [], refinements: ["Steps", "FairBehavior"],
-            initialAndNextRefinements: ["Steps"], symmetry: ["Nodes"])
-        let steps = try configuration.selecting(["Steps"], checkDeadlock: true).selectingSymmetry("Nodes")
-        let output = try steps.render(usesSymmetryReduction: true)
+        let configuration = try configuration()
+        let output = try configuration.selecting([steps], checkDeadlock: true, symmetry: nodes)
         #expect(output.contains("PROPERTY Steps\n"))
         #expect(output.contains("SYMMETRY Nodes\n"))
-        #expect(throws: CompilationDiagnostic.self) { try configuration.selectingSymmetry("Nodes") }
+        #expect(!output.contains("PROPERTY FairBehavior"))
+        #expect(throws: ExportedConfiguration.SelectionError.symmetryWithLiveness) {
+            try configuration.selecting([steps, TLAName("FairBehavior")!], checkDeadlock: true, symmetry: nodes)
+        }
     }
 
     @Test("independent property passes retain their selected behavior and configuration declarations")
     func retainsBehaviorAcrossPasses() throws {
-        let configuration = TLCConfiguration(behavior: .initialAndNext,
-            declarations: [.constant("N", .int(3)), .constraint("Bound")], checkDeadlock: true,
-            invariants: ["TypeOK"], properties: ["Progress"], symmetry: ["Nodes"])
-        let temporal = try configuration.selecting(["Progress"], checkDeadlock: true)
-        #expect(temporal.behavior == .initialAndNext)
-        #expect(try temporal.render(usesSymmetryReduction: true) == """
+        let configuration = try configuration()
+        let temporal = try configuration.selecting([progress], checkDeadlock: true, behavior: .initialAndNext)
+        #expect(temporal == """
         INIT Init
         NEXT Next
-        CHECK_DEADLOCK TRUE
+        CONSTANT a = a
+        CONSTANT b = b
         CONSTANT N = 3
-        CONSTRAINT Bound
+        CONSTANT Text = "a  b"
+        INVARIANT TypeOK
         PROPERTY Progress
+        CONSTRAINT Bound
+        CHECK_DEADLOCK TRUE
 
         """)
-        let specification = try temporal.selecting(["Progress"], checkDeadlock: true, behavior: .specification)
-        #expect(try specification.render(usesSymmetryReduction: false).hasPrefix("SPECIFICATION Spec\n"))
-        #expect(configuration.behavior == .initialAndNext)
-        for (selection, directive) in [(temporal, "INIT Init\nNEXT Next\n"),
-                                       (specification, "SPECIFICATION Spec\n")] {
-            let output = try selection.render(usesSymmetryReduction: false)
-            try #require(output.components(separatedBy: directive).count == 2)
-        }
+        let specification = try configuration.selecting([progress], checkDeadlock: true, behavior: .specification)
+        #expect(specification == temporal.replacingOccurrences(of: "INIT Init\nNEXT Next\n", with: "SPECIFICATION Spec\n"))
+        #expect(try configuration.selecting([progress], checkDeadlock: true, behavior: .initialAndNext) == temporal)
     }
 
     @Test("check selection preserves constants, constraints, and declaration order while disabling symmetry")
     func preservesConfigurationDeclarations() throws {
-        let configuration = TLCConfiguration(
-            declarations: [.constant("N", .int(3)), .constant("Text", .string("a  b")), .constraint("Bound")], checkDeadlock: true,
-            invariants: ["Second", "First"], properties: ["Progress"], symmetry: ["Nodes"],
-            viewOperators: ["Visible"])
-        let selected = try configuration.selecting(["First", "Second"], checkDeadlock: false)
-        #expect(try selected.render(usesSymmetryReduction: false) == """
+        let configuration = try configuration()
+        let selected = try configuration.selecting([first, second], checkDeadlock: false)
+        #expect(selected == """
         SPECIFICATION Spec
-        CHECK_DEADLOCK FALSE
+        CONSTANT a = a
+        CONSTANT b = b
         CONSTANT N = 3
         CONSTANT Text = "a  b"
-        CONSTRAINT Bound
         INVARIANT Second
         INVARIANT First
+        INVARIANT TypeOK
+        CONSTRAINT Bound
+        CHECK_DEADLOCK FALSE
 
         """)
-        #expect(try !configuration.render(usesSymmetryReduction: true).contains("SYMMETRY"))
-        #expect(try configuration.render(usesSymmetryReduction: true).contains("PROPERTY Progress\n"))
-        #expect(try selected.render(usesSymmetryReduction: true).hasSuffix("SYMMETRY Nodes\n"))
-        let modifiers = try selected.selectingView("Visible")
-        let output = try modifiers.render(usesSymmetryReduction: false)
-        #expect(output.hasSuffix("INVARIANT First\nVIEW Visible\n"))
+        let temporal = try configuration.selecting([first, second, progress], checkDeadlock: false)
+        #expect(!temporal.contains("SYMMETRY"))
+        #expect(temporal.contains("PROPERTY Progress\n"))
+        let reduced = try configuration.selecting([first, second], checkDeadlock: false, symmetry: nodes)
+        #expect(reduced.hasSuffix("SYMMETRY Nodes\nCHECK_DEADLOCK FALSE\n"))
+        let view = try configuration.selecting([first, second], checkDeadlock: false, view: TLAName("Visible"))
+        #expect(view.hasSuffix("VIEW Visible\nCHECK_DEADLOCK FALSE\n"))
     }
 
     @Test("the complete selection has one line per directive and ends in one newline")
     func rendersCompleteSelection() throws {
-        let configuration = TLCConfiguration(specificationName: "Behavior", declarations: [], checkDeadlock: false,
-            intrinsicInvariants: ["TypeOK"], invariants: ["Second", "First"], reachabilityProperties: ["Witness"],
-            properties: [], refinements: ["Steps"], initialAndNextRefinements: ["Steps"], symmetry: ["Nodes"],
-            view: "Visible")
-        #expect(try configuration.render(usesSymmetryReduction: true) == """
+        let configuration = try configuration()
+        let output = try configuration.selecting([first, second, steps, TLAName("Witness")!], checkDeadlock: false,
+            symmetry: nodes, view: TLAName("Visible"), profile: TLAName("Behavior"))
+        #expect(output == """
         SPECIFICATION Behavior
-        CHECK_DEADLOCK FALSE
-        INVARIANT TypeOK
+        CONSTANT a = a
+        CONSTANT b = b
+        CONSTANT N = 3
+        CONSTANT Text = "a  b"
         INVARIANT Second
         INVARIANT First
-        INVARIANT Witness
+        INVARIANT TypeOK
         PROPERTY Steps
+        CONSTRAINT Bound
         SYMMETRY Nodes
         VIEW Visible
+        INVARIANT Witness_unreached
+        CHECK_DEADLOCK FALSE
 
         """)
     }
 
     @Test func emptyAssumptionConfigurationHasNoDirectives() throws {
-        let empty = TLCConfiguration(assumptionsOnly: true, declarations: [], checkDeadlock: false,
-            invariants: [], properties: [], symmetry: [])
-        #expect(try empty.render(usesSymmetryReduction: false).isEmpty)
+        let empty = try checkedModel(source: """
+            @TLAModel struct Assumptions {
+                @Assumption var valid: Bool { true }
+            }
+            """, declaration: "Assumptions").exported()
+        #expect(empty.configuration.isEmpty)
+        #expect(try empty.checks.selecting([], checkDeadlock: false).isEmpty)
     }
 }
