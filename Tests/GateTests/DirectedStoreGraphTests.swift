@@ -129,7 +129,13 @@ struct DirectedStoreGraphTests {
                 let site = try record(identity)
                 #expect(site["site"] == "0")
                 #expect(site["retired"] == "FALSE")
-                let result = replies ? try #require(payload["result"]) : nil
+                let result: String?
+                if replies {
+                    let answer = try #require(payload["result"])
+                    result = answer
+                } else {
+                    result = nil
+                }
                 if let result { try #require(result == "TRUE" || result == "FALSE") }
                 return Message(operation: operation, caller: caller, result: result.map { $0 == "TRUE" })
             }
