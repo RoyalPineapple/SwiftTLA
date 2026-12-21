@@ -33,15 +33,15 @@ private let checkedFixtures: [PortModel] = [
           scenarios: { try RefinementScenarioCounter.scenarios() }),
     .init(id: "parameterized-refinement-counter", file: "ValidationModels/ParameterizedRefinementCounter.swift",
           scenarios: { try ParameterizedRefinementCounter.scenarios() }),
-    .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
-]
-
-private let fixtureModelRegistrations: [PortModel] = checkedFixtures + [
     .init(id: "recurring-population", file: "ValidationModels/RecurringPopulation.swift", scenarios: { try RecurringPopulation.scenarios() }),
     .init(id: "conditional-temporal-claims", file: "ValidationModels/ConditionalTemporalClaims.swift",
           scenarios: { ConditionalTemporalClaims.scenarios() }),
     .init(id: "transition-property-claims", file: "ValidationModels/TransitionPropertyClaims.swift",
           scenarios: { try TransitionPropertyClaims.scenarios() }),
+    .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
+]
+
+private let fixtureModelRegistrations: [PortModel] = checkedFixtures + [
     .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
     .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() })
 ]

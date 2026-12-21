@@ -106,6 +106,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         return render(behavior, selected: names, probes: witnesses, deadlock: checkDeadlock, symmetry: symmetry, view: view, profile: profile)
     }
 
+    var temporalPartitions: [TLAName: [Partition]] = [:]
     var initialFailure: TLAName?
 
     var constantLines: [String] {
@@ -122,9 +123,9 @@ package struct ExportedConfiguration: Equatable, Sendable {
         return lines
     }
 
-    private func render(
+    func render(
         _ behavior: Behavior, selected: Set<TLAName>?, probes: [TLAName], deadlock: Bool, symmetry: TLAName? = nil,
-        view: TLAName? = nil, profile: TLAName? = nil
+        view: TLAName? = nil, profile: TLAName? = nil, partition: Partition? = nil
     ) -> String {
         func include(_ name: TLAName) -> Bool {
             let owner = definedness[name] ?? name
@@ -132,15 +133,18 @@ package struct ExportedConfiguration: Equatable, Sendable {
         }
         var lines: [String]
         switch behavior {
-        case .specification: lines = ["SPECIFICATION \((profile ?? specification).text)"]
-        case .initialAndNext: lines = ["INIT \(initial.text)", "NEXT \(next.text)"]
+        case .specification: lines = ["SPECIFICATION \((partition?.specification ?? profile ?? specification).text)"]
+        case .initialAndNext: lines = ["INIT \((partition?.initial ?? initial).text)", "NEXT \(next.text)"]
         }
         if assumptionsOnly { lines = [] }
         if hasUnboundedInitialDomain { lines = ["\\* Init uses unbounded sequences. Supply a length domain for a finite search."] }
         lines += constantLines
         if assumptionsOnly || hasUnboundedInitialDomain { return lines.map { $0 + "\n" }.joined() }
         lines += invariants.filter(include).map { "INVARIANT \($0.text)" }
-        lines += properties.filter(include).map { "PROPERTY \($0.text)" }
+        lines += properties.filter(include).map { property in
+            let chosen = claims[property] == .temporal ? partition?.property ?? property : property
+            return "PROPERTY \(chosen.text)"
+        }
         lines += constraints.map { "CONSTRAINT \($0.text)" }
         lines += actionConstraints.map { "ACTION_CONSTRAINT \($0.text)" }
         if let symmetry { lines.append("SYMMETRY \(symmetry.text)") }

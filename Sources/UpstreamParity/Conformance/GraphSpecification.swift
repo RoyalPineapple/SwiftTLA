@@ -232,6 +232,11 @@ struct CheckedGraphSpecification: GraphSpecification {
         return (safety.sorted(), names.subtracting(safety).sorted())
     }
 
-    /// The export defines one operator per temporal claim, including its quantifiers.
-    func temporalObligationBundles(checking name: String) throws -> [TLAModuleBundle]? { nil }
+    func temporalObligationBundles(checking name: String) throws -> [TLAModuleBundle]? {
+        guard checkNames.contains(name), let key = TLAName(name) else {
+            throw EvidenceFormatError.invalidField(record: name, field: "unselected temporal property")
+        }
+        let start: ExportedConfiguration.Behavior = behavior == .specification ? .specification : .initialAndNext
+        return module.checks.partitions(for: key, behavior: start)?.map { tlaBundle.replacingConfiguration($0) }
+    }
 }

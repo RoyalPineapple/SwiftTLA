@@ -24,15 +24,15 @@ extension Model {
     /// Writes the model as TLA+. Every model the gate accepts can be written; a thrown
     /// `ExportDefect` is a defect in this package.
     public func exported() throws(ExportDefect) -> ExportedModule {
-        try exported(separateInitialFailures: false)
+        try exported(forComparison: false)
     }
 
     /// The comparison asks separately about invalid starts and every valid successor.
     package func exportedForComparison() throws(ExportDefect) -> ExportedModule {
-        try exported(separateInitialFailures: true)
+        try exported(forComparison: true)
     }
 
-    private func exported(separateInitialFailures: Bool) throws(ExportDefect) -> ExportedModule {
+    private func exported(forComparison: Bool) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
         let translate = try Translator(self, names)
         let sequencer = Sequencer(translate: translate)
@@ -88,7 +88,7 @@ extension Model {
         guard let initialOrder = initialOrder(reads: translate.reads, queries: queries) else {
             throw ExportDefect("cyclic or action-dependent starting value")
         }
-        if separateInitialFailures, let failure = try translate.initialFailure(initialOrder) {
+        if forComparison, let failure = try translate.initialFailure(initialOrder) {
             let name = names.fresh("__SwiftTLAAnyInitialEvaluationFailure")
             checks.initialFailure = name
             declarations.append(.define(name, as: failure))
@@ -97,7 +97,7 @@ extension Model {
         for (index, readsState) in initialOrder {
             let field = fields[index]
             func initial(_ part: Translator.Translated) -> TLA {
-                if separateInitialFailures {
+                if forComparison {
                     if let defined = part.defined { starts.append(defined) }
                     return part.tla
                 }
@@ -283,6 +283,10 @@ extension Model {
             }
             checks.claims[names.temporals[index]] = .temporal
             declarations.append(.define(names.temporals[index], as: formula))
+            if forComparison {
+                try translate.partition(temporal, name: names.temporals[index], variables: variables,
+                    declarations: &declarations, checks: &checks)
+            }
         }
         // A refinement: the target's own module, its settings and variables replaced by what this
         // model's state gives them, and its specification as a property of this one.
