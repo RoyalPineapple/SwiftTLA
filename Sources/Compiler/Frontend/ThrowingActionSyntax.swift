@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 /// An `@Action` may be written as a throwing method that marks `#when` and `#oneOf` with `try`:
 ///
@@ -130,12 +131,8 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
             guard insideMethod, node.questionOrExclamationMark == nil else { return super.visit(node) }
             // The async overload a procedure awaits must accept the author's
             // `try await` even if the underlying synchronous method cannot throw.
-            if let awaited = node.expression.as(AwaitExprSyntax.self),
-               let method = awaited.expression.as(FunctionCallExprSyntax.self)?.calledExpression {
-                if let name = method.as(DeclReferenceExprSyntax.self)?.baseName
-                    ?? method.as(MemberAccessExprSyntax.self)?.declName.baseName {
-                    throwing.insert(name.text)
-                }
+            if let invocation = Gate.AwaitedCall(node.expression) {
+                throwing.insert(invocation.reference.baseName.text)
             }
             var expression = visit(node.expression)
             expression.leadingTrivia = Self.blank(node.tryKeyword.description) + expression.leadingTrivia

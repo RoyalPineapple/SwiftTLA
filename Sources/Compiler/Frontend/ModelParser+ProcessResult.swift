@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLAGateCore
 
 extension ParserSession {
     func processResult(
@@ -11,7 +12,7 @@ extension ParserSession {
         case .unit, .progressUnit, .progressBoolean: return nil
         case .boolean:
             guard let body = process.function.body,
-                  ProcessFlow.bindsResult(of: action.swiftName, in: body.statements) else { return nil }
+                  Gate.AwaitedCalls(in: body).boundResults.contains(action.swiftName) else { return nil }
         case .value, .progressValue, .optional: break
         }
         guard let declared = action.payloadType else { return nil }

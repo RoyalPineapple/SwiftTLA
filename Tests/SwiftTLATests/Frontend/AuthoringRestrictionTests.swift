@@ -247,6 +247,22 @@ struct AuthoringRestrictionTests {
         })
     }
 
+    @Test("Awaiting a step does not authorize an unawaited step in its argument")
+    func stepInArgument() throws {
+        let source = """
+            @TLAModel struct Worker {
+                private(set) var value = 0
+                @Process private static func run() async throws {
+                    try await consume(read())
+                }
+                @Step private func read() -> Int { value }
+                @Step private mutating func consume(_ n: Int) { value = n }
+            }
+            """
+        let found = try diagnostics(source).compactMap { $0.diagMessage as? Gate.AuthoringMessage }
+        #expect(found.map(\.rule) == [.unawaitedStep, .stepCall])
+    }
+
     @Test("@Step marks a synchronous instance method that the model's process awaits", arguments: [
         ("@Step private mutating func spare() async {}", "step-placement", "`spare` is async, so it is a procedure"),
         ("@Step private static func spare() {}", "step-placement", "`spare` is static"),

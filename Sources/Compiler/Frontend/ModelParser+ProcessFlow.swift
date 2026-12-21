@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 /// Lowers the continuation of an authored process to the same labeled steps used by Algorithm.
 /// Each await owns one existing label. Swift control between awaits selects the next label.
@@ -53,27 +54,8 @@ enum ProcessFlow {
         let parameterTypes: [CompiledValueType]
     }
 
-    static func stepNames(in statements: CodeBlockItemListSyntax) -> Set<String> {
-        let collector = AwaitedNames(viewMode: .sourceAccurate)
-        collector.walk(statements)
-        return collector.names
-    }
-
-    /// The awaited steps in the order they first appear in the source, top to bottom.
-    static func stepOrder(in statements: CodeBlockItemListSyntax) -> [String] {
-        let collector = AwaitedNames(viewMode: .sourceAccurate)
-        collector.walk(statements)
-        return collector.order
-    }
-
-    static func bindsResult(of step: String, in statements: CodeBlockItemListSyntax) -> Bool {
-        let collector = AwaitedNames(viewMode: .sourceAccurate)
-        collector.walk(statements)
-        return collector.boundResults.contains(step)
-    }
-
     static func immediateBooleanResultSteps(in statements: CodeBlockItemListSyntax) -> Set<String> {
-        let collector = AwaitedNames(viewMode: .sourceAccurate)
+        let collector = ImmediateTests(viewMode: .sourceAccurate)
         collector.walk(statements)
         return collector.immediateBooleanSteps
     }
@@ -130,48 +112,10 @@ enum ProcessFlow {
         }
     }
 
-    private struct Invocation {
-        let name: String
-        let call: FunctionCallExprSyntax
+    private typealias Invocation = Gate.AwaitedCall
 
-        init?(_ expression: ExprSyntax) {
-            guard let awaited = expression.as(AwaitExprSyntax.self),
-                  let call = awaited.expression.as(FunctionCallExprSyntax.self),
-                  let name = Self.methodName(call.calledExpression),
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
-            self.name = name
-            self.call = call
-        }
-
-        private static func methodName(_ expression: ExprSyntax) -> String? {
-            let reference: DeclReferenceExprSyntax
-            if let direct = expression.as(DeclReferenceExprSyntax.self) {
-                reference = direct
-            } else if let member = expression.as(MemberAccessExprSyntax.self),
-                      member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
-                reference = member.declName
-            } else {
-                return nil
-            }
-            guard reference.argumentNames == nil else { return nil }
-            return reference.baseName.sourceIdentifierName
-        }
-    }
-
-    /// How many times the statements await each method.
-    static func awaitCounts(in statements: CodeBlockItemListSyntax) -> [String: Int] {
-        let collector = AwaitedNames(viewMode: .sourceAccurate)
-        collector.walk(statements)
-        return collector.counts
-    }
-
-    private final class AwaitedNames: SyntaxVisitor {
-        var names: Set<String> = []
-        var counts: [String: Int] = [:]
-        var order: [String] = []
-        var boundResults: Set<String> = []
+    private final class ImmediateTests: SyntaxVisitor {
         var immediateBooleanSteps: Set<String> = []
-        var foundAwait = false
 
         override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
             if let binding = ProcessFlow.optionalLoopBinding(in: node),
@@ -181,19 +125,6 @@ enum ProcessFlow {
             return .visitChildren
         }
 
-        override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
-            if let value = node.initializer?.value, let invocation = Invocation(value) { boundResults.insert(invocation.name) }
-            return .visitChildren
-        }
-
-        override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
-            foundAwait = true
-            if let invocation = Invocation(ExprSyntax(node)) {
-                counts[invocation.name, default: 0] += 1
-                if names.insert(invocation.name).inserted { order.append(invocation.name) }
-            }
-            return .visitChildren
-        }
     }
 
     private enum Endpoint {
@@ -670,9 +601,7 @@ enum ProcessFlow {
             let values = try zip(arguments, step.parameterTypes).enumerated().map { index, pair -> StateExpr in
                 let (argument, type) = pair
                 if index == 0, processParameter != nil { return .currentProcess }
-                let nested = AwaitedNames(viewMode: .sourceAccurate)
-                nested.walk(argument.expression)
-                guard !nested.foundAwait else {
+                guard !Gate.AwaitedCalls(in: argument.expression).foundAwait else {
                     throw SourceParseDiagnostic(message: "Bind the awaited result before passing it to another step.", source: argument)
                 }
                 guard let name = ProcessFlow.referenceName(in: argument.expression) else {

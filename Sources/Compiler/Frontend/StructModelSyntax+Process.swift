@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 extension StructModelSyntax {
     struct ProcessMethod {
@@ -136,7 +137,7 @@ extension StructModelSyntax {
         private static func stepOrder(
             in statements: CodeBlockItemListSyntax, procedures: [FunctionDeclSyntax], entered: Set<String>
         ) -> [String] {
-            ProcessFlow.stepOrder(in: statements).flatMap { name -> [String] in
+            Gate.AwaitedCalls(in: statements).order.flatMap { name -> [String] in
                 guard !entered.contains(name),
                       let body = procedures.first(where: { $0.name.sourceIdentifierName == name })?.body else { return [name] }
                 return stepOrder(in: body.statements, procedures: procedures, entered: entered.union([name]))
@@ -196,7 +197,7 @@ extension StructModelSyntax {
                     throw SourceParseDiagnostic(message: "A process is fair already. Remove `@Fair` or use `@Fair(.strong)`.", source: mark.attribute)
                 }
             }
-            let names = ProcessFlow.stepNames(in: body.statements)
+            let names = Gate.AwaitedCalls(in: body).names
             guard !names.isEmpty else {
                 throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
             }
