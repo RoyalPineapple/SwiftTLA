@@ -6,9 +6,9 @@ import Testing
 
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
 struct CheckedOutputTLCTests {
-    struct Event: Decodable {
-        struct State: Decodable {
-            struct Binding: Decodable { let name: String, tla: String }
+    struct Event: Decodable, Hashable {
+        struct State: Decodable, Hashable {
+            struct Binding: Decodable, Hashable { let name: String, tla: String }
             let bindings: [Binding]
             var value: String {
                 bindings.sorted { $0.name < $1.name }.map {
@@ -16,9 +16,22 @@ struct CheckedOutputTLCTests {
                 }.joined(separator: ",")
             }
         }
-        struct Action: Decodable { let name: String }
+        struct Action: Decodable, Hashable {
+            let name: String
+            let location: String
+            let named: Bool
+        }
+        let resolvedActions: [Action]?
+        let reachable: String?
         let type: String
         let state: State?, source: State?, target: State?, action: Action?
+
+        /// TLC may evaluate an edge more than once. Ignore callback order and
+        /// seen flags, retaining every binding, label, action location and target.
+        static func transitions(in events: [Event]) -> [Event] {
+            var seen: Set<Event> = []
+            return events.filter { $0.type == "transition" && seen.insert($0).inserted }
+        }
     }
 
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
