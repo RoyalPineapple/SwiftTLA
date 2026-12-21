@@ -7,6 +7,14 @@ import SwiftTLAGateCore
 import Testing
 import UpstreamParity
 
+func checkedModel(source: String, declaration: String, file: String = "Model.swift") throws -> Model {
+    let result = Gate.check(source: source, file: file)
+    try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+    let matches = result.declarations.filter { $0.record.name == declaration }
+    try #require(matches.count == 1)
+    return try #require(matches.first).model
+}
+
 /// Formal turn controls use the same checked file as the native model.
 struct CheckedTurn {
     let checked: Model
@@ -20,11 +28,7 @@ struct CheckedTurn {
     }
 
     init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil) throws {
-        let result = Gate.check(source: source, file: file)
-        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
-        let matches = result.declarations.filter { $0.record.name == declaration }
-        try #require(matches.count == 1)
-        checked = try #require(matches.first).model
+        checked = try checkedModel(source: source, declaration: declaration, file: file)
         exported = try checked.exportedForComparison()
         let origin = try identity ?? CompiledModel(source: source, declarationNamed: declaration).program.identity
         bundle = try exported.comparisonBundle(checking: [], checkDeadlock: false, identity: origin)

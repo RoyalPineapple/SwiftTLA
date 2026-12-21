@@ -1,5 +1,6 @@
 import SwiftTLACompilerSupport
 import Testing
+import UpstreamParity
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
@@ -12,8 +13,8 @@ struct SetConfigurationTests {
         let scenarios = try SetConfiguredMachine.scenarios()
         #expect(scenarios.count == 2)
         #expect(scenarios.map { $0.configuration.nodes.count } == [1, 3])
-        let first = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift").render(validation: scenarios[0])
-        let second = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift").render(validation: scenarios[1])
+        let first = try checkedScenario(scenarios[0], in: "SetConfigurationFixtures.swift")
+        let second = try checkedScenario(scenarios[1], in: "SetConfigurationFixtures.swift")
         #expect(first.tlaBundle.tla == second.tlaBundle.tla)
         #expect(first.tlaBundle.cfg.contains("CONSTANT nodes = {1}"))
         #expect(second.tlaBundle.cfg.contains("CONSTANT nodes = {1, 2, 3}"))

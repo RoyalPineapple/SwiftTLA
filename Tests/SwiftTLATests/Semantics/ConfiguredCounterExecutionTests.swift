@@ -1,13 +1,14 @@
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct ConfiguredCounterExecutionTests {
     @Test("configuration changes TLC bindings without rewriting the transition module")
     func exportsConfigurations() throws {
-        let two = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 2, stopAtLimit: true))
-        let four = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 4, stopAtLimit: false))
+        let scenarios = try ConfiguredCounter.scenarios()
+        try #require(scenarios.count == 2)
+        let two = try renderCorpusValidation(scenarios[0])
+        let four = try renderCorpusValidation(scenarios[1])
         #expect(two.tlaBundle.tla == four.tlaBundle.tla)
         #expect(two.tlaBundle.tla.contains("CONSTANTS limit, stopAtLimit"))
         #expect(two.tlaBundle.tla.contains("ASSUME limit \\in 1..100"))
@@ -16,7 +17,9 @@ struct ConfiguredCounterExecutionTests {
         #expect(two.tlaBundle.cfg.contains("CONSTANT stopAtLimit = TRUE"))
         #expect(four.tlaBundle.cfg.contains("CONSTANT stopAtLimit = FALSE"))
         #expect(two.checkNames == ["OrderedCopy", "Bounded", "AtLimit", "__pcal_assert_0"])
-        #expect(two.tlaBundle.cfg.contains("INVARIANT __pcal_assert_0"))
+        let assertion = two.violationOperator(for: "__pcal_assert_0")
+        #expect(assertion == "advance_defined")
+        #expect(two.tlaBundle.cfg.contains("INVARIANT \(assertion)"))
         #expect(two.reachabilityNames == ["AtLimit"])
         #expect(two.checksDeadlock && four.checksDeadlock)
         #expect(two.actions.contains { $0.sourceName == "advance" })

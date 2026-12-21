@@ -26,7 +26,7 @@ struct PublicActionExpectationTests {
 
         let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
-        let rendered = try checkedPublicActions(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let rendered = try checkedScenario(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
         try #require(rendered.tlaBundle.usesConfiguredInt64)
         let check = try #require(rendered.publicActionChecks.first)
         for file in check.bundle.files {
@@ -103,7 +103,7 @@ struct PublicActionExpectationTests {
         let rendered = try checkedPublicActions(Model.Machine.self, in: "OrderedStepFixtures.swift", contracts: [contract])
         let check = try #require(rendered.publicActionChecks.first)
         let request = CheckRequest<Model.Machine>("Selected", checking: [], interactions: .init([expected]))
-        let selected = try checkedPublicActions(request, in: "OrderedStepFixtures.swift")
+        let selected = try checkedScenario(request, in: "OrderedStepFixtures.swift")
         let visible = try #require(selected.publicActionChecks.first)
         #expect(selected.tlaBundle.root.tla == rendered.tlaBundle.root.tla)
         #expect(visible.bundle.root.tla.contains("~ENABLED advance"))
@@ -247,7 +247,7 @@ struct PublicActionExpectationTests {
         }
         var rows: [[String]] = []
         for scenario in scenarios {
-            let rendered = try checkedPublicActions(scenario, in: "ConfiguredOverflowFixtures.swift")
+            let rendered = try checkedScenario(scenario, in: "ConfiguredOverflowFixtures.swift")
             for check in rendered.publicActionChecks {
                 let directory = work.appendingPathComponent("\(scenario.name)-\(check.name)")
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

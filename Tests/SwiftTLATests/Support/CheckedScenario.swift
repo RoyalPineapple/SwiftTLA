@@ -8,7 +8,7 @@ private func checkedFixture(_ file: String) throws -> Gate.Result {
     return try Gate.check(source: String(contentsOf: source, encoding: .utf8), file: source.path)
 }
 
-func checkedPublicActions<Scenario: ModelValidationScenario>(
+func checkedScenario<Scenario: ModelValidationScenario>(
     _ scenario: Scenario, in file: String
 ) throws -> any GraphSpecification {
     try CheckedGraphSpecification(result: checkedFixture(file), identity: .init(value: scenario.compilationIdentity), scenario: scenario)

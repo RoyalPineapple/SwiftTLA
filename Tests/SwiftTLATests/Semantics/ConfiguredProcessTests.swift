@@ -1,14 +1,13 @@
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct ConfiguredProcessTests {
     @Test("configured populations share generated types, transitions, and symbolic export")
     func variesPopulation() throws {
         let scenarios = try ConfiguredProcessMachine.scenarios()
         #expect(scenarios.count == 3)
-        let modules = try scenarios.map { try compiledFixture(ConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: $0).tlaBundle.tla }
+        let modules = try scenarios.map { try renderCorpusValidation($0).tlaBundle.tla }
         #expect(Set(modules).count == 1)
         for scenario in scenarios {
             let population = scenario.configuration.nodes
@@ -63,9 +62,7 @@ struct ConfiguredProcessTests {
             let tla = try renderCorpusValidation(scenario).tlaBundle.tla
             #expect(tla.contains("\\A"))
             #expect(tla.contains("(\\A member \\in nodes : WF_vars(visit(member)))"))
-            let backend = try compiledFixture(WeaklyFairConfiguredProcessMachine.self,
-                in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: scenario)
-            #expect(backend.tlaBundle.tla.contains("(\\A process \\in nodes : WF_<<selected, pc>>(visit(process)))"))
+            #expect(tla.contains("vars == <<selected, position>>"))
         }
     }
 
@@ -74,10 +71,9 @@ struct ConfiguredProcessTests {
         for scenario in try StronglyFairConfiguredProcessMachine.scenarios() {
             try checkFairness(try #require(scenario.initialMachines().first),
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: true)
-            #expect(try renderCorpusValidation(scenario).tlaBundle.tla.contains("(\\A member \\in nodes : SF_vars(visit(member)))"))
-            let backend = try compiledFixture(StronglyFairConfiguredProcessMachine.self,
-                in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: scenario)
-            #expect(backend.tlaBundle.tla.contains("(\\A process \\in nodes : SF_<<selected, pc>>(visit(process)))"))
+            let tla = try renderCorpusValidation(scenario).tlaBundle.tla
+            #expect(tla.contains("(\\A member \\in nodes : SF_vars(visit(member)))"))
+            #expect(tla.contains("vars == <<selected, position>>"))
         }
     }
 
