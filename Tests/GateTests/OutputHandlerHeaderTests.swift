@@ -69,6 +69,51 @@ struct OutputHandlerHeaderTests {
         Self.refuse(result, message: "'chime' already has an @Outputs method. One method takes every output of a member: switch over it.")
     }
 
+    @Test(arguments: [
+        "@Owned private(set) var lights: [Light] = []",
+        "@Owned private(set) var lights: [Int: Light] = [:]",
+    ], [false, true])
+    func rejectsInvalidCopyDeclarationBeforeHandlerArity(member: String, handlerFirst: Bool) throws {
+        let handler = """
+            @Outputs(of: \\Self.lights)
+            private mutating func lightSaid(_ output: Out, from id: MemberID<Light>) {
+                switch output { case .switched: lit += 1 }
+            }
+            """
+        let declarations = handlerFirst ? [handler, member] : [member, handler]
+        let source = """
+            @TLAModel(outputs: Out.self) struct Light {
+                private(set) var on = false
+                @Action mutating func toggle() {
+                    on = !on
+                    outputs.switched()
+                }
+            }
+
+            @Outputs enum Out { case switched }
+
+            @TLAModel struct CopyHandlerOwner {
+                private(set) var lit = 0
+                \(declarations.joined(separator: "\n"))
+            }
+            """
+        let result = Gate.check(source: source, file: "CopyHandlerOwner.swift")
+        #expect(result.models.contains { $0.name.swift == "Light" })
+        #expect(!result.models.contains { $0.name.swift == "CopyHandlerOwner" })
+        let first = try #require(result.diagnostics.first)
+        #expect(first.message.contains("[MemberID<Device>: Device] = [:]"), "\(result.diagnostics)")
+        let memberRange = try #require(source.range(of: member))
+        let memberSpan = source[..<memberRange.lowerBound].utf8.count..<source[..<memberRange.upperBound].utf8.count
+        #expect(first.span.utf8.lowerBound >= memberSpan.lowerBound)
+        #expect(first.span.utf8.upperBound <= memberSpan.upperBound)
+
+        let valid = source.replacingOccurrences(of: member,
+            with: "@Owned private(set) var lights: [MemberID<Light>: Light] = [:]")
+        let control = Gate.check(source: valid, file: "CopyHandlerOwner.swift")
+        #expect(control.diagnostics.isEmpty, "\(control.diagnostics)")
+        #expect(control.models.contains { $0.name.swift == "CopyHandlerOwner" })
+    }
+
     @Test func rejectsAsyncHandlers() throws {
         let result = try Self.check(replacing: [(Self.signature, Self.signature + " async")])
         Self.refuse(result, message: Self.signatureDiagnostic)
