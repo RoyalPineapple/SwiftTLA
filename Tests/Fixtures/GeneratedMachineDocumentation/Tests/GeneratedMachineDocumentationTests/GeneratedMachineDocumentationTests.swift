@@ -178,7 +178,10 @@ struct GeneratedMachineDocumentationTests {
     func independentAndSequentialAdvance() throws {
         var independent = try IndependentCounter.Machine.makeMachine()
         var sequential = try SequentialCounter.Machine.makeMachine()
-        try independent.step(.advance)
+        let atStart = sequential.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sequential.send(.advance) }
+        #expect(sequential.snapshot == atStart)
+        try independent.send(.advance)
         try sequential.step(.advance)
         #expect(independent.state.value == 1)
         #expect(sequential.state.value == 1)
@@ -186,7 +189,7 @@ struct GeneratedMachineDocumentationTests {
         #expect(try !sequential.isEnabled(.advance))
 
         for expected in 2...5 {
-            try independent.step(.advance)
+            try independent.send(.advance)
             #expect(independent.state.value == expected)
         }
         let atGuard = independent.snapshot
