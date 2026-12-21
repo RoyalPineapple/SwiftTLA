@@ -146,9 +146,15 @@ struct DistinctInventoryAnalysisTests {
 }
 
 private func distinctAnalysis(rightObservable: Bool) async throws -> SwiftTLATesting.CheckReport {
-    try await #check(DistinctInventoryAnalysisStore.self, configuration: .init(rightDebugChangesReserve: rightObservable))
+    if rightObservable {
+        return try await #check(DistinctInventoryAnalysisStore.self, configuration: .init(rightDebugChangesReserve: true))
+    }
+    return try await #check(DistinctInventoryAnalysisStore.self, configuration: .init(rightDebugChangesReserve: false))
 }
 
 private func distinctConcrete(rightObservable: Bool) async throws -> SwiftTLATesting.CheckReport {
-    try await #check(DistinctInventoryAnalysisStore.self, configuration: .init(rightDebugChangesReserve: rightObservable), maximumStates: 2_000)
+    if rightObservable {
+        return try await #check(DistinctInventoryAnalysisStore.self, configuration: .init(rightDebugChangesReserve: true), maximumStates: 2_000)
+    }
+    return try await #check(DistinctInventoryAnalysisStore.self, configuration: .init(rightDebugChangesReserve: false), maximumStates: 2_000)
 }
