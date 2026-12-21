@@ -227,7 +227,7 @@ package struct KVsnapModel {
 
     // MARK: - Transactions
 
-    @Fair @TLAName("KVsnap") @Process
+    @TLAName("KVsnap") @Process
     private static func transaction(@In(\Self.transactions) id: Transaction) async throws {
         try await start(id)
         try await read(id)

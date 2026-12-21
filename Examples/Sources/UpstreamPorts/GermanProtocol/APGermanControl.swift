@@ -110,14 +110,13 @@ package struct APGermanControlModel {
     }
 
     @TLAName("Refinement") @Refinement(behavior: .initialAndNext)
-    var abstract: (configuration: GermanCMPWithMutexModel.Configuration, state: GermanCMPWithMutexModel.State) {
-        get throws {
-            (configuration: .init(nodes: nodes, noNode: noNode, other: other),
-             state: .init(cache: cache, requestChannel: requestChannel,
-                          responseChannel: responseChannel, acknowledgementChannel: acknowledgementChannel,
-                          awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
-                          currentCommand: currentCommand, requester: requester))
-        }
+    var abstract: GermanCMPWithMutexModel {
+        GermanCMPWithMutexModel(
+            nodes: nodes, noNode: noNode, other: other, cache: cache, requestChannel: requestChannel,
+            responseChannel: responseChannel, acknowledgementChannel: acknowledgementChannel,
+            awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
+            currentCommand: currentCommand, requester: requester
+        )
     }
 
     @Symmetry var nodeSymmetry: Set<Node> { nodes }

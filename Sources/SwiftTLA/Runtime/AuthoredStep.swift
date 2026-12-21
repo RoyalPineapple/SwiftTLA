@@ -6,7 +6,6 @@
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
-    // The step's choice script also keeps its `randomElement(from:)` draws and printed values (`ChoiceScript.runScope`).
     try forEachSuccessor(of: model, body, visit)
 }
 
@@ -254,22 +253,6 @@ public func _authoredPositions<Locations: Sequence, Member: Hashable & RawRepres
         positions[member] = position(location)
     }
     return positions
-}
-
-/// A member of `domain` from the system's random generator, as TLC's `RandomElement` draws one.
-func anyMember<Member>(of domain: Set<Member>) -> Member {
-    // The owner's rule: a partial operation stops the program, and the process that runs the check reports it.
-    guard let member = domain.randomElement() else {
-        preconditionFailure("randomElement(from:) needs a nonempty set; this set is empty, so it has no member to give.")
-    }
-    return member
-}
-
-/// Writes one value that `printValue` prints, where TLC's `Print` and `PrintT` write it: to standard output.
-func printAuthoredValue(_ value: TLAValue) {
-    let text = value.description
-    if let scope = ChoiceScript.current?.runScope, !scope.admits(printing: text) { return }
-    Swift.print(text)
 }
 
 /// The result of one call of an author's turn method. Like `_authoredStep`, it gives the `try` a throwing call.

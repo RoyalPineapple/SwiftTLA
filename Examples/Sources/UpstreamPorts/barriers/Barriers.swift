@@ -182,7 +182,7 @@ package struct BarriersModel {
         }
     }
 
-    @TLAName("BSpec") @Refinement var barrier: (configuration: BarrierModel.Configuration, state: BarrierModel.State) {
-        (configuration: .init(processCount: processCount), state: .init(locations: SwiftTLA.formalProjection(translatedLocations)))
+    @TLAName("BSpec") @Refinement var barrier: BarrierModel {
+        BarrierModel(processCount: processCount, locations: SwiftTLA.formalProjection(translatedLocations))
     }
 }

@@ -127,12 +127,8 @@ struct ConstantProjectionRefinement {
     }
 
     @TLAName("Step") @Refinement(behavior: .initialAndNext)
-    var step: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
-        get throws { (configuration: .init(N: 1), state: .init(value: 0)) }
-    }
+    var step: FairRefinementTarget { FairRefinementTarget(N: 1, value: 0) }
 
     @TLAName("Progress") @Refinement
-    var progress: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
-        get throws { (configuration: .init(N: 1), state: .init(value: 0)) }
-    }
+    var progress: FairRefinementTarget { FairRefinementTarget(N: 1, value: 0) }
 }

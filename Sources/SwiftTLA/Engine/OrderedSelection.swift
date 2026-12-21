@@ -788,6 +788,17 @@ package struct OrderedSelection {
         }
     }
 
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, matches _field0: (()) throws -> [Bool], position _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, selected _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, finished _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(matches: _field0(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(position: _field1(_snapshot), selected: _field2(_snapshot), finished: _field3(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -798,6 +809,19 @@ package struct OrderedSelection {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("OrderedSelection")
+    }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(!finished)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(finished)
     }
 }
 

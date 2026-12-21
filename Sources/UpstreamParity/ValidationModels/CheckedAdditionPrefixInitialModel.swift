@@ -24,7 +24,9 @@ package struct CheckedAdditionPrefixInitialModel {
         second = last
         last = first
     }
+}
 
+extension CheckedAdditionPrefixInitialModel {
     package static func scenarios() -> [CheckRequest<Machine>] {
         [.init("validation", label: "Initial overflow", checking: [])]
     }

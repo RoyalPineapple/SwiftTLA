@@ -52,11 +52,10 @@ extension ParserSession {
         let written = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self)
         var resolved: DeclReferenceExprSyntax?
         if let written { resolved = try primitives.fairnessOperation(in: written) }
-        // Fairness is written on the thing that is fair. A process family's fairness is `@Fair` on its `@Process`.
         if let written, let kind = resolved?.baseName.text, ["weakForEachProcess", "strongForEachProcess"].contains(kind) {
-            let mark = kind == "strongForEachProcess" ? "@Fair(.strong)" : "@Fair"
-            throw SourceParseDiagnostic(message: "Write a process family's fairness as a mark on the process: "
-                + "`\(mark) @Process`, and mark a step that is left out with `@Unfair`.", source: written)
+            let spelling = kind == "strongForEachProcess" ? "@Fair(.strong) @Process" : "@Process"
+            throw SourceParseDiagnostic(message: "Use `\(spelling)` for process fairness. Mark a step that may wait forever "
+                + "with `@Unfair`.", source: written)
         }
         guard let call = written, let operation = resolved, ["weak", "strong"].contains(operation.baseName.text),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first else {
@@ -180,7 +179,11 @@ extension ParserSession {
             }
             names.append(action.formalName)
         }
-        if parameter != nil {
+        return fairnessGroup(names, strong: strong, each: parameter != nil)
+    }
+
+    func fairnessGroup(_ names: [String], strong: Bool, each: Bool) -> FairnessCondition {
+        if each {
             return strong ? .strongFairnessEachActionGroup(names) : .weakFairnessEachActionGroup(names)
         }
         return strong ? .strongFairnessActionGroup(names) : .weakFairnessActionGroup(names)

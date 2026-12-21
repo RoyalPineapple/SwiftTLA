@@ -29,10 +29,39 @@ public struct TLADeclaration: Sendable {
             constantSpecifier: .keyword(names.count == 1 ? .CONSTANT : .CONSTANTS, trailingTrivia: .space), items: list)))
     }
 
+    /// Declare an operator before its definition so the body may call it.
+    static func recursive(_ name: TLAName, arity: Int) -> TLADeclaration {
+        let parameters = (0..<arity).map { index in
+            PlaceholderSyntax(trailingComma: index + 1 == arity ? nil : .commaToken(trailingTrivia: .space))
+        }
+        let signature = IdentifierDeclaratorSyntax(name: .identifier(name.text),
+            arity: ArityClauseSyntax(placeholders: PlaceholderListSyntax(parameters)))
+        let item = ConstantItemSyntax(declarator: .identifier(signature))
+        return TLADeclaration(syntax: DeclSyntax(RecursiveDeclSyntax(
+            recursiveKeyword: .keyword(.RECURSIVE, trailingTrivia: .space), items: ConstantItemListSyntax([item]))))
+    }
+
     /// `ASSUME condition`: TLC checks it once, before any state.
     public static func assume(_ condition: TLA) -> TLADeclaration {
         TLADeclaration(syntax: DeclSyntax(AssumptionDeclSyntax(
             assumeSpecifier: .keyword(.ASSUME, trailingTrivia: .space), body: condition.syntax)))
+    }
+
+    /// `name == INSTANCE Module WITH a <- x, b <- y`.
+    public static func instance(_ name: TLAName, of module: TLAName, with substitutions: [(TLAName, TLA)]) -> TLADeclaration {
+        let last = substitutions.count - 1
+        let list = SubstitutionListSyntax(substitutions.enumerated().map { index, pair in
+            SubstitutionSyntax(
+                target: .identifier(pair.0.text, trailingTrivia: .space), substitute: .substitute("<-", trailingTrivia: .space),
+                replacement: .init(pair.1.syntax), trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
+        })
+        return TLADeclaration(syntax: DeclSyntax(ModuleDefinitionDeclSyntax(
+            signature: IdentifierLHSSyntax(name: .identifier(name.text)),
+            defineEquals: .defineEquals("==", leadingTrivia: .space, trailingTrivia: .space),
+            instantiation: InstantiationSyntax(
+                instanceKeyword: .keyword(.INSTANCE, trailingTrivia: .space), moduleName: .identifier(module.text),
+                withClause: substitutions.isEmpty ? nil : WithClauseSyntax(
+                    withKeyword: .keyword(.WITH, leadingTrivia: .space, trailingTrivia: .space), substitutions: list)))))
     }
 
     /// `name(p, q) == body`.

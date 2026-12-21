@@ -34,8 +34,10 @@ let package = Package(
         // The rule that refuses owned members whose outputs answer each other without end. Imports nothing, so the
         // checker and the gate hold the same one.
         .target(name: "SwiftTLAOutputGraph", path: "Sources/OutputGraph", swiftSettings: settings),
+        // The native runtime and both exports share the spelling of formal strings.
+        .target(name: "SwiftTLAFormalStrings", path: "Sources/FormalStrings", swiftSettings: settings),
         .target(name: "SwiftTLA", dependencies: [
-            "SwiftTLAOutputGraph", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            "SwiftTLAOutputGraph", "SwiftTLAFormalStrings", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], swiftSettings: settings),
@@ -50,7 +52,7 @@ let package = Package(
         .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], path: "Tests/CheckedModelTests", swiftSettings: settings),
         // The new TLA+ export. It depends on TLAPlusSyntax only, never on the runtime or the old compiler.
         .target(name: "SwiftTLAExport", dependencies: [
-            "SwiftTLACheckedModel",
+            "SwiftTLACheckedModel", "SwiftTLAFormalStrings",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
@@ -63,13 +65,14 @@ let package = Package(
         ], path: "Tests/ExportTests", exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
-            "SwiftTLACheckedModel", "SwiftTLAOutputGraph",
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+            "SwiftTLACheckedModel", "SwiftTLAOutputGraph", "SwiftTLAFormalStrings",
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ], path: "Sources/GateCore", swiftSettings: settings),
         .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
-            path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "WordTable"], swiftSettings: settings),
+            path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport"], swiftSettings: settings),
         .plugin(name: "ExportTLA", capability: .command(
@@ -78,7 +81,10 @@ let package = Package(
             dependencies: ["swifttla-export"]),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
+        .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
+            "GateRecordFixtures",
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -135,6 +141,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Sources/DeclarationPlugin", swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
+            "SwiftTLAGateCore",
             "SwiftTLA", "SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
@@ -151,14 +158,15 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Sources/ModelPlugin", swiftSettings: settings),
         // Models of the engine's own state machines. The current version generates the next version's machines from them.
-        .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAMacros"], path: "Sources/EngineModels", swiftSettings: settings),
+        .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAMacros"],
+            path: "Sources/EngineModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The sorted-merge example's model, built here so that its exported TLA+ can be compared with TLC.
         .target(name: "SortedMergeExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Demo/ApplePlatformDemo/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
-            swiftSettings: settings),
+            swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The sort visualizer's four models and the frames its window draws, built here so that the main tests run them.
         .target(name: "SortAlgorithmsExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Demo/ApplePlatformDemo/Sources/SortAlgorithms", swiftSettings: settings),
+            path: "Demo/ApplePlatformDemo/Sources/SortAlgorithms", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
@@ -171,6 +179,7 @@ let package = Package(
         .target(
             name: "UpstreamParity",
             dependencies: [
+                "SwiftTLAExport",
                 "SwiftTLA",
                 "SwiftTLAMacros",
                 "SwiftTLACompilerSupport",

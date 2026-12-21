@@ -42,9 +42,10 @@ public struct CheckMacro: ExpressionMacro {
             case "fairness":
                 fairness = StringLiteralExprSyntax(content: try propertyName(argument.expression, of: "fairness")).description
             case "maximumStates": limit = argument.expression.trimmedDescription
+            case "copies": configuration = "copies: " + (try copyBounds(argument.expression))
             default:
                 throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `failing:`, `view:`, "
-                    + "`fairness:` and `maximumStates:`.")
+                    + "`fairness:`, `maximumStates:` and `copies:`.")
             }
         }
         func literals(_ names: [String]) -> String {
@@ -52,7 +53,7 @@ public struct CheckMacro: ExpressionMacro {
         }
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
-        let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), " + location(of: node, in: context)
+        let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
         let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), view: \(view), "
             + "fairness: \(fairness), maximumStates: \(limit), "
             + "{ try \(model).Machine.initialMachines(\(configuration)) }"
@@ -62,7 +63,7 @@ public struct CheckMacro: ExpressionMacro {
         let source = """
             SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
-                return try await SwiftTLATesting._checkModel(\(site), checking: {
+                return try await SwiftTLATesting._checkModel(\(site), gateRecorded: \(model)._swiftTLAGateRecorded, checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         SwiftTLATesting._runCheckInChild(\(child))
                     }
@@ -96,6 +97,20 @@ public struct CheckMacro: ExpressionMacro {
             return method.declName.baseName.text
         }
         throw CheckMacroError("Name a claim as `\\.property`, or a `@Temporal func` as `\(model).method`.")
+    }
+
+    /// `[\.devices: 3]` as `["devices": 3]`: the child process names the property by its Swift name.
+    private static func copyBounds(_ expression: ExprSyntax) throws -> String {
+        guard let dictionary = expression.as(DictionaryExprSyntax.self),
+              let elements = dictionary.content.as(DictionaryElementListSyntax.self) else {
+            throw CheckMacroError("Bound each copies property by a key path, as in `copies: [\\.devices: 3]`.")
+        }
+        let bounds = try elements.map { element in
+            let name = try propertyName(element.key, of: "copies")
+            let role = name.hasPrefix("$") ? String(name.dropFirst()) : name
+            return StringLiteralExprSyntax(content: role).description + ": " + element.value.trimmedDescription
+        }
+        return "[" + bounds.joined(separator: ", ") + "]"
     }
 
     /// The Swift name of the `@StateView` or `@Fairness` property `expression` names: `\.byParity` is `byParity`.

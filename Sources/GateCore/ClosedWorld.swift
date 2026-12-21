@@ -8,8 +8,9 @@ import SwiftTLACheckedModel
 struct ClosedWorld {
     /// Standard types whose members the subset gives a meaning to.
     static let standardTypes: Set<String> = [
-        "Int", "Bool", "String", "Set", "Array", "Dictionary", "Optional", "Range", "ClosedRange", "Sequence", "Collection",
-        "BidirectionalCollection", "RandomAccessCollection", "MutableCollection", "RangeReplaceableCollection", "SetAlgebra",
+        "Int", "Bool", "String", "FormalString", "Set", "Array", "Dictionary", "TotalMap", "OneOf", "Optional", "Range", "ClosedRange",
+        "Sequence", "Collection", "BidirectionalCollection", "RandomAccessCollection", "MutableCollection", "RangeReplaceableCollection",
+        "SetAlgebra",
         "Equatable", "Hashable", "Comparable", "CaseIterable", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "Numeric",
         "AdditiveArithmetic", "ExpressibleByIntegerLiteral", "ExpressibleByArrayLiteral", "ExpressibleByDictionaryLiteral",
         "ExpressibleByStringLiteral", "ExpressibleByBooleanLiteral", "ExpressibleByNilLiteral",
@@ -25,13 +26,14 @@ struct ClosedWorld {
         "IntegerLiteralType", "BooleanLiteralType", "StringLiteralType", "FloatLiteralType", "ExtendedGraphemeClusterLiteralType",
         "UnicodeScalarLiteralType"
     ]
-    static let freeWords: Set<String> = ["min", "max", "abs"]
+    static let freeWords: Set<String> = ["min", "max", "abs", "assert"]
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
     static let synthesized: Set<String> = ["==", "<", "hash", "hashValue", "allCases", "~="]
     static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
 
     let file: String
     let hasModel: Bool
+    var libraries: Set<String> = []
     private(set) var refusals: [Refusal] = []
 
     private func span(_ node: some SyntaxProtocol) -> SourceSpan {
@@ -46,7 +48,13 @@ struct ClosedWorld {
     /// Every `typealias` of the file by its bare name, wherever it is written.
     private(set) var aliases: [String: TypeSyntax] = [:]
 
-    private final class Aliases: SyntaxVisitor {
+    private final class Declarations: SyntaxVisitor {
+        var models: [AttributeSyntax] = []
+        override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
+            if let name = attributeName(node), name == Vocabulary.model || name == "PortModel" { models.append(node) }
+            return .visitChildren
+        }
+
         var found: [String: TypeSyntax] = [:]
         override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
             found[node.name.text] = node.initializer.value
@@ -55,9 +63,22 @@ struct ClosedWorld {
     }
 
     mutating func scan(_ tree: SourceFileSyntax) {
-        let all = Aliases(viewMode: .sourceAccurate)
+        let all = Declarations(viewMode: .sourceAccurate)
         all.walk(tree)
         aliases = all.found
+        // Every model in a successful module check needs a record. Never silently omit a
+        // declaration the top-level reader cannot see, including one hidden by #if.
+        for mark in all.models {
+            guard let model = mark.parent?.parent?.as(StructDeclSyntax.self) else {
+                refuse(mark, Gate.modelHostMessage)
+                continue
+            }
+            let parent = model.parent?.parent?.parent
+            if let outer = parent?.parent?.as(StructDeclSyntax.self), Gate.modelAttribute(in: outer) != nil { continue }
+            if parent?.id != tree.id {
+                refuse(mark, "Declare the model at file scope, outside conditional compilation, so the gate can check it.")
+            }
+        }
         for item in tree.statements { scan(item.item, inExtension: false) }
     }
 
@@ -106,7 +127,7 @@ struct ClosedWorld {
             }
         } else if let fileImport = node.as(ImportDeclSyntax.self) {
             let name = fileImport.path.trimmedDescription
-            if hasModel, !Self.modules.contains(name) {
+            if hasModel, !Self.modules.contains(name), !libraries.contains(name) {
                 refuse(fileImport.path, "A file with a model imports only SwiftTLA: `\(name)` can give standard words another meaning.")
             }
         } else if let declared = node.as(OperatorDeclSyntax.self) {
@@ -139,8 +160,14 @@ struct ClosedWorld {
                 members(of: extended.memberBlock, owner: name)
             }
         } else if let type = node.as(StructDeclSyntax.self) {
+            if let mark = type.attributes.attribute(Vocabulary.library) {
+                refuse(mark, "Use `@TLALibrary` on an enum with no cases.")
+            }
             members(of: type.memberBlock, owner: type.name.text)
         } else if let type = node.as(EnumDeclSyntax.self) {
+            if type.attributes.has(Vocabulary.library), let item = type.memberBlock.members.first(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) {
+                refuse(item, "A `@TLALibrary` enum has no cases.")
+            }
             members(of: type.memberBlock, owner: type.name.text)
         }
     }
@@ -159,7 +186,7 @@ struct ClosedWorld {
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
-                    guard Self.synthesized.contains(name.text) else { continue }
+                    guard ["hashValue", "allCases"].contains(name.text) else { continue }
                     refuse(name, "`\(owner)` keeps the `\(name.text)` Swift writes for it; a hand-written one is not in the subset.")
                 }
             } else {

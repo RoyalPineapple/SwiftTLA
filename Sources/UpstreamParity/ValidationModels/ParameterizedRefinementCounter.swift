@@ -32,10 +32,8 @@ package struct ParameterizedRefinementCounter {
         count += 1
     }
 
-    @TLAName("Refines") @Refinement var target: (
-        configuration: ParameterizedAbstractCounter.Configuration, state: ParameterizedAbstractCounter.State
-    ) {
-        (configuration: .init(limit: limit + 1), state: .init(abstractValue: count))
+    @TLAName("Refines") @Refinement var target: ParameterizedAbstractCounter {
+        ParameterizedAbstractCounter(limit: limit + 1, abstractValue: count)
     }
 }
 

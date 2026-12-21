@@ -39,7 +39,7 @@ struct GeneratedModelLinkIdentityTests {
                         value = 1
                     }
 
-                    @TLAName("Safety") @Refinement var abstract: \(targetType).State { .init(value: value) }
+                    @TLAName("Safety") @Refinement var abstract: \(targetType) { \(targetType)(value: value) }
                 }
             }
 

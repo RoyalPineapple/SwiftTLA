@@ -144,3 +144,18 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Key: H
 public func _refinementField<Key, Value>(_ value: [Key: Value]) -> TotalMap<Key, Value> {
     TotalMap(storage: value)
 }
+
+/// Translate the formal labels of a process family to the target's typed positions.
+/// The generated refinement check performs the same conversion with a throwing lookup.
+public func formalProjection<Key, Step: RawRepresentable>(_ labels: [Key: String]) -> [Key: Step]
+where Step.RawValue == String {
+    labels.mapValues { label in
+        guard let step = Step(rawValue: label) else { preconditionFailure("Unknown step label \(label).") }
+        return step
+    }
+}
+
+public func formalProjection<Key, Step: RawRepresentable>(_ labels: TotalMap<Key, String>) -> [Key: Step]
+where Step.RawValue == String {
+    formalProjection(labels.storage)
+}

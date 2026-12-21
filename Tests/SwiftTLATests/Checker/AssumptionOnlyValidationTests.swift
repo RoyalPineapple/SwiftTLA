@@ -24,9 +24,9 @@ struct AssumptionOnlyValidationTests {
     }
 
     @Test("An authored assumption imports TLC for each print operator", arguments: [
-        ("printValue(limit)", "PrintT(limit)", true),
-        (#"printValue("limit", returning: limit) == 2"#, #"Print("limit", limit)"#, true),
-        (#"message == "PrintT(limit)""#, #""PrintT(limit)""#, false),
+        ("TLCComparison.record(limit)", "PrintT(limit)", true),
+        (#"TLCComparison.record("limit", returning: limit) == 2"#, #"Print("limit", limit)"#, true),
+        (#"message == "PrintT(limit)""#, #""PrintT(limit)""#, false)
     ])
     func derivesTLCImportForAssumption(_ expression: String, _ renderedOperand: String, _ needsTLC: Bool) throws {
         let model = try CompiledModel(source: """
@@ -55,6 +55,7 @@ struct AssumptionOnlyValidationTests {
         let results = try scenarios.map { try $0.evaluateAssumptions() }
         #expect(results.map(\.satisfied) == [true, true])
         #expect(results.map(\.prints) == [[.value(.int(2))], [.returning(.string("No solution"), .int(3))]])
-        #expect(try compiledFixture(PrintedAssumptionFixture.self, in: "AssumptionOnlyValidationFixtures.swift").render(validation: scenarios[0]).tlaBundle.tla.contains("PrintT("))
+        let model = try compiledFixture(PrintedAssumptionFixture.self, in: "AssumptionOnlyValidationFixtures.swift")
+        #expect(try model.render(validation: scenarios[0]).tlaBundle.tla.contains("PrintT("))
     }
 }

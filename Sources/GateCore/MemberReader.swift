@@ -21,6 +21,8 @@ struct Member {
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
     let authored: Int
+    /// Owned arguments of this model’s initializer carry a complete machine.
+    var ownedRoles: Set<String> = []
     /// Every queue in its state, at any depth: the path through its record, and the room.
     var queues: [(path: [Int], room: Int)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
@@ -44,7 +46,7 @@ struct Member {
                 positions.append(fields.count)
                 // A linked member's door and queues have no Swift name a holder can write; they
                 // keep the names they have in TLA+.
-                let swift = !field.name.swift.hasPrefix("$")
+                let swift = !field.name.swift.contains(".") && !field.name.swift.hasPrefix("$")
                 fields.append(.init(name: swift ? field.name.swift : field.name.tla ?? field.name.swift, type: field.type))
             }
         }
@@ -63,6 +65,18 @@ struct Held {
     let helperBase: Int
     /// A linked member's messages in flight: what the holder sent it, and what it said back.
     var queues: Queues?
+    /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
+    var copies: Copies?
+
+    struct Copies {
+        /// The id of the copy being read: a local the holder binds, for each id the dictionary holds in a claim, and for
+        /// the id an action names when it is carried.
+        var key: LocalID
+        /// A new copy, as `Light()` makes it.
+        var fresh: Expr?
+        /// The id's type.
+        var type: ModelType = .bool
+    }
 
     struct Queues {
         let inbox: FieldID
@@ -72,16 +86,79 @@ struct Held {
         let capacity: Int
     }
 
+    /// The member's state: one copy's, for copies.
     var type: ModelType { .record(member.record) }
+    /// The holder's field: the member's record, or the dictionary of copies.
+    var fieldType: ModelType { copies.map { .dictionary($0.type, type) } ?? type }
 
-    /// The member's state as the holder reads it now.
-    func state(at span: SourceSpan) -> Expr { .field(field, type, at: span) }
+    /// Next-state parameters use the same indices and types as the holder's stored fields.
+    func whole(at span: SourceSpan, next: Bool = false) -> Expr {
+        next ? .parameter(ParameterID(field.index), fieldType, at: span) : .field(field, fieldType, at: span)
+    }
+
+    /// The member's state, or the copy under the key being read.
+    func state(at span: SourceSpan, next: Bool = false) -> Expr {
+        let whole = whole(at: span, next: next)
+        guard let copies else { return whole }
+        // Built from the field's own types, so it cannot be malformed.
+        // swiftlint:disable:next force_try
+        return try! .apply(.dictValue, [whole, .local(copies.key, copies.type, at: span)], at: span)
+    }
+
+    /// The holder's field after the member's state becomes `value`.
+    func storing(_ value: Expr, at span: SourceSpan) throws(Expr.Malformed) -> Expr {
+        guard let copies else { return value }
+        return try .apply(.dictSetting, [.field(field, fieldType, at: span), .local(copies.key, copies.type, at: span), value], at: span)
+    }
+
+    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], next: Bool = false, _ scope: inout Scope) -> Expr {
+        let locals = Held.fresh(Stmt.locals(in: [.when(value, value.span)]), of: member.model, &scope)
+        return value.moved(move(parameter: { id, span in
+            guard next else { return .parameter(id, parameters[id.index].type, at: span) }
+            // swiftlint:disable:next force_try
+            return try! .recordField(state(at: span, next: true), member.positions[id.index]!, at: span)
+        }, local: { locals[$0]! }))
+    }
+
+    /// Deliveries and process turns use the same address. An absent copy has no enabled turn.
+    func addressed(_ action: Model.Action) throws(Refusal) -> Model.Action {
+        guard let copies else { return action }
+        let at = action.span
+        let id = Expr.parameter(ParameterID(0), copies.type, at: at)
+        let present: Expr
+        do {
+            let keys = try Expr.apply(.dictKeys, [whole(at: at)], at: at)
+            present = try .apply(.setContains, [keys, id], at: at)
+        } catch { throw Refusal(message: error.description, span: at) }
+        let label = action.parameters.contains { $0.name.swift == "copyID" } ? "memberID" : "copyID"
+        let parameter = Model.Parameter(name: Name(label), type: copies.type, domain: .wholeType, span: at)
+        let fairness: Model.Fairness = switch action.fairness {
+        case .none: .none
+        case .strong, .strongEach: .strongEach
+        case .weak, .weakEach: .weakEach
+        }
+        return .init(name: action.name, parameters: [parameter] + action.parameters, fairness: fairness,
+            body: [.when(present, at), .local(copies.key, id, at)] + action.body, span: at)
+    }
+
+    /// Queue fields have the same domain as the member dictionary.
+    func queue(_ id: FieldID, type: ModelType, at span: SourceSpan) throws(Expr.Malformed) -> Expr {
+        guard let copies else { return .field(id, type, at: span) }
+        let all = Expr.field(id, .dictionary(copies.type, type), at: span)
+        return try .apply(.dictValue, [all, .local(copies.key, copies.type, at: span)], at: span)
+    }
+
+    func writing(_ value: Expr, to id: FieldID, at span: SourceSpan) throws(Expr.Malformed) -> Stmt {
+        guard let copies else { return .assign(id, value, span) }
+        let all = Expr.field(id, .dictionary(copies.type, value.type), at: span)
+        return .assign(id, try .apply(.dictSetting, [all, .local(copies.key, copies.type, at: span), value], at: span), span)
+    }
 
     /// How the member's code reads in the holder. `parameter` and `local` depend on where the
     /// code is carried: an action's parameters become `let`s of the holder, a helper keeps its own.
     func move(parameter: @escaping (ParameterID, SourceSpan) -> Expr, local: @escaping (LocalID) -> LocalID) -> Move {
         let model = member.model, positions = member.positions
-        let field = field, type = type, base = helperBase
+        let base = helperBase, held = self
         // A constant of the member is read as its value; its value names only other constants.
         func constant(_ id: ConstantID, _: SourceSpan) -> Expr { model.constants[id.index].value.moved(make()) }
         func make() -> Move {
@@ -89,7 +166,7 @@ struct Held {
                 field: { id, span in
                     // Built from the member's own record, so it cannot be malformed.
                     // swiftlint:disable:next force_try
-                    try! Expr.recordField(.field(field, type, at: span), positions[id.index]!, at: span)
+                    try! Expr.recordField(held.state(at: span), positions[id.index]!, at: span)
                 },
                 constant: constant, parameter: parameter, local: local, helper: { HelperID(base + $0.index) })
         }
@@ -120,13 +197,15 @@ extension StmtReader {
     /// `try bell.press(...)`: the member's action, carried into the holder's step, then the
     /// holder's `@Outputs(of:)` method once for each output, in the order the member made them.
     func memberCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
-        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
-        var name = base.as(DeclReferenceExprSyntax.self)?.baseName.text
-        if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-            name = inner.declName.baseName.text
+        if let copy = try copy(call, &scope) { return copy }
+        guard let held = held(call, scope), let access = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
+        if let copies = held.copies, let queues = held.queues {
+            return try changeLinkedCopies(call, held, copies, queues, &scope)
         }
-        guard let name, scope.reference(name, at: expressions.span(base))?.kind == .field(holding.owned[name]?.field ?? FieldID(-1)),
-            let held = holding.owned[name] else { return nil }
+        guard held.copies == nil else {
+            throw expressions.refuse(call, "Call a copy's action through its id: `\(held.name)[id]?.\(Self.method(of: call))()`.")
+        }
+        let name = held.name
         let at = expressions.span(call)
         let method = access.declName.baseName.text
         if held.queues != nil {
@@ -153,12 +232,200 @@ extension StmtReader {
         return statements + (try carry(action, of: held, arguments: arguments, &scope))
     }
 
-    /// A member's action as the holder's statements, its parameters read from `arguments`.
-    func carry(_ action: Model.Action, of held: Held, arguments: [LocalID], _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    /// A new id starts with two empty queues. An insertion for a live id leaves both queues alone.
+    private func changeLinkedCopies(_ call: FunctionCallExprSyntax, _ held: Held, _ copies: Held.Copies,
+                                    _ queues: Held.Queues, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        let at = expressions.span(call)
+        let insert = Self.method(of: call) == "insert"
+        guard insert || Self.method(of: call) == "removeValue", call.trailingClosure == nil,
+            call.arguments.count == (insert ? 2 : 1), let last = call.arguments.last, last.label?.text == "forKey"
+        else { throw expressions.refuse(call, "Insert or remove a linked copy with its id, or send through `\(held.name)[id]`.") }
+        if insert {
+            guard let first = call.arguments.first, first.label == nil, let made = first.expression.as(FunctionCallExprSyntax.self),
+                made.arguments.isEmpty, made.trailingClosure == nil,
+                made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == held.member.model.name.swift
+            else { throw expressions.refuse(call, "Insert a new `\(held.member.model.name.swift)()` for this id.") }
+        }
+        let key = try expressions.read(last.expression, &scope, expecting: copies.type)
+        guard key.type == copies.type, let fresh = copies.fresh else { throw expressions.refuse(last, "Use a \(copies.type) key.") }
+        let id = scope.block { $0.bind("copyKey", key.type, at: at) }
+        let address = Expr.local(id, key.type, at: at)
+        var changes: [Stmt] = []
+        for field in [held.field, queues.inbox, queues.outbox].compactMap({ $0 }) {
+            let type = scope.fields[field.index].type
+            let previous = Expr.field(field, type, at: at)
+            do throws(Expr.Malformed) {
+                let updated: Expr
+                if insert {
+                    let value: Expr
+                    if case .dictionary(_, .array(let message)) = type {
+                        value = try .arrayLiteral([], of: message, at: at)
+                    } else { value = fresh }
+                    updated = try .apply(.dictSetting, [previous, address, value], at: at)
+                } else {
+                    updated = try .apply(.dictRemoving, [previous, address], at: at)
+                }
+                changes.append(.assign(field, updated, at))
+            } catch { throw expressions.refuse(call, error.description) }
+        }
+        if insert {
+            let absent = try malformed(call) { () throws(Expr.Malformed) -> Expr in
+                let lookup = try Expr.apply(.dictLookup, [.field(held.field, held.fieldType, at: at), address], at: at)
+                return try .apply(.optionalIsNil, [lookup], at: at)
+            }
+            changes = [.branch(absent, then: changes, else: [], at)]
+        }
+        return [.local(id, key, at)] + changes
+    }
+
+    /// `lights[id]?.toggle()`: the copy's action when the dictionary holds the id, and nothing when it does not, as
+    /// in Swift.
+    private func copy(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+            let keyed = access.base?.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self),
+            let name = keyed.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, var held = holding.owned[name],
+            let copies = held.copies,
+            scope.reference(name, at: expressions.span(keyed.calledExpression))?.kind == .field(held.field)
+        else { return nil }
+        guard keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil else {
+            throw expressions.refuse(keyed, "Name one copy by its id: `\(name)[id]`.")
+        }
+        let at = expressions.span(call)
+        let key = try expressions.read(only.expression, &scope, expecting: copies.type)
+        guard key.type == copies.type else { throw expressions.refuse(only, "The key is \(copies.type), not \(key.type).") }
+        return try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+            // The id is named once, so the copy read and the copy written are the same one.
+            let id = inner.block { $0.bind("copyKey", copies.type, at: key.span) }
+            held.copies?.key = id
+            let method = access.declName.baseName.text
+            if held.queues != nil {
+                guard method == "send" else { throw expressions.refuse(call, "Send an action through the addressed door.") }
+                let present = try malformed(call) { () throws(Expr.Malformed) -> Expr in
+                    let keys = try Expr.apply(.dictKeys, [.field(held.field, held.fieldType, at: at)], at: at)
+                    return try .apply(.setContains, [keys, .local(id, copies.type, at: at)], at: at)
+                }
+                return [.local(id, key, at), .branch(present, then: try send(call, to: held, &inner), else: [], at)]
+            }
+            guard let action = held.member.model.actions.prefix(held.member.authored).first(where: { $0.name.swift == method }) else {
+                throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
+            }
+            guard call.arguments.count == action.parameters.count, call.trailingClosure == nil else {
+                throw expressions.refuse(call, "Pass each parameter of `\(method)`.")
+            }
+            var statements: [Stmt] = [.local(id, key, at)]
+            var arguments: [LocalID] = []
+            for (parameter, argument) in zip(action.parameters, call.arguments) {
+                let value = try expressions.read(argument.expression, &inner, expecting: parameter.type)
+                guard value.type == parameter.type else {
+                    throw expressions.refuse(argument.expression, "`\(parameter.name.swift)` is \(parameter.type), not \(value.type).")
+                }
+                let bound = inner.bind(parameter.name.swift, parameter.type, at: value.span)
+                statements.append(.local(bound, value, at))
+                arguments.append(bound)
+            }
+            let body = try carry(action, of: held, arguments: arguments, &inner)
+            let present: Expr
+            do throws(Expr.Malformed) {
+                let whole = Expr.field(held.field, held.fieldType, at: at)
+                let lookup = try Expr.apply(.dictLookup, [whole, .local(id, copies.type, at: at)], at: at)
+                present = try .apply(.not, [try .apply(.optionalIsNil, [lookup], at: at)], at: at)
+            } catch { throw expressions.refuse(call, error.description) }
+            return statements + [.branch(present, then: body, else: [], at)]
+        }
+    }
+
+    /// `lights[id] = Light()` makes a new copy under the id; `lights[id] = nil` takes the copy out. `nil` when the
+    /// statement is something else.
+    func copyChange(_ infix: InfixOperatorExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
+        guard infix.operator.is(AssignmentExprSyntax.self), let keyed = infix.leftOperand.as(SubscriptCallExprSyntax.self),
+            let name = keyed.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, let held = holding.owned[name],
+            let copies = held.copies,
+            scope.reference(name, at: expressions.span(keyed.calledExpression))?.kind == .field(held.field)
+        else { return nil }
+        guard held.queues == nil else { throw expressions.refuse(keyed, "Use insert or removeValue on the linked door.") }
+        let model = held.member.model.name.swift
+        let form = "Change `\(name)` with `\(name)[id] = \(model)()` or `\(name)[id] = nil`."
+        guard keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil else { throw expressions.refuse(keyed, form) }
+        let at = expressions.span(infix)
+        let key = try expressions.read(only.expression, &scope, expecting: copies.type)
+        guard key.type == copies.type else { throw expressions.refuse(only, "The key is \(copies.type), not \(key.type).") }
+        let whole = Expr.field(held.field, held.fieldType, at: at)
+        var change: (op: Op, operands: [Expr]) = (.dictRemoving, [whole, key])
+        if !infix.rightOperand.is(NilLiteralExprSyntax.self) {
+            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.arguments.isEmpty, made.trailingClosure == nil,
+                made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
+            else { throw expressions.refuse(infix.rightOperand, form) }
+            change = (.dictSetting, [whole, key, fresh])
+        }
+        do { return [.assign(held.field, try .apply(change.op, change.operands, at: at), at)] } catch {
+            throw expressions.refuse(infix, error.description)
+        }
+    }
+
+    /// The member `call` reaches: `bell.press()`, `self.bell.press()`, `$chime.send(...)`.
+    func held(_ call: FunctionCallExprSyntax, _ scope: Scope) -> Held? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
+        var name = base.as(DeclReferenceExprSyntax.self)?.baseName.text
+        if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            name = inner.declName.baseName.text
+        }
+        guard let name, let held = holding.owned[name],
+            scope.reference(name, at: expressions.span(base))?.kind == .field(held.field) else { return nil }
+        return held
+    }
+
+    /// A called action reads its arguments from locals. A carried process step keeps its family parameter.
+    func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let locals = Held.fresh(Stmt.locals(in: action.body), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
-        let move = held.move(parameter: { id, span in .local(arguments[id.index], types[id.index], at: span) }, local: { locals[$0]! })
+        let move = held.move(parameter: { id, span in
+            let type = types[id.index]
+            guard let arguments else {
+                return .parameter(held.copies == nil ? id : ParameterID(id.index + 1), type, at: span)
+            }
+            return .local(arguments[id.index], type, at: span)
+        }, local: { locals[$0]! })
         return try carry(action.body, held, move, pending: [], &scope)
+    }
+
+    /// Keep a member's process independent of the holder's inputs and queue takes.
+    func carry(
+        _ process: Model.Process, of held: Held, startingAt first: Int, reset: [Stmt], _ scope: inout Scope
+    ) throws(Refusal) -> (Model.Process, [Model.Action]) {
+        let model = held.member.model
+        let prefix = held.queues == nil ? held.name : String(held.name.dropFirst())
+        func qualified(_ name: Name) -> Name { Name("\(prefix).\(name.swift)", tla: "\(prefix)_\(name.tla ?? name.swift)") }
+        guard let position = held.member.positions[process.position.index] else {
+            throw Refusal(message: "A member's process has no position in its state.", span: process.span)
+        }
+        var family = process.family
+        if let parameter = family, case .members(let members) = parameter.domain {
+            family = .init(name: parameter.name, type: parameter.type, domain: .members(held.carried(members, &scope)), span: parameter.span)
+        }
+        let parameters = [process.copy, family].compactMap { $0 }
+        let saved = scope.parameters
+        defer { scope.parameters = saved }
+        scope.parameters = parameters.map { ($0.name.swift, $0.type) }
+        var steps: [Model.Action] = []
+        for index in process.steps {
+            let action = model.actions[index]
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                try carry(action, of: held, arguments: nil, &inner)
+            }
+            steps.append(try held.addressed(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
+                body: reset + body, span: action.span)))
+        }
+        var finished = held.carried(process.finished, &scope)
+        if let copies = held.copies {
+            do {
+                let keys = try Expr.apply(.dictKeys, [held.whole(at: process.span)], at: process.span)
+                finished = try .quantified(.allSatisfy, copies.key, over: keys, body: finished, at: process.span)
+            } catch { throw Refusal(message: error.description, span: process.span) }
+        }
+        let copy = held.copies == nil ? process.copy : steps.first?.parameters.first
+        return (.init(name: qualified(process.name), family: family, position: held.field, path: [position] + process.path,
+            copy: copy, linked: held.queues != nil || process.linked, positions: process.positions, steps: Array(first..<(first + steps.count)),
+            finished: finished, span: process.span), steps)
     }
 
     /// `try $chime.send(.hear)`: the message joins the end of the linked member's inbox.
@@ -168,9 +435,10 @@ extension StmtReader {
         let at = expressions.span(call)
         let message = try expressions.read(only.expression, &scope, expecting: .enumeration(held.member.inputs))
         let type = ModelType.array(.enumeration(held.member.inputs))
-        return [.assign(queues.inbox, try malformed(call) { () throws(Expr.Malformed) in
-            try .apply(.arrayAppending, [.field(queues.inbox, type, at: at), message], at: at)
-        }, at)]
+        return [try malformed(call) { () throws(Expr.Malformed) -> Stmt in
+            let list = try held.queue(queues.inbox, type: type, at: at)
+            return try held.writing(.apply(.arrayAppending, [list, message], at: at), to: queues.inbox, at: at)
+        }]
     }
 
     /// The member's statements as the holder's. An output is kept until the member's step ends,
@@ -180,7 +448,9 @@ extension StmtReader {
         var pending = pending
         for (position, statement) in body.enumerated() {
             switch statement {
+            case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
+            case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
             case .assign(let field, let value, let at):
                 if field == held.member.outputs {
@@ -190,9 +460,10 @@ extension StmtReader {
                     }
                     if let outbox = held.queues?.outbox {
                         // A linked member's output waits in its outbox for the holder's later step.
-                        let list = Expr.field(outbox, value.type, at: at)
                         do {
-                            result.append(.assign(outbox, try .apply(.arrayAppending, [list, operands[1].moved(move)], at: at), at))
+                            let list = try held.queue(outbox, type: value.type, at: at)
+                            let appended = try Expr.apply(.arrayAppending, [list, operands[1].moved(move)], at: at)
+                            result.append(try held.writing(appended, to: outbox, at: at))
                         } catch {
                             throw Refusal(message: "The reader could not carry a member's output: \(error.description).", span: at)
                         }
@@ -206,7 +477,7 @@ extension StmtReader {
                 guard let property = held.member.positions[field.index] else { continue }
                 do {
                     let state = held.state(at: at)
-                    result.append(.assign(held.field, try .recordWith(state, property, value.moved(move), at: at), at))
+                    result.append(.assign(held.field, try held.storing(try .recordWith(state, property, value.moved(move), at: at), at: at), at))
                 } catch {
                     throw Refusal(message: "The reader could not carry a member's assignment: \(error.description).", span: at)
                 }
@@ -217,6 +488,16 @@ extension StmtReader {
                     else: try carry(otherwise + rest, held, move, pending: pending, &scope), at))
                 return result
             }
+        }
+        // An owned handler can refuse the entire attempted turn. A leading check independent
+        // of the output payload may run first under the same rules as two consecutive calls.
+        if let check = pending.first, case .when = check, Stmt.locals(in: [check]).isEmpty {
+            let order = CallOrder(reader: self, fields: scope.fields.map(\.name))
+            let checked = try order.order([
+                .init(statements: result, text: held.name, span: result.first?.span ?? check.span),
+                .init(statements: [check], text: "output handler", span: check.span)
+            ])
+            return checked + pending.dropFirst()
         }
         return result + pending
     }
@@ -234,9 +515,13 @@ extension StmtReader {
             throw expressions.refuse(method.name,
                 "Carrying `\(held.name)`'s outputs did not end, but the loop check passed; this is a defect in SwiftTLA.")
         }
-        guard let parameter = method.signature.parameterClause.parameters.first, method.signature.parameterClause.parameters.count == 1,
-            let body = method.body else {
-            throw expressions.refuse(method.signature, "An `@Outputs(of:)` method takes the output as its one parameter.")
+        let parameters = Array(method.signature.parameterClause.parameters)
+        // Copies say which copy spoke: `from id: MemberID<Light>`.
+        let wanted = held.copies == nil ? 1 : 2
+        guard let parameter = parameters.first, parameters.count == wanted, let body = method.body else {
+            throw expressions.refuse(method.signature, held.copies == nil
+                ? "An `@Outputs(of:)` method takes the output as its one parameter."
+                : "An `@Outputs(of:)` method of copies takes the output and the copy's id: `(_ output: Out, from id: MemberID<Model>)`.")
         }
         var inner = self
         inner.holding.active.append(visit)
@@ -246,7 +531,12 @@ extension StmtReader {
         return try scope.block { (block: inout Scope) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) in
             let id = block.bind((parameter.secondName ?? parameter.firstName).text, output.type, at: expressions.span(parameter))
             inner.holding.known[id] = said
-            return ([.local(id, output, at)], try inner.read(body.statements, &block))
+            var bound: [Stmt] = [.local(id, output, at)]
+            if let copies = held.copies, let speaker = parameters.last {
+                let key = block.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
+                bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
+            }
+            return (bound, try inner.read(body.statements, &block))
         }
     }
 
@@ -309,8 +599,8 @@ extension StmtReader {
     }
 
     /// `.name`, `.name(let a, _)` or `.name(label: let a)`: the case, and the names its values get.
-    private func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
-        -> (Int, [(position: Int, name: String)]) {
+    func caseHead(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+        -> (Int, LabeledExprListSyntax?) {
         let form = "Write a case as `.name` or `.name(let value)`."
         guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { throw expressions.refuse(pattern, form) }
         var access = expression.as(MemberAccessExprSyntax.self)
@@ -331,6 +621,13 @@ extension StmtReader {
         guard matching.count == 1, let index = matching.first else {
             throw expressions.refuse(pattern, "`\(family.name)` has no single case `.\(name)` with these values.")
         }
+        return (index, arguments)
+    }
+
+    func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+        -> (Int, [(position: Int, name: String)]) {
+        let form = "Write a case as `.name` or `.name(let value)`."
+        let (index, arguments) = try caseHead(pattern, family)
         var names: [(position: Int, name: String)] = []
         for (position, argument) in (arguments ?? []).enumerated() {
             if argument.expression.is(DiscardAssignmentExprSyntax.self) { continue }
@@ -360,9 +657,9 @@ extension Stmt {
         }
         for statement in body {
             switch statement {
-            case .when(let test, _): expression(test)
+            case .when(let test, _), .assertion(let test, _): expression(test)
             case .assign(_, let value, _): expression(value)
-            case .local(let id, let value, _):
+            case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
                 expression(value)
             case .branch(let test, let then, let otherwise, _):
@@ -382,7 +679,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .local: break
+            case .when, .assertion, .local, .pick: break
             }
         }
         return result
@@ -419,6 +716,11 @@ extension Model {
         return try Model(
             name: name, span: span, constants: constants, fields: Array(fields.dropLast()), locals: locals, helpers: helpers,
             actions: actions.map { .init(name: $0.name, parameters: $0.parameters, fairness: $0.fairness, body: keep($0.body), span: $0.span) },
-            claims: claims, temporals: temporals, settings: settings)
+            claims: claims, temporals: temporals, settings: settings,
+            takes: takes.map {
+                .init(name: $0.name, field: $0.field, path: $0.path, address: $0.address, body: keep($0.body), span: $0.span)
+            },
+            processes: processes, refinements: refinements, symmetries: symmetries,
+            nextFairness: nextFairness, fairnessGroups: fairnessGroups, pools: pools)
     }
 }

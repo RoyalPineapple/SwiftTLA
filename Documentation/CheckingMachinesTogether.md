@@ -115,6 +115,17 @@ answer is then a step of its own. A target built with the `SwiftTLAGate` build
 plugin gets the same refusal from the same rule at build time, as an error at
 that line.
 
+A step that says no changes nothing, so its checks come before its writes. When
+an action calls owned members one after another, `try lamp.flip()` then
+`try counter.add()`, the later call's checks (its action's first
+`try #when` lines) run before the earlier calls' bodies. The gate allows this
+only when it changes nothing: the checks read no property an earlier call
+writes (a member is one property, and so is a linked member's queue), and no
+earlier call can trap after its checks. Otherwise the gate refuses the later
+call, at the call: call it first, or split the step. A debug build runs such an
+action both ways on every state it checks, and names the call if the two
+differ.
+
 For a **linked** member, the member's outputs wait in its outbox, and the method
 runs later, as a step of its own. A linked member has two queues: its inbox
 (what `$chime.send` sends) and its outbox (its outputs). Each holds one
@@ -154,7 +165,10 @@ struct LinkedDoorbell {
 
 - **`$chime.send(.hear)`** puts the message at the chime's door. The door holds
   one message; a step that would overfill it is no step. The chime takes the
-  message later, as a step of its own. A message the chime refuses waits.
+  message later, as a step of its own. A message the chime refuses would wait
+  for good and hold back every message behind it, so the built-in claim
+  `NoUnacceptedMessage` fails there. Write the chime to take every message it
+  can be sent, or the sender to send only what the chime takes.
 - **Own code cannot read or call a linked member.** `chime.heard` in an action
   is a compile error at that line. Claims read it with `look($chime.heard)`.
 - **Every delivery is weakly fair**, at every depth: a door's message and a
@@ -233,8 +247,8 @@ A model with linked members reads two names in its own claims.
 @Invariant var idleExactlyWhenNothingWaits: Bool { isIdle == pendingDeliveries.isEmpty }
 ```
 
-A model whose linked member refuses a waiting message can stop without being
-idle. Both names are for claims. An action that reads either is a compile
+A model whose linked member refuses a waiting message stops without being
+idle, and `NoUnacceptedMessage` fails there. Both names are for claims. An action that reads either is a compile
 error.
 
 ## Nesting
@@ -319,6 +333,88 @@ init may only set those fields from same-named parameters and build members
 from them or from literals. Check it with one configuration:
 `try await #check(LimitedDoorbell.self, configuration: .init(presses: 2))`.
 
+## Many copies of a member
+
+A model may hold any number of copies of one member in a dictionary keyed by
+`MemberID`, such as lights that pair and unpair:
+
+```swift
+@TLAModel
+struct Hub {
+    @Owned private(set) var lights: [MemberID<HubLight>: HubLight] = [:]
+    private(set) var lit = 0
+
+    @Action mutating func pair(_ id: MemberID<HubLight>) throws {
+        try #when(lights[id] == nil)
+        lights[id] = HubLight()
+    }
+
+    @Action mutating func toggle(_ id: MemberID<HubLight>) throws {
+        try #when(lights[id] != nil)
+        lights[id]?.toggle()
+    }
+
+    @Outputs(of: \Self.lights)
+    private mutating func lightSaid(_ output: HubLightOut, from id: MemberID<HubLight>) {
+        switch output {
+        case .switched(let on): lit += on ? 1 : -1
+        }
+    }
+}
+```
+
+The application makes each id with `MemberID<HubLight>()` and sends it in an
+action; a model cannot make one. Ids only compare equal or not. The `@Outputs`
+method takes the id of the copy that spoke as `from id:`.
+
+The check needs a bound for each dictionary:
+`try await #check(Hub.self, copies: [\.lights: 2])`. Every `MemberID` an action
+takes then ranges over two ids, so the check covers every run that holds at
+most two lights at once, however many ids the application makes over time. The
+report says so: `Hub held, bounded: 2 lights at once.` A trace shows each
+copy's fields under its id, such as `lights[HubLight1].on`.
+
+### Linked copies
+
+Use the projected property to add a copy, send it an action or remove it.
+A missing id has no door. Inserting an existing id leaves its copy alone.
+
+```swift
+@Linked var lights: [MemberID<HubLight>: HubLight] = [:]
+
+@Action mutating func pair(_ id: MemberID<HubLight>) throws {
+    try #when($lights[id] == nil)
+    $lights.insert(HubLight(), forKey: id)
+}
+
+@Action mutating func toggle(_ id: MemberID<HubLight>) throws {
+    try #when($lights[id] != nil)
+    try $lights[id]?.send(.toggle)
+}
+
+@Action mutating func unpair(_ id: MemberID<HubLight>) {
+    $lights.removeValue(forKey: id)
+}
+```
+
+Name the door in both `@Outputs(of: \Self.$lights)` and
+`#check(LinkedHub.self, copies: [\.$lights: 2])`. The handler takes
+`from id: MemberID<HubLight>`, just as it does for owned copies.
+
+Each copy has its own actor, inbox and outbox. The capacity applies to
+each queue separately. Removing a copy discards its pending inputs and
+outputs. A claim can unwrap a door and read `look(door.on)`. In
+`pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
+identify the copy whose queue holds the message.
+
+### Copies with a process
+
+Each live copy starts its own `@Process` when you add it. Each turn belongs
+to that id. For an owned copy, the parent takes enabled turns before its
+next input and handles outputs in the turn that produced them. For a linked
+copy, the copy's actor takes its turns. The parent can take another input
+before the reply arrives. Removing the copy ends its process.
+
 ## Checking the outer model
 
 Check only the outermost model, with `#check` like any model:
@@ -332,7 +428,8 @@ A trace shows each member's fields under its role, such as `lamp.lit`.
 
 When a claim fails, the trace names the member and the Swift method that ran.
 Each turn lists the messages delivered and queued, then the messages still in
-flight. A receiver that refuses a message leaves it at the front of its queue.
+flight. A receiver that refuses the message at the front of its queue fails
+`NoUnacceptedMessage`, and the trace ends there.
 The trace marks where a repeating behavior starts and includes the step back
 to that state.
 
@@ -395,9 +492,34 @@ in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
 takes the next answer in a later step of the model (`chimeSaid`). Both steps
 are weakly fair. A step that adds to a queue that already holds messages may
 not leave more than its room, and `NoQueueOverfill` reports a step that fills
-an empty queue past it, as `#check` does.
+an empty queue past it, as `#check` does. Each queue's take is also written
+without the room check (`chime_inbox_takes`, `chime_outbox_takes`), and
+`NoUnacceptedMessage` says each one is `ENABLED` whenever its queue holds a
+message: a full queue waits, but a refused message is a finding.
 A member that holds linked members brings the steps that move their messages
 into the model that holds it, named after the member (`door_chime_receive`).
+
+Copies of an owned member (`[MemberID<Light>: Light]`) are a function from the
+ids the model holds to each copy's record. The ids come from a constant set of
+model values, `LightIDs`; `swifttla-export --copies lights=2` writes
+`LightIDs = {Light1, Light2}` into the configuration, as
+`#check(Hub.self, copies: [\.lights: 2])` bounds the check. An action's id
+parameter ranges over that set, `lights[id]?.toggle()` runs the copy's action
+only when the model holds the id, and a member's claim holds of every copy.
+
+For linked copies, `swifttla-export --copies lights=2` also writes an inbox
+and an outbox for each live id. Each delivery takes a message from that
+id's queue and is weakly fair for that id. Removing a light drops its
+messages. Adding it again starts it with empty queues.
+
+A copy with a `@Process` keeps its position in its record. For example,
+`swifttla-export --copies workers=2` lets either worker take a turn, with
+a separate fairness condition for each id on a fair step. An enabled turn
+of an owned worker holds back the parent's next input. A linked worker can
+take its turn between inputs. Removing a worker also removes its position.
+If all the live workers have finished, the parent can still accept an input
+or take a queued reply. TLC reports a deadlock when a worker is unfinished
+and no step is possible.
 
 Beside `<Name>.tla` and `<Name>.cfg`, `swifttla-export` writes
 `<Name>.names.json`: the Swift name behind each TLA+ variable and action
@@ -411,7 +533,8 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 - A model with members and a configuration holds no state of its own.
 - A linked member's capacity comes from a literal, not from a configuration
   field.
-- Members in a collection.
+- Copies with temporal claims and copies that hold members of their own.
+- TLA+ export of copies of a member with helpers.
 - The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a member made with values, a member with temporal claims,
   or a member that starts with `#anyOf`.

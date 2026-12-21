@@ -1,0 +1,9 @@
+{
+  "module": "PickPair",
+  "variables": {
+    "pair": "pair"
+  },
+  "actions": {
+    "take": "take"
+  }
+}

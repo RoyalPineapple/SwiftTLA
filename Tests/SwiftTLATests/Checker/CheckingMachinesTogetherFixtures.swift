@@ -40,8 +40,8 @@ struct LendingBorrower {
     @Reachable var canHold: Bool { phase == .holding }
 }
 
-/// The desk takes every message: opening an open desk or closing a closed one changes nothing. A message it refused
-/// would wait at the front of its door and hold back every message behind it, a recall included.
+/// The desk takes every message: opening an open desk or closing a closed one changes nothing. A desk that refused a
+/// message would fail `NoUnacceptedMessage`, as the forgetful desk does.
 @TLAModel(outputs: DeskOut.self)
 struct RecallingDesk {
     fileprivate(set) var isOpen = false

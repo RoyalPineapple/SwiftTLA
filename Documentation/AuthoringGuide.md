@@ -59,6 +59,38 @@ struct Foo {
 }
 ```
 
+### A value for every key
+
+Use `TotalMap` when you know all the keys at the start and every key always has a value. For example, each of two players starts with zero points.
+
+```swift
+private(set) var scores: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0)
+
+@Action mutating func score(@In(1...2) player: Int) throws {
+    try #when(scores[player] < 5)
+    scores[player] = scores[player] + 1
+}
+```
+
+Here `scores[player]` gives you an `Int`. Reading or writing `scores[3]` traps because the keys stay fixed. Use a Swift dictionary when keys can come and go.
+
+To give each key its own starting value, write `TotalMap(keys: 1...2) { player in player * 10 }`. For a `CaseIterable` enum, `TotalMap<Player, Int>(repeating: 0)` covers every case.
+
+### Sharing helpers between models
+
+Put shared static functions in an enum marked `@TLALibrary`. A model can call them by name, as in `ResetPolicy.accepts(accessory.connected, hub.powered)`.
+
+```swift
+@TLALibrary
+public enum ResetPolicy {
+    public static func accepts(_ connected: Bool, _ powered: Bool) -> Bool {
+        !connected || powered
+    }
+}
+```
+
+For a separate local library, give the models target a direct dependency on the library target and import it in the model file. The build plugin reads the library’s Swift sources too. Keep that target to SwiftTLA imports and `@TLALibrary` enums. The accessory reset demo shows how to use the same policy in the macro and the export.
+
 ## Actions
 
 So your model needs a way to take steps and change this state. In SwiftTLA we call them actions. All input to your model comes in through an action.
@@ -101,15 +133,21 @@ Actions can be called from outside to step through states. But sometimes the mod
 
 Rules
 
-- A process is `@Process static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
+- A process is `@Process private static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
 - The steps it awaits are synchronous `@Step private mutating` methods. Only a process may call a step, with `await`. Calling one from anywhere else, or awaiting a method that isn’t a `@Step`, is a compile error.
 - Each awaited step is one atomic step. Other processes and outside actions can slip in between two steps.
-- Plain Swift control flow (`while`, `if`, `for` over an ordered range) picks the next step.
+- Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
-- Want one copy per member? Give the process a parameter with a domain, `static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
-- A procedure is an `async` instance method that awaits steps. Each procedure is awaited in one place.
+- Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
+- A procedure is a private `async` instance method. Await it in one place.
 - The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
 - Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
+
+**Export only.** The standalone `swifttla-export` tool accepts three more forms. The current Swift macro cannot generate a runnable machine for these yet.
+
+- Use `if let` or `guard let` to unwrap an awaited step’s optional value.
+- Use `for i in 0..<3` to run the same steps in order. The bounds can be integer literals or static integer constants. Each iteration must await a step.
+- To pass a procedure’s last step result to the caller, write `return try await read()`. Each branch can return a different awaited step. The return takes no extra turn.
 
 Example
 
@@ -119,7 +157,7 @@ struct HourClock {
     private(set) var hr: Int = #anyOf(1...12)
 
     @Process
-    static func clock() async throws {
+    private static func clock() async throws {
         while true {
             try await tick()
         }
@@ -148,7 +186,7 @@ The rule is short: sync is a step, async is an order. A synchronous method runs 
 | --- | --- | --- |
 | `@Action` | sync, `mutating throws` | One call from outside is one atomic step |
 | Process step | sync, `@Step private mutating` | Each awaited step is one atomic step |
-| `@Process` function | `static async throws` | It only orders the steps. Each `await` is a boundary between steps |
+| `@Process` function | `private static async throws` | It only orders the steps. Each `await` is a boundary between steps |
 | Procedure | `async`, private | A small process inside a process. It awaits several steps, so other work can run between them. A process calls it with `try await` |
 | Helper | sync, private | Not a step. Its code becomes part of the step that calls it, so nothing can run in the middle. A step calls it with no `await` |
 | Claims | sync, computed properties | Read one state and change nothing |
@@ -185,7 +223,7 @@ struct Device {
     }
 
     // The order the device works in.
-    @Process static func run() async throws {
+    @Process private static func run() async throws {
         while true {
             try await takeRequest()
             try await bind()
@@ -401,7 +439,7 @@ Rules
 - For the least or greatest Int in a nonempty collection, write `#choose(from: xs) { x in xs.allSatisfy { x <= $0 } }` for the least or use `>=` for the greatest. Guard against an empty collection when the model permits one.
 - Set algebra takes array literals as Swift does: `members.subtracting([x])`, `members.intersection([a, b])`, `members.isSubset(of: [a, b])`. No `Set(...)` around the literal.
 - No logic that depends on the order you walk a `Set` or `Dictionary`.
-- `if ready, let v = try #oneOf(s)` reads left to right: if `ready` is false you take the `else` once, even when `s` is empty.
+- Swift evaluates `if ready, try #oneOf(flags)` from left to right. If `ready` is false, the `else` branch runs once. If `ready` is true and `flags` is empty, the step has no successor.
 
 Example
 
@@ -420,7 +458,7 @@ Example
 
 ## Claims
 
-Claims are what you expect to be true. They’re implemented as computed properties.
+A claim describes what you expect the model to do. Most claims are computed properties.
 
 | Mark | Asks |
 | --- | --- |
@@ -429,11 +467,15 @@ Claims are what you expect to be true. They’re implemented as computed propert
 | `@Temporal` | True of each complete run, over time |
 | `@Assumption` | The configuration is correct before anything runs |
 | `@Constraint` | The checker explores only the states where this is true. This limits a search. It does not limit the app |
+| `@ActionConstraint` | The checker follows only steps for which this method returns true. The app can still take other steps |
 | `@StateView` | Two states with the same view count as one state |
 | `@Symmetry` | These values are interchangeable, so the checker can skip states that are mirror images |
+| `@Refinement` | Every run of this model is also a run of a simpler model, seen through a mapping |
 
 Rules
 
+- In `@ActionConstraint func allowed(next: Self) -> Bool { next.count <= count + 1 }`, `count` is the old value. The new value is `next.count`.
+- The checker tests reachability and invariants on a rejected successor, then stops there. For each `@Reachable` claim, Export writes a separate `.reach.<claim>.cfg` file. A violation of the negated claim gives a witness.
 - A claim only asks. Writing an invariant doesn’t stop your app from breaking it. The check tells you that it can.
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
 - Temporal claims talk about a whole run instead of a single state, using TLA+’s words for time:
@@ -443,7 +485,7 @@ Rules
   - `.eventuallyAlways(p)`: at some point p becomes true and stays true for good. “The system settles.”
   - `.leadsTo(p, q)`: whenever p is true, q is true then or later. “Every request gets an answer.”
 - An `.eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
-- An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark, while deliveries to and from linked members and processes are already fair.
+- An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.
 
 Example
@@ -458,21 +500,80 @@ Example
 }
 ```
 
+Give different promises separate names. When the same promise applies to many values, give the temporal method a parameter for each set of values. This claim checks every client and every resource. With three clients and two resources, the checker checks six pairs.
+
+```swift
+@Temporal
+func clientGetsResource(@In(\Self.clients) client: Client, @In(\Self.resources) resource: Resource) -> TemporalProperty {
+    .leadsTo(requested[client].contains(resource), granted[client].contains(resource))
+}
+```
+
+### Refinement
+
+A refinement says that a detailed model does what a simpler one says, as seen through a mapping. Write a computed property that returns the simpler model itself, built from this model's state.
+
+Rules
+
+- `@Refinement var name: Abstract { Abstract(...) }`. `Abstract` is another `@TLAModel` in the same module.
+- Build it with its full initializer: each `let` setting and each state property, by name, in the order declared. SwiftTLA gives every model this initializer, so the Swift compiler checks that the mapping names every part with the right type.
+- The check asks that the mapped start is a start of `Abstract`, and that each step either is a step of `Abstract` or leaves the mapped state unchanged. It also asks that the mapped run keeps `Abstract`'s fairness, so a refinement is a liveness claim too.
+- Use `@Refinement(behavior: .initialAndNext)` to check the start and steps alone. This leaves out the simpler model’s fairness promises.
+- A setting can depend on another setting, as in `Counter(limit: limit + 1, value: count)`. It stays fixed for the entire run.
+- Name one owned member directly, as in `House(bell: frontBell)`. This carries the same member’s state and process position through every step. Pass a linked member by its own door, as in `House(chime: $chime)`. Its state, inbox and outbox carry over unchanged. A mapping cannot swap two doors or clear a queue.
+- Process positions, values kept between steps and pending outputs carry over unchanged. The two models must agree on their names and types.
+- In a model with members, pass Swift values directly. Its refinement runs the getter and cannot use `formalProjection`.
+- To map a process family with different step names in a model without members, mark the simpler model with `@TLAModel(refinementTarget: true)`. Pass `position: SwiftTLA.formalProjection(labels)` last in its initializer. Give each process ID the label of the step it should wait at. Use the label in `@TLAName` if the step has one.
+- The mapping only reads state, like any claim.
+
+Example
+
+```swift
+@TLAModel
+struct Counter {
+    let limit: Int
+    private(set) var value = 0
+
+    @Action mutating func increment() throws {
+        try #when(value < limit)
+        value += 1
+    }
+}
+
+@TLAModel
+struct TwoDigitCounter {
+    private(set) var tens = 0
+    private(set) var ones = 0
+
+    @Action mutating func tick() throws {
+        try #when(tens * 10 + ones < 99)
+        if ones == 9 {
+            ones = 0
+            tens += 1
+        } else {
+            ones += 1
+        }
+    }
+
+    @Refinement var asCounter: Counter { Counter(limit: 99, value: tens * 10 + ones) }
+}
+```
+
 ## Fairness
 
-Fairness says what can’t be ignored forever. With no mark, nothing is fair, and a run is allowed to just stop.
+Fairness says what can’t be ignored forever. An action with no mark can be ignored forever: the caller decides whether it ever comes. A process is different: the runtime runs it, so it is fair unless you say otherwise.
 
 | Mark | Means | TLA+ |
 | --- | --- | --- |
 | `@Fair` | If it stays enabled, it eventually occurs | `WF` (weak fairness) |
 | `@Fair(.strong)` | If it becomes enabled again and again, it eventually occurs | `SF` (strong fairness) |
-| `@Unfair` | This step can wait forever. Use it only on a step of a fair process | Left out of the process’s `WF` |
+| `@Unfair` | This step of a process can wait forever | Left out of the process’s promise |
 
 Rules
 
-- No mark means no promise. Nothing is fair until you say so.
-- Put the mark on the thing that’s fair: the model struct (the whole next step), one `@Action`, or one `@Process` family.
-- In a process family, each member gets its own promise: one `WF` for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step of a fair process: anywhere else there is no promise to leave out, and it is a compile error.
+- An action with no mark makes no promise. Put `@Fair` on the thing that’s fair: the model struct (the whole next step) or one `@Action`.
+- A process is weakly fair with no mark: the runtime keeps running it, so a step that stays possible eventually runs. `@Fair(.strong)` on the process asks for strong fairness. Plain `@Fair` on a process says nothing new, so it is a compile error.
+- In a process family, each member gets its own promise: one for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step.
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
 - Wires need no fairness annotation: every queued delivery is fair, and the runtime owns that promise.
@@ -486,8 +587,8 @@ struct Bakery {
     let processes: Set<Int>
     // ...
 
-    @Fair @Process
-    static func baker(@In(\Self.processes) id: Int) async throws {
+    @Process
+    private static func baker(@In(\Self.processes) id: Int) async throws {
         while true {
             try await nonCritical(id)
             try await takeTicket(id)
@@ -508,6 +609,8 @@ One line in a test checks the whole model: every start, every action, every clai
 
 Rules
 
+- Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to the Swift package target that declares the models. The plugin checks the whole target and writes its TLA+ files at build time.
+- If the model has no record from the plugin, `#check` gives a warning and sets `report.gateNotice`. The check still runs and the warning alone does not fail the test.
 - `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
 - A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.
@@ -551,7 +654,7 @@ Example
 @TLAName("HourClock") @TLAModel
 struct Clock { ... }
 
-@TLAName("Clock") @Process static func run() async throws { ... }
+@TLAName("Clock") @Process private static func run() async throws { ... }
 
 @TLAName("hr") private(set) var hour: Int = #anyOf(1...12)
 

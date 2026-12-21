@@ -160,6 +160,21 @@ public enum AssumptionPrint<Value: Sendable>: Sendable {
 
 extension AssumptionPrint: Equatable where Value: Equatable {}
 
+/// The comparison fixtures for assumption-only modules observe the same values that
+/// TLC records. Their generated evaluator collects these events in AssumptionEvaluation.
+@_spi(AssumptionComparison)
+public enum TLCComparison {
+    public static func record<Value: TLAValueType>(_ value: Value) -> Bool {
+        Swift.print(value.tlaValue)
+        return true
+    }
+
+    public static func record<Value: TLAValueType, Result: TLAValueType>(_ value: Value, returning result: Result) -> Result {
+        Swift.print(value.tlaValue, result.tlaValue)
+        return result
+    }
+}
+
 /// The product result for a configured module with no state machine.
 public struct AssumptionEvaluation: Sendable {
     public let satisfied: Bool

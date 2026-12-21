@@ -2568,6 +2568,17 @@ struct SimulationControl {
         }
     }
 
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, traceCount _field0: (()) throws -> Int, maximumDepth _field1: (()) throws -> Int, phase _field2: @escaping (_Source) throws -> Phase, outcome _field3: @escaping (_Source) throws -> Outcome, result _field4: @escaping (_Source) throws -> TraceResult, eligible _field5: @escaping (_Source) throws -> Bool, tracesDone _field6: @escaping (_Source) throws -> Int, depth _field7: @escaping (_Source) throws -> Int, inspection _field8: @escaping (_Source) throws -> Inspection, rawSuccessorSeen _field9: @escaping (_Source) throws -> Bool, observedRawSinceLastStep _field10: @escaping (_Source) throws -> Bool,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(traceCount: _field0(()), maximumDepth: _field1(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(phase: _field2(_snapshot), outcome: _field3(_snapshot), result: _field4(_snapshot), eligible: _field5(_snapshot), tracesDone: _field6(_snapshot), depth: _field7(_snapshot), inspection: _field8(_snapshot), rawSuccessorSeen: _field9(_snapshot), observedRawSinceLastStep: _field10(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -2578,6 +2589,93 @@ struct SimulationControl {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("SimulationControl")
+    }
+
+    func _swiftTLAChecks_admitInitial() throws {
+        try SwiftTLA._when(phase == .admitting)
+    }
+
+    func _swiftTLAChecks_initialViolation() throws {
+        try SwiftTLA._when(phase == .admitting)
+    }
+
+    func _swiftTLAChecks_initialFailure() throws {
+        try SwiftTLA._when(phase == .admitting)
+    }
+
+    func _swiftTLAChecks_finishAdmission() throws {
+        try SwiftTLA._when(phase == .admitting && eligible)
+    }
+
+    func _swiftTLAChecks_noInitialStates() throws {
+        try SwiftTLA._when(phase == .admitting && !eligible)
+    }
+
+    func _swiftTLAChecks_startTrace() throws {
+        try SwiftTLA._when(phase == .ready)
+    }
+
+    func _swiftTLAChecks_inspectAction(raw: @autoclosure () -> Bool, violation: @autoclosure () -> Bool, hasEligible: @autoclosure () -> Bool) throws {
+        let raw = raw()
+        let violation = violation()
+        let hasEligible = hasEligible()
+        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth)
+                    && inspection != .selected && inspection != .violation)
+        try SwiftTLA._when(raw || (!violation && !hasEligible))
+    }
+
+    func _swiftTLAChecks_step() throws {
+        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection == .selected)
+    }
+
+    func _swiftTLAChecks_successorViolation() throws {
+        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection == .violation)
+    }
+
+    func _swiftTLAChecks_deadlock() throws {
+        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && !rawSuccessorSeen)
+    }
+
+    func _swiftTLAChecks_deadEnd() throws {
+        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth)
+                && inspection != .selected && inspection != .violation)
+    }
+
+    func _swiftTLAChecks_reachMaximumDepth() throws {
+        try SwiftTLA._when(phase == .walking && depth == maximumDepth)
+    }
+
+    func _swiftTLAChecks_walkFailure() throws {
+        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth))
+    }
+
+    func _swiftTLAChecks_finishInconclusive() throws {
+        try SwiftTLA._when(phase == .finishing)
+    }
+
+    func _swiftTLAChecks_temporalViolation() throws {
+        try SwiftTLA._when(phase == .finishing)
+    }
+
+    func _swiftTLAChecks_finishFailure() throws {
+        try SwiftTLA._when(phase == .finishing)
+    }
+
+    func _swiftTLAChecks_reportFailure() throws {
+        try SwiftTLA._when(phase == .reporting)
+    }
+
+    func _swiftTLAChecks_continueRun() throws {
+        try SwiftTLA._when(phase == .reporting && Self.canContinue(result: result, tracesDone: tracesDone, traceCount: traceCount))
+    }
+
+    func _swiftTLAChecks_returnResult() throws {
+        try SwiftTLA._when(phase == .reporting && !Self.canContinue(result: result, tracesDone: tracesDone, traceCount: traceCount))
     }
 }
 

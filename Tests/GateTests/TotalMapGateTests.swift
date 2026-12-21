@@ -1,0 +1,85 @@
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+
+struct TotalMapGateTests {
+    private func models(_ source: String) throws -> [Model] {
+        let result = Gate.check(source: source, file: "Maps.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return result.models
+    }
+
+    @Test func nestedGridUsesTheExistingSwiftModel() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Frontend/TotalMapFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let model = try #require(try models(source).first)
+        let tla = try model.exported().tla
+        #expect(tla.contains("[marks EXCEPT ![row]"))
+        #expect(tla.contains("[marks[row] EXCEPT ![column]"))
+        #expect(tla.contains("[filled EXCEPT ![row]"))
+        #expect(tla.contains("column \\in DOMAIN marks[row]"))
+    }
+
+    @Test func onlyADictionaryCanGrowInARecord() throws {
+        let source = """
+            @TLAModel struct Mixed {
+                struct Box {
+                    var fixed: TotalMap<Int, Int>
+                    var growing: [Int: Int]
+                }
+                private(set) var box = Box(fixed: TotalMap(keys: [1], repeating: 0), growing: [1: 0])
+                @Action mutating func update() {
+                    box.fixed[1] = 2
+                    box.growing[2] = 3
+                }
+            }
+            """
+        let model = try #require(try models(source).first)
+        let tla = try model.exported().tla
+        #expect(tla.contains("[box.fixed EXCEPT ![1] = 2]"))
+        #expect(tla.contains("2 :> 3 @@"))
+        #expect(tla.contains("update_defined == 1 \\in DOMAIN box.fixed"))
+    }
+
+    @Test func explicitTypesAndOptionalValuesKeepTheirMeaning() throws {
+        let source = """
+            @TLAModel struct Marks {
+                private(set) var marks = TotalMap<Int, Int?>(keys: [1, 1, 2], repeating: nil)
+                @Action mutating func clear() { marks[1] = nil }
+            }
+            """
+        let model = try #require(try models(source).first)
+        #expect(model.fields.first?.type == .totalMap(.int, .optional(.int)))
+        #expect(try model.exported().tla.contains("[marks EXCEPT ![1] = None]"))
+    }
+
+    @Test func repeatingEvaluatesEvenWithNoKeys() throws {
+        let source = """
+            @TLAModel struct Empty {
+                private(set) var marks = TotalMap<Int, Int>(keys: [], repeating: 0)
+                @Action mutating func reset(@In(0...1) divisor: Int) {
+                    marks = TotalMap(keys: [], repeating: 1 / divisor)
+                }
+            }
+            """
+        let model = try #require(try models(source).first)
+        let tla = try model.exported().tla
+        #expect(tla.contains("reset_defined =="))
+        #expect(tla.contains("divisor /= 0"))
+    }
+
+    @Test func omittingTheKeysRequiresAFiniteEnum() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var values: TotalMap<Int, Bool> = TotalMap(repeating: false)
+            }
+            """
+        let result = Gate.check(source: source, file: "M.swift")
+        let error = try #require(result.diagnostics.first)
+        #expect(error.message.contains("CaseIterable"))
+        #expect(String(decoding: Array(source.utf8)[error.span.utf8], as: UTF8.self) == "TotalMap(repeating: false)")
+    }
+}

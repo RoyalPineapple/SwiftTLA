@@ -1,0 +1,12 @@
+{
+  "module": "Statuses",
+  "variables": {
+    "current": "current",
+    "entries": "entries",
+    "number": "number",
+    "numbers": "numbers"
+  },
+  "actions": {
+    "read": "read"
+  }
+}

@@ -1,2 +1,3 @@
 capacity=3
 open=[.inlet, .outlet]
+limit=8

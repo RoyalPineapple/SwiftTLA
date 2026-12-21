@@ -12,6 +12,7 @@ readonly lock_wait_seconds="${SWIFTTLA_LOCAL_VALIDATION_LOCK_WAIT_SECONDS:-30}"
 usage() {
     cat >&2 <<'EOF'
 usage: scripts/local-validation.sh static
+       scripts/local-validation.sh export-build [1|4] [debug|release]
        scripts/local-validation.sh port-build [1|4] [debug|release]
        scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
        scripts/local-validation.sh xcode-test <test-identifier> [release]
@@ -35,7 +36,7 @@ require_positive_integer() {
 
 mode="${1:-}"
 case "$mode" in
-    port-build)
+    port-build|export-build)
         [[ $# -le 3 && "${2-1}" =~ ^(1|4)$ && "${3-debug}" =~ ^(debug|release)$ ]] || usage
         build_jobs="${2-1}"
         build_configuration="${3-debug}"
@@ -109,7 +110,7 @@ if [[ "$mode" == xcode-test || "$mode" == draft-save-ios ]]; then
     fi
     package_key="$(printf '%s' "$package_dir" | shasum -a 256 | cut -d' ' -f1)"
     readonly lock_file="$common_git_dir/swifttla-xcode-package-$package_key.advisory.lock"
-elif [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
+elif [[ "$mode" == port-build || "$mode" == export-build || "$mode" == swiftpm-test ]]; then
     readonly lock_file="$product_lock"
 else
     readonly lock_file="$worktree_git_dir/swifttla-static.advisory.lock"
@@ -306,7 +307,7 @@ run_guarded() {
         cp "$ios_packages/Package.resolved" "$scratch_dir/Package-before.resolved" ||
             fail "could not retain the pre-build workspace lockfile"
     fi
-    if [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
+    if [[ "$mode" == port-build || "$mode" == export-build || "$mode" == swiftpm-test ]]; then
         local worktree_cache="$worktree_git_dir/swifttla-product-cache"
         local cache_key cache_key_file toolchain_key toolchain_key_file macro_key macro_key_file
         [[ ! -L "$worktree_cache" ]] || fail "worktree cache directory must not be a symlink"
@@ -357,6 +358,7 @@ run_guarded() {
             printf '%s\n' 'swiftpm-local-validation-macro-sources-v1'
             git ls-files --cached --others --exclude-standard -z -- \
                 Sources/SwiftTLA Sources/Compiler Sources/ModelPlugin Sources/DeclarationPlugin Sources/Macros Sources/Declarations \
+                Sources/GateCore Sources/CheckedModel Sources/OutputGraph Sources/FormalStrings Sources/ModelPluginMacro \
                 Sources/CompilerSupport Sources/ModelExpansion Sources/DeclarationExpansion Sources/StandardLibraries \
                 Examples/Plugins Examples/Sources/UpstreamPorts/KeyValueStore/Modules |
                 while IFS= read -r -d '' input_path; do
@@ -391,15 +393,19 @@ run_guarded() {
     fi
     set -m
     case "$mode" in
-        port-build)
+        port-build|export-build)
             (
                 # Package.swift builds the upstream ports only on request.
-                export SWIFTTLA_UPSTREAM_EXAMPLES=1
+                product=swifttla-export
+                if [[ "$mode" == port-build ]]; then
+                    export SWIFTTLA_UPSTREAM_EXAMPLES=1
+                    product=tlc-validate
+                fi
                 options=(--configuration "$build_configuration" -Xswiftc -warnings-as-errors --disable-automatic-resolution -j "$build_jobs" --scratch-path "$build_dir")
-                swift build "${options[@]}" --product tlc-validate >&2 || exit $?
+                swift build "${options[@]}" --product "$product" >&2 || exit $?
                 bin_dir="$(swift build "${options[@]}" --show-bin-path)" || exit $?
-                [[ -x "$bin_dir/tlc-validate" ]] || fail "built tlc-validate missing from $bin_dir"
-                printf '%s\n' "$bin_dir/tlc-validate"
+                [[ -x "$bin_dir/$product" ]] || fail "built $product missing from $bin_dir"
+                printf '%s\n' "$bin_dir/$product"
             ) &
             ;;
         swiftpm-test)
@@ -448,5 +454,5 @@ run_guarded() {
 }
 
 case "$mode" in
-    static|port-build|swiftpm-test|xcode-test|draft-save-ios) run_guarded ;;
+    static|port-build|export-build|swiftpm-test|xcode-test|draft-save-ios) run_guarded ;;
 esac

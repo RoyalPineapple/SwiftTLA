@@ -6,7 +6,7 @@ import SwiftTLAGateCore
 import Testing
 
 /// The Swift checker's graph of a composed model is the graph TLC finds for its export: every
-/// state and every labeled edge, after the export's names file maps the names. TLC's graph is
+/// state and every labeled edge, using the export's declared names. TLC's graph is
 /// held to the same files in Tests/GateTests (`CheckedOutputTLCTests`), so the two agree.
 struct ComposedGraphComparisonTests {
     @Test("The Swift checker's linked doorbell is TLC's, state for state and edge for edge")
@@ -15,27 +15,41 @@ struct ComposedGraphComparisonTests {
         try compare(RoomyLinkedDoorbell.Machine.self, "RoomyLinkedDoorbell", in: "LinkedMemberFixtures.swift")
     }
 
+    @Test("Each linked copy owns the messages for its id")
+    func linkedCopies() throws {
+        try compare(LinkedHub.Machine.self, "LinkedHub", in: "LinkedHubFixtures.swift", copies: ["lights": 2])
+    }
+
+    @Test("Each worker advances at its own position in the exported graph")
+    func processCopies() throws {
+        try compare(OwnedShift.Machine.self, "OwnedShift", in: "ProcessCopiesFixtures.swift", copies: ["workers": 2])
+        try compare(LinkedShift.Machine.self, "LinkedShift", in: "ProcessCopiesFixtures.swift", copies: ["workers": 2])
+    }
+
+    @Test("The Swift checker's hub of two lights, held in copies, is TLC's")
+    func copies() throws {
+        try compare(ExportHub.Machine.self, "ExportHub", in: "OwnedMemberExportFixtures.swift", copies: ["lights": 2])
+    }
+
     @Test("The Swift checker's owned doorbell and tally watcher are TLC's")
     func owned() throws {
         try compare(ExportDoorbell.Machine.self, "ExportDoorbell", in: "OwnedMemberExportFixtures.swift")
         try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "OwnedMemberExportFixtures.swift")
     }
 
-    struct NamesFile: Decodable {
-        let variables: [String: String]
-        let actions: [String: String]
-    }
-
-    func compare<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String) throws
+    func compare<Spec: SystemSpecification>(
+        _ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
+    ) throws
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemMachine<Spec>
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let source = here.appendingPathComponent(fixture)
-        let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path)
+        let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path, copies: copies)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == name })
-        let names = try JSONDecoder().decode(NamesFile.self, from: Data(model.exported().names.utf8))
-        let report = try CheckRequest<M>(name, checking: Set(M.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let names = try model.exported().identifiers
+        let report = try CheckRequest<M>(name, checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(copies: copies), failures: []) }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
             return
@@ -45,8 +59,9 @@ struct ComposedGraphComparisonTests {
         for (source, edges) in graph.transitions {
             let from = try rendering.state(graph.formalProjection(of: source))
             if graph.initialStates.contains(source) { lines.insert(from) }
+            let current = M(members: source.members, queues: source.queues, configuration: source.configuration)
             for edge in edges {
-                let label = try rendering.action("\(edge.action)")
+                let label = try rendering.action(current.formalCall(for: edge.action).name)
                 lines.insert("\(from) -\(label)-> \(try rendering.state(graph.formalProjection(of: edge.target)))")
             }
         }
@@ -60,7 +75,7 @@ struct ComposedGraphComparisonTests {
 /// The Swift checker's states and steps, written as the export writes them.
 struct Rendering {
     let model: SwiftTLACheckedModel.Model
-    let names: ComposedGraphComparisonTests.NamesFile
+    let names: ExportedNames
 
     struct Unmapped: Error, CustomStringConvertible { let description: String }
 
@@ -74,15 +89,38 @@ struct Rendering {
             return value
         }
         var parts: [String] = []
-        for (variable, swift) in names.variables.sorted(by: { $0.key < $1.key }) {
+        for (variable, swift) in names.variables.sorted(by: { $0.key.text < $1.key.text }) {
             guard let field = model.fields.first(where: { $0.name.swift == swift }) else { throw Unmapped(description: swift) }
             let role = swift.hasPrefix("$") ? String(swift.dropFirst().prefix { $0 != "." }) : swift
             let text: String
-            if swift.hasSuffix(".inbox") {
-                guard case .tuple(let messages) = try take("_queue_self__send_" + role) else { throw Unmapped(description: swift) }
-                text = "<<" + (try messages.map { try inbox($0, role) }).joined(separator: ",") + ">>"
-            } else if swift.hasSuffix(".outbox") {
-                text = render(try take("_queue_" + role + "_outputs"))
+            if swift.hasSuffix(".inbox") || swift.hasSuffix(".outbox") {
+                let sent = swift.hasSuffix(".inbox")
+                let token = sent ? "_queue_self__send_" + role : "_queue_" + role + "_outputs"
+                func queue(_ value: TLAValue) throws -> String {
+                    guard case .tuple(let messages) = value else { throw Unmapped(description: swift) }
+                    return "<<" + (try messages.map { try sent ? inbox($0, role) : render($0) }).joined(separator: ",") + ">>"
+                }
+                let value = try take(token)
+                if case .function(let lists) = value {
+                    let entries = try lists.map { render($0.key) + ":>" + (try queue($0.value)) }.sorted()
+                    text = entries.isEmpty ? "<<>>" : "(" + entries.joined(separator: "@@") + ")"
+                } else { text = try queue(value) }
+            } else if case .dictionary(.identifier, .record(let record)) = field.type {
+                // Copies: one function per property of the member, from each id held to that copy's value.
+                var copies: [String: [String]] = [:]
+                for (index, part) in record.fields.enumerated() {
+                    let isPosition = model.processes.contains { model.fields[$0.position.index].name.swift == swift && $0.path == [index] }
+                    let field = isPosition ? CompilerControlSymbol.programCounter.rawValue : part.name
+                    guard case .function(let values) = try take(SystemFormalNames.variableName(role: role, field: field)) else {
+                        throw Unmapped(description: "copies of `\(swift).\(part.name)` are not a function")
+                    }
+                    for (id, value) in values {
+                        let done = isPosition && value == .string(CompilerControlSymbol.done.rawValue)
+                        copies[render(id), default: []].append("\(part.name)|->" + render(done ? .string("finished") : value))
+                    }
+                }
+                text = copies.isEmpty ? "<<>>"
+                    : "(" + copies.keys.sorted().map { "\($0):>[" + copies[$0]!.sorted().joined(separator: ",") + "]" }.joined(separator: "@@") + ")"
             } else if case .record(let record) = field.type {
                 text = "[" + (try record.fields.map { part in
                     "\(part.name)|->" + render(try take(SystemFormalNames.variableName(role: role, field: part.name)))
@@ -90,12 +128,15 @@ struct Rendering {
             } else {
                 text = render(try take(SystemFormalNames.variableName(role: "self", field: swift)))
             }
-            parts.append("\(variable)=\(text)")
+            parts.append("\(variable.text)=\(text)")
         }
         // Whatever else the Swift checker holds must be what the export leaves out: outputs, and
         // none are waiting between steps.
         for (token, value) in values where !used.contains(token) {
-            guard token.hasSuffix("RequestedEffects"), value == .tuple([]) else {
+            // Copies keep one list per id.
+            var empty = value == .tuple([])
+            if case .function(let lists) = value { empty = lists.values.allSatisfy { $0 == .tuple([]) } }
+            guard token.hasSuffix("RequestedEffects"), empty else {
                 throw Unmapped(description: "the Swift state holds `\(token) = \(value)`, which the export does not")
             }
         }
@@ -119,9 +160,9 @@ struct Rendering {
             } else if swift.hasSuffix(".outputs"), swift.hasPrefix("$") {
                 checker = SystemFormalNames.deliveryStepName(from: String(swift.dropFirst().prefix { $0 != "." }), effect: "outputs")
             } else {
-                checker = swift
+                checker = swift.replacingOccurrences(of: ".", with: "_")
             }
-            if checker == label { return tla }
+            if checker == label { return tla.text }
         }
         throw Unmapped(description: "no TLA+ action for the Swift step `\(label)`")
     }
@@ -131,6 +172,7 @@ struct Rendering {
         case .int(let number): "\(number)"
         case .bool(let truth): truth ? "TRUE" : "FALSE"
         case .string(let text): "\"\(text)\""
+        case .constant(let name): name
         case .tuple(let items): "<<" + items.map(render).joined(separator: ",") + ">>"
         case .record(let record): "[" + record.fields.map { "\($0.name)|->" + render($0.value) }.joined(separator: ",") + "]"
         default: "\(value)".filter { !$0.isWhitespace }

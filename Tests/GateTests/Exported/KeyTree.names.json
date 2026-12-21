@@ -1,0 +1,9 @@
+{
+  "module": "KeyTree",
+  "variables": {
+    "tree": "tree"
+  },
+  "actions": {
+    "insert": "insert"
+  }
+}

@@ -9,10 +9,11 @@ import SwiftTLAGateCore
 //     swifttla-export --check --output Exported Sources/MyModels
 //     swifttla-export --set size=3 --set "members=[.a, .b]" --output Exported Sources/MyModels
 //
-// `--set name=value` gives the model's `let name` its value for the exported configuration.
+// `--set name=value` gives the model's `let name` its value for the exported configuration. `--copies name=count` bounds a
+// property that holds copies of a member, as `#check(..., copies: [\.name: count])` does.
 // This way of passing values is provisional.
 //
-// `--record <file>` writes a small Swift file when nothing was refused. The build plugin compiles it
+// `--record <file> --module <name>` writes a small Swift file when nothing was refused. The build plugin compiles it
 // into the target, so the target carries the fact that all of its files went through the gate.
 //
 // The files are meant to be committed. `--check` writes nothing and fails when a committed file
@@ -27,8 +28,11 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 var checkOnly = false
 var output: URL?
 var inputs: [URL] = []
+var libraries: [String: [(file: String, source: String)]] = [:]
 var values: [String: String] = [:]
+var copies: [String: Int] = [:]
 var record: URL?
+var module: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
@@ -36,13 +40,29 @@ while !arguments.isEmpty {
     case "--output":
         guard !arguments.isEmpty else { fail("--output needs a folder") }
         output = URL(fileURLWithPath: arguments.removeFirst())
+    case "--module":
+        guard let name = arguments.first, !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" })
+        else { fail("--module needs the Swift module name") }
+        module = arguments.removeFirst()
     case "--record":
         guard !arguments.isEmpty else { fail("--record needs a file") }
         record = URL(fileURLWithPath: arguments.removeFirst())
+    case "--library-source":
+        guard arguments.count >= 2 else { fail("--library-source needs a module and a Swift file") }
+        let module = arguments.removeFirst()
+        let path = arguments.removeFirst()
+        guard let source = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read \(path)") }
+        libraries[module, default: []].append((path, source))
     case "--set":
         guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "=") else { fail("--set needs name=value") }
         let pair = arguments.removeFirst()
         values[String(pair[..<equals])] = String(pair[pair.index(after: equals)...])
+    case "--copies":
+        // `--copies lights=3`, as `#check(..., copies: [\.lights: 3])`.
+        guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "="),
+            let size = Int(arguments[0][arguments[0].index(after: equals)...]), size >= 0 else { fail("--copies needs name=count") }
+        let pair = arguments.removeFirst()
+        copies[String(pair[..<equals])] = size
     default: inputs.append(URL(fileURLWithPath: argument))
     }
 }
@@ -70,7 +90,7 @@ let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
     return (source.path, text)
 }
-let result = Gate.check(sources: target, values: values)
+let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries)
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1
@@ -87,7 +107,9 @@ for model in result.models {
         refused += 1
         continue
     }
-    for (file, content) in [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)] {
+    let main = [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)]
+    let searches = exported.reachability.sorted { $0.key < $1.key }.map { ("\(name).reach.\($0.key).cfg", $0.value) }
+    for (file, content) in main + searches {
         let target = output.appendingPathComponent(file)
         let current = try? String(contentsOf: target, encoding: .utf8)
         if current == content { continue }
@@ -111,11 +133,13 @@ if checkOnly {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
 }
 if let record {
-    let names = seen.keys.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
+    guard let module else { fail("--record needs --module") }
+    let names = result.models.map(\.name.swift).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
     let text = """
         // Written by swifttla-export: every Swift file of this target passed the gate.
-        enum SwiftTLAGateRecord {
-            static let models: [String] = [\(names)]
+        import SwiftTLA
+        extension SwiftTLAGateRecord {
+            var _record_\(module): [Swift.String] { [\(names)] }
         }
 
         """

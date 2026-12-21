@@ -1,21 +1,31 @@
 import SwiftDiagnostics
 import SwiftSyntax
-import SwiftTLACompilerSupport
 
-/// The authoring rules of a `@TLAModel` struct. Each rule answers one question: could the shipped machine do
-/// something the checked machine never saw?
-///
-/// Only the `@TLAModel` macro runs this pass, on the author's real declaration. The source reader that tests call
-/// with model source in strings does not, so those fixtures may break the rules.
-///
-/// The pass reads syntax only. It cannot see types it does not see written, code in extensions of the model, or
-/// code in other files. Comparing the exported module with TLC is the backstop for what it misses.
-package enum AuthoringRestrictions {
-    /// The diagnostics for one model struct, in source order.
-    ///
+extension Gate {
+    package static let modelHostMessage = "@TLAModel requires a struct."
+
+    package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
+        declaration.attributes.attribute(Vocabulary.model) ?? declaration.attributes.attribute("PortModel")
+    }
+
+    /// The macro may be invoked under a custom name. It always supplies a model at the root.
+    package static func invalidModelHost(in declaration: some DeclGroupSyntax) -> (any DeclGroupSyntax)? {
+        guard declaration.is(StructDeclSyntax.self) else { return declaration }
+        var groups: [any DeclGroupSyntax] = [declaration]
+        while let group = groups.popLast() {
+            if modelAttribute(in: group) != nil, !group.is(StructDeclSyntax.self) { return group }
+            for member in group.memberBlock.members {
+                if let nested = member.decl.asProtocol(DeclGroupSyntax.self) { groups.append(nested) }
+            }
+        }
+        return nil
+    }
+
+    /// The authoring checks shared by the macro and the module reader. Swift diagnostics retain the
+    /// author's syntax so the macro can offer fixes at the original tokens.
     /// `nestedInModel` is true for a model declared inside another model. The outer
     /// model's machine sets this model's state, so a stored `var` there needs `fileprivate(set)`, not `private(set)`.
-    package static func diagnostics(in model: StructDeclSyntax, nestedInModel: Bool = false) -> [Diagnostic] {
+    package static func authoringDiagnostics(in model: StructDeclSyntax, nestedInModel: Bool = false) -> [SwiftDiagnostics.Diagnostic] {
         var pass = Pass(model: model, nestedInModel: nestedInModel)
         pass.run()
         return pass.found.sorted { $0.position < $1.position }
@@ -25,20 +35,19 @@ package enum AuthoringRestrictions {
     /// the console. The checker never sees these values, so a step that reads one can do what no checked step did.
     ///
     /// The list is not complete and cannot be. Comparing the exported module with TLC is the backstop.
-    /// `SwiftTLA.randomElement(from:)` and `printValue` are model words and stay allowed.
-    package static let hiddenInputs: Set<String> = [
+    fileprivate static let hiddenInputs: Set<String> = [
         "Date", "UUID", "random", "randomElement", "shuffled", "shuffle", "SystemRandomNumberGenerator",
         "arc4random", "arc4random_uniform", "ProcessInfo", "getenv", "FileManager", "FileHandle", "URLSession",
-        "UserDefaults", "NotificationCenter", "DispatchQueue", "DispatchTime", "Thread", "Task", "print",
+        "UserDefaults", "NotificationCenter", "DispatchQueue", "DispatchTime", "Thread", "Task", "print", "printValue",
         "readLine", "CFAbsoluteTimeGetCurrent", "clock_gettime", "time", "mach_absolute_time",
         "ContinuousClock", "SuspendingClock"
     ]
 
     /// Names that reach memory Swift does not check. Any identifier that starts with `Unsafe` or `withUnsafe`
     /// counts too.
-    static let unsafeNames: Set<String> = ["Unmanaged", "withoutActuallyEscaping", "unowned", "unsafe"]
+    fileprivate static let unsafeNames: Set<String> = ["Unmanaged", "withoutActuallyEscaping", "unowned", "unsafe"]
 
-    package enum Rule: String, CaseIterable, Sendable {
+    package enum AuthoringRule: String, CaseIterable, Sendable {
         case mutatingAccess = "mutating-method-access"
         case settableState = "settable-state"
         case staticStoredVar = "static-stored-var"
@@ -56,14 +65,14 @@ package enum AuthoringRestrictions {
         case startingValuePlacement = "starting-value-placement"
     }
 
-    package struct Message: DiagnosticMessage {
-        package let rule: Rule
+    package struct AuthoringMessage: DiagnosticMessage {
+        package let rule: AuthoringRule
         package let message: String
         package var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: rule.rawValue) }
         package var severity: DiagnosticSeverity { .error }
     }
 
-    struct Fix: FixItMessage {
+    fileprivate struct AuthoringFix: FixItMessage {
         let message: String
         var fixItID: MessageID { MessageID(domain: "SwiftTLA", id: "authoring-restriction-fix") }
     }
@@ -74,7 +83,7 @@ package enum AuthoringRestrictions {
 private struct Pass {
     let model: StructDeclSyntax
     let nestedInModel: Bool
-    var found: [Diagnostic] = []
+    var found: [SwiftDiagnostics.Diagnostic] = []
 
     init(model: StructDeclSyntax, nestedInModel: Bool) {
         self.model = model
@@ -86,7 +95,7 @@ private struct Pass {
     }
 
     private var actionNames: Set<String> {
-        Set(functions.filter { marked($0.attributes, "Action") }.map { $0.name.sourceIdentifierName })
+        Set(functions.filter { marked($0.attributes, "Action") }.map { $0.name.spelling })
     }
 
     mutating func run() {
@@ -108,9 +117,9 @@ private struct Pass {
     }
 
     private mutating func report(
-        _ rule: AuthoringRestrictions.Rule, at node: some SyntaxProtocol, _ message: String, fixIt: FixIt? = nil
+        _ rule: Gate.AuthoringRule, at node: some SyntaxProtocol, _ message: String, fixIt: FixIt? = nil
     ) {
-        found.append(Diagnostic(node: Syntax(node), message: AuthoringRestrictions.Message(rule: rule, message: message),
+        found.append(SwiftDiagnostics.Diagnostic(node: Syntax(node), message: Gate.AuthoringMessage(rule: rule, message: message),
             fixIts: fixIt.map { [$0] } ?? []))
     }
 
@@ -137,7 +146,7 @@ private struct Pass {
             if has(variable.modifiers, "static") || has(variable.modifiers, "class") {
                 guard variable.bindings.contains(where: isStored) else { continue }
                 let fix = variable.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil })
-                    ? FixIt(message: AuthoringRestrictions.Fix(message: "Declare it `static let`"), changes: [
+                    ? FixIt(message: Gate.AuthoringFix(message: "Declare it `static let`"), changes: [
                         .replace(oldNode: Syntax(variable.bindingSpecifier),
                             newNode: Syntax(variable.bindingSpecifier.with(\.tokenKind, .keyword(.let))))
                     ]) : nil
@@ -147,7 +156,7 @@ private struct Pass {
                 continue
             }
             // `@Linked` locks the getter and gives no setter: nothing outside can set the member.
-            if variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Linked" }) {
+            if marked(variable.attributes, "Linked") {
                 continue
             }
             // A computed property with a setter changes state just as a stored `var` does.
@@ -218,7 +227,7 @@ private struct Pass {
         let processes = functions.filter { marked($0.attributes, "Process") }
         guard !processes.isEmpty else { return [] }
         let instance = functions.filter { !has($0.modifiers, "static") && !marked($0.attributes, "Action") }
-        let byName = Dictionary(grouping: instance) { $0.name.sourceIdentifierName }
+        let byName = Dictionary(grouping: instance) { $0.name.spelling }
         var result: [FunctionDeclSyntax] = []
         var seen: Set<SyntaxIdentifier> = []
         var work = processes
@@ -268,10 +277,10 @@ private struct Pass {
             let name = function.name.text
             report(.unmarkedStep, at: function.name, "`\(name)` is awaited by the process, so it is a step. Mark it `@Step`.",
                 fixIt: insert("@Step ", before: function.modifiers.first?.name ?? function.funcKeyword,
-                    message: AuthoringRestrictions.Fix(message: "Mark it `@Step`")))
+                    message: Gate.AuthoringFix(message: "Mark it `@Step`")))
         }
         let hasProcess = functions.contains { marked($0.attributes, "Process") }
-        let awaitedNames = Set(awaitedSteps.map { $0.name.sourceIdentifierName })
+        let awaitedNames = Set(awaitedSteps.map { $0.name.spelling })
         for function in functions {
             guard let mark = attribute(function.attributes, "Step") else { continue }
             let name = function.name.text
@@ -287,7 +296,7 @@ private struct Pass {
             } else if !hasProcess {
                 report(.stepPlacement, at: mark, "`\(name)` is marked @Step, but this model has no @Process to await it. "
                     + "Remove @Step, or add a @Process.")
-            } else if !awaitedNames.contains(function.name.sourceIdentifierName) {
+            } else if !awaitedNames.contains(function.name.spelling) {
                 report(.unawaitedStep, at: mark, "No process awaits the step `\(name)`. Await it in the @Process function "
                     + "or a procedure, or remove @Step.")
             }
@@ -296,7 +305,7 @@ private struct Pass {
 
     /// A step runs as one turn of the process, so only an `await` in the process function or in a procedure calls it.
     private mutating func checkStepCalls(_ processMethods: [FunctionDeclSyntax]) {
-        let steps = Set(functions.filter { marked($0.attributes, "Step") }.map { $0.name.sourceIdentifierName })
+        let steps = Set(functions.filter { marked($0.attributes, "Step") }.map { $0.name.spelling })
         guard !steps.isEmpty else { return }
         var allowed: Set<SyntaxIdentifier> = []
         for awaiter in processMethods where marked(awaiter.attributes, "Process") || isAsync(awaiter) {
@@ -326,7 +335,7 @@ private struct Pass {
             + steps.filter { !marked($0.attributes, "Process") }.map { ($0, "process step") }
         let rooted = Set(callers.map { $0.0.id })
         let helpers = Dictionary(grouping: functions.filter { !rooted.contains($0.id) && !marked($0.attributes, "Action") }) {
-            $0.name.sourceIdentifierName
+            $0.name.spelling
         }
         var reported: Set<SyntaxIdentifier> = []
         for (caller, kind) in callers {
@@ -368,7 +377,7 @@ private struct Pass {
             if case .stringSegment = token.tokenKind { continue }
             let text = token.text
             // `unsafe` covers `nonisolated(unsafe)`, an `unsafe` expression and `@unsafe`.
-            guard text.hasPrefix("Unsafe") || text.hasPrefix("withUnsafe") || AuthoringRestrictions.unsafeNames.contains(text)
+            guard text.hasPrefix("Unsafe") || text.hasPrefix("withUnsafe") || Gate.unsafeNames.contains(text)
             else { continue }
             report(.unsafeConstruct, at: token,
                 "`\(text)` steps outside Swift's memory or concurrency checks, so the shipped model can do what the "
@@ -387,7 +396,7 @@ private struct Pass {
             report(.hiddenInput, at: reference,
                 "`\(reference.baseName.text)` reads a hidden input that the checker never sees, so the shipped model "
                     + "can take a step the checked model never took. Make the value an @Action parameter with "
-                    + "`@In(domain)`, or choose with `randomElement(from:)`.")
+                    + "`@In(domain)`, or choose with `try #oneOf(domain)`.")
         }
     }
 
@@ -396,7 +405,7 @@ private struct Pass {
         for member in model.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
             for binding in variable.bindings where isStored(binding) {
-                guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { continue }
+                guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.spelling else { continue }
                 if let type = binding.typeAnnotation?.type, isUnordered(type) { unordered.insert(name) }
                 if binding.typeAnnotation == nil, let value = binding.initializer?.value, isUnorderedValue(value) {
                     unordered.insert(name)
@@ -443,7 +452,7 @@ private struct Pass {
 
     /// Makes a declaration private: replaces a wider access keyword, or writes `private ` before the declaration.
     private func makePrivate(_ modifiers: DeclModifierListSyntax, before keyword: TokenSyntax) -> FixIt {
-        let message = AuthoringRestrictions.Fix(message: "Mark it `private`")
+        let message = Gate.AuthoringFix(message: "Mark it `private`")
         if let wide = modifiers.first(where: { isWideAccess($0) && $0.detail == nil }) {
             return FixIt(message: message, changes: [
                 .replace(oldNode: Syntax(wide.name), newNode: Syntax(wide.name.with(\.tokenKind, .keyword(.private))))
@@ -454,7 +463,7 @@ private struct Pass {
 
     /// Restricts a property's setter: replaces a wider `(set)` access, or writes the restriction before the declaration.
     private func restrictSetter(_ variable: VariableDeclSyntax, to setter: String) -> FixIt {
-        let message = AuthoringRestrictions.Fix(message: "Declare it `\(setter)`")
+        let message = Gate.AuthoringFix(message: "Declare it `\(setter)`")
         let keyword: Keyword = nestedInModel ? .fileprivate : .private
         if let wide = variable.modifiers.first(where: { isWideAccess($0) && $0.detail?.detail.text == "set" }) {
             return FixIt(message: message, changes: [
@@ -464,7 +473,7 @@ private struct Pass {
         return insert(setter + " ", before: variable.modifiers.first?.name ?? variable.bindingSpecifier, message: message)
     }
 
-    private func insert(_ text: String, before token: TokenSyntax, message: AuthoringRestrictions.Fix) -> FixIt {
+    private func insert(_ text: String, before token: TokenSyntax, message: Gate.AuthoringFix) -> FixIt {
         let position = token.positionAfterSkippingLeadingTrivia
         return FixIt(message: message, changes: [.replaceText(range: position..<position, with: text, in: Syntax(token))])
     }
@@ -476,7 +485,7 @@ private struct Pass {
     }
 
     private func attribute(_ attributes: AttributeListSyntax, _ name: String) -> AttributeSyntax? {
-        attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first { SourceDeclarationTypes.attributeName($0) == name }
+        attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first { attributeName($0) == name }
     }
 
     private func isAsync(_ function: FunctionDeclSyntax) -> Bool {
@@ -522,6 +531,17 @@ private struct Pass {
     }
 }
 
+private extension TokenSyntax {
+    var spelling: String { identifier?.name ?? text }
+}
+
+func attributeName(_ attribute: AttributeSyntax) -> String? {
+    if let name = attribute.attributeName.as(IdentifierTypeSyntax.self) { return name.name.spelling }
+    guard let name = attribute.attributeName.as(MemberTypeSyntax.self),
+        name.baseType.as(IdentifierTypeSyntax.self)?.name.spelling == "SwiftTLAMacros" else { return nil }
+    return name.name.spelling
+}
+
 /// A stored binding: no accessors, or only `willSet` and `didSet`.
 private func isStored(_ binding: PatternBindingSyntax) -> Bool {
     guard let block = binding.accessorBlock else { return true }
@@ -535,7 +555,7 @@ private func isNestedModel(_ node: some SyntaxProtocol) -> Bool {
     guard let structure = node.as(StructDeclSyntax.self) else { return false }
     return structure.attributes.contains {
         guard let attribute = $0.as(AttributeSyntax.self) else { return false }
-        let name = SourceDeclarationTypes.attributeName(attribute)
+        let name = attributeName(attribute)
         return name == "TLAModel" || name == "PortModel"
     }
 }
@@ -615,10 +635,10 @@ private final class TypeParts: SyntaxVisitor {
 /// The name of a call on the model itself: `name(...)` or `self.name(...)`. A call on a member, `right.mute()` or
 /// `self.right.mute()`, has none.
 private func ownCallName(_ call: FunctionCallExprSyntax) -> String? {
-    if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.sourceIdentifierName }
+    if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.spelling }
     guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
           let base = member.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self) else { return nil }
-    return member.declName.baseName.sourceIdentifierName
+    return member.declName.baseName.spelling
 }
 
 /// The methods of the model called under `await`, by name and by call.
@@ -704,27 +724,27 @@ private final class DeclaredNames: SyntaxVisitor {
     var names: Set<String> = []
 
     override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(node.identifier.sourceIdentifierName)
+        names.insert(node.identifier.spelling)
         return .visitChildren
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(node.name.sourceIdentifierName)
+        names.insert(node.name.spelling)
         return .visitChildren
     }
 
     override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
-        names.insert((node.secondName ?? node.firstName).sourceIdentifierName)
+        names.insert((node.secondName ?? node.firstName).spelling)
         return .visitChildren
     }
 
     override func visit(_ node: ClosureShorthandParameterSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(node.name.sourceIdentifierName)
+        names.insert(node.name.spelling)
         return .visitChildren
     }
 
     override func visit(_ node: ClosureParameterSyntax) -> SyntaxVisitorContinueKind {
-        names.insert((node.secondName ?? node.firstName).sourceIdentifierName)
+        names.insert((node.secondName ?? node.firstName).spelling)
         return .visitChildren
     }
 
@@ -736,7 +756,7 @@ private final class DeclaredNames: SyntaxVisitor {
     override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { insert(node.name) }
 
     private func insert(_ name: TokenSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(name.sourceIdentifierName)
+        names.insert(name.spelling)
         return .visitChildren
     }
 }
@@ -758,31 +778,26 @@ private final class HiddenInputReferences: SyntaxVisitor {
     }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.baseName.sourceIdentifierName
-        guard AuthoringRestrictions.hiddenInputs.contains(name) else { return .skipChildren }
+        let name = node.baseName.spelling
+        if name == "MemberID", !declared.contains(name) {
+            found.append(node)
+            return .skipChildren
+        }
+        guard Gate.hiddenInputs.contains(name) else { return .skipChildren }
         if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
-            // `value.name(...)`: a method of another value. `SwiftTLA.randomElement(from:)` is the model word.
+            // `value.name(...)`: a method of another value.
             guard let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == member.id else {
                 return .skipChildren
             }
             let module = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-            if module == "SwiftTLA", isModelChoice(call) { return .skipChildren }
             if module == "self", declared.contains(name) { return .skipChildren }
             found.append(node)
             return .skipChildren
         }
         // A bare name: `Date()`, `Date.now`, `print(x)`. The author's own declarations of the same name are allowed.
         guard !declared.contains(name) else { return .skipChildren }
-        if let call = node.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == node.id, isModelChoice(call) {
-            return .skipChildren
-        }
         found.append(node)
         return .skipChildren
-    }
-
-    /// `randomElement(from: domain)`: the SwiftTLA choice that the checker sees.
-    private func isModelChoice(_ call: FunctionCallExprSyntax) -> Bool {
-        call.arguments.count == 1 && call.arguments.first?.label?.text == "from"
     }
 }
 
@@ -804,11 +819,11 @@ private final class UnorderedLoops: SyntaxVisitor {
     /// `name`, `self.name`, `name.keys`, `name.values`, and the same through `self`.
     private func propertyName(_ expression: ExprSyntax) -> String? {
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
-            let name = reference.baseName.sourceIdentifierName
+            let name = reference.baseName.spelling
             return properties.contains(name) ? name : nil
         }
         guard let member = expression.as(MemberAccessExprSyntax.self), let base = member.base else { return nil }
-        let name = member.declName.baseName.sourceIdentifierName
+        let name = member.declName.baseName.spelling
         if base.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
             return properties.contains(name) ? name : nil
         }

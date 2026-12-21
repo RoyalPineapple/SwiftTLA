@@ -120,7 +120,7 @@ struct ProcessMemberModelTests {
         #expect(try nested._systemModel().desk.worker.position == .finished)
     }
 
-    @Test("The member's @Fair process is weakly fair in the system, at every depth")
+    @Test("The member's process is weakly fair by default in the system, at every depth")
     func processFairnessReachesTheSystem() throws {
         let office = try Office.Interleaving.makeMachine()
         let fairness = try office.fairnessConditions()

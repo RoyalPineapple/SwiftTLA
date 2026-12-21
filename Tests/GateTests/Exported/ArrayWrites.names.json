@@ -1,0 +1,10 @@
+{
+  "module": "ArrayWrites",
+  "variables": {
+    "pair": "pair"
+  },
+  "actions": {
+    "increment": "increment",
+    "reverse": "reverse"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "module": "Lamp",
+  "variables": {
+    "on": "on"
+  },
+  "actions": {
+    "light": "light"
+  }
+}

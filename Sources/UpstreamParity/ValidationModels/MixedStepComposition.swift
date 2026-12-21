@@ -33,7 +33,9 @@ package struct MixedStepComposition {
         try #when(value == 1)
         value = 0
     }
+}
 
+extension MixedStepComposition {
     package static func scenarios() -> [CheckRequest<Machine>] {
         [.init("Complete", checking: [], deadlock: .violated)]
     }

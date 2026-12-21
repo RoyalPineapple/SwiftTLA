@@ -1137,6 +1137,17 @@ package struct OutcomeDispatch {
         }
     }
 
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, alternatives _field0: (()) throws -> Int, visited _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, observations _field2: @escaping (_Source) throws -> [Bool], successes _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, failures _field4: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, firstFailure _field5: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, outcome _field6: @escaping (_Source) throws -> Verdict, phase _field7: @escaping (_Source) throws -> Phase,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(alternatives: _field0(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(visited: _field1(_snapshot), observations: _field2(_snapshot), successes: _field3(_snapshot), failures: _field4(_snapshot), firstFailure: _field5(_snapshot), outcome: _field6(_snapshot), phase: _field7(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     private func _swiftTLADomain_visit_0() -> [Bool] {
         SwiftTLA._authoredDomain([false, true])
     }
@@ -1155,6 +1166,23 @@ package struct OutcomeDispatch {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("OutcomeDispatch")
+    }
+
+    func _swiftTLAChecks_visit(succeeds: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .visiting && visited < alternatives)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(phase == .visiting && visited == alternatives)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
     }
 }
 

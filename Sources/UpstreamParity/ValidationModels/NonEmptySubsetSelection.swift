@@ -22,7 +22,9 @@ package struct NonEmptySubsetSelectionModel: Sendable {
     @TLAName("Terminating") @Action mutating func terminating() throws {
         try #when(pc == .done)
     }
+}
 
+extension NonEmptySubsetSelectionModel {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("twoMembers", configuration: .init(members: [1, 2]), checking: []),

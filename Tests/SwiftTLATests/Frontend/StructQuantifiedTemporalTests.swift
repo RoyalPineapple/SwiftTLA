@@ -21,6 +21,24 @@ struct StructQuantifiedTemporalTests {
         }
     }
 
+    @Test("Two temporal parameters cover the Cartesian product, including distinct pairs")
+    func configuredPairs() throws {
+        let model = try compiledFixture(TemporalMembers.self, in: "StructQuantifiedTemporalFixtures.swift")
+        for members: Set<Int> in [[], [1], [1, 2]] {
+            let scenario = CheckRequest<TemporalMembers.Machine>("Pairs",
+                configuration: .init(members: members), checking: [.everyPair], deadlock: nil)
+            let machine = try #require(try scenario.initialMachines().first)
+            let pairs = try #require(try machine.temporalProperties(checking: [.everyPair])[.everyPair])
+            #expect(pairs.predicates.count == members.count * members.count)
+            let graph = try scenario.explore(maximumStates: 2)
+            let result = try #require(graph.temporalResults[.everyPair])
+            #expect(result.status == (members.count > 1 ? .violated : .satisfied))
+            let tla = try model.render(validation: scenario).tlaBundle.tla
+            let definition = try #require(tla.split(separator: "\n").first { $0.contains("everyPair ==") })
+            #expect(definition.split(separator: "\\").filter { $0.hasPrefix("in members") }.count == 2)
+        }
+    }
+
     @Test("An Int temporal parameter needs an explicit finite domain")
     func unboundedParameter() throws {
         let source = """

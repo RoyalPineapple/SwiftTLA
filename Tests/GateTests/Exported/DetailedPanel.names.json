@@ -1,0 +1,10 @@
+{
+  "module": "DetailedPanel",
+  "variables": {
+    "lamp": "lamp",
+    "uses": "uses"
+  },
+  "actions": {
+    "light": "light"
+  }
+}

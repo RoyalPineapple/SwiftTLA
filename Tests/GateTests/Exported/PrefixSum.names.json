@@ -1,0 +1,10 @@
+{
+  "module": "PrefixSum",
+  "variables": {
+    "entries": "entries",
+    "sum": "sum"
+  },
+  "actions": {
+    "add": "add"
+  }
+}

@@ -8,6 +8,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     let role: String
     /// The mark of the model's own part, whose step sends: see `SystemRequestMarks`.
     let sender: Int
+    var copyNumber: Int?
 
     @_documentation(visibility: internal)
     public init(_ member: Member, role: String, sender: Int = 1) {
@@ -23,7 +24,8 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         let call = try Member.Machine._systemFormalCall(for: action)
         let fields = [OutputField("action", TLAValue.string(call.name))]
             + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
-        let message = TransitionEffectObservation(action, named: LinkedDoorSend.effectName(role), fields: fields)
+        var message = TransitionEffectObservation(action, named: LinkedDoorSend.effectName(role), fields: fields)
+        message.copyNumber = copyNumber
         // The own part is the first box of its model: a step of the model's own marks it, also two walls in.
         _ = _recordAuthoredEffect(message, requester: sender, arriving: nil)
     }
@@ -60,5 +62,44 @@ enum LinkedDoorSend {
     /// The action a message sent through a door carries.
     static func action<Action>(_ message: TransitionEffectObservation, as _: Action.Type) throws -> Action {
         try message.value(as: Action.self)
+    }
+}
+
+/// A linked dictionary exposes membership and addressed doors. Only claims can read a copy's fields.
+public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
+    var models: [MemberID<Member>: Member]
+    let role: String
+    var sender = 1
+
+    @_documentation(visibility: internal)
+    public init(_ models: [MemberID<Member>: Member], role: String) {
+        self.models = models
+        self.role = role
+    }
+
+    @_documentation(visibility: internal)
+    public func _assigned(to role: String) -> Self { Self(models, role: role) }
+
+    @_documentation(visibility: internal)
+    public mutating func _mark(_ sender: Int) { self.sender = sender }
+
+    public subscript(id: MemberID<Member>) -> LinkedDoor<Member>? {
+        guard let member = models[id] else { return nil }
+        var door = LinkedDoor(member, role: role, sender: sender)
+        door.copyNumber = id.number
+        return door
+    }
+
+    /// An existing copy keeps its state and messages.
+    public mutating func insert(_ member: Member, forKey id: MemberID<Member>) {
+        if models[id] == nil { models[id] = member }
+    }
+
+    public mutating func removeValue(forKey id: MemberID<Member>) {
+        guard models.removeValue(forKey: id) != nil else { return }
+        // Preserve the removal even when a step adds the same id again.
+        var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
+        reset.copyNumber = id.number
+        _ = _recordAuthoredEffect(reset, requester: sender, arriving: nil)
     }
 }

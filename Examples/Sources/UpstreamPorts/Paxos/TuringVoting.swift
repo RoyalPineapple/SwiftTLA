@@ -89,13 +89,13 @@ package struct TuringVotingModel {
     }
 
     @TLAName("prop_156180051387248000") @Refinement
-    var consensus: (configuration: TuringConsensusModel.Configuration, state: TuringConsensusModel.State) {
-        (configuration: .init(choices: SwiftTLA.formalProjection(values)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
+    var consensus: TuringConsensusModel {
+        TuringConsensusModel(choices: SwiftTLA.formalProjection(values), chosen: SwiftTLA.formalProjection(chosen))
     }
 
     @TLAName("ConsensusSpecBar") @Refinement(behavior: .initialAndNext)
-    var consensusSteps: (configuration: TuringConsensusModel.Configuration, state: TuringConsensusModel.State) {
-        (configuration: .init(choices: SwiftTLA.formalProjection(values)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
+    var consensusSteps: TuringConsensusModel {
+        TuringConsensusModel(choices: SwiftTLA.formalProjection(values), chosen: SwiftTLA.formalProjection(chosen))
     }
 
     @Symmetry var ballotSymmetry: (Set<Member>, Set<Choice>) { (acceptors, values) }

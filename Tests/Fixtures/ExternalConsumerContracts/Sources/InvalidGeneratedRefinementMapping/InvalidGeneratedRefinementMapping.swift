@@ -15,5 +15,5 @@ struct InvalidGeneratedRefinementMapping {
     private(set) var count = 0
 
     @Action mutating func stay() {}
-    @TLAName("Refines") @Refinement var abstract: AbstractValueModel.State { .init() }
+    @TLAName("Refines") @Refinement var abstract: AbstractValueModel { AbstractValueModel() }
 }

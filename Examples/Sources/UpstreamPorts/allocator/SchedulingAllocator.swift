@@ -112,11 +112,9 @@ package struct SchedulingAllocatorModel {
         .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty)
     }
 
-    @TLAName("ClientsWillObtain") @Temporal func clientsWillObtain(@In(\Self.clients) client: Client) -> TemporalProperty {
-        .all([
-            .leadsTo(unsat[client].contains(Resource.r1), alloc[client].contains(Resource.r1)),
-            .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
-        ])
+    @TLAName("ClientsWillObtain") @Temporal
+    func clientsWillObtain(@In(\Self.clients) client: Client, @In(\Self.resources) resource: Resource) -> TemporalProperty {
+        .leadsTo(unsat[client].contains(resource), alloc[client].contains(resource))
     }
 
     @TLAName("InfOftenSatisfied") @Temporal func oftenSatisfied(@In(\Self.clients) client: Client) -> TemporalProperty {
@@ -124,10 +122,10 @@ package struct SchedulingAllocatorModel {
     }
 
     @TLAName("SimpleAllocator") @Refinement
-    var simple: (configuration: SimpleAllocatorModel.Configuration, state: SimpleAllocatorModel.State) {
-        get throws {
-            (configuration: .init(clients: SwiftTLA.formalProjection(clients), resources: SwiftTLA.formalProjection(resources)),
-             state: .init(unsat: SwiftTLA.formalProjection(unsat), alloc: SwiftTLA.formalProjection(alloc)))
-        }
+    var simple: SimpleAllocatorModel {
+        SimpleAllocatorModel(
+            clients: SwiftTLA.formalProjection(clients), resources: SwiftTLA.formalProjection(resources),
+            unsat: SwiftTLA.formalProjection(unsat), alloc: SwiftTLA.formalProjection(alloc)
+        )
     }
 }

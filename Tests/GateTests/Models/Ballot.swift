@@ -10,9 +10,9 @@ enum Choice: CaseIterable { case yes, no }
 
     static let voters: Set<Voter> = Set(Voter.allCases)
 
-    var cast: [Voter: Choice] = [:]
-    var tally: [Choice: Tally] = Dictionary(uniqueKeysWithValues: Set(Choice.allCases).map { choice in (choice, Tally(count: 0, closed: false)) })
-    var asked: [Voter: Bool] = [.ann: false, .bo: false, .cy: false]
+    private(set) var cast: [Voter: Choice] = [:]
+    private(set) var tally: [Choice: Tally] = Dictionary(uniqueKeysWithValues: Set(Choice.allCases).map { choice in (choice, Tally(count: 0, closed: false)) })
+    private(set) var asked: [Voter: Bool] = [.ann: false, .bo: false, .cy: false]
 
     var everyoneVoted: Bool { Set(cast.keys) == Self.voters }
 
@@ -41,7 +41,7 @@ enum Choice: CaseIterable { case yes, no }
 
 // Reading a key that was never set: Swift stops the program at `seen[voter]!`.
 @TLAModel struct BallotUnguarded {
-    var seen: [Voter: Bool] = [.ann: true]
+    private(set) var seen: [Voter: Bool] = [.ann: true]
 
     @Action mutating func look(voter: Voter) throws {
         try #when(seen[voter]!)

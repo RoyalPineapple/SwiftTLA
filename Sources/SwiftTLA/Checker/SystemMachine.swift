@@ -27,6 +27,9 @@ public struct SystemSnapshot: Hashable, Sendable {
 /// A system's own Configuration as its snapshot keeps it: equal to any other, because one machine never changes it.
 struct SystemConfiguration: Hashable, Sendable {
     let value: any Sendable
+    /// The pool of ids of each dictionary member, by its model: how many ids a check takes an id parameter over.
+    /// Empty when the model runs: the app makes its own ids.
+    var pools = MemberIDPools()
 
     static func == (_: Self, _: Self) -> Bool { true }
     func hash(into _: inout Hasher) {}
@@ -48,6 +51,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
     public let snapshot: SystemSnapshot
+    var wires: [SystemWire<Spec>] { Self.wires(for: snapshot.members) }
+    var layout: SystemStepLayout { Self.layout(snapshot.members, wires) }
 
     init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
         snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
@@ -73,95 +78,124 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// another actor takes do not count, and neither do the deliveries of a `@Linked` member's outputs to the model's
     /// `@Outputs` methods: a member's actor may make one at any time, also after the model's last run ended.
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        var inside: [Step] = [], busy = false
-        for number in 1..<Self._systemInsideStepCount + 1 {
-            let taken = try insideStep(number, checking: &context)
-            if !taken.isEmpty && !Self.quietExempt.contains(number) { busy = true }
-            inside += taken
-        }
+        let (inside, busy) = try insideSteps(checking: &context)
         guard !busy else { return inside }
         var steps: [Step] = []
-        for input in try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) {
+        let inputs = try withIDPools { try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) }
+        for input in inputs {
             steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
         }
         return steps + inside
     }
 
-    /// The inside steps that may be enabled when the model's actor takes an input: those the actors of its `@Linked`
-    /// members take, and the deliveries of their outputs to the model's `@Outputs` methods.
-    static var quietExempt: Set<Int> { Set(_systemLinkedRunners.joined()).union(_systemAnswerSteps) }
-
-    /// The deliveries of a `@Linked` member's outputs to the `@Outputs` method of the model holding it, at any depth:
-    /// the model's own actor takes them, but a member's actor may enable one at any time.
-    public static var _systemAnswerSteps: Set<Int> {
-        var answers = Set(Spec.wires.indices.filter { Spec.wires[$0].carried == nil }.map { $0 + 1 })
-        var offset = Spec.wires.count
-        for member in Spec.members {
-            answers.formUnion(member.answerSteps.map { offset + $0 })
-            offset += member.insideStepCount
-        }
-        return answers
+    /// Runs `body` with the check's id pools: a `MemberID` parameter ranges over its pool. A model held by another takes
+    /// the pools of the outermost model, which the check bounded.
+    func withIDPools<Result>(_ body: () throws -> Result) rethrows -> Result {
+        let pools = snapshot.configuration.pools.sizes.isEmpty ? MemberIDPools.current : snapshot.configuration.pools
+        return try MemberIDPools.$current.withValue(pools, operation: body)
     }
 
-    /// The inside steps of the system, numbered from 1: one delivery for each wire, then each member's inside steps.
-    public static var _systemInsideStepCount: Int {
-        Spec.members.reduce(Spec.wires.count) { $0 + $1.insideStepCount }
+    /// Every inside step, and whether one that keeps the model from taking an input can run.
+    private func insideSteps(checking context: inout CheckingContext<CheckingRegisters>) throws -> (steps: [Step], busy: Bool) {
+        var inside: [Step] = [], busy = false
+        let layout = self.layout
+        for number in 1..<layout.count + 1 {
+            let taken = try insideStep(number, checking: &context)
+            if !taken.isEmpty && !layout.exempt.contains(number) { busy = true }
+            inside += taken
+        }
+        return (inside, busy)
     }
 
-    /// The inside steps that each `@Linked` member's actor takes, one set for each linked member at any depth: the
-    /// delivery on each wire into the member (the messages sent through its door) and the member's own inside steps,
-    /// but those its own linked members' actors take. Every other inside step is the model's own actor's, also the
-    /// delivery of a linked member's outputs to the model's `@Outputs` method: it comes back as a later step of the model.
-    public static var _systemLinkedRunners: [Set<Int>] {
-        let members = Spec.members
-        var into: [Int: Set<Int>] = [:]
-        // A wire that carries a named message is a door: it delivers into its linked member.
-        for (index, wire) in Spec.wires.enumerated() where wire.carried != nil && members[wire.linkedMember].isLinked {
-            into[wire.linkedMember, default: []].insert(index + 1)
+    /// Static metadata describes the empty start. Each snapshot binds the same declarations to its live ids.
+    static var initialLayout: SystemStepLayout {
+        layout([], Spec.wires.filter { $0.bind == nil })
+    }
+
+    public static var _systemAnswerSteps: Set<Int> { initialLayout.answers }
+    public static var _systemInsideStepCount: Int { initialLayout.count }
+    public static var _systemLinkedRunners: [Set<Int>] { initialLayout.runners.map(\.steps) }
+
+    static func layout(_ states: [SystemMemberState], _ wires: [SystemWire<Spec>]) -> SystemStepLayout {
+        var result = SystemStepLayout(count: wires.count)
+        for (index, wire) in wires.enumerated() {
+            if wire.carried == nil { result.answers.insert(index + 1) }
         }
-        var runners: [Set<Int>] = []
-        var offset = Spec.wires.count
-        for (box, member) in members.enumerated() {
-            let nested = member.linkedRunners.map { Set($0.map { offset + $0 }) }
-            if member.isLinked {
-                let own = Set((offset + 1)..<(offset + member.insideStepCount + 1)).subtracting(nested.joined())
-                runners.append(own.union(into[box] ?? []))
+        for (box, member) in Spec.members.enumerated() {
+            let state = states.isEmpty ? nil : states[box]
+            let start = result.count
+            let numbers: [Int?] = member.isCopies ? state?.copies.map(\.number) ?? [] : [nil]
+            for number in numbers {
+                let key = [box] + (number.map { [$0] } ?? [])
+                let nested = (state?.base as? any ScheduledSystem)?.layout
+                let count = nested?.count ?? member.insideStepCount
+                let offset = result.count
+                let runners = nested?.runners ?? member.linkedRunners.enumerated().map { ([$0.offset], $0.element) }
+                let children = runners.map { (key + $0.key, Set($0.steps.map { offset + $0 })) }
+                if member.isLinked {
+                    var own = Set((offset + 1)..<(offset + count + 1)).subtracting(children.flatMap { $0.1 })
+                    for (index, wire) in wires.enumerated()
+                        where wire.linkedMember == box && wire.carried != nil && wire.copyNumber == number {
+                        own.insert(index + 1)
+                    }
+                    result.runners.append((key, own))
+                }
+                result.runners += children
+                result.answers.formUnion((nested?.answers ?? member.answerSteps).map { offset + $0 })
+                result.count += count
             }
-            runners += nested
-            offset += member.insideStepCount
+            result.memberCounts.append(result.count - start)
         }
-        return runners
+        result.exempt = result.answers.union(result.runners.flatMap(\.steps))
+        return result
+    }
+
+    static func wires(for members: [SystemMemberState]) -> [SystemWire<Spec>] {
+        Spec.wires.enumerated().flatMap { index, template -> [SystemWire<Spec>] in
+            var bound = template.bind.map { bind in members[template.linkedMember].copies.map { bind($0.number) } } ?? [template]
+            for slot in bound.indices { bound[slot].declaration = index }
+            return bound
+        }
+    }
+
+    /// Keep a FIFO by its typed delivery action, even when inserting an id changes every later index.
+    func aligned(_ queues: [[TransitionEffectObservation]], to next: [SystemWire<Spec>]) -> [[TransitionEffectObservation]] {
+        let wires = self.wires
+        if wires.elementsEqual(next, by: { $0.delivery == $1.delivery }) { return queues }
+        let previous = Dictionary(uniqueKeysWithValues: zip(wires.map(\.delivery), queues))
+        return next.map { previous[$0.delivery] ?? [] }
     }
 
     /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
     func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        guard number > Spec.wires.count else { return try delivery(on: number - 1, checking: &context) }
-        var rest = number - Spec.wires.count
+        guard number > snapshot.queues.count else { return try delivery(on: number - 1, checking: &context) }
+        var rest = number - snapshot.queues.count
+        let layout = self.layout
         for (box, member) in Spec.members.enumerated() {
-            guard rest > member.insideStepCount else {
+            guard rest > layout.memberCounts[box] else {
                 return try member.inside(snapshot.members[box], rest).flatMap { inside in
                     try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
                 }
             }
-            rest -= member.insideStepCount
+            rest -= layout.memberCounts[box]
         }
         return []
     }
 
     /// The delivery on the wire at `index`, as the model decides it from the queue, the receiver's answer and the wire.
     func delivery(on index: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        let wire = Spec.wires[index]
+        let wire = wires[index]
         let queue = snapshot.queues[index]
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
         let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
-        // No wire drops a message: a refused message waits. The model answers `.discard` only for a wire that discards.
-        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: false) {
+        // A refused message waits, and `NoUnacceptedMessage` fails in this state.
+        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty) {
         case .deliver:
             var rest = snapshot.queues
             rest[index].remove(at: front - 1)
             return try taken.flatMap { try sending($0, onto: rest, as: wire.delivery, checking: &context) }
-        case .discard, .wait:
+        case .wait:
             return []
         }
     }
@@ -175,14 +209,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
         // routed.
         for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-            let routed = Spec.route(settled.requests, onto: queues)
+            var members = snapshot.members
+            for box in settled.members { members[box.box] = box.member }
+            let wires = Self.wires(for: members)
+            let queues = aligned(queues, to: wires)
+            let routed = Spec.route(settled.requests, onto: queues, wires: wires)
             guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
-                                          capacities: Self.capacities) else {
+                                          capacities: wires.map(\.capacity)) else {
                 context._recordQueueCapacityRejection()
                 continue
             }
-            var members = snapshot.members
-            for box in settled.members { members[box.box] = box.member }
             steps.append(Step(action: action, machine: SystemMachine(members: members, queues: routed.queues,
                 configuration: snapshot.configuration), outputs: routed.outputs))
         }
@@ -204,7 +240,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public var isIdle: Bool {
         get throws {
             var context = CheckingContext(registers: CheckingRegisters())
-            let inside = try (1..<Self._systemInsideStepCount + 1).map { try insideStep($0, checking: &context) }
+            let inside = try (1..<layout.count + 1).map { try insideStep($0, checking: &context) }
             let members = Spec.members
             let membersIdle = try members.indices.allSatisfy { try members[$0].idle(snapshot.members[$0]) }
             return SystemScheduling.isIdle(length: snapshot.queues.map(\.count), enabled: Self.numbers(of: inside),
@@ -212,6 +248,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
+    /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
+    /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
+    func refusesAFront() throws -> Bool {
+        let wires = self.wires
+        return try wires.indices.contains { index in
+            let queue = snapshot.queues[index]
+            let front = SystemScheduling.frontIndex(queued: queue.count)
+            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
+                                                            front: front == 0 ? nil : queue[front - 1])
+            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty)
+        }
+    }
 }
 
 /// A system as an application runs it. Its outputs are the requests that leave it: its own effects that no wire carries
@@ -226,7 +274,13 @@ extension SystemMachine: LiveMachine {
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
+        // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
+        guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
+            return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
+        }
+        guard try !insideSteps(checking: &context).busy else { return [] }
+        return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
+            .map { (machine: $0.machine, requests: $0.outputs) }
     }
 
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
@@ -242,3 +296,17 @@ extension SystemMachine: LiveMachine {
         get throws { try _systemModel() }
     }
 }
+
+struct SystemStepLayout: Sendable {
+    var count: Int
+    var memberCounts: [Int] = []
+    var runners: [(key: [Int], steps: Set<Int>)] = []
+    var answers: Set<Int> = []
+    var exempt: Set<Int> = []
+}
+
+protocol ScheduledSystem {
+    var layout: SystemStepLayout { get }
+}
+
+extension SystemMachine: ScheduledSystem {}

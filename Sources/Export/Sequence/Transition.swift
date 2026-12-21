@@ -8,6 +8,7 @@ import SwiftTLACheckedModel
 /// step, so `x = x + 1; y = x` becomes `x' = x + 1` and `y' = x + 1`.
 indirect enum Transition {
     case guarded(TLA, Transition)
+    case pick(TLAName, TLA, Transition)
     case branch(TLA, Transition, Transition)
     /// A `let`: the name holds the value in everything that follows.
     case bind(TLAName, TLA, Transition)
@@ -36,12 +37,26 @@ struct Sequencer {
             return Step(
                 transition: .guarded(test.tla, after.transition),
                 defined: Defined.all([test.defined, Defined.when(test.tla, after.defined)]))
+        case .assertion(let condition, _):
+            let test = try translate.expression(condition, scope)
+            let after = try step(rest, scope)
+            // A failed assertion violates the invariant, even when a later guard
+            // refuses the step or a different choice can complete it.
+            return Step(transition: after.transition, defined: Defined.all([test.defined, test.tla, Defined.when(test.tla, after.defined)]))
         case .assign(let field, let value, _):
             var next = scope
             let assigned = try translate.expression(value, scope)
             next.assigned[field.index] = assigned.tla
             let after = try step(rest, next)
             return Step(transition: after.transition, defined: Defined.all([assigned.defined, after.defined]))
+        case .pick(let local, let values, _):
+            let domain = try translate.members(values, scope)
+            let name = translate.names.locals[local.index]
+            let after = try step(rest, scope)
+            // Existence gives the transitions. Safety must hold for every choice, even
+            // when a different member can complete the step without a trap.
+            return Step(transition: .pick(name, domain.tla, after.transition),
+                defined: Defined.all([domain.defined, Defined.forEach(name, in: domain.tla, after.defined)]))
         case .local(let local, let value, _):
             // The `let` is written as a `LET`, not copied into each use: a copy placed under a
             // binder that reuses one of its bound names would change meaning.

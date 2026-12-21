@@ -309,7 +309,7 @@ struct StuckVisitSystem {
 struct RenamedFairnessProfile {
     private(set) var entered = false
 
-    @Fair @Process
+    @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await wait(member)

@@ -39,11 +39,10 @@ struct TemporalConjunctionCompilationTests {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let property = try #require(program.behavior.temporalProperties.first)
         #expect(property.expression.predicates.count == 2)
-        // The machine reads the author's property; the formula keeps its nested shape, one leaf for each predicate.
-        let generated = try authoredPropertyDeclarations("Recurring",
-            temporal: ".all([.alwaysEventually(value == 0), .all([.alwaysEventually(value == 1)])])")
-        #expect(generated.contains(".all([.alwaysEventually(false), .all([.alwaysEventually(false)])])"), "\(generated)")
-        #expect(!generated.contains("IREvaluator"))
+        #expect(throws: SourceParseDiagnostic.self) {
+            _ = try authoredPropertyDeclarations("Recurring",
+                temporal: ".all([.alwaysEventually(value == 0), .all([.alwaysEventually(value == 1)])])")
+        }
     }
 
     @Test("empty temporal conjunction exports true and generates no predicate evaluator")
@@ -52,8 +51,8 @@ struct TemporalConjunctionCompilationTests {
         spec.temporalProperties = [.init(name: "Empty", expr: .all([]))]
         let compilation = try spec.compile()
         #expect(try compilation.productExport().tlaBundle.tla.contains("Empty == TRUE"))
-        let generated = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
-        #expect(generated.contains("_authoredTemporalCondition(.all([]))"), "\(generated)")
-        #expect(!generated.contains("IREvaluator"))
+        #expect(throws: SourceParseDiagnostic.self) {
+            _ = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
+        }
     }
 }

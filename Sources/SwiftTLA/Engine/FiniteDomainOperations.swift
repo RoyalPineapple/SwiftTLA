@@ -1286,6 +1286,17 @@ package struct FiniteDomainOperations {
         }
     }
 
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, dimensions _field0: (()) throws -> Int, radix _field1: (()) throws -> Int, bound _field2: (()) throws -> Int, requested _field3: (()) throws -> Int, sample _field4: (()) throws -> Bool, phase _field5: @escaping (_Source) throws -> Phase, rank _field6: @escaping (_Source) throws -> Int, points _field7: @escaping (_Source) throws -> Set<[Int]>, picked _field8: @escaping (_Source) throws -> Set<Int>,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(dimensions: _field0(()), radix: _field1(()), bound: _field2(()), requested: _field3(()), sample: _field4(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(phase: _field5(_snapshot), rank: _field6(_snapshot), points: _field7(_snapshot), picked: _field8(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     private func _swiftTLADomain_draw_0() -> [Int] {
         SwiftTLA._authoredDomain(self.availableRanks)
     }
@@ -1304,6 +1315,37 @@ package struct FiniteDomainOperations {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations")
+    }
+
+    func _swiftTLAChecks_begin() throws {
+        try SwiftTLA._when(phase == .start)
+    }
+
+    func _swiftTLAChecks_enumerate() throws {
+        try SwiftTLA._when(phase == .enumerating && rank < cardinality)
+    }
+
+    func _swiftTLAChecks_finishEnumeration() throws {
+        try SwiftTLA._when(phase == .enumerating && rank == cardinality)
+    }
+
+    func _swiftTLAChecks_draw(choice: @autoclosure () -> Int) throws {
+        let choice = choice()
+        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count))
+        try SwiftTLA._when(!picked.contains(choice))
+    }
+
+    func _swiftTLAChecks_finishSample() throws {
+        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count))
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
     }
 }
 

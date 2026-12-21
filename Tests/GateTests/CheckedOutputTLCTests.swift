@@ -21,14 +21,11 @@ struct CheckedOutputTLCTests {
         let state: State?, source: State?, target: State?, action: Action?
     }
 
-    /// Keep TLC's values and action names. Two bad transfers can still give the right count.
-    func graph(_ model: Model, count: Int) throws -> Set<String> {
+    /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
+    func runTLC(_ model: Model, in directory: URL) throws -> (status: Int32, stdout: String, events: URL) {
         let module = try model.exported()
         let root = try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"])
         let name = model.name.tla ?? model.name.swift
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: directory) }
         try Data(module.tla.utf8).write(to: directory.appendingPathComponent(name + ".tla"))
         try Data(module.configuration.utf8).write(to: directory.appendingPathComponent(name + ".cfg"))
         let events = directory.appendingPathComponent("events.jsonl")
@@ -58,8 +55,17 @@ struct CheckedOutputTLCTests {
             "-config", name + ".cfg", name + ".tla"]
         try process.run()
         process.waitUntilExit()
-        let stdout = try String(contentsOf: log, encoding: .utf8)
-        try #require(process.terminationStatus == 0, "\(stdout)\n\(module.tla)")
+        return (process.terminationStatus, try String(contentsOf: log, encoding: .utf8), events)
+    }
+
+    /// Keep TLC's values and action names. Two bad transfers can still give the right count.
+    func graph(_ model: Model, count: Int) throws -> Set<String> {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, stdout, events) = try runTLC(model, in: directory)
+        let tla = try model.exported().tla
+        try #require(status == 0, "\(stdout)\n\(tla)")
         try #require(stdout.contains(" \(count) distinct states found"), "\(stdout)")
         var result: Set<String> = []
         for line in try Data(contentsOf: events).split(separator: 10) {
@@ -98,7 +104,7 @@ struct CheckedOutputTLCTests {
 
     @Test func literalContext() throws {
         let start = "requestedEffects=<<>>,sent=FALSE"
-        let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->None]]>>,sent=TRUE"
+        let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->\"none\"]]>>,sent=TRUE"
         let model = try sender("EmptySender")
         #expect(try graph(model, count: 2) == Set([start, "\(start) -begin-> \(end)", "\(end) -begin-> \(end)"]))
     }
@@ -199,7 +205,7 @@ extension CheckedOutputTLCTests {
         }
         @TLAModel(outputs: Out.self)
         struct Messages {
-            var sent = false
+            private(set) var sent = false
             @Action mutating func send() throws {
                 try #when(!sent)
                 outputs.share(members: [2, 1], words: [1: "one"], packet: .data(items: [1, 1]), note: nil)
@@ -224,7 +230,7 @@ extension CheckedOutputTLCTests {
         @Outputs enum Out: Sendable { case send(items: [Int]), send(note: String) }
         @TLAModel(outputs: Out.self)
         struct Replies {
-            var stage = 0
+            private(set) var stage = 0
             @Action mutating func begin() throws {
                 try #when(stage == 0)
                 outputs.send(items: [3, 5])

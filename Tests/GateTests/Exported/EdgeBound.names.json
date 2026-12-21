@@ -1,0 +1,9 @@
+{
+  "module": "EdgeBound",
+  "variables": {
+    "count": "count"
+  },
+  "actions": {
+    "add": "add"
+  }
+}

@@ -112,8 +112,8 @@ package struct LockHSModel {
         }
     }
 
-    @TLAName("Spec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {
-        .init(lock: lock, pc: lockPC)
+    @TLAName("Spec") @Refinement var lockRefinement: LockModel {
+        LockModel(lock: lock, position: SwiftTLA.formalProjection(lockPC))
     }
 
     static func petersonLocation(_ label: Location, history: Stutter, process: Int) -> String {
@@ -139,7 +139,8 @@ package struct LockHSModel {
         locations.mapValues { $0 == .criticalSection || $0 == .releasing }
     }
 
-    @TLAName("PSpec") @Refinement var petersonRefinement: PetersonModel.Machine.RefinementState {
-        .init(interested: SwiftTLA.formalProjection(flags), turn: SwiftTLA.formalProjection(turnHistory), pc: translatedPC)
+    @TLAName("PSpec") @Refinement var petersonRefinement: PetersonModel {
+        PetersonModel(interested: SwiftTLA.formalProjection(flags), turn: SwiftTLA.formalProjection(turnHistory),
+            position: SwiftTLA.formalProjection(translatedPC))
     }
 }

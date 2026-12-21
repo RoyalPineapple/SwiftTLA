@@ -27,7 +27,8 @@ extension IRProgram {
               behavior.initializations.count == ids.count,
               Set(behavior.initializations.map(\.variable)) == ids,
               behavior.checkingRegisterInitializations.isEmpty,
-              behavior.temporalProperties.isEmpty, behavior.fairness.isEmpty, behavior.fairnessProfiles.isEmpty,
+              behavior.temporalProperties.isEmpty, behavior.fairnessProfiles.isEmpty,
+              behavior.fairness.allSatisfy(supportsConfiguredFairness),
               behavior.constraint == nil,
               behavior.actionConstraint == nil, behavior.assume == nil else {
             return nil
@@ -82,6 +83,18 @@ extension IRProgram {
             return supportsConfiguredAction(action.body, needsWide: &needsWide, extendedArithmetic: &extendedArithmetic)
         }) else { return nil }
         return needsWide ? extendedArithmetic : nil
+    }
+
+    // A fair process names its actions without introducing any new integer expressions.
+    // Projections, calls and quantified domains need their own wire conversion.
+    private func supportsConfiguredFairness(_ condition: CompiledFairnessCondition) -> Bool {
+        guard condition.projection == nil, condition.preserved == nil else { return false }
+        switch condition.scope {
+        case .next: return true
+        case .action(let id): return behavior.actions[id.ordinal].bindings.isEmpty
+        case .actionGroup(let ids): return ids.allSatisfy { behavior.actions[$0.ordinal].bindings.isEmpty }
+        case .actionCall, .eachAction, .eachActionGroup: return false
+        }
     }
 
     // Set algebra and sequence append preserve the member representation. Keep

@@ -1,0 +1,10 @@
+{
+  "module": "Readings",
+  "variables": {
+    "entries": "entries",
+    "weights": "weights"
+  },
+  "actions": {
+    "record": "record"
+  }
+}

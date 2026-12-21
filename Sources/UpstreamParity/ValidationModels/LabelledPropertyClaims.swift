@@ -18,7 +18,9 @@ package struct LabelledPropertyClaims {
     @Temporal @TLAName(label: "Safety / progress") var recurring: TemporalProperty { .alwaysEventually(value == 0) }
     @Temporal @TLAName(label: "Safety / progress") var stable: TemporalProperty { .eventuallyAlways(value == 0) }
     @Temporal @TLAName(label: "Safety / progress") var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
+}
 
+extension LabelledPropertyClaims {
     package static func scenarios() -> [CheckRequest<Machine>] {
         [
             .init("All", label: "Shared scenario", checking: Set(Machine.Property.allCases), expectingViolations: [.safe, .eventually]),

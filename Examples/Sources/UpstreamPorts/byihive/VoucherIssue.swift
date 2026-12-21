@@ -187,8 +187,10 @@ package struct VoucherIssueModel {
         }
     }
     @TLAName("VSpec") @Refinement
-    var lifeCycle: (configuration: VoucherLifeCycleModel.Configuration, state: VoucherLifeCycleModel.State) {
-        (configuration: .init(vouchers: SwiftTLA.formalProjection(vouchers)),
-         state: .init(voucherStatus: SwiftTLA.formalProjection(voucherStatus), lifecyclePhase: SwiftTLA.formalProjection(lifecyclePhase)))
+    var lifeCycle: VoucherLifeCycleModel {
+        VoucherLifeCycleModel(
+            vouchers: SwiftTLA.formalProjection(vouchers), voucherStatus: SwiftTLA.formalProjection(voucherStatus),
+            lifecyclePhase: SwiftTLA.formalProjection(lifecyclePhase)
+        )
     }
 }

@@ -6,7 +6,7 @@ import SwiftTLAMacros
 struct ProcessFairnessExemptionModel {
     private(set) var entered = false
 
-    @Fair @TLAName("processFairnessExemption") @Process
+    @TLAName("processFairnessExemption") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
@@ -28,7 +28,7 @@ struct ProcessFairnessExemptionModel {
 struct ProcessFairnessGroupModel {
     private(set) var count: Int = 0
 
-    @Fair @TLAName("processFairnessGroup") @Process
+    @TLAName("processFairnessGroup") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await first(member)
@@ -51,7 +51,7 @@ struct ProcessFairnessGroupModel {
 struct ScenarioFairnessSelectionModel {
     private(set) var entered: Bool = false
 
-    @Fair @TLAName("algorithm") @Process
+    @TLAName("algorithm") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
@@ -84,7 +84,7 @@ struct ScenarioFairnessSelectionModel {
 struct WaitingLockModel {
     private(set) var bobOwns: Bool = false
 
-    @Fair @TLAName("serveWaitingClient") @Process
+    @TLAName("serveWaitingClient") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await grantBob(member)
@@ -106,4 +106,36 @@ struct WaitingLockModel {
             .init("noFairness", checking: [.eventuallyOwns], deadlock: nil, fairness: "noGrantAssumption")
         ]
     }
+}
+
+/// The caller can keep sending an input forever. It cannot satisfy the process's own promise.
+@TLAModel
+struct SoloWorker {
+    private(set) var posted = 0
+    private(set) var done = false
+
+    @Action mutating func post() { posted = 1 - posted }
+
+    @Process private static func run() async throws {
+        try await finish()
+    }
+
+    @Step private mutating func finish() { done = true }
+
+    @Temporal var finishes: TemporalProperty { .eventually(done) }
+}
+
+@TLAModel
+struct StrongWorker {
+    private(set) var done = false
+
+    @Fair(.strong) @Process private static func run() async throws {
+        try await waitForInput()
+        try await finish()
+    }
+
+    @Unfair @Step private func waitForInput() {}
+    @Step private mutating func finish() { done = true }
+
+    @Temporal var finishes: TemporalProperty { .eventually(done) }
 }
