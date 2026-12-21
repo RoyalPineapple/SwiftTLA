@@ -4,6 +4,7 @@ import SwiftTLACheckedModel
 /// Resolve imported value declarations in their own module. A same-named
 /// nested type in the importing model must never change a record's fields.
 struct SharedTypes {
+    private let module: String
     private let enums: [String: EnumReader.Declared]
     private let records: [String: ModelType.Record]
 
@@ -14,6 +15,7 @@ struct SharedTypes {
             ClosedWorld.standardTypes.isDisjoint(with: reader.records.keys),
             ClosedWorld.standardTypes.isDisjoint(with: reader.enums.keys),
             Set(reader.enums.keys).isDisjoint(with: reader.records.keys) else { return nil }
+        self.module = module
         enums = reader.enums
         records = reader.records
     }
@@ -21,13 +23,14 @@ struct SharedTypes {
     /// Imports from two modules cannot give an unqualified name a unique
     /// meaning. Leave it unavailable unless the model supplies its own type.
     static func install(_ imports: [SharedTypes], hiding local: Set<String>, in reader: inout ExprReader) {
-        var seen: Set<String> = []
-        var hidden = local
+        var owners: [String: [String]] = [:]
         for types in imports {
-            let names = Set(types.enums.keys).union(types.records.keys)
-            hidden.formUnion(seen.intersection(names))
-            seen.formUnion(names)
+            for name in Set(types.enums.keys).union(types.records.keys) where !local.contains(name) {
+                owners[name, default: []].append(types.module)
+            }
         }
+        reader.ambiguousTypes = owners.filter { $0.value.count > 1 }
+        let hidden = local.union(reader.ambiguousTypes.keys)
         for types in imports {
             for (name, value) in types.enums where !hidden.contains(name) { reader.enums[name] = value }
             for (name, value) in types.records where !hidden.contains(name) { reader.records[name] = value }

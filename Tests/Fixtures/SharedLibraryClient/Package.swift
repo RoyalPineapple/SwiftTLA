@@ -31,8 +31,7 @@ let package = Package(
             "SharedPhaseLibrary",
             "SharedPhasePlugin",
             .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
-            .product(name: "SwiftTLACompiler", package: "SwiftTLA")
+            .product(name: "SwiftTLAMacros", package: "SwiftTLA")
         ], plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")])
     ]
 )
