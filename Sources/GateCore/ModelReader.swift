@@ -1300,6 +1300,7 @@ struct ModelReader {
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)
+            for method in steps { member.authoredSignatures[method.name.text] = method }
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }

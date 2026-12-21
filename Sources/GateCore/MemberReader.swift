@@ -21,6 +21,9 @@ struct Member {
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
     let authored: Int
+    /// Retain the action's original Swift parameter and result types for callers.
+    /// The checked action supplies their meanings, including nested types and aliases.
+    var authoredSignatures: [String: FunctionDeclSyntax] = [:]
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
     /// Every queue in its state, at any depth: the path through its record, and the room.
