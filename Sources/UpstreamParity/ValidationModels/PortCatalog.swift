@@ -103,7 +103,8 @@ public struct PortCatalog: Sendable {
 
     /// Each published tuple position maps to one field of a port's record.
     public struct TupleRecord: Sendable {
-        public enum Container: Sendable { case sequence, set }
+        /// `domain` is a function whose keys are the tuples.
+        public enum Container: Sendable { case sequence, set, domain }
         package let containers: [Container]
         package let fields: [String]
         public init(in containers: [Container] = [], fields: [String]) {

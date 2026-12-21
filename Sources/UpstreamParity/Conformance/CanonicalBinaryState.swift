@@ -445,6 +445,10 @@ enum CanonicalBinaryState {
         mutating func mapTuple(containers: ArraySlice<PortCatalog.TupleRecord.Container>,
                                fields: [String], to output: inout Data) throws {
             let container = containers.first
+            if container == .domain {
+                try mapDomain(containers: containers.dropFirst(), fields: fields, to: &output)
+                return
+            }
             let expected: UInt8 = container == .set ? 5 : 6
             guard try byte() == expected else { throw CodingError.malformed }
             let length = try count()
@@ -476,6 +480,32 @@ enum CanonicalBinaryState {
                 output.append(7)
             }
             guard offset == end else { throw CodingError.malformed }
+            try CanonicalBinaryState.appendCount(payload.count, to: &output)
+            output.append(payload)
+        }
+
+        /// A function whose keys are tuples: map each key, keep its value, and restore key order.
+        mutating func mapDomain(containers: ArraySlice<PortCatalog.TupleRecord.Container>,
+                                fields: [String], to output: inout Data) throws {
+            guard try byte() == 8 else { throw CodingError.malformed }
+            let length = try count()
+            guard length <= data.count - offset else { throw CodingError.malformed }
+            let end = offset + length
+            let members = try count()
+            var entries = [(key: Data, value: Data)]()
+            for _ in 0..<members {
+                var key = Data()
+                try mapTuple(containers: containers, fields: fields, to: &key)
+                entries.append((key, try encodedValue()))
+            }
+            guard offset == end else { throw CodingError.malformed }
+            var payload = Data()
+            try CanonicalBinaryState.appendCount(members, to: &payload)
+            for entry in entries.sorted(by: { $0.key.lexicographicallyPrecedes($1.key) }) {
+                payload.append(entry.key)
+                payload.append(entry.value)
+            }
+            output.append(8)
             try CanonicalBinaryState.appendCount(payload.count, to: &output)
             output.append(payload)
         }

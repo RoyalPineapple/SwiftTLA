@@ -360,6 +360,19 @@ struct CanonicalBinaryStateTests {
         #expect(try mapped != CanonicalBinaryState.encode(reverse))
     }
 
+    @Test func tupleKeysOfAFunctionBecomeRecords() throws {
+        let layout = try #require(publishedPorts().referenceTuples["game-of-life-0"])
+        let source = try state([("grid", .function([.tuple([.int(1), .int(2)]): .bool(true),
+                                                    .tuple([.int(2), .int(1)]): .bool(false)]))])
+        let ported = try state([("grid", .function([.record(["column": .int(1), "row": .int(2)]): .bool(true),
+                                                    .record(["column": .int(2), "row": .int(1)]): .bool(false)]))])
+        let transposed = try state([("grid", .function([.record(["column": .int(2), "row": .int(1)]): .bool(true),
+                                                        .record(["column": .int(1), "row": .int(2)]): .bool(false)]))])
+        let mapped = try CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(source), layouts: layout)
+        #expect(try mapped == CanonicalBinaryState.encode(ported))
+        #expect(try mapped != CanonicalBinaryState.encode(transposed))
+    }
+
     private func state(_ bindings: [(String, TLAValue)]) throws -> TLAStateProjection {
         try TLAStateProjection(validating: bindings.map { name, value in
             TLAStateProjection.Entry(token: try #require(TLAStateProjection.Token(validating: name)), value: value)

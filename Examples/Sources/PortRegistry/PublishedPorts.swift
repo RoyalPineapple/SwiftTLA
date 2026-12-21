@@ -26,7 +26,8 @@ package func publishedPorts() -> PortCatalog {
                           "spanning": message, "ap-spanning": message,
                           "bosco-bosco": votes, "bosco-apbosco": votes,
                           "nbacc-ray97-nbacc-ray97": raynal,
-                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]],
+                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])],
+                          "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])]],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }
