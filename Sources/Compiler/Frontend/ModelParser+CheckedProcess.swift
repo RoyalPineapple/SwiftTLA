@@ -11,10 +11,10 @@ extension ParserSession {
         population: (domain: StateExpr, element: CompiledValueType)?,
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
-        let turns = model.actions.filter(\.isProcessTurn) + model.procedures.flatMap(\.turns)
+        let turns = Dictionary(uniqueKeysWithValues: model.actions.filter(\.isProcessTurn).map { ($0.function.name.text, $0) })
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
             let checked = plan.turns[index]
-            guard let found = turns.first(where: { $0.processTurn == checked }) else {
+            guard let found = turns[checked.method.swift] else {
                 throw SourceParseDiagnostic(message: "Missing the checked step '\(checked.method.swift)'.", source: model.model)
             }
             return found

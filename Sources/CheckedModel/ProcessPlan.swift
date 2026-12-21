@@ -43,13 +43,14 @@ extension Model.Process {
         /// A suspended void procedure has one call site. The native snapshot may
         /// expose its parameters and return location even though its turns are inlined.
         package struct Frame: Hashable, Sendable {
-            /// The formal procedure name saved on the stack, including any `@TLAName`.
-            package let procedure: String
+            /// Keep the declaration identity and its formal stack label together.
+            package let owner: Name
+            package var procedure: String { owner.tla ?? owner.unescapedSwift }
             package let arguments: [Expr]
             package let resume: Int?
 
-            package init(procedure: String, arguments: [Expr], resume: Int?) {
-                self.procedure = procedure
+            package init(owner: Name, arguments: [Expr], resume: Int?) {
+                self.owner = owner
                 self.arguments = arguments
                 self.resume = resume
             }

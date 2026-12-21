@@ -18,14 +18,15 @@ extension ParserSession {
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
         // Preserve declaration order for position numbering. A stored procedure
         // has at least one turn of its own, all sharing the same checked frame.
+        let frames = Dictionary(grouping: plan.turns.compactMap(\.frame), by: { $0.owner.swift })
         let declarations = try (plan.storesFrames ? model.procedures : []).map { procedure -> AlgorithmComponentModel in
-            guard let frame = procedure.turns.first?.processTurn?.frame else {
-                throw SourceParseDiagnostic(message: "Missing a checked procedure frame.", source: procedure.function.name)
+            guard let frame = frames[procedure.name.text]?.first else {
+                throw SourceParseDiagnostic(message: "Missing a checked procedure frame.", source: procedure.name)
             }
             let parameters = try frame.arguments.enumerated().map { index, argument -> AlgorithmProcedureParameterModel in
                 guard let type = CompiledValueType.checkedStorage(argument.type),
                       let initial = AlgorithmProcedureParameterModel.initialValue(for: type) else {
-                    throw SourceParseDiagnostic(message: "Missing a checked procedure argument.", source: procedure.function.name)
+                    throw SourceParseDiagnostic(message: "Missing a checked procedure argument.", source: procedure.name)
                 }
                 return .init(root: AlgorithmProcedureParameterModel.rootName(at: index), initial: .value(initial), swiftTypeName: type.swiftType)
             }

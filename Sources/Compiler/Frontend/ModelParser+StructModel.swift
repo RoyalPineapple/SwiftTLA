@@ -137,7 +137,6 @@ extension ParserSession {
             sourceScope = sourceScope.extending(binding: name.sourceIdentifierName, to: value,
                 shape: typedFacadeValueType(expression, scope: sourceScope))
         }
-        let procedureTurnNames = Set(model.procedures.flatMap { $0.turns.map(\.swiftName) })
         let methods = Dictionary(grouping: model.model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }) {
             $0.name.sourceIdentifierName
         }.filter { _, overloads in
@@ -146,8 +145,7 @@ extension ParserSession {
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
                     && method.signature.effectSpecifiers?.asyncSpecifier == nil
-                    && model.process?.names.contains(method.name.sourceIdentifierName) != true
-                    && !procedureTurnNames.contains(method.name.sourceIdentifierName)
+                    && model.process?.turnsByName[method.name.text] == nil
             }
         }
         let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))

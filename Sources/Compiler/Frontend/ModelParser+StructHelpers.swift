@@ -5,10 +5,8 @@ import SwiftTLACompilerSupport
 extension StructModelSyntax {
     func namedHelpers() throws(SourceParseDiagnostic) -> ModelHelperFunctions {
         let members = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        let procedureTurnNames = Set(procedures.flatMap { $0.turns.map(\.swiftName) })
         let functions = members.filter { method in
-            let name = method.name.sourceIdentifierName
-            if process?.names.contains(name) == true || procedureTurnNames.contains(name) { return false }
+            if process?.turnsByName[method.name.text] != nil { return false }
             // A process function or a procedure awaits steps. A closure parameter of the same name must not make it a helper.
             if method.signature.effectSpecifiers?.asyncSpecifier != nil { return false }
             return method.modifiers.contains { $0.name.text == "static" }

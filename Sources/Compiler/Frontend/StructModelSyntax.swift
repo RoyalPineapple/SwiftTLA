@@ -64,7 +64,7 @@ package struct StructModelSyntax {
     let checkedModel: SwiftTLACheckedModel.Model?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
-    let procedures: [ProcedureMethod]
+    let procedures: [FunctionDeclSyntax]
     let effectDeclaration: String?
     let actions: [ActionMethod]
     let properties: [CheckingProperty]
@@ -226,7 +226,7 @@ package struct StructModelSyntax {
             // In source order: helpers are numbered in the order these nodes first name them.
             + initialValues.values.sorted { $0.position < $1.position }.map { Syntax($0) }
             + actions.map { Syntax($0.function) }
-            + procedures.flatMap { [Syntax($0.function)] + $0.turns.map { Syntax($0.function) } }
+            + procedures.map { Syntax($0) }
             + properties.map { Syntax($0.declaration) }
             + refinementProperties.map { Syntax($0) }
     }
@@ -287,7 +287,7 @@ package struct StructModelSyntax {
         let process = try processMethod(header, in: model, checked: checked)
         let nextFairness: FairnessCondition? = header.nextFairness == .none ? nil
             : header.nextFairness == .strong ? .strongFairnessNext : .weakFairnessNext
-        let procedures = try procedureMethods(in: model, process: process)
+        var procedures: [FunctionDeclSyntax] = []
         let effects = header.output
         var state: [Gate.StoredProperty] = []
         var configuration: [Gate.StoredProperty] = []
@@ -304,14 +304,15 @@ package struct StructModelSyntax {
             }
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 if let action = header.action(of: function, in: model) {
-                    guard process?.names.contains(function.name.sourceIdentifierName) != true else {
+                    guard process?.turnsByName[function.name.text] == nil else {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: actionAttribute(function).map(Syntax.init) ?? Syntax(function.name))
                     }
                     actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
                         swiftName: action.name.swift, parameters: action.parameters, input: action))
-                } else if let process, process.names.contains(function.name.sourceIdentifierName),
-                          !procedures.contains(where: { $0.swiftName == function.name.sourceIdentifierName }) {
+                } else if process?.procedures.contains(function.name.sourceIdentifierName) == true {
+                    procedures.append(function)
+                } else if let process, process.turnsByName[function.name.text] != nil {
                     actions.append(try process.turn(function, primitives: primitives))
                 }
                 continue
@@ -422,7 +423,8 @@ package struct StructModelSyntax {
     }
 
     var actionCases: [ActionMethod] {
-        actions + procedures.flatMap(\.turns).map { turn in
+        actions.map { turn in
+            guard turn.processTurn?.frame != nil else { return turn }
             let name = turn.caseName
             return ActionMethod(function: turn.function, formalName: name,
                 swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
@@ -474,8 +476,8 @@ package struct StructModelSyntax {
             """
         }
         if let process {
-            source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
-                procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
+            source += process.declarations(actions.filter(\.isProcessTurn), procedures: procedures,
+                throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
             + (try process?.executableImplicitMethods().map(DeclSyntax.init) ?? [])
