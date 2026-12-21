@@ -1,0 +1,185 @@
+import Foundation
+@testable import SwiftTLATesting
+import Testing
+
+struct ReductionStorageTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private let key = Data("inventory".utf8)
+    private let payload = Data([0, 1, 1])
+
+    private func store(_ key: Data, _ payload: Data) throws -> URL {
+        let result = try ReductionStorage(root: root).resolve(key: key, accept: { _ in
+            Issue.record("A missing or invalid file reached the checker")
+            return false
+        }, build: { payload })
+        let name = try #require(result.handle)
+        let entry = root.appendingPathComponent(name)
+        let bytes = try Data(contentsOf: entry)
+        #expect(!result.loaded)
+        #expect(result.bytes == bytes.count)
+        return entry
+    }
+
+    @Test("A fresh reader loads a complete entry and rebuilds on a rejected binding")
+    func warmAndRejected() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let entry = try store(key, payload)
+        let bytes = try Data(contentsOf: entry)
+        let storage = ReductionStorage(root: root)
+        let hit = try storage.resolve(key: key, accept: { $0 == payload }, build: {
+            Issue.record("A valid entry was rebuilt")
+            return nil
+        })
+        #expect(hit.loaded)
+        #expect(hit.handle == entry.lastPathComponent)
+        #expect(hit.bytes == bytes.count)
+
+        // A reader already holding the previous entry must still see that whole entry after publication.
+        let reader = try FileHandle(forReadingFrom: entry)
+        defer { try? reader.close() }
+        let replacement = Data([0, 1, 2])
+        var rejected: Data?
+        let miss = try storage.resolve(key: key, accept: {
+            rejected = $0
+            return false
+        }, build: { replacement })
+        #expect(rejected == payload)
+        #expect(!miss.loaded)
+        #expect(miss.handle == hit.handle)
+        let original = try reader.readToEnd()
+        #expect(original == bytes)
+        let next = try storage.resolve(key: key, accept: { $0 == replacement }, build: { nil })
+        #expect(next.loaded)
+    }
+
+    @Test("Missing, interrupted, truncated, corrupt and swapped entries are misses before validation")
+    func damagedFiles() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let entry = try store(key, payload)
+        let bytes = try Data(contentsOf: entry)
+        let other = try store(Data("warehouse".utf8), Data([2, 1, 0]))
+        let swapped = try Data(contentsOf: other)
+        var corrupted = bytes
+        corrupted[corrupted.count - 1] ^= 1
+        for bad in [Data(), Data(bytes.dropLast()), corrupted, bytes + Data([1]), swapped] {
+            try bad.write(to: entry)
+            let rebuilt = try store(key, payload)
+            let restored = try Data(contentsOf: rebuilt)
+            #expect(restored == bytes)
+        }
+
+        try FileManager.default.removeItem(at: entry)
+        let temporary = entry.appendingPathExtension("partial")
+        try bytes.prefix(4).write(to: temporary)
+        _ = try store(key, payload)
+        #expect(!FileManager.default.fileExists(atPath: temporary.path))
+        try FileManager.default.removeItem(at: root)
+        _ = try store(key, payload)
+    }
+
+    @Test("Concurrent readers build once and all receive the same complete payload")
+    func concurrentMisses() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root
+        let identity = key
+        let results = try await withThrowingTaskGroup(of: (Bool, Data).self) { group in
+            for index in 0..<8 {
+                group.addTask {
+                    var value = Data()
+                    let result = try ReductionStorage(root: directory).resolve(key: identity, accept: {
+                        value = $0
+                        return true
+                    }, build: {
+                        value = Data(repeating: UInt8(index), count: 65_536)
+                        return value
+                    })
+                    #expect(result.handle != nil)
+                    return (result.loaded, value)
+                }
+            }
+            var completed: [(Bool, Data)] = []
+            for try await result in group { completed.append(result) }
+            return completed
+        }
+        let builds = results.filter { !$0.0 }
+        #expect(results.count == 8)
+        #expect(builds.count == 1)
+        let values = Set(results.map { $0.1 })
+        #expect(values.count == 1)
+        #expect(values.first?.count == 65_536)
+    }
+
+    @Test("An unusable cache directory, a blocked publish and an absent reduction never repeat a build")
+    func storageIsOptional() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = ReductionStorage(root: root)
+        try payload.write(to: root)
+        var calls = 0
+        let blocked = try storage.resolve(key: key, accept: { _ in true }, build: {
+            calls += 1
+            return payload
+        })
+        #expect(calls == 1)
+        #expect(blocked.handle == nil && !blocked.loaded && blocked.bytes == 0)
+        try FileManager.default.removeItem(at: root)
+
+        let absent = try storage.resolve(key: key, accept: { _ in true }, build: {
+            calls += 1
+            return nil
+        })
+        #expect(calls == 2)
+        #expect(absent.handle == nil && !absent.loaded && absent.bytes == 0)
+        let entry = try store(key, payload)
+        try FileManager.default.removeItem(at: entry)
+        try FileManager.default.createDirectory(at: entry, withIntermediateDirectories: false)
+        let failed = try storage.resolve(key: key, accept: { _ in true }, build: {
+            calls += 1
+            return payload
+        })
+        #expect(calls == 3)
+        #expect(failed.handle == nil && !failed.loaded && failed.bytes == 0)
+        #expect(!FileManager.default.fileExists(atPath: entry.appendingPathExtension("partial").path))
+    }
+
+    @Test("A symlink cannot redirect a lookup, a lock or a cache directory")
+    func symlinks() throws {
+        let files = FileManager.default
+        defer { try? files.removeItem(at: root) }
+        let entry = try store(key, payload)
+        let original = root.appendingPathComponent("original")
+        try files.moveItem(at: entry, to: original)
+        let bytes = try Data(contentsOf: original)
+        try files.createSymbolicLink(at: entry, withDestinationURL: original)
+        _ = try store(key, Data([3]))
+        let unchanged = try Data(contentsOf: original)
+        #expect(unchanged == bytes)
+
+        let lock = entry.appendingPathExtension("lock")
+        try files.removeItem(at: lock)
+        try files.createSymbolicLink(at: lock, withDestinationURL: original)
+        let alias = root.appendingPathComponent("alias")
+        try files.createSymbolicLink(at: alias, withDestinationURL: root)
+        for directory in [root, alias.appendingPathComponent("nested")] {
+            let result = try ReductionStorage(root: directory).resolve(key: key, accept: { _ in true }, build: { payload })
+            #expect(result.handle == nil && !result.loaded)
+        }
+        #expect(!files.fileExists(atPath: root.appendingPathComponent("nested").path))
+    }
+
+    private enum Failure: Error { case validation, discovery }
+
+    @Test("Checker errors propagate and release the key lock")
+    func closureFailures() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = ReductionStorage(root: root)
+        _ = try store(key, payload)
+        #expect(throws: Failure.validation) {
+            _ = try storage.resolve(key: key, accept: { _ in throw Failure.validation }, build: { payload })
+        }
+        #expect(throws: Failure.discovery) {
+            _ = try storage.resolve(key: key, accept: { _ in false }, build: { throw Failure.discovery })
+        }
+        let result = try storage.resolve(key: key, accept: { $0 == payload }, build: { nil })
+        #expect(result.loaded)
+    }
+}

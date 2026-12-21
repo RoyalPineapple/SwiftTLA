@@ -52,7 +52,7 @@ struct LinkedSiteClaimTests {
         return try #require(state.members[index].base as? LinkedSiteClaimLeaf.Machine)
     }
 
-    @Test("Equal local claim selections share one analysis, while different observations need separate tables",
+    @Test("One shared analysis preserves the union of both sites’ local claims",
           arguments: [false, true])
     func scopedClaims(observeSecondBit: Bool) throws {
         let first = try property("first.didWork")
@@ -68,14 +68,14 @@ struct LinkedSiteClaimTests {
         #expect(plan.roles.map(\.name) == ["first", "second"])
         #expect(Machine.capacities == [1, 1])
 
-        // Each local instance has three states: unfinished, completed with
-        // bit zero, and completed with bit one. didWork merges the last two,
-        // whereas debugObserved distinguishes them. The two physical roles
-        // can share discovery only with the same local selection.
-        #expect(plan.discoveryStates == (observeSecondBit ? 6 : 3))
-        #expect(plan.roles.map(\.classes) == (observeSecondBit ? [2, 3] : [2, 2]))
-        #expect(plan.roles.first?.fallback == nil)
-        #expect(plan.roles.last?.fallback == (observeSecondBit ? "no equivalent states" : nil))
+        // Observing either private bit prevents merging it at either site.
+        // Each caller still asks only for its own selected goal.
+        #expect(plan.discoveryStates == 3)
+        #expect(plan.analyses == 1)
+        #expect(plan.roles.map(\.classes) == (observeSecondBit ? [3, 3] : [2, 2]))
+        for role in plan.roles {
+            #expect(role.fallback == (observeSecondBit ? "no equivalent states" : nil))
+        }
 
         let request = CheckRequest<Machine>("LinkedSiteClaimOwner", checking: selected, deadlock: nil)
         let concrete = try request.checkReport(maximumStates: 100)
@@ -88,7 +88,7 @@ struct LinkedSiteClaimTests {
         // Each site has independent unsent, queued, and completed states.
         // The concrete graph distinguishes both possible completed debug bits.
         #expect(full.states.count == 16)
-        #expect(small.states.count == (observeSecondBit ? 12 : 9))
+        #expect(small.states.count == (observeSecondBit ? 16 : 9))
         let fullStarts = try Set(full.initialStates.map(plan.key))
         let smallStarts = try Set(small.initialStates.map(plan.key))
         #expect(fullStarts == smallStarts)

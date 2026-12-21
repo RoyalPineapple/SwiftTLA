@@ -1,0 +1,125 @@
+import Foundation
+
+/// A checker may persist evidence. Executing a generated machine never requires a store.
+package protocol LinkedReductionStore: Sendable {
+    func resolve(key: Data, accept: (Data) throws -> Bool, build: () throws -> Data?) throws
+        -> (handle: String?, loaded: Bool, bytes: Int)
+    func digest(_ behavior: Data) -> String
+}
+
+public struct LinkedReductionSummary: Codable, Equatable, Sendable {
+    public let handle: String?
+    public let behavior: String?
+    public let loaded: Bool
+    public let built: Bool
+    public let bytes: Int
+}
+
+struct LinkedReceipt: Sendable {
+    let handle: String?
+    let loaded: Bool
+    let bytes: Int
+    let behavior: String?
+
+    func summary(built: Bool) -> LinkedReductionSummary {
+        .init(handle: handle, behavior: behavior, loaded: loaded, built: built, bytes: bytes)
+    }
+}
+
+extension SystemMemberState {
+    func reductionProjection() throws -> TLAStateProjection {
+        func project<M: SystemMemberMachine>(_ machine: M) throws -> TLAStateProjection {
+            try machine.formalProjection(of: machine.snapshot)
+        }
+        guard let base else { throw LinkedPlanError.unsupported }
+        return try project(base)
+    }
+}
+
+/// A cache entry describes a local machine, independently of the caller path.
+/// The generated digest covers code executed here. Validated children contribute
+/// only what can be observed through their actual interfaces.
+struct LinkedScope {
+    private struct Identity: Encodable {
+        let version = 1
+        let implementation: String
+        let configuration: [LinkedArchive.Field]
+        let selection: [Int]
+        let operations: [String]?
+        let copies: Bool
+        let bounds: [String: Int]
+        let starts: [Data]
+        let children: [Data]
+    }
+
+    private struct Payload: Codable {
+        let key: Data
+        let archive: LinkedArchive
+    }
+
+    let key: Data
+    private let limit: Int
+    private let encoder: JSONEncoder
+
+    init<M: SystemMemberMachine>(node: LinkedNode, machine: M, children: LinkedSearch, limit: Int) throws {
+        guard let digest = M._compiledSwiftDigest, !digest.isEmpty,
+              let settings = try machine._reductionConfiguration(),
+              MemberIDPools.current.sent.isEmpty else { throw LinkedPlanError.unsupported }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        self.encoder = encoder
+        self.limit = limit
+        func fields(_ projection: TLAStateProjection) throws -> [LinkedArchive.Field] {
+            try projection.entries.map { try .init(name: $0.token.description, value: $0.value) }
+        }
+        let starts = try node.starts.map { state in
+            let initial = try state.machine(as: M.self)
+            guard machine.hasSameConfiguration(as: initial) else { throw LinkedPlanError.invalid }
+            return try encoder.encode(fields(children.project(state).reductionProjection()))
+        }
+        let identity = Identity(implementation: digest, configuration: try fields(settings),
+                                selection: node.selection.sorted(), operations: node.route?.operations?.sorted(),
+                                copies: node.copies, bounds: MemberIDPools.current.bounds,
+                                starts: Set(starts).sorted { $0.lexicographicallyPrecedes($1) },
+                                children: try children.dependencies())
+        key = try encoder.encode(identity)
+    }
+
+    func encode(_ archive: LinkedArchive) throws -> Data {
+        try encoder.encode(Payload(key: key, archive: archive))
+    }
+
+    func restore(_ data: Data, node: LinkedNode, children: LinkedSearch) throws -> LinkedSearch.Table {
+        let decoded = try JSONDecoder().decode(Payload.self, from: data)
+        let archive = decoded.archive
+        guard decoded.key == key, archive.rows.count <= limit, let first = node.starts.first?.base else {
+            throw LinkedPlanError.invalid
+        }
+        try archive.validate()
+        let projections = try archive.projectedKeys()
+        let keys = try restoreKeys(first, projections)
+        guard Set(try node.starts.map(children.project)) == Set(archive.starts.map { keys[$0] }) else {
+            throw LinkedPlanError.invalid
+        }
+        for (index, state) in keys.enumerated() {
+            try Task.checkCancellation()
+            var observation = try node.observe(state)
+            let stored = archive.rows[index]
+            observation.refused = Set(stored.refused.map(\.restored))
+            let row = try LinkedArchive.Row(.init(observation: observation, edges: []))
+            guard row.observation == stored.observation else { throw LinkedPlanError.invalid }
+        }
+        var result = try LinkedSearch.bind(keys: keys, mapping: archive.mapping)
+        result.archive = archive
+        return result
+    }
+
+    private func restoreKeys<M: SystemMemberMachine>(_ first: M, _ states: [TLAStateProjection]) throws -> [SystemMemberState] {
+        try states.map { state in
+            guard let restored = try first._restoringReductionState(state),
+                  restored.hasSameConfiguration(as: first),
+                  try restored.formalProjection(of: restored.snapshot) == state else { throw LinkedPlanError.invalid }
+            return SystemMemberState(restored)
+        }
+    }
+}

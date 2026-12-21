@@ -57,7 +57,8 @@ private func linkedReport<Machine: StateMachine>(
 ) throws -> CheckReport {
     guard let first = initial.first else { throw ExplorationError.noInitialStates }
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
-    let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering)
+    let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
+                                        storage: recovering ? nil : ReductionStorage.local)
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
     func run(_ plan: LinkedSearch, limit: Int) throws -> CheckReport {
         let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan)

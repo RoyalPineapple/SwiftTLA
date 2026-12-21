@@ -75,13 +75,17 @@ struct LinkedNode: Sendable {
     let path: String
     let index: Int
     let starts: [SystemMemberState]
-    let route: SystemLink?
+    var route: SystemLink?
     let copies: Bool
     /// Positions in the member's Property.allCases, independent of the enclosing declaration.
-    let selection: Set<Int>
+    var selection: Set<Int>
     var children: [LinkedNode]
     var reason: String?
-    let observe: @Sendable (SystemMemberState) throws -> LinkedObservation
+    let observations: @Sendable (SystemMemberState, Set<Int>) throws -> LinkedObservation
+
+    func observe(_ state: SystemMemberState) throws -> LinkedObservation {
+        try observations(state, selection)
+    }
 }
 
 protocol LinkedProvider: Sendable {
@@ -138,7 +142,8 @@ extension SystemMachine: LinkedProvider {
             let route = routes.first { $0.role == member.role }
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty ? "no compatible starts" : nil)
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
-                                    selection: selections, children: children, reason: reason) { original in
+                                    selection: selections, children: children, reason: reason) { original, positions in
+                let selected = Set(positions.map { member.properties[$0] })
                 var state = original
                 if member.isCopies, let base = original.base {
                     // Child predicates are pointwise. Only the owner sees addresses and lifecycle.
