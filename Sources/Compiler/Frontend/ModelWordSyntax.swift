@@ -1,4 +1,5 @@
 import SwiftSyntax
+import SwiftTLA
 import enum SwiftTLAGateCore.Gate
 import SwiftTLACompilerSupport
 
