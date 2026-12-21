@@ -86,14 +86,25 @@ extension ParserSession {
             let types = try procedure.parameters.map { try sourceTypeResolver.resolve($0.type) }
             let slots = try zip(procedure.parameters, types).enumerated().map { index, pair -> AlgorithmProcedureParameterModel in
                 let (parameter, type) = pair
-                guard parameter.domain == nil, [.int, .bool, .string].contains(type) else {
+                guard parameter.domain == nil, let initial = AlgorithmProcedureParameterModel.initialValue(for: type) else {
                     throw SourceParseDiagnostic(message: "Use an Int, Bool or String procedure parameter without a domain.",
                         source: parameter.syntax)
                 }
                 return AlgorithmProcedureParameterModel(root: AlgorithmProcedureParameterModel.rootName(at: index),
-                    initial: Self.procedureParameterInitialValue(type.swiftType), swiftTypeName: type.swiftType)
+                    initial: .value(initial), swiftTypeName: type.swiftType)
             }
             return AuthoredProcessProcedure(source: procedure, slots: slots)
+        }
+    }
+}
+
+extension AlgorithmProcedureParameterModel {
+    static func initialValue(for type: CompiledValueType) -> TLAValue? {
+        switch type {
+        case .int: .int(0)
+        case .bool: .bool(false)
+        case .string: .string("")
+        default: nil
         }
     }
 }

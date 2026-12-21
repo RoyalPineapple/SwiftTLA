@@ -12,11 +12,16 @@ extension SwiftEmitter {
     func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: SwiftTLACheckedModel.Model.Process) throws -> String {
         guard case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
         if index == process.steps.count { return try processDestination(nil) }
+        return try processDestination(checkedAction(at: index, in: process))
+    }
+
+    func checkedAction(at index: Int, in process: SwiftTLACheckedModel.Model.Process) throws -> String {
+        guard process.steps.indices.contains(index) else { throw unsupported("a process turn outside the checked plan") }
         let name = process.positions.cases[index].name
         guard let to = model.surface.authoredStruct?.process?.turns.first(where: { $0.name == name }) else {
             throw unsupported("a process destination without a turn")
         }
-        return try processDestination(to.action)
+        return to.action
     }
 
     /// The gate has already followed the procedure calls and assigned every
