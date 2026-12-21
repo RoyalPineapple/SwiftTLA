@@ -197,6 +197,15 @@ struct OneStepBodyTests {
             let machine = MachineFunctions(declaration.memberBlock.members.map(\.decl))
             let actions = model.program.behavior.actions.filter { !$0.isTermination }
             try #require(actions.count == count)
+            for (index, action) in actions.enumerated() {
+                guard case .authoredTurn(let turn) = action.body else {
+                    Issue.record("Expected a reference to the authored turn for \(names[index])")
+                    return
+                }
+                #expect(action.declaration.name == names[index])
+                #expect(turn.index == index)
+                #expect(turn.method == names[index])
+            }
             // `step` reaches the successor functions through the one action router, as the checker does.
             let step = try #require(machine.functions["step"])
             let apply = try #require(machine.functions["_applySelected"])
