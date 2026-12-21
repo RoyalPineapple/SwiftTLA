@@ -20,7 +20,7 @@ carries one of two marks:
 | Mark | Meaning |
 | --- | --- |
 | `@Owned` | The member is part of this model. Its own code may call the member's actions and read its state. What the member says is taken inside the same step. |
-| `@Linked` | The member runs on its own. Own code reaches it only through its front door, `$member.send(...)`, and learns about it only from its outputs. What is sent to it, and what it says, is in flight: it arrives in a later step. |
+| `@Linked` | The member runs on its own. Send a one-way input with `$member.send(...)` or await a typed result in a process. What is sent to it, and what it says, is in flight: it arrives in a later step. |
 
 A stored model without a mark is a compile error at its line.
 
@@ -535,11 +535,48 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 
 ## What a model with members cannot do yet
 
-- A model with members and a configuration holds no state of its own.
 - A linked member's capacity comes from a literal, not from a configuration
   field.
 - Copies with temporal claims and copies that hold members of their own.
 - TLA+ export of copies of a member with helpers.
-- The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a member made with values, a member with temporal claims,
   or a member that starts with `#anyOf`.
+
+## Sharing a service
+
+Declare the service once and supply a reference to each client.
+
+```swift
+@Linked(capacity: 2) var inventory = Inventory()
+@Owned private(set) var checkout = Checkout(inventory: \Self.$inventory)
+@Owned private(set) var warehouse = Warehouse(inventory: \Self.$inventory)
+```
+
+A client declares the requirement without an initializer. The service owns the
+stock and the queues. Passing the reference through another owner adds no
+delivery and copies no stock. Constructing two inventories creates two stores
+of stock.
+
+```swift
+@Linked var inventory: Inventory
+private(set) var reserved = false
+private(set) var answered = false
+
+@Process private mutating func buy() async throws {
+    reserved = try await inventory.reserve()
+    answered = true
+}
+```
+
+The request enters the inbox. The service takes it in a later turn and its
+synchronous `@Action mutating func reserve() -> Bool` returns the result.
+Delivery fills only the waiting caller's slot. The next turn writes both
+`reserved` and `answered`. A returned `false` completes the call. A refused
+request stays at the front and triggers the unaccepted-message check.
+A full queue can delay a step. Ordinary outputs go to the owner's handler.
+After removing a caller, a late reply cannot wake a replacement at the same ID.
+
+A claim about stock belongs in Inventory. Store can check that at most one
+client succeeds and that exactly one succeeds once both have answered.
+Those checks alone could miss swapped results. The [schedule tests](../Tests/TestingTests/DirectedScheduleTests.swift)
+also check the recipient and value of each delivery against request order.

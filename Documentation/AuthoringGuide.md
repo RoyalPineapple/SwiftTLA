@@ -183,13 +183,11 @@ try foo.send(.book(seat: 2))   // throws if the action is not enabled
 
 ## Processes
 
-Actions can be called from outside to step through states. But sometimes the model has its own work to do, in order. That’s a process. A process is a plain `async` function: each `await` is one atomic step, and the machine keeps track of where you are.
+A process is the work a model does on its own. Each suspension point gives other enabled work a chance to run.
 
-Rules
-
-- A process is `@Process private static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
-- The steps it awaits are synchronous `@Step private mutating` methods. Only a process may call a step, with `await`. Calling one from anywhere else, or awaiting a method that isn’t a `@Step`, is a compile error.
-- Each awaited step is one atomic step. Other processes and outside actions can slip in between two steps.
+- Use `@Process private static func run() async throws` for control flow, or `@Process private mutating func run() async throws` for a process that also writes state.
+- An awaited `@Step` names a synchronous turn. A process can also write state directly. Consecutive synchronous writes in a resumed region commit together.
+- A linked request waits for its own typed result. See [shared services](CheckingMachinesTogether.md#sharing-a-service).
 - Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
@@ -234,13 +232,13 @@ A step that waits:
 
 ### Where sync and async go
 
-The rule is short: sync is a step, async is an order. A synchronous method runs all in one go, so it’s one atomic step. An `async` function only says which step comes next, and every `await` is a spot where something else can happen.
+A synchronous turn runs atomically. An await marks a point where the machine can suspend.
 
 | What | Sync or async | Why |
 | --- | --- | --- |
 | `@Action` | sync, `mutating throws` | One call from outside is one atomic step |
 | Process step | sync, `@Step private mutating` | Each awaited step is one atomic step |
-| `@Process` function | `private static async throws` | It only orders the steps. Each `await` is a boundary between steps |
+| `@Process` function | Private, static or mutating, `async throws` | Orders turns and suspends at awaits |
 | Procedure | `async`, private | A small process inside a process. It awaits several steps, so other work can run between them. A process calls it with `try await` |
 | Helper | sync, private | Not a step. Its code becomes part of the step that calls it, so nothing can run in the middle. A step calls it with no `await` |
 | Claims | sync, computed properties | Read one state and change nothing |
@@ -259,7 +257,7 @@ Actions and steps are both synchronous, atomic, mutating methods. The only diffe
 | Runs when | The outside world sends it: your app, or the checker at any moment | Its process is at its `await`, and its `#when` conditions pass |
 | Fairness (the promise that it eventually runs) | The caller must keep it | The runtime keeps it |
 
-A process never awaits an `@Action`. If it did, that one method would mean both “the world did this” and “the machine did this”. Instead, the action is the inbox and a step reacts to it.
+A process takes its own internal turns and may await a value returned by a linked service. An input to the process’s own model still arrives from outside.
 
 Example: a device that answers pairing requests.
 
@@ -386,7 +384,7 @@ Each member carries one of two marks:
 | Mark | What it means | Waits? |
 | --- | --- | --- |
 | `@Owned` | Part of this model. Its own code may call the member's actions and read its state. | Never: its outputs are taken inside the same step |
-| `@Linked` | Runs on its own. Reached only through its front door, `$member.send(...)`. | Yes: what is sent to it and what it says is in flight, taken in a later step |
+| `@Linked` | Runs on its own. Accepts one-way messages and typed requests from a process. | Yes: what is sent to it and what it says is in flight, taken in a later step |
 
 Rules
 
@@ -395,7 +393,7 @@ Rules
 - The model's inputs are its own `@Action` methods. A forwarding action is one line: `@Action mutating func tapPair() throws { try phone.tapPair() }`.
 - An owned member's outputs are handled inside the step that made them. If the handler refuses, the whole step is refused.
 - A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A linked member's inbox (its door) and its outbox (its outputs) each hold one message, or as many as `@Linked(capacity: 2)` says. Deliveries don't need a fairness mark: the runtime keeps them fair.
-- Own code never reads or calls a linked member. Claims follow the same rule. Check private state inside the member and record replies in the parent.
+- A linked member exposes typed messages and results. Its state stays private. Claims follow the same rule. Check private state inside the member and record replies in the parent.
 - A model that holds other models can still have its own state, actions and effects.
 - Every member's invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.
 - Checked alone, a model gets every input in every order. Held in a model, it only gets what that model sends it, so it reaches only states it could reach alone. An invariant that holds alone still holds in the composition, and a violation found alone may be one the composition never lets happen. Liveness is different: a temporal claim that holds alone can fail in the composition, if the input it was waiting for never comes.
