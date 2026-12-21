@@ -24,9 +24,13 @@ struct CheckedTurn {
     let bundle: TLAModuleBundle
 
     init<Fixture: CheckableModel>(_ model: Fixture.Type, in file: String) throws {
+        try self.init(machine: Fixture.Machine.self, in: file)
+    }
+
+    init(machine: some StateMachine.Type, in file: String) throws {
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
-        try self.init(source: source, declaration: String(describing: model), file: file,
-            identity: CompilationIdentity(value: Fixture.Machine._compilationIdentity))
+        try self.init(source: source, declaration: machine._modelDeclarationName, file: file,
+            identity: CompilationIdentity(value: machine._compilationIdentity))
     }
 
     init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil) throws {

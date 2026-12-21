@@ -58,7 +58,7 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC sees the same payload membership and transitions with and without the selected Available invariant",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredPayloadEnabledness() throws {
-        let turn = try CheckedTurn(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
+        let turn = try CheckedTurn(machine: EnablednessCounter.Machine.self, in: "StructEnablednessFixtures.swift")
         let exported = turn.bundle
         let raise = try turn.action("raise")
         let finish = try turn.action("next")
