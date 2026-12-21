@@ -37,3 +37,22 @@ struct StutteringRefinementSource {
     @TLAName("Safety") @Refinement(behavior: .initialAndNext)
     var safety: FairRefinementTarget { FairRefinementTarget(N: 1, value: value) }
 }
+
+/// The invariant reserves the name Export would normally use for the first shifted instance.
+@TLAModel
+struct ShiftedRefinementSource {
+    private(set) var value = 0
+
+    @Action mutating func stay() throws { try #when(value == 0) }
+
+    @TLAName("ShiftedSafety_target") @Invariant var bounded: Bool { value == 0 }
+
+    @TLAName("Safety") @Refinement(behavior: .initialAndNext)
+    var safety: FairRefinementTarget { FairRefinementTarget(N: 1, value: value) }
+
+    @TLAName("ShiftedSafety") @Refinement(behavior: .initialAndNext)
+    var shifted: FairRefinementTarget { FairRefinementTarget(N: 1, value: value + 1) }
+
+    @TLAName("RepeatedSafety") @Refinement(behavior: .initialAndNext)
+    var repeated: FairRefinementTarget { FairRefinementTarget(N: 1, value: value + 1) }
+}
