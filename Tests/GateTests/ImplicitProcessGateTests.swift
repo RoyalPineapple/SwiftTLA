@@ -48,3 +48,98 @@ struct ImplicitProcessGateTests {
         #expect(turns[2].inputs.map(\.name) == ["result"])
     }
 }
+
+extension ImplicitProcessGateTests {
+    @Test func aCapturedLocalShadowsModelStorageAcrossAnAwait() throws {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var saved = 99
+                private(set) var observed = 0
+                @Process private mutating func reserve() async throws {
+                    let saved = 7
+                    observed = saved
+                    try await named()
+                    observed = saved + 1
+                }
+                @Step private func named() {}
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let plan = try #require(model.processes.first?.plan)
+        let slot = try #require(plan.locals.first)
+        #expect(slot.type == .int)
+        #expect(slot.field.index != 0)
+        #expect(plan.turns[0].result == slot.field)
+        #expect(plan.turns[2].inputs.map(\.name) == ["saved"])
+        let final = try #require(model.actions.last)
+        #expect(final.body.contains { statement in
+            if case .local(_, let value, _) = statement, value.readFields.contains(slot.field.index) { return true }
+            return false
+        })
+        #expect(!final.body.flatMap(\.expressions).contains { $0.readFields.contains(0) })
+    }
+
+    @Test func aSynchronousSuffixIsPartOfEachResumedBranch() throws {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var first = false
+                private(set) var second = false
+                @Process private mutating func reserve() async throws {
+                    let go = try await decide()
+                    if go {
+                        try await named()
+                        first = true
+                    }
+                    second = true
+                }
+                @Step private func decide() -> Bool { true }
+                @Step private func named() {}
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let updatingFirst = try #require(model.actions.first { action in
+            action.body.contains { if case .assign(let field, _, _) = $0 { field.index == 0 } else { false } }
+        })
+        #expect(updatingFirst.body.contains { if case .assign(let field, _, _) = $0 { field.index == 1 } else { false } })
+    }
+
+    @Test func aGuardDoesNotSplitTheResumedRegion() throws {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var count = 0
+                @Process private mutating func reserve() async throws {
+                    let accepted = try await decide()
+                    count = 1
+                    guard accepted else { return }
+                    count = 2
+                }
+                @Step private func decide() -> Bool { true }
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let turns = try #require(model.processes.first?.plan?.turns)
+        #expect(turns.count == 2)
+        #expect(turns.last?.isImplicit == true)
+        #expect(model.actions.last?.body.contains { if case .branch = $0 { true } else { false } } == true)
+    }
+
+    @Test func aSynchronousRangeDoesNotBecomeSeparateTurns() {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var count = 0
+                @Process private mutating func reserve() async throws {
+                    for i in 0..<2 { count += 1 }
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("Each iteration of a process loop must await a step") })
+    }
+}

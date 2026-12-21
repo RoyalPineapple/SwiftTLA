@@ -43,6 +43,7 @@ extension Gate {
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         var reader = ModelReader(file: declaration.name.text)
+        reader.declarationOnly = true
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in
             let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
@@ -76,6 +77,7 @@ extension Gate {
             guard let nested = member.decl.as(StructDeclSyntax.self), modelAttribute(in: nested, names: builtInModels) != nil,
                   let header = try? modelHeader(nested) else { continue }
             var child = ModelReader(file: reader.file)
+            child.declarationOnly = reader.declarationOnly
             guard let result = readNested(nested, header: header, into: &child) else { continue }
             reader.members[nested.name.text] = result.member
             reader.targets[nested.name.text] = result.model
