@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -191,5 +192,66 @@ extension EnumEncodingTests {
             """, file: "Invalid.swift")
         #expect(result.models.isEmpty)
         #expect(result.diagnostics.contains { $0.message.contains("reserved for nil") })
+    }
+}
+
+extension EnumEncodingTests {
+    @Test(arguments: [
+        "static let finiteValues = allCases",
+        "static let finiteValues: [Self] = [.on, .off, .alias]",
+        "static let finiteValues: [Self] = [.alias, .off]",
+        "static let finiteValues: [Self] = [.on]",
+        "static let finiteValues: [Self] = [.on, .off]\nvar tlaValue: TLAValue { .string(rawValue) }"
+    ])
+    func rawStringAliasesNeedOneCanonicalRepresentative(_ members: String) {
+        let result = Gate.check(source: #"""
+            @TLAModel struct Light {
+                enum Mode: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+                    case on = "e\u{301}", off, alias = "é"
+                    static var defaultValue: Self { .on }
+                    \#(members)
+                }
+                private(set) var mode: Mode = .on
+                @Action mutating func stop() { mode = .off }
+            }
+            """#, file: "Light.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
+    }
+
+    @Test(arguments: ["static let finiteValues = [Self.a]", "static var defaultValue: Self { dynamic() }",
+        "var tlaValue: TLAValue { .int(rawValue + 1) }"])
+    func integerEnumMetadataCannotChangeItsValues(_ members: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct Numbers {
+                enum Number: Int, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+                    case a, b
+                    \(members)
+                }
+                private(set) var number: Number = .a
+                @Action mutating func next() { number = .b }
+            }
+            """, file: "Numbers.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
+    }
+}
+
+extension EnumEncodingTests {
+    @Test func explicitDomainsKeepTheNativeIntegerAndCanonicalStringCases() throws {
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("ParityTests/EnumDomainFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: path, encoding: .utf8), file: path.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let integer = try #require(result.models.first { $0.name.swift == "IntEnumToggleModel" })
+        let string = try #require(result.models.first { $0.name.swift == "StringEnumToggleModel" })
+        guard case .enumeration(let mode) = integer.fields[0].type,
+              case .enumeration(let status) = string.fields[0].type else {
+            Issue.record("The stored values must remain enums")
+            return
+        }
+        #expect(mode.cases.map(\.text) == ["0", "1"])
+        #expect(status.cases.map(\.name) == ["on", "off"])
+        #expect(status.cases[0].text.utf8.elementsEqual("é".utf8))
     }
 }
