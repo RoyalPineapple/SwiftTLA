@@ -473,13 +473,7 @@ extension SystemMachine: SystemMemberMachine {
             let step = SystemBoxStep(members: absorbed.members.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
                 requests: absorbed.requests)
             for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-                var members = snapshot.members
-                for box in settled.members { members[box.box] = box.member }
-                let wires = Self.wires(for: members)
-                let routed = try Spec.route(settled.requests, onto: aligned(snapshot.queues, to: wires), wires: wires, previous: self.wires)
-                guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: wires.map(\.capacity)) else { continue }
-                results.append((Self(members: members, queues: routed.queues, configuration: snapshot.configuration),
-                    routed.outputs))
+                if let result = try routing(settled, onto: snapshot.queues) { results.append(result) }
             }
         }
         return results

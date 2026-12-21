@@ -42,6 +42,8 @@ public struct TransitionEffectObservation: Hashable, Sendable {
     /// Address of a linked copy while routing. Its queue carries the address after routing.
     var copyNumber: Int?
     var address: LinkedReturnAddress?
+    /// A removal follows the same bindings as a request, within the removing turn only.
+    var retirement: [LinkedReturnAddress.Hop]?
     public let arguments: [OutputField]
 
     @_documentation(visibility: internal)
@@ -55,6 +57,7 @@ public struct TransitionEffectObservation: Hashable, Sendable {
         var changed = Self(output, named: name, fields: arguments)
         changed.copyNumber = copyNumber
         changed.address = address
+        changed.retirement = retirement
         return changed
     }
 
@@ -67,13 +70,14 @@ public struct TransitionEffectObservation: Hashable, Sendable {
     }
 
     public static func == (left: Self, right: Self) -> Bool {
-        left.copyNumber == right.copyNumber && left.address == right.address &&
+        left.copyNumber == right.copyNumber && left.address == right.address && left.retirement == right.retirement &&
             left.baseName == right.baseName && left.arguments == right.arguments
     }
 
     public func hash(into hasher: inout Hasher) {
         if let copyNumber { hasher.combine(copyNumber) }
         if let address { hasher.combine(address) }
+        if let retirement { hasher.combine(retirement) }
         hasher.combine(baseName)
         hasher.combine(arguments)
     }
