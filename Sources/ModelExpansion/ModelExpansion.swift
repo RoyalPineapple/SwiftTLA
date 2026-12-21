@@ -52,7 +52,8 @@ extension ModelExpansion {
             let selected = node.arguments?.as(LabeledExprListSyntax.self)?.compactMap {
                 $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
             } ?? []
-            if let record = member.as(StructDeclSyntax.self), selected.contains(record.name.text) { return ["@_TLARecordValue"] }
+            if let record = member.as(StructDeclSyntax.self), selected.contains(record.name.text),
+               Gate.modelAttribute(in: record) == nil { return ["@_TLARecordValue"] }
             if let value = member.as(EnumDeclSyntax.self), selected.contains(value.name.text) {
                 let inherited = SourceDeclarationTypes.inheritedTypeNames(in: value.inheritanceClause)
                 if SourceDeclarationTypes.infersFiniteEnumConformance(inherited) || inherited.contains("FiniteTLAValueDomain") {
@@ -65,24 +66,17 @@ extension ModelExpansion {
         if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
            !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
            let body = method.body, !Gate.linkedAwaits(in: body).isEmpty,
-           WiredSystemSyntax.recognizes(declaration) {
+           Gate.hasMembers(declaration) {
             return ["@_TLAProcessWitness"]
         }
         if let record = member.as(StructDeclSyntax.self) {
             // Swift can present a generic parameter as a synthetic struct to a member-attribute macro.
-            guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
+            guard Gate.modelAttribute(in: record) == nil,
+                  !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   declaration.memberBlock.members.contains(where: {
                       $0.decl.as(StructDeclSyntax.self)?.name.sourceIdentifierName == record.name.sourceIdentifierName
                   }) else { return [] }
-            // A nested model owns its declarations. For a record the own
-            // view determines whether SwiftTLA supplies value conformance.
-            if WiredSystemSyntax.recognizes(declaration) {
-                guard ModelSourceCompiler.modelAttribute(in: record) == nil else { return [] }
-                if let own = (try? WiredSystemSyntax.read(declaration))?.own {
-                    return ModelSourceCompiler.isStructModel(own.view) ? ["@_TLARecordValue"] : []
-                }
-            }
-            return ModelSourceCompiler.isStructModel(declaration) ? ["@_TLARecordValue"] : []
+            return Gate.supportsNestedRecords(declaration) ? ["@_TLARecordValue"] : []
         }
         guard let enumeration = member.as(EnumDeclSyntax.self),
               enumeration.name.text != StructModelSyntax.actionTypeName else { return [] }
@@ -321,8 +315,8 @@ extension ModelExpansion {
         // A model with members declares the types of its own part: the struct without its members.
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let view: StructDeclSyntax
-        let ownPart = WiredSystemSyntax.recognizes(model)
         var checked = Gate.check(declaration: model)
+        let ownPart = checked.header?.isSystem ?? Gate.hasMembers(model)
         if ownPart {
             guard let own = try WiredSystemSyntax.read(model, checked: checked)?.own else { return [] }
             view = own.view
@@ -580,7 +574,7 @@ extension ModelExpansion {
     ) throws -> [ExtensionDeclSyntax] {
         // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
         // the author's struct like a model's of `@Action` steps.
-        if WiredSystemSyntax.recognizes(declaration) {
+        if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration)
             // A system with a configuration is built at each state with its configuration and its members, without
