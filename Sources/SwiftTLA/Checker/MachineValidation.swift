@@ -995,6 +995,7 @@ public enum MachineValidator {
             try frontier.startLayer(checking: &context, needsSuccessorLevel: true)
             let successorLevel = context.currentLevel + 1
             var batch: ArraySlice<RootExpansion.Row<Machine>> = []
+            var checkingShorterStops = false
             while frontier.state.head < frontier.state.layerEnd {
                 try Task.checkCancellation()
                 let successorStartedAt = DispatchTime.now().uptimeNanoseconds
@@ -1004,6 +1005,25 @@ public enum MachineValidator {
                 }
                 let prepared = batch.popFirst()
                 let (source, machine) = try frontier.takeSource()
+                // An arrival violation has one more edge than a stop on a
+                // source of this level. No subsequent arrival can outrank it.
+                if checkingShorterStops {
+                    let row = prepared ?? RootExpansion.Row(machine, level: context.currentLevel, capture: false, stopsOnFailure: true)
+                    let stopped = try row.isStopped(machine)
+                    expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
+                    successorCalls += 1
+                    if stopped {
+                        decisiveArrivalExclusion = nil
+                        deadlockFound = true
+                        try emitEvent(.deadlock(state: source))
+                    }
+                    if stopped || frontier.state.head == frontier.state.layerEnd {
+                        try frontier.send(.successorViolation)
+                        return summary(.decisiveViolation)
+                    }
+                    try frontier.send(.finishSource)
+                    continue
+                }
                 capture?.begin(machine)
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
@@ -1214,7 +1234,16 @@ public enum MachineValidator {
                 successorCalls += 1
                 if let decision {
                     switch decision {
-                    case .decisiveViolation: try frontier.send(.successorViolation)
+                    case .decisiveViolation:
+                        if checking.checkDeadlock, freeze == nil, Machine.self is any LinkedProvider.Type,
+                           frontier.state.head < frontier.state.layerEnd,
+                           WitnessSelection.prefersLengthThenOrder(candidateLength: context.currentLevel,
+                                                                   incumbentLength: successorLevel, candidateEarlier: false) {
+                            checkingShorterStops = true
+                            try frontier.send(.finishSource)
+                            continue
+                        }
+                        try frontier.send(.successorViolation)
                     case .decisiveReachability: try frontier.send(.successorReachability)
                     case .evaluationFailure: try frontier.send(.successorEvaluationFailure)
                     case .exhausted: throw ExplorationError.configurationMismatch

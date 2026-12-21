@@ -52,6 +52,13 @@ struct RootExpansion: Sendable {
             rejections = observations.queueCapacityRejections
         }
 
+        /// A failed evaluation is not evidence that no move exists.
+        func isStopped(_ source: M) throws -> Bool {
+            try LinkedPreparation.checkCancellation()
+            guard events.isEmpty, case .success(false) = end else { return false }
+            return try source._isStopped(hasSuccessor: false)
+        }
+
         func deliver(to context: inout CheckingContext<M.CheckingRegisters>,
                      visit: (M.Action, M) throws -> Bool,
                      failure: (M.Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {

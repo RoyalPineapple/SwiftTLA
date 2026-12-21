@@ -9,7 +9,8 @@ struct WideBudgetService {
 
     @Action mutating func ask() throws -> Bool {
         try #when(choice == 0)
-        choice = try #oneOf(1...alternatives)
+        let selected = try #oneOf(1...alternatives)
+        choice = selected
         return choice != wrongReplyAt
     }
 

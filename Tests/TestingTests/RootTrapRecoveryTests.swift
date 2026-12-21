@@ -11,7 +11,8 @@ struct RootTrapBranch {
 
     @Action mutating func begin() throws {
         try #when(phase == 0)
-        phase = try #oneOf(1...2)
+        let selected = try #oneOf(1...2)
+        phase = selected
     }
 
     @Action mutating func finish() throws {
