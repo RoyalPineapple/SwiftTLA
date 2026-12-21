@@ -684,6 +684,13 @@ public struct SystemModels: Sendable {
         return try members[index].machine(as: Machine.self)._systemModel()
     }
 
+    /// The configured owner loads its own state and its members together, without rerunning its initializer.
+    @_documentation(visibility: internal)
+    public func _ownState<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine.State {
+        guard let owner = members.first else { throw SystemMachineError.memberMismatch }
+        return try owner.machine(as: Machine.self).state
+    }
+
     /// Only the system loader can turn a linked door back into member storage.
     @_documentation(visibility: internal)
     public func stored<Member: SystemMemberModel & Sendable>(

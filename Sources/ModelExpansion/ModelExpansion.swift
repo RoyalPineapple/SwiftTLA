@@ -236,7 +236,7 @@ extension ModelExpansion {
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, in: ownContext) { model in
+                    includeSurface: includeSurface, ownPart: true, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
                     try SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, in: host)
                 }
@@ -307,7 +307,12 @@ extension ModelExpansion {
         } else {
             view = declaration
         }
-        let checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        let checked: Gate.DeclarationResult?
+        if ownPart, let model = declaration.as(StructDeclSyntax.self), let part = view.as(StructDeclSyntax.self) {
+            checked = try Gate.check(declaration: model).forOwnPart(part) ?? Gate.check(declaration: part)
+        } else {
+            checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        }
         let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, ownPart: ownPart, checked: checked)
         return try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart)
     }
@@ -562,12 +567,15 @@ extension ModelExpansion {
             if let system, !system.configuration.isEmpty {
                 func name(_ identifier: String) -> String { "`" + identifier + "`" }
                 let parameters = ["_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"]
+                    + (system.own == nil ? [] : ["_state _swiftTLAState: State"])
                     + system.members.enumerated().map { index, member in
                         let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
                         let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : member.typeName
                         return "\(member.handle) _swiftTLAMember\(index): \(stored)"
                     }
-                let assignments = system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
+                let state = system.own.map { Gate.NativeStorage($0.view, checked: Gate.check(declaration: $0.view)).state } ?? []
+                let assignments = state.map { "self.\(name($0)) = _swiftTLAState.\(name($0))" }
+                    + system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
                     // A member's property stores the member in `_name`, which an initializer in an extension sets.
                     + system.members.enumerated().map { "self.\(name("_" + $1.handle)) = _swiftTLAMember\($0)" }
                 extensions.append(try loadingExtension(of: type, members: [
@@ -577,7 +585,7 @@ extension ModelExpansion {
             if let own = system?.own {
                 // An own part that holds no state loads nothing: its members are loaded one by one. A configured model
                 // is never loaded from its own part's state alone: its steps load it with its configuration
-                // (`_swiftTLASystemLoading`), and its own part holds no state (the reader refuses any).
+                // (`_swiftTLASystemLoading`), and the snapshot of box zero.
                 let configured = !(system?.configuration.isEmpty ?? true)
                 let loading = configured
                     ? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) { "

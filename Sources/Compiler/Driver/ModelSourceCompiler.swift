@@ -208,7 +208,7 @@ package enum ModelSourceCompiler {
         if let wired = try WiredSystemSyntax.read(declaration), let system = declaration.as(StructDeclSyntax.self) {
             if let own = wired.own {
                 _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
-                    ownPart: true,
+                    ownPart: true, checked: checked?.forOwnPart(own.view),
                     compile: compile)
             }
             throw SourceParseDiagnostic(message: "A system is checked through its generated machine "

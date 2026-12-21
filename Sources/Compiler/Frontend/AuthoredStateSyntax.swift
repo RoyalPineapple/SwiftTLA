@@ -199,6 +199,10 @@ extension CompiledValueType {
         case .int: return .int
         case .bool: return .bool
         case .string: return .string
+        // The declaration-only model can name a service's result type by
+        // its emitted Swift alias. The module gate resolves its actual shape.
+        case .key(let name): return .parameter(name)
+        case .set(let item): return checkedStorage(item).map(Self.set)
         case .array(let item): return checkedStorage(item).map(Self.array)
         case .dictionary(let key, let value):
             guard let index = checkedStorage(key), let item = checkedStorage(value) else { return nil }

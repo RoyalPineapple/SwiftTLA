@@ -78,6 +78,8 @@ package struct GeneratedSurface: Sendable {
         package var process: SwiftTLACheckedModel.Model.Process?
         /// Checked linked operation's exact Swift result alias, keyed by the synthetic region name.
         var linkedReturns: [String: String] = [:]
+        /// The service's resolved formal operation name, including any @TLAName.
+        var linkedOperations: [String: String] = [:]
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
         package var invariants: [String: String] = [:]
         var queries: [String: Query] = [:]

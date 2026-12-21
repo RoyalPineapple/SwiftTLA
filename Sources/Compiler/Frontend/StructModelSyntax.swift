@@ -89,6 +89,7 @@ package struct StructModelSyntax {
             actions: Dictionary(methods) { first, _ in first }, process: process?.checked,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
         facts.linkedReturns = process?.linkedReturns ?? [:]
+        facts.linkedOperations = process?.linkedOperations ?? [:]
         facts.queries = invariantQueries
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil

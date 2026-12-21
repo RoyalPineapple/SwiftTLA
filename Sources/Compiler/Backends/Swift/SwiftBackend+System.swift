@@ -32,11 +32,11 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let typeName = host.name.text
         let queries = SystemQueries(system, host: host, model: model, own: own)
-        let source = systemSource(system, typeName: typeName, sites: sites, queries: queries)
+        let calls = Set(own?.surface.authoredStruct?.process?.plan?.turns.compactMap { $0.call?.role } ?? [])
+        let source = systemSource(system, typeName: typeName, sites: sites, queries: queries, calls: calls)
         guard let own else { return try nativeDeclarations(source) }
-        guard own.isSystemMember, own.surface.authoredStruct?.process == nil else {
-            throw SourceParseDiagnostic(message: "The own part of a model with members takes independent @Action steps: "
-                + "no Configuration and no @Process. A member may have a @Process.", source: host.name)
+        guard own.isSystemMember else {
+            throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
         }
         return try members(for: own.ownPart()) + nativeDeclarations(source)
     }
@@ -55,16 +55,16 @@ extension SwiftBackend {
         return system.handlers.filter { linked.contains($0.memberHandle) }
     }
 
-    /// A reply queue is needed only for a service used by an injected client.
-    private static func hasInjectedCaller(_ member: WiredSystemSyntax.System.Member, in system: WiredSystemSyntax.System) -> Bool {
-        !member.isCopies && system.members.contains { caller in
+    /// A reply queue is needed for a checked local call or a service used by an injected client.
+    private static func hasCaller(_ member: WiredSystemSyntax.System.Member, in system: WiredSystemSyntax.System, calls: Set<String>) -> Bool {
+        !member.isCopies && (calls.contains(member.handle) || system.members.contains { caller in
             caller.bindings.contains { $0.target == member.handle }
-        }
+        })
     }
 
     /// Record declaration facts separately from wire construction. The inbox accepts
     /// the complete typed domain even when a helper obscures the initiating call.
-    private static func linkedDeclarations(_ system: WiredSystemSyntax.System) -> [String] {
+    private static func linkedDeclarations(_ system: WiredSystemSyntax.System, calls: Set<String>) -> [String] {
         system.members.filter(\.isLinked).map { member in
             let handler = system.handlers.first { $0.memberHandle == member.handle }
             let injected = system.members.flatMap { caller in
@@ -72,7 +72,7 @@ extension SwiftBackend {
             }
             let takes = system.own != nil || !system.handlers.isEmpty || !injected.isEmpty
             let reply = handler.map { String(reflecting: $0.method) } ?? "nil"
-            let returns = hasInjectedCaller(member, in: system) ? "\(member.typeName).Machine._hasReplies" : "false"
+            let returns = hasCaller(member, in: system, calls: calls) ? "\(member.typeName).Machine._hasReplies" : "false"
             let dropped = (handler?.dropped ?? []).map { String(reflecting: $0) }.joined(separator: ", ")
             let door = "$" + member.handle
             var producers = system.handlers.compactMap { source -> String? in
@@ -89,6 +89,7 @@ extension SwiftBackend {
                     producers.append("self." + function.name.text)
                 }
             }
+            if calls.contains(member.handle) { producers.append("self") }
             let sources = (producers + injected).map { String(reflecting: $0) }.joined(separator: ", ")
             return """
             SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(takes),
@@ -97,7 +98,7 @@ extension SwiftBackend {
         }
     }
 
-    static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String], queries: SystemQueries) -> String {
+    static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String], queries: SystemQueries, calls: Set<String>) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         // Generated code reaches a member through its storage, `_name`: a `@Linked` member's property locks its getter,
@@ -169,7 +170,7 @@ extension SwiftBackend {
             """)
         }
         let replyWires = sendTargets(system).compactMap { member -> String? in
-            guard hasInjectedCaller(member, in: system),
+            guard hasCaller(member, in: system, calls: calls),
                   !system.handlers.contains(where: { $0.memberHandle == member.handle }) else { return nil }
             let delivery = SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs")
             actionCases.append("case \(name(delivery))")
@@ -357,6 +358,7 @@ extension SwiftBackend {
         }
         let start = configured
             ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
+                + (system.own == nil ? "" : ", _state: try _models._ownState(as: \(typeName).\(ownMachineName).self)")
                 + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
             : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
         let loads = configured ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
@@ -584,7 +586,7 @@ extension SwiftBackend {
 
             public static var _requirements: [String] { [\(list(requirements))] }
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
-            public static var _links: [SwiftTLA.SystemLink] { [\(list(linkedDeclarations(system)))] }
+            public static var _links: [SwiftTLA.SystemLink] { [\(list(linkedDeclarations(system, calls: calls)))] }
             public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 
             public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {

@@ -204,7 +204,7 @@ extension SwiftEmitter {
         for (index, turn) in plan.turns.enumerated() {
             guard let invocation = turn.call else { continue }
             guard let action = program.behavior.actions.first(where: { $0.declaration.name == turn.action }),
-                  let resultType = authored.linkedReturns[turn.name] else {
+                  let resultType = authored.linkedReturns[turn.name], let operation = authored.linkedOperations[turn.name] else {
                 throw unsupported("a linked turn missing its checked action signature")
             }
             let binding = action.bindings.first?.binder
@@ -242,7 +242,7 @@ extension SwiftEmitter {
             case \(index):
                 \(family)
                 guard address.service == \(String(reflecting: invocation.role)),
-                      address.operation == \(String(reflecting: invocation.operation)),
+                      address.operation == \(operation),
                       \(standing) == \(here), \(pending)
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 let _received = try response.value(as: \(resultType).self)

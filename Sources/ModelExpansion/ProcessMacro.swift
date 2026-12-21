@@ -31,7 +31,8 @@ extension ProcessExpansion {
         }
         let witness = FunctionDeclSyntax(name: .identifier("_swiftTLACheckCalls"), signature: FunctionSignatureSyntax(
             parameterClause: FunctionParameterClauseSyntax(parameters: FunctionParameterListSyntax(inputs)),
-            effectSpecifiers: FunctionEffectSpecifiersSyntax(asyncSpecifier: .keyword(.async), throwsClause: ThrowsClauseSyntax())
+            effectSpecifiers: FunctionEffectSpecifiersSyntax(
+                asyncSpecifier: .keyword(.async), throwsClause: ThrowsClauseSyntax(throwsSpecifier: .keyword(.throws)))
         ), body: body)
         return [CodeBlockItemSyntax(item: .decl(DeclSyntax(witness)))]
     }
@@ -48,7 +49,7 @@ extension ModelExpansion {
             let parameters = method.signature.parameterClause.parameters.map { $0.with(\.attributes, []) }
             method.signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
             method.signature.effectSpecifiers = FunctionEffectSpecifiersSyntax(
-                asyncSpecifier: .keyword(.async), throwsClause: ThrowsClauseSyntax())
+                asyncSpecifier: .keyword(.async), throwsClause: ThrowsClauseSyntax(throwsSpecifier: .keyword(.throws)))
             return method
         }
         guard !signatures.isEmpty else { return [] }
@@ -60,7 +61,7 @@ extension ModelExpansion {
 
     static func serviceInterfaces(_ system: WiredSystemSyntax.System, in host: StructDeclSyntax) -> [DeclSyntax] {
         let services = Set(Gate.linkedAwaits(in: host.memberBlock).compactMap { $0.receiver?.sourceIdentifierName })
-        return system.members.compactMap { member in
+        return (system.members + system.requirements).compactMap { member in
             guard member.isLinked, services.contains(member.handle) else { return nil }
             return "private typealias _SwiftTLAService_\(raw: member.handle) = \(raw: member.typeName)._LinkedOperations"
         }

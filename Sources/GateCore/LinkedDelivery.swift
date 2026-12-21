@@ -18,13 +18,14 @@ struct LinkedDelivery {
         }
         let requests = resultActions.map { $0.0 }
         self.requests = requests
-        let ordinaryOutputs: [ModelType.Enumeration.Case]
+        let source: ModelType.Enumeration?
         if let field = member.outputs,
            case .array(.enumeration(let events)) = member.model.fields[field.index].type {
-            ordinaryOutputs = events.cases
+            source = events
         } else {
-            ordinaryOutputs = []
+            source = nil
         }
+        let ordinaryOutputs = source?.cases ?? []
         let outputCases = ordinaryOutputs + resultActions.map { _, action, resultType in
             ModelType.Enumeration.Case(
                 name: "_return_" + action.name.swift,
@@ -38,7 +39,7 @@ struct LinkedDelivery {
             let fields = action.result == nil ? parameters : parameters + [.init(name: "_caller", type: .enumeration(address))]
             return .init(name: action.name.swift, text: action.name.swift, fields: fields)
         }, effects: true)
-        outputs = outputCases.isEmpty ? nil : .init(name: member.model.name.swift + ".Delivery", cases: outputCases, effects: true)
+        outputs = resultActions.isEmpty ? source : .init(name: member.model.name.swift + ".Delivery", cases: outputCases, effects: true)
     }
 
     /// The caller payload is generated from the resolved route's typed identities, not from the source spelling.
@@ -74,6 +75,7 @@ struct LinkedDelivery {
               !source.cases.isEmpty, Array(outputs.cases.prefix(source.cases.count)) == source.cases else {
             throw Refusal(message: "Could not lift an ordinary service output.", span: at)
         }
+        if outputs == source { return value }
         return try build(at) { () throws(Expr.Malformed) -> Expr in
             func lift(_ tag: Int) throws(Expr.Malformed) -> Expr {
                 let payload = try source.payload(tag).indices.map { (index: Int) throws(Expr.Malformed) in
@@ -120,6 +122,7 @@ struct LinkedDelivery {
     struct Recipient {
         let operation: String
         let site: Int
+        let callSite: Int
         /// Generated from the checked process and route, for the identity
         /// encoded in this exact request. It must validate the live wait.
         let resume: (Expr, [Expr]) throws(Refusal) -> [Stmt]
@@ -145,7 +148,11 @@ struct LinkedDelivery {
                         try Expr.caseField(caller, recipient.site, index, at: at)
                     }
                 }
-                let matched = try build(at) { () throws(Expr.Malformed) -> Expr in try Expr.isCase(caller, recipient.site, at: at) }
+                let matched = try build(at) { () throws(Expr.Malformed) -> Expr in
+                    let tag = try Expr.isCase(caller, recipient.site, at: at)
+                    let sameSite = try Expr.apply(.equal, [identity[0], .int(recipient.callSite, at: at)], at: at)
+                    return try .conditional(tag, sameSite, .bool(false, at: at), at: at)
+                }
                 let resume = try recipient.resume(value, identity)
                 routed = [.branch(matched, then: resume, else: routed, at)]
             }

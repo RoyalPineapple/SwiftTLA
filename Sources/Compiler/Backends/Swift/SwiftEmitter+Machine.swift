@@ -264,10 +264,12 @@ extension SwiftEmitter {
             """
         // A model holding this one as `@Linked` sends it an action through `$member.send(_:)`, which names the action
         // the way a wire's delivery does.
+        let formalBody = turns.isEmpty ? "try _formalCall(for: action)"
+            : insideInputRejection + "\nreturn try _formalCall(for: action)"
         let formalCall = model.supportsPublicActions ? """
             @_documentation(visibility: internal)
             public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-                try _formalCall(for: action)
+                \(formalBody)
             }
             """ : ""
         return try nativeDeclarations("""
@@ -357,6 +359,14 @@ extension SwiftEmitter {
         return process.turns.compactMap { turn in
             model.api.actions.first { program[$0.compiledAction].declaration.name == turn.action }
         }
+    }
+
+    /// Internal turns remain available for explicit step/replay, but never
+    /// accept the input routes used by applications and linked doors.
+    private var insideInputRejection: String {
+        processTurnActions.map {
+            "if case .\($0.swiftIdentifier) = action { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor }"
+        }.joined(separator: "\n")
     }
 
     private mutating func machineBody() throws -> [DeclSyntax] {
@@ -503,7 +513,7 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            var next = self
+            \(turns.isEmpty ? "" : insideInputRejection + "\n")var next = self
             try next.step(action)
             return [(machine: next, requests: \(requests))]
         }
@@ -1772,6 +1782,7 @@ extension SwiftEmitter {
         defer { expressionFragments = nil }
         var visitorCases: [String] = []
         var replyCases: [String] = []
+        var resultTypes: [String] = []
         var formalCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
@@ -1822,7 +1833,11 @@ extension SwiftEmitter {
             let visitorStart = "_execution\(visitorArguments)\(configurationArguments), model: _loaded"
             let returns = authoredMethod(of: action.id).map { returnsValue($0.name) } == true
             let visit = hasReplies && !returns ? "{ try visit($0, nil) }" : "visit"
-            if returns { replyCases.append("if case .\(api.swiftIdentifier) = action { return true }") }
+            if let method = authoredMethod(of: action.id)?.name, let type = model.surface.authoredStruct?.actions[method]?.resultType {
+                resultTypes.append("public typealias _LinkedResult_\(method) = \(type)")
+                resultTypes.append("public static var _LinkedOperation_\(method): String { \(String(reflecting: formalName)) }")
+                replyCases.append("if case .\(api.swiftIdentifier) = action { return true }")
+            }
             visitorCases.append("""
             case \(label):
                 \(visitorValidations.joined(separator: "\n"))
@@ -1851,9 +1866,6 @@ extension SwiftEmitter {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         """ : ""
-        let resultTypes = (model.surface.authoredStruct?.actions ?? [:]).sorted { $0.key < $1.key }.compactMap { name, method in
-            method.resultType.map { "public typealias _LinkedResult_\(name) = \($0)" }
-        }
         let bridge = hasReplies ? """
             try _visitOutcomes(for: action, \(walkedModel)checking: &context) { snapshot, _ in try visit(snapshot) }
         }
