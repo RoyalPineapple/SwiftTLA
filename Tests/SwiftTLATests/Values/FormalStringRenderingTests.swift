@@ -1,3 +1,5 @@
+import SwiftTLACheckedModel
+import SwiftTLAExport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -29,16 +31,23 @@ struct FormalStringRenderingTests {
 
     @Test("the formal export preserves both exact Unicode function keys and the selected write")
     func keepsExactUnicodeKeys() throws {
-        let composed = TLAValue.string("é")
-        let decomposed = TLAValue.string("e\u{301}")
-        let values = StateExpr.variable("values")
-        // A Swift model stores its strings in NFC, so two keys that differ only in composition are written in the formal core.
-        let specification = TLASpec(name: "ExactUnicodeKeys",
-            variables: [.init(name: "values", initial: .function([composed: .int(10), decomposed: .int(20)]))],
-            actions: [.init(name: "WriteDecomposed", body: .assign(.named("values"), .except(values, .value(decomposed), .int(21))))],
-            invariants: [.init(name: "ReadsBoth",
-                body: .lessThan(.functionApply(values, .value(composed)), .functionApply(values, .value(decomposed))))])
-        let tla = try specification.compile().productExport().tlaBundle.tla
+        // A Swift literal enters the model in NFC. Build the two formal inputs
+        // directly, so the exact-byte control cannot collapse to one Swift key.
+        typealias Literal = SwiftTLACheckedModel.Expr
+        let span = SwiftTLACheckedModel.SourceSpan(file: "ExactUnicodeKeys.swift", utf8: 0..<1)
+        let composed = Literal.string("é", at: span)
+        let decomposed = Literal.string("e\u{301}", at: span)
+        let dictionary = try Literal.dictionaryLiteral([(composed, .int(10, at: span)), (decomposed, .int(20, at: span))],
+            key: .string, value: .int, at: span)
+        let initial = try Literal.apply(.fixedDomain, [dictionary], at: span)
+        let values = Literal.field(FieldID(0), initial.type, at: span)
+        let write = try Literal.apply(.replacingValue, [values, decomposed, .int(21, at: span)], at: span)
+        let reads = try [composed, decomposed].map { try Literal.apply(.dictValue, [values, $0], at: span) }
+        let model = try SwiftTLACheckedModel.Model(name: Name("ExactUnicodeKeys"), span: span, constants: [],
+            fields: [.init(name: Name("values"), type: initial.type, start: .value(initial), span: span)], locals: [],
+            actions: [.init(name: Name("WriteDecomposed"), parameters: [], fairness: .none, body: [.assign(FieldID(0), write, span)], span: span)],
+            claims: [.init(name: Name("ReadsBoth"), role: .invariant, condition: .apply(.intLess, reads, at: span), span: span)])
+        let tla = try model.exported().tla
         let invariant = try #require(tla.split(separator: "\n").first { $0.hasPrefix("ReadsBoth == ") })
         #expect(invariant.contains(#""__SwiftTLA_UTF8_V1__C3A9""#))
         #expect(invariant.contains(#""__SwiftTLA_UTF8_V1__65CC81""#))
@@ -81,11 +90,12 @@ struct FormalStringRenderingTests {
             == "[__tla_fn_0 \\in {\(encodedUnicode)} |-> \(encodedUnicode)]")
 
         // A Swift string enters the model in NFC, as `canonicalSwiftString` gives it.
-        let specification = TLASpec(name: "EscapedStrings", variables: [
-            .init(name: "text", initial: .canonicalSwiftString("e\u{301}")),
-            .init(name: "note", initial: .canonicalSwiftString("\\* SwiftTLA formal strings: utf8-v1"))
-        ], actions: [], invariants: [])
-        let rendered = try specification.compile().productExport().tlaBundle.tla
+        let rendered = try checkedModel(source: #"""
+            @TLAModel struct EscapedStrings {
+                private(set) var text = "e\u{301}"
+                private(set) var note = "\\* SwiftTLA formal strings: utf8-v1"
+            }
+            """#, declaration: "EscapedStrings").exported().tla
         #expect(rendered.contains("text = \(encodedUnicode)"))
         #expect(!rendered.contains("é"))
         #expect(rendered.split(separator: "\n").dropFirst().first == Substring(FormalStringEncoding.declaration))
