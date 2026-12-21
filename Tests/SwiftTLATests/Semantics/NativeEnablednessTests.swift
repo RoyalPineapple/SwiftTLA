@@ -1,9 +1,17 @@
+import SwiftSyntax
 import SwiftTLAExport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 
 struct NativeEnablednessTests {
+    private func guardedTurn() throws -> CheckedTurn {
+        let file = "EnablednessFixtures.swift"
+        let declaration = try fixtureDeclaration(of: "GuardedEnabledness", in: file)
+        return try CheckedTurn(source: declaration.description, declaration: "GuardedEnabledness", file: file,
+            identity: CompilationIdentity(value: GuardedEnabledness.Machine._compilationIdentity))
+    }
+
     @Test("bound independent steps share enabledness and fairness across configuration, checking, and export")
     func boundSteps() throws {
         let scenario = try #require(BoundStepEnabledness.scenarios().first)
@@ -36,14 +44,14 @@ struct NativeEnablednessTests {
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties(checking: [.guardedReachable]) == [.guardedReachable])
-        let rendered = try CheckedTurn(GuardedEnabledness.self, in: "EnablednessFixtures.swift")
+        let rendered = try guardedTurn()
         #expect(try rendered.definition("blocked").contains("IF count > 0 THEN ENABLED divide ELSE FALSE"))
         #expect(try rendered.definition("guardedStay").contains("IF count = 0 THEN TRUE ELSE ENABLED divide"))
     }
 
     @Test("The exporter skips a division on the unused side of a guard")
     func shortCircuitsGuard() throws {
-        let turn = try CheckedTurn(GuardedEnabledness.self, in: "EnablednessFixtures.swift")
+        let turn = try guardedTurn()
         let exported = try turn.checked.exported()
         #expect(exported.tla.contains("IF count = 0 THEN TRUE ELSE ENABLED divide"))
         #expect(!exported.tla.contains(#"count = 0 \/ ENABLED divide"#))
@@ -66,7 +74,7 @@ struct NativeEnablednessTests {
 
     @Test("Pinned TLC runs only the guarded action without evaluating the skipped divide", .enabled(if: pinnedTLCIsInstalled))
     func configuredShortCircuit() throws {
-        let turn = try CheckedTurn(GuardedEnabledness.self, in: "EnablednessFixtures.swift")
+        let turn = try guardedTurn()
         let exported = try turn.checked.exported()
         // The ordinary export leaves the actual division in the action. Asking about it
         // eagerly at count zero makes TLC fail, even though the guard already succeeded.

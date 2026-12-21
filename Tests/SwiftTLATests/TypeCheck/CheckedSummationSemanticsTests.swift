@@ -11,8 +11,8 @@ struct CheckedSummationSemanticsTests {
     func overflowingSumHasMatchedFailure() throws {
         let turn = try CheckedTurn(CheckedSummationOverflowModel.self, in: file)
         try #require(turn.bundle.usesConfiguredInt64)
-        let safe = try turn.definition(turn.safety("sum"))
-        let report = try turn.definition(turn.failure("sum"))
+        let safe = try turn.definition(turn.safety("calculate"))
+        let report = try turn.definition(turn.failure("calculate"))
         #expect(safe.contains("SwiftMapSum(values,"))
         #expect(safe.contains("DOMAIN values"))
         #expect(report.contains("integerOverflow.summation"))
@@ -24,10 +24,10 @@ struct CheckedSummationSemanticsTests {
     @Test("A missing function value fails before summation in the TLA export")
     func missingFunctionValueHasMatchedFailure() throws {
         let turn = try CheckedTurn(CheckedSummationMissingFunctionValueModel.self, in: file)
-        let safe = try turn.definition(turn.safety("sum"))
+        let safe = try turn.definition(turn.safety("calculate"))
         #expect(safe == "{0, 1} \\subseteq DOMAIN values")
-        #expect(try turn.definition(turn.failure("sum")) == "<<\"functionArgumentOutsideDomain\", <<>>>>")
-        let guardName = try turn.safety("sum")
+        #expect(try turn.definition(turn.failure("calculate")) == "<<\"functionArgumentOutsideDomain\", <<>>>>")
+        let guardName = try turn.safety("calculate")
         #expect(try turn.definition("sum").hasPrefix("IF \(guardName) THEN"))
     }
 
@@ -47,12 +47,12 @@ struct CheckedSummationSemanticsTests {
             TestNext == FALSE /\ UNCHANGED <<values, total>>
             Expected ==
                 IF \#(n(2)) \notin DOMAIN values
-                THEN /\ ~\#(try turn.safety("sum")) /\ ~ENABLED sum
-                     /\ \#(try turn.failure("sum")) = <<"functionArgumentOutsideDomain", <<>>>>
+                THEN /\ ~\#(try turn.safety("calculate")) /\ ~ENABLED sum
+                     /\ \#(try turn.failure("calculate")) = <<"functionArgumentOutsideDomain", <<>>>>
                 ELSE IF values[\#(n(2))] = \#(n(1))
-                     THEN /\ ~\#(try turn.safety("sum")) /\ ~ENABLED sum
-                          /\ \#(try turn.failure("sum")) = <<"integerOverflow.summation", <<\#(n(1)), \#(n(1)), \#(n(Int.max))>>>>
-                     ELSE /\ \#(try turn.safety("sum"))
+                     THEN /\ ~\#(try turn.safety("calculate")) /\ ~ENABLED sum
+                          /\ \#(try turn.failure("calculate")) = <<"integerOverflow.summation", <<\#(n(1)), \#(n(1)), \#(n(Int.max))>>>>
+                     ELSE /\ \#(try turn.safety("calculate"))
                           /\ ENABLED (sum /\ total' = \#(n(Int.max)))
                           /\ ~ENABLED (sum /\ total' /= \#(n(Int.max)))
             AllStarts == TLCGet("stats").distinct = 3
