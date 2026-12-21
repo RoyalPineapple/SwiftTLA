@@ -239,13 +239,16 @@ struct Lowerer {
         }
         let definitions = try actionDeclarations.entries.map { try lower($0) }
         let actions = try actionDeclarations.resolve(definitions)
-        let statePropertyBodies = try zip(spec.invariants + spec.reachabilityProperties, layout.stateProperties).map {
-            (
-                id: $0.1.id,
-                name: $0.0.name,
-                body: try lower($0.0.body,
-                    at: "\($0.1.declaration.kind == .invariant ? "invariants" : "reachabilityProperties").\($0.0.name).body", scope: rootScope)
-            )
+        let statePropertyBodies = try zip(spec.invariants + spec.reachabilityProperties, layout.stateProperties).map { property, entry in
+            let body: IRExpr?
+            switch property.body {
+            case .expression(let expression):
+                let group = entry.declaration.kind == .invariant ? "invariants" : "reachabilityProperties"
+                body = try lower(expression, at: "\(group).\(property.name).body", scope: rootScope)
+            case .getter:
+                body = nil
+            }
+            return (id: entry.id, name: property.name, body: body)
         }
         guard spec.initialInvariantSelections.isEmpty else {
             throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .binding,
@@ -396,7 +399,7 @@ struct Lowerer {
         }
         let fairnessProfiles = try lowerFairnessProfiles(spec.fairnessProfiles, base: compiledFairness)
         let stateProperties = statePropertyBodies.map { property in
-            CompiledStatePredicate(id: property.id, name: property.name, predicate: predicate(property.body))
+            CompiledStatePredicate(id: property.id, name: property.name, loweredQuery: property.body.map(predicate))
         }
         let temporalProperties = try temporalBodies.map { property in
             for binding in property.bindings {

@@ -2129,7 +2129,8 @@ extension SwiftEmitter {
             // Unlike an @Invariant, it has no getter on the author's struct.
             let layout = program.layout.stateProperties[ordinal]
             if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
-                let body = try projectingStateOnce { emitter in try emitter.expression(invariant.predicate.expression) }
+                guard let query = invariant.loweredQuery else { throw unsupported("missing assertion body") }
+                let body = try projectingStateOnce { emitter in try emitter.expression(query.expression) }
                 declarations += try fragments.declarations("""
                 private static func _assertion\(ordinal)(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                     \(body)
@@ -2150,7 +2151,7 @@ extension SwiftEmitter {
                     """)
                     value = "Self._readInvariant\(ordinal)(_model)"
                 } else {
-                    let needsInputs = !(claim.enabledInputs?.isEmpty ?? invariant.predicate.enabledActions.isEmpty)
+                    let needsInputs = claim.enabledInputs?.isEmpty == false || invariant.loweredQuery?.enabledActions.isEmpty == false
                     value = authoredModelValue(getter, needsEnabledness: needsInputs, configurationArguments: arguments)
                 }
                 declarations += try fragments.declarations("""
@@ -2180,7 +2181,7 @@ extension SwiftEmitter {
                 throw unsupported("the checked reachable claim \(property.name) has no Swift property")
             }
             let ordinal = property.id.ordinal
-            let needsInputs = !(claim.enabledInputs?.isEmpty ?? property.predicate.enabledActions.isEmpty)
+            let needsInputs = claim.enabledInputs?.isEmpty == false || property.loweredQuery?.enabledActions.isEmpty == false
             let value = authoredModelValue("_model.`\(claim.getter)`", needsEnabledness: needsInputs, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             private static func _reachable\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName)\(configurationParameters))

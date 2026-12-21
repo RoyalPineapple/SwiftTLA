@@ -447,8 +447,9 @@ package struct ModuleLinker: Sendable {
     for action in module.actions {
       freeNames.formUnion(actionFreeNames(action.body).subtracting(Set(action.bindings.map(\.name))))
     }
-    module.invariants.forEach { freeNames.formUnion($0.body.freeVariableNames) }
-    module.reachabilityProperties.forEach { freeNames.formUnion($0.body.freeVariableNames) }
+    for property in module.invariants + module.reachabilityProperties {
+        if case .expression(let expression) = property.body { freeNames.formUnion(expression.freeVariableNames) }
+    }
     for temporal in module.temporalProperties {
       let scoped = temporal.bindings.reversed().reduce(StateExpr.tupleLiteral(temporal.expr.predicates)) { body, binding in
         .forAll(binding.domain, binding.name, body)

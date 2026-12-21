@@ -177,9 +177,8 @@ package final class MacroCompilation: Sendable {
             let owner = surface.authoredStruct
             if let inputs = (owner?.invariants[key] ?? owner?.reachable[key])?.enabledInputs {
                 enabled.formUnion(inputs)
-            } else {
-                // Generated assertions and bodies with unresolved siblings still use native lowering.
-                ids.formUnion(property.predicate.enabledActions)
+            } else if let query = property.loweredQuery {
+                ids.formUnion(query.enabledActions)
             }
         }
         for input in inputActions where enabled.contains(input.method.name) { ids.insert(input.action.compiledAction) }

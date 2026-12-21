@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLAExport
 import SwiftTLACompilerSupport
 import Testing
@@ -75,9 +76,13 @@ struct PropertyDeclarationNamesTests {
         let first = model.program
         let second = try CompiledModel(fixtureSource: source("Second label"), declarationNamed: "LabelIdentity").program
         #expect(first.identity == second.identity)
-        let queries = (first.behavior.invariants + first.behavior.reachabilityProperties).map(\.predicate)
-            + first.behavior.temporalProperties.flatMap { $0.expression.predicates }
-        #expect(queries.count == 1)
+        let getters = first.behavior.invariants + first.behavior.reachabilityProperties
+        let temporal = first.behavior.temporalProperties.flatMap { $0.expression.predicates }
+        #expect(getters.count + temporal.count == 1)
+        for getter in getters { #expect(getter.loweredQuery == nil) }
+        let mutation = source("First label").replacingOccurrences(of: "count == 0", with: "count == 1")
+        let changed = try CompiledModel(fixtureSource: mutation, declarationNamed: "LabelIdentity")
+        #expect(changed.program.identity != first.identity)
         #expect(first.layout.properties.map(\.declaration.name) == [name])
         #expect(first.layout.propertyDisplayName(try #require(first.layout.properties.first).id) == "First label")
         let checked = try checkedModel(source: source("First label"), declaration: "LabelIdentity")

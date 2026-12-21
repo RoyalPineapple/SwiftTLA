@@ -231,18 +231,32 @@ package struct NamedTemporal: Sendable, CustomStringConvertible, Equatable {
   }
 }
 package struct NamedStatePredicate: Sendable, CustomStringConvertible, Equatable {
-  package let name: String
-  package let body: StateExpr
-  package let reference: PropertyReference?
-  package init(name: String, body: StateExpr) {
-    self.init(name: name, body: body, reference: nil)
+  /// Gate-checked getters have an identity for specialization, but no second executable body.
+  package enum Body: Sendable, Equatable {
+    case expression(StateExpr)
+    case getter(identity: String)
   }
-  package init(name: String, body: StateExpr, reference: PropertyReference?) {
+  package let name: String
+  package let body: Body
+  package let reference: PropertyReference?
+  package init(name: String, body: StateExpr, reference: PropertyReference? = nil) {
+    self.init(name: name, body: .expression(body), reference: reference)
+  }
+  package init(name: String, body: Body, reference: PropertyReference? = nil) {
     self.name = name
     self.body = body
     self.reference = reference
   }
-  package var description: String { "\(name): \(body)" }
+  package func mapExpression(_ transform: (StateExpr) -> StateExpr) -> Self {
+    guard case .expression(let expression) = body else { return self }
+    return .init(name: name, body: transform(expression), reference: reference)
+  }
+  package var description: String {
+    switch body {
+    case .expression(let expression): "\(name): \(expression)"
+    case .getter: name
+    }
+  }
 }
 
 extension Array where Element == ConstantDecl {

@@ -73,7 +73,7 @@ private final class Specializer {
                 return expression
             }
         }
-        expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
+        expressionRoots += (behavior.invariants + behavior.reachabilityProperties).compactMap { $0.loweredQuery?.expression }
         let outlines = try ExpressionOutlining(roots: expressionRoots,
             parameters: Set(inputs.layout.parameters.map(\.binder)))
         return IRProgram.Storage(identity: inputs.identity, moduleMetadata: inputs.moduleMetadata,

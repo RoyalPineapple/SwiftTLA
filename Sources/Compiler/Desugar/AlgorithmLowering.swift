@@ -97,15 +97,9 @@ enum AlgorithmLowerer {
             let processDomain = process.domain
             return process.components.compactMap { component -> NamedStatePredicate? in
                 guard case .invariant(let invariant) = component else { return nil }
-                return NamedStatePredicate(
-                    name: invariant.name,
-                    body: .forAll(
-                        processDomain,
-                        processBinding.rawValue,
-                        rewrite(invariant.body, localRoots: localRoots)
-                    ),
-                    reference: invariant.reference
-                )
+                return invariant.mapExpression {
+                    .forAll(processDomain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
         let declaredReachability = algorithm.components.compactMap { component -> NamedStatePredicate? in
@@ -119,10 +113,9 @@ enum AlgorithmLowerer {
             })
             return process.components.compactMap { component -> NamedStatePredicate? in
                 guard case .reachable(let predicate) = component else { return nil }
-                return NamedStatePredicate(name: predicate.name,
-                    body: .forAll(process.domain, processBinding.rawValue,
-                        rewrite(predicate.body, localRoots: localRoots)),
-                    reference: predicate.reference)
+                return predicate.mapExpression {
+                    .forAll(process.domain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
         let declaredTemporal = algorithm.components.compactMap { component -> NamedTemporal? in

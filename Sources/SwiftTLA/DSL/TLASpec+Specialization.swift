@@ -19,8 +19,8 @@ extension TLASpec {
                 origin: $0.origin)
         }
         specialized.actions = actions.map { $0.substitutingVariables(parameters) }
-        specialized.invariants = invariants.map { .init(name: $0.name, body: state($0.body), reference: $0.reference) }
-        specialized.reachabilityProperties = reachabilityProperties.map { .init(name: $0.name, body: state($0.body), reference: $0.reference) }
+        specialized.invariants = invariants.map { $0.mapExpression(state) }
+        specialized.reachabilityProperties = reachabilityProperties.map { $0.mapExpression(state) }
         specialized.temporalProperties = temporalProperties.map { $0.substitutingVariables(parameters) }
         func fairness(_ condition: FairnessCondition) -> FairnessCondition {
             if case .projected(let base, let projection) = condition {

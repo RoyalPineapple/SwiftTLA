@@ -92,8 +92,14 @@ struct CanonicalSpecificationEncoder {
         }
         list("formalParameters", formalParameters) { $0 }
         list("actions", spec.actions, canonicalAction)
+        func statePredicate(_ property: NamedStatePredicate) -> String {
+            switch property.body {
+            case .expression(let expression): canonicalExpression(expression)
+            case .getter(let identity): node("getter", [identity])
+            }
+        }
         let invariants = spec.invariants.map {
-            node("invariant", [$0.name, canonicalExpression($0.body)])
+            node("invariant", [$0.name, statePredicate($0)])
         }
         list("invariants", invariants) { $0 }
         list("initialInvariantSelections", spec.initialInvariantSelections) { selected in
@@ -101,7 +107,7 @@ struct CanonicalSpecificationEncoder {
         }
         if !spec.reachabilityProperties.isEmpty {
             let reachability = spec.reachabilityProperties.map {
-                node("reachable", [$0.name, canonicalExpression($0.body)])
+                node("reachable", [$0.name, statePredicate($0)])
             }
             list("reachability", reachability) { $0 }
         }

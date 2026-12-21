@@ -1,3 +1,4 @@
+import SwiftTLAGateCore
 import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
@@ -32,10 +33,12 @@ struct OperatorStateDependencyExportTests {
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let compilation = try CompiledModel(declaration: declaration).specification
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        let dependencies = invariant.predicate.expression.stateRequirements(operators: compilation.semantics.operators)
-        let expected = compilation.layout.variables.filter { ["progress", "right"].contains($0.declaration.name) }.map(\.id)
-        #expect(expected.count == 2)
-        #expect(dependencies.variables == Set(expected))
+        #expect(invariant.loweredQuery == nil)
+        let model = try #require(Gate.check(declaration: declaration).model)
+        let dependencies = try #require(model.claimDependencies.first { $0.name.swift == "correct" })
+        let fields = dependencies.inputs.fields.map { model.fields[$0.index].name.swift }
+        #expect(Set(fields) == ["progress", "right"])
+        #expect(dependencies.inputs.settings.map { model.settings[$0.index].name.swift } == ["input"])
     }
 
     @Test("Formal checks preserve state dependency through helper calls and recursive parameter demand")

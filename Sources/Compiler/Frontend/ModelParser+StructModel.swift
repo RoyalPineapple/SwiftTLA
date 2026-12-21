@@ -318,22 +318,34 @@ extension ParserSession {
             let predicate = try parsePredicateBody(body, named: name, kind: property.role.rawValue,
                 source: Syntax(property.declaration), scope: scope)
             components.actionConstraints.append(.init(predicate, sourceOffset: offset))
-        case .invariant, .reachable, .assumption, .constraint:
+        case .assumption, .constraint:
             recordsEvaluations = property.role == .assumption && !model.hasMachine
             defer { recordsEvaluations = false }
             let body = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
                 source: Syntax(property.declaration))
             if property.role == .assumption {
                 components.assumptions.append(.init(body, sourceOffset: offset))
-            } else if property.role == .constraint {
+            } else {
                 components.constraints.append(.init(body, sourceOffset: offset))
-            } else if property.role == .reachable {
-                let reference = PropertyReference(name: name, displayLabel: property.displayLabel)
-                components.reachabilityProperties.append(.init(name: name, body: body, reference: reference))
+            }
+        case .invariant, .reachable:
+            let body: NamedStatePredicate.Body
+            if property.claimIndex != nil, model.checkedModel != nil {
+                let identity = GeneratedSwiftDigest.hash(type: property.check.name.unescapedSwift,
+                    declaration: property.body, members: [], dependencies: [:])
+                body = .getter(identity: identity)
+            } else {
+                // A single-declaration macro may still need a sibling to resolve a claim.
+                body = .expression(try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
+                    source: Syntax(property.declaration)))
+            }
+            let predicate = NamedStatePredicate(name: name, body: body,
+                reference: PropertyReference(name: name, displayLabel: property.displayLabel))
+            if property.role == .reachable {
+                components.reachabilityProperties.append(predicate)
                 declarationLocations.properties["reachabilityProperties.\(name)", default: []].append(offset)
             } else {
-                let reference = PropertyReference(name: name, displayLabel: property.displayLabel)
-                components.invariants.append(.init(name: name, body: body, reference: reference))
+                components.invariants.append(predicate)
                 invariantLocations[name] = invariantLocation?(Syntax(property.declaration))
                 declarationLocations.properties["invariants.\(name)", default: []].append(offset)
             }

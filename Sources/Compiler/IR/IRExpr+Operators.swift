@@ -582,12 +582,13 @@ package struct CompiledStateQuery: Sendable {
 package struct CompiledStatePredicate: Sendable {
     package let id: PropertyID
     package let name: String
-    package let predicate: CompiledStateQuery
+    /// Only assertions and expressions unresolved in this macro invocation need IR.
+    package let loweredQuery: CompiledStateQuery?
 
     package func map(
         _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledStatePredicate {
-        .init(id: id, name: name, predicate: try predicate.map(transform))
+        .init(id: id, name: name, loweredQuery: try loweredQuery?.map(transform))
     }
 }
 
