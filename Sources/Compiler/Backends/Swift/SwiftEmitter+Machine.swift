@@ -2040,7 +2040,7 @@ extension SwiftEmitter {
                 """)
                 call = "_assertion\(ordinal)(in: _execution\(arguments))"
             } else {
-                guard let propertyName = model.surface.authoredStruct?.invariants[invariant.name] else {
+                guard let propertyName = model.surface.authoredStruct?.invariants[layout.declaration.name] else {
                     throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
                 }
                 let value = authoredModelValue("_model.`\(propertyName)`", enabledActions: invariant.predicate.enabledActions,
@@ -2067,7 +2067,8 @@ extension SwiftEmitter {
         """)
         var reachabilityChecks: [String] = []
         for property in program.behavior.reachabilityProperties {
-            guard let propertyName = model.surface.authoredStruct?.reachable[property.name] else {
+            let layout = program.layout.stateProperties[property.id.ordinal]
+            guard let propertyName = model.surface.authoredStruct?.reachable[layout.declaration.name] else {
                 throw unsupported("the checked reachable claim \(property.name) has no Swift property")
             }
             let ordinal = property.id.ordinal
