@@ -111,10 +111,12 @@ package struct AlgorithmModel: Sendable {
             case .step(let step):
                 if let scalarRoots, let statements = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
                     binding: binding) {
-                    return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
+                    return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,
+                        permitsRepeatedAssignments: step.permitsRepeatedAssignments))
                 }
                 let statements = scheduleAtomicStatements(step.statements, binding: binding)
-                return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
+                return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,
+                    permitsRepeatedAssignments: step.permitsRepeatedAssignments))
             case .process(let process):
                 return .process(.init(typeName: process.typeName, name: process.name, population: process.population,
                     fairness: process.fairness, components: process.components.map(component),
@@ -338,11 +340,16 @@ package struct AlgorithmStepModel: Sendable {
     /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
     /// false condition advances to the following step.
     package let loopCondition: StateExpr?
+    /// An implicit Swift region executes its synchronous writes in order.
+    /// The atomic scheduler binds every write before publishing the root once.
+    package let permitsRepeatedAssignments: Bool
 
-    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil) {
+    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil,
+                 permitsRepeatedAssignments: Bool = false) {
         self.label = label
         self.statements = statements
         self.loopCondition = loopCondition
+        self.permitsRepeatedAssignments = permitsRepeatedAssignments
     }
 }
 
