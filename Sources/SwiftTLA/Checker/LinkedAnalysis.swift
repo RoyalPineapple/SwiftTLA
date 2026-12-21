@@ -28,7 +28,8 @@ extension LinkedSearch {
             if let storage, scopes.count == nodes.count {
                 let receipts = try storage.resolve(keys: scopes.map(\.key), accept: { index, payload in
                     try Task.checkCancellation()
-                    guard let table = try? scopes[index].restore(payload, node: nodes[index], children: children) else { return false }
+                    guard let table = try? scopes[index].restore(payload, node: nodes[index], children: children, captured: captured)
+                    else { return false }
                     results[index].install(table)
                     return true
                 }, build: { missing in

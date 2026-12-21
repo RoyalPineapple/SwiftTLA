@@ -61,6 +61,35 @@ extension LinkedSearch {
 }
 
 extension LinkedArchive {
+    /// When the current check has already visited every row, use its typed witnesses
+    /// directly. The archive can have a different traversal order, but no different moves.
+    func checkedOrder(graph: LinkedGraph, keys: [TLAStateProjection]) throws -> [Int] {
+        let archived = try projectedKeys()
+        guard graph.complete, !graph.starts.isEmpty, graph.rows.count == keys.count,
+              keys.count == archived.count, Set(keys).count == keys.count else { throw LinkedPlanError.invalid }
+        let positions = Dictionary(uniqueKeysWithValues: zip(archived, archived.indices))
+        let targets = try keys.map { key -> Int in
+            guard let index = positions[key] else { throw LinkedPlanError.invalid }
+            return index
+        }
+        guard graph.starts.allSatisfy(targets.indices.contains),
+              Set(graph.starts.map { targets[$0] }) == Set(starts) else { throw LinkedPlanError.invalid }
+        var order = targets
+        for (index, position) in targets.enumerated() {
+            try Task.checkCancellation()
+            var row = graph.rows[index]
+            row.edges = try row.edges.map { edge in
+                guard targets.indices.contains(edge.target) else { throw LinkedPlanError.invalid }
+                return .init(label: edge.label, target: targets[edge.target])
+            }
+            let candidate = try Row(row)
+            guard candidate.observation == rows[position].observation,
+                  Set(candidate.edges) == Set(rows[position].edges) else { throw LinkedPlanError.invalid }
+            order[position] = index
+        }
+        return order
+    }
+
     /// Rebuild typed representatives from this revision's starts and one recorded
     /// incoming edge per key. A cached row never supplies an executable queue.
     func rebind(node: LinkedNode, keys: [TLAStateProjection], children: LinkedSearch) throws -> [SystemMemberState] {

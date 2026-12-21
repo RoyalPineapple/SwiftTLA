@@ -148,7 +148,7 @@ struct LinkedArchive: Codable, Sendable {
         var restored: FormalActionCall { .init(name: name, arguments: arguments.map(\.value)) }
     }
 
-    struct Edge: Codable, Sendable {
+    struct Edge: Codable, Hashable, Sendable {
         let role: String
         let copy: Int?
         let call: Call

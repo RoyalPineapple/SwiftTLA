@@ -92,13 +92,19 @@ struct LinkedScope {
         try encoder.encode(Payload(key: key, archive: archive))
     }
 
-    func restore(_ data: Data, node: LinkedNode, children: LinkedSearch) throws -> LinkedSearch.Table {
+    func restore(_ data: Data, node: LinkedNode, children: LinkedSearch, captured: LinkedMaterial? = nil) throws -> LinkedSearch.Table {
         let decoded = try JSONDecoder().decode(Payload.self, from: data)
         let archive = decoded.archive
         guard decoded.key == key, archive.rows.count <= limit, let first = node.starts.first?.base else {
             throw LinkedPlanError.invalid
         }
         try archive.validate()
+        if let captured {
+            let order = try archive.checkedOrder(graph: captured.graph, keys: captured.keys.map(children.archiveKey))
+            var result = try LinkedSearch.bind(keys: order.map { captured.keys[$0] }, mapping: archive.mapping)
+            result.archive = archive
+            return result
+        }
         let projections = try archive.projectedKeys()
         let keys: [SystemMemberState]
         if first is any LinkedProvider {
