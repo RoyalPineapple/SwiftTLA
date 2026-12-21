@@ -36,12 +36,14 @@ public enum Gate {
         // A dependency can supply @TLALibrary functions and @TLAShared value enums.
         // An import cannot make a replacement for a standard operation visible to the gate.
         var external: [String: [EnumDeclSyntax]] = [:]
+        var macros = ModelMacros()
         for (module, inputs) in libraries.sorted(by: { $0.key < $1.key }) {
             var declarations: [EnumDeclSyntax] = []
             var valid = true
             for (file, source) in inputs {
                 let parsed = Parser.parse(source: source)
                 let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+                macros.registerPlugins(in: tree, module: module)
                 locations[file] = SourceLocationConverter(fileName: file, tree: tree)
                 files[tree.id] = file
                 var world = ClosedWorld(file: file, hasModel: true)
@@ -72,15 +74,19 @@ public enum Gate {
             trees.append((file, tree))
             locations[file] = converter
             files[tree.id] = file
+            macros.registerMacros(in: tree)
+        }
+        for (file, tree) in trees {
             shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            plain += structs.filter { modelAttribute(in: $0) == nil }
-            var world = ClosedWorld(file: file, hasModel: structs.contains { modelAttribute(in: $0) != nil })
+            plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            var world = ClosedWorld(file: file, hasModel: structs.contains { modelAttribute(in: $0, names: macros.names) != nil })
+            world.modelNames = macros.names
             let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
             world.libraries = imports.intersection(external.keys)
             imported[file] = world.libraries.sorted().flatMap { external[$0] ?? [] }
             world.scan(tree)
-            diagnostics += world.refusals.map { Diagnostic($0, converter) }
+            diagnostics += world.refusals.map { Diagnostic($0, locations[file]!) }
         }
         guard diagnostics.isEmpty else { return Result(declarations: [], diagnostics: diagnostics) }
         // A model is read after the models it holds, so it can carry their reading in. Models
@@ -93,14 +99,15 @@ public enum Gate {
             waiting.append((file, declaration, Record(declaration, file: file, enclosing: enclosing)))
             scopes[owners[declaration.id], default: [:]][declaration.name.text] = declaration.id
             for item in declaration.memberBlock.members {
-                guard let child = item.decl.as(StructDeclSyntax.self), modelAttribute(in: child) != nil else { continue }
+                guard let child = item.decl.as(StructDeclSyntax.self), modelAttribute(in: child, names: macros.names) != nil else { continue }
                 owners[child.id] = declaration.id
                 collect(child, file: file, enclosing: enclosing + [declaration.name.text])
             }
         }
         for (file, tree) in trees {
             for item in tree.statements {
-                guard let declaration = item.item.as(StructDeclSyntax.self), modelAttribute(in: declaration) != nil else { continue }
+                guard let declaration = item.item.as(StructDeclSyntax.self),
+                      modelAttribute(in: declaration, names: macros.names) != nil else { continue }
                 collect(declaration, file: file)
             }
         }
@@ -126,6 +133,7 @@ public enum Gate {
             if ready.isEmpty { ready = waiting }
             for (file, declaration, _) in ready {
                 var reader = ModelReader(file: file, shared: shared + (imported[file] ?? []), sharedStructs: plain)
+                reader.modelNames = macros.names
                 reader.declarationFiles = files
                 reader.values = values
                 reader.copies = copies
@@ -133,7 +141,7 @@ public enum Gate {
                     reader.members[name] = members[id]
                     reader.targets[name] = read[id]
                 }
-                let issues = authoringDiagnostics(in: declaration, nestedInModel: owners[declaration.id] != nil)
+                let issues = authoringDiagnostics(in: declaration, nestedInModel: owners[declaration.id] != nil, modelNames: macros.names)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]!))

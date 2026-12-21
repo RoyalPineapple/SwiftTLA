@@ -10,6 +10,12 @@ struct SharedLibraryClientTests {
     private let source = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().appendingPathComponent("SharedPhaseModels.swift")
 
+    @Test func theDeclaredMacroChecksEveryModelInTheTarget() {
+        #expect(AdmissionGate._swiftTLAGateRecorded)
+        #expect(ReleaseGate._swiftTLAGateRecorded)
+        #expect(PolicyGate._swiftTLAGateRecorded)
+    }
+
     @Test func admissionConsumesSharedPhase() throws {
         var machine = try AdmissionGate.Machine.makeMachine()
         #expect(machine.state.phase == Phase.available)

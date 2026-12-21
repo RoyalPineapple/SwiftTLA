@@ -2,10 +2,13 @@ import SwiftDiagnostics
 import SwiftSyntax
 
 extension Gate {
+    package static let builtInModels: Set<String> = [Vocabulary.model, "PortModel"]
     package static let modelHostMessage = "@TLAModel requires a struct."
 
-    package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
-        declaration.attributes.attribute(Vocabulary.model) ?? declaration.attributes.attribute("PortModel")
+    package static func modelAttribute(
+        in declaration: some DeclGroupSyntax, names: Set<String> = Gate.builtInModels
+    ) -> AttributeSyntax? {
+        declaration.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first { names.contains(attributeName($0) ?? "") }
     }
 
     /// The macro may be invoked under a custom name. It always supplies a model at the root.
@@ -25,8 +28,10 @@ extension Gate {
     /// author's syntax so the macro can offer fixes at the original tokens.
     /// `nestedInModel` is true for a model declared inside another model. The outer
     /// model's machine sets this model's state, so a stored `var` there needs `fileprivate(set)`, not `private(set)`.
-    package static func authoringDiagnostics(in model: StructDeclSyntax, nestedInModel: Bool = false) -> [SwiftDiagnostics.Diagnostic] {
-        var pass = Pass(model: model, nestedInModel: nestedInModel)
+    package static func authoringDiagnostics(
+        in model: StructDeclSyntax, nestedInModel: Bool = false, modelNames: Set<String> = Gate.builtInModels
+    ) -> [SwiftDiagnostics.Diagnostic] {
+        var pass = Pass(model: model, nestedInModel: nestedInModel, modelNames: modelNames)
         pass.run()
         return pass.found.sorted { $0.position < $1.position }
     }
@@ -83,12 +88,8 @@ extension Gate {
 private struct Pass {
     let model: StructDeclSyntax
     let nestedInModel: Bool
+    let modelNames: Set<String>
     var found: [SwiftDiagnostics.Diagnostic] = []
-
-    init(model: StructDeclSyntax, nestedInModel: Bool) {
-        self.model = model
-        self.nestedInModel = nestedInModel
-    }
 
     private var functions: [FunctionDeclSyntax] {
         model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
@@ -173,7 +174,7 @@ private struct Pass {
     // MARK: Rule 3: no reference types in stored state.
 
     private mutating func checkReferenceTypes() {
-        let declared = NestedDeclarations(model: model)
+        let declared = NestedDeclarations(model: model, modelNames: modelNames)
         for reference in declared.referenceTypes {
             let kind = reference.is(ActorDeclSyntax.self) ? "an actor" : "a class"
             guard let name = reference.asProtocol(NamedDeclSyntax.self)?.name else { continue }
@@ -371,7 +372,7 @@ private struct Pass {
     // MARK: Rule 6: no unsafe pointers or unchecked references.
 
     private mutating func checkUnsafe() {
-        let tokens = ModelTokens(root: model)
+        let tokens = ModelTokens(root: model, modelNames: modelNames)
         tokens.walk(model)
         for token in tokens.tokens {
             if case .stringSegment = token.tokenKind { continue }
@@ -390,7 +391,7 @@ private struct Pass {
     private mutating func checkHiddenInputs() {
         let names = DeclaredNames(viewMode: .sourceAccurate)
         names.walk(model)
-        let references = HiddenInputReferences(root: model, declared: names.names)
+        let references = HiddenInputReferences(root: model, declared: names.names, modelNames: modelNames)
         references.walk(model)
         for reference in references.found {
             report(.hiddenInput, at: reference,
@@ -550,34 +551,26 @@ private func isStored(_ binding: PatternBindingSyntax) -> Bool {
     return accessors.allSatisfy { observers.contains($0.accessorSpecifier.tokenKind) }
 }
 
-/// Whether a declaration is a model of its own, declared inside another. It gets its own expansion and its own pass.
-private func isNestedModel(_ node: some SyntaxProtocol) -> Bool {
-    guard let structure = node.as(StructDeclSyntax.self) else { return false }
-    return structure.attributes.contains {
-        guard let attribute = $0.as(AttributeSyntax.self) else { return false }
-        let name = attributeName(attribute)
-        return name == "TLAModel" || name == "PortModel"
-    }
-}
-
 // MARK: - Visitors
 
 /// The classes and actors declared anywhere inside the model, the stored properties of the model and of the structs
 /// inside it, and the payloads of the enum cases inside it.
 private final class NestedDeclarations: SyntaxVisitor {
     let root: StructDeclSyntax
+    let modelNames: Set<String>
     var referenceTypes: [DeclSyntax] = []
     var storedVariables: [VariableDeclSyntax] = []
     var casePayloads: [EnumCaseParameterSyntax] = []
 
-    init(model: StructDeclSyntax) {
+    init(model: StructDeclSyntax, modelNames: Set<String>) {
+        self.modelNames = modelNames
         root = model
         super.init(viewMode: .sourceAccurate)
         walk(model)
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.id != root.id, isNestedModel(node) { return .skipChildren }
+        if node.id != root.id, Gate.modelAttribute(in: node, names: modelNames) != nil { return .skipChildren }
         for member in node.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }) else { continue }
@@ -701,15 +694,17 @@ private final class StartingValueWords: SyntaxVisitor {
 /// Every token of the model, outside the models nested in it.
 private final class ModelTokens: SyntaxVisitor {
     let root: StructDeclSyntax
+    let modelNames: Set<String>
     var tokens: [TokenSyntax] = []
 
-    init(root: StructDeclSyntax) {
+    init(root: StructDeclSyntax, modelNames: Set<String>) {
+        self.modelNames = modelNames
         self.root = root
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        node.id != root.id && isNestedModel(node) ? .skipChildren : .visitChildren
+        node.id != root.id && Gate.modelAttribute(in: node, names: modelNames) != nil ? .skipChildren : .visitChildren
     }
 
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
@@ -764,17 +759,19 @@ private final class DeclaredNames: SyntaxVisitor {
 /// References to a hidden input anywhere in the model: a call or member access through one of the listed names.
 private final class HiddenInputReferences: SyntaxVisitor {
     let root: StructDeclSyntax
+    let modelNames: Set<String>
     let declared: Set<String>
     var found: [DeclReferenceExprSyntax] = []
 
-    init(root: StructDeclSyntax, declared: Set<String>) {
+    init(root: StructDeclSyntax, declared: Set<String>, modelNames: Set<String>) {
+        self.modelNames = modelNames
         self.root = root
         self.declared = declared
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        node.id != root.id && isNestedModel(node) ? .skipChildren : .visitChildren
+        node.id != root.id && Gate.modelAttribute(in: node, names: modelNames) != nil ? .skipChildren : .visitChildren
     }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {

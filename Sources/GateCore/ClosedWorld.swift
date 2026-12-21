@@ -34,6 +34,7 @@ struct ClosedWorld {
     let file: String
     let hasModel: Bool
     var libraries: Set<String> = []
+    var modelNames = Gate.builtInModels
     private(set) var refusals: [Refusal] = []
 
     private func span(_ node: some SyntaxProtocol) -> SourceSpan {
@@ -50,8 +51,9 @@ struct ClosedWorld {
 
     private final class Declarations: SyntaxVisitor {
         var models: [AttributeSyntax] = []
+        var modelNames: Set<String> = []
         override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
-            if let name = attributeName(node), name == Vocabulary.model || name == "PortModel" { models.append(node) }
+            if let name = attributeName(node), modelNames.contains(name) { models.append(node) }
             return .visitChildren
         }
 
@@ -64,6 +66,7 @@ struct ClosedWorld {
 
     mutating func scan(_ tree: SourceFileSyntax) {
         let all = Declarations(viewMode: .sourceAccurate)
+        all.modelNames = modelNames
         all.walk(tree)
         aliases = all.found
         // Every model in a successful module check needs a record. Never silently omit a
@@ -74,7 +77,7 @@ struct ClosedWorld {
                 continue
             }
             let parent = model.parent?.parent?.parent
-            if let outer = parent?.parent?.as(StructDeclSyntax.self), Gate.modelAttribute(in: outer) != nil { continue }
+            if let outer = parent?.parent?.as(StructDeclSyntax.self), Gate.modelAttribute(in: outer, names: modelNames) != nil { continue }
             if parent?.id != tree.id {
                 refuse(mark, "Declare the model at file scope, outside conditional compilation, so the gate can check it.")
             }

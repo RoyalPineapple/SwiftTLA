@@ -33,6 +33,6 @@ let package = Package(
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
             .product(name: "SwiftTLACompiler", package: "SwiftTLA")
-        ])
+        ], plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")])
     ]
 )

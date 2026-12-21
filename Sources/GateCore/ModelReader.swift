@@ -14,6 +14,7 @@ struct ModelReader {
     /// The bound on each property that holds copies, by its name, as `#check` takes `copies: [\.lights: 3]`.
     var copies: [String: Int] = [:]
     var declarationFiles: [SyntaxIdentifier: String] = [:]
+    var modelNames = Gate.builtInModels
 
     /// The target’s file-level enum and struct declarations.
     let shared: [EnumDeclSyntax]
@@ -40,7 +41,7 @@ struct ModelReader {
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .filter { Gate.modelAttribute(in: $0) == nil }
+            .filter { Gate.modelAttribute(in: $0, names: modelNames) == nil }
         let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
         var waiting = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + aliases.map(DeclSyntax.init)
@@ -788,7 +789,7 @@ struct ModelReader {
         }
 
         var reset: [Stmt] = []
-        if let argument = Gate.modelAttribute(in: declaration)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
+        if let argument = Gate.modelAttribute(in: declaration, names: modelNames)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
             guard let access = argument.expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "self",
                 let name = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
                 let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
