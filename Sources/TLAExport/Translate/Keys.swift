@@ -19,15 +19,23 @@ extension Translator {
         }
     }
 
-    func keyConstants() throws(ExportDefect) -> [ExportedConfiguration.Constant] {
+    func keyConstants(_ declarations: inout [TLADeclaration]) throws(ExportDefect) -> [ExportedConfiguration.Constant] {
         let domains = model.keyDomains
         let configured = model.settings.allSatisfy { $0.value != nil }
         var constants: [ExportedConfiguration.Constant] = []
         for (name, parameter) in zip(names.keys, model.keyParameters) {
+            let values = domains[parameter, default: []]
+            let replace = values.contains { if case .int(let number) = $0 { number < 0 } else { false } }
             var members: [TLA] = []
-            for value in domains[parameter, default: []] { members.append(try key(value, configuration: true)) }
+            for value in values { members.append(try key(value, configuration: !replace)) }
             let domain = TLA.set(members.sorted { $0.text < $1.text })
-            constants.append(.init(name: name, value: configured ? domain.text : nil))
+            if configured && replace {
+                let definition = names.fresh("__SwiftTLAKeys_" + name.text)
+                declarations.append(.define(definition, as: domain))
+                constants.append(.init(name: name, value: definition.text, replacement: true))
+            } else {
+                constants.append(.init(name: name, value: configured ? domain.text : nil))
+            }
         }
         return constants
     }

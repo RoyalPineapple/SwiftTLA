@@ -38,7 +38,8 @@ struct SumSequenceSourceContractTests {
         let model = try checked.configured(with: configuration.formalParameters())
         #expect(model.hasUnboundedInitialDomain)
         let bundle = try model.exported()
-        #expect(bundle.configuration.contains("CONSTANT Values = {-2, 1}"))
+        #expect(bundle.configuration.contains("CONSTANT Values <- __SwiftTLASetting0"))
+        #expect(bundle.tla.contains("__SwiftTLASetting0 == {-2, 1}"))
         // A configuration field states no domain unless it carries `@In`, so `Values` is a CONSTANT without an ASSUME.
         #expect(bundle.tla.contains("CONSTANT Values"))
         #expect(!bundle.tla.contains("ASSUME Values"))

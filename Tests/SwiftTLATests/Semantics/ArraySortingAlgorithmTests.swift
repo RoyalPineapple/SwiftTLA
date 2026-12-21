@@ -1,6 +1,7 @@
 import Foundation
 import SortAlgorithmsExampleModel
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -81,28 +82,28 @@ private enum Algorithm: String, CaseIterable, Sendable {
     }
 
     /// The exported TLA+ of one checked run, and the number of states the generated machine finds for it.
-    func export(_ input: [Int]) throws -> (rendered: RenderedSpecification, states: Int) {
+    func export(_ input: [Int]) throws -> (rendered: any GraphSpecification, states: Int) {
         switch self {
         case .bubble:
             let scenario = ArraySortingChecks.bubble("input", input: input)
             let graph = try scenario.explore(maximumStates: 100_000)
             #expect(graph.safetyViolations.isEmpty)
-            return (try compiledFixture(BubbleSort.self, in: fixtures).render(validation: scenario), graph.transitions.count)
+            return (try checkedScenario(scenario, in: fixtures), graph.transitions.count)
         case .insertion:
             let scenario = ArraySortingChecks.insertion("input", input: input)
             let graph = try scenario.explore(maximumStates: 100_000)
             #expect(graph.safetyViolations.isEmpty)
-            return (try compiledFixture(InsertionSort.self, in: fixtures).render(validation: scenario), graph.transitions.count)
+            return (try checkedScenario(scenario, in: fixtures), graph.transitions.count)
         case .selection:
             let scenario = ArraySortingChecks.selection("input", input: input)
             let graph = try scenario.explore(maximumStates: 100_000)
             #expect(graph.safetyViolations.isEmpty)
-            return (try compiledFixture(SelectionSort.self, in: fixtures).render(validation: scenario), graph.transitions.count)
+            return (try checkedScenario(scenario, in: fixtures), graph.transitions.count)
         case .merge:
             let scenario = ArraySortingChecks.merge("input", input: input)
             let graph = try scenario.explore(maximumStates: 100_000)
             #expect(graph.safetyViolations.isEmpty)
-            return (try compiledFixture(MergeSort.self, in: fixtures).render(validation: scenario), graph.transitions.count)
+            return (try checkedScenario(scenario, in: fixtures), graph.transitions.count)
         }
     }
 
@@ -179,47 +180,24 @@ struct ArraySortingAlgorithmTests {
             let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: true)
             return bundle.files.map(\.tla).joined(separator: "\n")
         }
-        // A swap is one EXCEPT with two updates. Each new value reads the array before the step.
-        let bubble = try module(.bubble)
-        let first = "((cursor - 1) + 1)"
-        let second = "(cursor + 1)"
-        let bubbleSwap = "[items EXCEPT ![\(first)] = items[\(second)], ![\(second)] = items[\(first)]]"
-        #expect(bubble.contains(bubbleSwap))
-        // Check the swap's two failure operators inside the surrounding checked arithmetic.
-        // An out-of-bounds second index is reported only after the first index is found in the array.
-        let bubbleLines = bubble.split(separator: "\n")
-        let swapFailures = bubbleLines.filter {
-            $0.hasPrefix("__SwiftTLASequenceIndexOutOfBoundsFailure") && $0.contains(#"pc = "swap""#)
+        // A swap reads each element from the original array, even after the first write.
+        for (algorithm, first, second) in [(Algorithm.bubble, "cursor - 1", "cursor"),
+                                          (.insertion, "cursor - 2", "cursor - 1"),
+                                          (.selection, "start - 1", "smallest - 1")] {
+            let swap = try module(algorithm)
+            #expect(swap.contains("LET leftIndex == \(first) IN LET rightIndex == \(second) IN"))
+            #expect(swap.contains("[[items EXCEPT ![rightIndex + 1] = items[leftIndex + 1]] EXCEPT ![leftIndex + 1] = items[rightIndex + 1]]"))
+            let bounds = try #require(swap.split(separator: "\n").first { $0.contains("_defined ==") && $0.contains("leftIndex") })
+            let left = try #require(bounds.range(of: #"leftIndex \in 0..Len(items) - 1"#))
+            let right = try #require(bounds.range(of: #"rightIndex \in 0..Len(items) - 1"#))
+            #expect(left.lowerBound < right.lowerBound)
         }
-        try #require(swapFailures.count == 2)
-        let firstOutOfBounds = "~((\(first) \\in DOMAIN (items)))"
-        let secondOutOfBounds = "~((\(second) \\in DOMAIN (items)))"
-        #expect(swapFailures[0].contains("THEN \(firstOutOfBounds) ELSE FALSE)"))
-        #expect(!swapFailures[0].contains(secondOutOfBounds))
-        #expect(swapFailures[1].contains("(IF (\(first) \\in DOMAIN (items)) THEN \(secondOutOfBounds) ELSE FALSE)"))
-        for (failure, index) in zip(swapFailures, [first, second]) {
-            let failureName = failure.prefix { $0 != " " }
-            let operandsName = failureName.replacingOccurrences(of: "Failure", with: "Operands")
-            #expect(bubbleLines.contains { $0 == "\(operandsName) == <<\(index), Len(items)>>" })
-        }
-        #expect(try module(.insertion).contains(
-            "[items EXCEPT ![((cursor - 2) + 1)] = items[\(first)], ![\(first)] = items[((cursor - 2) + 1)]]"))
-        let selectionLeft = "((start - 1) + 1)"
-        let selectionRight = "((smallest - 1) + 1)"
-        #expect(try module(.selection).contains(
-            "[items EXCEPT ![\(selectionLeft)] = items[\(selectionRight)], ![\(selectionRight)] = items[\(selectionLeft)]]"))
-        // A replacement is one EXCEPT with one update. The read of the new value is checked before the written index.
         let merge = try module(.merge)
-        let write = "((copied - 1) + 1)"
-        let read = "((copied - low) + 1)"
-        let mergeWrite = "[items EXCEPT ![\(write)] = output[\(read)]]"
-        #expect(merge.contains(mergeWrite))
-        let failure = try #require(merge.split(separator: "\n").first { line in
-            line.hasPrefix("__SwiftTLASequenceIndexOutOfBoundsFailure") && line.contains("~((\(write) \\in DOMAIN (items)))")
-        })
-        let reachedRead = try #require(failure.range(of: "\(read) \\in DOMAIN (output)"))
-        let failedWrite = try #require(failure.range(of: "~((\(write) \\in DOMAIN (items)))"))
-        #expect(reachedRead.lowerBound < failedWrite.lowerBound)
+        #expect(merge.contains("[items EXCEPT ![copied - 1 + 1] = output[copied - low + 1]]"))
+        let check = try #require(merge.split(separator: "\n").first { $0.hasPrefix("copyOne_defined ==") })
+        let read = try #require(check.range(of: #"copied - low \in 0..Len(output) - 1"#))
+        let write = try #require(check.range(of: #"copied - 1 \in 0..Len(items) - 1"#))
+        #expect(read.lowerBound < write.lowerBound)
     }
 
     @Test("TLC checks each exported sorting model and finds the same number of states",

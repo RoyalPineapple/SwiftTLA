@@ -53,10 +53,11 @@ package struct GeneratedSurface: Sendable {
             /// For each parameter with `@In(values)`, the name of the methods of the author's struct the macro declares for
             /// the values and their membership (`StructModelSyntax.domainFunctions`); `nil` for a parameter without one.
             package var domains: [String?] = []
-            /// Every point at which the method can refuse or throw comes before its first write, and it makes no choice
-            /// (`InPlaceStepSyntax`). A run to completion takes such a step on the state it holds, in place.
-            package var refusesBeforeWriting = false
         }
+
+        /// Actions and turns that can refuse only before their first write and never make a choice.
+        /// A run to completion can take them on the state it holds, in place.
+        package var inPlaceSteps: Set<String> = []
 
         /// The empty value, `[]` or `[:]`, of each stored state property declared with an array, set or dictionary type,
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes

@@ -1,10 +1,5 @@
-import Foundation
 import Testing
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 
 @Suite("Conditional step proof input")
 struct ConditionalStepProofTests {
@@ -21,6 +16,10 @@ struct ConditionalStepProofTests {
             #expect(successor.state.chooseFirst == !machine.state.chooseFirst)
             #expect(try !successor.isEnabled(.choose))
         }
-        _ = try compiledFixture(ConditionalStepProofModel.self, in: "ConditionalStepProofFixtures.swift").render().tlaBundle.root.tla
+        let turn = try CheckedTurn(machine: ConditionalStepProofModel.Machine.self, in: "ConditionalStepProofFixtures.swift")
+        let step = try turn.definition("choose")
+        #expect(step.contains("IF ~chooseFirst THEN"))
+        #expect(step.contains("value' = 1"))
+        #expect(step.contains("value' = 2"))
     }
 }

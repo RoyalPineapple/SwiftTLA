@@ -1,6 +1,5 @@
 import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
@@ -30,10 +29,6 @@ struct CompileTimeAlgorithmTLCTests {
         ([1, 0, 2], [[2, 3], [3], []], [1, 3])
     ]
 
-    private static func source(_ name: String) -> URL {
-        packageRoot().appendingPathComponent("Sources/EngineModels/\(name).swift")
-    }
-
     @Test("TLC and generated dependency ordering agree on the complete labeled graph and selected outcomes",
           .enabled(if: pinnedTLCIsInstalled), arguments: orderings.indices)
     func tlcFindsTheOrderingStates(index: Int) throws {
@@ -43,8 +38,7 @@ struct CompileTimeAlgorithmTLCTests {
         let maximumStates = 100_000
         let graph = try scenario.explore(maximumStates: maximumStates)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try CompiledModel(contentsOf: Self.source("DependencyOrder"), declarationNamed: "DependencyOrder")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/DependencyOrder.swift")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let (nativeReport, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario,
@@ -61,8 +55,7 @@ struct CompileTimeAlgorithmTLCTests {
             checking: Set(ShortestTraceSearch.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try CompiledModel(contentsOf: Self.source("ShortestTraceSearch"), declarationNamed: "ShortestTraceSearch")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "reachable-set-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
@@ -82,8 +75,7 @@ struct CompileTimeAlgorithmTLCTests {
             checking: Set(PostOrderClosure.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try CompiledModel(contentsOf: Self.source("PostOrderClosure"), declarationNamed: "PostOrderClosure")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/PostOrderClosure.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "post-order-closure-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
@@ -103,8 +95,7 @@ struct CompileTimeAlgorithmTLCTests {
             checking: Set(VisibleSymbols.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try CompiledModel(contentsOf: Self.source("VisibleSymbols"), declarationNamed: "VisibleSymbols")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/VisibleSymbols.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "visible-symbols-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
@@ -117,8 +108,7 @@ struct CompileTimeAlgorithmTLCTests {
             checking: Set(InitializationCertificate.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try CompiledModel(contentsOf: Self.source("InitializationCertificate"),
-                                         declarationNamed: "InitializationCertificate").render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/InitializationCertificate.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "initialization-certificate-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
@@ -132,8 +122,7 @@ struct CompileTimeAlgorithmTLCTests {
             checking: Set(ValueNumbering.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try CompiledModel(contentsOf: Self.source("ValueNumbering"), declarationNamed: "ValueNumbering")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ValueNumbering.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "value-numbering-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }

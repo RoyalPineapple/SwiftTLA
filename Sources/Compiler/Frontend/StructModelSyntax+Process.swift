@@ -10,6 +10,8 @@ extension StructModelSyntax {
         let parameter: Parameter?
         let awaited: [String: Set<String>]
         let stepResults: [String: Gate.StepResult]
+        let checked: SwiftTLACheckedModel.Model.Process?
+        let diagnostic: SourceParseDiagnostic?
         var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
@@ -25,7 +27,9 @@ extension StructModelSyntax {
             if let written = method.signature.returnClause?.type, result.kind.mayPend {
                 try primitives.validate(.init(primitive: .progress, qualified: result.qualified), at: written)
             }
-            return ActionMethod(function: method, formalName: try ParserSession.structHelperName(method),
+            let turn = checked?.turns.first { $0.method.swift == method.name.text }
+            let name = try turn?.sourceLabel ?? ParserSession.structHelperName(method)
+            return ActionMethod(function: method, formalName: name,
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
                 fairness: nil, fairnessProjection: nil, isProcessTurn: true,
                 turnResult: result)
@@ -34,7 +38,7 @@ extension StructModelSyntax {
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
             _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
-            mapsPosition: Bool, checked: SwiftTLACheckedModel.Model.Process?
+            mapsPosition: Bool
         ) -> String {
             var source = "\n"
             // Swift checks the original instance procedures and static process
@@ -121,7 +125,10 @@ extension StructModelSyntax {
             Parameter(label: "process", name: id.name, type: id.type, domain: id.domain, syntax: id.syntax)
         }
         return ProcessMethod(function: method, parameter: parameter,
-            awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:])
+            awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:],
+            checked: checked?.process, diagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {
+                SourceParseDiagnostic(message: $0.message, source: $0.node)
+            })
     }
 }
 

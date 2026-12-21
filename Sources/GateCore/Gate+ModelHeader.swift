@@ -84,11 +84,20 @@ extension Gate {
         if let argument = modelAttribute(in: model, names: names)?.argumentList?.first(where: { $0.label?.text == "named" }) {
             throw HeaderError(message: "Write `@TLAName(\"Name\") @TLAModel` to give the module another TLA+ name.", source: Syntax(argument))
         }
-        let nonMethods = model.memberBlock.members.compactMap { member -> AttributeListSyntax? in
-            guard !member.decl.is(FunctionDeclSyntax.self) else { return nil }
-            return member.decl.asProtocol(WithAttributesSyntax.self)?.attributes
+        let checking: Set<String> = [Vocabulary.invariant, Vocabulary.reachable, Vocabulary.temporal, Vocabulary.assumption,
+            Vocabulary.constraint, Vocabulary.actionConstraint, Vocabulary.stateView, Vocabulary.symmetry, Vocabulary.fairness]
+        var nonMethods = [model.attributes]
+        for member in model.memberBlock.members {
+            guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
+            for entry in attributes {
+                guard let attribute = entry.as(AttributeSyntax.self), attributeName(attribute) == nil,
+                      let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.identifier?.name,
+                      checking.contains(name) else { continue }
+                throw HeaderError(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
+            }
+            if !member.decl.is(FunctionDeclSyntax.self) { nonMethods.append(attributes) }
         }
-        for attributes in [model.attributes] + nonMethods {
+        for attributes in nonMethods {
             for entry in attributes {
                 guard let attribute = entry.as(AttributeSyntax.self), let name = attributeName(attribute),
                       [Vocabulary.action, Vocabulary.process, Vocabulary.step].contains(name) else { continue }

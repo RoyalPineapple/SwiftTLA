@@ -37,7 +37,7 @@ extension ExprReader {
             let names = Self.twoParameters(closure),
             closure.statements.count == 1, let statement = closure.statements.first,
             let expression = statement.item.as(ExprSyntax.self) ?? statement.item.as(ReturnStmtSyntax.self)?.expression,
-            supported(expression, names: names)
+            left || supported(expression, names: names)
         else { throw refuse(call, form) }
         let at = span(call)
         let seed = try read(initial.expression, &scope)
@@ -45,13 +45,43 @@ extension ExprReader {
         let id = HelperID(scope.nextHelper)
         let slot = scope.specializations.generated.count
         scope.specializations.generated.append(.init(node: closure.leftBrace))
-        let value = try scope.reserving(["items", "seed"]) { (inner: inout Scope) throws(Refusal) in
-            try foldBody(input.type, seed: seed.type, closure: closure, id: id, left: left, scope: &inner)
+        let captures = left ? foldCaptures(closure, excluding: names, in: scope) : []
+        let parameters: [Model.Helper.Parameter] = [
+            .init(name: Name("items"), type: input.type), .init(name: Name("seed"), type: seed.type)
+        ] + captures.enumerated().map { index, capture in
+            .init(name: Name(capture.name, tla: "captured\(index)"), type: capture.value.type)
+        }
+        let value = try scope.reserving(parameters.map { $0.name.tla ?? $0.name.swift }) { (inner: inout Scope) throws(Refusal) in
+            if !left { return try foldBody(input.type, seed: seed.type, closure: closure, id: id, left: false, scope: &inner) }
+            // The first two parameters belong to the recursive operator. Only the
+            // closure's explicit inputs and captures are visible to the Swift body.
+            let inputs = [("", input.type), ("", seed.type)] + captures.map { ($0.name, $0.value.type) }
+            return try inner.specialized(parameters: inputs, forwarded: inner.forwarded, closure: true) { (body: inout Scope) throws(Refusal) in
+                try foldBody(input.type, seed: seed.type, closure: closure, id: id, left: true,
+                    captures: captures.map(\.value.type), scope: &body)
+            }
         }
         let name = Name("SwiftSequenceFold\(slot)")
-        scope.specializations.generated[slot].helper = .init(name: name, parameters: [
-            .init(name: Name("items"), type: input.type), .init(name: Name("seed"), type: seed.type)
-        ], value: value, span: at)
-        return .call(id, [input, seed], result: seed.type, at: at)
+        scope.specializations.generated[slot].helper = .init(name: name, parameters: parameters, value: value, span: at)
+        return .call(id, [input, seed] + captures.map(\.value), result: seed.type, at: at)
+    }
+
+    /// Lift caller bindings into parameters. Reads of model fields stay reads of
+    /// that state, while a same-named local must keep its value at the call site.
+    private func foldCaptures(
+        _ closure: ClosureExprSyntax, excluding names: [String], in scope: Scope
+    ) -> [(name: String, value: Expr)] {
+        var seen = Set(names)
+        var captures: [(String, Expr)] = []
+        for token in closure.statements.tokens(viewMode: .sourceAccurate) {
+            guard let reference = token.parent?.as(DeclReferenceExprSyntax.self),
+                reference.parent?.as(MemberAccessExprSyntax.self)?.declName != reference,
+                seen.insert(token.text).inserted, let value = scope.reference(token.text, at: span(reference)) else { continue }
+            switch value.kind {
+            case .local, .parameter: captures.append((token.text, value))
+            default: break
+            }
+        }
+        return captures
     }
 }

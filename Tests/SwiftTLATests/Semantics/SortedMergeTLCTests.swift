@@ -1,7 +1,7 @@
 import Foundation
 import SortedMergeExampleModel
 import SwiftTLA
-import SwiftTLACompiler
+import UpstreamParity
 import Testing
 
 /// The pinned TLC, run on the sorted-merge example's exported TLA+, finds the states the generated machine finds.
@@ -15,10 +15,7 @@ struct SortedMergeTLCTests {
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
 
-        let source = packageRoot()
-            .appendingPathComponent("Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift")
-        let rendered = try CompiledModel(contentsOf: source, declarationNamed: "SortedMerge")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "../../Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "sorted-merge-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
         print("SortedMerge: \(scenario.name), generated machine \(graph.transitions.count) states, TLC \(distinct)")

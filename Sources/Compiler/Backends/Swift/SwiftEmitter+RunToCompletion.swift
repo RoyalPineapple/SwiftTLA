@@ -263,7 +263,7 @@ extension SwiftEmitter {
     func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
               let (name, labels) = authoredMethod(of: step.compiledAction), labels.isEmpty,
-              authored.actions[name]?.refusesBeforeWriting == true,
+              authored.inPlaceSteps.contains(name),
               program.behavior.enabledActionDependencies[step.compiledAction]?.isEmpty != false else { return nil }
         guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
         guard let index = process.turns.firstIndex(where: { $0.name == name }) else { return nil }

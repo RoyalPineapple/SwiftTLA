@@ -86,8 +86,6 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
-    let checkedProcess: SwiftTLACheckedModel.Model.Process?
-    let processDiagnostic: SourceParseDiagnostic?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
@@ -105,16 +103,16 @@ package struct StructModelSyntax {
 
     /// What the generated machine needs to build the author's struct and call its `@Action` methods.
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
-        let methods = actions.map { action in
+        let methods = actions.filter { !$0.isProcessTurn }.map { action in
             (action.function.name.sourceIdentifierName, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
-                domains: action.isProcessTurn ? [] : action.parameters.indices.map {
+                domains: action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
                 }))
         }
         var facts = GeneratedSurface.AuthoredStruct(
-            actions: Dictionary(methods) { first, _ in first }, process: checkedProcess,
+            actions: Dictionary(methods) { first, _ in first }, process: process?.checked,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
@@ -422,10 +420,7 @@ package struct StructModelSyntax {
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
         return Self(model: model, state: state, settings: configuration, constants: constants,
-            derived: derived, process: process, checkedModel: checked?.model, checkedProcess: checked?.process,
-            processDiagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {
-                SourceParseDiagnostic(message: $0.message, source: $0.node)
-            },
+            derived: derived, process: process, checkedModel: checked?.model,
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
@@ -526,7 +521,7 @@ package struct StructModelSyntax {
     /// The action enum and the dispatch table share the same case names and labels.
     var actionCases: [ActionMethod] {
         actions + procedures.flatMap(\.turns).map { turn in
-            let name = checkedProcess?.plan?.turns.first { $0.name == turn.swiftName }?.action ?? turn.formalName
+            let name = process?.checked?.turns.first { $0.name == turn.swiftName }?.action ?? turn.formalName
             return ActionMethod(function: turn.function, formalName: name,
                 swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
                 parameters: turn.parameters, fairness: nil, fairnessProjection: nil)
@@ -578,8 +573,7 @@ package struct StructModelSyntax {
         }
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
-                procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil,
-                checked: checkedProcess)
+                procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }
@@ -661,14 +655,8 @@ package struct StructModelSyntax {
         var property: CheckingProperty?
         for entry in attributes {
             guard let attribute = entry.as(AttributeSyntax.self) else { continue }
-            guard let kind = SourceDeclarationTypes.attributeName(attribute) else {
-                if let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.sourceIdentifierName,
-                   CheckingProperty.Role(rawValue: name) != nil {
-                    throw SourceParseDiagnostic(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
-                }
-                continue
-            }
-            guard let role = CheckingProperty.Role(rawValue: kind) else { continue }
+            guard let kind = SourceDeclarationTypes.attributeName(attribute),
+                  let role = CheckingProperty.Role(rawValue: kind) else { continue }
             guard property == nil else {
                 throw SourceParseDiagnostic(message: "Give each checking property only one role.", source: attribute)
             }
