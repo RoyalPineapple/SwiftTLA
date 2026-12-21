@@ -83,6 +83,7 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
+    let resolvedProcess: SwiftTLACheckedModel.Model.Process?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
@@ -232,8 +233,7 @@ package struct StructModelSyntax {
     /// A procedure at the entry has no calling step to create a frame. The
     /// checked plan already identifies its first step and its return site.
     var checkedProcess: SwiftTLACheckedModel.Model.Process? {
-        guard let own = checkedModel?.processes.first(where: { $0.path.isEmpty && $0.plan != nil }),
-              let plan = own.plan else { return nil }
+        guard let own = resolvedProcess, let plan = own.plan else { return nil }
         if !procedures.isEmpty, procedures.allSatisfy({ $0.function.signature.returnClause == nil }),
            !plan.locals.contains(where: { $0.start != nil }), let entry = plan.entry,
            actions.contains(where: { $0.isProcessTurn && $0.function.name.text == own.positions.cases[entry].name }) {
@@ -419,14 +419,14 @@ package struct StructModelSyntax {
     }
 
     package static func read(
-        _ declaration: some DeclGroupSyntax, checkedModel: SwiftTLACheckedModel.Model? = nil
+        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil
     ) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
         // Every reader of a model reads it without `throws` and `try`, and with its model words as calls, whichever
         // entry it came through.
         try ModelWordSyntax.rejectOldSpellings(in: model)
         if let throwing = ThrowingActionSyntax(model) {
-            var read = try read(throwing.declaration, checkedModel: checkedModel)
+            var read = try read(throwing.declaration, checked: checked)
             read?.throwingMethods = throwing.throwingMethods
             return read
         }
@@ -532,7 +532,8 @@ package struct StructModelSyntax {
             initialDomains[name] = try primitives.anyOfArgument(in: initial)
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
-            derived: derived, process: process, checkedModel: checkedModel, procedures: procedures, effectDeclaration: effects?.name,
+            derived: derived, process: process, checkedModel: checked?.model, resolvedProcess: checked?.process,
+            procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
     }
@@ -697,7 +698,7 @@ package struct StructModelSyntax {
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
                 procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil,
-                checked: checkedModel?.processes.first { $0.path.isEmpty && $0.plan != nil })
+                checked: resolvedProcess)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

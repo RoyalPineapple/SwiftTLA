@@ -374,7 +374,7 @@ extension ModelExpansion {
         do {
             let (compiled, syntax) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
-                invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checkedModel: checked?.model)
+                invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let facts = DeclarationFacts(compiled, types: NativeTypeDeclarations(model: compiled))
             let surface = includeSurface ? try structModelDeclarations(of: node, model, syntax: syntax, facts: facts) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, facts: facts, ownPart: ownPart)
@@ -408,8 +408,8 @@ extension ModelExpansion {
         } else {
             view = declaration
         }
-        let checked = view.as(StructDeclSyntax.self).flatMap { Gate.check(declaration: $0).model }
-        guard let model = try StructModelSyntax.read(view, checkedModel: checked) else { return [] }
+        let checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        guard let model = try StructModelSyntax.read(view, checked: checked) else { return [] }
         return try structModelDeclarations(of: node, declaration, syntax: model, facts: facts)
     }
 
@@ -631,7 +631,7 @@ extension ModelExpansion {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
         let checked = Gate.check(declaration: model)
         guard checked.diagnostics.isEmpty,
-              let syntax = try? StructModelSyntax.read(model, checkedModel: checked.model), syntax.header.state != nil else { return [] }
+              let syntax = try? StructModelSyntax.read(model, checked: checked), syntax.header.state != nil else { return [] }
         var extensions: [ExtensionDeclSyntax] = []
         if let loading = syntax.loadingInitializer {
             extensions.append(try loadingExtension(of: type, members: [loading]))
