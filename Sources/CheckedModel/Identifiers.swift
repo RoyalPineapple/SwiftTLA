@@ -40,6 +40,9 @@ public struct Name: Hashable, Sendable {
     public let swift: String
     public let tla: String?
 
+    /// Use the same key as SwiftSyntax's identifier, preserving the original token in `swift`.
+    package var unescapedSwift: String { Self.unescaped(swift) }
+
     /// The spelling used for lookup when a Swift keyword was written in backticks.
     package static func unescaped(_ name: String) -> String {
         guard name.count > 1, name.hasPrefix("`"), name.hasSuffix("`") else { return name }

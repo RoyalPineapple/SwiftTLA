@@ -18,6 +18,8 @@ struct SystemInvariantQueryTests {
                 let model = ReviewOwner(inspection: .init(phase: phase, probe: phase == .temporal),
                     resolution: .init(pending: pending, finished: false))
                 #expect(model.satisfies(.exactlyOneReview) == expected)
+                #expect(state.satisfies(.`continue`) == (!pending || phase != .idle))
+                #expect(model.satisfies(.`continue`) == (!pending || phase != .idle))
                 if state.satisfies(.exactlyOneReview) { valid += 1 }
             }
         }
@@ -38,6 +40,9 @@ struct SystemInvariantQueryTests {
         #expect(try machine.satisfiesAll)
         #expect(Machine.formalPropertyNames[.exactlyOneReview] == "ConsistentReview")
         #expect(Machine.claimSwiftNames[.exactlyOneReview] == "exactlyOneReview")
+        #expect(try machine.satisfies(ReviewOwner.Invariant.`continue`))
+        #expect(Machine.formalPropertyNames[.`continue`] == "ReviewHasStarted")
+        #expect(Machine.claimSwiftNames[.`continue`] == "continue")
 
         try machine.step(.probeEarly)
         let snapshot = machine.snapshot
