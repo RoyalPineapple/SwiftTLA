@@ -12,8 +12,7 @@ package struct VoucherRedeemModel {
     package enum Participant: CaseIterable {
         case holder1, holder2, holder3, collector1, collector2, collector3
     }
-    // Upstream messages are records with a `type` field. The two prepared messages share the
-    // type "Prepared" upstream; here each kind of sender has its own tag so the cases stay distinct.
+
     @TLATag("type")
     package enum Message: Hashable, Sendable {
         @TLAName("HolderPrepared") case holderPrepared(vh: Participant)
@@ -29,8 +28,12 @@ package struct VoucherRedeemModel {
         case done, working
     }
 
-    package enum ParticipantPhase: String, CaseIterable {
-        case aborted, holding, prepared, redeemed, waiting
+    package enum HolderPhase: String, CaseIterable {
+        case holding, prepared, redeemed, aborted
+    }
+
+    package enum CollectorPhase: String, CaseIterable {
+        case waiting, prepared, redeemed, aborted
     }
 
     package enum ProviderPhase: String, CaseIterable {
@@ -44,8 +47,8 @@ package struct VoucherRedeemModel {
 
     @TLAName("vState") private(set) package var voucherStatus: TotalMap<Voucher, VoucherStatus>
     @TLAName("vlcState") private(set) package var lifecyclePhase: TotalMap<Voucher, LifecyclePhase>
-    @TLAName("hState") private(set) package var holderState: TotalMap<Participant, ParticipantPhase>
-    @TLAName("cState") private(set) package var collectorState: TotalMap<Participant, ParticipantPhase>
+    @TLAName("hState") private(set) package var holderState: TotalMap<Participant, HolderPhase>
+    @TLAName("cState") private(set) package var collectorState: TotalMap<Participant, CollectorPhase>
     @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = .initial
     @TLAName("vtpRPrepared") private(set) package var preparedParticipants: Set<Participant> = []
     @TLAName("msgs") private(set) package var messages: Set<Message> = []
@@ -56,24 +59,22 @@ package struct VoucherRedeemModel {
         self.collectors = collectors
         voucherStatus = TotalMap(keys: vouchers, repeating: VoucherStatus.valid)
         lifecyclePhase = TotalMap(keys: vouchers, repeating: LifecyclePhase.working)
-        holderState = TotalMap(keys: holders, repeating: ParticipantPhase.holding)
-        collectorState = TotalMap(keys: collectors, repeating: ParticipantPhase.waiting)
+        holderState = TotalMap(keys: holders, repeating: HolderPhase.holding)
+        collectorState = TotalMap(keys: collectors, repeating: CollectorPhase.waiting)
     }
 
     var participants: Set<Participant> { holders.union(collectors) }
-    var redeemMessage: Message { Message.redeem }
-    var abortMessage: Message { Message.abort }
 
     var allVouchersAreValid: Bool {
-        Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in voucherStatus[voucher] == .valid }
+        Set(voucherStatus.keys) == vouchers && voucherStatus.values.allSatisfy { $0 == .valid }
     }
     var allLifecyclesAreWorking: Bool {
-        Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in lifecyclePhase[voucher] == .working }
+        Set(lifecyclePhase.keys) == vouchers && lifecyclePhase.values.allSatisfy { $0 == .working }
     }
 
     @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
-        @In(\Self.participants) holder: Participant,
-        @In(\Self.participants) collector: Participant) throws {
+        @In(\Self.holders) holder: Participant,
+        @In(\Self.collectors) collector: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
         try #when(transactionProviderState == .initial)
@@ -91,7 +92,7 @@ package struct VoucherRedeemModel {
         transactionProviderState = .done
         voucherStatus[voucher] = .redeemed
         lifecyclePhase[voucher] = .done
-        messages.insert(redeemMessage)
+        messages.insert(Message.redeem)
     }
 
     @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
@@ -99,7 +100,7 @@ package struct VoucherRedeemModel {
         try #when(lifecyclePhase[voucher] == .working)
         try #when(transactionProviderState == .initial)
         transactionProviderState = .done
-        messages.insert(abortMessage)
+        messages.insert(Message.abort)
     }
 
     @TLAName("HPrepare") @Action mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
@@ -121,7 +122,7 @@ package struct VoucherRedeemModel {
         try #when(Set(voucherStatus.keys) == vouchers)
         try #when(Set(lifecyclePhase.keys) == vouchers)
         try #when(holderState[holder] == .holding)
-        try #when(messages.contains(redeemMessage))
+        try #when(messages.contains(Message.redeem))
         holderState[holder] = .redeemed
     }
 
@@ -129,7 +130,7 @@ package struct VoucherRedeemModel {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
         try #when(holderState[holder] == .holding)
-        try #when(messages.contains(abortMessage))
+        try #when(messages.contains(Message.abort))
         holderState[holder] = .aborted
     }
 
@@ -152,7 +153,7 @@ package struct VoucherRedeemModel {
         try #when(Set(voucherStatus.keys) == vouchers)
         try #when(Set(lifecyclePhase.keys) == vouchers)
         try #when(collectorState[collector] == .waiting)
-        try #when(messages.contains(redeemMessage))
+        try #when(messages.contains(Message.redeem))
         collectorState[collector] = .redeemed
     }
 
@@ -160,31 +161,26 @@ package struct VoucherRedeemModel {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
         try #when(collectorState[collector] == .waiting)
-        try #when(messages.contains(abortMessage))
+        try #when(messages.contains(Message.abort))
         collectorState[collector] = .aborted
     }
 
     @TLAName("VTPTypeOK") @Invariant var typeOK: Bool {
         Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers && Set(holderState.keys) == holders
             && Set(collectorState.keys) == collectors
-            && holders.allSatisfy { holder in Set<ParticipantPhase>([.holding, .prepared, .redeemed, .aborted]).contains(holderState[holder]) }
-            && collectors.allSatisfy { collector in
-                Set<ParticipantPhase>([.waiting, .prepared, .redeemed, .aborted]).contains(collectorState[collector])
-            }
             && preparedParticipants.isSubset(of: participants)
             && messages.allSatisfy { message in
-                message == redeemMessage || message == abortMessage
-                    || holders.contains { holder in message == Message.holderPrepared(vh: holder) }
-                    || collectors.contains { collector in message == Message.collectorPrepared(vc: collector) }
+                switch message {
+                case .holderPrepared(let sender): holders.contains(sender)
+                case .collectorPrepared(let sender): collectors.contains(sender)
+                case .redeem: true
+                case .abort: true
+                }
             }
     }
 
     @TLAName("VTPConsistent") @Invariant var consistent: Bool {
-        holders.allSatisfy { h in
-            collectors.allSatisfy { c in
-                !(holderState[h] == .redeemed && collectorState[c] == .aborted)
-                    && !(holderState[h] == .aborted && collectorState[c] == .redeemed)
-            }
-        }
+        !(holderState.values.contains(.redeemed) && collectorState.values.contains(.aborted))
+            && !(holderState.values.contains(.aborted) && collectorState.values.contains(.redeemed))
     }
 }

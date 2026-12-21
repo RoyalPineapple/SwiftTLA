@@ -173,7 +173,7 @@ In our [SwiftUI camera app](../Demo/ApplePlatformDemo/Sources/AVPipelineDemo/AVP
 
 SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift#L178-L180)
 
-The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L77-L81)
+The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L75-L79)
 
 ```text
 Swift: .writerFinished(attempt: 1)
@@ -187,7 +187,7 @@ The checker reports the broken invariant, the writer callback and the request to
 <details>
 <summary>Follow the writer callback</summary>
 
-The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) · [Late-callback tests](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/CameraAdoptionProofTests.swift#L136-L184)
+The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) · [Late-callback tests](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/CameraAdoptionProofTests.swift#L124-L184)
 
 The [live camera](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Demo/ApplePlatformDemo/Sources/AVPipelineDemo/CameraDriver.swift) and the file system carry out the deletion.
 
@@ -215,7 +215,7 @@ flowchart TD
     style Bad fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
 ```
 
-The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L160-L173)
+The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L114-L125)
 
 ```swift
 @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
@@ -241,7 +241,7 @@ The compiler derives the control location from the `@Process` method, and `posit
 
 The invariant checks input coverage when the process finishes. The fairness rule supplies the scheduling assumption for the termination property. If a non-stuttering step from the group remains enabled, some step from that group must eventually occur. [Sorted Merge fairness declaration](../Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift#L65)
 
-The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that taking one step at a time reaches the same snapshot as a complete run. [Execution tests](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L22-L63) · [Stepping test](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L65-L86)
+The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that taking one step at a time reaches the same snapshot as a complete run. [Execution tests](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L25-L51) · [Stepping test](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L53-L74)
 
 </details>
 
@@ -251,7 +251,7 @@ The execution tests compare the generated result with `Set(left).union(right).so
 
 **At most one process may be in the critical section.** A lock that never lets anyone in satisfies that rule.
 
-In Dijkstra’s mutual exclusion model, each process follows the same code. The checker can switch between processes at each modeled step. `position[process]` reads the control location derived from the process’s awaited turns. [Dijkstra model](../Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L166)
+In Dijkstra’s mutual exclusion model, each process follows the same code. The checker can switch between processes at each modeled step. `position[process]` reads the control location derived from the process’s awaited turns. [Dijkstra model](../Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L147-L167)
 
 ```swift
 @TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {

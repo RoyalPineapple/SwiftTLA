@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/ewd840/SyncTerminationDetection.tla, SyncTerminationDetection.cfg.
 @TLAModel
 package struct SyncTerminationDetectionModel {
     @TLAName("N") package let nodeCount: Int
@@ -19,7 +18,7 @@ package struct SyncTerminationDetectionModel {
         terminationDetected = #anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
-    var terminated: Bool { nodes.allSatisfy { !active[$0] } }
+    var terminated: Bool { active.values.allSatisfy { !$0 } }
 
     @TLAName("Terminate") @Action mutating func terminate(@In(\Self.nodes) node: Int) throws {
         try #when(active[node])
