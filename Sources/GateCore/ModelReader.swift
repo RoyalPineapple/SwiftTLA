@@ -86,12 +86,10 @@ struct ModelReader {
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
         var settings: [Model.Setting] = []
-        let authoredInitializer = declaration.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
-        var initialAssignments: [Gate.ModelInitializer.Start] = []
-        if let plan = header.initializer, let initializer = authoredInitializer {
-            do { initialAssignments = try plan.stateStarts(in: initializer) } catch {
-                refusals.append(expressions.refuse(error.source, error.message))
-            }
+        let initialization: Gate.Initialization
+        do { initialization = try header.initialization(in: declaration) } catch {
+            refusals.append(expressions.refuse(error.source, error.message))
+            return nil
         }
         // A property and how it starts; `nil` until its default or `init` says.
         struct Slot {
@@ -197,11 +195,11 @@ struct ModelReader {
                                 bindings[name] = routes
                             }
                         } else {
-                            let assigned = initialAssignments.first { Name.unescaped($0.name) == Name.unescaped(name) }
+                            let assigned = initialization.members[Name.unescaped(name)]
                             guard binding.initializer == nil || assigned == nil else {
                                 throw expressions.refuse(variable, "Construct each model member once, here or in `init`.")
                             }
-                            let source = binding.initializer?.value ?? assigned?.value
+                            let source = binding.initializer?.value ?? assigned.map(ExprSyntax.init)
                             if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
                                 guard role.bound == nil, members[type] != nil else {
                                     throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
@@ -764,7 +762,7 @@ struct ModelReader {
         // `init`: each parameter is a setting of the same name, handed over unchanged; every
         // other line gives a state property its starting value.
         func initializeFields() {
-            if let initializer = authoredInitializer {
+            if let initializer = initialization.initializer {
                 do throws(Refusal) {
                     scope.parameters = []
                     for parameter in initializer.signature.parameterClause.parameters {
@@ -774,12 +772,8 @@ struct ModelReader {
                             throw expressions.refuse(parameter, "A parameter of `init` is a `let \(name)` of the model, with the same name and type.")
                         }
                     }
-                    for assignment in initialAssignments {
+                    for assignment in initialization.state {
                         let target = assignment.name
-                        if owned.contains(where: { member in
-                            member.constructor != nil && Name.unescaped(member.name.hasPrefix("$") ? String(member.name.dropFirst()) : member.name)
-                                == Name.unescaped(target)
-                        }) { continue }
                         guard let (id, type) = scope.field(target), slots[id.index].start == nil else {
                             throw expressions.refuse(assignment.target,
                                 "`\(target)` is not a state property that still needs its starting value.")

@@ -2,6 +2,12 @@ import SwiftSyntax
 import struct SwiftTLACheckedModel.Name
 
 extension Gate {
+    package struct Initialization {
+        package var initializer: InitializerDeclSyntax?
+        package var members: [String: FunctionCallExprSyntax] = [:]
+        package var state: [ModelInitializer.Start] = []
+    }
+
     /// Resolve stores once, before the attached macro and the module reader
     /// take their differently folded views of the initializer body.
     package struct ModelInitializer: Sendable {
@@ -13,15 +19,24 @@ extension Gate {
 
         private let starts: [Int: String]
 
-        init?(_ model: StructDeclSyntax) throws(HeaderError) {
+        init?(_ model: StructDeclSyntax, wiring: MemberDeclarations) throws(HeaderError) {
             let members = model.memberBlock.members
             let initializers = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
-            guard let initializer = initializers.first else { return nil }
+            guard let initializer = initializers.first else {
+                if wiring.isSystem, let missing = members.compactMap(StoredProperty.init).filter(\.setting).map(\.name).sorted().first {
+                    throw HeaderError(message: "Set the configuration field '\(missing)' in an init of '\(model.name.text)'.", source: model.name)
+                }
+                return nil
+            }
             guard initializers.count == 1 else {
                 throw HeaderError(message: "A model has one `init` in the subset.", source: initializers[1])
             }
             let properties = members.compactMap(StoredProperty.init)
             let settings = Set(properties.filter(\.setting).map(\.name))
+            let held = Set(members.enumerated().compactMap { index, item -> String? in
+                guard wiring.roles[index] != nil else { return nil }
+                return StoredProperty(item)?.name
+            })
             var remaining = settings
             for parameter in initializer.signature.parameterClause.parameters {
                 let name = Name.unescaped((parameter.secondName ?? parameter.firstName).text)
@@ -56,6 +71,11 @@ extension Gate {
                         throw HeaderError(message: "`\(key)` takes the parameter of the same name, unchanged.", source: assignment.value)
                     }
                 } else {
+                    if wiring.isSystem, !held.contains(key) || !assignment.value.is(FunctionCallExprSyntax.self) {
+                        throw HeaderError(message: "The init of a model with members sets each configuration field from the parameter "
+                            + "of its name (`self.count = count`) and builds members (`scc = SCC(count: count)`), and does nothing else.",
+                            source: item)
+                    }
                     stores[index] = name
                 }
             }
@@ -100,5 +120,27 @@ extension Gate {
         guard elements[1].is(AssignmentExprSyntax.self) else { return nil }
         let value = elements.count == 3 ? elements[2] : ExprSyntax(sequence.with(\.elements, ExprListSyntax(elements.dropFirst(2))))
         return (elements[0], value)
+    }
+}
+
+extension Gate.ModelHeader {
+    /// Bind the checked stores to this consumer's syntax. A system builds its
+    /// members in init. Its own stored state has inline starting values.
+    package func initialization(in model: StructDeclSyntax) throws(Gate.HeaderError) -> Gate.Initialization {
+        guard let initializer, let syntax = model.memberBlock.members.lazy.compactMap({ $0.decl.as(InitializerDeclSyntax.self) }).first
+        else { return .init() }
+        var result = Gate.Initialization(initializer: syntax)
+        let starts = try initializer.stateStarts(in: syntax)
+        if isSystem {
+            for start in starts {
+                guard let call = start.value.as(FunctionCallExprSyntax.self) else {
+                    throw Gate.HeaderError(message: "Construct a member with its initializer.", source: start.value)
+                }
+                result.members[Name.unescaped(start.name)] = call
+            }
+        } else {
+            result.state = starts
+        }
+        return result
     }
 }

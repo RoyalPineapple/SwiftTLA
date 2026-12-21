@@ -464,8 +464,10 @@ package enum WiredSystemSyntax {
             }
             return (.init(name: field.name, type: type.trimmedDescription), field.variable.id)
         }
-        let built = try initializedMembers(of: system, members: marked.map(\.name),
-            configuration: Set(configuration.map(\.field.name)))
+        let built: Gate.Initialization
+        do { built = try header.initialization(in: system) } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
+        }
         let members = try marked.map {
             try member($0.variable, binding: $0.binding, name: $0.name, role: $0.role, in: system, built: built.members[$0.name])
         }
@@ -496,7 +498,7 @@ package enum WiredSystemSyntax {
         let models = system.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
         let removed = Set(members.map(\.site.id) + claims.map { Syntax($0.declaration).id }
-            + models + configuration.map(\.site) + (built.initializer.map { [$0] } ?? [])
+            + models + configuration.map(\.site) + (built.initializer.map { [$0.id] } ?? [])
             + handlers.map { Syntax($0.declaration).id })
         // A handler is own code: it may not call or read a linked member either.
         let receivers = checked.map { Set($0.receivers.keys) } ?? Gate.processReceivers(in: system)
@@ -694,71 +696,6 @@ package enum WiredSystemSyntax {
             return array.elements.allSatisfy { isLiteral($0.expression) }
         }
         return false
-    }
-
-    /// The members the system's init builds (`scc = SCC(count: count)`), and the init. Its other statements set the
-    /// system's configuration fields from parameters of the same name (`self.count = count`); nothing else. A system
-    /// without an init has none.
-    private static func initializedMembers(of system: StructDeclSyntax, members: [String], configuration: Set<String>)
-        throws -> (members: [String: FunctionCallExprSyntax], initializer: SyntaxIdentifier?) {
-        let initializers = system.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
-        guard let initializer = initializers.first else {
-            if let field = configuration.sorted().first {
-                throw SourceParseDiagnostic(message: "Set the configuration field '\(field)' in an init of "
-                    + "'\(system.name.text)'.", source: system.name)
-            }
-            return ([:], nil)
-        }
-        guard initializers.count == 1 else {
-            throw SourceParseDiagnostic(message: "A model with members has one init.", source: initializers[1])
-        }
-        let parameters = Set(initializer.signature.parameterClause.parameters.map {
-            ($0.secondName ?? $0.firstName).sourceIdentifierName
-        })
-        let message = "The init of a model with members sets each configuration field from the parameter of its name "
-            + "(`self.count = count`) and builds members (`scc = SCC(count: count)`), and does nothing else."
-        var built: [String: FunctionCallExprSyntax] = [:], set: Set<String> = []
-        for statement in initializer.body?.statements ?? [] {
-            guard case .expr(let expression) = statement.item, let (left, value) = assignment(expression),
-                  let target = assignedName(left) else {
-                throw SourceParseDiagnostic(message: message, source: statement)
-            }
-            if members.contains(target), let call = value.as(FunctionCallExprSyntax.self), built[target] == nil {
-                built[target] = call
-                continue
-            }
-            if configuration.contains(target), parameters.contains(target),
-               value.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == target,
-               set.insert(target).inserted {
-                continue
-            }
-            throw SourceParseDiagnostic(message: message, source: statement)
-        }
-        if let field = configuration.subtracting(set).sorted().first {
-            throw SourceParseDiagnostic(message: "Set the configuration field '\(field)' in the init: "
-                + "`self.\(field) = \(field)`.", source: initializer)
-        }
-        return (built, initializer.id)
-    }
-
-    /// The two sides of `a = b`, folded or not: the parser leaves it a sequence of three elements.
-    private static func assignment(_ expression: ExprSyntax) -> (ExprSyntax, ExprSyntax)? {
-        if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self) {
-            return (infix.leftOperand, infix.rightOperand)
-        }
-        guard let sequence = expression.as(SequenceExprSyntax.self), sequence.elements.count == 3 else { return nil }
-        let elements = Array(sequence.elements)
-        return elements[1].is(AssignmentExprSyntax.self) ? (elements[0], elements[2]) : nil
-    }
-
-    /// `name` or `self.name`.
-    private static func assignedName(_ expression: ExprSyntax) -> String? {
-        if let name = expression.as(DeclReferenceExprSyntax.self) { return name.baseName.sourceIdentifierName }
-        if let access = expression.as(MemberAccessExprSyntax.self),
-           access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
-            return access.declName.baseName.sourceIdentifierName
-        }
-        return nil
     }
 
     /// `Phone` or `Devices.Phone`: a type named by identifiers, without generic arguments.

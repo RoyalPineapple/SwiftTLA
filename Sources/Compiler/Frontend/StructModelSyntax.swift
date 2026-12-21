@@ -356,12 +356,10 @@ package struct StructModelSyntax {
             }
         }
         var initialValues: [String: ExprSyntax] = [:]
-        if let plan = header.initializer, let initializer = members.lazy.compactMap({ $0.decl.as(InitializerDeclSyntax.self) }).first {
-            do {
-                for start in try plan.stateStarts(in: initializer) { initialValues[Name.unescaped(start.name)] = start.value }
-            } catch {
-                throw SourceParseDiagnostic(message: error.message, source: error.source)
-            }
+        do {
+            for start in try header.initialization(in: model).state { initialValues[Name.unescaped(start.name)] = start.value }
+        } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
         var initialDomains: [String: ExprSyntax] = [:]
         let choices = checked.model.map { resolved in
