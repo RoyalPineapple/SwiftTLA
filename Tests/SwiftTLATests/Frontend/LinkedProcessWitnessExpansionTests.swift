@@ -2,9 +2,11 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
+import SwiftTLA
 import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
+@testable import SwiftTLACompiler
 
 struct LinkedProcessWitnessExpansionTests {
     @Test func returningProcedureWitnessPreservesItsResultType() throws {
@@ -71,5 +73,47 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(expansion.contains("_awaits_inventory"))
         #expect(!expansion.contains("_awaits_spare"))
         #expect(expansion.components(separatedBy: "returningFrom:").count == 2)
+    }
+
+    @Test func onlyProceduresAwaitedByTheProcessMayReachLinkedServices() throws {
+        func model(awaitingHelper: Bool) throws -> StructDeclSyntax {
+            let source = Parser.parse(source: """
+                @TLAModel struct WitnessStore {
+                    @Linked var inventory = Inventory()
+                    @Linked var spare = Inventory()
+                    private(set) var reserved = false
+                    private(set) var spareReserved = false
+
+                    @Process private mutating func buy() async throws {
+                        reserved = try await inventory.reserve()
+                        \(awaitingHelper ? "try await fetchSpare()" : "")
+                    }
+
+                    private mutating func fetchSpare() async throws {
+                        spareReserved = try await spare.reserve()
+                    }
+                }
+                """)
+            return try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        }
+
+        let unrelated = try model(awaitingHelper: false)
+        let checked = Gate.check(declaration: unrelated)
+        #expect(checked.diagnostics.isEmpty)
+        #expect(checked.witnessServices == ["inventory"])
+        let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try WiredSystemSyntax.read(unrelated)
+        }
+        #expect(diagnostic.message == "'spare' is @Linked: the model does not own it, so its own code "
+            + "cannot call it or read it. Send it an action with $spare.send(_:), and take its outputs in an "
+            + "@Outputs method. Mark it @Owned to own it.")
+        #expect(diagnostic.source == "spare")
+
+        let awaited = try model(awaitingHelper: true)
+        let allowed = Gate.check(declaration: awaited)
+        #expect(allowed.diagnostics.isEmpty)
+        #expect(allowed.witnessServices == ["inventory", "spare"])
+        let system = try #require(WiredSystemSyntax.read(awaited))
+        #expect(system.members.map(\.handle) == ["inventory", "spare"])
     }
 }
