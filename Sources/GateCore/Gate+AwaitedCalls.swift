@@ -43,6 +43,11 @@ extension Gate {
         package let invocation: AwaitedCall
         package let serviceType: TypeSyntax
 
+        package var returnTypeSyntax: TypeSyntax {
+            let machine = TypeSyntax(MemberTypeSyntax(baseType: serviceType.trimmed, name: .identifier("Machine")))
+            return TypeSyntax(MemberTypeSyntax(baseType: machine, name: .identifier("_LinkedResult_" + invocation.name)))
+        }
+
         init(_ invocation: AwaitedCall, in declaration: StructDeclSyntax) throws(HeaderError) {
             guard let receiver = invocation.receiver,
                   let variable = declaration.memberBlock.members.compactMap({ $0.decl.as(VariableDeclSyntax.self) })

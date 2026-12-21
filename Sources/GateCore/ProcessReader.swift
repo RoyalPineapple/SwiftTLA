@@ -28,6 +28,7 @@ struct ProcessReader {
     let constants: [Model.Constant]
     let declaration: StructDeclSyntax
     let holding: Holding
+    let declarationOnly: Bool
 
     typealias Next = Gate.ProcessNext
     typealias Exit = Gate.ProcessExit
@@ -47,7 +48,7 @@ struct ProcessReader {
 
     struct LinkedCall {
         let source: Gate.LinkedAwaitSyntax
-        let action: Model.Action
+        let action: Model.Action?
         let returnType: ModelType
         let syntax: TypeSyntax
     }
@@ -65,7 +66,7 @@ struct ProcessReader {
     struct Site {
         var step: FunctionDeclSyntax
         var result: Result
-        let kept: Kept?
+        var kept: Kept?
         var calls: [[Argument]]
         var region: [CodeBlockItemSyntax]?
         var linked: LinkedCall?
@@ -82,6 +83,8 @@ struct ProcessReader {
         /// Step results are optional until given. A loop counter starts at its lower bound.
         let name: String, wrapped: ModelType, span: SourceSpan, visible: Range<Int>
         let typeSyntax: TypeSyntax
+        let storage: String
+        let capturedLocal: Bool
     }
 
     /// The process read: its steps in reading order, each with where it goes next, and where
@@ -108,7 +111,7 @@ struct ProcessReader {
     ) throws(Refusal) -> Shape {
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
-        var flow = ProcessControl(reader: self, steps: steps, procedures: procedures)
+        var flow = ProcessControl(reader: self, steps: steps, procedures: procedures, state: state)
         let entry = try flow.sequence(Array(body.statements), then: .finished, breakTo: nil)
         let idle = (Array(steps.values) + Array(procedures.values)).filter { !flow.awaited.contains($0.name.text) }
         if let first = idle.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
@@ -117,11 +120,13 @@ struct ProcessReader {
         // The backwards read visits the else arm first, including inside a
         // procedure. Reversing it puts both arms before the step they rejoin.
         // An empty leading range can skip the first written await.
-        var order = Array(flow.sites.indices.reversed())
+        let reachable = flow.reachable(from: entry)
+        var order = flow.sites.indices.reversed().filter { reachable.contains($0) }
         if case .site(let first) = flow.resolve(entry).first, order.first != first {
             order.removeAll { $0 == first }
             order.insert(first, at: 0)
         }
+        try captureLocals(in: &flow.sites, order: order, state: state)
         var renumbered: [Int: Int] = [:]
         for (new, old) in order.enumerated() { renumbered[old] = new }
         func moved(_ next: Next) -> Next {
@@ -140,7 +145,7 @@ struct ProcessReader {
         }
         var locals = ranges.map {
             Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible,
-                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))))
+                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))), storage: $0.name, capturedLocal: false)
         }
         var bindings: [SyntaxIdentifier: Int] = [:]
         for old in order {
@@ -162,8 +167,14 @@ struct ProcessReader {
                 }
                 bindings[kept.node.id] = locals.count
                 site.local = locals.count
+                var storage = kept.name
+                if kept.capturedLocal {
+                    while state.field(storage) != nil || storage == "position" || locals.contains(where: { $0.storage == storage }) {
+                        storage += "_captured"
+                    }
+                }
                 locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
-                    visible: kept.visible, typeSyntax: typeSyntax))
+                    visible: kept.visible, typeSyntax: typeSyntax, storage: storage, capturedLocal: kept.capturedLocal))
             }
             if let frame = site.frame { site.frame = (frame.procedure, moved(frame.next)) }
             switch site.exit {
@@ -172,7 +183,7 @@ struct ProcessReader {
             }
             sites.append(site)
         }
-        for local in locals where local.name == "position" || state.field(local.name) != nil {
+        for local in locals where !local.capturedLocal && (local.name == "position" || state.field(local.name) != nil) {
             throw Refusal(message: "`\(local.name)` is a property already; give the kept value another name.", span: local.span)
         }
         for index in sites.indices where sites[index].region != nil {
@@ -232,7 +243,13 @@ struct ProcessReader {
             capture(local.name, local.wrapped, local.typeSyntax, uses)
         }
         if let family, let syntax = process.signature.parameterClause.parameters.first?.type {
-            capture(family.name.swift, family.type, syntax, references.filter { $0.text == family.name.swift })
+            let uses = references.filter { $0.text == family.name.swift }
+            if uses.isEmpty, site.linked != nil {
+                let reference = DeclReferenceExprSyntax(baseName: .identifier(family.name.swift))
+                capture(family.name.swift, family.type, syntax, [reference.baseName])
+            } else {
+                capture(family.name.swift, family.type, syntax, uses)
+            }
         }
         for argument in site.calls.dropLast().last ?? [] {
             capture(argument.name, argument.type, argument.parameter.type, references.filter { $0.text == argument.name })
@@ -627,10 +644,11 @@ struct ProcessReader {
                         if let linked = site.linked {
                             var body: [Stmt] = []
                             for item in block.statements { body += try statements.statement(item, &stepScope) }
-                            for (argument, formal) in zip(linked.source.invocation.call.arguments, linked.action.parameters) {
-                                let actual = try expressions.read(argument.expression, &stepScope, expecting: formal.type)
-                                guard actual.type == formal.type else {
-                                    throw expressions.refuse(argument, "This is \(actual.type), not \(formal.type).")
+                            for (index, argument) in linked.source.invocation.call.arguments.enumerated() {
+                                let expected = linked.action?.parameters[index].type
+                                let actual = try expressions.read(argument.expression, &stepScope, expecting: expected)
+                                if let expected, actual.type != expected {
+                                    throw expressions.refuse(argument, "This is \(actual.type), not \(expected).")
                                 }
                                 let id = stepScope.bind("requestArgument", actual.type, at: actual.span)
                                 body.append(.local(id, actual, actual.span))
@@ -663,7 +681,7 @@ struct ProcessReader {
             var request: Model.Process.Plan.Call?
             if let linked = site.linked, let local = site.local, let role = linked.source.invocation.receiver {
                 let continuation: Int? = if case .plain(.site(let target)) = site.exit { target } else { nil }
-                request = .init(role: role.text, operation: linked.source.invocation.name, arguments: callArguments,
+                request = .init(role: role.text, action: linked.action?.name ?? Name(linked.source.invocation.name), arguments: callArguments,
                     result: kept(local).field, waiting: waitingField, continuation: continuation, span: at)
             }
             let resultKind: Model.Process.TurnResult
@@ -685,7 +703,7 @@ struct ProcessReader {
                 parameters: family, fairness: fairness, body: reset + body, span: at))
         }
         let locals = shape.locals.enumerated().map { index, local in
-            Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.name, type: local.wrapped,
+            Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.storage, type: local.wrapped,
                 start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
         }
         let plan = Model.Process.Plan(entry: shape.entry, canOmitPosition: canOmitPosition(shape, turns: turns),
@@ -861,6 +879,7 @@ struct ProcessControl {
     /// `async` methods that await steps. Each is awaited in one place, so its body is read
     /// there, as if written in the process.
     let procedures: [String: FunctionDeclSyntax]
+    let state: Scope
     var sites: [ProcessReader.Site] = []
     var loops: [ProcessReader.Next?] = []
     var ranges: [ProcessReader.Iteration] = []
@@ -872,10 +891,11 @@ struct ProcessControl {
     var calls: [[ProcessReader.Argument]] = []
     var frame: (procedure: Name, next: ProcessReader.Next)?
 
-    init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax]) {
+    init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax], state: Scope) {
         self.reader = reader
         self.steps = steps
         self.procedures = procedures
+        self.state = state
     }
 
     var expressions: ExprReader { reader.expressions }
@@ -910,43 +930,89 @@ struct ProcessControl {
         return name
     }
 
-    mutating func region(
-        _ items: [CodeBlockItemSyntax], then next: ProcessReader.Next, attachToRequest: Bool = false, attachToRegion: Bool = false
-    ) throws(Refusal) -> ProcessReader.Next {
-        guard !items.isEmpty else { return next }
-        if case .site(let index) = next, let existing = sites[index].region,
-           attachToRequest && sites[index].linked != nil || attachToRegion && sites[index].linked == nil {
-            let merged = items + existing
-            sites[index].region = merged
-            sites[index].step = regionMethod(merged, name: sites[index].step.name.text)
-            sites[index].result = try regionResult(merged)
-            return next
+    func reachable(from entry: ProcessReader.Next) -> Set<Int> {
+        var seen: Set<ProcessReader.Next> = []
+        var reachable: Set<Int> = []
+        func visit(_ location: ProcessReader.Next) {
+            let next = resolve(location)
+            guard seen.insert(next).inserted else { return }
+            switch next {
+            case .site(let index):
+                reachable.insert(index)
+                switch sites[index].exit {
+                case .plain(let following): visit(following)
+                case .decision(let yes, let no): visit(yes); visit(no)
+                }
+            case .test(_, let yes, let no): visit(yes); visit(no)
+            case .enter(let range, let body): visit(body); visit(ranges[range].after)
+            case .advance(let range): visit(ranges[range].body); visit(ranges[range].after)
+            case .finished, .loop: break
+            }
         }
-        let method = regionMethod(items, name: regionName())
-        sites.append(.init(step: method, result: try regionResult(items), kept: nil,
-            calls: calls + [[]], region: items, frame: frame, exit: .plain(next)))
+        visit(entry)
+        // Preserve authored position cases, even for an empty initial range.
+        for index in sites.indices where sites[index].region == nil { visit(.site(index)) }
+        for range in ranges { visit(range.body); visit(range.after) }
+        return reachable
+    }
+
+    mutating func region(_ items: [CodeBlockItemSyntax], then next: ProcessReader.Next) throws(Refusal) -> ProcessReader.Next {
+        guard !items.isEmpty else { return next }
+        var tail: ProcessReader.Site?
+        if case .site(let index) = next, sites[index].region != nil, sites[index].frame?.procedure == frame?.procedure,
+           sites[index].calls.count == calls.count + 1 {
+            tail = sites[index]
+        }
+        let merged = items + (tail?.region ?? [])
+        if merged.contains(where: { $0.item.is(GuardStmtSyntax.self) }) {
+            let end = tail?.exit ?? .plain(next)
+            guard end == .plain(returnTo ?? .finished), tail?.linked == nil else {
+                throw expressions.refuse(merged.first ?? items[0], "A guard that returns must finish its synchronous process region.")
+            }
+        }
+        let method = regionMethod(merged, name: regionName())
+        // A join may have more than one predecessor. Sharing the same suffix
+        // means sharing its authored statements, not mutating the existing
+        // location so that an unrelated predecessor executes our prefix.
+        sites.append(.init(step: method, result: try regionResult(merged), kept: tail?.kept,
+            calls: calls + [[]], region: merged, linked: tail?.linked, frame: frame, exit: tail?.exit ?? .plain(next)))
         return .site(sites.count - 1)
     }
 
     private mutating func linkedWait(
         _ invocation: Gate.AwaitedCall, kept: ProcessReader.Kept?, exit: ProcessReader.Exit, expecting expected: ModelType?
     ) throws(Refusal) -> ProcessReader.Next {
-        guard let receiver = invocation.receiver,
-              let service = reader.holding.service(receiver.text),
-              let action = reader.holding.serviceAction(role: receiver.text, operation: invocation.name),
-              let signature = service.authoredSignatures[invocation.name], let payload = signature.signature.returnClause?.type,
-              let result = action.result?.type else {
-            throw expressions.refuse(invocation.call, "Await a value-returning @Action of a linked member.")
-        }
-        let declared = signature.signature.parameterClause.parameters
-        guard declared.count == invocation.call.arguments.count else {
-            throw expressions.refuse(invocation.call, "Pass one value for each input of the linked action.")
-        }
-        for (parameter, argument) in zip(declared, invocation.call.arguments) {
-            let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
-            guard argument.label?.text == label, !Gate.AwaitedCalls(in: argument.expression).foundAwait else {
-                throw expressions.refuse(argument, "Pass the linked action's labeled input without another await.")
+        guard let receiver = invocation.receiver else { throw expressions.refuse(invocation.call, "Await a linked member's action.") }
+        let source: Gate.LinkedAwaitSyntax
+        do { source = try .init(invocation, in: reader.declaration) } catch { throw expressions.refuse(error.source, error.message) }
+        let service = reader.holding.service(receiver.text)
+        let action = reader.holding.serviceAction(role: receiver.text, operation: invocation.name)
+        let result: ModelType
+        if let action, let returned = action.result, let signature = service?.authoredSignatures[invocation.name] {
+            result = returned.type
+            let declared = signature.signature.parameterClause.parameters
+            guard declared.count == invocation.call.arguments.count else {
+                throw expressions.refuse(invocation.call, "Pass one value for each input of the linked action.")
             }
+            for (parameter, argument) in zip(declared, invocation.call.arguments) {
+                let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
+                guard argument.label?.text == label, !Gate.AwaitedCalls(in: argument.expression).foundAwait else {
+                    throw expressions.refuse(argument, "Pass the linked action's labeled input without another await.")
+                }
+            }
+        } else if reader.declarationOnly, service == nil {
+            // An attached macro receives no sibling declarations. Its generated
+            // declaration can name the service's associated result type; only
+            // a complete module check may resolve a real linked input.
+            if let expected {
+                result = expected
+            } else if case .decision = exit, kept == nil {
+                result = .bool
+            } else {
+                result = .key(source.returnTypeSyntax.trimmedDescription)
+            }
+        } else {
+            throw expressions.refuse(invocation.call, "Await a value-returning @Action of a linked member.")
         }
         if let expected, result != expected { throw expressions.refuse(invocation.call, "This action must give \(expected).") }
         var binding = kept
@@ -960,9 +1026,7 @@ struct ProcessControl {
         } else {
             throw expressions.refuse(invocation.call, "Keep or test the linked action's result.")
         }
-        let source: Gate.LinkedAwaitSyntax
-        do { source = try .init(invocation, in: reader.declaration) } catch { throw expressions.refuse(error.source, error.message) }
-        let linked = ProcessReader.LinkedCall(source: source, action: action, returnType: result, syntax: payload)
+        let linked = ProcessReader.LinkedCall(source: source, action: action, returnType: result, syntax: source.returnTypeSyntax)
         let method = regionMethod([], name: regionName())
         sites.append(.init(step: method, result: try regionResult([]), kept: binding, calls: calls + [[]],
             region: [], linked: linked, frame: frame, exit: exit))
@@ -980,6 +1044,9 @@ struct ProcessControl {
     }
 
     mutating func orderedLoop(_ loop: ForStmtSyntax, then next: ProcessReader.Next) throws(Refusal) -> ProcessReader.Next {
+        guard Gate.AwaitedCalls(in: loop.body).foundAwait else {
+            throw expressions.refuse(loop.forKeyword, "Each iteration of a process loop must await a step.")
+        }
         var scope = Scope()
         for constant in reader.constants { scope.declare(constant: constant.name.swift, constant.type) }
         let bounds = try expressions.read(loop.sequence, &scope)
