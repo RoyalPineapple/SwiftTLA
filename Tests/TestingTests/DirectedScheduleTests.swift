@@ -56,7 +56,8 @@ struct DirectedScheduleTests {
                 try #require(depth == 8 && accepted.count == 2 && resumed.count == 2)
                 #expect(returned == accepted)
                 #expect(Set(accepted) == Set(callers))
-                #expect(before.allSatisfy(\.answered))
+                let bothAnswered = before.allSatisfy(\.answered)
+                #expect(bothAnswered)
                 #expect(before.map(\.accepted) == callers.map { $0 == accepted.first })
                 histories += 1
                 winners.insert(accepted[0])
