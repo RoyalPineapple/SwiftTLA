@@ -1,6 +1,5 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 @Suite("Same-type pair members retain their positions")
 struct StructPairTests {
@@ -11,8 +10,8 @@ struct StructPairTests {
         try machine.send(.encode)
         #expect(machine.state.encoded == 72)
 
-        let model = try compiledFixture(OrderedPairModel.self, in: "StructPairFixtures.swift")
-        let source = try model.render().tlaBundle.root.tla
+        let model = try CheckedTurn(machine: OrderedPairModel.Machine.self, in: "StructPairFixtures.swift")
+        let source = model.bundle.root.tla
         #expect(source.contains("<<2, 7>>"))
         #expect(source.contains("[1]"))
         #expect(source.contains("[2]"))

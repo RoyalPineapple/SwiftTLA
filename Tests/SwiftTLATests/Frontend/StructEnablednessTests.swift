@@ -1,3 +1,4 @@
+import UpstreamParity
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -21,8 +22,7 @@ struct StructEnablednessTests {
         #expect(machine.state.value == 3)
         #expect(try machine.enabledActions().isEmpty)
 
-        let model = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
-        let text = try model.render(validation: scenario).tlaBundle.tla
+        let text = try checkedScenario(scenario, in: "StructEnablednessFixtures.swift").tlaBundle.tla
         #expect(text.contains("(ENABLED Finish) = (value = 2)"))
         #expect(text.contains("ENABLED Raise(2)"))
         #expect(text.contains("THEN ENABLED Raise(3) ELSE FALSE"))

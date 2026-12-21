@@ -1,24 +1,7 @@
+import UpstreamParity
 import Testing
 import SwiftTLA
-import SwiftTLAMacros
 @testable import SwiftTLACompiler
-
-@TLAModel
-struct NamedStateHelperCounter {
-    private(set) var input = 2
-    private(set) var output = 0
-    private(set) var toggled = false
-
-    @TLAName("ReadInput")
-    private func readInput(_ delta: Int) -> Int { input + delta }
-
-    @TLAName("Run") @Action
-    mutating func run() {
-        toggled = true
-        output = self.readInput(3)
-        input = 7
-    }
-}
 
 @Suite("Named helpers that capture struct model state")
 struct StructNamedHelperTests {
@@ -28,9 +11,8 @@ struct StructNamedHelperTests {
         try machine.send(.run)
         #expect(machine.state == .init(input: 7, output: 5, toggled: true))
 
-        let model = try compiledFixture(NamedStateHelperCounter.self, in: "StructNamedHelperTests.swift")
         let scenario = CheckRequest<NamedStateHelperCounter.Machine>("Named", checking: [])
-        let source = try model.render(validation: scenario).tlaBundle.root.tla
+        let source = try checkedScenario(scenario, in: "StructNamedHelperFixtures.swift").tlaBundle.root.tla
         #expect(source.contains("\nReadInput(delta) =="))
         #expect(source.contains("ReadInput(3)"))
     }
