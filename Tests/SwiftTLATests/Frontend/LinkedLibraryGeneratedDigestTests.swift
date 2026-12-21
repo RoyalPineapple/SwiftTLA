@@ -12,8 +12,8 @@ struct LinkedLibraryGeneratedDigestTests {
         static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked + [Library.self] }
     }
 
-    private struct HostWithUnusedLibrary: ModelExpansion {
-        static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked + [SwiftTLA.AdmissionRules.self, UnusedLibrary.self] }
+    private struct HostWithUnusedLibrary<Library: TLALinked>: ModelExpansion {
+        static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked + [SwiftTLA.AdmissionRules.self, Library.self] }
     }
 
     private struct TransitiveHost<Reply: TLALinked>: ModelExpansion {
@@ -24,6 +24,13 @@ struct LinkedLibraryGeneratedDigestTests {
         static var tlaSwiftName: String { "UnusedLibrary" }
         static var tlaLinkage: TLALinkage {
             .librarySource("enum UnusedLibrary { static func flag() -> Bool { false } }")
+        }
+    }
+
+    private enum ChangedUnusedLibrary: TLALinked {
+        static var tlaSwiftName: String { UnusedLibrary.tlaSwiftName }
+        static var tlaLinkage: TLALinkage {
+            .librarySource("enum UnusedLibrary { static func flag() -> Bool { true } }")
         }
     }
 
@@ -94,9 +101,29 @@ struct LinkedLibraryGeneratedDigestTests {
         let model = try Self.callSlot()
         let original = try generatedDigest(Host<SwiftTLA.AdmissionRules>.self, of: model)
         let changed = try generatedDigest(Host<ChangedAdmissionRules>.self, of: model)
-        let withUnused = try generatedDigest(HostWithUnusedLibrary.self, of: model)
+        let withUnused = try generatedDigest(HostWithUnusedLibrary<UnusedLibrary>.self, of: model)
         #expect(original != changed)
         #expect(original == withUnused)
+    }
+
+    @Test func changingALibraryReadOnlyByAnInvariantChangesTheDigest() throws {
+        let source = Parser.parse(source: """
+            @TLAModel struct ClaimOnlyLibrary {
+                private(set) var ready = false
+                @Action mutating func prepare() { ready = true }
+                @Invariant var consistent: Bool {
+                    AdmissionRules.acceptsReply(operationMatches: true, recipientMatches: ready) == ready
+                }
+            }
+            """)
+        let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let original = try generatedDigest(Host<SwiftTLA.AdmissionRules>.self, of: model)
+        let changed = try generatedDigest(Host<ChangedAdmissionRules>.self, of: model)
+        let unused = try generatedDigest(HostWithUnusedLibrary<UnusedLibrary>.self, of: model)
+        let changedUnused = try generatedDigest(HostWithUnusedLibrary<ChangedUnusedLibrary>.self, of: model)
+        #expect(original != changed)
+        #expect(original == unused)
+        #expect(unused == changedUnused)
     }
 
     @Test func changingTheTransitiveReplyRuleChangesTheDependentDigest() throws {
