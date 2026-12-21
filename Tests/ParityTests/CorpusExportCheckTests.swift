@@ -1,37 +1,34 @@
-import PortTestScope
-import UpstreamPorts
-import SwiftTLA
-import SwiftTLACompiler
 import Foundation
+import PortTestScope
+import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())
 struct CorpusExportCheckTests {
-    @Test("corpus exports retain every compiled check")
+    @Test("corpus exports retain every selected check and constraint")
     func configurationIncludesAllDeclaredChecks() throws {
-        let sources = [try syntaxSource(BakeryModel.self, in: "../../Examples/Sources/UpstreamPorts/Bakery/Bakery.swift"), try syntaxSource(BoulangerModel.self, in: "../../Examples/Sources/UpstreamPorts/Bakery/Boulanger.swift"), try syntaxSource(KVsnapModel.self, in: "../../Examples/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")]
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
-            from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
-        for id in ["bakery", "boulanger", "kvsnap"] {
-            let port = try #require(manifest.cases.first { $0.id == id })
-            let rendered = try port.renderModel(root: root)
-            let source = try #require(sources.first { $0.name == rendered.tlaBundle.root.name })
-            let compiled = try source.compile()
-            let configuration = rendered.tlaBundle.cfg
+            from: Data(contentsOf: projectURL("Verification/FiniteGraph/cases.json")))
+        let examples: [(module: String, invariants: Set<String>, temporal: Set<String>, constraints: Set<String>)] = [
+            ("Bakery", ["MutualExclusion", "TypeOK", "Inv"], [], []),
+            ("Boulanger", ["MutualExclusion", "TypeOK", "Inv"], [], ["withinTicketBound"]),
+            ("KVsnap", ["SnapshotIsolation", "TypeOK"], ["Termination"], [])
+        ]
+        for example in examples {
+            let port = try #require(manifest.cases.first { $0.id == example.module.lowercased() })
+            let rendered = try port.renderModel(root: projectURL("."))
             try rendered.tlaBundle.validateDeclaredClosure()
-            let directives = Set(configuration.split(separator: "\n").map(String.init))
-            for name in compiled.description.invariants {
-                #expect(directives.contains("INVARIANT \(name)"))
-            }
-            for name in compiled.description.temporalProperties + compiled.description.refinements {
-                #expect(directives.contains("PROPERTY \(name)"))
-            }
-            if let constraint = compiled.description.stateConstraint {
-                #expect(directives.contains("CONSTRAINT \(constraint)"))
-            }
-            if !compiled.description.temporalProperties.isEmpty || !compiled.description.refinements.isEmpty {
+            #expect(rendered.tlaBundle.root.name == example.module)
+            #expect(rendered.invariantNames == example.invariants)
+            #expect(rendered.temporalNames == example.temporal)
+            #expect(rendered.checkNames == example.invariants.union(example.temporal))
+            let directives = Set(rendered.tlaBundle.cfg.split(separator: "\n").map(String.init))
+            for name in example.invariants { #expect(directives.contains("INVARIANT \(name)")) }
+            for name in example.temporal { #expect(directives.contains("PROPERTY \(name)")) }
+            let constraints = directives.filter { $0.hasPrefix("CONSTRAINT ") }
+            #expect(constraints == Set(example.constraints.map { "CONSTRAINT " + $0 }))
+            if !example.temporal.isEmpty {
                 #expect(!directives.contains { $0.hasPrefix("SYMMETRY ") })
             }
         }
