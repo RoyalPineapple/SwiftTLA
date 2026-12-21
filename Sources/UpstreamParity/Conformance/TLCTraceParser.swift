@@ -242,7 +242,10 @@ package struct TLCTraceParser: Sendable {
         } else {
             let arguments = parameters.map { context[$0]! }
             let matches = try renderedActions.filter { candidate in
-                guard candidate.sourceName.utf8.elementsEqual(name.utf8),
+                // Generated process traces name exported steps. Only the native
+                // action and reference trace use a procedure-qualified source name.
+                let label = position == nil ? candidate.sourceName : candidate.emittedBaseName
+                guard label.utf8.elementsEqual(name.utf8),
                       candidate.arguments.count == arguments.count else { return false }
                 return try zip(arguments, candidate.arguments).allSatisfy { raw, value in
                     matchesJSON(raw, value: try CanonicalValue(value))
