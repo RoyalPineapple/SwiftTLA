@@ -264,7 +264,7 @@ extension MacroExpansionHost {
             of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
             conformingTo _: [TypeSyntax], in context: some MacroExpansionContext
         ) throws -> [DeclSyntax] {
-            try withinNestingLimit(ModelMacro.Expansion.structModelDeclarations(of: node, declaration))
+            try withinNestingLimit(ModelMacro.Expansion.structModelDeclarations(declaration))
         }
 
         static func expansion(
