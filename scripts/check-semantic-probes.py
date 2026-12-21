@@ -148,6 +148,14 @@ def cases():
            "Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two, eight held")
     yield ("CheckedOutputTLCTests/copiesTakeEveryIdOfThePool",
            "Semantic probe · owned-copies-take-every-id · TLC=3, 9 and 27 states for 1, 2 and 3 ids, exact labeled edges for 2")
+    yield ("CheckedOutputTLCTests/linkedCopies",
+           "Semantic probe · linked-copies · TLC=81 states and 342 labeled edges for 2 ids")
+    yield ("CheckedOutputTLCTests/linkedCopyFindings",
+           "Semantic probe · linked-copy-findings · TLC=refusal and overfill detected")
+    yield ("CheckedOutputTLCTests/reinsertingALiveIDKeepsItsQueues",
+           "Semantic probe · linked-copy-lifetime · TLC=reinsertion preserves the graph, replacement clears both queues")
+    yield ("CheckedOutputTLCTests/roomForTwoAtOneAddress",
+           "Semantic probe · linked-copy-capacity · TLC=19 states and 51 labeled edges with room for two")
     yield ("CheckedOutputTLCTests/refusedMessageIsAFinding",
            "Semantic probe · refused-linked-message · TLC=NoUnacceptedMessage violated where the chime refuses a ring")
     for probe, result in (("unicode-choice", "native=z · TLC=completed"),

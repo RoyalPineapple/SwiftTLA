@@ -35,7 +35,7 @@ extension Model {
         }
         for take in takes {
             lines.append("take \(take.name.swift) from \(fields[take.field.index].name.swift)\(take.path)")
-            lines += text(take.body, [], indent: 1)
+            lines += text(take.body, take.address.map { [$0.name] } ?? [], indent: 1)
         }
         for claim in claims {
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")

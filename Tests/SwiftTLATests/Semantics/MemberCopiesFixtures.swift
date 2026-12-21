@@ -3,19 +3,6 @@ import SwiftTLAMacros
 
 // Models that hold copies of a member in a dictionary keyed by `MemberID`. Each count is worked out by hand.
 
-/// A light that says when it switches.
-@TLAModel(outputs: HubLightOut.self)
-struct HubLight {
-    private(set) var on = false
-
-    @Action mutating func toggle() {
-        on = !on
-        outputs.switched(on: on)
-    }
-}
-
-@Outputs enum HubLightOut: Hashable, Sendable { case switched(on: Bool) }
-
 /// A hub that pairs lights, switches them and counts the lit ones from what they say.
 /// Each id of the pool is unpaired, paired and off, or paired and on, and `lit` follows: 3 states for one id, 9 for two,
 /// 27 for three.

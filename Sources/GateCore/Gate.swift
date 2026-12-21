@@ -115,9 +115,14 @@ extension Gate {
         for member in declaration.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                 variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked),
-                let made = variable.bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self),
-                let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text else { continue }
-            result.insert(type)
+                let binding = variable.bindings.first else { continue }
+            if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self),
+                let type = dictionary.value.as(IdentifierTypeSyntax.self) {
+                result.insert(type.name.text)
+            } else if let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+                let type = made.calledExpression.as(DeclReferenceExprSyntax.self) {
+                result.insert(type.baseName.text)
+            }
         }
         return result
     }
