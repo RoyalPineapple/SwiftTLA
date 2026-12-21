@@ -31,6 +31,20 @@ extension Model.Process {
             }
         }
 
+        /// The innermost procedure returns to a turn in its caller. Follow those
+        /// return sites to recover the stack, newest frame first.
+        package func frames(at index: Int) -> [Frame]? {
+            var stack: [Frame] = []
+            var next: Int? = index
+            while let site = next {
+                guard turns.indices.contains(site), stack.count < turns.count else { return nil }
+                guard let frame = turns[site].frame else { break }
+                stack.append(frame)
+                next = frame.resume
+            }
+            return stack
+        }
+
         package struct Turn: Hashable, Sendable {
             package let frame: Frame?
             /// The last bindings are the arguments of the author's method, in order.
