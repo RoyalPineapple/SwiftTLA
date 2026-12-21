@@ -67,7 +67,7 @@ extension Gate {
         }
     }
 
-    package struct StepResult {
+    package struct StepResult: Sendable {
         package let payload: TypeSyntax?
         package let kind: ProcessTurnKind
         package var qualified = false
