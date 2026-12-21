@@ -1578,9 +1578,11 @@
         ],
         "testLeads": [
           "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
-          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift"
+          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift",
+          "Tests/SwiftTLATests/Frontend/RenamedLinkedOperationTests.swift"
         ],
-        "remaining": "One feature matrix for action, turn, enum case, library operator, property display and model name. Compare competing equal display labels and valid qualified attributes."
+        "remaining": "One feature matrix for action, turn, enum case, library operator, property display and model name. Compare competing equal display labels and valid qualified attributes.",
+        "currentNote": "The renamed linked operation test lead uses a non-Bool argument and result, checks declaration and complete module identity, and exercises the compiled caller."
       },
       {
         "id": "A04",
@@ -2923,7 +2925,8 @@
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#decodeProcessFinished",
           "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#decodeProcessPositionComparison",
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#positionDomain"
+          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#positionDomain",
+          "Sources/CheckedModel/ProcessPlan.swift#Turn"
         ],
         "relatedConstructs": [
           "M4.2",
@@ -2932,7 +2935,8 @@
         "testLeads": [
           "Tests/SwiftTLATests/Frontend/ProcessPositionDomainTests.swift"
         ],
-        "remaining": "Check wrong key, different key aliases, known versus foreign position names and empty population with no manual pc writes."
+        "remaining": "Check wrong key, different key aliases, known versus foreign position names and empty population with no manual pc writes.",
+        "currentNote": "Two procedure owners can use the same formal step label. The scoped position regression names the precise native positions, procedure frame, claim matches and formal position predicates."
       },
       {
         "id": "P10",
@@ -2956,7 +2960,7 @@
           "Tests/TestingTests/LinkedProcessWitnessTests.swift"
         ],
         "remaining": "Use real frame phase plus atomic preceding write, two caller sites, and a failed transfer retaining the earlier committed turn. Isolate byte comparisons from TLC behavior.",
-        "currentNote": "A procedure marker on a non-method member is rejected at the marker."
+        "currentNote": "A procedure marker on a non-method member is rejected at the marker. The process witness test leads distinguish lexical service type-checking from actual reachable calls: unreachable await syntax must retain its typed witness without adding a reply wire. A procedure that returns a value preserves that value type in its witness."
       },
       {
         "id": "P11",
@@ -3466,15 +3470,21 @@
           "Sources/Compiler/Frontend/WiredSystemSyntax.swift#member",
           "Sources/Compiler/Frontend/WiredSystemSyntax.swift#initializedMembers",
           "Sources/ModelExpansion/ModelInitializers.swift#modelInitializers",
-          "Sources/SwiftTLA/Checker/LinkedTopology.swift#SystemLinkReference"
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#SystemLinkReference",
+          "Sources/GateCore/MemberReader.swift#route",
+          "Sources/GateCore/MemberReader.swift#carry"
         ],
         "relatedConstructs": [],
         "testLeads": [
           "Tests/TestingTests/InjectedLinksTests.swift",
           "Tests/TestingTests/DirectedCallsTests.swift",
-          "Tests/GateTests/DirectedCallExportTests.swift"
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/InjectedOneWayTests.swift",
+          "Tests/GateTests/InjectedOneWayTLCTests.swift",
+          "Tests/TestingTests/LinkedAliasTests.swift",
+          "Tests/TestingTests/ForwardedRetirementTests.swift"
         ],
-        "currentNote": "Motivation: two Store clients share one stock position; a ChimeShop forwards its dependency without a forwarding delivery. Example: @Linked var inventory: Inventory, with Checkout(inventory: \\Self.$inventory) at its owner. MeterOwner initializes a configured service alongside owner state. InjectedLinksFixtures.swift retains ordinary SwiftUI @Binding beside the real @Linked macro.",
+        "currentNote": "Motivation: two Store clients share one stock position; a ChimeShop forwards its dependency without a forwarding delivery. Example: @Linked var inventory: Inventory, with Checkout(inventory: \\Self.$inventory) at its owner. MeterOwner initializes a configured service alongside owner state. InjectedLinksFixtures.swift retains ordinary SwiftUI @Binding beside the real @Linked macro. New test leads exercise one physical FIFO shared by direct and forwarded one-way requirements and directed aliases with the exact caller hops preserved, including tampered hop rejection and caller retirement before or after service.",
         "remaining": "UNQUALIFIED. Compile the actual client, exercise constructor and forwarding routes in public dispatch and ordinary #check, and compare configured TLA+ graph labels and queues. Exercise unbound roots, cycles, wrong root or model type, and reconstruction of configuration and bindings from snapshots."
       },
       {
@@ -3500,11 +3510,13 @@
         "family": "Linkage",
         "placement": "Strict message-only linked I/O, including claims",
         "entryDisposition": "supported",
-        "entryRule": "The declaring parent sends a typed Void action through the projected door and observes an ordinary output only in its declared handler. A checked process can instead await a typed result. Claims can use delivered values in local state; whole private state remains checked within the linked member itself.",
+        "entryRule": "A holder or a client with a bound requirement sends a typed Void action through the projected door. Only the declaring owner observes an ordinary output in its declared handler. A checked process can instead await a typed result. Claims can use delivered values in local state; whole private state remains checked within the linked member itself.",
         "sources": [
           "Sources/Macros/Macros.swift#Linked",
           "Sources/GateCore/MemberReader.swift#send",
-          "Sources/SwiftTLA/Checker/LinkedDoor.swift#send"
+          "Sources/SwiftTLA/Checker/LinkedDoor.swift#send",
+          "Sources/CheckedModel/Stmt.swift#send",
+          "Sources/GateCore/MemberReader.swift#route"
         ],
         "relatedConstructs": [
           "I5ae"
@@ -3512,9 +3524,12 @@
         "testLeads": [
           "Tests/GateTests/LinkedMemberExportTests.swift",
           "Tests/TestingTests/InjectedLinksTests.swift",
-          "Tests/TestingTests/LinkedOwnershipTests.swift"
+          "Tests/TestingTests/LinkedOwnershipTests.swift",
+          "Tests/GateTests/InjectedSendGateTests.swift",
+          "Tests/TestingTests/InjectedOneWayTests.swift",
+          "Tests/GateTests/InjectedOneWayTLCTests.swift"
         ],
-        "currentNote": "Motivation: a doorbell observes count via CountReply rather than reading a chime's state. Example: try $service.send(.ring), paired at the declaring owner with @Outputs(of: \\Self.$chime). Check a member-local count invariant within its own declaration.",
+        "currentNote": "Motivation: a doorbell observes count via CountReply rather than reading a chime's state. Example: try $service.send(.ring), paired at the declaring owner with @Outputs(of: \\Self.$chime). Check a member-local count invariant within its own declaration. An unresolved required send carries its checked message and lexical bindings to the enclosing owner. The new Gate test lead checks a conditional Int payload from a local binder against the actual inbox type and field, while the native and independent graph leads use a mixed one-way/result-bearing service without a phantom return queue.",
         "remaining": "UNQUALIFIED. Test generated public sends and receives, including false guards, delivery delays and refusal, in configured concrete reference and native graphs."
       },
       {
@@ -3544,15 +3559,20 @@
           "Sources/CheckedModel/ProcessPlan.swift#Call",
           "Sources/GateCore/LinkedDelivery.swift#request",
           "Sources/GateCore/LinkedDelivery.swift#dispatch",
-          "Sources/SwiftTLA/Checker/LinkedTopology.swift#returning"
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#returning",
+          "Sources/CheckedModel/ProcessPlan.swift#formalName"
         ],
         "relatedConstructs": [],
         "testLeads": [
           "Tests/TestingTests/DirectedCallsTests.swift",
           "Tests/GateTests/DirectedCallExportTests.swift",
-          "Tests/TestingTests/LinkedProcessWitnessTests.swift"
+          "Tests/TestingTests/LinkedProcessWitnessTests.swift",
+          "Tests/SwiftTLATests/Frontend/RenamedLinkedOperationTests.swift",
+          "Tests/TestingTests/LinkedAliasTests.swift",
+          "Tests/TestingTests/ForwardedRetirementTests.swift",
+          "Tests/SwiftTLATests/Frontend/LinkedProcessWitnessExpansionTests.swift"
         ],
-        "currentNote": "Motivation: last-unit Inventory must answer the actual Checkout or Warehouse requester. Example: reserved = try await inventory.reserve(); answered = true in an instance process and let accepted = try await inventory.reserve(); try await finish(accepted: accepted) in a static process. Both clients can win but both cannot win the same unit. MeterOwner exercises Int arguments and result, retained sample and repeated calls. Boundary: false is a successfully delivered result; a guard refusal or blocked queue delivers no synthesized false.",
+        "currentNote": "Motivation: last-unit Inventory must answer the actual Checkout or Warehouse requester. Example: reserved = try await inventory.reserve(); answered = true in an instance process and let accepted = try await inventory.reserve(); try await finish(accepted: accepted) in a static process. Both clients can win but both cannot win the same unit. MeterOwner exercises Int arguments and result, retained sample and repeated calls. Boundary: false is a successfully delivered result; a guard refusal or blocked queue delivers no synthesized false. The checked process formal name and turn identity also identify routed calls. Test leads cover renamed typed operations, alias hops with tampered-address mutations, and reachable requests distinguished from lexical witnesses.",
         "remaining": "UNQUALIFIED. Compare complete generated concrete, reduced and configured TLC graphs with caller identities present, including two identical requests, both winner orders, repeated awaits, reversed responses, false, refused and trapped actions, queue admission, caller removal and ID reuse."
       },
       {
@@ -3569,9 +3589,10 @@
         "relatedConstructs": [],
         "testLeads": [
           "Tests/GateTests/DirectedCallExportTests.swift",
-          "Tests/TestingTests/DirectedCallsTests.swift"
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/InjectedSendGateTests.swift#requiredValueActionMustBeAwaited"
         ],
-        "currentNote": "Motivation: a false or unused reservation result must not accidentally complete a different process. Boundary: reserved = try inventory.reserve() and try $inventory.send(.reserve) are rejected; the direct LinkedDoor send also requires a caller for a result action.",
+        "currentNote": "Motivation: a false or unused reservation result must not accidentally complete a different process. Boundary: reserved = try inventory.reserve() and try $inventory.send(.reserve) are rejected; the direct LinkedDoor send also requires a caller for a result action. The injected send mutation replaces a Void input with a result-bearing Int action of the same input type, expecting the await diagnostic at the actual message.",
         "remaining": "UNQUALIFIED. Verify source diagnostics at the call or return with actual attached macro clients, wrong result type, incomplete alternatives, awaiting a Void operation and unsupported async calls in atomic actions. Verify the public door error separately."
       },
       {
@@ -3605,16 +3626,18 @@
         "sources": [
           "Sources/SwiftTLA/Checker/LinkedDiscovery.swift#LinkedSearch",
           "Sources/SwiftTLA/Checker/LinkedRelation.swift#defect",
-          "Sources/SwiftTLA/Checker/LinkedTopology.swift#validateRoutes"
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#validateRoutes",
+          "Sources/TLAExport/Module/LinkedEncoding.swift#decode"
         ],
         "relatedConstructs": [],
         "testLeads": [
           "Tests/TestingTests/LinkedOwnershipTests.swift",
           "Tests/TestingTests/LinkedOwnershipEvidenceTests.swift",
           "Tests/TestingTests/LinkedReductionTests.swift",
-          "Tests/TestingTests/DirectedCallsTests.swift"
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/SwiftTLATests/Semantics/LinkedBoundaryTests.swift#nestedRefusalExport"
         ],
-        "currentNote": "Motivation: hide unused service detail without losing transport behavior. Examples: ThreeLevels contracts nested chime and relay roles; SharedStock has two producers with one stock position and SeparateStock declares distinct positions. Boundary: stale descendant, omitted producer, cloned stock, redirected reply, excess capacity or tampered directed recipient invalidates the affected evidence.",
+        "currentNote": "Motivation: hide unused service detail without losing transport behavior. Examples: ThreeLevels contracts nested chime and relay roles; SharedStock has two producers with one stock position and SeparateStock declares distinct positions. Boundary: stale descendant, omitted producer, cloned stock, redirected reply, excess capacity or tampered directed recipient invalidates the affected evidence. The nested refusal export test lead supplies independently listed concrete relay records and requires the reduced refusal invariant to read the class witness for nested queues; it also checks a six-state configured TLC run when available.",
         "remaining": "UNQUALIFIED. Record independently matched full labeled starts and transitions, per-level/root costs, concrete fallback, both caller orders, concrete public replay, and configured formal parity on the integrated revision. The test sources are leads, not executed observations."
       }
     ],
