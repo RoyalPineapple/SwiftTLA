@@ -711,10 +711,10 @@ extension NativeCodeGenerationTests {
         let update = (0..<12).reduce("count") { expression, _ in "(\(expression) + 1)" }
         let source = Parser.parse(source: """
         struct NestedSource {
-            var count: Int = 0
+            private(set) var count: Int = 0
             @TLAName("nestedSource") @Process
-            static func run() async throws { try await advance() }
-            @Step mutating func advance() { count = \(update) }
+            private static func run() async throws { try await advance() }
+            @Step private mutating func advance() { count = \(update) }
         }
         """)
         #expect(!source.hasError)
