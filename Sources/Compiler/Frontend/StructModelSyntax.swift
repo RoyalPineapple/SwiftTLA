@@ -81,7 +81,7 @@ package struct StructModelSyntax {
     /// Computed instance properties: values derived from the configuration, constants or state, read by name.
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
-    var checkedModel: SwiftTLACheckedModel.Model?
+    let checkedModel: SwiftTLACheckedModel.Model?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
@@ -402,13 +402,15 @@ package struct StructModelSyntax {
         })
     }
 
-    package static func read(_ declaration: some DeclGroupSyntax) throws -> Self? {
+    package static func read(
+        _ declaration: some DeclGroupSyntax, checkedModel: SwiftTLACheckedModel.Model? = nil
+    ) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
         // Every reader of a model reads it without `throws` and `try`, and with its model words as calls, whichever
         // entry it came through.
         try ModelWordSyntax.rejectOldSpellings(in: model)
         if let throwing = ThrowingActionSyntax(model) {
-            var read = try read(throwing.declaration)
+            var read = try read(throwing.declaration, checkedModel: checkedModel)
             read?.throwingMethods = throwing.throwingMethods
             return read
         }
@@ -522,7 +524,7 @@ package struct StructModelSyntax {
             initialDomains[name] = try primitives.anyOfArgument(in: initial)
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
-            derived: derived, process: process, procedures: procedures, effectDeclaration: effects?.name,
+            derived: derived, process: process, checkedModel: checkedModel, procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
     }
@@ -689,7 +691,8 @@ package struct StructModelSyntax {
         }
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
-                procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
+                procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil,
+                checked: checkedModel?.processes.first { $0.path.isEmpty && $0.plan != nil })
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

@@ -1,6 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 
 extension StructModelSyntax {
@@ -35,7 +36,7 @@ extension StructModelSyntax {
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
             _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
-            mapsPosition: Bool
+            mapsPosition: Bool, checked: SwiftTLACheckedModel.Model.Process?
         ) -> String {
             var source = "\n"
             // A procedure is an instance method that awaits steps. Swift type-checks it as written, so each step gets an async
@@ -80,9 +81,9 @@ extension StructModelSyntax {
 
                 """
             }
-            // The positions in the order a reader meets their awaits in the process function, top to bottom, with the body
-            // of each procedure read where the procedure is awaited.
-            let order = function.body.map { Self.stepOrder(in: $0.statements, procedures: procedures, entered: []) } ?? []
+            // The first step in source order can be unreachable, for example in an empty range.
+            let order = checked?.positions.cases.map(\.name)
+                ?? function.body.map { Self.stepOrder(in: $0.statements, procedures: procedures, entered: []) } ?? []
             let positions = (turns + procedureTurns).sorted { first, second in
                 (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
             }
@@ -112,7 +113,12 @@ extension StructModelSyntax {
                 }
                 """
             } else {
-                let start = positions.first.map { $0.function.name.trimmedDescription } ?? "finished"
+                let start: String
+                if let plan = checked?.plan {
+                    start = plan.entry.map { order[$0] } ?? "finished"
+                } else {
+                    start = positions.first.map { $0.function.name.trimmedDescription } ?? "finished"
+                }
                 source += """
                 var _swiftTLAPosition: Position = .\(start)
                 /// Where the process stands: the step it awaits next, or `.finished`.
