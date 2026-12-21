@@ -152,14 +152,28 @@ struct WideIntegerGateTests {
         }
     }
 
+    @Test func wideDivisionUsesTheWordOperator() throws {
+        let module = try export("""
+            @TLAModel struct Dividing {
+                private(set) var value = 2147483648
+                @Action mutating func halve() { value = value / 2 }
+            }
+            """)
+        #expect(module.tla.contains(#"halve == value' = __SwiftIntQuotientAndRemainder(value, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>)[1]"#))
+        #expect(!module.tla.contains("SwiftDiv("))
+    }
+
     @Test func unsupportedWideOperationsCannotUseTLCArithmeticOnTuples() throws {
-        #expect(throws: ExportDefect.self) {
-            try export("""
-                @TLAModel struct Dividing {
+        do {
+            _ = try export("""
+                @TLAModel struct Counting {
                     private(set) var value = 2147483648
-                    @Action mutating func halve() { value = value / 2 }
+                    @Action mutating func countOnes() { value = [1, 2].count(where: { item in item == 1 }) }
                 }
                 """)
+            Issue.record("A TLC cardinality cannot be assigned directly to a signed word.")
+        } catch let error as ExportDefect {
+            #expect(error.description.contains("Cannot export count(where:) with 64-bit integers"))
         }
     }
 }
