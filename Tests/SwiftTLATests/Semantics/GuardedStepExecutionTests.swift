@@ -1,7 +1,8 @@
 import SwiftTLACompilerSupport
 import Foundation
 import Testing
-import UpstreamParity
+import SwiftTLAExport
+@testable import UpstreamParity
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
@@ -80,10 +81,10 @@ struct GuardedStepExecutionTests {
         }
 #if compiler(>=6.2)
         if entryReady == 1 && bodyReady == 1 {
-            let rendered = try compiledFixture(GuardedProcesses.self, in: "GuardedStepExecutionFixtures.swift").render()
+            let source = testSourceFile("GuardedStepExecutionFixtures.swift")
+            let rendered = try CheckedGraphSpecification(file: source.path, declaration: "GuardedProcesses")
             let module = rendered.tlaBundle.root
             let cfg = try #require(module.cfg)
-            let source = testSourceFile("GuardedStepExecutionFixtures.swift")
             let authored = try Data(contentsOf: source)
             let parsed = Parser.parse(source: String(decoding: authored, as: UTF8.self))
             let declaration = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
@@ -161,9 +162,11 @@ struct GuardedStepExecutionTests {
         try successful.step(.advance)
         #expect(transitionBefore.count == 1 && successful.state.count == 0)
 
-        let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
+        let rendered = try CheckedTurn(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift")
         // TypeOK is always selected beside the evaluation check.
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
+        #expect(Set(rendered.exported.checks.invariants.map(\.text)) == ["advance_defined", "TypeOK"])
+        #expect(rendered.bundle.cfg.contains("INVARIANT advance_defined"))
+        #expect(rendered.bundle.cfg.contains("INVARIANT TypeOK"))
     }
 }
 

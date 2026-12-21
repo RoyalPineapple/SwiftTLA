@@ -7,7 +7,6 @@ import SwiftTLACheckedModel
 struct ProcedureProjection: Sendable, Equatable {
     let idle: [String: TLAValue]
     let entered: [String: [String: TLAValue]]
-    let actions: [String: String]
 
     init?(process: Model.Process, controls: Set<String>, start: TLAStateProjection) throws {
         let stack = CompilerControlSymbol.stack.rawValue
@@ -21,9 +20,8 @@ struct ProcedureProjection: Sendable, Equatable {
         guard initial[stack] == .tuple([]) else { throw failure }
         let defaults = initial.filter { slots.contains($0.key) || $0.key == stack }
         var active: [String: [String: TLAValue]] = [:]
-        var names: [String: String] = [:]
         for (index, turn) in plan.turns.enumerated() {
-            guard let current = turn.frame else { continue }
+            guard turn.frame != nil else { continue }
             guard let frames = plan.frames(at: index) else { throw failure }
             let step = process.positions.cases[index].text
             var values = defaults
@@ -50,13 +48,11 @@ struct ProcedureProjection: Sendable, Equatable {
             }
             values[stack] = .tuple(Array(records.reversed()))
             active[step] = values
-            names[step] = "procedure.\(current.procedure).\(step)"
         }
         let parameterCount = plan.turns.compactMap { $0.frame?.arguments.count }.max() ?? 0
         guard !active.isEmpty, slots.count == parameterCount else { throw failure }
         idle = defaults
         entered = active
-        actions = names
     }
 
     func values(at label: String) -> [String: TLAValue] { entered[label] ?? idle }
