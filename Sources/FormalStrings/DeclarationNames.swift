@@ -44,6 +44,8 @@ package enum DeclarationNames {
         return "v\(name)"
     }
 
+    package static let tlc: Set<String> = ["Print", "PrintT", "Assert", "JavaTime", "TLCGet", "TLCSet",
+                "Permutations", "SortSeq", "RandomElement", "Any", "ToString", "TLCEval"]
     package static let integers: Set<String> = ["Int", "Nat"]
     package static let finiteSets: Set<String> = ["IsFiniteSet", "Cardinality"]
     package static let sequences: Set<String> = ["Seq", "Len", "Append", "Head", "Tail", "SubSeq", "SelectSeq"]

@@ -12,6 +12,7 @@ public struct Expr: Hashable, Sendable {
         case bool(Bool)
         case int(Int)
         case string(String)
+        case keyValue(KeyValue)
         /// `nil`. Its type says which optional it is.
         case none
         /// A case of an enum, by its position in the enum's list. The type says which enum.
@@ -72,6 +73,15 @@ public struct Expr: Hashable, Sendable {
     public static func bool(_ value: Bool, at span: SourceSpan) -> Expr { Expr(.bool(value), .bool, span) }
     public static func int(_ value: Int, at span: SourceSpan) -> Expr { Expr(.int(value), .int, span) }
     public static func string(_ value: String, at span: SourceSpan) -> Expr { Expr(.string(value), .string, span) }
+
+    /// A configured key keeps its abstract type even when the app uses integers or strings.
+    public enum KeyValue: Hashable, Sendable {
+        case int(Int), string(String), modelValue(String)
+    }
+
+    package static func keyValue(_ value: KeyValue, of parameter: String, at span: SourceSpan) -> Expr {
+        Expr(.keyValue(value), .key(parameter), span)
+    }
 
     /// `nil` of the type `wrapped?`.
     public static func none(_ wrapped: ModelType, at span: SourceSpan) throws(Malformed) -> Expr {
@@ -206,6 +216,9 @@ public struct Expr: Hashable, Sendable {
     ) throws(Malformed) -> Expr {
         guard let element = collection.type.element else { throw Malformed(description: "\(collection.type) has no elements") }
         guard body.type == .bool else { throw Malformed(description: "the body is bool, not \(body.type)") }
+        if quantifier == .choose, element.containsKey {
+            throw Malformed(description: "A TLAKey supports equality only. #choose needs an order on the elements.")
+        }
         if case .range = collection.type, quantifier == .filter {
             return try quantified(quantifier, variable, over: apply(.rangeArray, [collection], at: span), body: body, at: span)
         }
@@ -232,7 +245,7 @@ extension Expr {
         case .field(let id): return move.field(id, span)
         case .constant(let id): return move.constant(id, span)
         case .parameter(let id): return move.parameter(id, span)
-        case .bool, .int, .string, .none, .allCases, .setting: kind = self.kind
+        case .bool, .int, .string, .keyValue, .none, .allCases, .setting: kind = self.kind
         case .local(let id): kind = .local(move.local(id))
         case .enumCase(let index, let parts): kind = .enumCase(index, parts.map(m))
         case .isCase(let base, let index): kind = .isCase(m(base), index)

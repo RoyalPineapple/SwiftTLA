@@ -9,7 +9,7 @@ extension ModelType {
     /// These alternatives can be enumerated as separate initial states, never compared.
     package var hasMixedRecordDomain: Bool {
         switch self {
-        case .bool, .int, .string, .identifier, .range, .recursiveEnum: return false
+        case .bool, .int, .string, .key, .identifier, .range, .recursiveEnum: return false
         case .enumeration(let family):
             if family.isUnion {
                 let records = alternatives.compactMap { type -> Set<String>? in
@@ -31,7 +31,7 @@ extension Model {
         var result: Set<String> = []
         func visit(_ type: ModelType) {
             switch type {
-            case .bool, .int, .string, .identifier, .range, .recursiveEnum: break
+            case .bool, .int, .string, .key, .identifier, .range, .recursiveEnum: break
             case .array(let item), .set(let item), .optional(let item): visit(item)
             case .dictionary(let key, let value), .totalMap(let key, let value):
                 visit(key)

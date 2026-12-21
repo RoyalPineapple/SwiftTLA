@@ -111,6 +111,7 @@ extension Model {
         case .bool(let value): "\(value)"
         case .int(let value): "\(value)"
         case .string(let value): "\"\(value)\""
+        case .keyValue(let value): "\(value)"
         case .none: "nil"
         case .enumCase(let index, let values):
             if case .enumeration(let declared) = expression.type {

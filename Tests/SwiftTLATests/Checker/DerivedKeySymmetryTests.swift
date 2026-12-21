@@ -19,8 +19,7 @@ private func keyedVisitExport(keys count: Int) throws -> TLAModuleBundle {
     let scenario = CheckRequest<KeyedVisit<Value>.Machine>(
         "keys\(count)", configuration: .init(keys: Set(Value.first(count))),
         checking: Set(KeyedVisit<Value>.Machine.Property.allCases))
-    return try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        .render(validation: scenario).tlaBundle
+    return try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift").tlaBundle
 }
 
 private func rootedVisitExport(keys count: Int) throws -> TLAModuleBundle {
@@ -28,8 +27,7 @@ private func rootedVisitExport(keys count: Int) throws -> TLAModuleBundle {
     let scenario = CheckRequest<RootedVisit<Value>.Machine>(
         "rooted\(count)", configuration: .init(keys: Set(keys), first: keys[0]),
         checking: Set(RootedVisit<Value>.Machine.Property.allCases))
-    return try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
-        .render(validation: scenario).tlaBundle
+    return try checkedScenario(scenario, in: "DerivedKeySymmetryFixtures.swift").tlaBundle
 }
 
 /// A model generic over an equality-only key type cannot tell two keys apart unless its configuration
@@ -63,7 +61,6 @@ struct DerivedKeySymmetryTests {
     @Test("each fixed root has its own complete graph and every concrete witness replays", arguments: 1...3)
     func rootedInputsHaveExactGraphs(count: Int) throws {
         let keys = Value.first(count)
-        let model = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
         for first in keys {
             let remaining = keys.filter { $0 != first }
             let run = CheckRequest<RootedMachine>("rooted-\(count)-\(first)",
@@ -76,7 +73,7 @@ struct DerivedKeySymmetryTests {
             try checkRootedGraph(graph, initial: initial, first: first, remaining: remaining)
 
             // Of at most two non-root keys, only a pair gives TLC a nontrivial permutation.
-            let classes = try declaredKeySymmetryClasses(model.render(validation: run).tlaBundle)
+            let classes = try declaredKeySymmetryClasses(checkedScenario(run, in: "DerivedKeySymmetryFixtures.swift").tlaBundle)
             #expect(classes == (remaining.count == 2 ? [remaining.map(\.description)] : nil), "root \(first)")
         }
     }
@@ -142,8 +139,7 @@ struct DerivedKeySymmetryTests {
         let scenario = CheckRequest<KeyedClosure<Value>.Machine>(
             "chain", configuration: .init(successors: [k1: [k2], k2: [k3], k3: []], seeds: [k1]),
             checking: Set(KeyedClosure<Value>.Machine.Property.allCases))
-        let bundle = try CompiledModel(fixtureContentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
-            .render(validation: scenario).tlaBundle
+        let bundle = try checkedScenario(scenario, in: "GenericModelRunTimeFixtures.swift").tlaBundle
         #expect(!bundle.cfg.contains("SYMMETRY"), "\(bundle.cfg)")
         #expect(!bundle.tla.contains("KeySymmetry"), "\(bundle.tla)")
     }
@@ -154,36 +150,33 @@ struct DerivedKeySymmetryTests {
         let scenario = CheckRequest<KeyedClosure<Value>.Machine>(
             "isolated", configuration: .init(successors: [k1: [], k2: []], seeds: []),
             checking: Set(KeyedClosure<Value>.Machine.Property.allCases))
-        let bundle = try CompiledModel(fixtureContentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
-            .render(validation: scenario).tlaBundle
+        let bundle = try checkedScenario(scenario, in: "GenericModelRunTimeFixtures.swift").tlaBundle
         #expect(try declaredKeySymmetryClasses(bundle) == [["k1", "k2"]], "\(bundle.cfg)")
     }
 
     @Test("a scenario that selects a temporal property gets no symmetry")
     func temporalScenarioIsUnreduced() throws {
-        let model = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "SettlingKeyedVisit")
         let configuration = SettlingKeyedVisit<Value>.Configuration(keys: Set(Value.first(3)))
         let temporal = CheckRequest<SettlingKeyedVisit<Value>.Machine>(
             "temporal", configuration: configuration,
             checking: Set(SettlingKeyedVisit<Value>.Machine.Property.allCases))
-        let rendered = try model.render(validation: temporal).tlaBundle
+        let rendered = try checkedScenario(temporal, in: "DerivedKeySymmetryFixtures.swift").tlaBundle
         #expect(!rendered.cfg.contains("SYMMETRY"), "\(rendered.cfg)")
         let safety = CheckRequest<SettlingKeyedVisit<Value>.Machine>(
             "safety", configuration: configuration, checking: [.seenIsConfigured])
-        #expect(try model.render(validation: safety).tlaBundle.cfg.contains("SYMMETRY KeySymmetry"))
+        #expect(try checkedScenario(safety, in: "DerivedKeySymmetryFixtures.swift").tlaBundle.cfg.contains("SYMMETRY KeySymmetry"))
     }
 
     @Test("keys that export as strings or integers get no symmetry: TLC permutes only model values")
     func nonModelValueKeysAreUnreduced() throws {
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let names = CheckRequest<KeyedVisit<String>.Machine>(
             "names", configuration: .init(keys: ["Root", "Leaf"]),
             checking: Set(KeyedVisit<String>.Machine.Property.allCases))
-        #expect(!(try model.render(validation: names).tlaBundle.cfg.contains("SYMMETRY")))
+        #expect(!(try checkedScenario(names, in: "KeyTypeParameterFixtures.swift").tlaBundle.cfg.contains("SYMMETRY")))
         let numbers = CheckRequest<KeyedVisit<Int>.Machine>(
             "numbers", configuration: .init(keys: [7, 9]),
             checking: Set(KeyedVisit<Int>.Machine.Property.allCases))
-        #expect(!(try model.render(validation: numbers).tlaBundle.cfg.contains("SYMMETRY")))
+        #expect(!(try checkedScenario(numbers, in: "KeyTypeParameterFixtures.swift").tlaBundle.cfg.contains("SYMMETRY")))
     }
 
     @Test("the product sets no class-size limit: eight interchangeable keys form one class")

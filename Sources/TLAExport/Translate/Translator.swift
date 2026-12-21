@@ -188,6 +188,7 @@ final class Translator {
         case .int(let value):
             return plain(words == nil ? .int(value) : ConfiguredInteger.word(value))
         case .string(let value): return plain(.string(value))
+        case .keyValue(let value): return plain(try key(value, configuration: false))
         case .none: return plain(nilValue(for: expression.type))
         case .enumCase(let index, let arguments):
             return try enumCase(expression, index, arguments, scope)
@@ -701,7 +702,7 @@ final class Translator {
             let lower = Op.lowerBound.rule.tla([value]), upper = Op.upperBound.rule.tla([value])
             let record = TLA.infix(.isIn, value, values(of: type))
             return .infix(.and, record, .infix(.lessOrEqual, lower, upper))
-        case .bool, .int, .string, .identifier: return .infix(.isIn, value, values(of: type))
+        case .bool, .int, .string, .identifier, .key: return .infix(.isIn, value, values(of: type))
         case .enumeration(let declared):
             if declared.isUnion { return unionTest(value, declared) }
             guard declared.recursive else { return tagged(value, declared) }
@@ -747,6 +748,7 @@ final class Translator {
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
         // The pool of ids a check takes, a constant set of model values: `HubLightIDs`.
+        case .key(let parameter): return .name(names.keys[model.keyParameters.firstIndex(of: parameter)!])
         case .identifier(let model):
             // Names checks the pool for each stored id type.
             return .name(names.pools[names.poolDefinitions.firstIndex { $0.model == model }!])
@@ -771,7 +773,7 @@ extension ModelType {
     /// Dictionaries and tagged cases need a membership test at the actual value.
     var needsStructuralCheck: Bool {
         switch self {
-        case .bool, .int, .string, .recursiveEnum, .identifier: false
+        case .bool, .int, .string, .recursiveEnum, .identifier, .key: false
         case .enumeration(let declared): declared.tagged
         case .dictionary, .totalMap, .range: true
         case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck

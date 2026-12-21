@@ -164,7 +164,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         }
         let exported = try model.exportedForComparison(freezing: freeze.map { policy in
             (policy.fields.map { ($0.sourceName, $0.formalName) }, policy.goal)
-        }, temporalBindings: model.temporalBindings())
+        }, temporalBindings: model.temporalBindings(), keyClasses: model.keyClasses(in: settings))
         assertions = try model.assertionOperators(in: exported)
         let available = Set(exported.checks.claims.keys.map(\.text)).union(assertions.keys)
         let selected = selection ?? available
@@ -173,12 +173,22 @@ struct CheckedGraphSpecification: GraphSpecification {
         }
         // CheckRequest stores a prefixed symmetry operator, a Swift view name and
         // a formal fairness name. Resolve each against the same declarations as Export.
-        self.symmetry = try symmetry.map { requested in
+        let requestedSymmetry = try symmetry.map { requested in
             guard let name = exported.checks.symmetries.first(where: { "Symm" + $0.text == requested }) else {
                 throw EvidenceFormatError.invalidField(record: declaration, field: "selected symmetry")
             }
             return name
         }
+        // A temporal check needs the unreduced graph, even if a run over the
+        // same configuration can derive a symmetry for safety checks.
+        let liveness = exported.checks.claims.contains { name, claim in
+            guard selected.contains(name.text) else { return false }
+            switch claim {
+            case .temporal, .refinement: return true
+            default: return false
+            }
+        }
+        self.symmetry = requestedSymmetry ?? (liveness ? nil : exported.checks.derivedSymmetry)
         self.view = try view.map { requested in
             guard let helper = model.helpers.first(where: { $0.isStateView && $0.name.swift == requested }),
                   let name = TLAName(helper.name.tla ?? helper.name.swift) else {

@@ -41,6 +41,9 @@ extension TLAValue {
             guard let missing else { throw invalid(type, at: span) }
             if self == missing { return try .none(wrapped, at: span) }
             return try .apply(.optionalSome, [literal(of: wrapped, at: span)], at: span)
+        case (.constant(let value), .key(let name)): return .keyValue(.modelValue(value), of: name, at: span)
+        case (.int(let value), .key(let name)): return .keyValue(.int(value), of: name, at: span)
+        case (.string(let value), .key(let name)): return .keyValue(.string(value), of: name, at: span)
         case (.bool(let value), .bool): return .bool(value, at: span)
         case (.int(let value), .int): return .int(value, at: span)
         case (.string(let value), .string): return .string(value, at: span)
@@ -67,5 +70,30 @@ extension TLAValue {
             return try .record(declared, fields, at: span)
         default: throw invalid(type, at: span)
         }
+    }
+}
+
+extension Literal.KeyValue {
+    var formalValue: TLAValue {
+        switch self {
+        case .modelValue(let atom): .constant(atom)
+        case .int(let number): .int(number)
+        case .string(let text): .string(text)
+        }
+    }
+}
+
+extension Model {
+    /// Renaming keys must leave each configuration value and each key type's
+    /// domain unchanged. Keep every literal named by the model itself fixed.
+    func keyClasses(in settings: TLAStateProjection?) -> [[String]] {
+        guard !keyParameters.isEmpty, symmetries.isEmpty, refinements.isEmpty, let settings else { return [] }
+        let domains = keyDomains.values.map { Set($0.map(\.formalValue)) }
+        let keys = domains.filter { members in
+            members.allSatisfy { if case .constant = $0 { true } else { false } }
+        }.reduce(into: Set<TLAValue>()) { $0.formUnion($1) }
+        let configuration = settings.entries.map(\.value) + domains.map(TLAValue.set)
+        return TLAValue.interchangeableClasses(of: keys, configuration: configuration, fixed: modelValueNames)
+            .map { $0.map(\.description) }
     }
 }

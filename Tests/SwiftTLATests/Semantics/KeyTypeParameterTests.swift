@@ -1,6 +1,8 @@
 import SwiftParser
 import SwiftSyntax
 import Testing
+import UpstreamParity
+import SwiftTLAGateCore
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -52,6 +54,18 @@ private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.
     #expect(try machine.successors(for: .qualify).isEmpty)
 }
 
+private func visitExport(_ configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration) throws -> any GraphSpecification {
+    typealias Machine = KeyedVisit<SwiftTLA.ModelValue>.Machine
+    let scenario = CheckRequest<Machine>("keys", configuration: configuration, checking: Set(Machine.Property.allCases), deadlock: nil)
+    return try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
+}
+
+private func chainExport(_ configuration: KeyedChains<SwiftTLA.ModelValue>.Configuration) throws -> any GraphSpecification {
+    typealias Machine = KeyedChains<SwiftTLA.ModelValue>.Machine
+    let scenario = CheckRequest<Machine>("chains", configuration: configuration, checking: Set(Machine.Property.allCases), deadlock: nil)
+    return try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
+}
+
 /// A model may take a key type parameter. Inside the model a key supports equality, set membership, use
 /// as a dictionary key and use as a sequence element, and nothing that depends on what the keys are or
 /// on the order of a set or dictionary of keys.
@@ -65,6 +79,9 @@ struct KeyTypeParameterTests {
         })
         #expect(types["seen"] == .set(.parameter("Key")))
         #expect(types["last"] == .array(.parameter("Key")))
+        let model = try checkedModel(source: keyedVisitSource, declaration: "KeyedVisit")
+        #expect(model.keyParameters == ["Key"])
+        #expect(model.fields.map(\.type) == [.set(.key("Key")), .array(.key("Key"))])
     }
 
     @Test("over model values the generated machine has the states counted by hand", arguments: 0...4)
@@ -118,8 +135,7 @@ struct KeyTypeParameterTests {
 
     @Test("the TLA+ export declares the key set and binds it to the configured model values")
     func exportDeclaresKeys() throws {
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
+        let rendered = try visitExport(.init(keys: Set(SwiftTLA.ModelValue.first(3))))
         let module = rendered.tlaBundle
         #expect(module.tla.contains("CONSTANTS Key, keys"), "\(module.tla)")
         #expect(!module.tla.contains("ASSUME keys"), "\(module.tla)")
@@ -135,8 +151,7 @@ struct KeyTypeParameterTests {
         try machine.send(.insert(key: key))
         #expect(machine.state.last == [key] && machine.state.seen == [key])
 
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        let bundle = try model.render(configuration: configuration).tlaBundle
+        let bundle = try visitExport(configuration).tlaBundle
         #expect(bundle.cfg.contains("CONSTANT Key = {NEXT}\n"))
         #expect(bundle.cfg.contains("CONSTANT keys = {NEXT}\n"))
     }
@@ -144,9 +159,8 @@ struct KeyTypeParameterTests {
     @Test("TLC finds the states counted by hand, including keys with directive spellings",
           .enabled(if: pinnedTLCIsInstalled), arguments: [["k1", "k2", "k3"], ["NEXT"]])
     func tlcCountsTheStates(names: [String]) throws {
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(names.map(SwiftTLA.ModelValue.init)))
-        let rendered = try model.render(configuration: configuration)
+        let rendered = try visitExport(configuration)
         let id = names == ["NEXT"] ? "keyed-visit-directive-key" : "keyed-visit"
         let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: id)
         #expect(distinct == keyedVisitStateCount(keys: names.count), "\(output)")
@@ -166,8 +180,7 @@ struct KeyTypeParameterTests {
     func exportsModelValuesInCompositeKeys(last: String) throws {
         let keys = [SwiftTLA.ModelValue("qualify"), SwiftTLA.ModelValue("k2"), SwiftTLA.ModelValue(last)]
         let configuration = chainConfiguration(keys[0], keys[1], keys[2], emptyNamespace: false)
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
-        let rendered = try model.render(configuration: configuration)
+        let rendered = try chainExport(configuration)
         let bundle = rendered.tlaBundle
         let cfg = bundle.cfg.split(separator: "\n")
         let declarations = Set(bundle.tla.split(separator: "\n").filter { $0.hasPrefix("CONSTANTS ") }
@@ -185,8 +198,7 @@ struct KeyTypeParameterTests {
         let namespace = try #require(cfg.first { $0.hasPrefix(assignment) }).dropFirst(assignment.count)
         #expect(bundle.tla.split(separator: "\n").contains(Substring("\(namespace) == <<\(aliases[0]), \(aliases[1])>>")))
 
-        let selected = try rendered.selectingChecks(ModelChecks<String>(properties: ["QualificationOrder"]),
-            formalPropertyNames: ["QualificationOrder": "QualificationOrder"]).tlaBundle
+        let selected = try rendered.tlaBundle(checking: ["QualificationOrder"], checkDeadlock: false)
         #expect(selected.tla == bundle.tla)
         for (alias, key) in zip(aliases, keys) {
             #expect(selected.cfg.split(separator: "\n").filter { $0 == "CONSTANT \(alias) = \(key.name)" }.count == 1)
@@ -198,8 +210,7 @@ struct KeyTypeParameterTests {
     func tlcChecksNestedKeyChains(emptyNamespace: Bool) throws {
         let configuration = chainConfiguration(SwiftTLA.ModelValue("k1"), SwiftTLA.ModelValue("k2"),
             SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace)
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
-        let rendered = try model.render(configuration: configuration)
+        let rendered = try chainExport(configuration)
         let checks: Set<String> = ["InputChains", "QualificationOrder", "DistinctQualifications"]
         try #require(checks.isSubset(of: rendered.checkNames), "\(rendered.checkNames)")
         let (distinct, output) = try pinnedTLCDistinctStates(rendered,
@@ -214,6 +225,7 @@ struct KeyTypeParameterTests {
             .replacingOccurrences(of: "last.count == seen.count", with: "last.count == 0")
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")
+        _ = try checkedModel(source: source, declaration: "KeyedVisit")
     }
 
     @Test("filtering and quantifying over a set of keys type-checks: none depends on order")
@@ -224,6 +236,7 @@ struct KeyTypeParameterTests {
             """)
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")
+        _ = try checkedModel(source: source, declaration: "KeyedVisit")
     }
 
     @Test("a type parameter must be TLAKey and nothing more",
@@ -239,6 +252,8 @@ struct KeyTypeParameterTests {
         let source = try keyedVisit(replacing: "<Key: TLAKey>", with: clause)
         let message = try #require(try rejection(source), "\(clause)")
         #expect(message.contains(rule), "\(message)")
+        let gate = Gate.check(source: source, file: "KeyedVisit.swift")
+        #expect(gate.declarations.isEmpty && gate.diagnostics.contains { $0.description.contains(rule) })
     }
 
     @Test("ordering keys is rejected: a key has no order",
@@ -284,5 +299,6 @@ struct KeyTypeParameterTests {
             .replacingOccurrences(of: "last.append(key)", with: "last.append(#choose(from: Set<Int>([1, 2])) { number in number > 1 })")
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")
+        _ = try checkedModel(source: source, declaration: "KeyedVisit")
     }
 }

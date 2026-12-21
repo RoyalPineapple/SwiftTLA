@@ -1,6 +1,5 @@
 import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
@@ -18,7 +17,7 @@ struct DerivedKeySymmetryTLCTests {
     /// Runs TLC unreduced and reduced on the scenario's export and compares the reduced orbits with the
     /// generated machine's graph.
     private static func compareWithTLC<Machine: StateMachine>(
-        id: String, initial: [Machine], rendered: RenderedSpecification
+        id: String, initial: [Machine], rendered: any GraphSpecification
     ) throws -> SymmetryOrbitComparisonResult {
         let classes = try #require(try declaredKeySymmetryClasses(rendered.tlaBundle), "\(rendered.tlaBundle.cfg)")
         let keys = try #require(rendered.tlaBundle.cfg.split(separator: "\n").first { $0.hasPrefix("CONSTANT Key = {") })
@@ -65,8 +64,7 @@ struct DerivedKeySymmetryTLCTests {
         let configuration = KeyedVisit<Value>.Configuration(keys: Set(Value.first(4)))
         let scenario = CheckRequest<KeyedVisit<Value>.Machine>(
             "orbits", configuration: configuration, checking: [], deadlock: .violated)
-        let rendered = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
         let result = try Self.compareWithTLC(id: "derived-keyed-visit",
             initial: KeyedVisit<Value>.Machine.initialMachines(configuration: configuration), rendered: rendered)
         guard case .exact(let comparison) = result else {
@@ -84,8 +82,7 @@ struct DerivedKeySymmetryTLCTests {
         let configuration = RootedVisit<Value>.Configuration(keys: Set(keys), first: keys[0])
         let scenario = CheckRequest<RootedVisit<Value>.Machine>(
             "orbits", configuration: configuration, checking: [], deadlock: .violated)
-        let rendered = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "DerivedKeySymmetryFixtures.swift")
         let result = try Self.compareWithTLC(id: "derived-rooted-visit",
             initial: RootedVisit<Value>.Machine.initialMachines(configuration: configuration), rendered: rendered)
         guard case .exact = result else {
@@ -102,8 +99,7 @@ struct DerivedKeySymmetryTLCTests {
         let configuration = RootedVisit<Value>.Configuration(keys: Set(keys), first: first)
         let scenario = CheckRequest<RootedVisit<Value>.Machine>(
             "rooted-\(first)", configuration: configuration, checking: [], deadlock: .violated)
-        let rendered = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
-            .render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "DerivedKeySymmetryFixtures.swift")
         let result = try Self.compareWithTLC(id: "derived-rooted-\(first)",
             initial: scenario.initialMachines(), rendered: rendered)
         guard case .exact(let comparison) = result else {
