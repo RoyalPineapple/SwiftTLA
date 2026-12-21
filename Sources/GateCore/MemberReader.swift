@@ -120,6 +120,27 @@ struct Held {
         }, local: { locals[$0]! }))
     }
 
+    /// Deliveries and process turns use the same address. An absent copy has no enabled turn.
+    func addressed(_ action: Model.Action) throws(Refusal) -> Model.Action {
+        guard let copies else { return action }
+        let at = action.span
+        let id = Expr.parameter(ParameterID(0), copies.type, at: at)
+        let present: Expr
+        do {
+            let keys = try Expr.apply(.dictKeys, [whole(at: at)], at: at)
+            present = try .apply(.setContains, [keys, id], at: at)
+        } catch { throw Refusal(message: error.description, span: at) }
+        let label = action.parameters.contains { $0.name.swift == "copyID" } ? "memberID" : "copyID"
+        let parameter = Model.Parameter(name: Name(label), type: copies.type, domain: .wholeType, span: at)
+        let fairness: Model.Fairness = switch action.fairness {
+        case .none: .none
+        case .strong, .strongEach: .strongEach
+        case .weak, .weakEach: .weakEach
+        }
+        return .init(name: action.name, parameters: [parameter] + action.parameters, fairness: fairness,
+            body: [.when(present, at), .local(copies.key, id, at)] + action.body, span: at)
+    }
+
     /// Queue fields have the same domain as the member dictionary.
     func queue(_ id: FieldID, type: ModelType, at span: SourceSpan) throws(Expr.Malformed) -> Expr {
         guard let copies else { return .field(id, type, at: span) }
@@ -359,7 +380,9 @@ extension StmtReader {
         let types = action.parameters.map(\.type)
         let move = held.move(parameter: { id, span in
             let type = types[id.index]
-            guard let arguments else { return .parameter(id, type, at: span) }
+            guard let arguments else {
+                return .parameter(held.copies == nil ? id : ParameterID(id.index + 1), type, at: span)
+            }
             return .local(arguments[id.index], type, at: span)
         }, local: { locals[$0]! })
         return try carry(action.body, held, move, pending: [], &scope)
@@ -379,7 +402,7 @@ extension StmtReader {
         if let parameter = family, case .members(let members) = parameter.domain {
             family = .init(name: parameter.name, type: parameter.type, domain: .members(held.carried(members, &scope)), span: parameter.span)
         }
-        let parameters = family.map { [$0] } ?? []
+        let parameters = [process.copy, family].compactMap { $0 }
         let saved = scope.parameters
         defer { scope.parameters = saved }
         scope.parameters = parameters.map { ($0.name.swift, $0.type) }
@@ -389,12 +412,20 @@ extension StmtReader {
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                 try carry(action, of: held, arguments: nil, &inner)
             }
-            steps.append(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
-                body: reset + body, span: action.span))
+            steps.append(try held.addressed(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
+                body: reset + body, span: action.span)))
         }
+        var finished = held.carried(process.finished, &scope)
+        if let copies = held.copies {
+            do {
+                let keys = try Expr.apply(.dictKeys, [held.whole(at: process.span)], at: process.span)
+                finished = try .quantified(.allSatisfy, copies.key, over: keys, body: finished, at: process.span)
+            } catch { throw Refusal(message: error.description, span: process.span) }
+        }
+        let copy = held.copies == nil ? process.copy : steps.first?.parameters.first
         return (.init(name: qualified(process.name), family: family, position: held.field, path: [position] + process.path,
-            positions: process.positions, steps: Array(first..<(first + steps.count)),
-            finished: held.carried(process.finished, &scope), span: process.span), steps)
+            copy: copy, linked: held.queues != nil || process.linked, positions: process.positions, steps: Array(first..<(first + steps.count)),
+            finished: finished, span: process.span), steps)
     }
 
     /// `try $chime.send(.hear)`: the message joins the end of the linked member's inbox.

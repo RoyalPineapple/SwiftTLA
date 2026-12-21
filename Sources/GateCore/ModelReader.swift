@@ -126,8 +126,8 @@ struct ModelReader {
                             guard let found = members[held.name.text] else {
                                 throw expressions.refuse(held, "'\(held.name.text)' is not a model the gate accepted.")
                             }
-                            guard found.model.processes.isEmpty, found.model.takes.isEmpty else {
-                                throw expressions.refuse(variable, "A dictionary can hold copies only of a member without processes or deliveries.")
+                            guard found.model.takes.isEmpty, found.ownedRoles.isEmpty else {
+                                throw expressions.refuse(variable, "A copy cannot hold members of its own.")
                             }
                             member = found
                             key = .identifier(held.name.text)
@@ -1042,18 +1042,7 @@ struct ModelReader {
                 var steps = [(queues.inbox, try receive(held, queues))]
                 if let outbox = queues.outbox { steps.append((outbox, try answer(held, outbox))) }
                 for (queue, step) in steps {
-                    let action: Model.Action
-                    if let copies = held.copies {
-                        let at = step.span
-                        let id = Expr.parameter(ParameterID(0), copies.type, at: at)
-                        let present = try built(at) { () throws(Expr.Malformed) -> Expr in
-                            let keys = try Expr.apply(.dictKeys, [.field(held.field, held.fieldType, at: at)], at: at)
-                            return try .apply(.setContains, [keys, id], at: at)
-                        }
-                        let parameter = Model.Parameter(name: Name("copyID"), type: copies.type, domain: .wholeType, span: at)
-                        action = .init(name: step.name, parameters: [parameter], fairness: .weakEach,
-                            body: [.when(present, at), .local(copies.key, id, at)] + step.body, span: at)
-                    } else { action = step }
+                    let action = try held.addressed(step)
                     actions.append(action)
                     let field = fields[queue.index].name
                     takes.append(.init(name: Name(field.swift + ".takes", tla: (field.tla ?? field.swift) + "_takes"),
@@ -1244,6 +1233,18 @@ struct ModelReader {
                 }
             } catch { refusals.append(error) }
         }
+
+        do throws(Refusal) {
+            var quiet: [Stmt] = []
+            for member in processList { quiet += try processes.quiet(member, &scope) }
+            if !quiet.isEmpty {
+                for index in 0..<authored {
+                    let action = admitted[index]
+                    admitted[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
+                        body: quiet + action.body, span: action.span)
+                }
+            }
+        } catch { refusals.append(error) }
 
         var promises: [Model.FairnessGroup] = []
         var nextFairness = Model.Fairness.none

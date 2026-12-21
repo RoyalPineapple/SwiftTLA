@@ -340,6 +340,44 @@ struct ProcessReader {
         }
     }
 
+    /// The parent can take an input once none of its owned members has an enabled process turn.
+    /// Ask about the complete turn, including guards, handlers, and queue admission.
+    func quiet(_ process: Model.Process, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        guard !process.path.isEmpty, !process.linked else { return [] }
+        let at = process.span
+        var domains: [(LocalID, Expr)] = []
+        var arguments: [Expr] = []
+        if let copy = process.copy {
+            var members = Expr.field(process.position, scope.fields[process.position.index].type, at: at)
+            for part in process.path {
+                if case .dictionary = members.type { break }
+                let record = members
+                members = try built(at) { () throws(Expr.Malformed) in try .recordField(record, part, at: at) }
+            }
+            let id = scope.block { $0.bind("worker", copy.type, at: at) }
+            let keys = try built(at) { () throws(Expr.Malformed) in try Expr.apply(.dictKeys, [members], at: at) }
+            domains.append((id, keys))
+            arguments.append(.local(id, copy.type, at: at))
+        }
+        if let parameter = process.family {
+            let item = scope.block { $0.bind("instance", parameter.type, at: at) }
+            domains.append((item, try copies(parameter, at: at)))
+            arguments.append(.local(item, parameter.type, at: at))
+        }
+        return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
+            var checks: [Stmt] = []
+            for step in process.steps {
+                let enabled = Expr.enabled(ActionID(step), arguments, at: at)
+                var blocked = try Expr.apply(.not, [enabled], at: at)
+                for (item, values) in domains.reversed() {
+                    blocked = try .quantified(.allSatisfy, item, over: values, body: blocked, at: at)
+                }
+                checks.append(.when(blocked, at))
+            }
+            return checks
+        }
+    }
+
     /// One action for each step: possible where the process waits for it, it runs the step's
     /// body with its parameters bound to the arguments the process passed, then moves on. The
     /// kept values are the fields right after `position`.

@@ -35,7 +35,7 @@ extension Model {
             lines += text(action.body, action.parameters.map(\.name), indent: 1)
         }
         for process in processes {
-            let family = process.family.map { "\($0.name.swift): \($0.type)" } ?? ""
+            let family = [process.copy, process.family].compactMap { $0 }.map { "\($0.name.swift): \($0.type)" }.joined(separator: ", ")
             let steps = process.steps.map { actions[$0].name.swift }.joined(separator: ", ")
             let path = process.path.isEmpty ? "" : String(describing: process.path)
             lines.append("process \(process.name.swift)(\(family)) at \(fields[process.position.index].name.swift)\(path): \(steps)")

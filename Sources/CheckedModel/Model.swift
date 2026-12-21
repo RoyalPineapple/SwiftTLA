@@ -243,6 +243,10 @@ public struct Model: Hashable, Sendable {
         public let name: Name, family: Parameter?, position: FieldID
         /// Record fields from a held member down to its position. Empty for this model's own process.
         public let path: [Int]
+        /// An optional dictionary address precedes the process's own family parameter.
+        public let copy: Parameter?
+        /// Linked processes run independently and do not hold back the parent's inputs.
+        public let linked: Bool
         /// The case of the position that each step waits at, in reading order, and the case
         /// that means the process has returned.
         public let positions: ModelType.Enumeration
@@ -253,10 +257,13 @@ public struct Model: Hashable, Sendable {
         public let finished: Expr
         public let span: SourceSpan
         public init(
-            name: Name, family: Parameter?, position: FieldID, path: [Int] = [], positions: ModelType.Enumeration,
+            name: Name, family: Parameter?, position: FieldID, path: [Int] = [],
+            copy: Parameter? = nil, linked: Bool = false, positions: ModelType.Enumeration,
             steps: [Int], finished: Expr, span: SourceSpan
         ) {
             self.name = name; self.family = family; self.position = position; self.path = path; self.positions = positions; self.steps = steps
+            self.copy = copy
+            self.linked = linked
             self.finished = finished; self.span = span
         }
     }
