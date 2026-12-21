@@ -31,7 +31,6 @@ extension SwiftBackend {
     package static func systemMembers(
         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:]
     ) throws -> [DeclSyntax] {
-        let typeName = host.name.text
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = Set(own?.surface.authoredStruct?.process?.plan?.turns.compactMap { $0.call?.role } ?? [])
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls)
