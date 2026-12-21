@@ -81,7 +81,30 @@ extension Model.Process {
             }
         }
 
+        /// A request issued at the end of a turn. The enclosing process and
+        /// turn index identify its caller. Only delivery may fill the result
+        /// field and enable the continuation. A nil continuation terminates.
+        package struct Call: Hashable, Sendable {
+            package let role: String
+            package let operation: String
+            package let arguments: [Expr]
+            package let result: FieldID
+            package let continuation: Int?
+            package let span: SourceSpan
+
+            package init(role: String, operation: String, arguments: [Expr], result: FieldID, continuation: Int?, span: SourceSpan) {
+                self.role = role
+                self.operation = operation
+                self.arguments = arguments
+                self.result = result
+                self.continuation = continuation
+                self.span = span
+            }
+        }
+
         package struct Turn: Hashable, Sendable {
+            package let isImplicit: Bool
+            package let call: Call?
             package let method: Name
             package let inputs: [Input]
             package let resultKind: TurnResult
@@ -125,8 +148,11 @@ extension Model.Process {
             package init(
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
                 fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
-                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?, callReturnsHere: Bool
+                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?, callReturnsHere: Bool,
+                isImplicit: Bool = false, call: Call? = nil
             ) {
+                self.isImplicit = isImplicit
+                self.call = call
                 self.method = method
                 self.inputs = inputs
                 self.resultKind = resultKind
