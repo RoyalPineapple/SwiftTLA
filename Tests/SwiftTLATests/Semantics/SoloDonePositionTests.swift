@@ -1,19 +1,7 @@
 import SwiftTLA
 import SwiftTLAExport
-import SwiftTLAMacros
 import Testing
 @testable import UpstreamParity
-
-@TLAModel
-struct SoloDoneWorker {
-    private(set) var value = 0
-
-    @Process private static func run() async throws {
-        try await update()
-    }
-
-    @TLAName("Done") @Step private mutating func update() { value = 2 }
-}
 
 struct SoloDonePositionTests {
     @Test("An authored Done step and the terminal position have separate projected identities")
@@ -28,13 +16,13 @@ struct SoloDonePositionTests {
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.Terminating) }
         #expect(try machine.formalProjection(of: machine.snapshot) == start)
 
-        let checked = try CheckedTurn(machine: Machine.self, in: "SoloDonePositionTests.swift")
+        let checked = try CheckedTurn(machine: Machine.self, in: "DonePositionFixtures.swift")
         let model = checked.checked
         let process = try #require(model.processes.first)
         #expect(process.positions.cases.map(\.name) == ["update", "finished"])
         #expect(process.positions.cases.map(\.text) == ["Done", "finished"])
         #expect(try checked.action("update") == "Done")
-        let exported = try model.exported()
+        let exported = checked.exported
         #expect(exported.tla.contains("/\\ position = \"Done\""))
         #expect(exported.tla.contains("/\\ position' = \"finished\""))
         #expect(exported.tla.contains("Terminating ==\n    /\\ position = \"finished\""))
