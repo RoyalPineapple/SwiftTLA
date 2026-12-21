@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla.
 @TLAModel
 package struct MissionariesAndCannibalsModel {
     package enum Person: String, CaseIterable {
@@ -36,17 +35,19 @@ package struct MissionariesAndCannibalsModel {
         people = TotalMap { bank in bank == .east ? missionaries.union(cannibals) : Set<Person>() }
     }
 
-    /// The banks are safe when cannibals there do not outnumber missionaries, unless no missionary is there.
+    func isSafe(_ bank: Set<Person>) -> Bool {
+        bank.isSubset(of: cannibals) || bank.intersection(cannibals).count <= bank.intersection(missionaries).count
+    }
+
     @TLAName("Next") @Action mutating func crossRiver() throws {
-        let passengers = try #oneOf(Set.all(subsetsOf: people[boat]))
-        try #when((1...2).contains(passengers.count))
+        let first = try #oneOf(people[boat])
+        let second = try #oneOf(people[boat])
+        // Choosing the same person twice gives a solo crossing.
+        let passengers = Set([first, second])
         let other: Bank = boat == .east ? .west : .east
         let departing = people[boat].subtracting(passengers)
         let arriving = people[other].union(passengers)
-        try #when(departing.isSubset(of: cannibals)
-            || departing.intersection(cannibals).count <= departing.intersection(missionaries).count)
-        try #when(arriving.isSubset(of: cannibals)
-            || arriving.intersection(cannibals).count <= arriving.intersection(missionaries).count)
+        try #when(isSafe(departing) && isSafe(arriving))
         people[boat] = departing
         people[other] = arriving
         boat = other
@@ -54,7 +55,7 @@ package struct MissionariesAndCannibalsModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(people.keys) == Set(Bank.allCases)
-            && Bank.allCases.allSatisfy { bank in people[bank].isSubset(of: missionaries.union(cannibals)) }
+            && people.values.allSatisfy { $0.isSubset(of: missionaries.union(cannibals)) }
     }
 
     @TLAName("Solution") @Invariant var solution: Bool { !people[.east].isEmpty }

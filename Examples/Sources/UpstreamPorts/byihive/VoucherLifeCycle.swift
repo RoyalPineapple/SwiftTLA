@@ -23,30 +23,26 @@ package struct VoucherLifeCycleModel {
         lifecyclePhase = TotalMap(keys: vouchers, repeating: Phase.initial)
     }
 
-    @TLAName("Issue") @Action mutating func issue(v: Voucher) throws {
-        try #when(vouchers.contains(v))
-        try #when(voucherStatus[v] == .phantom && lifecyclePhase[v] == .initial)
-        voucherStatus[v] = .valid
-        lifecyclePhase[v] = .working
+    @TLAName("Issue") @Action mutating func issue(@In(\Self.vouchers) voucher: Voucher) throws {
+        try #when(voucherStatus[voucher] == .phantom && lifecyclePhase[voucher] == .initial)
+        voucherStatus[voucher] = .valid
+        lifecyclePhase[voucher] = .working
     }
 
-    @TLAName("Transfer") @Action mutating func transfer(v: Voucher) throws {
-        try #when(vouchers.contains(v))
-        try #when(voucherStatus[v] == .valid)
+    @TLAName("Transfer") @Action mutating func transfer(@In(\Self.vouchers) voucher: Voucher) throws {
+        try #when(voucherStatus[voucher] == .valid)
     }
 
-    @TLAName("Redeem") @Action mutating func redeem(v: Voucher) throws {
-        try #when(vouchers.contains(v))
-        try #when(voucherStatus[v] == .valid && lifecyclePhase[v] == .working)
-        voucherStatus[v] = .redeemed
-        lifecyclePhase[v] = .done
+    @TLAName("Redeem") @Action mutating func redeem(@In(\Self.vouchers) voucher: Voucher) throws {
+        try #when(voucherStatus[voucher] == .valid && lifecyclePhase[voucher] == .working)
+        voucherStatus[voucher] = .redeemed
+        lifecyclePhase[voucher] = .done
     }
 
-    @TLAName("Cancel") @Action mutating func cancel(v: Voucher) throws {
-        try #when(vouchers.contains(v))
-        try #when(voucherStatus[v] == .valid && lifecyclePhase[v] == .working)
-        voucherStatus[v] = .cancelled
-        lifecyclePhase[v] = .done
+    @TLAName("Cancel") @Action mutating func cancel(@In(\Self.vouchers) voucher: Voucher) throws {
+        try #when(voucherStatus[voucher] == .valid && lifecyclePhase[voucher] == .working)
+        voucherStatus[voucher] = .cancelled
+        lifecyclePhase[voucher] = .done
     }
 
     @TLAName("VTypeOK") @Invariant var typeOK: Bool {
@@ -54,10 +50,12 @@ package struct VoucherLifeCycleModel {
     }
 
     @TLAName("VConsistent") @Invariant var consistent: Bool {
-        vouchers.allSatisfy { v in
-            (lifecyclePhase[v] == .done && (voucherStatus[v] == .redeemed || voucherStatus[v] == .cancelled))
-                || (lifecyclePhase[v] == .initial && voucherStatus[v] == .phantom)
-                || (lifecyclePhase[v] == .working && voucherStatus[v] == .valid)
+        vouchers.allSatisfy { voucher in
+            let status = voucherStatus[voucher]
+            let phase = lifecyclePhase[voucher]
+            return (phase == .initial && status == .phantom)
+                || (phase == .working && status == .valid)
+                || (phase == .done && (status == .redeemed || status == .cancelled))
         }
     }
 }
