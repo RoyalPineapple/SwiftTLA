@@ -4,19 +4,19 @@ import SwiftTLACompiler
 
 private var assumptionModels: [PortAssumptions] { PortCatalog.current.assumptions }
 
-func renderCorpusAssumptions(model id: String, validation name: String, root: URL) throws -> RenderedSpecification {
+func renderCorpusAssumptions(model id: String, validation name: String, root: URL) throws -> any GraphSpecification {
     var batch = CorpusRenderBatch(root: root)
     return try batch.renderAssumptions(model: id, validation: name)
 }
 
-func renderCorpusAssumptions(caseID: String, validation: String) throws -> RenderedSpecification {
+func renderCorpusAssumptions(caseID: String, validation: String) throws -> any GraphSpecification {
     let root = try RetainedFiles.projectRoot(URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
     var batch = CorpusRenderBatch(root: root)
     return try batch.renderAssumptions(caseID: caseID, validation: validation)
 }
 
 extension CorpusRenderBatch {
-    mutating func renderAssumptions(caseID: String, validation: String) throws -> RenderedSpecification {
+    mutating func renderAssumptions(caseID: String, validation: String) throws -> any GraphSpecification {
         let url = root.appendingPathComponent("Verification/FiniteGraph/cases.json")
         let cases = try JSONDecoder().decode(FiniteGraphManifest.self, from: Data(contentsOf: url)).cases
         guard let entry = cases.first(where: {
