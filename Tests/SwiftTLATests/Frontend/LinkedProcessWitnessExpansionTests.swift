@@ -113,7 +113,8 @@ struct LinkedProcessWitnessExpansionTests {
         let allowed = Gate.check(declaration: awaited)
         #expect(allowed.diagnostics.isEmpty)
         #expect(allowed.witnessServices == ["inventory", "spare"])
-        let system = try #require(WiredSystemSyntax.read(awaited))
+        let read = try WiredSystemSyntax.read(awaited)
+        let system = try #require(read)
         #expect(system.members.map(\.handle) == ["inventory", "spare"])
     }
 }
