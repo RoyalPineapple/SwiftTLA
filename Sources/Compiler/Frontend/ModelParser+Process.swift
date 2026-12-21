@@ -54,7 +54,7 @@ extension ParserSession {
                 components: declarations + [.process(family)])))
         } else if plan.canOmitPosition, let step = steps.first, step.statements.last == .goto(step.label) {
             let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
-                loopCondition: .value(.bool(true)), permitsRepeatedAssignments: step.permitsRepeatedAssignments)
+                loopCondition: .value(.bool(true)), origin: step.origin)
             components.sourceAlgorithms.append(Algorithm(model: .init(name: name,
                 components: [.step(loop)])))
         } else {

@@ -2130,8 +2130,13 @@ package enum AlgorithmValidator {
     private static func stepRules(
         _ step: AlgorithmStepModel, procedureVariables: [String: Set<String>], returning: Set<String>
     ) -> [AlgorithmDiagnosticCode] {
-        plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: returning).filter {
-            !step.permitsRepeatedAssignments || $0 != .plusCalRepeatedAssignment
+        switch step.origin {
+        case .plusCal:
+            return plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: returning)
+        case .checkedImplicitRegion:
+            // The checked synchronous region has ordered Swift writes. The
+            // existing atomic scheduler binds them before publishing each root.
+            return followsNestedTransfer(step.statements) ? [.plusCalStatementAfterTransfer] : []
         }
     }
 
