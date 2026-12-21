@@ -4,6 +4,9 @@ import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
 import Testing
+import SwiftTLAExport
+import SwiftTLAGateCore
+import UpstreamParity
 @testable import SwiftTLA
 
 @Suite("typed refinement declarations")
@@ -147,24 +150,40 @@ struct RefinementDeclarationTests {
     }
 
     let compilation = try concrete.compile()
-    if library {
-      // The abstract module is written from its typed program; without a behaviour it has no Spec to refine,
-      // so the export refuses the refinement instead of writing `Instance!Spec` that names nothing.
-      do {
-        _ = try compilation.productExport()
-        Issue.record("A refinement of a module without a behaviour was exported")
-      } catch let diagnostic as CompilationDiagnostic {
-        #expect(diagnostic.code == .unsupportedRefinementTarget)
-        #expect(diagnostic.path == "export.Concrete.refinements.Refines")
+    let resolved = try #require(compilation.layout.moduleInstances.first)
+    #expect(resolved.namespace == name)
+    #expect(resolved.formalName == expected)
+    let definition = library ? """
+      @TLALibrary enum Abstract { static func spec() -> Bool { true } }
+      """ : """
+      @TLAName("\(resolved.formalName)") @TLAModel struct Abstract {
+        private(set) var state = 0
+        @Action mutating func stay() {}
       }
+      """
+    let source = """
+      \(definition)
+      @TLAModel struct Concrete {
+        private(set) var count = 0
+        @Action mutating func hold() {}
+        @Refinement var Refines: Abstract { Abstract(\(library ? "" : "state: 0")) }
+      }
+      """
+    let result = Gate.check(source: source, file: "Concrete.swift")
+    if library {
+      #expect(result.models.isEmpty)
+      #expect(result.diagnostics.contains { $0.message.contains("`Abstract` is not a `@TLAModel`") })
       return
     }
-    let bundle = try compilation.productExport().tlaBundle
-    let source = bundle.root.tla
-    let instanceRange = try #require(source.range(of: "\n\(expected) == INSTANCE Concrete__Refinement0 WITH state <- 0\n"))
-    let refinementRange = try #require(source.range(of: "\nRefines == \(expected)!Spec\n"))
+    try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+    let checked = try #require(result.models.first { $0.name.swift == "Concrete" })
+    let bundle = try checked.exported().comparisonBundle(checking: [TLAName("Refines")!], checkDeadlock: false)
+    let output = bundle.root.tla
+    let instanceRange = try #require(output.range(of: "\nRefines_target == INSTANCE \(expected) WITH state <- 0\n"))
+    let refinementRange = try #require(output.range(of: "\nRefines == Refines_target!Spec\n"))
     #expect(instanceRange.lowerBound < refinementRange.lowerBound)
-    #expect(bundle.imports.map(\.name) == ["Concrete__Refinement0"])
+    #expect(bundle.imports.map(\.name) == [expected])
+    #expect(bundle.cfg.contains("PROPERTY Refines"))
   }
 
   @Test("missing instance declaration fails during linking")
