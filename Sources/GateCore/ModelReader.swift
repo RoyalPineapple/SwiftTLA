@@ -536,116 +536,114 @@ struct ModelReader {
         for method in libraries { owners[method.function.id] = method.owner }
         // Each pass has its own stack frame. A nested initializer or helper
         // does not need the temporaries of unrelated declarations on the stack.
-        func readSignatures() {
-            for function in functions + libraries.map(\.function) {
-                do throws(Refusal) {
-                    if owners[function.id] != nil {
-                        guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
-                            function.attributes.unknown(besides: [Vocabulary.rename]).isEmpty else {
-                            throw expressions.refuse(function.name, "A `@TLALibrary` helper is a static function.")
-                        }
-                    }
-                    if let mark = function.attributes.attribute(Vocabulary.outputs) {
-                        let form = "Write `@Outputs(of: \\Self.member)`."
-                        guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first, only.label?.text == "of",
-                            let path = only.expression.as(KeyPathExprSyntax.self), path.components.count == 1,
-                            let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self)
-                        else { throw expressions.refuse(mark, form) }
-                        let name = property.declName.baseName.text
-                        guard owned.contains(where: { $0.name == name }) else {
-                            throw expressions.refuse(property, "`\(name)` is not a member of this model.")
-                        }
-                        guard holding.handlers[name] == nil else { throw expressions.refuse(mark, "`\(name)` has one `@Outputs(of:)` method.") }
-                        holding.handlers[name] = function
-                        continue
-                    }
-                    if function.attributes.has(Vocabulary.action) {
-                        steps.append(function)
-                        continue
-                    }
-                    if function.attributes.has(Vocabulary.actionConstraint) {
-                        actionConstraints.append(function)
-                        continue
-                    }
-                    if function.attributes.has(Vocabulary.fairness) {
-                        fairnessFunctions.append(function)
-                        continue
-                    }
-                    if function.attributes.has(Vocabulary.temporal) {
-                        temporalFunctions.append(function)
-                        continue
-                    }
-                    if function.attributes.has(Vocabulary.process) {
-                        guard processFunction == nil else { throw expressions.refuse(function.name, "A model has one `@Process`.") }
-                        processFunction = function
-                        continue
-                    }
-                    // A procedure: an `async` method that awaits steps, read where the process awaits it.
-                    if function.signature.effectSpecifiers?.asyncSpecifier != nil, !function.attributes.has(Vocabulary.process) {
-                        if let mark = function.attributes.unknown(besides: []).first {
-                            let name = mark.attributeName.trimmedDescription
-                            throw expressions.refuse(mark, "`@\(name)` on a procedure is not accepted by the new reader yet.")
-                        }
-                        guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }),
-                            !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
-                        else {
-                            throw expressions.refuse(function.name, "A procedure is a `private func name() async throws` and may return a value.")
-                        }
-                        procedureFunctions[function.name.text] = function
-                        continue
-                    }
-                    if function.attributes.has(Vocabulary.step) {
-                        if let mark = function.attributes.unknown(besides: [Vocabulary.step, Vocabulary.unfair, Vocabulary.rename]).first {
-                            throw expressions.refuse(mark,
-                                "`@\(mark.attributeName.trimmedDescription)` on a step is not accepted by the new reader yet.")
-                        }
-                        guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }) else {
-                            throw expressions.refuse(function.name, "A step is `private`: only its process runs it.")
-                        }
-                        guard stepFunctions[function.name.text] == nil else {
-                            throw expressions.refuse(function.name, "`\(function.name.text)` is declared twice; a step has one form.")
-                        }
-                        stepFunctions[function.name.text] = function
-                        continue
-                    }
-                    if let mark = function.attributes.unknown(besides: [Vocabulary.rename]).first {
-                        throw expressions.refuse(mark,
-                            "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
-                    }
-                    if function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
-                        let name = function.name.text
-                        guard statements.mutations[name] == nil else {
-                            throw expressions.refuse(function.name, "Give each mutating helper its own name.")
-                        }
-                        statements.mutations[name] = try MutatingHelper(function, expressions: expressions)
-                        continue
-                    }
-                    if function.genericParameterClause != nil || function.signature.parameterClause.parameters.contains(where: {
-                        $0.type.is(FunctionTypeSyntax.self)
-                    }) {
-                        try scope.specializations.declare(function, owner: owners[function.id], reader: expressions)
-                        continue
-                    }
-                    guard let body = function.body,
-                        let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
-                        function.genericParameterClause == nil
-                    else {
-                        throw expressions.refuse(function.name,
-                            "A function that is not an `@Action` returns a value and changes nothing, in the subset.")
-                    }
-                    var parameters: [(name: String, type: ModelType)] = []
-                    var labels: [String?] = []
-                    for parameter in function.signature.parameterClause.parameters {
-                        labels.append(parameter.firstName.text == "_" ? nil : parameter.firstName.text)
-                        parameters.append(((parameter.secondName ?? parameter.firstName).text, try types.read(parameter.type)))
-                    }
-                    signatures[helpers.count] = parameters
-                    let name = (owners[function.id].map { $0 + "." } ?? "") + function.name.text
-                    try declare(name, labels, parameters, try types.read(result), body.statements, function.name, function.attributes)
-                } catch { refusals.append(error) }
+        func readSignature(_ function: FunctionDeclSyntax) throws(Refusal) {
+            if owners[function.id] != nil {
+                guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+                    function.attributes.unknown(besides: [Vocabulary.rename]).isEmpty else {
+                    throw expressions.refuse(function.name, "A `@TLALibrary` helper is a static function.")
+                }
             }
+            if let mark = function.attributes.attribute(Vocabulary.outputs) {
+                let form = "Write `@Outputs(of: \\Self.member)`."
+                guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first, only.label?.text == "of",
+                    let path = only.expression.as(KeyPathExprSyntax.self), path.components.count == 1,
+                    let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self)
+                else { throw expressions.refuse(mark, form) }
+                let name = property.declName.baseName.text
+                guard owned.contains(where: { $0.name == name }) else {
+                    throw expressions.refuse(property, "`\(name)` is not a member of this model.")
+                }
+                guard holding.handlers[name] == nil else { throw expressions.refuse(mark, "`\(name)` has one `@Outputs(of:)` method.") }
+                holding.handlers[name] = function
+                return
+            }
+            if function.attributes.has(Vocabulary.action) {
+                steps.append(function)
+                return
+            }
+            if function.attributes.has(Vocabulary.actionConstraint) {
+                actionConstraints.append(function)
+                return
+            }
+            if function.attributes.has(Vocabulary.fairness) {
+                fairnessFunctions.append(function)
+                return
+            }
+            if function.attributes.has(Vocabulary.temporal) {
+                temporalFunctions.append(function)
+                return
+            }
+            if function.attributes.has(Vocabulary.process) {
+                guard processFunction == nil else { throw expressions.refuse(function.name, "A model has one `@Process`.") }
+                processFunction = function
+                return
+            }
+            // A procedure: an `async` method that awaits steps, read where the process awaits it.
+            if function.signature.effectSpecifiers?.asyncSpecifier != nil, !function.attributes.has(Vocabulary.process) {
+                if let mark = function.attributes.unknown(besides: []).first {
+                    let name = mark.attributeName.trimmedDescription
+                    throw expressions.refuse(mark, "`@\(name)` on a procedure is not accepted by the new reader yet.")
+                }
+                guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }),
+                    !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
+                else {
+                    throw expressions.refuse(function.name, "A procedure is a `private func name() async throws` and may return a value.")
+                }
+                procedureFunctions[function.name.text] = function
+                return
+            }
+            if function.attributes.has(Vocabulary.step) {
+                if let mark = function.attributes.unknown(besides: [Vocabulary.step, Vocabulary.unfair, Vocabulary.rename]).first {
+                    throw expressions.refuse(mark,
+                        "`@\(mark.attributeName.trimmedDescription)` on a step is not accepted by the new reader yet.")
+                }
+                guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }) else {
+                    throw expressions.refuse(function.name, "A step is `private`: only its process runs it.")
+                }
+                guard stepFunctions[function.name.text] == nil else {
+                    throw expressions.refuse(function.name, "`\(function.name.text)` is declared twice; a step has one form.")
+                }
+                stepFunctions[function.name.text] = function
+                return
+            }
+            if let mark = function.attributes.unknown(besides: [Vocabulary.rename]).first {
+                throw expressions.refuse(mark,
+                    "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
+            }
+            if function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
+                let name = function.name.text
+                guard statements.mutations[name] == nil else {
+                    throw expressions.refuse(function.name, "Give each mutating helper its own name.")
+                }
+                statements.mutations[name] = try MutatingHelper(function, expressions: expressions)
+                return
+            }
+            if function.genericParameterClause != nil || function.signature.parameterClause.parameters.contains(where: {
+                $0.type.is(FunctionTypeSyntax.self)
+            }) {
+                try scope.specializations.declare(function, owner: owners[function.id], reader: expressions)
+                return
+            }
+            guard let body = function.body,
+                let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
+                function.genericParameterClause == nil
+            else {
+                throw expressions.refuse(function.name,
+                    "A function that is not an `@Action` returns a value and changes nothing, in the subset.")
+            }
+            var parameters: [(name: String, type: ModelType)] = []
+            var labels: [String?] = []
+            for parameter in function.signature.parameterClause.parameters {
+                labels.append(parameter.firstName.text == "_" ? nil : parameter.firstName.text)
+                parameters.append(((parameter.secondName ?? parameter.firstName).text, try types.read(parameter.type)))
+            }
+            signatures[helpers.count] = parameters
+            let name = (owners[function.id].map { $0 + "." } ?? "") + function.name.text
+            try declare(name, labels, parameters, try types.read(result), body.statements, function.name, function.attributes)
         }
-        readSignatures()
+        for function in functions + libraries.map(\.function) {
+            do { try readSignature(function) } catch { refusals.append(error) }
+        }
 
         // `init`: each parameter is a setting of the same name, handed over unchanged; every
         // other line gives a state property its starting value.
@@ -861,90 +859,90 @@ struct ModelReader {
 
         var symmetries: [Model.Symmetry] = []
         var groups: [VariableDeclSyntax] = []
-        func readClaims() {
-            for variable in others {
-                do throws(Refusal) {
-                    let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal,
-                        Vocabulary.refinement, Vocabulary.reachable, Vocabulary.fairness, Vocabulary.symmetry]
-                    let marks = known.filter { variable.attributes.has($0) }
-                    guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
-                        let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
-                        let named = other ?? marks.joined(separator: " @")
-                        throw expressions.refuse(variable, "`@\(named)` on a computed property is not accepted by the new reader yet.")
-                    }
-                    guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                        case .getter(let body)? = binding.accessorBlock?.accessors
-                    else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
-                    let label = try ModelReader.propertyName(name, variable.attributes, expressions)
-                    scope.parameters = []
-                    if mark == Vocabulary.fairness { groups.append(variable); continue }
-                    if mark == Vocabulary.symmetry {
-                        symmetries.append(try expressions.symmetry(label, body, variable, &scope))
-                        continue
-                    }
-                    if mark == Vocabulary.temporal {
-                        temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
-                        continue
-                    }
-                    if mark == Vocabulary.refinement {
-                        refinements.append(try refinement(variable, body, label))
-                        continue
-                    }
-                    var claim = expressions
-                    claim.readsArrival = true
-                    claim.recordsEvaluations = mark == Vocabulary.assumption && fields.isEmpty && steps.isEmpty && processFunction == nil
-                    if mark != Vocabulary.assumption { claim.selectedActions = steps }
-                    let condition = try HelperReader(expressions: claim).value(of: body, &scope, giving: .bool, at: variable)
-                    let roles: [String: Model.Claim.Role] = [
-                        Vocabulary.invariant: .invariant, Vocabulary.reachable: .reachable,
-                        Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
-                    ]
-                    guard let role = roles[mark] else { continue }
-                    // An assumption is about the constants and settings: it is asked once, before any state.
-                    if role == .assumption {
-                        guard fixed(condition) else {
-                            throw expressions.refuse(body,
-                                "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
-                        }
-                    }
-                    claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
-                } catch { refusals.append(error) }
+        func readClaim(_ variable: VariableDeclSyntax) throws(Refusal) {
+            let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal,
+                Vocabulary.refinement, Vocabulary.reachable, Vocabulary.fairness, Vocabulary.symmetry]
+            let marks = known.filter { variable.attributes.has($0) }
+            guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
+                let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
+                let named = other ?? marks.joined(separator: " @")
+                throw expressions.refuse(variable, "`@\(named)` on a computed property is not accepted by the new reader yet.")
             }
-            for function in actionConstraints {
-                do throws(Refusal) {
-                    let signature = function.signature
-                    let parameters = signature.parameterClause.parameters
-                    guard function.attributes.unknown(besides: [Vocabulary.actionConstraint, Vocabulary.rename]).isEmpty,
-                        function.attributes.attribute(Vocabulary.actionConstraint)?.arguments == nil,
-                        !function.modifiers.contains(where: { [.keyword(.static), .keyword(.mutating)].contains($0.name.tokenKind) }),
-                        signature.effectSpecifiers == nil, signature.returnClause?.type.trimmedDescription == "Bool",
-                        parameters.count == 1, let next = parameters.first, next.firstName.text == "next", next.secondName == nil,
-                        next.type.trimmedDescription == "Self", let body = function.body else {
-                        throw expressions.refuse(function.name, "Write `@ActionConstraint func allowed(next: Self) -> Bool`.")
-                    }
-                    var reader = expressions
-                    reader.readsNext = true
-                    scope.parameters = []
-                    let condition = try HelperReader(expressions: reader).value(of: body.statements, &scope, giving: .bool, at: function.name)
-                    let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
-                    claims.append(.init(name: name, role: .actionConstraint, condition: condition, span: expressions.span(function)))
-                } catch { refusals.append(error) }
+            guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                case .getter(let body)? = binding.accessorBlock?.accessors
+            else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
+            let label = try ModelReader.propertyName(name, variable.attributes, expressions)
+            scope.parameters = []
+            if mark == Vocabulary.fairness { groups.append(variable); return }
+            if mark == Vocabulary.symmetry {
+                symmetries.append(try expressions.symmetry(label, body, variable, &scope))
+                return
             }
-            for function in temporalFunctions {
-                do throws(Refusal) {
-                    guard let body = function.body, function.attributes.unknown(besides: [Vocabulary.temporal, Vocabulary.rename]).isEmpty else {
-                        throw expressions.refuse(
-                            function.name, "A temporal claim with values is `@Temporal func name(@In(values) x: T) -> TemporalProperty`.")
-                    }
-                    let parameters = try domains(function.signature.parameterClause.parameters)
-                    let label = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
-                    temporals.append(
-                        .init(name: label, parameters: parameters, shape: try shape(body.statements, function.name),
-                            span: expressions.span(function)))
-                } catch { refusals.append(error) }
+            if mark == Vocabulary.temporal {
+                temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
+                return
             }
+            if mark == Vocabulary.refinement {
+                refinements.append(try refinement(variable, body, label))
+                return
+            }
+            var claim = expressions
+            claim.readsArrival = true
+            claim.recordsEvaluations = mark == Vocabulary.assumption && fields.isEmpty && steps.isEmpty && processFunction == nil
+            if mark != Vocabulary.assumption { claim.selectedActions = steps }
+            let condition = try HelperReader(expressions: claim).value(of: body, &scope, giving: .bool, at: variable)
+            let roles: [String: Model.Claim.Role] = [
+                Vocabulary.invariant: .invariant, Vocabulary.reachable: .reachable,
+                Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
+            ]
+            guard let role = roles[mark] else { return }
+            // An assumption is about the constants and settings: it is asked once, before any state.
+            if role == .assumption {
+                guard fixed(condition) else {
+                    throw expressions.refuse(body,
+                        "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
+                }
+            }
+            claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
         }
-        readClaims()
+        for variable in others {
+            do { try readClaim(variable) } catch { refusals.append(error) }
+        }
+        func readActionConstraint(_ function: FunctionDeclSyntax) throws(Refusal) {
+            let signature = function.signature
+            let parameters = signature.parameterClause.parameters
+            guard function.attributes.unknown(besides: [Vocabulary.actionConstraint, Vocabulary.rename]).isEmpty,
+                function.attributes.attribute(Vocabulary.actionConstraint)?.arguments == nil,
+                !function.modifiers.contains(where: { [.keyword(.static), .keyword(.mutating)].contains($0.name.tokenKind) }),
+                signature.effectSpecifiers == nil, signature.returnClause?.type.trimmedDescription == "Bool",
+                parameters.count == 1, let next = parameters.first, next.firstName.text == "next", next.secondName == nil,
+                next.type.trimmedDescription == "Self", let body = function.body else {
+                throw expressions.refuse(function.name, "Write `@ActionConstraint func allowed(next: Self) -> Bool`.")
+            }
+            var reader = expressions
+            reader.readsNext = true
+            scope.parameters = []
+            let condition = try HelperReader(expressions: reader).value(of: body.statements, &scope, giving: .bool, at: function.name)
+            let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+            claims.append(.init(name: name, role: .actionConstraint, condition: condition, span: expressions.span(function)))
+        }
+        for function in actionConstraints {
+            do { try readActionConstraint(function) } catch { refusals.append(error) }
+        }
+        func readTemporal(_ function: FunctionDeclSyntax) throws(Refusal) {
+            guard let body = function.body, function.attributes.unknown(besides: [Vocabulary.temporal, Vocabulary.rename]).isEmpty else {
+                throw expressions.refuse(
+                    function.name, "A temporal claim with values is `@Temporal func name(@In(values) x: T) -> TemporalProperty`.")
+            }
+            let parameters = try domains(function.signature.parameterClause.parameters)
+            let label = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+            temporals.append(
+                .init(name: label, parameters: parameters, shape: try shape(body.statements, function.name),
+                    span: expressions.span(function)))
+        }
+        for function in temporalFunctions {
+            do { try readTemporal(function) } catch { refusals.append(error) }
+        }
 
         // Owned members whose outputs answer each other without end, refused by the checker's own rule before any
         // body is carried, at the `@Outputs` case where the loop starts.
