@@ -1,0 +1,130 @@
+struct LinkedMaterial {
+    let graph: LinkedGraph
+    let keys: [SystemMemberState]
+}
+
+/// Optional, bounded evidence collected by the existing exhaustive visitor. A
+/// partial traversal or unsupported conversion leaves the ordinary verdict intact.
+package final class LinkedCapture<Machine: StateMachine> {
+    private let node: LinkedNode
+    private let limit = 64
+    private var valid = true
+    private var keys: [SystemMemberState] = []
+    private var ids: [SystemMemberState: Int] = [:]
+    private var rows: [Int: LinkedGraph.Row] = [:]
+    private var current: Int?
+    private var row: LinkedGraph.Row?
+    private var work = 0
+    private let reply = ArrivalCheckingRegisters<TransitionEffectObservation?>(nil)
+    private let input: (Machine.Action) throws -> FormalActionCall
+    private let hasReply: (Machine.Action) throws -> Bool
+    private let names: Set<String>
+
+    package var recordReply: @Sendable (TransitionEffectObservation?) -> Void {
+        { [reply] in reply.record($0) }
+    }
+
+    private init<M: SystemMemberMachine>(_ first: M, initial: [Machine], selection: Set<Int>) throws {
+        names = Set(M._inputNames.values)
+        guard !names.isEmpty, M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil,
+              !M.hasProcess, M._systemInsideStepCount == 0, !(first is any LinkedProvider),
+              !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,
+              M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty else { throw LinkedPlanError.unsupported }
+        input = { action in
+            guard let action = action as? M.Action else { throw LinkedPlanError.invalid }
+            return try M._systemFormalCall(for: action)
+        }
+        hasReply = { action in
+            guard let action = action as? M.Action else { throw LinkedPlanError.invalid }
+            return M._hasReply(action)
+        }
+        let starts = try initial.map { machine -> SystemMemberState in
+            guard let typed = machine as? M, typed.hasSameConfiguration(as: first) else { throw LinkedPlanError.invalid }
+            return SystemMemberState(typed)
+        }
+        let route = SystemLink(role: "", producers: [], receives: true, handler: nil, dropped: [], capacity: 1, operations: names)
+        node = LinkedNode(path: "", index: 0, starts: starts, route: route, copies: false,
+                          selection: selection, children: [], reason: nil) { state, positions in
+            let machine = try state.machine(as: M.self)
+            let properties = Array(M.Property.allCases)
+            let checks = Set(positions.map { properties[$0] })
+            return LinkedObservation(refused: [],
+                failed: Set(try machine.violatedInvariants(checking: checks, atLevel: 1).compactMap { properties.firstIndex(of: $0) }),
+                reached: Set(try machine.matchedReachabilityProperties(checking: checks).compactMap { properties.firstIndex(of: $0) }),
+                idle: try machine.isIdle)
+        }
+        for state in starts { _ = try admit(state) }
+    }
+
+    package static func prepare(_ request: CheckRequest<Machine>, initial: [Machine], maximumStates: Int) -> LinkedCapture? {
+        guard maximumStates == 1_000_000, request.enumeratesAllInitialStates, !request.usesView, request.globalFreeze == nil,
+              request.fairnessGroup == nil, request.selectedSymmetry == nil,
+              Set(request.expectations.keys).isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties)),
+              let first = initial.first as? any SystemMemberMachine, !(first is any LinkedProvider) else { return nil }
+        let selection = Set(Machine.Property.allCases.enumerated().compactMap { request.expectations[$0.element] == nil ? nil : $0.offset })
+        return try? LinkedCapture(first, initial: initial, selection: selection)
+    }
+
+    private func admit(_ state: SystemMemberState) throws -> Int {
+        if let id = ids[state] { return id }
+        guard keys.count < limit else { throw LinkedPlanError.incomplete }
+        let id = keys.count
+        ids[state] = id
+        keys.append(state)
+        return id
+    }
+
+    func begin(_ machine: Machine) {
+        guard valid else { return }
+        do {
+            guard let member = machine as? any SystemMemberMachine else { throw LinkedPlanError.invalid }
+            let state = SystemMemberState(try member._systemStep().member)
+            current = try admit(state)
+            var observation = try node.observe(state)
+            let candidates = try machine.actionCandidates()
+            let calls = try candidates.map(input)
+            guard Set(calls).count == Set(candidates).count,
+                  calls.allSatisfy({ names.contains($0.name) }) else { throw LinkedPlanError.invalid }
+            observation.refused = Set(calls)
+            row = .init(observation: observation, edges: [])
+            work += candidates.count
+        } catch { valid = false }
+    }
+
+    func record(_ action: Machine.Action, _ successor: Machine) {
+        guard valid else { return }
+        do {
+            work += 1
+            guard work <= 16 * limit, let member = successor as? any SystemMemberMachine else { throw LinkedPlanError.incomplete }
+            let step = try member._systemStep()
+            let call = try input(action)
+            var outputs = step.requests
+            let result = reply.current
+            reply.record(nil)
+            guard try hasReply(action) == (result != nil) else { throw LinkedPlanError.invalid }
+            if let result { outputs.append(result) }
+            let target = try admit(SystemMemberState(step.member))
+            row?.observation.refused.remove(call)
+            row?.edges.append(.init(label: .init(role: "", copy: nil, move: .input(call), outputs: outputs), target: target))
+        } catch { valid = false }
+    }
+
+    func end() {
+        guard valid, let current, let row else { return }
+        if let prior = rows[current], prior.observation != row.observation || Set(prior.edges) != Set(row.edges) {
+            valid = false
+        }
+        rows[current] = row
+        self.row = nil
+        self.current = nil
+    }
+
+    package func publish(storage: any LinkedReductionStore) throws -> LinkedReductionSummary? {
+        guard valid, current == nil, keys.count == rows.count else { return nil }
+        let graph = LinkedGraph(starts: Set(node.starts.compactMap { ids[$0] }), rows: keys.indices.compactMap { rows[$0] }, complete: true)
+        let result = try LinkedSearch.Analysis.prepare([node], children: LinkedSearch(), limit: limit,
+                                                       storage: storage, captured: .init(graph: graph, keys: keys))[0]
+        guard result.table != nil, let receipt = result.receipt, receipt.handle != nil else { return nil }
+        return receipt.summary(built: !receipt.loaded, partitioned: result.partitioned)
+    }
+}

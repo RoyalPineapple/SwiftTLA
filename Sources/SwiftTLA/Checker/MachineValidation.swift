@@ -606,6 +606,17 @@ public enum MachineValidator {
         }
     }
 
+    static func recordingSearch<Machine: StateMachine>(
+        _ capture: LinkedCapture<Machine>, initial: [Machine], maximumStates: Int
+    ) -> ReachabilityGraph<Machine>.Search {
+        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+            try runWithIdentity(initialMachines: initial, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
+                identity: { machine, _ in machine.snapshot }, usesView: false, capture: capture,
+                emit: { event, _, _ in try emit(event) })
+        }
+    }
+
     private static func runWithIdentity<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialMachines: [Machine],
         initialFailure: NativeMachineEvaluationError? = nil,
@@ -616,6 +627,7 @@ public enum MachineValidator {
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         identity: (Machine, Int) throws -> Identity,
         usesView: Bool,
+        capture: LinkedCapture<Machine>? = nil,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
@@ -748,6 +760,7 @@ public enum MachineValidator {
         let initialRegisters = try first.initialCheckingRegisters()
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
         var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
+        context._linkedReplyRecorder = capture?.recordReply
 
         var inspectedExclusions = Set<Identity>()
         func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
@@ -973,6 +986,7 @@ public enum MachineValidator {
             while frontier.state.head < frontier.state.layerEnd {
                 try Task.checkCancellation()
                 let (source, machine) = try frontier.takeSource()
+                capture?.begin(machine)
                 let successorStartedAt = DispatchTime.now().uptimeNanoseconds
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
@@ -984,6 +998,7 @@ public enum MachineValidator {
                 // `configurationChecked`: the caller already compared this successor's configuration.
                 func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
                              configurationChecked: Bool) throws -> Bool {
+                    capture?.record(action, successor)
                     let processingStartedAt = processingTime.start()
                     let edgePosition = edgeCount
                     defer {
@@ -1173,6 +1188,7 @@ public enum MachineValidator {
                         hasSuccessor = true
                     }
                 }
+                capture?.end()
                 branchEvidence?.record(branchBatches, for: inspectedDestinations, delivered: delivered, stoppedEarly: stoppedVisitor)
                 expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
                 successorCalls += 1

@@ -61,9 +61,16 @@ private func linkedReport<Machine: StateMachine>(
                                         storage: recovering ? nil : ReductionStorage.local)
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
     func run(_ plan: LinkedSearch, limit: Int) throws -> CheckReport {
-        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan)
+        let capture = recovering ? nil : LinkedCapture.prepare(request, initial: initial, maximumStates: limit)
+        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan, capture: capture)
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
+        if case .exhausted = search.outcome, let capture {
+            report.reduction = try capture.publish(storage: ReductionStorage.local)
+            if report.reduction == nil { report.reductionUnavailable = "incomplete local evidence or unavailable storage" }
+        } else {
+            report.reductionUnavailable = capture == nil ? "unsupported local scope" : "search did not exhaust"
+        }
         return report
     }
     func recover(spent: Int) throws -> CheckReport {

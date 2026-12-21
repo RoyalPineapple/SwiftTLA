@@ -18,7 +18,7 @@ extension LinkedSearch {
         /// One batch has identical local code, configuration and legal starts. Cache by
         /// exact observation and input scope before forming the open graph of misses.
         static func prepare(_ nodes: [LinkedNode], children: LinkedSearch, limit: Int,
-                            storage: (any LinkedReductionStore)?) throws -> [Self] {
+                            storage: (any LinkedReductionStore)?, captured: LinkedMaterial? = nil) throws -> [Self] {
             try Task.checkCancellation()
             var results = nodes.map(Self.init)
             let scopes = nodes.compactMap { node -> LinkedScope? in
@@ -32,7 +32,7 @@ extension LinkedSearch {
                     results[index].install(table)
                     return true
                 }, build: { missing in
-                    try explore(nodes, missing: missing, children: children, limit: limit, results: &results)
+                    try explore(nodes, missing: missing, children: children, limit: limit, results: &results, captured: captured)
                     var payloads: [Int: Data] = [:]
                     for index in missing {
                         if let archive = results[index].table?.archive {
@@ -47,7 +47,7 @@ extension LinkedSearch {
                                                            behavior: behavior.map(storage.digest))
                 }
             } else {
-                try explore(nodes, missing: Array(nodes.indices), children: children, limit: limit, results: &results)
+                try explore(nodes, missing: Array(nodes.indices), children: children, limit: limit, results: &results, captured: captured)
             }
             try Task.checkCancellation()
             return results
@@ -61,7 +61,7 @@ extension LinkedSearch {
         }
 
         private static func explore(_ nodes: [LinkedNode], missing: [Int], children: LinkedSearch,
-                                    limit: Int, results: inout [Self]) throws {
+                                    limit: Int, results: inout [Self], captured: LinkedMaterial?) throws {
             guard let first = missing.first else { return }
             var union = nodes[first]
             guard let machine = union.starts.first?.base else { throw LinkedPlanError.invalid }
@@ -76,7 +76,12 @@ extension LinkedSearch {
             var graph = LinkedGraph(starts: [], rows: [], complete: false)
             let keys: [SystemMemberState]
             do {
-                keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
+                if let captured {
+                    graph = captured.graph
+                    keys = captured.keys
+                } else {
+                    keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
+                }
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
