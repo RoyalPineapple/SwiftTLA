@@ -22,12 +22,18 @@ struct CheckedOutputTLCTests {
     }
 
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
-    func runTLC(_ model: Model, in directory: URL) throws -> (status: Int32, stdout: String, events: URL) {
+    func runTLC(_ model: Model, in directory: URL, reaching goal: String? = nil) throws -> (status: Int32, stdout: String, events: URL) {
         let module = try model.exported()
+        let configuration: String
+        if let goal {
+            configuration = try #require(module.reachability[goal])
+        } else {
+            configuration = module.configuration
+        }
         let root = try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"])
         let name = model.name.tla ?? model.name.swift
         try Data(module.tla.utf8).write(to: directory.appendingPathComponent(name + ".tla"))
-        try Data(module.configuration.utf8).write(to: directory.appendingPathComponent(name + ".cfg"))
+        try Data(configuration.utf8).write(to: directory.appendingPathComponent(name + ".cfg"))
         let events = directory.appendingPathComponent("events.jsonl")
         let log = directory.appendingPathComponent("tlc.log")
         try Data().write(to: log)

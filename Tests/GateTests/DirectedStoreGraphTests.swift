@@ -304,3 +304,30 @@ extension CheckedOutputTLCTests {
         #expect(output.contains("Invariant \(expected) is violated"), "\(output)")
     }
 }
+
+extension CheckedOutputTLCTests {
+    @Test(arguments: DirectedStoreGraphTests.Variant.allCases)
+    func bothInventoryWinnersHaveSeparateCompletedWitnesses(_ variant: DirectedStoreGraphTests.Variant) throws {
+        let model = try DirectedStoreGraphTests.read(variant)
+        let module = try model.exported()
+        let goals = variant.callers.map { $0.role + "Wins" }
+        try #require(Set(module.reachability.keys) == Set(goals))
+        for (index, goal) in goals.enumerated() {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let (status, output, _) = try runTLC(model, in: directory, reaching: goal)
+            try #require(status != 0 && output.contains("Invariant \(goal)_unreached is violated"), "\(output)")
+            // Eight committed turns after the start. Read the actual caller records
+            // from the last state, independently of the generated reach predicate.
+            let last = try #require(output.range(of: "State 9:"))
+            let trace = output[last.upperBound...].filter { !$0.isWhitespace }
+            for (client, caller) in variant.callers.enumerated() {
+                let prefix = try #require(trace.range(of: caller.role + "=["))
+                let record = trace[prefix.upperBound...].prefix { $0 != "]" }
+                #expect(record.contains("answered|->TRUE"))
+                #expect(record.contains(caller.businessField + "|->" + (client == index ? "TRUE" : "FALSE")))
+            }
+        }
+    }
+}
