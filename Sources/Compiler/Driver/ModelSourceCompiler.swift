@@ -49,12 +49,12 @@ package enum ModelSourceCompiler {
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
         ownPart: Bool = false, checked: Gate.DeclarationResult? = nil
-    ) throws -> (model: MacroCompilation, authored: StructModelSyntax) {
+    ) throws -> (model: MacroCompilation, authored: StructModelSyntax, declarations: [DeclSyntax]) {
         let read = try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
             invariantLocation: invariantLocation, ownPart: ownPart, checked: checked) { parsed in
             (try Pipeline.lower(parsed), ())
         }
-        return (read.model, read.authored)
+        return (read.model, read.authored, read.declarations)
     }
 
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
@@ -74,6 +74,7 @@ package enum ModelSourceCompiler {
     /// What the syntax parser read from one model declaration, before compilation.
     struct ParsedModel {
         let authored: StructModelSyntax
+        let declarations: [DeclSyntax]
         let typeName: String
         let members: MemberBlockItemListSyntax
         let header: SpecTypeHeader
@@ -90,7 +91,7 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        checked: Gate.DeclarationResult? = nil
+        checked: Gate.DeclarationResult? = nil, throwingMethods: Set<String> = []
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
@@ -103,7 +104,8 @@ package enum ModelSourceCompiler {
                 moduleName = header.tla ?? header.swift
             } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
         }
-        if let model = try StructModelSyntax.read(declaration, checked: checked) {
+        if var model = try StructModelSyntax.read(declaration, checked: checked) {
+            model.throwingMethods.formUnion(throwingMethods)
             return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
         }
@@ -130,8 +132,8 @@ package enum ModelSourceCompiler {
         let memberList = declaration.memberBlock.members
         let header = model.header
         try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
-        let withGenerated = MemberBlockItemListSyntax(Array(memberList)
-            + model.generatedDeclarations().map { MemberBlockItemSyntax(decl: $0) })
+        let declarations = model.generatedDeclarations()
+        let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
         let typeParameters = try ModelTypeParameters.read(declaration)
         let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
             actionNamespace: header.actions)
@@ -144,7 +146,7 @@ package enum ModelSourceCompiler {
         input.invariantLocation = invariantLocation
         input.armLocation = armLocation
         input.effectBinding = model.effectDeclaration.map { _ in "outputs" }
-        return ParsedModel(authored: model, typeName: model.typeName, members: withGenerated, header: header,
+        return ParsedModel(authored: model, declarations: declarations, typeName: model.typeName, members: withGenerated, header: header,
             effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
@@ -176,10 +178,10 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
-        inPlaceSteps inPlaceStepsFromSource: Set<String>? = nil,
+        inPlaceSteps inPlaceStepsFromSource: Set<String>? = nil, throwingMethods: Set<String> = [],
         ownPart: Bool = false, checked: Gate.DeclarationResult? = nil,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
-    ) throws -> (model: MacroCompilation, evidence: Evidence, authored: StructModelSyntax) {
+    ) throws -> (model: MacroCompilation, evidence: Evidence, authored: StructModelSyntax, declarations: [DeclSyntax]) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
         // Read from the authored source before its `try`s are blanked: they mark where a step can refuse or throw.
@@ -195,13 +197,10 @@ package enum ModelSourceCompiler {
             checked = Gate.check(declaration: model)
         }
         if let throwing = ThrowingActionSyntax(declaration) {
-            var result = try verifiedModel(throwing.declaration, linked: linked,
+            return try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
-                inPlaceSteps: inPlaceSteps, ownPart: ownPart, checked: checked, compile: compile)
-            // The async overloads a procedure awaits must accept the original `try await`.
-            result.authored.throwingMethods = throwing.throwingMethods
-            return result
+                inPlaceSteps: inPlaceSteps, throwingMethods: throwing.throwingMethods, ownPart: ownPart, checked: checked, compile: compile)
         }
         // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
         // generated machines at run time; no pass combines a system into one formal model. Its own part is a model of
@@ -217,7 +216,7 @@ package enum ModelSourceCompiler {
                 + "is not supported yet.", source: system.name)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
-            invariantLocation: invariantLocation, checked: checked)
+            invariantLocation: invariantLocation, checked: checked, throwingMethods: throwingMethods)
         let parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)
@@ -229,7 +228,7 @@ package enum ModelSourceCompiler {
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: inPlaceSteps,
-                                 locate: armLocation)), evidence, read.authored)
+                                 locate: armLocation)), evidence, read.authored, read.declarations)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)

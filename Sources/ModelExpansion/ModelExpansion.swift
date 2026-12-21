@@ -372,11 +372,11 @@ extension ModelExpansion {
         emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
-            let (compiled, syntax) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
+            let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let facts = DeclarationFacts(compiled, types: NativeTypeDeclarations(model: compiled))
-            let surface = includeSurface ? try structModelDeclarations(of: node, model, syntax: syntax, facts: facts) : []
+            let surface = includeSurface ? try structModelDeclarations(of: node, model, declarations: declarations, facts: facts) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, facts: facts, ownPart: ownPart)
             return try surface + emit(compiled) + authoring
         } catch let diagnostic as SourceParseDiagnostic {
@@ -410,13 +410,13 @@ extension ModelExpansion {
         }
         let checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
         guard let model = try StructModelSyntax.read(view, checked: checked) else { return [] }
-        return try structModelDeclarations(of: node, declaration, syntax: model, facts: facts)
+        return try structModelDeclarations(of: node, declaration, declarations: model.generatedDeclarations(), facts: facts)
     }
 
     private static func structModelDeclarations(
-        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, syntax: StructModelSyntax, facts: DeclarationFacts?
+        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, declarations: [DeclSyntax], facts: DeclarationFacts?
     ) throws -> [DeclSyntax] {
-        try syntax.generatedDeclarations().map { generated in
+        try declarations.map { generated in
             let attributes = try expandMemberAttributes(of: node, attachedTo: declaration, providingAttributesFor: generated, facts: facts)
             guard !attributes.isEmpty else { return generated }
             let prefix = attributes.map(\.trimmedDescription).joined(separator: " ")
