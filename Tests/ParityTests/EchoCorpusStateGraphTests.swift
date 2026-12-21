@@ -3,7 +3,6 @@ import PortRegistry
 @testable import UpstreamPorts
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())
@@ -11,14 +10,15 @@ struct EchoCorpusStateGraphTests {
     @Test("Echo exports the connected-relation assumption with its generated machine")
     func connectedRelationExport() throws {
         let scenario = try EchoChecks.mcEcho.request
-        let exported = try compiledFixture(EchoModel.self, in: "../../Examples/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).tlaBundle
+        let exported = try renderCorpusValidation(scenario).tlaBundle
         let assumptions = exported.root.tla
         let recursive = assumptions.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
         #expect(recursive.contains { $0.contains(" reachable(_, _, _, _)") })
         #expect(assumptions.contains("reachable(reached, nodes, edges, remaining) =="))
-        let lastAssumption = try #require(assumptions.components(separatedBy: "ASSUME").last)
-        #expect(lastAssumption.contains("reachable("))
-        #expect(lastAssumption.contains("\\in Node"))
+        #expect(assumptions.contains("ASSUME connectedRelation\n"))
+        let relation = try #require(assumptions.split(separator: "\n").first { $0.hasPrefix("connectedRelation ==") })
+        #expect(relation.contains("reachable("))
+        #expect(relation.contains("\\in Node"))
         // The parent sentinel is the payload-free case `Parent.noNode`, tagged "NoNode": a record, not a model value.
         #expect(!exported.cfg.contains("NoNode"))
         #expect(exported.root.tla.contains("\"NoNode\""))
@@ -52,7 +52,9 @@ struct EchoCorpusStateGraphTests {
         )
         #expect(alternate.safetyViolations.isEmpty)
         #expect(try CanonicalGraph(alternate) != configuredGraph)
-        let chain: Set<EchoModel.Edge> = [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a), EchoModel.Edge(from: .b, to: .c), EchoModel.Edge(from: .c, to: .b)]
+        let chain: Set<EchoModel.Edge> = [
+            .init(from: .a, to: .b), .init(from: .b, to: .a), .init(from: .b, to: .c), .init(from: .c, to: .b)
+        ]
         let alternateRelation = try ReachabilityGraph(
             initialMachines: EchoModel.Machine.initialMachines(configuration: .init(
                 nodes: scenario.configuration.nodes, initiator: .a, edges: chain)),
@@ -122,7 +124,8 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo node membership controls its process and communication domains")
     func configuredNodeDomain() throws {
-        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a, edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
+        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
+            edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
         let machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))

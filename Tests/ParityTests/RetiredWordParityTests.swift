@@ -36,9 +36,7 @@ struct RetiredWordParityTests {
             let scenario = check.request
             let evidence = try scenario.evaluateAssumptions()
             #expect(evidence.satisfied)
-            let model = try compiledFixture(ReachabilityAssumptions.self,
-                in: "../../Examples/Sources/UpstreamPorts/MisraReachability/ReachabilityAssumptions.swift")
-            let rendered = try model.render(validation: scenario)
+            let rendered = try renderCorpusAssumptions(model: "reachability-assumptions", validation: scenario.name, root: projectURL(""))
             #expect(!rendered.tlaBundle.tla.contains("RandomElement("))
             #expect(rendered.tlaBundle.tla.contains("RandomSuccSet"))
         }

@@ -4,7 +4,6 @@ import PortRegistry
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())
@@ -25,7 +24,7 @@ struct UpstreamParityTests {
 
     @Test("HourClock TLA+ module is TLC-shaped")
     func hourClockTLA() throws {
-        let tla = try compiledFixture(HourClockModel.self, in: "../../Examples/Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift").render().tlaBundle.tla
+        let tla = try renderCorpusValidation(HourClockChecks.upstream.request).tlaBundle.tla
         #expect(tla.contains("MODULE HourClock"))
         #expect(tla.contains("hr \\in"))
         #expect(tla.contains("HCnxt"))
@@ -34,7 +33,7 @@ struct UpstreamParityTests {
 
     @Test("DieHard actions match upstream names")
     func dieHardNames() throws {
-        let tla = try compiledFixture(DieHardModel.self, in: "../../Examples/Sources/UpstreamPorts/DieHard/DieHard.swift").render().tlaBundle.tla
+        let tla = try renderCorpusValidation(DieHardChecks.upstream.request).tlaBundle.tla
         for name in ["FillSmallJug", "FillBigJug", "EmptySmallJug", "EmptyBigJug", "SmallToBig", "BigToSmall", "TypeOK", "NotSolved"] {
             #expect(tla.contains(name), "missing \(name)")
         }
@@ -175,7 +174,7 @@ struct UpstreamParityTests {
         let temporary = try #require(TLAStateProjection.Token(validating: "temp"))
         for population in [
             Set<DijkstraMutexModel.Process>([.one, .two, .three]),
-            Set<DijkstraMutexModel.Process>([.one, .two, .three, .four]),
+            Set<DijkstraMutexModel.Process>([.one, .two, .three, .four])
         ] {
             let initial = try DijkstraMutexModel.Machine.initialMachines(
                 configuration: DijkstraMutexModel.Configuration(processes: .init(population)))

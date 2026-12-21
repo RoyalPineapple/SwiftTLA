@@ -1,6 +1,6 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+import UpstreamParity
 @testable import ParityModels
 
 struct RecordUnionOrderingTests {
@@ -60,7 +60,8 @@ struct RecordUnionOrderingTests {
 
     @Test("mixed record domains render as equivalent initial alternatives")
     func rendersMixedRecordDomainWithoutTLCSetOrdering() throws {
-        let tla = try compiledFixture(RecordUnionFieldDomainModel.self, in: "../../Sources/UpstreamParity/ValidationModels/RecordUnionValues.swift").render().tlaBundle.tla
+        let scenario = try #require(RecordUnionFieldDomainModel.scenarios().first)
+        let tla = try renderCorpusValidation(scenario).tlaBundle.tla
         #expect(tla.contains("value = [value |-> -1]"))
         #expect(tla.contains("value = [value |-> 0]"))
         #expect(tla.contains("value = [value |-> FALSE]"))
