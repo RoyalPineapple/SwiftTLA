@@ -78,8 +78,9 @@ struct ConditionalTemporalTests {
         }
         try trace.validate(in: #require(run.native.graph).graph)
         let rendered = try renderCorpusValidation(scenario)
-        #expect(rendered.tlaBundle.tla.contains("IF (value = 0) THEN"))
-        #expect(rendered.tlaBundle.tla.contains("ELSE (IF (value = 1) THEN"))
+        #expect(rendered.tlaBundle.tla.contains(
+            "startsHere == IF value = 0 THEN <>(value = 0) ELSE IF value = 1 THEN <>(value = 1) ELSE []FALSE\n"))
+        #expect(rendered.tlaBundle.tla.contains("missesOtherInitial == IF value = 0 THEN <>(value = 1) ELSE <>(value = 2)\n"))
     }
 
     @Test("Swift rejects incomplete composed properties and non-Boolean temporal predicates")
