@@ -55,8 +55,7 @@ struct SimulationControlModelTests {
         return machine.state
     }
 
-    // The sequences below are the steps the simulator sends, written out by reading
-    // MachineSimulation.swift: UNCONFIRMED until the tests run.
+    // The sequences below are the steps the simulator sends, written out by reading MachineSimulation.swift.
     @Test("The steps the simulator sends for a run that returns are a behaviour of the model")
     func returningRunsAreBehaviours() throws {
         let admitted: [SimulationControl.Action] = [.admitInitial, .finishAdmission]

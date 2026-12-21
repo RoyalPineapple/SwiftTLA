@@ -18,7 +18,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         XCTAssertEqual(machine.state.rightTaken, right.count, line: line)
         // One pick for each input element, one append for each distinct value, the pick that leaves
         // the loop, and finish.
-        XCTAssertEqual(steps, left.count + right.count + expected.count + 2, line: line) // UNCONFIRMED
+        XCTAssertEqual(steps, left.count + right.count + expected.count + 2, line: line)
         XCTAssertEqual(try machine.enabledActions(), [.Terminating], line: line)
     }
 
@@ -66,7 +66,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         }
         // 1 is picked and appended, the left 3 is picked and appended, the right 3 is picked and
         // dropped, the next pick leaves the loop.
-        XCTAssertEqual(sent, [.pick, .append, .pick, .append, .pick, .pick, .finish]) // UNCONFIRMED
+        XCTAssertEqual(sent, [.pick, .append, .pick, .append, .pick, .pick, .finish])
         XCTAssertEqual(sent.count, steps)
         XCTAssertEqual(stepped.snapshot, run.snapshot)
         XCTAssertEqual(stepped.state.merged, [1, 3])
@@ -77,14 +77,14 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         var machine = try start([1, 2], [])
         // pick 1, append 1, pick 2: the limit is reached before 2 is appended.
         XCTAssertThrowsError(try machine.runToCompletion(maximumSteps: 3)) { error in
-            XCTAssertEqual(error as? RunToCompletionError, .stepLimitExceeded(limit: 3, location: "append")) // UNCONFIRMED
+            XCTAssertEqual(error as? RunToCompletionError, .stepLimitExceeded(limit: 3, location: "append"))
         }
         XCTAssertEqual(machine.state.merged, [1])
         XCTAssertEqual(machine.state.candidate, 2)
         XCTAssertEqual(machine.state.leftTaken, 2)
 
         // The run continues from the kept state: append 2, the pick that leaves the loop, finish.
-        XCTAssertEqual(try machine.runToCompletion(maximumSteps: 3), 3) // UNCONFIRMED
+        XCTAssertEqual(try machine.runToCompletion(maximumSteps: 3), 3)
         XCTAssertEqual(machine.state.merged, [1, 2])
     }
 
