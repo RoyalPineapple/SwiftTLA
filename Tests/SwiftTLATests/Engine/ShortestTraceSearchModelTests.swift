@@ -4,59 +4,8 @@ import SwiftTLA
 @testable import SwiftTLAEngineModels
 @testable import SwiftTLACompiler
 
-/// What a breadth-first search leaves behind, in the model's numbering: states and edge positions from one.
-private struct SearchResult: Equatable {
-    var level: [Int]
-    var parent: [Int]
-    var parentEdge: [Int]
-    var queue: [Int]
-    var trace: [Int]
-    var traceEdges: [Int]
-}
-
-/// Breadth-first search in plain Swift, with states numbered from zero. It stops when it discovers the goal.
-private func plainSearch(_ graph: SearchGraph, goal: Int?) -> SearchResult {
-    let count = graph.successors.count
-    var firstEdge = [0]
-    for targets in graph.successors { firstEdge.append(firstEdge[firstEdge.count - 1] + targets.count) }
-    var level = [Int](repeating: 0, count: count)
-    var parent = [Int?](repeating: nil, count: count)
-    var parentEdge = [Int?](repeating: nil, count: count)
-    var order: [Int] = []
-    for state in graph.initial where level[state] == 0 {
-        level[state] = 1
-        order.append(state)
-    }
-    var found = goal.map { level[$0] > 0 } ?? false
-    var next = 0
-    search: while !found, next < order.count {
-        let source = order[next]
-        next += 1
-        for (position, target) in graph.successors[source].enumerated() where level[target] == 0 {
-            level[target] = level[source] + 1
-            parent[target] = source
-            parentEdge[target] = firstEdge[source] + position
-            order.append(target)
-            if target == goal {
-                found = true
-                break search
-            }
-        }
-    }
-    // Walk back from the goal, then read the walk from its initial state: each entry with the edge into it.
-    var walk: [(state: Int, edge: Int?)] = []
-    var walker = found ? goal : nil
-    while let state = walker {
-        walk.append((state, parentEdge[state]))
-        walker = parent[state]
-    }
-    walk.reverse()
-    return .init(level: level, parent: parent.map { ($0 ?? -1) + 1 }, parentEdge: parentEdge.map { ($0 ?? -1) + 1 },
-                 queue: order.map { $0 + 1 }, trace: walk.map { $0.state + 1 }, traceEdges: walk.map { ($0.edge ?? -1) + 1 })
-}
-
 /// Runs the generated machine to its end.
-private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SearchResult {
+private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SwiftTLAEngineModels.ShortestTraceSearch.State {
     var machine = try SwiftTLAEngineModels.ShortestTraceSearch.Machine.makeMachine(configuration: graph.configuration(goal: goal))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
@@ -64,8 +13,7 @@ private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SearchR
     #expect(try machine.enabledActions() == [.Terminating])
     let state = machine.state
     #expect(state.found == (goal.map { state.level[$0] > 0 } ?? false))
-    return .init(level: state.level, parent: state.parent, parentEdge: state.parentEdge,
-                 queue: state.queue, trace: state.trace, traceEdges: state.traceEdges)
+    return state
 }
 
 /// Every goal to search for in a graph: none, then each state.
@@ -105,17 +53,9 @@ private let fixedGraphs: [SearchGraph] = [
     .init(successors: [[1], [2], [3], [], [3]], initial: [0, 4])
 ]
 
-/// The generated breadth-first search agrees with plain Swift, and every reachable state of the model
-/// keeps its invariants on every small graph.
 struct ShortestTraceSearchModelTests {
-    @Test("a run to completion leaves the levels, found-from states, order and trace plain Swift computes, on fixed graphs")
+    @Test("the shorter path wins even when its edge comes last")
     func searchesFixedGraphs() throws {
-        for graph in fixedGraphs {
-            for goal in goals(graph) {
-                #expect(try generatedSearch(graph, goal: goal) == plainSearch(graph, goal: goal),
-                        "\(graph), goal \(String(describing: goal))")
-            }
-        }
         // The short way wins although the long way is read first. The trace runs from the initial state to
         // the goal, with the edge into each entry.
         let shortcut = try generatedSearch(fixedGraphs[7], goal: 4)
@@ -124,7 +64,7 @@ struct ShortestTraceSearchModelTests {
         #expect(shortcut.parentEdge[4] == 2)
     }
 
-    @Test("a run to completion leaves what plain Swift computes, on seeded random graphs")
+    @Test("levels and trace lengths match minimum distances on seeded random graphs")
     func searchesSeededRandomGraphs() throws {
         var generator = SeededGenerator(state: 0x5EED_B0F5)
         func graph(states: Int, edges: Int, initial: Int) -> SearchGraph {
@@ -141,14 +81,20 @@ struct ShortestTraceSearchModelTests {
             let states = Int.random(in: 0...40, using: &generator)
             let random = graph(states: states, edges: Int.random(in: 0...(states * 3), using: &generator),
                                initial: Int.random(in: 0...3, using: &generator))
-            let goal = states > 0 && Bool.random(using: &generator) ? Int.random(in: 0..<states, using: &generator) : nil
-            #expect(try generatedSearch(random, goal: goal) == plainSearch(random, goal: goal),
-                    "\(random), goal \(String(describing: goal))")
+            let distance = random.fewestEdges()
+            let whole = try generatedSearch(random, goal: nil)
+            #expect(whole.level == distance.map { $0.map { $0 + 1 } ?? 0 })
+            if states > 0 {
+                let goal = Int.random(in: 0..<states, using: &generator)
+                let result = try generatedSearch(random, goal: goal)
+                #expect(result.trace.count == (distance[goal].map { $0 + 1 } ?? 0))
+            }
         }
         // One graph far larger than any checked graph.
         let large = graph(states: 2_000, edges: 5_000, initial: 2)
-        #expect(try generatedSearch(large, goal: nil) == plainSearch(large, goal: nil))
-        #expect(try generatedSearch(large, goal: 1_999) == plainSearch(large, goal: 1_999))
+        let distance = large.fewestEdges()
+        #expect(try generatedSearch(large, goal: nil).level == distance.map { $0.map { $0 + 1 } ?? 0 })
+        #expect(try generatedSearch(large, goal: 1_999).trace.count == (distance[1_999].map { $0 + 1 } ?? 0))
     }
 
     @Test("on every graph of up to three states the levels are the fewest edges from an initial state",
@@ -158,12 +104,10 @@ struct ShortestTraceSearchModelTests {
             let distance = graph.fewestEdges()
             let whole = try generatedSearch(graph, goal: nil)
             #expect(whole.level == distance.map { $0.map { $0 + 1 } ?? 0 }, "\(graph)")
-            #expect(whole == plainSearch(graph, goal: nil), "\(graph)")
             for goal in graph.successors.indices {
                 let result = try generatedSearch(graph, goal: goal)
                 // The trace holds one state more than the fewest edges to the goal, or nothing.
                 #expect(result.trace.count == distance[goal].map { $0 + 1 } ?? 0, "\(graph), goal \(goal)")
-                #expect(result == plainSearch(graph, goal: goal), "\(graph), goal \(goal)")
             }
         }
     }

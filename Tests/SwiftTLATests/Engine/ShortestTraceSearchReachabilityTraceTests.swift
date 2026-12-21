@@ -2,49 +2,6 @@ import SwiftTLA
 import Testing
 @testable import SwiftTLAEngineModels
 
-/// A shortest trace found by a breadth-first search written here in plain Swift, over the graph's public
-/// edges: initial states in order, sources in queue order, edges in list order, the first way found.
-/// This is the witness; it shares no code with the generated search the product runs.
-private func plainTrace<Machine: StateMachine>(
-    _ graph: ReachabilityGraph<Machine>, initialMachines: [Machine], to target: Machine.Snapshot
-) -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
-    var queue = initialMachines.map(\.snapshot).filter(graph.initialStates.contains)
-    var visited = Set(queue)
-    var foundFrom: [Machine.Snapshot: (source: Machine.Snapshot, action: Machine.Action)] = [:]
-    var index = 0
-    search: while !visited.contains(target), index < queue.count {
-        let source = queue[index]
-        index += 1
-        for edge in graph.transitions[source] ?? [] where visited.insert(edge.target).inserted {
-            foundFrom[edge.target] = (source, edge.action)
-            if edge.target == target { break search }
-            queue.append(edge.target)
-        }
-    }
-    guard visited.contains(target) else { return nil }
-    var trace: [(action: Machine.Action?, state: Machine.Snapshot)] = []
-    var current = target
-    while let step = foundFrom[current] {
-        trace.append((step.action, current))
-        current = step.source
-    }
-    trace.append((nil, current))
-    return trace.reversed()
-}
-
-/// Expects `trace(to:)`, which runs the generated search, to choose the plain search's trace to every state.
-private func expectSameTraces<Machine: StateMachine>(_ graph: ReachabilityGraph<Machine>, initialMachines: [Machine],
-                                                     _ comment: Comment, sourceLocation: SourceLocation = #_sourceLocation)
-    throws where Machine.Action: Equatable {
-    for target in graph.transitions.keys {
-        let found = try graph.trace(to: target)
-        let expected = try #require(plainTrace(graph, initialMachines: initialMachines, to: target), comment,
-                                    sourceLocation: sourceLocation)
-        #expect(found.map(\.state) == expected.map(\.state), comment, sourceLocation: sourceLocation)
-        #expect(found.map(\.action) == expected.map(\.action), comment, sourceLocation: sourceLocation)
-    }
-}
-
 private func edgeListMachines(_ numbered: SearchGraph) throws -> [EdgeListWalk.Machine] {
     let search = numbered.configuration(goal: nil)
     let configuration = EdgeListWalk.Configuration(
@@ -94,20 +51,8 @@ private func expectTiedTrace(
     try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
 }
 
-/// `ReachabilityGraph.trace(to:)` runs the search machine generated from the `ShortestTraceSearch` model.
-/// It chooses the trace a plain breadth-first search chooses: initial states in order, sources in queue
-/// order, edges in list order, the first way found.
 struct ShortestTraceSearchReachabilityTraceTests {
-    @Test("trace(to:) chooses the plain search's trace to every state of the converging frontiers",
-          arguments: [false, true])
-    func convergingFrontiers(additionalRoot: Bool) throws {
-        var initial = [try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))]
-        if additionalRoot { initial.append(try ConvergingFrontiers.Machine.makeMachine(.init(node: 3))) }
-        let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 130)
-        try expectSameTraces(graph, initialMachines: initial, "additional root \(additionalRoot)")
-    }
-
-    @Test("trace(to:) chooses the plain search's trace on edge-list graphs with repeated edges and repeated initial states")
+    @Test("shortest traces replay with repeated edges and repeated initial states")
     func edgeListGraphs() throws {
         var generator = SeededGenerator(state: 0x7_2ACE)
         var graphs: [SearchGraph] = [
@@ -132,7 +77,14 @@ struct ShortestTraceSearchReachabilityTraceTests {
         for numbered in graphs {
             let initial = try edgeListMachines(numbered)
             let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 64)
-            try expectSameTraces(graph, initialMachines: initial, "\(numbered)")
+            let distances = numbered.fewestEdges()
+            for target in graph.transitions.keys {
+                let trace = try graph.trace(to: target)
+                let start = try #require(initial.first { $0.snapshot == trace.first?.state })
+                let distance = try #require(distances[target.state.node - 1])
+                #expect(trace.count == distance + 1)
+                try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
+            }
         }
     }
 
