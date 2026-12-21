@@ -45,6 +45,12 @@ extension Model {
         for (index, constant) in constants.enumerated() {
             declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value, &assumed)))
         }
+        for (index, setting) in settings.enumerated() {
+            if let domain = setting.domain {
+                let allowed = try translate.fixed(domain, &assumed)
+                assumed.append(.infix(.isIn, .name(names.settings[index]), allowed))
+            }
+        }
         for (index, symmetry) in symmetries.enumerated() {
             var permutations: TLA?
             for domain in symmetry.domains {
@@ -178,7 +184,8 @@ extension Model {
             let next: [TLA] = claim.role == .actionConstraint ? names.fields.map { .prime(.name($0)) } : []
             let condition = try translate.expression(claim.condition, .init(parameters: next))
             if let defined = condition.defined {
-                let safety: TLA = claim.role == .actionConstraint ? .prefix(.always, .stepOrStutter(defined, variables)) : defined
+                let safety: TLA = claim.role == .actionConstraint ? .prefix(.always, .stepOrStutter(defined, variables))
+                    : translate.statePredicate(defined, for: claim)
                 declarations.append(.define(names.claimsDefined[index], as: safety))
                 // An assumption reads no state, so whether it can crash is asked once too.
                 if claim.role == .actionConstraint {
@@ -192,7 +199,7 @@ extension Model {
                     }
                 }
             }
-            declarations.append(.define(names.claims[index], as: condition.tla))
+            declarations.append(.define(names.claims[index], as: translate.statePredicate(condition.tla, for: claim)))
             switch claim.role {
             case .assumption: declarations.append(.assume(.name(names.claims[index])))
             case .invariant:
@@ -387,6 +394,16 @@ extension Model {
 }
 
 extension Translator {
+    /// A configured goal can be constant. TLC still needs a state predicate
+    /// for INVARIANT, including the negation of a reachability goal.
+    func statePredicate(_ predicate: TLA, for claim: Model.Claim) -> TLA {
+        guard claim.role == .invariant || claim.role == .reachable,
+              claim.condition.readFields.isEmpty, claim.condition.queriedActions.isEmpty,
+              claim.condition.calledHelpers.allSatisfy({ reads[$0].isEmpty }),
+              let first = names.fields.first else { return predicate }
+        return .infix(.and, predicate, .infix(.equal, .name(first), .name(first)))
+    }
+
     /// TLC's configuration grammar has no tuples, records or functions. Bind those
     /// settings to definitions in the module, before collecting the required imports.
     func settings(_ declarations: inout [TLADeclaration]) throws(ExportDefect) -> [ExportedConfiguration.Constant] {

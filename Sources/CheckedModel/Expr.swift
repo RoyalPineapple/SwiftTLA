@@ -51,7 +51,7 @@ public struct Expr: Hashable, Sendable {
         /// `let name = value` in front of the rest of a helper's body.
         case binding(LocalID, value: Expr, body: Expr)
         /// `xs.allSatisfy { x in p }`, `xs.contains { x in p }`, `xs.filter { x in p }`, and
-        /// `#choose(from: xs) { x in p }`, which traps unless exactly one element matches.
+        /// `#choose(from: xs) { x in p }`, which picks the least passing formal value and traps if none match.
         case quantified(Quantifier, LocalID, over: Expr, body: Expr)
     }
 

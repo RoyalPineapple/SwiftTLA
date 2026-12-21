@@ -1,4 +1,7 @@
+import Foundation
 import SwiftTLACompilerSupport
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
@@ -158,11 +161,21 @@ struct IndependentAtomicStepTests {
         #expect(Set(choices.map { $0.target.state.value }) == [1, 2])
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try renderCorpusValidation(scenario)
-        #expect(rendered.tlaBundle.tla.contains("__step_assert_advance_0"))
+        #expect(rendered.tlaBundle.tla.contains("advance_defined == value < 2 => value + 1 <= 2"))
+        #expect(rendered.tlaBundle.cfg.contains("INVARIANT advance_defined"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
-        let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift")
+        let path = "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift"
+        let file = testSourceFile(path)
+        let checked = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(checked.diagnostics.isEmpty)
+        let exported = try #require(checked.models.first).exported()
+        #expect(exported.tla == rendered.tlaBundle.tla)
+
+        let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: path)
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let expectedModule = try program.renderModule().renderedModuleSource
-        #expect(expectedModule == rendered.tlaBundle.tla)
+        let backend = try compiledFixture(IndependentAtomicSteps.self, in: path).render(validation: scenario)
+        #expect(backend.tlaBundle.tla.contains("__step_assert_advance_0"))
+        #expect(expectedModule == backend.tlaBundle.tla)
     }
 }

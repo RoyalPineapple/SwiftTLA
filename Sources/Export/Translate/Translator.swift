@@ -434,14 +434,25 @@ final class Translator {
             modules.insert(.finiteSets)
             return Translated(tla: .call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)]), defined: defined)
         case .choose:
-            // Swift's pick among several matches follows the set's order, which differs from
-            // run to run. Exactly one match makes the order irrelevant.
+            let matches = TLA.filter(bound, in: domain.tla, inner.tla)
+            let element = collection.type.element!
+            let nonempty = TLA.infix(.notEqual, matches, .set([]))
+            if element == .int, words == nil {
+                modules.insert(.integers)
+                prelude.insert(.minimum)
+                return Translated(tla: .call(Prelude.minimum.name, [matches]), defined: Defined.all([defined, nonempty]))
+            }
+            if let least = leastChoice(matches, element: element) {
+                if element != .bool { modules.insert(.integers) }
+                return Translated(tla: least, defined: Defined.all([defined, nonempty]))
+            }
+            // Without a formal order for this shape, require the result to
+            // be independent of enumeration order.
             modules.insert(.finiteSets)
             modules.insert(.integers)
-            let matches = TLA.call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)])
-            return Translated(
-                tla: .choose(bound, in: domain.tla, inner.tla),
-                defined: Defined.all([defined, .infix(.equal, matches, .int(1))]))
+            let count = TLA.call(TLAName("Cardinality")!, [matches])
+            return Translated(tla: .choose(bound, in: domain.tla, inner.tla),
+                defined: Defined.all([defined, .infix(.equal, count, .int(1))]))
         }
     }
 

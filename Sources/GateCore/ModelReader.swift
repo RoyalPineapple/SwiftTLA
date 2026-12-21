@@ -180,26 +180,17 @@ struct ModelReader {
                     }
                     var declared: ModelType?
                     if let annotation = binding.typeAnnotation { declared = try types.read(annotation.type) }
-                    let isStatic = variable.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
                     let label = try ModelReader.propertyName(name, variable.attributes, expressions)
-                    if isStatic {
-                        guard variable.bindingSpecifier.tokenKind == .keyword(.let), let value = binding.initializer?.value else {
-                            throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
-                        }
+                    switch Gate.Storage(variable, binding) {
+                    case nil:
+                        throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
+                    case .state: break
+                    case .constant(let value):
                         let read = try expressions.read(value, &scope, expecting: declared)
                         constants.append(.init(name: label, value: read, span: at))
                         scope.declare(constant: name, read.type)
                         continue
-                    }
-                    if variable.bindingSpecifier.tokenKind == .keyword(.let) {
-                        // `let name = value` never changes: a constant. `let name: Type` is given
-                        // when the model is made: a setting.
-                        if let value = binding.initializer?.value {
-                            let read = try expressions.read(value, &scope, expecting: declared)
-                            constants.append(.init(name: label, value: read, span: at))
-                            scope.declare(constant: name, read.type)
-                            continue
-                        }
+                    case .setting:
                         guard let declared else { throw expressions.refuse(variable, "Write the type: `let \(name): Type`.") }
                         var given: Expr?
                         if let text = values[name] {
@@ -214,7 +205,15 @@ struct ModelReader {
                                 refusals.append(expressions.refuse(variable, "The value given for `\(name)` (\(text)) is not \(declared)."))
                             }
                         }
-                        settings.append(.init(name: label, type: declared, value: given, span: at))
+                        var domain: Expr?
+                        if let mark = variable.attributes.attribute(Vocabulary.domain) {
+                            let values = try expressions.declaredDomain(mark, of: name, type: declared, scope: &scope)
+                            guard values.readFields.isEmpty, values.calledHelpers.isEmpty, values.queriedActions.isEmpty else {
+                                throw expressions.refuse(mark, "A setting's domain reads only constants and earlier settings.")
+                            }
+                            domain = values
+                        }
+                        settings.append(.init(name: label, type: declared, value: given, span: at, domain: domain))
                         scope.declare(setting: name, declared)
                         continue
                     }
@@ -270,26 +269,7 @@ struct ModelReader {
                 let type = try types.read(parameter.type)
                 let domain: Model.Domain
                 if let mark = parameter.attributes.attribute(Vocabulary.domain) {
-                    guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first else {
-                        throw expressions.refuse(mark, "Write `@In(values)`.")
-                    }
-                    // `@In(\Self.name)` names a property of the model; it reads the same as `@In(name)`.
-                    var values = only.expression
-                    if let path = values.as(KeyPathExprSyntax.self), path.components.count == 1,
-                        let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) {
-                        values = ExprSyntax(DeclReferenceExprSyntax(baseName: property.declName.baseName))
-                    }
-                    // A domain may read state and the parameters before it.
-                    var members = try expressions.read(values, &scope, expecting: .set(type))
-                    if case .range = members.type { members = try expressions.apply(.rangeMembers, [members], only, members.span) }
-                    if case .array = members.type {
-                        do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
-                            throw expressions.refuse(only, error.description)
-                        }
-                    }
-                    guard members.type == .set(type) else {
-                        throw expressions.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
-                    }
+                    let members = try expressions.declaredDomain(mark, of: name, type: type, scope: &scope)
                     domain = .members(members)
                 } else if type == .bool {
                     domain = .wholeType
@@ -636,6 +616,12 @@ struct ModelReader {
                     statements.mutations[name] = try MutatingHelper(function, expressions: expressions)
                     continue
                 }
+                if function.genericParameterClause != nil || function.signature.parameterClause.parameters.contains(where: {
+                    $0.type.is(FunctionTypeSyntax.self)
+                }) {
+                    try scope.specializations.declare(function, owner: owners[function.id], reader: expressions)
+                    continue
+                }
                 guard let body = function.body,
                     let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
                     function.genericParameterClause == nil
@@ -796,14 +782,7 @@ struct ModelReader {
                 if scope.library == nil { reader.selectedActions = steps }
                 let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
                 let name = Name(declared.name, tla: tla ?? qualified)
-                let local = try LocalFunctions(in: body, from: helpers.count, expressions: reader)
-                scope.localFunctions = local.declarations
-                scope.capturedParameters = scope.parameters.count
-                defer { scope.localFunctions = []; scope.capturedParameters = 0 }
-                try local.read(with: reader, in: &scope, parent: name, helpers: &helpers)
-                checked += local.declarations.map { ($0.id.index, Syntax($0.node)) }
-                let read = try HelperReader(expressions: reader).value(of: body, &scope, giving: declared.result, at: node,
-                    skipping: local.declarations.count)
+                let read = try LocalFunctions.value(of: body, at: node, name: name, result: declared.result, reader: reader, scope: &scope)
                 let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
                 helpers[index] = .init(name: name, parameters: parameters,
                     value: read, span: expressions.span(node),
@@ -811,23 +790,31 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
-        // A bounded direct call is allowed. A cycle through another helper is not.
-        for (index, node) in checked {
-            var seen: Set<Int> = []
-            var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
-            if helpers[index]?.recursion(at: index, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
-                reached.removeAll { $0 == index }
+        func checkHelpers() {
+            for generated in scope.specializations.generated.dropFirst(helpers.count - scope.helpers.count) {
+                checked.append((helpers.count, Syntax(generated.node)))
+                helpers.append(generated.helper)
             }
-            while let next = reached.popLast() {
-                if next == index {
-                    let name = helpers[index]?.name.swift ?? node.trimmedDescription
-                    refusals.append(
-                        expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
-                    break
+            // A bounded direct call is allowed. A cycle through another helper is not.
+            for (index, node) in checked {
+                var seen: Set<Int> = []
+                var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
+                if helpers[index]?.recursion(at: index, helper: { helpers.indices.contains($0) ? helpers[$0] : nil }) != nil {
+                    reached.removeAll { $0 == index }
                 }
-                if seen.insert(next).inserted, helpers.indices.contains(next), let other = helpers[next] { reached += other.value.calledHelpers }
+                while let next = reached.popLast() {
+                    if next == index {
+                        let name = helpers[index]?.name.swift ?? node.trimmedDescription
+                        refusals.append(
+                            expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
+                        break
+                    }
+                    if seen.insert(next).inserted, helpers.indices.contains(next), let other = helpers[next] { reached += other.value.calledHelpers }
+                }
             }
+            checked.removeAll()
         }
+        checkHelpers()
 
         if let shape = process?.shape, case .members(let members)? = shape.family?.domain, !fixed(members) {
             refusals.append(expressions.refuse(shape.process.signature.parameterClause,
@@ -1000,6 +987,7 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        checkHelpers()
         if actions.count == steps.count, Model.actionOrder(actions, queries: Model.helperQueries(helpers.compactMap { $0 })) == nil {
             refusals.append(expressions.refuse(declaration.name, "Actions cannot ask whether each other is enabled in a cycle."))
             return nil
@@ -1216,6 +1204,12 @@ struct ModelReader {
                 throw Refusal(message: "Exclude only actions covered by fairness for each participant.", span: group.span)
             }
         } catch { refusals.append(error) }
+        checkHelpers()
+        for name in scope.specializations.templates.keys.sorted() where scope.specializations.counts[name] == nil {
+            if let unused = scope.specializations.templates[name] {
+                refusals.append(expressions.refuse(unused.name, "Call `\(name)` with concrete arguments so its body can be checked."))
+            }
+        }
         guard refusals.isEmpty else { return nil }
         do {
             let name = Name(declaration.name.text, tla: try ModelReader.rename(declaration.attributes, expressions))

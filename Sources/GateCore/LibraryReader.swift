@@ -1,3 +1,6 @@
+import SwiftOperators
+import SwiftParser
+import enum SwiftTLAStandardLibraries.TLAStandardLibrary
 import SwiftSyntax
 
 /// Only a marked enum supplies shared functions. Follow calls so that an unused
@@ -9,10 +12,20 @@ struct LibraryReader {
         var name: String { "\(owner).\(function.name.text)" }
     }
 
+    /// Fold the source retained by each standard @TLALibrary once, just as for
+    /// libraries supplied as Swift files. Read only methods reachable from this model.
+    static let standard: [EnumDeclSyntax] = TLAStandardLibrary.authoredLibraries.compactMap { source in
+        let parsed = Parser.parse(source: source)
+        let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+        return tree.statements.first?.item.as(EnumDeclSyntax.self)
+    }
+
     private var methods: [String: [Method]] = [:]
 
     init(_ declarations: [EnumDeclSyntax]) {
+        let visible = Set(declarations.map { $0.name.text })
         for declaration in declarations { collect(declaration, prefix: "") }
+        for library in Self.standard where !visible.contains(library.name.text) { collect(library, prefix: "") }
     }
 
     private mutating func collect(_ declaration: EnumDeclSyntax, prefix: String) {

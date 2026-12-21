@@ -79,11 +79,14 @@ import Testing
         #expect(exported.configuration.contains("CONSTANT None = None\n"))
     }
 
-    @Test func chooseNeedsExactlyOneMatch() throws {
+    @Test func chooseNeedsAtLeastOneMatchAndTakesTheMinimum() throws {
         let exported = try Self.seats(unique: true).exported()
-        #expect(exported.tla.contains("LET pick == CHOOSE seat \\in free : \\A other \\in free : seat <= other IN "), "\(exported.tla)")
-        #expect(exported.tla.contains("Cardinality({seat \\in free : \\A other \\in free : seat <= other}) = 1"))
+        #expect(exported.tla.contains("LET pick == SwiftMin({seat \\in free : \\A other \\in free : seat <= other}) IN "), "\(exported.tla)")
+        #expect(exported.tla.contains("{seat \\in free : \\A other \\in free : seat <= other} /= {}"))
         #expect(exported.configuration.contains("INVARIANT take_defined\n"))
+        let several = try Self.seats(unique: false).exported()
+        #expect(several.tla.contains("SwiftMin({seat \\in free : seat >= 1})"))
+        #expect(!several.tla.contains("Cardinality("))
     }
 
     @Test func unwrappingIsCheckedOnlyWhereSwiftReachesIt() throws {

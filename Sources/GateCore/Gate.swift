@@ -30,6 +30,11 @@ public enum Gate {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
         var files: [SyntaxIdentifier: String] = [:]
+        for library in LibraryReader.standard {
+            let path = "SwiftTLAStandardLibraries/" + library.name.text + ".swift"
+            files[library.root.id] = path
+            locations[path] = SourceLocationConverter(fileName: path, tree: library.root)
+        }
         var shared: [EnumDeclSyntax] = []
         var plain: [StructDeclSyntax] = []
         var diagnostics: [Diagnostic] = []

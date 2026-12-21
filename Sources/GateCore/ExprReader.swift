@@ -385,6 +385,12 @@ struct ExprReader {
     /// A failed candidate's closure bindings must not enter the selected call's scope.
     private func helperCall(_ name: String, _ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
         let functions = scope.functions(name, membersOnly: call.calledExpression.is(MemberAccessExprSyntax.self))
+        if scope.library == nil || name.contains("."), let template = scope.specializations.templates[name],
+            call.calledExpression.is(MemberAccessExprSyntax.self)
+                || (scope.forwarded[name] == nil && !scope.localFunctions.contains(where: { $0.function.name == name })) {
+            guard functions.isEmpty else { throw refuse(call, "Give each generic helper its own name.") }
+            return try specialize(template, name: name, at: call, scope: &scope)
+        }
         guard !functions.isEmpty, call.trailingClosure == nil else {
             throw refuse(call.calledExpression, "`\(name)` is not a function of this model that returns a value.")
         }
@@ -433,6 +439,10 @@ struct ExprReader {
             }
             let result = try read(last.expression, &scope, expecting: expecting)
             return try apply(.recordReturning, [value, result], call, span(call))
+        }
+        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+            scope.localFunctions.contains(where: { $0.function.name == name }) || scope.forwarded[name] != nil {
+            return try helperCall(name, call, &scope)
         }
         if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {
@@ -598,7 +608,8 @@ struct ExprReader {
             let owner = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, ["self", "Self"].contains(owner) {
             own = access.declName.baseName.text
         }
-        if let name = LibraryReader.name(call, owner: scope.library), !scope.functions(name).isEmpty { own = name }
+        if let name = LibraryReader.name(call, owner: scope.library),
+            !scope.functions(name).isEmpty || scope.specializations.templates[name] != nil { own = name }
         if let own { return try helperCall(own, call, &scope) }
         guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else {
             throw refuse(call.calledExpression, "Only methods of a value and the model's own functions are called in the subset.")
@@ -714,7 +725,13 @@ struct ExprReader {
     /// `Dictionary.all(from: keys, to: values)`.
     private func dictionary(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
         let at = span(call)
-        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Dictionary" {
+        var zeroBasedElement: ModelType?
+        if let generic = call.calledExpression.as(GenericSpecializationExprSyntax.self),
+            generic.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ZeroBasedSequence",
+            generic.genericArgumentClause.arguments.count == 1, case .type(let element)? = generic.genericArgumentClause.arguments.first?.argument {
+            zeroBasedElement = try TypeReader(expressions: self).read(element)
+        }
+        if zeroBasedElement != nil || ["Dictionary", "Swift.Dictionary"].contains(call.calledExpression.trimmedDescription) {
             let form = "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set."
             guard call.arguments.count == 1, let only = call.arguments.first, only.label?.text == "uniqueKeysWithValues",
                 let mapped = only.expression.as(FunctionCallExprSyntax.self), let access = mapped.calledExpression.as(MemberAccessExprSyntax.self),
@@ -730,10 +747,10 @@ struct ExprReader {
             // The enum reader verified the whole finite domain is listed once.
             if case .allCases = keys.kind { keys = try asSet(keys, at: base) }
             // Each key is a member of a set, so no key comes twice.
-            guard case .set(let key) = keys.type else { throw refuse(base, form) }
+            guard case .set(let key) = keys.type, zeroBasedElement == nil || key == .int else { throw refuse(base, form) }
             return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
                 let id = inner.bind(name, key, at: span(closure))
-                let value = try read(second.expression, &inner)
+                let value = try read(second.expression, &inner, expecting: zeroBasedElement)
                 return try malformed(call) { () throws(Expr.Malformed) in try .dictionaryFrom(id, over: keys, value: value, at: at) }
             }
         }

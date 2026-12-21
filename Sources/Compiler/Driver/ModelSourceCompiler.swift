@@ -14,7 +14,7 @@ package enum ModelSourceCompiler {
         Gate.modelAttribute(in: declaration)
     }
 
-    static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
+    package static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
         if declaration.is(EnumDeclSyntax.self) || isStructModel(declaration),
            let attribute = modelAttribute(in: declaration),
            let flag = attribute.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "refinementTarget" }) {
@@ -510,13 +510,18 @@ public struct CompiledModel: Sendable {
         try compilation.program.render(validation: name, refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
     }
 
-    package func render(validation scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
+    package func validatedIdentity(for scenario: any AssumptionValidationScenario) throws -> CompilationIdentity {
         guard scenario.compilationIdentity == compilation.program.identity.value,
               scenario.modelDeclarationName == compilation.typeName else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
                 expected: compilation.typeName, actual: scenario.modelDeclarationName,
                 nextSafeAction: "Supply an assumption run from this model declaration.")
         }
+        return compilation.program.identity
+    }
+
+    package func render(validation scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
+        _ = try validatedIdentity(for: scenario)
         return try compilation.program.render(assumptions: scenario)
     }
 

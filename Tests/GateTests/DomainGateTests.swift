@@ -124,6 +124,55 @@ struct DomainGateTests {
         #expect(tla.contains("n \\in 0..b"))
     }
 
+    @Test func zeroBasedOperatorsUseTheLinkedSwiftLibrary() throws {
+        let model = try checked("""
+            @TLAModel struct Rotated {
+                private(set) var word: [Int: Int] = #anyOf(ZSequences.words(over: 0..<2, maximumLength: 3))
+                @Invariant var identity: Bool {
+                    let original = ZeroBasedSequence<Int>(uniqueKeysWithValues: word.keys.map { key in (key, word[key]!) })
+                    let rotated = ZeroBasedSequenceOperators.rotation(of: original, leftBy: 0)
+                    return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(original, rotated)
+                }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("ZeroBasedSequenceOperators_rotation"))
+        #expect(tla.contains("ZeroBasedSequenceOperators_isLexLeq"))
+        #expect(tla.contains("SwiftWords"))
+    }
+
+    @Test func settingDomainsBecomeAssumptionsEvenWhenAValueIsSupplied() throws {
+        let source = """
+            @TLAModel struct Configured {
+                @In(1...100) @TLAName("Limit") let limit: Int
+                @In([false, true]) let running: Bool
+                let unrestricted: Int
+                private(set) var value = 0
+            }
+            """
+        let result = Gate.check(source: source, file: "Configured.swift", values: ["limit": "101"])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let module = try model.exported()
+        #expect(module.tla.contains("ASSUME Limit \\in 1..100"))
+        #expect(module.tla.contains("ASSUME running \\in {FALSE, TRUE}"))
+        #expect(!module.tla.contains("ASSUME unrestricted"))
+        #expect(module.configuration.contains("CONSTANT Limit = 101"))
+    }
+
+    @Test(arguments: ["0...current", "[true, false]", "1"])
+    func aSettingNeedsAConstantDomainOfTheRightType(_ expression: String) {
+        let source = """
+            @TLAModel struct BadDomain {
+                private(set) var current = 2
+                @In(\(expression)) let limit: Int
+            }
+            """
+        let result = Gate.check(source: source, file: "BadDomain.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
+    }
+
     @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
         let source = """
             @TLAModel struct SumSequence {

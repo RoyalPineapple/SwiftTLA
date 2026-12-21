@@ -2,6 +2,31 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
+    /// A setting and a parameter spell their domain the same way. Their scopes
+    /// determine which earlier values may be used in that domain.
+    func declaredDomain(_ mark: AttributeSyntax, of name: String, type: ModelType, scope: inout Scope) throws(Refusal) -> Expr {
+        guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first, only.label == nil else {
+            throw self.refuse(mark, "Write `@In(values)`.")
+        }
+        // `@In(\Self.name)` names a property of the model; it reads the same as `@In(name)`.
+        var values = only.expression
+        if let path = values.as(KeyPathExprSyntax.self), path.components.count == 1,
+            let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) {
+            values = ExprSyntax(DeclReferenceExprSyntax(baseName: property.declName.baseName))
+        }
+        var members = try self.read(values, &scope, expecting: .set(type))
+        if case .range = members.type { members = try self.apply(.rangeMembers, [members], only, members.span) }
+        if case .array = members.type {
+            do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
+                throw self.refuse(only, error.description)
+            }
+        }
+        guard members.type == .set(type) else {
+            throw self.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
+        }
+        return members
+    }
+
     /// ZSequences.words includes the empty function at length zero. A negative maximum
     /// leaves the family empty. Both cases follow from the interval of lengths in TLA+.
     func words(_ call: FunctionCallExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {

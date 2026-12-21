@@ -212,8 +212,8 @@ package enum GeneratedTLCOracle {
                 let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"),
                     encoding: .utf8)
                 guard stdout.split(whereSeparator: \.isNewline).contains(where: {
-                    $0 == "Error: Invariant \(name) is violated."
-                        || $0 == "Error: Invariant \(name) is violated by the initial state:"
+                    $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
+                        || $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:"
                 }) else { throw Error.invalidOutcome("unidentified simulated invariant violation") }
                 verdict = try Self.verdict(for: name, outcome: outcome,
                     rendered: rendered, retained: retained)
@@ -260,8 +260,8 @@ package enum GeneratedTLCOracle {
                 encoding: .utf8)
             let errors = Set(stdout.split(whereSeparator: \.isNewline).map(String.init))
             let matches = graphChecks.filter { name in
-                errors.contains("Error: Invariant \(name) is violated.")
-                    || errors.contains("Error: Invariant \(name) is violated by the initial state:")
+                errors.contains("Error: Invariant \(rendered.violationOperator(for: name)) is violated.")
+                    || errors.contains("Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
             }
             guard matches.count == 1 else { throw Error.invalidOutcome("unidentified graph violation") }
             observedViolation = matches.first

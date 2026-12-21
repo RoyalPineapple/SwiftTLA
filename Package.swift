@@ -72,6 +72,7 @@ let package = Package(
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+            "SwiftTLAStandardLibraries",
             "SwiftTLACheckedModel", "SwiftTLAOutputGraph", "SwiftTLAFormalStrings",
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
@@ -224,7 +225,8 @@ if hasPorts {
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Examples/Plugins/UpstreamModelPlugin", swiftSettings: settings),
         .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "GermanProtocolTypes", "UpstreamModelPlugin"],
-            path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings),
+            path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings,
+            plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "GermanProtocolTypes", "UpstreamParity"],
             path: "Examples/Sources/PortRegistry", swiftSettings: settings),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry", "SwiftTLAPortChecker"],
@@ -232,11 +234,11 @@ if hasPorts {
         .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Examples/Tests/Support"),
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
-            "SwiftTLA",
+            "SwiftTLA", "SwiftTLATesting",
             "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry",
             "UpstreamPorts",
-            "UpstreamParity",
+            "UpstreamParity", "ParityModels",
             "SwiftTLAModelExpansion", "PortTestScope",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
@@ -271,7 +273,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
-            "UpstreamParity",
+            "UpstreamParity", "ParityModels",
             // The composed graph comparison reads fixtures through the gate and the export.
             "SwiftTLAGateCore", "SwiftTLAExport",
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),

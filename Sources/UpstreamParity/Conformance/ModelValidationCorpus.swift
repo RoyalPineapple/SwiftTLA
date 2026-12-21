@@ -3,7 +3,20 @@ import Foundation
 import SwiftTLA
 import SwiftTLACompiler
 
-private let fixtureModelRegistrations: [PortModel] = [
+private let actionFixtures: [PortModel] = [
+    .init(id: "independent-atomic-steps", file: "ValidationModels/IndependentAtomicSteps.swift", scenarios: { IndependentAtomicSteps.scenarios() }),
+    .init(id: "configured-dictionary-values", file: "ValidationModels/ConfiguredDictionaryValues.swift",
+          scenarios: { try ConfiguredDictionaryValues.scenarios() }),
+    .init(id: "nonempty-subset-selection", file: "ValidationModels/NonEmptySubsetSelection.swift",
+          scenarios: { try NonEmptySubsetSelectionModel.scenarios() }),
+    .init(id: "record-union-ordering", file: "ValidationModels/RecordUnionValues.swift", scenarios: { RecordUnionOrderingModel.scenarios() }),
+    .init(id: "record-union-field-domains", file: "ValidationModels/RecordUnionValues.swift",
+          scenarios: { RecordUnionFieldDomainModel.scenarios() }),
+    .init(id: "record-union-sentinel", file: "ValidationModels/RecordUnionValues.swift", scenarios: { RecordUnionSentinelModel.scenarios() }),
+    .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
+]
+
+private let fixtureModelRegistrations: [PortModel] = actionFixtures + [
     .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
     .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.scenarios() }),
     .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
@@ -17,20 +30,11 @@ private let fixtureModelRegistrations: [PortModel] = [
           scenarios: { ConditionalTemporalClaims.scenarios() }),
     .init(id: "transition-property-claims", file: "ValidationModels/TransitionPropertyClaims.swift",
           scenarios: { try TransitionPropertyClaims.scenarios() }),
-    .init(id: "independent-atomic-steps", file: "ValidationModels/IndependentAtomicSteps.swift", scenarios: { IndependentAtomicSteps.scenarios() }),
     .init(id: "mixed-step-composition", file: "ValidationModels/MixedStepComposition.swift", scenarios: { MixedStepComposition.scenarios() }),
     .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
     .init(id: "recursive-step", file: "ValidationModels/RecursiveStep.swift", scenarios: { RecursiveStep.scenarios() }),
     .init(id: "parameterized-atomic-steps", file: "ValidationModels/ParameterizedAtomicSteps.swift",
           scenarios: { try ParameterizedAtomicSteps.scenarios() }),
-    .init(id: "configured-dictionary-values", file: "ValidationModels/ConfiguredDictionaryValues.swift",
-          scenarios: { try ConfiguredDictionaryValues.scenarios() }),
-    .init(id: "nonempty-subset-selection", file: "ValidationModels/NonEmptySubsetSelection.swift",
-          scenarios: { try NonEmptySubsetSelectionModel.scenarios() }),
-    .init(id: "record-union-ordering", file: "ValidationModels/RecordUnionValues.swift", scenarios: { RecordUnionOrderingModel.scenarios() }),
-    .init(id: "record-union-field-domains", file: "ValidationModels/RecordUnionValues.swift",
-          scenarios: { RecordUnionFieldDomainModel.scenarios() }),
-    .init(id: "record-union-sentinel", file: "ValidationModels/RecordUnionValues.swift", scenarios: { RecordUnionSentinelModel.scenarios() }),
     .init(id: "scoped-reachability-claims", file: "ValidationModels/ScopedReachabilityClaims.swift",
           scenarios: { try ScopedReachabilityClaims.scenarios() }),
     .init(id: "constant-state-claims", file: "ValidationModels/ConstantStateClaims.swift", scenarios: { ConstantStateClaims.scenarios() }),
@@ -39,8 +43,7 @@ private let fixtureModelRegistrations: [PortModel] = [
           scenarios: { try RefinementScenarioCounter.scenarios() }),
     .init(id: "parameterized-refinement-counter", file: "ValidationModels/ParameterizedRefinementCounter.swift",
           scenarios: { try ParameterizedRefinementCounter.scenarios() }),
-    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() }),
-    .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
+    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() })
 ]
 
 private let fixtureRefinementSources = [
@@ -114,7 +117,7 @@ package struct CorpusRenderBatch {
         return try compile(directory.appendingPathComponent(file), declaration: declaration, withImports: true)
     }
 
-    mutating func renderAssumptions(model id: String, validation: String) throws -> RenderedSpecification {
+    mutating func renderAssumptions(model id: String, validation: String) throws -> any GraphSpecification {
         guard let entry = catalog.assumptions.first(where: { $0.id == id }) else {
             throw EvidenceFormatError.invalidField(record: id, field: "assumption model source")
         }
@@ -123,7 +126,9 @@ package struct CorpusRenderBatch {
         guard matches.count == 1, let scenario = matches.first else {
             throw EvidenceFormatError.invalidField(record: id, field: "assumption validation selection")
         }
-        return try compile(file, declaration: entry.declaration, withImports: false).model.render(validation: scenario)
+        let authored = try compile(file, declaration: entry.declaration, withImports: false)
+        return try CheckedGraphSpecification(source: authored.source, file: authored.file.path,
+            identity: authored.model.validatedIdentity(for: scenario), assumptions: scenario)
     }
 
     package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
@@ -132,7 +137,7 @@ package struct CorpusRenderBatch {
         let compiled = authored.model
         // The comparison fixtures exercise the complete path from source to TLC.
         // Both readers see the same bytes. Failure in either reader stops the run.
-        if comparisonFixtures.contains(where: { $0.declaration == owner }) {
+        if (actionFixtures + comparisonFixtures).contains(where: { $0.declaration == owner }) {
             return try CheckedGraphSpecification(source: authored.source, file: authored.file.path,
                 identity: compiled.validatedIdentity(for: scenario), scenario: scenario)
         }

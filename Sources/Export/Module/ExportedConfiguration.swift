@@ -24,6 +24,10 @@ package struct ExportedConfiguration: Equatable, Sendable {
 
     package enum Behavior: Sendable { case specification, initialAndNext }
 
+    /// In a graph comparison the first violation identifies one check. The tool
+    /// runs the others separately and reruns the graph without checks if needed.
+    package enum Search: Sendable { case individual, firstViolation }
+
     package let specification: TLAName
     package let initial: TLAName
     package let next: TLAName
@@ -59,13 +63,13 @@ package struct ExportedConfiguration: Equatable, Sendable {
     }
 
     /// The full configuration, and a separate search for each reachability witness.
-    var configuration: String { render(.specification, selected: nil, probe: nil, deadlock: checksDeadlock) }
+    var configuration: String { render(.specification, selected: nil, probes: [], deadlock: checksDeadlock) }
     var reachability: [String: String] {
         if hasUnboundedInitialDomain { return [:] }
         var result: [String: String] = [:]
         for (name, claim) in claims {
             if case .reachable(let probe) = claim {
-                result[name.text] = render(.specification, selected: nil, probe: probe, deadlock: false)
+                result[name.text] = render(.specification, selected: nil, probes: [probe], deadlock: false)
             }
         }
         return result
@@ -74,20 +78,20 @@ package struct ExportedConfiguration: Equatable, Sendable {
     /// No selected checks means a graph search. Type, action and constraint checks still run.
     package func selecting(
         _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification, symmetry: TLAName? = nil, view: TLAName? = nil,
-        profile: TLAName? = nil
+        profile: TLAName? = nil, search: Search = .individual
     ) throws(SelectionError) -> String {
         if hasUnboundedInitialDomain { throw .unboundedInitialDomain }
         if assumptionsOnly && (checkDeadlock || !names.isEmpty || profile != nil || symmetry != nil || view != nil) { throw .noStateMachine }
         let unknown = names.subtracting(claims.keys)
         guard unknown.isEmpty else { throw .unknownClaims(unknown) }
-        var witness: TLAName?
-        for name in names {
-            if case .reachable(let probe) = claims[name] {
-                guard witness == nil else { throw .multipleWitnesses }
-                witness = probe
-            }
+        let witnesses = names.compactMap { name -> TLAName? in
+            if case .reachable(let probe) = claims[name] { return probe }
+            return nil
+        }.sorted { $0.text < $1.text }
+        if search == .individual {
+            guard witnesses.count <= 1 else { throw .multipleWitnesses }
+            guard witnesses.isEmpty || !checkDeadlock else { throw .witnessWithDeadlockCheck }
         }
-        guard witness == nil || !checkDeadlock else { throw .witnessWithDeadlockCheck }
         if let symmetry {
             guard symmetries.contains(symmetry) else { throw .unknownSymmetry(symmetry) }
             for name in names {
@@ -99,11 +103,11 @@ package struct ExportedConfiguration: Equatable, Sendable {
         }
         if let view, !views.contains(view) { throw .unknownView(view) }
         if let profile, behavior != .specification || !profiles.contains(profile) { throw .unknownProfile(profile) }
-        return render(behavior, selected: names, probe: witness, deadlock: checkDeadlock, symmetry: symmetry, view: view, profile: profile)
+        return render(behavior, selected: names, probes: witnesses, deadlock: checkDeadlock, symmetry: symmetry, view: view, profile: profile)
     }
 
     private func render(
-        _ behavior: Behavior, selected: Set<TLAName>?, probe: TLAName?, deadlock: Bool, symmetry: TLAName? = nil,
+        _ behavior: Behavior, selected: Set<TLAName>?, probes: [TLAName], deadlock: Bool, symmetry: TLAName? = nil,
         view: TLAName? = nil, profile: TLAName? = nil
     ) -> String {
         func include(_ name: TLAName) -> Bool {
@@ -133,7 +137,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         lines += actionConstraints.map { "ACTION_CONSTRAINT \($0.text)" }
         if let symmetry { lines.append("SYMMETRY \(symmetry.text)") }
         if let view { lines.append("VIEW \(view.text)") }
-        if let probe { lines.append("INVARIANT \(probe.text)") }
+        lines += probes.map { "INVARIANT \($0.text)" }
         lines.append(deadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE")
         return lines.joined(separator: "\n") + "\n"
     }

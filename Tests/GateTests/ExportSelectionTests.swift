@@ -38,6 +38,36 @@ struct ExportSelectionTests {
         }
     }
 
+    @Test func theGraphComparisonCanObserveTheFirstOfSeveralWitnessesOrADeadlock() throws {
+        let edge = try exported("EdgeBound")
+        let checks: Set<TLAName> = [TLAName("canReachTwo")!, TLAName("canReachFour")!]
+        let graph = try edge.checks.selecting(checks, checkDeadlock: true, search: .firstViolation)
+        #expect(graph.contains("ACTION_CONSTRAINT smallStep\n"))
+        #expect(graph.hasSuffix("INVARIANT canReachFour_unreached\nINVARIANT canReachTwo_unreached\nCHECK_DEADLOCK TRUE\n"))
+        #expect(!graph.contains("canReachFive"))
+    }
+
+    @Test func constantsAreStatePredicatesForTLCButRemainConstantsForAssumptions() throws {
+        let source = """
+            @TLAModel struct Configured {
+                let enabled: Bool
+                private(set) var value = 0
+                @Assumption var valid: Bool { enabled }
+                @Invariant var safe: Bool { false }
+                @Reachable var goal: Bool { enabled }
+                @Action mutating func stay() { value = 0 }
+            }
+            """
+        let result = Gate.check(source: source, file: "Configured.swift", values: ["enabled": "true"])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.tla.contains("safe == FALSE /\\ value = value"))
+        #expect(module.tla.contains("goal == enabled /\\ value = value"))
+        #expect(module.tla.contains("goal_unreached == ~goal"))
+        #expect(module.tla.contains("valid == enabled\n"))
+        #expect(module.tla.contains("ASSUME valid"))
+    }
+
     @Test func aSelectionCanCheckOnlyLivenessOrOnlySafety() throws {
         let checks = try exported("Countdown").checks
         let temporal = try checks.selecting([TLAName("ringsAtLast")!], checkDeadlock: true)

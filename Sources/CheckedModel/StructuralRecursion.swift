@@ -108,7 +108,8 @@ private extension Expr {
         switch kind {
         case .field, .constant, .setting, .int: true
         case .parameter(let id): !changing.contains(id.index)
-        case .apply(.intNegate, let parts), .apply(.arrayCount, let parts), .apply(.arraySubscript, let parts),
+        case .apply(.intNegate, let parts), .apply(.arrayCount, let parts), .apply(.dictCount, let parts),
+            .apply(.arraySubscript, let parts),
             .apply(.intAdd, let parts), .apply(.intSubtract, let parts): parts.allSatisfy { $0.fixed(changing) }
         default: false
         }
