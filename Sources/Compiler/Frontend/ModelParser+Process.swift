@@ -13,11 +13,15 @@ extension ParserSession {
         let steps: [AlgorithmStepModel], declarations: [AlgorithmComponentModel]
         let startsFinished: Bool
         if let checked = model.checkedProcess, let plan = checked.plan {
-            steps = try checkedTurns(model, process: checked, plan: plan, population: population,
+            let procedures = model.storesProcedureFrames ? try authoredProcessProcedures(model) : []
+            let turns = try checkedTurns(model, process: checked, plan: plan, population: population,
                 helpers: helpers, captures: captures, into: &components)
-            // A run-to-completion loop can execute in place when only the position is hidden.
-            if plan.storedLocals.isEmpty { try recordDestinations(process: steps, procedures: [], at: process.function.name) }
-            declarations = []
+            steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
+            let procedureSteps = procedures.map { procedure in
+                turns.compactMap { $0.owner == procedure.source.name ? $0.step : nil }
+            }
+            declarations = try procedureDeclarations(procedures, procedureSteps: procedureSteps, steps: steps,
+                at: process.function.name, recordPaths: plan.storedLocals.isEmpty && procedures.isEmpty)
             startsFinished = plan.entry == nil
         } else {
             startsFinished = false
@@ -92,17 +96,26 @@ extension ParserSession {
                 }
             }
         }
-        let declarations = zip(procedures, procedureSteps).map { procedure, steps -> AlgorithmComponentModel in
+        let declarations = try procedureDeclarations(procedures, procedureSteps: procedureSteps, steps: steps,
+            at: process.function.name, recordPaths: true)
+        return (steps, declarations)
+    }
+
+    private func procedureDeclarations(
+        _ procedures: [AuthoredProcessProcedure], procedureSteps: [[AlgorithmStepModel]], steps: [AlgorithmStepModel],
+        at location: TokenSyntax, recordPaths: Bool
+    ) throws -> [AlgorithmComponentModel] {
+        let blocks = zip(procedures, procedureSteps).map { (procedure: $0, steps: $1) }
+        if !procedures.isEmpty {
+            processProcedureCalls = try procedureCalls(process: steps, procedures: blocks, at: location)
+        }
+        // A run-to-completion loop can execute in place when only the position is hidden.
+        if recordPaths {
+            try recordDestinations(process: steps, procedures: blocks.map { ($0.procedure.source.name, $0.steps) }, at: location)
+        }
+        return blocks.map { procedure, steps in
             .procedure(.init(name: procedure.source.name, parameters: procedure.slots, components: steps.map(AlgorithmComponentModel.step)))
         }
-        if !procedures.isEmpty {
-            processProcedureCalls = try procedureCalls(process: steps,
-                procedures: zip(procedures, procedureSteps).map { (procedure: $0, steps: $1) }, at: process.function.name)
-        }
-        try recordDestinations(process: steps, procedures: zip(procedures, procedureSteps).map {
-            (name: $0.source.name, steps: $1)
-        }, at: process.function.name)
-        return (steps, declarations)
     }
 
     /// Resolve the continuations already used by the formal turns to action identities, including procedure entry
@@ -202,8 +215,10 @@ extension ParserSession {
             }
             for (index, step) in steps.enumerated() {
                 if owner != nil {
-                    let arguments = procedureStepArguments[action(step)]?.map { value($0, in: slots) }
-                    guard let arguments, arguments.allSatisfy({ $0 != nil }) else {
+                    // Checked steps use the gate's bindings directly. Only unresolved
+                    // calls supply step arguments through the physical parameter slots.
+                    let arguments = procedureStepArguments[action(step), default: []].map { value($0, in: slots) }
+                    guard arguments.allSatisfy({ $0 != nil }) else {
                         throw unsupported("step '\(action(step))' passes an argument that is neither a literal, the process "
                             + "identifier nor a parameter", "Pass each procedure a literal, the process identifier or a parameter.")
                     }

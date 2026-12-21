@@ -195,3 +195,19 @@ import SwiftTLAMacros
     @Invariant var doneOnlyAfterBothGreet: Bool { done.isEmpty || greeted.count == 2 }
     @Temporal var bothFinish: TemporalProperty { .eventually(done.count == 2) }
 }
+
+@TLAModel struct CheckedFramedRead {
+    private(set) var value = 2
+    private(set) var observed = 0
+
+    @Process private static func run() async throws {
+        let saved = try await sample()
+        try await replace(9)
+        try await record(saved)
+    }
+
+    private mutating func replace(_ replacement: Int) async { await write(replacement) }
+    @Step private func sample() -> Int { value }
+    @Step private mutating func write(_ replacement: Int) { value = replacement }
+    @Step private mutating func record(_ saved: Int) { observed = saved }
+}
