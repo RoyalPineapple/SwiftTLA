@@ -270,7 +270,7 @@ extension ModelExpansion {
             let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
-            let surface = includeSurface ? structModelDeclarations(declarations, for: compiled) : []
+            let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart)
             return try surface + emit(compiled) + authoring
         } catch let diagnostic as SourceParseDiagnostic {
@@ -302,13 +302,20 @@ extension ModelExpansion {
         }
         let checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
         let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, checked: checked)
-        return structModelDeclarations(declarations, for: compiled)
+        return try structModelDeclarations(declarations, for: compiled, includeQueries: !WiredSystemSyntax.recognizes(declaration))
     }
 
-    private static func structModelDeclarations(_ declarations: [DeclSyntax], for model: MacroCompilation) -> [DeclSyntax] {
-        declarations.map { generated in
+    private static func structModelDeclarations(
+        _ declarations: [DeclSyntax], for model: MacroCompilation, includeQueries: Bool = true
+    ) throws -> [DeclSyntax] {
+        try declarations.map { generated in
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
-            return DeclSyntax(stringLiteral: attribute.trimmedDescription + " " + generated.trimmedDescription)
+            var declaration = generated
+            if includeQueries, var state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
+                for query in try model.stateQueries() { state.memberBlock.members.append(MemberBlockItemSyntax(decl: query)) }
+                declaration = DeclSyntax(state)
+            }
+            return DeclSyntax(stringLiteral: attribute.trimmedDescription + " " + declaration.trimmedDescription)
         }
     }
 
