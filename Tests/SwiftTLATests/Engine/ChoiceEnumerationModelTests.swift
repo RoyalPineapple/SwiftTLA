@@ -19,34 +19,30 @@ private func randomTree(nodes limit: Int, using generator: inout SeededGenerator
     return .init(offered: offered, first: first)
 }
 
-/// What `ChoiceScript.advance` did before the `ChoiceEnumeration` functions replaced it, kept here only as the witness
-/// they are compared with: the next script built in place, or nil when every combination has run.
-private func handWrittenNext(taken: [Int], sizes: [Int]) -> [Int]? {
-    var taken = taken
-    while let last = taken.last {
-        if last + 1 < sizes[taken.count - 1] {
-            taken[taken.count - 1] = last + 1
-            return taken
-        }
-        taken.removeLast()
-    }
-    return nil
-}
-
-/// The odometer the checker runs gives the next script the hand-written one gave, and on every small choice tree it
-/// runs each combination exactly once and stops.
 struct ChoiceEnumerationModelTests {
-    @Test("the next script is the one the hand-written odometer gave, on seeded random runs")
-    func agreesWithTheHandWrittenOdometer() {
-        var generator = SeededGenerator(state: 0x0D0_4E7E5)
-        for _ in 0..<5_000 {
-            let sizes = (0..<Int.random(in: 0...5, using: &generator)).map { _ in Int.random(in: 1...3, using: &generator) }
-            let taken = sizes.map { Int.random(in: 0..<$0, using: &generator) }
-            let expected = handWrittenNext(taken: taken, sizes: sizes)
-            #expect(ChoiceEnumeration.hasNext(taken: taken, sizes: sizes) == (expected != nil), "\(taken) \(sizes)")
-            if let expected {
-                #expect(ChoiceEnumeration.nextScript(taken: taken, sizes: sizes) == expected, "\(taken) \(sizes)")
+    /// All products with up to five dimensions of width one to three, plus empty domains.
+    /// Adjacent rows tell us exactly where replay must end so later choices can change.
+    @Test("each script replays through the first position where adjacent combinations differ")
+    func orderedProducts() throws {
+        var shapes: [[Int]] = [[]]
+        for depth in 0..<5 {
+            shapes += shapes.filter { $0.count == depth }.flatMap { prefix in
+                (1...3).map { prefix + [$0] }
             }
+        }
+        for sizes in shapes + [[0], [2, 0, 3]] {
+            let rows = sizes.reduce([[Int]()]) { prefixes, size in
+                prefixes.flatMap { prefix in (0..<size).map { prefix + [$0] } }
+            }
+            var actual: [[Int]] = []
+            ChoiceEnumeration.forEachCombination(sizes: sizes) { actual.append($0) }
+            #expect(actual == rows, "sizes = \(sizes)")
+            for (current, next) in zip(rows, rows.dropFirst()) {
+                let changed = try #require(current.indices.first { current[$0] != next[$0] })
+                #expect(ChoiceEnumeration.hasNext(taken: current, sizes: sizes))
+                #expect(ChoiceEnumeration.nextScript(taken: current, sizes: sizes) == Array(next[...changed]))
+            }
+            if let last = rows.last { #expect(!ChoiceEnumeration.hasNext(taken: last, sizes: sizes)) }
         }
     }
 
@@ -68,23 +64,8 @@ struct ChoiceEnumerationModelTests {
         #expect(!script.advance())
     }
 
-    @Test("mixed domains enumerate the same ordered Cartesian product as nested loops")
-    func mixedDomainEnumeration() {
-        for sizes in [[], [0], [1], [2, 0, 3], [2, 3, 1], [1, 2, 2]] {
-            var expected: [[Int]] = [[]]
-            for size in sizes { expected = expected.flatMap { prefix in (0..<size).map { prefix + [$0] } } }
-            var actual: [[Int]] = []
-            if ChoiceEnumeration.hasCombination(sizes: sizes) {
-                var script: [Int] = []
-                while true {
-                    let taken = ChoiceEnumeration.fullScript(script: script, dimensions: sizes.count)
-                    actual.append(taken)
-                    guard ChoiceEnumeration.hasNext(taken: taken, sizes: sizes) else { break }
-                    script = ChoiceEnumeration.nextScript(taken: taken, sizes: sizes)
-                }
-            }
-            #expect(actual == expected)
-        }
+    @Test("cached choices are reused only while their draw is still available")
+    func cachedChoices() {
         #expect(ChoiceEnumeration.retainedOrderCount(orders: 4, scriptLength: 2) == 2)
         #expect(ChoiceEnumeration.rememberedOrderCount(orders: 2, position: 4) == 5)
         #expect(!ChoiceEnumeration.hasCachedOrder(orders: 2, position: 2))
