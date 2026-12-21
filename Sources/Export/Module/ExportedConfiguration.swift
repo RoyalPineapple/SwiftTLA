@@ -106,6 +106,22 @@ package struct ExportedConfiguration: Equatable, Sendable {
         return render(behavior, selected: names, probes: witnesses, deadlock: checkDeadlock, symmetry: symmetry, view: view, profile: profile)
     }
 
+    var initialFailure: TLAName?
+
+    var constantLines: [String] {
+        var lines: [String] = []
+        for constant in constants {
+            if let value = constant.value {
+                let relation = constant.replacement ? "<-" : "="
+                lines.append("CONSTANT \(constant.name.text) \(relation) \(value)")
+            } else {
+                let request = pools.contains(constant.name) ? "give a set of model values" : "give a value"
+                lines.append("\\* CONSTANT \(constant.name.text) = (\(request))")
+            }
+        }
+        return lines
+    }
+
     private func render(
         _ behavior: Behavior, selected: Set<TLAName>?, probes: [TLAName], deadlock: Bool, symmetry: TLAName? = nil,
         view: TLAName? = nil, profile: TLAName? = nil
@@ -121,15 +137,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         }
         if assumptionsOnly { lines = [] }
         if hasUnboundedInitialDomain { lines = ["\\* Init uses unbounded sequences. Supply a length domain for a finite search."] }
-        for constant in constants {
-            if let value = constant.value {
-                let relation = constant.replacement ? "<-" : "="
-                lines.append("CONSTANT \(constant.name.text) \(relation) \(value)")
-            } else {
-                let request = pools.contains(constant.name) ? "give a set of model values" : "give a value"
-                lines.append("\\* CONSTANT \(constant.name.text) = (\(request))")
-            }
-        }
+        lines += constantLines
         if assumptionsOnly || hasUnboundedInitialDomain { return lines.map { $0 + "\n" }.joined() }
         lines += invariants.filter(include).map { "INVARIANT \($0.text)" }
         lines += properties.filter(include).map { "PROPERTY \($0.text)" }

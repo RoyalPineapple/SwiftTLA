@@ -41,3 +41,21 @@ extension ExportedModule {
         return bundle
     }
 }
+
+extension TLAModuleBundle {
+    /// Probes extend the same checked root and retain its complete set of INSTANCE dependencies.
+    func withProbe(_ probe: TLAModuleFile) throws -> TLAModuleBundle {
+        let edge = ModuleDependency(importingModule: probe.name, importedModule: root.name, structuralPath: [])
+        let origin: Provenance
+        switch provenance {
+        case .compiled(let identity, let owners, let dependencies):
+            let owner = OwnershipEntry(moduleName: probe.name, owningRoot: probe.name, structuralPath: [])
+            origin = .compiled(identity: identity, ownership: owners + [owner], dependencies: dependencies + [edge])
+        case .external(let dependencies):
+            origin = .external(dependencies: dependencies + [edge])
+        }
+        let bundle = TLAModuleBundle(root: probe, imports: [.init(name: root.name, tla: root.tla)] + imports, provenance: origin)
+        try bundle.validateDeclaredClosure()
+        return bundle
+    }
+}
