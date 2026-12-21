@@ -34,10 +34,10 @@ struct LinkedMemberExportTests {
 
     @Test func queuesAreVariables() throws {
         let tla = try Self.model("LinkedDoorbell").exported().tla
-        #expect(tla.contains("VARIABLES bell, chime, chime_inbox, chime_outbox, confirmed, deliveries\n"))
-        #expect(tla.contains("Spec == Init /\\ [][Next]_vars /\\ WF_vars(chime_receive) /\\ WF_vars(chimeSaid)"))
-        #expect(tla.contains("NoQueueOverfill == Len(chime_inbox) <= 1 /\\ Len(chime_outbox) <= 1"))
-        #expect(try Self.model("RoomyLinkedDoorbell").exported().tla.contains("Len(chime_inbox) <= 2 /\\ Len(chime_outbox) <= 2"))
+        #expect(tla.contains("VARIABLES bell, chime, confirmed, deliveries, chime_outbox, chime_inbox\n"))
+        #expect(tla.contains("Spec == Init /\\ [][Next]_vars /\\ WF_vars(chimeSaid) /\\ WF_vars(chime_receive)"))
+        #expect(tla.contains("NoQueueOverfill == Len(chime_outbox) <= 1 /\\ Len(chime_inbox) <= 1"))
+        #expect(try Self.model("RoomyLinkedDoorbell").exported().tla.contains("Len(chime_outbox) <= 2 /\\ Len(chime_inbox) <= 2"))
         #expect(!tla.contains("requestedEffects"))
     }
 
@@ -49,15 +49,15 @@ struct LinkedMemberExportTests {
         #expect(module.tla.contains("chime_outbox_takes =="))
         #expect(module.tla.contains("""
             NoUnacceptedMessage ==
-                /\\ chime_inbox = <<>> \\/ ENABLED chime_inbox_takes
                 /\\ chime_outbox = <<>> \\/ ENABLED chime_outbox_takes
+                /\\ chime_inbox = <<>> \\/ ENABLED chime_inbox_takes
             """), "\(module.tla)")
         #expect(module.configuration.contains("INVARIANT NoUnacceptedMessage\n"))
         let house = try Self.model("LinkedDoorbellHouse").exported().tla
         #expect(house.contains("""
             NoUnacceptedMessage ==
-                /\\ door.chime_inbox = <<>> \\/ ENABLED door_chime_inbox_takes
                 /\\ door.chime_outbox = <<>> \\/ ENABLED door_chime_outbox_takes
+                /\\ door.chime_inbox = <<>> \\/ ENABLED door_chime_inbox_takes
             """), "\(house)")
     }
 

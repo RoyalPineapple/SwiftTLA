@@ -13,7 +13,7 @@ struct DirectedCallExportTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "Store" })
         let tla = try model.exported().tla
-        #expect(tla.contains("VARIABLES inventory, inventory_inbox, inventory_outbox, checkout, warehouse"))
+        #expect(tla.contains("VARIABLES inventory, checkout, warehouse, inventory_inbox, inventory_outbox"))
         #expect(tla.contains("checkout"))
         #expect(tla.contains("warehouse"))
         #expect(tla.contains("reserve"))
