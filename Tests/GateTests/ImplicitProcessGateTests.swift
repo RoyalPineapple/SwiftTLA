@@ -201,3 +201,28 @@ extension ImplicitProcessGateTests {
         #expect(plan.turns[1].inputs.map(\.name).sorted() == ["accepted", "count"])
     }
 }
+
+extension ImplicitProcessGateTests {
+    @Test func aLoopBackEdgeJoinsItsSynchronousSuffixAndPrefix() throws {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var count = 0
+                @Process private mutating func reserve() async throws {
+                    while true {
+                        count = 1
+                        try await named()
+                        count = 2
+                    }
+                }
+                @Step private func named() {}
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let resumed = try #require(model.actions.first { action in
+            action.body.contains { if case .assign(_, let value, _) = $0, case .int(2) = value.kind { true } else { false } }
+        })
+        #expect(resumed.body.contains { if case .assign(_, let value, _) = $0, case .int(1) = value.kind { true } else { false } })
+    }
+}

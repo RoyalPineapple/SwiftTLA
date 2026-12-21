@@ -367,7 +367,7 @@ private struct Pass {
         let actions = actionNames
         guard !actions.isEmpty else { return }
         let callers: [(FunctionDeclSyntax, String)] = functions.filter { marked($0.attributes, "Action") }.map { ($0, "@Action") }
-            + steps.filter { !marked($0.attributes, "Process") }.map { ($0, "process step") }
+            + steps.map { ($0, "process step") }
         let rooted = Set(callers.map { $0.0.id })
         let helpers = Dictionary(grouping: functions.filter { !rooted.contains($0.id) && !marked($0.attributes, "Action") }) {
             $0.name.spelling
