@@ -1,0 +1,15 @@
+{
+  "module": "Rounds",
+  "variables": {
+    "index": "process.index",
+    "position": "position",
+    "round": "process.round",
+    "unused": "process.unused",
+    "values": "values"
+  },
+  "actions": {
+    "append": "append",
+    "stop": "stop",
+    "unreachable": "unreachable"
+  }
+}

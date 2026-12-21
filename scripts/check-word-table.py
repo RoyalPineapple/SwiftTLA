@@ -159,9 +159,9 @@ def main():
 
     model = os.path.join(work, "Words.swift")
     with open(model, "w") as file:
-        file.write("@TLAModel struct Words {\n    var unused = 0\n")
+        file.write("@TLAModel struct Words {\n    private(set) var unused = 0\n")
         for index, row in enumerate(rows):
-            file.write("    " + signature(index, row) + "\n")
+            file.write("    private " + signature(index, row) + "\n")
         file.write("}\n")
     tool = os.environ.get("EXPORT_TOOL")
     command = [tool] if tool else ["swift", "run", "--package-path", ROOT, "swifttla-export"]

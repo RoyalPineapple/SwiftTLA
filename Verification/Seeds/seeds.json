@@ -1404,7 +1404,7 @@
   {
     "id": "formal-output-normalizes-unicode-function-keys",
     "construct": "distinct formal function keys with canonically equivalent Unicode spellings",
-    "file": "Sources/SwiftTLA/Values/TLAValue.swift",
+    "file": "Sources/FormalStrings/FormalStringEncoding.swift",
     "find": "let bytes = value.utf8",
     "replace": "let bytes = value.precomposedStringWithCanonicalMapping.utf8",
     "expect_layer": "tests",

@@ -1415,6 +1415,35 @@ package struct InitializationCertificate {
         }
     }
 
+    init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool], position: [Int], admitted: Int, cursor: Int, candidate: Int, reason: Int, offendingEntry: Int, offender: Int, pc: Location) {
+        self.count = count
+        self.declared = declared
+        self.entries = entries
+        self.offsets = offsets
+        self.reads = reads
+        self.complete = complete
+        self.independent = independent
+        self.position = position
+        self.admitted = admitted
+        self.cursor = cursor
+        self.candidate = candidate
+        self.reason = reason
+        self.offendingEntry = offendingEntry
+        self.offender = offender
+        self.pc = pc
+    }
+
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, count _field0: (()) throws -> Int, declared _field1: (()) throws -> Int, entries _field2: (()) throws -> [Int], offsets _field3: (()) throws -> [Int], reads _field4: (()) throws -> [Int], complete _field5: (()) throws -> [Bool], independent _field6: (()) throws -> [Bool], position _field7: @escaping (_Source) throws -> [Int], admitted _field8: @escaping (_Source) throws -> Int, cursor _field9: @escaping (_Source) throws -> Int, candidate _field10: @escaping (_Source) throws -> Int, reason _field11: @escaping (_Source) throws -> Int, offendingEntry _field12: @escaping (_Source) throws -> Int, offender _field13: @escaping (_Source) throws -> Int, pc _field14: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(count: _field0(()), declared: _field1(()), entries: _field2(()), offsets: _field3(()), reads: _field4(()), complete: _field5(()), independent: _field6(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(position: _field7(_snapshot), admitted: _field8(_snapshot), cursor: _field9(_snapshot), candidate: _field10(_snapshot), reason: _field11(_snapshot), offendingEntry: _field12(_snapshot), offender: _field13(_snapshot), pc: _field14(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1425,6 +1454,11 @@ package struct InitializationCertificate {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate")
     }
 
     func _swiftTLAChecks_admit() throws {

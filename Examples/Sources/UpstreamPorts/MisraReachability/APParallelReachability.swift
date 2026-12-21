@@ -33,7 +33,7 @@ package struct APParallelReachabilityModel {
         Set(successors.keys) == nodes && nodes.allSatisfy { node in successors[node].isSubset(of: nodes) }
     }
 
-    @Fair @TLAName("p") @Process
+    @TLAName("p") @Process
     private static func p(@In(\Self.workers) id: String) async throws {
         while try await claimFrontierNode(id) {
             if try await markOrRemoveNode(id) {

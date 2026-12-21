@@ -153,6 +153,11 @@ extension ParserSession {
         }
         for action in model.actions where !action.isProcessTurn {
             guard let step = parseActionMethod(action, model: model.typeName, helpers: helpers, into: &components) else { continue }
+            if let field = conflictingProcessResult(in: step.model.statements) {
+                components.diagnostics.append(.init(message: "This action can change the saved process result in '\(field)' "
+                    + "before the next step reads it. Return a field that the action leaves unchanged.", source: action.function))
+                continue
+            }
             if let conflict = captures.reorderedRead(in: step.model.statements) {
                 components.diagnostics.append(.init(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after "
                     + "this action may have written it. Pass the current field as a helper argument.", source: action.function))
@@ -249,11 +254,11 @@ extension ParserSession {
         case .temporal:
             var scope = sourceScope
             var bindings: [ActionBinding] = []
-            if let parameter = property.parameters.first {
+            for parameter in property.parameters {
                 let (domain, element) = try parameterDomain(parameter, model: model.typeName)
                 let binder = structuralBinderName(.statement, of: parameter.syntax)
-                scope = sourceScope.extending(binding: parameter.name, to: .variable(binder), shape: element)
-                bindings = [.init(name: binder, domain: domain, generatedSwiftType: element.swiftType)]
+                scope = scope.extending(binding: parameter.name, to: .variable(binder), shape: element)
+                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
             }
             // A temporal claim is checked on whole behaviors: there is no one step into the state.
             if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "wasOnlyRequest" }) {
@@ -291,6 +296,8 @@ extension ParserSession {
                 source: Syntax(property.declaration), scope: scope)
             components.actionConstraints.append(.init(predicate, sourceOffset: offset))
         case .invariant, .reachable, .assumption, .constraint:
+            recordsEvaluations = property.role == .assumption && !model.hasMachine
+            defer { recordsEvaluations = false }
             let body = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
                 source: Syntax(property.declaration))
             if property.role == .assumption {

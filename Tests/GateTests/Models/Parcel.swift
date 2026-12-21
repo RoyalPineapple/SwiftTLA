@@ -4,11 +4,11 @@
 
     static let limit = 6
 
-    var weight = 0
-    var size = Size.small
-    var paid = 0
+    private(set) var weight = 0
+    private(set) var size = Size.small
+    private(set) var paid = 0
 
-    func price(of size: Size, weighing weight: Int) -> Int {
+    private func price(of size: Size, weighing weight: Int) -> Int {
         guard weight > 0 else { return 0 }
         let base = weight * 2
         switch size {
@@ -46,8 +46,8 @@
 
 // `each` divides by a weight that starts at zero, behind a `let`.
 @TLAModel struct ParcelUnguarded {
-    var weight = 0
-    var paid = 0
+    private(set) var weight = 0
+    private(set) var paid = 0
 
     var each: Int {
         let total = paid + 1

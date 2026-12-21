@@ -1,7 +1,7 @@
 // TLC evaluates and prints formal values while checking the module’s assumptions.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AsynchronousInterface/PrintValues.tla
 
-import SwiftTLA
+@_spi(AssumptionComparison) import SwiftTLA
 import SwiftTLAMacros
 
 @TLAName("PrintValues") @TLAModel
@@ -32,7 +32,7 @@ package struct PrintValuesModel {
         let pets = Pets(cat: 1, dog: "d")
         let original = Player(game: "baseball", player: "Marris", homers: 61)
         let updated = Player(game: original.game, player: "McGuire", homers: original.homers + 9)
-        return printValue(LabeledCount(label: "Three more cats: ", count: pets.cat + 3), returning: true)
-            && printValue(LabeledPlayer(label: "Here's a record: ", record: updated), returning: true)
+        return TLCComparison.record(LabeledCount(label: "Three more cats: ", count: pets.cat + 3), returning: true)
+            && TLCComparison.record(LabeledPlayer(label: "Here's a record: ", record: updated), returning: true)
     }
 }

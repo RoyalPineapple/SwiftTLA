@@ -87,14 +87,13 @@ public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 /// generic code. `tracing` runs only when the first child crashed: it names what was running and the trace to it.
 @_documentation(visibility: internal)
 public func _checkModel(
-    named model: String, failing: Set<String>, maximumStates: Int, fileID: String, filePath: String, line: Int, column: Int,
-    checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
+    named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
+    gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
-    let location = SourceLocation(fileID: fileID, filePath: filePath, line: line, column: column)
     // Without a result Swift Testing could not run the child, and it has already recorded why.
     guard let checked = await checking() else { throw CheckReportUnavailable(model: model) }
-    let report: CheckReport
+    var report: CheckReport
     switch checked.exitStatus {
     case .exitCode(CheckChildExit.reported.rawValue):
         guard let written = ReportOutput.report(in: checked.standardOutputContent) else {
@@ -117,6 +116,15 @@ public func _checkModel(
         Issue.record(Comment(rawValue: "The check of \(model) ended with \(checked.exitStatus).\n"
             + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
+    }
+    if !gateRecorded {
+        let notice = "No SwiftTLAGate record for \(model). Add the SwiftTLAGate build plugin to the target that declares this model."
+        report.gateNotice = notice
+        #if compiler(>=6.3)
+        Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)
+        #else
+        print("\(location.filePath):\(location.line):\(location.column): warning: \(notice)")
+        #endif
     }
     if let surprise = report.surprise(failing: failing) {
         Issue.record(Comment(rawValue: surprise + report.description), sourceLocation: location)

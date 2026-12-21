@@ -32,7 +32,7 @@ import Testing
         let holder = Expr.field(FieldID(1), .optional(.int), at: at)
         let seat = Expr.local(LocalID(0), .int, at: at), other = Expr.local(LocalID(1), .int, at: at)
         let pick = Expr.local(LocalID(2), .int, at: at)
-        let all = try apply(.closedRange, .int(1, at: at), .int(3, at: at))
+        let all = try apply(.rangeMembers, apply(.closedRange, .int(1, at: at), .int(3, at: at)))
         let lowest = try Expr.quantified(.allSatisfy, LocalID(1), over: seats, body: apply(.intLessOrEqual, seat, other), at: at)
         let wanted = unique ? lowest : try apply(.intGreaterOrEqual, seat, .int(1, at: at))
         let take: [Stmt] = [

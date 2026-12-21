@@ -53,7 +53,7 @@ public struct CheckMacro: ExpressionMacro {
         }
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
-        let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), " + location(of: node, in: context)
+        let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
         let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), view: \(view), "
             + "fairness: \(fairness), maximumStates: \(limit), "
             + "{ try \(model).Machine.initialMachines(\(configuration)) }"
@@ -63,7 +63,7 @@ public struct CheckMacro: ExpressionMacro {
         let source = """
             SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
-                return try await SwiftTLATesting._checkModel(\(site), checking: {
+                return try await SwiftTLATesting._checkModel(\(site), gateRecorded: \(model)._swiftTLAGateRecorded, checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         SwiftTLATesting._runCheckInChild(\(child))
                     }

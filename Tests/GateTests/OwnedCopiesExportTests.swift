@@ -43,3 +43,35 @@ extension CheckedOutputTLCTests {
         print("Semantic probe · owned-copies-take-every-id · TLC=3, 9 and 27 states for 1, 2 and 3 ids, exact labeled edges for 2")
     }
 }
+
+extension OwnedCopiesExportTests {
+    @Test func aRefinementSharesThePoolOfTheMappedMember() throws {
+        let source = """
+            @TLAModel struct Bulb {
+                private(set) var lit = false
+                @Action mutating func light() { lit = true }
+            }
+            @TLAModel struct Small {
+                @Owned private(set) var lights: [MemberID<Bulb>: Bulb] = [:]
+                @Action mutating func add(_ id: MemberID<Bulb>) throws {
+                    try #when(lights[id] == nil)
+                    lights[id] = Bulb()
+                }
+            }
+            @TLAModel struct Large {
+                @Owned private(set) var bulbs: [MemberID<Bulb>: Bulb] = [:]
+                @Action mutating func add(_ id: MemberID<Bulb>) throws {
+                    try #when(bulbs[id] == nil)
+                    bulbs[id] = Bulb()
+                }
+                @Refinement var small: Small { Small(lights: bulbs) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Lights.swift", copies: ["bulbs": 2])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let exported = try #require(result.models.last).exported()
+        #expect(exported.tla.contains("lights <- bulbs"))
+        #expect(exported.tla.contains("BulbIDs <- BulbIDs"))
+        #expect(exported.configuration.contains("CONSTANT BulbIDs = {Bulb1, Bulb2}"))
+    }
+}

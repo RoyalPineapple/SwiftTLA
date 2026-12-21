@@ -1,0 +1,9 @@
+{
+  "module": "SafetyCounter",
+  "variables": {
+    "count": "count"
+  },
+  "actions": {
+    "tick": "tick"
+  }
+}

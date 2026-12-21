@@ -1,0 +1,13 @@
+{
+  "module": "Handshake",
+  "variables": {
+    "done": "done",
+    "greeted": "greeted",
+    "position": "position"
+  },
+  "actions": {
+    "finish": "finish",
+    "waitForOther": "waitForOther",
+    "wave": "wave"
+  }
+}

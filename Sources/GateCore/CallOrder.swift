@@ -16,7 +16,7 @@ struct HelperFacts {
                 guard seen.insert(next).inserted, helpers.indices.contains(next) else { continue }
                 guard let value = helpers[next]?.value else { canTrap = true; continue }
                 reads.formUnion(value.readFields)
-                canTrap = canTrap || value.canTrapItself
+                canTrap = canTrap || value.canTrapItself || value.calledHelpers.contains(next)
                 pending += value.calledHelpers
             }
             return HelperFacts(reads: reads, canTrap: canTrap)
@@ -64,7 +64,7 @@ struct CallOrder {
             }
             let first = call.statements.prefix { statement in
                 switch statement {
-                case .when, .local: true
+                case .when, .assertion, .local, .pick: true
                 case .assign, .branch: false
                 }
             }
@@ -98,7 +98,7 @@ struct CallOrder {
         for field in Set(statements.flatMap(\.writtenFields)).sorted() where !written.contains(where: { $0.field == field }) {
             written.append((field, call))
         }
-        if trap == nil, let statement = statements.first(where: { $0.expressions.contains(where: canTrap) }) {
+        if trap == nil, let statement = statements.first(where: { $0.containsAssertion || $0.expressions.contains(where: canTrap) }) {
             trap = (call, statement.span)
         }
     }
@@ -123,4 +123,14 @@ struct CallOrder {
     }
 
     private func name(_ field: Int) -> String { fields.indices.contains(field) ? fields[field] : "field \(field)" }
+}
+
+private extension Stmt {
+    var containsAssertion: Bool {
+        switch self {
+        case .assertion: true
+        case .branch(_, let yes, let no, _): (yes + no).contains(where: \.containsAssertion)
+        default: false
+        }
+    }
 }

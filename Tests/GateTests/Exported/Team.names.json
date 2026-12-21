@@ -1,0 +1,10 @@
+{
+  "module": "Team",
+  "variables": {
+    "workers": "workers"
+  },
+  "actions": {
+    "workers_finish": "workers.finish",
+    "workers_issue": "workers.issue"
+  }
+}

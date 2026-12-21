@@ -152,10 +152,10 @@ package struct BufferedRandomAccessFileModel {
     }
 
     @TLAName("Safety") @Refinement(behavior: .initialAndNext)
-    var randomAccess: (configuration: RandomAccessFileModel.Configuration, state: RandomAccessFileModel.State) {
-        get throws {
-            (configuration: .init(maxOffset: maxOffset, symbols: SwiftTLA.formalProjection(symbols)),
-             state: .init(content: SwiftTLA.formalProjection(logicalFile), pointer: cursor))
-        }
+    var randomAccess: RandomAccessFileModel {
+        RandomAccessFileModel(
+            maxOffset: maxOffset, symbols: SwiftTLA.formalProjection(symbols),
+            content: SwiftTLA.formalProjection(logicalFile), pointer: cursor
+        )
     }
 }

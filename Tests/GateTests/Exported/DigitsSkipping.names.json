@@ -1,0 +1,10 @@
+{
+  "module": "DigitsSkipping",
+  "variables": {
+    "ones": "ones",
+    "threes": "threes"
+  },
+  "actions": {
+    "tick": "tick"
+  }
+}

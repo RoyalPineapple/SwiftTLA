@@ -1,0 +1,16 @@
+{
+  "module": "Selection",
+  "variables": {
+    "first": "process.first",
+    "position": "position",
+    "second": "process.second",
+    "seen": "seen"
+  },
+  "actions": {
+    "begin": "begin",
+    "confirm": "confirm",
+    "read": "read",
+    "record": "record",
+    "skip": "skip"
+  }
+}

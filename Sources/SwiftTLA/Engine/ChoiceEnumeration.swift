@@ -1096,6 +1096,30 @@ package struct ChoiceEnumeration {
         }
     }
 
+    init(offered: [Int], first: [Int], script: [Int], taken: [Int], sizes: [Int], orderCount: Int, orderNodes: [Int], node: Int, ended: [Int], phase: Phase) {
+        self.offered = offered
+        self.first = first
+        self.script = script
+        self.taken = taken
+        self.sizes = sizes
+        self.orderCount = orderCount
+        self.orderNodes = orderNodes
+        self.node = node
+        self.ended = ended
+        self.phase = phase
+    }
+
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, offered _field0: (()) throws -> [Int], first _field1: (()) throws -> [Int], script _field2: @escaping (_Source) throws -> [Int], taken _field3: @escaping (_Source) throws -> [Int], sizes _field4: @escaping (_Source) throws -> [Int], orderCount _field5: @escaping (_Source) throws -> Int, orderNodes _field6: @escaping (_Source) throws -> [Int], node _field7: @escaping (_Source) throws -> Int, ended _field8: @escaping (_Source) throws -> [Int], phase _field9: @escaping (_Source) throws -> Phase,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(offered: _field0(()), first: _field1(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(script: _field2(_snapshot), taken: _field3(_snapshot), sizes: _field4(_snapshot), orderCount: _field5(_snapshot), orderNodes: _field6(_snapshot), node: _field7(_snapshot), ended: _field8(_snapshot), phase: _field9(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1106,6 +1130,11 @@ package struct ChoiceEnumeration {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ChoiceEnumeration")
     }
 
     func _swiftTLAChecks_ask() throws {

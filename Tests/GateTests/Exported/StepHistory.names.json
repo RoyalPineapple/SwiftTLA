@@ -1,0 +1,11 @@
+{
+  "module": "StepHistory",
+  "variables": {
+    "ready": "ready",
+    "value": "value"
+  },
+  "actions": {
+    "advance": "advance",
+    "prepare": "prepare"
+  }
+}

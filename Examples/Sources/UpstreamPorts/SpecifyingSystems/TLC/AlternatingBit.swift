@@ -95,10 +95,12 @@ package struct AlternatingBitModel {
             && dataValues.contains(sent) && dataValues.contains(receivedValue)
     }
 
-    @TLAName("ABCSpec") @Refinement var abstract: (configuration: ABCorrectnessModel.Configuration, state: ABCorrectnessModel.State) {
-        (configuration: .init(dataValues: SwiftTLA.formalProjection(dataValues)),
-         state: .init(senderBit: senderBit, acknowledgedBit: acknowledgedBit, receiverBit: receiverBit,
-                      sent: SwiftTLA.formalProjection(sent), receivedValue: SwiftTLA.formalProjection(receivedValue)))
+    @TLAName("ABCSpec") @Refinement var abstract: ABCorrectnessModel {
+        ABCorrectnessModel(
+            dataValues: SwiftTLA.formalProjection(dataValues), senderBit: senderBit, acknowledgedBit: acknowledgedBit,
+            receiverBit: receiverBit, sent: SwiftTLA.formalProjection(sent),
+            receivedValue: SwiftTLA.formalProjection(receivedValue)
+        )
     }
 
     @TLAName("SentLeadsToRcvd") @Temporal func sentLeadsToReceived(@In(\Self.dataValues) value: Datum) -> TemporalProperty {

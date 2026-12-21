@@ -28,11 +28,11 @@ package struct LockedCounter {
     }
 
     // Reading is invisible in the atomic machine. Writing must perform the increment.
-    @TLAName("Refinement") @Refinement var atomic: AtomicCounter.State {
-        .init(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
+    @TLAName("Refinement") @Refinement var atomic: AtomicCounter {
+        AtomicCounter(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
     }
 
-    @TLAName("RefinesBad") @Refinement var split: SplitCounter.State {
-        .init(phase: phase, counter: counter, savedCounter: savedCounter)
+    @TLAName("RefinesBad") @Refinement var split: SplitCounter {
+        SplitCounter(phase: phase, counter: counter, savedCounter: savedCounter)
     }
 }

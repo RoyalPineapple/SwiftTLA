@@ -108,7 +108,7 @@ struct KeyTypeParameterTests {
     func runsWithRawValueKeys() throws {
         let root = ModuleName(rawValue: "Root"), leaf = ModuleName(rawValue: "Leaf")
         #expect(root.tlaValue == .string("Root") && ModuleName(formalValue: .string("Leaf")) == leaf)
-        #expect(ModuleName.defaultValue.rawValue == "" && ModuleName.formalValueShape == .string)
+        #expect(ModuleName.defaultValue.rawValue.isEmpty && ModuleName.formalValueShape == .string)
         var machine = try KeyedVisit<ModuleName>.Machine.makeMachine(configuration: .init(keys: [root, leaf]))
         try machine.send(.insert(key: root))
         #expect(machine.state.last == [root])
@@ -271,22 +271,17 @@ struct KeyTypeParameterTests {
         #expect(found.actual.contains("CHOOSE over a set of Key"), "\(found)")
     }
 
-    @Test("a random element of a set of keys is rejected: the draw depends on the set's iteration order")
-    func randomElementOfKeysRejected() throws {
-        let source = try keyedVisit(replacing: "last.append(key)", with: "last.append(randomElement(from: keys))")
-        let found = try #require(try diagnostic(source))
-        #expect(found.code == .orderDependentTypeParameterUse, "\(found)")
-        #expect(found.actual.contains("RandomElement over a set of Key"), "\(found)")
+    @Test("A model cannot hide a random draw over any key type", arguments: [("Key", "keys"), ("Int", "Set<Int>([1, 2])")])
+    func randomElementRejected(_ type: String, _ domain: String) throws {
+        let source = try keyedVisit(replacing: "last.append(key)", with: "last.append(randomElement(from: \(domain)))")
+            .replacingOccurrences(of: "var last: [Key] = []", with: "var last: [\(type)] = []")
+        #expect(try rejection(source) != nil)
     }
 
-    @Test("CHOOSE and RandomElement over a set of numbers still type-check in a generic model")
+    @Test("A fixed choice over numbers still type-checks in a generic model")
     func choiceOverNumbersTypeChecks() throws {
         let source = try keyedVisit(replacing: "var last: [Key] = []", with: "var last: [Int] = []")
-            .replacingOccurrences(of: "last.append(key)", with: """
-                last.append(randomElement(from: Set<Int>([1, 2])))
-                last.append(#choose(from: Set<Int>([1, 2])) { number in number > 1 })
-                """)
-            .replacingOccurrences(of: "last.count == seen.count", with: "last.count == 2 * seen.count")
+            .replacingOccurrences(of: "last.append(key)", with: "last.append(#choose(from: Set<Int>([1, 2])) { number in number > 1 })")
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")
     }

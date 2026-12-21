@@ -67,6 +67,8 @@ struct ConditionalTemporalTests {
         try run.validateExpectations()
         let graph = try scenario.explore(maximumStates: 20)
         #expect(graph.temporalResults[.startsHere]?.status == .satisfied)
+        #expect(graph.temporalResults[.settlesAfterZero]?.status == .satisfied)
+        #expect(graph.temporalResults[.convergesFromZero]?.status == .satisfied)
         let failure = try #require(graph.temporalResults[.missesOtherInitial])
         #expect(failure.status == .violated)
         #expect(failure.witness?.prefix.first?.state.value == 0)

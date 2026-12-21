@@ -196,6 +196,8 @@ public protocol SystemSpecification: Sendable {
     static var unacceptedMessage: Property? { get }
     /// The author's struct with its own part and each member at its state.
     static func load(_ members: SystemModels) throws -> Model
+    /// The fixed settings of a target constructed by a refinement.
+    static func _refinementConfiguration(of model: Model) -> Configuration
     /// `model` with the requests of each box marked below `base` (`SystemRequestMarks.mark(_:box:)`): the own part,
     /// then each member. The top model's base is 0, so box `n` is marked `n + 1`.
     static func requesting(_ model: Model, base: Int) -> Model
@@ -1357,12 +1359,14 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
     }
 }
 
-/// A claim of a system: an `@Invariant`, `@Reachable` or `@Temporal` property of the author's system struct.
+/// A claim over the full system, including its members and queued deliveries.
 public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     enum Kind: Sendable {
         case invariant(@Sendable (Spec.Model) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
         case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
+        case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, inout ReachabilityGraph<SystemMachine<Spec>>) throws
+            -> RefinementFailure<SystemSnapshot, Spec.Action>?)
     }
 
     let property: Spec.Property

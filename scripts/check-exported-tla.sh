@@ -18,8 +18,8 @@ while IFS= read -r line; do
 done < "$MODELS/settings.txt"
 swift run swifttla-export --check "${SETTINGS[@]}" --output "$EXPORTED" "$MODELS"
 # The following hosted word-table step uses the exact exporter just built and checked here.
+exporter="$(swift build --show-bin-path)/swifttla-export"
 if [ -n "${GITHUB_ENV:-}" ]; then
-    exporter="$(swift build --show-bin-path)/swifttla-export"
     test -x "$exporter"
     printf 'EXPORT_TOOL=%s\n' "$exporter" >> "$GITHUB_ENV"
 fi
@@ -30,37 +30,65 @@ fi
 JAVA="${JAVA:-java}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+# A refinement can INSTANCE any exported module, including one checked later.
+# Check actual comparison inputs too, so the authored code exercised by the Swift
+# scenarios and the files passed to TLC cannot drift into separate fixtures.
+validation="$ROOT/Sources/UpstreamParity/ValidationModels"
+ports="$ROOT/Examples/Sources/UpstreamPorts"
+"$exporter" --output "$WORK" --set limit=1 --set stride=1 --set processCount=2 \
+    "$validation/ParameterizedRefinementCounter.swift" "$validation/RefinementScenarioCounter.swift" \
+    "$validation/RecordUnionValues.swift" "$validation/SymmetryConformanceModels.swift" "$validation/StringLiteralModel.swift" \
+    "$ports/TeachingConcurrency/TeachingConcurrency_Simple.swift" "$ports/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift" \
+    "$ports/locks_auxiliary_vars/Lock.swift" "$ports/locks_auxiliary_vars/Peterson.swift"
+for file in "$EXPORTED"/*.tla "$EXPORTED"/*.cfg; do
+    if [ -e "$WORK/${file##*/}" ]; then
+        echo "duplicate comparison input ${file##*/}" >&2
+        exit 1
+    fi
+    cp "$file" "$WORK/"
+done
+count=$(find "$WORK" -name '*.cfg' | wc -l | tr -d ' ')
 failed=0
 checked=0
 while read -r name verdict detail; do
     case "$name" in ''|'#'*) continue ;; esac
-    cp "$EXPORTED/$name.tla" "$EXPORTED/$name.cfg" "$WORK/"
+    test -f "$WORK/$name.cfg"
+    module="${name%%.reach.*}"
     log="$WORK/$name.log"
-    (cd "$WORK" && "$JAVA" -cp "$TLC_JAR" tlc2.TLC -workers 1 -config "$name.cfg" "$name.tla" > "$log" 2>&1) || true
+    (cd "$WORK" && "$JAVA" -cp "$TLC_JAR" tlc2.TLC -workers 1 -config "$name.cfg" "$module.tla" > "$log" 2>&1) || true
     if grep -q "Model checking completed. No error has been found." "$log"; then
         actual="ok $(sed -n 's/.* \([0-9][0-9]*\) distinct states found.*/\1/p' "$log" | tail -1)"
     elif grep -q "Invariant .* is violated" "$log"; then
         actual="violates $(sed -n 's/.*Invariant \([A-Za-z0-9_]*\) is violated.*/\1/p' "$log" | head -1)"
     elif grep -q "Temporal property .* was violated" "$log"; then
         actual="violates $(sed -n 's/.*Temporal property \([A-Za-z0-9_]*\) was violated.*/\1/p' "$log" | head -1)"
+    elif grep -q "Action property .* is violated" "$log"; then
+        # TLC reports a line in the target. Only a single property can be identified this way.
+        if [ "$(grep -c '^PROPERTY ' "$WORK/$name.cfg")" = 1 ]; then
+            actual="violates $(sed -n 's/^PROPERTY //p' "$WORK/$name.cfg")"
+        else
+            actual="unidentified action property violation"
+        fi
+    elif grep -q "Deadlock reached" "$log"; then
+        actual="deadlocks"
     elif grep -q "The invariant of .* is equal to FALSE" "$log"; then
         # TLC's wording when the invariant does not read the state at all.
         actual="violates $(sed -n 's/.*The invariant of \([A-Za-z0-9_]*\) is equal to FALSE.*/\1/p' "$log" | head -1)"
     else
         actual="failed"
     fi
-    if [ "$actual" = "$verdict $detail" ]; then
+    expected="$verdict${detail:+ $detail}"
+    if [ "$actual" = "$expected" ]; then
         echo "$name: $actual"
     else
-        echo "$name: expected '$verdict $detail', TLC says '$actual'" >&2
+        echo "$name: expected '$expected', TLC says '$actual'" >&2
         tail -20 "$log" >&2
         failed=1
     fi
     checked=$((checked + 1))
-done < "$EXPECTED"
-count=$(find "$EXPORTED" -name '*.tla' | wc -l | tr -d ' ')
+done < <(cat "$EXPECTED" "$ROOT/Tests/GateTests/Validation.expected")
 if [ "$checked" != "$count" ]; then
-    echo "$count modules are exported but $checked have an expectation in Exported.expected" >&2
+    echo "$count configurations are exported but $checked have an expected result" >&2
     failed=1
 fi
 exit "$failed"

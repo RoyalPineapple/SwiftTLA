@@ -43,6 +43,8 @@ public struct Expr: Hashable, Sendable {
         case local(LocalID)
         /// A helper applied to its arguments; a computed property has none.
         case call(HelperID, [Expr])
+        /// Whether a selected action can take a step from the current state.
+        case enabled(ActionID, [Expr])
         case apply(Op, [Expr])
         /// `c ? a : b`. Only the chosen arm is evaluated.
         case conditional(Expr, Expr, Expr)
@@ -79,7 +81,7 @@ public struct Expr: Hashable, Sendable {
 
     public static func enumCase(_ declared: ModelType.Enumeration, _ index: Int, values: [Expr] = [], at span: SourceSpan) throws(Malformed) -> Expr {
         guard declared.cases.indices.contains(index) else { throw Malformed(description: "\(declared.name) has no case \(index)") }
-        guard declared.cases[index].fields.map(\.type) == values.map(\.type) else {
+        guard declared.payload(index).map(\.type) == values.map(\.type) else {
             throw Malformed(description: "Wrong arguments for \(declared.name).\(declared.cases[index].name)")
         }
         return Expr(.enumCase(index, values), .enumeration(declared), span)
@@ -97,7 +99,7 @@ public struct Expr: Hashable, Sendable {
             family.cases[index].fields.indices.contains(field) else {
             throw Malformed(description: "No such associated value")
         }
-        return Expr(.caseField(base, index, field), family.cases[index].fields[field].type, span)
+        return Expr(.caseField(base, index, field), family.payload(index)[field].type, span)
     }
 
     public static func allCases(_ declared: ModelType.Enumeration, at span: SourceSpan) -> Expr {
@@ -139,7 +141,7 @@ public struct Expr: Hashable, Sendable {
     public static func mapped(_ variable: LocalID, over collection: Expr, body: Expr, at span: SourceSpan) throws(Malformed) -> Expr {
         switch collection.type {
         case .set: return Expr(.mapped(variable, over: collection, body: body), .set(body.type), span)
-        case .array: return Expr(.mapped(variable, over: collection, body: body), .array(body.type), span)
+        case .array, .range: return Expr(.mapped(variable, over: collection, body: body), .array(body.type), span)
         default: throw Malformed(description: "\(collection.type) has no elements")
         }
     }
@@ -171,6 +173,10 @@ public struct Expr: Hashable, Sendable {
     package static func parameter(_ id: ParameterID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.parameter(id), type, span) }
     package static func local(_ id: LocalID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.local(id), type, span) }
 
+    package static func enabled(_ id: ActionID, _ arguments: [Expr], at span: SourceSpan) -> Expr {
+        Expr(.enabled(id, arguments), .bool, span)
+    }
+
     /// A call. `result` is the helper's declared type; the model checks the arguments against
     /// the helper when it is assembled.
     package static func call(_ id: HelperID, _ arguments: [Expr], result: ModelType, at span: SourceSpan) -> Expr {
@@ -200,6 +206,9 @@ public struct Expr: Hashable, Sendable {
     ) throws(Malformed) -> Expr {
         guard let element = collection.type.element else { throw Malformed(description: "\(collection.type) has no elements") }
         guard body.type == .bool else { throw Malformed(description: "the body is bool, not \(body.type)") }
+        if case .range = collection.type, quantifier == .filter {
+            return try quantified(quantifier, variable, over: apply(.rangeArray, [collection], at: span), body: body, at: span)
+        }
         let type: ModelType =
             switch quantifier {
             case .allSatisfy, .containsWhere: .bool
@@ -236,6 +245,7 @@ extension Expr {
         case .record(let parts): kind = .record(parts.map(m))
         case .recordField(let base, let index): kind = .recordField(m(base), index)
         case .recordWith(let base, let index, let value): kind = .recordWith(m(base), index, m(value))
+        case .enabled(let id, let arguments): kind = .enabled(id, arguments.map(m))
         case .call(let id, let arguments): kind = .call(move.helper(id), arguments.map(m))
         case .apply(let op, let operands): kind = .apply(op, operands.map(m))
         case .conditional(let test, let yes, let no): kind = .conditional(m(test), m(yes), m(no))

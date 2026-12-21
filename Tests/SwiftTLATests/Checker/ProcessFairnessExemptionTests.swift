@@ -8,6 +8,40 @@ import SwiftTLAMacros
 @testable import SwiftTLACompiler
 
 struct ProcessFairnessExemptionTests {
+    @Test("An external input cannot discharge the weak fairness of a single process")
+    func soloProgress() throws {
+        let machine = try SoloWorker.Machine.makeMachine()
+        let conditions = try machine.fairnessConditions()
+        try #require(conditions.count == 1)
+        #expect(!conditions[0].isStrong)
+        #expect(conditions[0].matches(.finish))
+        #expect(!conditions[0].matches(.post))
+        let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
+        #expect(graph.temporalResults[.finishes]?.status == .satisfied)
+        let model = try compiledFixture(SoloWorker.self, in: "ProcessFairnessExemptionFixtures.swift")
+        let obligations = try model.render().tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        try #require(obligations.count == 1)
+        #expect(obligations[0].contains("finish"))
+        #expect(!obligations[0].contains("(Next)"))
+    }
+
+    @Test("A strong process can wait forever at an exempt step")
+    func strongExemption() throws {
+        let machine = try StrongWorker.Machine.makeMachine()
+        let conditions = try machine.fairnessConditions()
+        try #require(conditions.count == 1)
+        #expect(conditions[0].isStrong)
+        #expect(conditions[0].matches(.finish))
+        #expect(!conditions[0].matches(.waitForInput))
+        let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
+        #expect(graph.temporalResults[.finishes]?.status == .violated)
+        let model = try compiledFixture(StrongWorker.self, in: "ProcessFairnessExemptionFixtures.swift")
+        let obligations = try model.render().tlaBundle.tla.split(separator: "\n").filter { $0.contains("SF_") }
+        try #require(obligations.count == 1)
+        #expect(obligations[0].contains("finish"))
+        #expect(!obligations[0].contains("waitForInput"))
+    }
+
     @Test("an outstanding request can stutter forever unless its grant is weakly fair")
     func reportWaitingLock() throws {
         let scenarios = try WaitingLockModel.scenarios()

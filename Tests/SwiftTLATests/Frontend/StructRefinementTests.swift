@@ -25,6 +25,21 @@ struct StructRefinementTests {
         #expect(text.contains("Steps ==") && text.contains("Wrong =="))
     }
 
+    @Test("The Swift property and its native projection agree after a concrete step")
+    func fullInitializer() throws {
+        var source = ConfiguredProjection(bound: 3)
+        try source.tick()
+        let mapped = source.bounded
+        #expect(mapped.limit == 3)
+        #expect(mapped.value == 1)
+        let machine = try ConfiguredProjection.Machine.makeMachine(configuration: .init(bound: 3))
+        let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 5)
+        guard case .satisfied = graph.refinementVerdict(for: .Bound) else {
+            Issue.record("The native projection must preserve the configured limit")
+            return
+        }
+    }
+
     @Test("A configured projection binds the abstract limit separately from the mapped value")
     func configured() throws {
         let run = CheckRequest<ConfiguredProjection.Machine>("Configured",
@@ -65,18 +80,23 @@ struct StructRefinementTests {
         }
     }
 
-    @Test("The declared State and its constructor must refer to the same target")
-    func rejectsWrongTarget() {
+    @Test("A refinement constructs its declared model directly", arguments: [
+        "UnitCounter { OtherCounter(count: n) }",
+        "UnitCounter.State { .init(count: n) }",
+        "UnitCounter.Machine.RefinementState { .init(count: n) }",
+        "(configuration: Target.Configuration, state: Target.State) { (configuration: .init(limit: 1), state: .init(count: n)) }",
+    ])
+    func rejectsWrongTarget(_ projection: String) {
         let source = """
         @TLAModel struct Bad {
-            var n = 0
+            private(set) var n = 0
             @TLAName("Advance") @Action mutating func advance() { n += 1 }
-            @Refinement var unit: UnitCounter.State { OtherCounter.State(count: n) }
+            @Refinement var unit: \(projection)
         }
         """
         do {
             _ = try CompiledModel(source: source, declarationNamed: "Bad")
-            Issue.record("A different target's State was accepted")
+            Issue.record("Accepted a refinement that did not construct its target directly: \(projection)")
         } catch {
             #expect(String(describing: error).contains("Construct the declared refinement type"))
         }

@@ -2204,6 +2204,49 @@ package struct FairCycleSearch {
         }
     }
 
+    init(nodeCount: Int, offsets: [Int], targets: [Int], ranks: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], required: [Bool], root: Int, node: [Int], visited: [Bool], status: [Int], level: [Int], parent: [Int], parentEdge: [Int], numbered: [[Int]: Int], head: Int, current: Int, edge: Int, nextStatus: [Int], nextVisited: Bool, bestParent: Int, bestEdge: Int, found: Bool, walker: Int, cycle: [Int], cycleEdges: [Int], pc: Location) {
+        self.nodeCount = nodeCount
+        self.offsets = offsets
+        self.targets = targets
+        self.ranks = ranks
+        self.conditionCount = conditionCount
+        self.strong = strong
+        self.takes = takes
+        self.enabled = enabled
+        self.required = required
+        self.root = root
+        self.node = node
+        self.visited = visited
+        self.status = status
+        self.level = level
+        self.parent = parent
+        self.parentEdge = parentEdge
+        self.numbered = numbered
+        self.head = head
+        self.current = current
+        self.edge = edge
+        self.nextStatus = nextStatus
+        self.nextVisited = nextVisited
+        self.bestParent = bestParent
+        self.bestEdge = bestEdge
+        self.found = found
+        self.walker = walker
+        self.cycle = cycle
+        self.cycleEdges = cycleEdges
+        self.pc = pc
+    }
+
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], ranks _field3: (()) throws -> [Int], conditionCount _field4: (()) throws -> Int, strong _field5: (()) throws -> [Bool], takes _field6: (()) throws -> [Bool], enabled _field7: (()) throws -> [Bool], required _field8: (()) throws -> [Bool], root _field9: (()) throws -> Int, node _field10: @escaping (_Source) throws -> [Int], visited _field11: @escaping (_Source) throws -> [Bool], status _field12: @escaping (_Source) throws -> [Int], level _field13: @escaping (_Source) throws -> [Int], parent _field14: @escaping (_Source) throws -> [Int], parentEdge _field15: @escaping (_Source) throws -> [Int], numbered _field16: @escaping (_Source) throws -> [[Int]: Int], head _field17: @escaping (_Source) throws -> Int, current _field18: @escaping (_Source) throws -> Int, edge _field19: @escaping (_Source) throws -> Int, nextStatus _field20: @escaping (_Source) throws -> [Int], nextVisited _field21: @escaping (_Source) throws -> Bool, bestParent _field22: @escaping (_Source) throws -> Int, bestEdge _field23: @escaping (_Source) throws -> Int, found _field24: @escaping (_Source) throws -> Bool, walker _field25: @escaping (_Source) throws -> Int, cycle _field26: @escaping (_Source) throws -> [Int], cycleEdges _field27: @escaping (_Source) throws -> [Int], pc _field28: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(nodeCount: _field0(()), offsets: _field1(()), targets: _field2(()), ranks: _field3(()), conditionCount: _field4(()), strong: _field5(()), takes: _field6(()), enabled: _field7(()), required: _field8(()), root: _field9(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(node: _field10(_snapshot), visited: _field11(_snapshot), status: _field12(_snapshot), level: _field13(_snapshot), parent: _field14(_snapshot), parentEdge: _field15(_snapshot), numbered: _field16(_snapshot), head: _field17(_snapshot), current: _field18(_snapshot), edge: _field19(_snapshot), nextStatus: _field20(_snapshot), nextVisited: _field21(_snapshot), bestParent: _field22(_snapshot), bestEdge: _field23(_snapshot), found: _field24(_snapshot), walker: _field25(_snapshot), cycle: _field26(_snapshot), cycleEdges: _field27(_snapshot), pc: _field28(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -2214,6 +2257,11 @@ package struct FairCycleSearch {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch")
     }
 
     func _swiftTLAChecks_start() throws {

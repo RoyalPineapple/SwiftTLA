@@ -133,6 +133,58 @@ struct ProcessContinuationTests {
         }
     }
 
+    @Test("A completing step receives the old argument even after writing the field it came from")
+    func aCompletingTurnCapturesItsInput() throws {
+        let source = """
+        @TLAModel struct Handoff {
+            private(set) var value = 2
+            private(set) var observed = 0
+
+            @Process private static func run() async throws {
+                let saved = try await read()
+                try await consume(saved)
+            }
+
+            @Step private func read() -> Int { value }
+            @Step private mutating func consume(_ saved: Int) {
+                value = 3
+                observed = saved
+            }
+        }
+        """
+        let compiled = try CompiledModel(source: source, declarationNamed: "Handoff")
+        let consumer = try #require(compiled.parsedSpecification.sourceAlgorithms.first?.model.sequentialSteps.last)
+        guard case .letBinding(.local(let name), .variable("value"), let body)? = consumer.statements.first else {
+            Issue.record("The incoming argument must be bound before the consumer's first write.")
+            return
+        }
+        #expect(body.contains(.set(target: .root("observed"), value: .variable(name))))
+    }
+
+    @Test("An independent action cannot overwrite the field carrying a result to the next turn")
+    func rejectsOverwritingAHandoff() {
+        let source = """
+        @TLAModel struct Interference {
+            private(set) var value = 2
+            @Process private static func run() async throws {
+                let saved = try await read()
+                try await consume(saved)
+            }
+            @Step private func read() -> Int { value }
+            @Step private mutating func consume(_ saved: Int) { value = saved + 1 }
+            @Action mutating func clear() { value = 0 }
+        }
+        """
+        #expect(throws: SourceParseDiagnostic.self) {
+            do {
+                _ = try CompiledModel(source: source, declarationNamed: "Interference")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message.contains("can change the saved process result in 'value'"))
+                throw diagnostic
+            }
+        }
+    }
+
     @Test("Neither a pending consumer nor a later occurrence can change the meaning of its label")
     func rejectsAmbiguousContinuation() {
         let source = """

@@ -5,17 +5,17 @@
     static let low = 18
     static let high = 22
 
-    var room = 20
-    var mode = Mode.off
-    var changes = 0
+    private(set) var room = 20
+    private(set) var mode = Mode.off
+    private(set) var changes = 0
 
     var tooCold: Bool { room < Self.low }
     var tooWarm: Bool { room > Self.high }
     var wanted: Mode { tooCold ? .heat : (tooWarm ? .cool : .off) }
 
-    func after(_ drift: Int) -> Int { room + drift }
-    static func within(_ value: Int, of limit: Int) -> Bool { value >= -limit && value <= limit }
-    func share(of total: Int) -> Int { total / changes }
+    private func after(_ drift: Int) -> Int { room + drift }
+    private static func within(_ value: Int, of limit: Int) -> Bool { value >= -limit && value <= limit }
+    private func share(of total: Int) -> Int { total / changes }
 
     @Action mutating func drift(@In(-1...1) by: Int) throws {
         try #when(Self.within(after(by) - 20, of: 4))
@@ -33,9 +33,9 @@
 
 // `share` divides by a count that starts at zero, and nothing guards the call.
 @TLAModel struct ThermostatUnguarded {
-    var changes = 0
+    private(set) var changes = 0
 
-    func share(of total: Int) -> Int { total / changes }
+    private func share(of total: Int) -> Int { total / changes }
 
     @Action mutating func bump() throws {
         try #when(changes < 2)

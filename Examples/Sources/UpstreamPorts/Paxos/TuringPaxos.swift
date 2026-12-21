@@ -234,21 +234,21 @@ package struct TuringPaxosModel {
     }
 
     @TLAName("prop_1560336937635612000") @Refinement
-    var votingSpec: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
-        get throws {
-            (configuration: .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
-                                      values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums)),
-             state: .init(votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)))
-        }
+    var votingSpec: TuringVotingModel {
+        TuringVotingModel(
+            maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
+            values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums),
+            votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)
+        )
     }
 
     @TLAName("VotingSpecBar") @Refinement(behavior: .initialAndNext)
-    var votingSpecBar: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
-        get throws {
-            (configuration: .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
-                                      values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums)),
-             state: .init(votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)))
-        }
+    var votingSpecBar: TuringVotingModel {
+        TuringVotingModel(
+            maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
+            values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums),
+            votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)
+        )
     }
 
     @Symmetry var memberSymmetry: (Set<Atom>, Set<Atom>) { (acceptors, values) }

@@ -15,6 +15,7 @@ public enum ConstantKind {}
 public enum ParameterKind {}
 public enum LocalKind {}
 public enum HelperKind {}
+public enum ActionKind {}
 public enum SettingKind {}
 
 /// A stored `var` of the model: one TLA+ variable.
@@ -30,6 +31,8 @@ public typealias LocalID = ID<LocalKind>
 public typealias SettingID = ID<SettingKind>
 /// A computed property or a function of the model that gives a value and changes nothing.
 public typealias HelperID = ID<HelperKind>
+/// The action selected by an enabledness query.
+public typealias ActionID = ID<ActionKind>
 
 /// What something is called: the Swift name, and the TLA+ name if the author gave one with
 /// `@TLAName`. Choosing the exported identifier is the writer's job.
@@ -37,8 +40,12 @@ public struct Name: Hashable, Sendable {
     public let swift: String
     public let tla: String?
 
-    public init(_ swift: String, tla: String? = nil) {
+    /// An optional report label. Several declarations can share one.
+    public let displayLabel: String?
+
+    public init(_ swift: String, tla: String? = nil, displayLabel: String? = nil) {
         self.swift = swift
         self.tla = tla
+        self.displayLabel = displayLabel
     }
 }

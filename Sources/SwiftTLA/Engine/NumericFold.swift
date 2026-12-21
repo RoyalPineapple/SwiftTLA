@@ -1120,6 +1120,29 @@ package struct NumericFold {
         }
     }
 
+    init(operands: [Int], minimum: Int, maximum: Int, negative: [Int], nonnegative: [Int], total: Int, position: Int, overflow: Bool, pc: Location) {
+        self.operands = operands
+        self.minimum = minimum
+        self.maximum = maximum
+        self.negative = negative
+        self.nonnegative = nonnegative
+        self.total = total
+        self.position = position
+        self.overflow = overflow
+        self.pc = pc
+    }
+
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, operands _field0: (()) throws -> [Int], minimum _field1: (()) throws -> Int, maximum _field2: (()) throws -> Int, negative _field3: @escaping (_Source) throws -> [Int], nonnegative _field4: @escaping (_Source) throws -> [Int], total _field5: @escaping (_Source) throws -> Int, position _field6: @escaping (_Source) throws -> Int, overflow _field7: @escaping (_Source) throws -> Bool, pc _field8: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(operands: _field0(()), minimum: _field1(()), maximum: _field2(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(negative: _field3(_snapshot), nonnegative: _field4(_snapshot), total: _field5(_snapshot), position: _field6(_snapshot), overflow: _field7(_snapshot), pc: _field8(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1130,6 +1153,11 @@ package struct NumericFold {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("NumericFold")
     }
 
     func _swiftTLAChecks_cancel() throws {

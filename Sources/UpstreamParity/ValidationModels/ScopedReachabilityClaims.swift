@@ -26,7 +26,9 @@ package struct ScopedReachabilityClaims {
     @TLAName("AllVisited") @Reachable var allVisited: Bool { members.allSatisfy { member in visited[member]! } }
     @TLAName("EitherOwns") @Reachable var eitherOwns: Bool { owner == 0 || owner == 1 }
     @TLAName("Initial") @Reachable var initial: Bool { true }
+}
 
+extension ScopedReachabilityClaims {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [

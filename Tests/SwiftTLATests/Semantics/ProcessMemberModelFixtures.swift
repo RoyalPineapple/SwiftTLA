@@ -20,7 +20,7 @@ struct Dispatcher {
 }
 
 /// Takes jobs as an input, and works one of them off in two turns of its process.
-@Fair @TLAModel
+@TLAModel
 struct Worker {
     fileprivate(set) var jobs = 0
     fileprivate(set) var done = 0

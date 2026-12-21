@@ -78,6 +78,9 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     }
 
     @_documentation(visibility: internal)
+    public func _assigned(to role: String) -> Self { Self(models, role: role) }
+
+    @_documentation(visibility: internal)
     public mutating func _mark(_ sender: Int) { self.sender = sender }
 
     public subscript(id: MemberID<Member>) -> LinkedDoor<Member>? {

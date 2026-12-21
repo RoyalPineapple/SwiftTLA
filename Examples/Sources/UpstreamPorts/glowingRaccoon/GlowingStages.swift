@@ -68,9 +68,11 @@ package struct GlowingStagesModel {
             && Set(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
     }
 
-    @TLAName("cleanSpec") @Refinement var clean: (configuration: GlowingCleanModel.Configuration, state: GlowingCleanModel.State) {
-        (configuration: .init(initialDNA: initialDNA, initialPrimer: initialPrimer),
-         state: .init(tee: tee, primer: primer, dna: dna, template: template, hybrid: hybrid))
+    @TLAName("cleanSpec") @Refinement var clean: GlowingCleanModel {
+        GlowingCleanModel(
+            initialDNA: initialDNA, initialPrimer: initialPrimer, tee: tee, primer: primer, dna: dna, template: template,
+            hybrid: hybrid
+        )
     }
 
     @Temporal var primerDepleted: TemporalProperty { .eventually(primer == 0) }

@@ -1,4 +1,4 @@
-import SwiftTLA
+@_spi(AssumptionComparison) import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
@@ -29,7 +29,7 @@ struct PrintedAssumptionFixture: Sendable {
     let limit: Int
 
     @Assumption var printed: Bool {
-        (limit == 2 && printValue(limit)) || printValue("No solution", returning: limit) == 3
+        (limit == 2 && TLCComparison.record(limit)) || TLCComparison.record("No solution", returning: limit) == 3
     }
 
 }

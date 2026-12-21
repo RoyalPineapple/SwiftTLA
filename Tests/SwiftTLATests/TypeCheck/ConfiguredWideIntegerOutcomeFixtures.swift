@@ -47,8 +47,8 @@ struct ConfiguredWideIntegerRefinementSource {
         }
     }
 
-    @TLAName("Projected") @Refinement var projected: ConfiguredWideIntegerSuccessModel.State {
-        .init(small: 0, maximum: limit, committed: flag)
+    @TLAName("Projected") @Refinement var projected: ConfiguredWideIntegerSuccessModel {
+        ConfiguredWideIntegerSuccessModel(small: 0, maximum: limit, committed: flag)
     }
 }
 

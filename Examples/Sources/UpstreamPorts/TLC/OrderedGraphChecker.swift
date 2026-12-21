@@ -170,10 +170,11 @@ package struct OrderedGraphChecker {
     }
 
     @TLAName("Refinement") @Refinement
-    var abstract: (configuration: AbstractGraphChecker.Configuration, state: AbstractGraphChecker.State) {
-        (configuration: .init(initials: initials, violations: violations, graph: graph),
-         state: .init(s: SwiftTLA.formalProjection(frontier), c: c, successors: SwiftTLA.formalProjection(pending),
-                      done: SwiftTLA.formalProjection(!counterexample.isEmpty), tree: SwiftTLA.formalProjection(predecessors),
-                      counterexample: counterexample, levels: levels))
+    var abstract: AbstractGraphChecker {
+        AbstractGraphChecker(
+            initials: initials, violations: violations, graph: graph, s: SwiftTLA.formalProjection(frontier), c: c,
+            successors: SwiftTLA.formalProjection(pending), done: SwiftTLA.formalProjection(!counterexample.isEmpty),
+            tree: SwiftTLA.formalProjection(predecessors), counterexample: counterexample, levels: levels
+        )
     }
 }

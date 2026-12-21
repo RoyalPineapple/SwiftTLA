@@ -1,12 +1,22 @@
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 /// A model as a TLA+ module and the configuration that tells TLC what to check.
 public struct ExportedModule: Sendable, Equatable {
     public let tla: String
-    public let configuration: String
+    package let checks: ExportedConfiguration
+    package let identifiers: ExportedNames
+    /// The module each INSTANCE declaration needs, indexed by the instance operator.
+    package let imports: [TLAName: ExportedModule]
+    public var configuration: String { checks.configuration }
+    /// TLC stops at its first counterexample. Search for each witness separately.
+    public var reachability: [String: String] { checks.reachability }
     /// The Swift name behind each TLA+ variable and action, as JSON: what a tool comparing
     /// TLC's states with the Swift checker's reads, so that names are decided here only.
-    public let names: String
+    public var names: String { identifiers.json }
+    /// Whether the module declares the model value `None`, which a module that instantiates it
+    /// must then declare too.
+    let declaresNone: Bool
 }
 
 extension Model {
@@ -18,53 +28,79 @@ extension Model {
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
-        if !settings.isEmpty || !pools.isEmpty { declarations.append(.constants(names.settings + names.pools)) }
+        if !settings.isEmpty || !names.pools.isEmpty { declarations.append(.constants(names.settings + names.pools)) }
+        if !names.modelValues.isEmpty { declarations.append(.constants(names.modelValues)) }
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
-        var invariants: [TLAName] = []
+        // A process waiting with no possible turn is stuck. An action can wait for a caller.
+        var checks = ExportedConfiguration(names, checksDeadlock: !processes.isEmpty)
+        var imports: [TLAName: ExportedModule] = [:]
         // What must hold of the settings for the constants and starting values to exist at all.
         var assumed: [TLA] = []
         for (index, constant) in constants.enumerated() {
             declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value, &assumed)))
         }
+        for (index, symmetry) in symmetries.enumerated() {
+            var permutations: TLA?
+            for domain in symmetry.domains {
+                let set = try translate.fixed(domain, &assumed)
+                let group = TLA.call(TLAName("Permutations")!, [set])
+                permutations = permutations.map { .infix(.union, $0, group) } ?? group
+            }
+            if let permutations { declarations.append(.define(names.symmetries[index], as: permutations)) }
+        }
         if fields.count > 1 {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
         }
         // A definition comes before its uses, so a helper is written after the helpers it calls.
+        let queries = Self.helperQueries(helpers)
         var written: Set<Int> = []
         func write(_ index: Int) throws(ExportDefect) {
             guard written.insert(index).inserted else { return }
             let helper = helpers[index]
             for called in helper.value.calledHelpers.sorted() { try write(called) }
-            let parameters = names.helperParameters[index]
-            let value = try translate.expression(helper.value, .init(parameters: parameters.map { .name($0) }))
-            declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))
-            if let defined = value.defined {
-                declarations.append(.define(names.helpersDefined[index], parameters: parameters, as: defined))
-            }
-            translate.helperTraps[index] = value.defined != nil
+            declarations += try translate.helper(index)
         }
-        for index in helpers.indices { try write(index) }
+        for index in helpers.indices where queries[index].isEmpty { try write(index) }
         // With one variable, `vars` would only rename it.
         let variables = fields.count == 1 ? names.fields[0] : names.variables
 
+        guard let initialOrder = initialOrder(reads: translate.reads, queries: queries) else {
+            throw ExportDefect("cyclic or action-dependent starting value")
+        }
         var starts: [TLA] = []
-        for (index, field) in fields.enumerated() {
+        for (index, readsState) in initialOrder {
+            let field = fields[index]
+            func initial(_ part: Translator.Translated) -> TLA {
+                translate.initial(part, field: names.fields[index], readsState: readsState, assumed: &assumed)
+            }
             switch field.start {
             case .value(let value):
-                starts.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(value, &assumed)))
+                starts.append(.infix(.equal, .name(names.fields[index]), initial(try translate.expression(value, .init()))))
             case .anyOf(let choices):
+                // TLC cannot sort a set of records with incompatible field types.
+                if case .enumeration(let family) = field.type, family.isUnion, case .setLiteral(let items) = choices.kind, !items.isEmpty {
+                    var alternatives: [TLA] = []
+                    for item in items {
+                        alternatives.append(.infix(.equal, .name(names.fields[index]), initial(try translate.expression(item, .init()))))
+                    }
+                    starts.append(alternatives.dropFirst().reduce(alternatives[0]) { .infix(.or, $0, $1) })
+                    continue
+                }
                 let members = try translate.members(choices, .init())
-                if let defined = members.defined { assumed.append(defined) }
-                starts.append(.infix(.isIn, .name(names.fields[index]), members.tla))
+                starts.append(.infix(.isIn, .name(names.fields[index]), initial(members)))
             }
         }
         for condition in assumed { declarations.append(.assume(condition)) }
         declarations.append(.define(names.initial, as: .conjunction(starts)))
 
-        var steps: [TLA] = []
-        var fairness: [TLA] = []
-        for (index, action) in actions.enumerated() {
+        guard let order = Self.actionOrder(actions, queries: queries) else { throw ExportDefect("cyclic enabledness queries") }
+        var stepsByIndex = [TLA?](repeating: nil, count: actions.count)
+        var promises = Array(repeating: [TLA](), count: actions.count)
+        for index in order {
+            let action = actions[index]
+            for called in action.calledHelpers.sorted() { try write(called) }
+            var fairness: [TLA] = []
             let parameters = names.parameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope)
@@ -74,8 +110,8 @@ extension Model {
             // The step must run without a trap for every choice too.
             let call = TLA.call(names.actions[index], parameters.map { .name($0) })
             var step = call
-            var domains: [TLA] = []
             var defined = body.defined
+            var domains: [TLA] = []
             for (position, parameter) in action.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
@@ -89,41 +125,79 @@ extension Model {
             }
             if let defined {
                 declarations.append(.define(names.actionsDefined[index], as: defined))
-                invariants.append(names.actionsDefined[index])
+                checks.invariants.append(names.actionsDefined[index])
             }
-            steps.append(step)
+            stepsByIndex[index] = step
             switch action.fairness {
             case .none: break
             case .weak: fairness.append(.fairness(.weak, variables, step))
             case .strong: fairness.append(.fairness(.strong, variables, step))
             case .weakEach, .strongEach:
+                // One promise for each choice of the parameters.
                 var each = TLA.fairness(action.fairness == .weakEach ? .weak : .strong, variables, call)
                 for position in parameters.indices.reversed() { each = .quantified(.forAll, parameters[position], in: domains[position], each) }
                 fairness.append(each)
             }
+            promises[index] = fairness
+        }
+        var steps = stepsByIndex.compactMap { $0 }
+        var fairness = promises.flatMap { $0 }
+        for index in helpers.indices { try write(index) }
+        // Once every process has returned, the model may stay as it is: that is an end, not a
+        // stop. While a process still waits and nothing can happen, TLC reports a deadlock.
+        if !processes.isEmpty {
+            var finished: [TLA] = []
+            for process in processes {
+                let ended = try translate.expression(process.finished, .init())
+                finished.append(ended.tla)
+            }
+            declarations.append(.define(names.terminating, as: .conjunction(finished + [.prefix(.unchanged, .name(variables))])))
+            steps.append(.name(names.terminating))
         }
         declarations.append(.define(names.next, as: .disjunction(steps)))
 
+        if nextFairness != .none {
+            fairness.append(.fairness(nextFairness == .strong ? .strong : .weak, variables, .name(names.next)))
+        }
+        for (index, group) in fairnessGroups.enumerated() {
+            let alternatives = group.actions.map { steps[$0] }
+            declarations.append(.define(names.groups[index], as: .disjunction(alternatives)))
+            fairness.append(.fairness(group.strong ? .strong : .weak, variables, .name(names.groups[index])))
+        }
         let behaviour = [.name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables))] + fairness
         declarations.append(.define(names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
 
-        var constraints: [TLAName] = []
+        var actionProperties: [TLAName] = []
         for (index, claim) in claims.enumerated() {
-            let condition = try translate.expression(claim.condition, .init())
+            let next: [TLA] = claim.role == .actionConstraint ? names.fields.map { .prime(.name($0)) } : []
+            let condition = try translate.expression(claim.condition, .init(parameters: next))
             if let defined = condition.defined {
-                declarations.append(.define(names.claimsDefined[index], as: defined))
+                let safety: TLA = claim.role == .actionConstraint ? .prefix(.always, .stepOrStutter(defined, variables)) : defined
+                declarations.append(.define(names.claimsDefined[index], as: safety))
                 // An assumption reads no state, so whether it can crash is asked once too.
-                if claim.role == .assumption {
+                if claim.role == .actionConstraint {
+                    actionProperties.append(names.claimsDefined[index])
+                } else if claim.role == .assumption {
                     declarations.append(.assume(.name(names.claimsDefined[index])))
                 } else {
-                    invariants.append(names.claimsDefined[index])
+                    checks.invariants.append(names.claimsDefined[index])
+                    if claim.role == .invariant || claim.role == .reachable {
+                        checks.definedness[names.claimsDefined[index]] = names.claims[index]
+                    }
                 }
             }
             declarations.append(.define(names.claims[index], as: condition.tla))
             switch claim.role {
             case .assumption: declarations.append(.assume(.name(names.claims[index])))
-            case .invariant: invariants.append(names.claims[index])
-            case .constraint: constraints.append(names.claims[index])
+            case .invariant:
+                checks.claims[names.claims[index]] = .invariant
+                checks.invariants.append(names.claims[index])
+            case .constraint: checks.constraints.append(names.claims[index])
+            case .actionConstraint: checks.actionConstraints.append(names.claims[index])
+            case .reachable:
+                guard let probe = names.unreached[index] else { throw ExportDefect("missing reachability probe") }
+                checks.claims[names.claims[index]] = .reachable(probe: probe)
+                declarations.append(.define(probe, as: .prefix(.not, .name(names.claims[index]))))
             }
         }
         // A message its receiver cannot take would wait for good and hold back every message
@@ -150,23 +224,15 @@ extension Model {
         }
         if !takers.isEmpty {
             declarations.append(.define(names.unaccepted, as: .conjunction(takers)))
-            invariants.append(names.unaccepted)
+            checks.invariants.append(names.unaccepted)
         }
         for (index, temporal) in temporals.enumerated() {
             let parameters = names.temporalParameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
-            var parts: [Translator.Translated] = []
-            for condition in temporal.shape.conditions { parts.append(try translate.expression(condition, scope)) }
-            var formula: TLA =
-                switch temporal.shape {
-                case .always: .prefix(.always, parts[0].tla)
-                case .eventually: .prefix(.eventually, parts[0].tla)
-                case .alwaysEventually: .prefix(.always, .prefix(.eventually, parts[0].tla))
-                case .eventuallyAlways: .prefix(.eventually, .prefix(.always, parts[0].tla))
-                case .leadsTo: .infix(.leadsTo, parts[0].tla, parts[1].tla)
-                }
-            // Each condition is evaluated in every state, so it must run without a trap in every state.
-            var defined = Defined.all(parts.map(\.defined))
+            let translated = try translate.temporal(temporal.shape, scope, variables: variables)
+            var formula = translated.formula
+            var defined = translated.statesDefined
+            var stepsDefined = translated.stepsDefined
             for (position, parameter) in temporal.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
@@ -174,74 +240,119 @@ extension Model {
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
-                guard domain.defined == nil else { throw ExportDefect("a temporal claim's values that can trap are not written yet") }
                 formula = .quantified(.forAll, parameters[position], in: domain.tla, formula)
-                defined = Defined.forEach(parameters[position], in: domain.tla, defined)
+                defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])
+                stepsDefined = Defined.forEach(parameters[position], in: domain.tla, stepsDefined)
             }
-            if let defined {
+            if let stepsDefined {
+                let safety = TLA.prefix(.always, .stepOrStutter(stepsDefined, variables))
+                let combined = defined.map { TLA.infix(.and, .prefix(.always, $0), safety) } ?? safety
+                declarations.append(.define(names.temporalsDefined[index], as: combined))
+                actionProperties.append(names.temporalsDefined[index])
+            } else if let defined {
                 declarations.append(.define(names.temporalsDefined[index], as: defined))
-                invariants.append(names.temporalsDefined[index])
+                checks.invariants.append(names.temporalsDefined[index])
             }
+            if defined != nil || stepsDefined != nil {
+                checks.definedness[names.temporalsDefined[index]] = names.temporals[index]
+            }
+            checks.claims[names.temporals[index]] = .temporal
             declarations.append(.define(names.temporals[index], as: formula))
+        }
+        // A refinement: the target's own module, its settings and variables replaced by what this
+        // model's state gives them, and its specification as a property of this one.
+        for (index, refinement) in refinements.enumerated() {
+            let target = refinement.target
+            let targetNames = try Names(target)
+            var substitutions: [(TLAName, TLA)] = []
+            var defined: [TLA?] = []
+            let destinations = target.settings.map(\.type) + target.fields.map(\.type)
+            let inputs = zip(targetNames.settings + targetNames.fields, refinement.settings + refinement.fields)
+            for ((name, value), destination) in zip(inputs, destinations) {
+                let translated = try translate.expression(value, .init())
+                substitutions.append((name, translated.tla))
+                defined.append(translated.defined)
+                if value.type != destination { defined.append(translate.belongs(translated.tla, to: destination)) }
+            }
+            for (text, token) in targetNames.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
+                guard let local = names.modelValueSymbols[text] else { throw ExportDefect("Missing model value \(text)") }
+                substitutions.append((token, .name(local)))
+            }
+            for pool in targetNames.pools { substitutions.append((pool, .name(pool))) }
+            // The target's own `None` is this module's.
+            let imported = try target.exported()
+            imports[names.refinementTargets[index]] = imported
+            if imported.declaresNone {
+                translate.needsNone()
+                substitutions.append((targetNames.none, .name(names.none)))
+            }
+            if let defined = Defined.all(defined) {
+                declarations.append(.define(names.refinementsDefined[index], as: defined))
+                checks.invariants.append(names.refinementsDefined[index])
+                checks.definedness[names.refinementsDefined[index]] = names.refinements[index]
+            }
+            declarations.append(.instance(names.refinementTargets[index], of: targetNames.module, with: substitutions))
+            let instance = names.refinementTargets[index]
+            checks.claims[names.refinements[index]] = .refinement(instance: instance, behavior: refinement.behavior)
+            let property: TLA
+            switch refinement.behavior {
+            case .specification:
+                property = .name(targetNames.specification, in: instance)
+            case .initialAndNext:
+                let state = names.refinementStates[index]
+                let mapped = substitutions.dropFirst(target.settings.count).prefix(target.fields.count).map(\.1)
+                declarations.append(.define(state, as: .tuple(mapped)))
+                let step = TLA.stepOrStutter(.name(targetNames.next, in: instance), state)
+                property = .infix(.and, .name(targetNames.initial, in: instance), .prefix(.always, step))
+            }
+            declarations.append(.define(names.refinements[index], as: property))
         }
         let typed = fields.enumerated().map { index, field in
             translate.belongs(.name(names.fields[index]), to: field.type)
         }
+        declarations += translate.typeDeclarations
         declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
 
-        declarations.insert(contentsOf: Prelude.closure(of: translate.prelude).map { $0.declaration(fresh: names.fresh) }, at: preludeAt)
-        if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
-        let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
+        var prelude: [TLADeclaration] = []
+        for definition in Prelude.closure(of: translate.prelude) {
+            if let arity = definition.recursiveArity { prelude.append(.recursive(definition.name, arity: arity)) }
+            prelude.append(definition.declaration(fresh: names.fresh))
+        }
+        declarations.insert(contentsOf: prelude, at: preludeAt)
+        if translate.usesNone { declarations.insert(.constants([names.none]), at: 0) }
+        var modules = translate.modules
+        if !symmetries.isEmpty { modules.insert(.tlc) }
+        let extending = modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)
-        var configuration = ["SPECIFICATION \(names.specification.text)"]
-        if translate.usesNone { configuration.append("CONSTANT \(Prelude.none.text) = \(Prelude.none.text)") }
+        if translate.usesNone { checks.constants.append(.init(name: names.none, value: names.none.text)) }
+        for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
+            checks.constants.append(.init(name: token, value: text))
+        }
         // A setting with a value is fixed for this run of TLC. One without is left to whoever
         // runs TLC, and the configuration says so.
         for (index, setting) in settings.enumerated() {
             guard let value = setting.value else {
-                configuration.append("\\* CONSTANT \(names.settings[index].text) = (give a value)")
+                checks.constants.append(.init(name: names.settings[index], value: nil))
                 continue
             }
             guard value.isConfigurationValue else {
                 throw ExportDefect("the value of `\(setting.name.swift)` cannot be written in a configuration file yet")
             }
             var traps: [TLA] = []
-            let written = try translate.fixed(value, &traps)
+            let written = try translate.configuration(value, &traps)
             guard traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
-            configuration.append("CONSTANT \(names.settings[index].text) = \(written.text)")
+            checks.constants.append(.init(name: names.settings[index], value: written.text))
         }
-        // A pool of ids is a set of model values, `{Light1, Light2}`: ids are equal or not, and nothing else.
-        for (index, pool) in pools.enumerated() {
-            guard pool.size != nil else {
-                configuration.append("\\* CONSTANT \(names.pools[index].text) = (give a set of model values)")
-                continue
-            }
-            configuration.append("CONSTANT \(names.pools[index].text) = {\(pool.ids.joined(separator: ", "))}")
+        // A pool is a set of model values. An unspecified size leaves the set open for the check.
+        for (index, pool) in names.poolDefinitions.enumerated() {
+            let ids = pool.size == nil ? nil : "{\(pool.ids.joined(separator: ", "))}"
+            checks.constants.append(.init(name: names.pools[index], value: ids))
         }
-        configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
-        configuration += names.temporals.map { "PROPERTY \($0.text)" }
-        configuration += constraints.map { "CONSTRAINT \($0.text)" }
-        // An action that is not possible is a caller waiting, not a stuck machine.
-        configuration.append("CHECK_DEADLOCK FALSE")
-        func table(_ pairs: [(TLAName, Name)]) -> String {
-            pairs.sorted { $0.0.text < $1.0.text }.map { "    \(quoted($0.0.text)): \(quoted($0.1.swift))" }.joined(separator: ",\n")
-        }
-        func quoted(_ text: String) -> String {
-            "\"" + text.flatMap { $0 == "\"" || $0 == "\\" ? ["\\", $0] : [$0] } + "\""
-        }
-        let listing = """
-            {
-              "module": \(quoted(names.module.text)),
-              "variables": {
-            \(table(Array(zip(names.fields, fields.map(\.name)))))
-              },
-              "actions": {
-            \(table(Array(zip(names.actions, actions.map(\.name)))))
-              }
-            }
-
-            """
-        return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n", names: listing)
+        checks.invariants.append(names.typeInvariant)
+        checks.properties = names.temporals + names.refinements + actionProperties
+        let source = FormalStringEncoding.declare(in: module.text, configuration: checks.configuration)
+        return ExportedModule(tla: source, checks: checks, identifiers: ExportedNames(names, self),
+            imports: imports, declaresNone: translate.usesNone)
     }
 
     /// One formula for a step: its guards, the new value of each assigned field, and the rest
@@ -260,6 +371,8 @@ extension Model {
         switch current {
         case .guarded:
             break
+        case .pick(let name, let domain, let rest):
+            conjuncts.append(.quantified(.exists, name, in: domain, formula(rest, names, bulleted: false)))
         case .bind(let name, let value, let rest):
             conjuncts.append(.letIn(name, value, formula(rest, names, bulleted: false)))
         case .branch(let condition, let yes, let no):
@@ -276,6 +389,22 @@ extension Model {
         if bulleted { return .conjunction(conjuncts) }
         guard let first = conjuncts.first else { return .bool(true) }
         return conjuncts.dropFirst().reduce(first) { .infix(.and, $0, $1) }
+    }
+}
+
+extension Translator {
+    /// A configuration names the formal value itself, even when its module identifier moved aside.
+    func configuration(_ value: Expr, _ traps: inout [TLA]) throws(ExportDefect) -> TLA {
+        if case .setLiteral(let members) = value.kind {
+            var values: [TLA] = []
+            for member in members { values.append(try configuration(member, &traps)) }
+            return .set(values)
+        }
+        if case .enumCase(let index, _) = value.kind, case .enumeration(let family) = value.type,
+            family.cases[index].isModelValue, let name = TLAName(family.cases[index].text) {
+            return .name(name)
+        }
+        return try fixed(value, &traps)
     }
 }
 

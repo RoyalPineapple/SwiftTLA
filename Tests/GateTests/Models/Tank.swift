@@ -6,8 +6,8 @@
     let open: Set<Valve>
     let step = 2
 
-    var level: Int
-    var drained = 0
+    private(set) var level: Int
+    private(set) var drained = 0
 
     init(capacity: Int, open: Set<Valve>) {
         self.capacity = capacity

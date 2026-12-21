@@ -1608,6 +1608,37 @@ struct BipartiteMatching {
         }
     }
 
+    init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int], partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int, current: Int, candidate: Int, walker: Int, gift: Int, failed: Bool, pc: Location) {
+        self.leftCount = leftCount
+        self.rightCount = rightCount
+        self.offsets = offsets
+        self.targets = targets
+        self.partner = partner
+        self.owner = owner
+        self.seen = seen
+        self.from = from
+        self.via = via
+        self.cursor = cursor
+        self.root = root
+        self.current = current
+        self.candidate = candidate
+        self.walker = walker
+        self.gift = gift
+        self.failed = failed
+        self.pc = pc
+    }
+
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, leftCount _field0: (()) throws -> Int, rightCount _field1: (()) throws -> Int, offsets _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], partner _field4: @escaping (_Source) throws -> [Int], owner _field5: @escaping (_Source) throws -> [Int], seen _field6: @escaping (_Source) throws -> [Int], from _field7: @escaping (_Source) throws -> [Int], via _field8: @escaping (_Source) throws -> [Int], cursor _field9: @escaping (_Source) throws -> [Int], root _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, candidate _field12: @escaping (_Source) throws -> Int, walker _field13: @escaping (_Source) throws -> Int, gift _field14: @escaping (_Source) throws -> Int, failed _field15: @escaping (_Source) throws -> Bool, pc _field16: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(leftCount: _field0(()), rightCount: _field1(()), offsets: _field2(()), targets: _field3(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(partner: _field4(_snapshot), owner: _field5(_snapshot), seen: _field6(_snapshot), from: _field7(_snapshot), via: _field8(_snapshot), cursor: _field9(_snapshot), root: _field10(_snapshot), current: _field11(_snapshot), candidate: _field12(_snapshot), walker: _field13(_snapshot), gift: _field14(_snapshot), failed: _field15(_snapshot), pc: _field16(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1618,6 +1649,11 @@ struct BipartiteMatching {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching")
     }
 
     func _swiftTLAChecks_nextLeft() throws {

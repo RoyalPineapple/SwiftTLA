@@ -104,7 +104,7 @@ struct CheckedOutputTLCTests {
 
     @Test func literalContext() throws {
         let start = "requestedEffects=<<>>,sent=FALSE"
-        let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->None]]>>,sent=TRUE"
+        let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->\"none\"]]>>,sent=TRUE"
         let model = try sender("EmptySender")
         #expect(try graph(model, count: 2) == Set([start, "\(start) -begin-> \(end)", "\(end) -begin-> \(end)"]))
     }
@@ -205,7 +205,7 @@ extension CheckedOutputTLCTests {
         }
         @TLAModel(outputs: Out.self)
         struct Messages {
-            var sent = false
+            private(set) var sent = false
             @Action mutating func send() throws {
                 try #when(!sent)
                 outputs.share(members: [2, 1], words: [1: "one"], packet: .data(items: [1, 1]), note: nil)
@@ -230,7 +230,7 @@ extension CheckedOutputTLCTests {
         @Outputs enum Out: Sendable { case send(items: [Int]), send(note: String) }
         @TLAModel(outputs: Out.self)
         struct Replies {
-            var stage = 0
+            private(set) var stage = 0
             @Action mutating func begin() throws {
                 try #when(stage == 0)
                 outputs.send(items: [3, 5])

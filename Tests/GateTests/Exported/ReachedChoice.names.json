@@ -1,0 +1,12 @@
+{
+  "module": "ReachedChoice",
+  "variables": {
+    "choices": "choices",
+    "count": "count",
+    "ready": "ready"
+  },
+  "actions": {
+    "prepare": "prepare",
+    "step": "step"
+  }
+}

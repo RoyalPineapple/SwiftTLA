@@ -12,7 +12,7 @@ package struct RecurringPopulation {
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Fair @TLAName("Toggle") @Process
+    @TLAName("Toggle") @Process
     private static func toggler(@In(\Self.members) member: Int) async throws {
         while true { try await toggle(member) }
     }
@@ -33,7 +33,9 @@ package struct RecurringPopulation {
             then: .alwaysStep(on: value) { before, after in before + after == 1 && member == 0 },
             else: .eventually(value == member))
     }
+}
 
+extension RecurringPopulation {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [

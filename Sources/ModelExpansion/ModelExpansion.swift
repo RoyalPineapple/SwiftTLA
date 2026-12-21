@@ -6,6 +6,7 @@ import SwiftTLADeclarationExpansion
 import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
 
 /// The default linked declarations shared by built-in and author-defined model plugins.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
@@ -29,6 +30,8 @@ private struct DeclarationFacts {
     let enums: Set<String>
     let hasState: Bool
     let hasMachine: Bool
+    let projectsState: Bool
+    let carriesStorage: Bool
     let configured: Bool
     let stateIdentityFields: [String]
     let stateFormalNames: [(field: String, formal: String)]
@@ -58,6 +61,8 @@ private struct DeclarationFacts {
         }
         hasState = !model.program.layout.variables.isEmpty
         hasMachine = model.hasMachine
+        projectsState = hasMachine && hasState
+        carriesStorage = model.program.layout.variables.contains { !$0.exposesPublicState }
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateFormalNames = model.authoredStateFormalNames
@@ -210,33 +215,39 @@ extension ModelExpansion {
                 host.diagnose(parserDiagnostic(diagnostic, in: original))
                 return []
             }
-            // The authoring rules read only the author's real declaration. The reader of model source in strings skips them.
-            if let model = original.as(StructDeclSyntax.self), ModelSourceCompiler.isStructModel(model) {
+            if let model = original.as(StructDeclSyntax.self) {
                 let nested = host.lexicalContext.contains { context in
                     guard let outer = context.as(StructDeclSyntax.self), outer.name.text != model.name.text else { return false }
                     // An outer model can carry a macro of the author's own that stands for @TLAModel, so any attribute counts.
                     return !outer.attributes.isEmpty
                 }
-                AuthoringRestrictions.diagnostics(in: model, nestedInModel: nested).forEach { host.diagnose($0) }
+                Gate.authoringDiagnostics(in: model, nestedInModel: nested).forEach { host.diagnose($0) }
             }
         }
         let members = try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)
-        return try members + domainMembers(of: declaration) + (members.isEmpty ? [] : outputGraph(of: node, original, in: host))
+        guard !members.isEmpty else { return [] }
+        return try members + authoringMembers(of: declaration) + outputGraph(of: node, original, in: host)
     }
 
-    /// The methods that return the values of each `@In` domain. They are members of the author's struct, so `Self` and a
-    /// name the domain reads resolve as they do where the author wrote them. The machine calls them on the loaded struct.
-    private static func domainMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+    /// Initializers and the methods that read each `@In` domain belong to the author's struct so
+    /// `Self` and the names of stored properties resolve as they do where the author wrote them.
+    private static func authoringMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+        guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
         let view: any DeclGroupSyntax
         let ownPart = WiredSystemSyntax.recognizes(declaration)
         if ownPart {
-            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return [] }
+            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return try modelInitializers(model) }
             view = own.view
         } else {
             view = declaration
         }
-        guard declarationFacts(view, ownPart: ownPart)?.loadsAuthoredState == true, let syntax = try StructModelSyntax.read(view) else { return [] }
-        return syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
+        let facts = declarationFacts(view, ownPart: ownPart)
+        guard facts?.loadsAuthoredState == true,
+              let syntax = try StructModelSyntax.read(view) else { return try modelInitializers(model) }
+        let initializers = try modelInitializers(model, projectsState: !ownPart && facts?.projectsState == true,
+            positionType: !ownPart && facts?.carriesStorage == true ? syntax.refinementPositionType : nil,
+            carriesStorage: facts?.carriesStorage == true)
+        return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
     package static func expandMembers(
@@ -246,7 +257,8 @@ extension ModelExpansion {
         let declaration = try AuthoredSwiftSource.complete(original)
         let members = try emitMembers(of: node, declaration: declaration, original: original, includeSurface: includeSurface,
             in: host)
-        return try members + domainMembers(of: declaration) + (members.isEmpty ? [] : outputGraph(of: node, original, in: host))
+        guard !members.isEmpty else { return [] }
+        return try members + authoringMembers(of: declaration) + outputGraph(of: node, original, in: host)
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
@@ -265,7 +277,16 @@ extension ModelExpansion {
             return (file, line)
         }
         let source = OwnedOutputGraphSyntax.declaration(of: model, line: line)
-        return [DeclSyntax(stringLiteral: source)]
+        // #fileID starts with the declaring Swift module, even when #check lives elsewhere.
+        let module = line(Syntax(model))?.file.split(separator: "/").first.map(String.init)
+        let key = "_record_" + (module ?? "")
+        let record: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
+                SwiftTLAGateRecord().\(raw: key).contains(\(literal: model.name.sourceIdentifierName))
+            }
+            """
+        return [DeclSyntax(stringLiteral: source), record]
             + MovedChecksSyntax.declarations(of: model, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 

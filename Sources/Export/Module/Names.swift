@@ -5,18 +5,26 @@ import SwiftTLACheckedModel
 struct Names {
     let module: TLAName
     let constants: [TLAName]
+    let modelValueSymbols: [String: TLAName]
+    let modelValues: [TLAName]
+    /// Nil must differ from every authored constant, including a model value named `None`.
+    let none: TLAName
     let fields: [TLAName]
     let settings: [TLAName]
     /// The pool of ids of each model held in copies: `LightIDs`.
     let pools: [TLAName]
+    let poolDefinitions: [Model.Pool]
     let locals: [TLAName]
     let helpers: [TLAName]
     let helperParameters: [[TLAName]]
     /// `<helper>_defined`: the condition under which the helper runs without a Swift trap.
     let helpersDefined: [TLAName]
     let actions: [TLAName]
+    let symmetries: [TLAName]
+    let groups: [TLAName]
     let parameters: [[TLAName]]
     let claims: [TLAName]
+    let unreached: [Int: TLAName]
     let temporals: [TLAName]
     let temporalParameters: [[TLAName]]
     let temporalsDefined: [TLAName]
@@ -26,6 +34,12 @@ struct Names {
     let claimsDefined: [TLAName]
     /// Each queue's take (`chime_inbox_takes`), which `NoUnacceptedMessage` asks is possible.
     let takes: [TLAName]
+    /// Each `@Refinement`: the property TLC checks, the target's module seen through the
+    /// mapping, and when the mapping can trap, the invariant that it does not.
+    let refinements: [TLAName]
+    let refinementTargets: [TLAName]
+    let refinementStates: [TLAName]
+    let refinementsDefined: [TLAName]
 
     // Names the export defines itself. An authored name always survives unchanged; when one
     // of these is taken by the author (a port's own `TypeOK`, say), the export's moves aside.
@@ -34,6 +48,8 @@ struct Names {
     let specification: TLAName
     let variables: TLAName
     let typeInvariant: TLAName
+    /// The step that keeps everything as it is once every process has returned.
+    let terminating: TLAName
     /// `NoUnacceptedMessage`: the receiver of each nonempty queue can take its front message.
     let unaccepted: TLAName
     /// Every name the module declares at its top level.
@@ -51,6 +67,24 @@ struct Names {
     /// Every name the module uses, so a name made later is new.
     let taken: Set<String>
 
+    /// An INSTANCE shares the pool for each MemberID type with the enclosing check.
+    private static func pools(in model: Model) throws(ExportDefect) -> [Model.Pool] {
+        var result = model.pools
+        for refinement in model.refinements {
+            for pool in try pools(in: refinement.target) {
+                guard let index = result.firstIndex(where: { $0.model == pool.model }) else {
+                    result.append(pool)
+                    continue
+                }
+                if let size = pool.size, let other = result[index].size, size != other {
+                    throw ExportDefect("Conflicting pool sizes for MemberID<\(pool.model)>")
+                }
+                if result[index].size == nil { result[index] = pool }
+            }
+        }
+        return result
+    }
+
     init(_ model: Model) throws(ExportDefect) {
         func name(_ name: Name) throws(ExportDefect) -> TLAName {
             let text = name.tla ?? name.swift
@@ -62,18 +96,24 @@ struct Names {
             for item in list { result.append(try name(item)) }
             return result
         }
+        let definitions = try Self.pools(in: model)
         // A stored property of a struct is a record field. Checked here once, so the rest of
         // the export can take these names as given.
         func properties(_ type: ModelType) throws(ExportDefect) {
             switch type {
-            case .bool, .int, .string, .identifier: break
+            case .bool, .int, .string, .range, .recursiveEnum: break
+            case .identifier(let member):
+                guard definitions.contains(where: { $0.model == member }) else {
+                    throw ExportDefect("Missing pool for MemberID<\(member)>")
+                }
             case .enumeration(let declared):
+                if let tag = declared.tagField, TLAName(tag) == nil { throw ExportDefect("Invalid tag field \(tag)") }
                 for item in declared.cases where declared.tagged {
-                    guard TLAName(item.text) != nil else { throw ExportDefect("Invalid case name \(item.text)") }
+                    guard declared.tagField != nil || TLAName(item.text) != nil else { throw ExportDefect("Invalid case name \(item.text)") }
                     try properties(.record(.init(name: item.name, fields: item.fields)))
                 }
             case .set(let inner), .array(let inner), .optional(let inner): try properties(inner)
-            case .dictionary(let key, let value):
+            case .dictionary(let key, let value), .totalMap(let key, let value):
                 try properties(key)
                 try properties(value)
             case .record(let declared):
@@ -86,11 +126,14 @@ struct Names {
         for field in model.fields { try properties(field.type) }
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
-        fields = try names(model.fields.map(\.name))
+        var wantedFields = try names(model.fields.map(\.name))
         settings = try names(model.settings.map(\.name))
-        pools = try names(model.pools.map { Name($0.model + "IDs") })
+        poolDefinitions = definitions
+        pools = try names(definitions.map { Name($0.model + "IDs") })
         helpers = try names(model.helpers.map(\.name))
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
+        symmetries = try names(model.symmetries.map(\.name))
+        groups = try names(model.fairnessGroups.map(\.name))
         actions = try names(model.actions.map(\.name))
         claims = try names(model.claims.map(\.name))
         temporals = try names(model.temporals.map(\.name))
@@ -98,14 +141,49 @@ struct Names {
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
         takes = try names(model.takes.map(\.name))
+        refinements = try names(model.refinements.map(\.name))
+        refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
-            Prelude.names, constants, fields, settings, pools, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined, takes
+            Prelude.names, constants, settings, pools, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName("Permutations")!]
         ]
         for list in declaredLists {
             authored += list
         }
+        // The configuration gives a model value its exact formal spelling. Its module
+        // identifier can move aside when that spelling already names a declaration.
+        let tokens = model.modelValueNames.sorted()
+        var symbols: [String: TLAName] = [:]
+        var used = Set(authored + wantedFields)
+        for token in tokens {
+            var symbol = try name(Name(token))
+            while !used.insert(symbol).inserted { symbol = TLAName(symbol.text + "_")! }
+            symbols[token] = symbol
+        }
+        var nilValue = Prelude.none
+        while used.contains(nilValue) || symbols[nilValue.text] != nil {
+            nilValue = TLAName(nilValue.text + "_")!
+        }
+        none = nilValue
+        authored.append(nilValue)
+        modelValueSymbols = symbols
+        modelValues = tokens.compactMap { symbols[$0] }
+        authored += modelValues
+        // A renamed action may have the Swift name of a field. Give the field a fresh
+        // spelling only when its author left the TLA+ name open. Reserve every field
+        // up front so the new name cannot displace another one later in the list.
+        let explicit = wantedFields.indices.filter { model.fields[$0].name.tla != nil }
+        let reserved = Set(authored + explicit.map { wantedFields[$0] })
+        var occupied = reserved.union(wantedFields)
+        for index in wantedFields.indices where model.fields[index].name.tla == nil && reserved.contains(wantedFields[index]) {
+            let base = wantedFields[index].text
+            var suffix = 2
+            while !occupied.insert(TLAName("\(base)\(suffix)")!).inserted { suffix += 1 }
+            wantedFields[index] = TLAName("\(base)\(suffix)")!
+        }
+        fields = wantedFields
+        authored += fields
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
         declared = Set(authored.map(\.text))
 
@@ -152,8 +230,16 @@ struct Names {
         specification = own("Spec")
         variables = own("vars")
         typeInvariant = own("TypeOK")
+        terminating = own("Terminating")
         unaccepted = own("NoUnacceptedMessage")
         position = own("i")
+        refinementTargets = refinements.map { own($0.text + "_target") }
+        refinementStates = refinements.map { own($0.text + "_state") }
+        var probes: [Int: TLAName] = [:]
+        for (index, claim) in model.claims.enumerated() where claim.role == .reachable {
+            probes[index] = own(claims[index].text + "_unreached")
+        }
+        unreached = probes
         self.taken = taken
     }
 }

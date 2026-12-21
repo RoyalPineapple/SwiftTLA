@@ -1,0 +1,10 @@
+{
+  "module": "WindowCheck",
+  "variables": {
+    "row": "row",
+    "seen": "seen"
+  },
+  "actions": {
+    "fill": "fill"
+  }
+}

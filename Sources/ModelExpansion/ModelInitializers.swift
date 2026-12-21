@@ -1,0 +1,146 @@
+import SwiftSyntax
+import SwiftSyntaxBuilder
+import SwiftTLACompiler
+import SwiftTLACompilerSupport
+
+extension ModelExpansion {
+    /// A refinement builds a value of another model in the module, with each setting and state property
+    /// in declaration order. Use Swift's memberwise initializer whenever it is available to the caller.
+    static func modelInitializers(
+        _ model: StructDeclSyntax, projectsState: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
+    ) throws -> [DeclSyntax] {
+        let members = model.memberBlock.members
+        let authored = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
+        let stored = members.compactMap { member -> (MemberBlockItemSyntax, VariableDeclSyntax, PatternBindingSyntax)? in
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                  !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+                  let binding = variable.bindings.first, binding.accessorBlock == nil,
+                  variable.bindingSpecifier.tokenKind == .keyword(.var) || binding.initializer == nil else { return nil }
+            return (member, variable, binding)
+        }
+        // A handwritten init suppresses Swift's memberwise init. A private stored property restricts
+        // access to it, and an owned or linked property stores its value in a private backing field.
+        let needsInitializer = positionType != nil || !authored.isEmpty || stored.contains { _, variable, _ in
+            WiredSystemSyntax.isMarkedMember(variable) || variable.modifiers.contains {
+                $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
+            }
+        }
+        guard needsInitializer || projectsState else { return [] }
+
+        var fields: [InitializerField] = []
+        for (member, variable, binding) in stored {
+            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return [] }
+            let held = WiredSystemSyntax.isMarkedMember(variable)
+            let type: String
+            if let annotation = binding.typeAnnotation {
+                type = annotation.type.trimmedDescription
+            } else if held, let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) {
+                type = call.calledExpression.trimmedDescription
+            } else {
+                let read = try AuthoredStateField.read(members: [member], ownerName: model.name.text, source: Syntax(model))
+                guard let field = read.first else { return [] }
+                type = field.emittedType
+            }
+            // The authored getter stays locked. Only the initializer copies the value through
+            // the door. The gate carries the matching queues as part of the checked state.
+            let linked = WiredSystemSyntax.isLinked(variable)
+            let input: String, value: String
+            if linked, let element = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self)?.value {
+                input = "SwiftTLA.LinkedCopies<\(element.trimmedDescription)>"
+                value = "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))"
+            } else {
+                input = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
+                value = linked ? "SwiftTLA.look(\(name.text)[dynamicMember: \\.self])" : name.text
+            }
+            let storage = held ? "_" + name.sourceIdentifierName : name.text
+            fields.append(InitializerField(name: name, type: input, setting: variable.bindingSpecifier.tokenKind == .keyword(.let),
+                assignment: "self.\(storage) = \(value)"))
+        }
+        var projection: [DeclSyntax] = []
+        if projectsState {
+            projection.append(Self.projection(fields, carriesStorage: carriesStorage))
+        }
+        var signatures = [fields]
+        if let positionType {
+            // A family can be the target of an identity mapping or a translation between
+            // different algorithms. Only the latter supplies the waiting positions.
+            projection.append(Self.projection(fields, positionType: positionType))
+            signatures.append(fields + [InitializerField(name: .identifier("position"), type: positionType, setting: false,
+                assignment: "self._swiftTLAPosition = position")])
+        }
+        guard needsInitializer else { return projection }
+
+        func initializer(_ parameters: [InitializerField]) -> DeclSyntax {
+            let inputs = parameters.map { "\($0.name.text): \($0.type)" }.joined(separator: ", ")
+            let assignments = parameters.map(\.assignment).joined(separator: "\n")
+            return "init(\(raw: inputs)) { \(raw: assignments) }"
+        }
+        // Adding a member initializer suppresses the synthesized start. Keep its settings-only call
+        // and let Swift evaluate the authored property defaults there.
+        let settings = fields.filter(\.setting)
+        if authored.isEmpty, fields.count != settings.count {
+            signatures.insert(settings, at: 0)
+        }
+        let existing = Set(authored.map { $0.signature.parameterClause.parameters.map(\.firstName.sourceIdentifierName) })
+        return signatures.filter { !existing.contains($0.map(\.name.sourceIdentifierName)) }.map(initializer) + projection
+    }
+
+    /// Only the target knows which inputs stay fixed. Its setting closures receive no state,
+    /// so a mapping that reads a snapshot to bind a setting cannot type-check. A state
+    /// property can depend on the snapshot or be a constant.
+    private static func projection(
+        _ fields: [InitializerField], positionType: String? = nil, carriesStorage: Bool = false
+    ) -> DeclSyntax {
+        var inputs = fields.enumerated().map { index, field in
+            let argument = field.setting ? "(())" : "@escaping (_Source)"
+            return "\(field.name.text) _field\(index): \(argument) throws -> \(field.type)"
+        }.joined(separator: ", ")
+        if let positionType {
+            if !inputs.isEmpty { inputs += ", " }
+            inputs += "position _position: @escaping (_Source) throws -> \(positionType)"
+        }
+        if !inputs.isEmpty { inputs += "," }
+        func arguments(settings: Bool) -> String {
+            fields.enumerated().compactMap { index, field -> String? in
+                guard field.setting == settings else { return nil }
+                return "\(field.name.sourceIdentifierName): _field\(index)(\(settings ? "()" : "_snapshot"))"
+            }.joined(separator: ", ")
+        }
+        let configuration = arguments(settings: true)
+        let setup = configuration.isEmpty ? "" : "let _configuration = try Configuration(\(configuration))"
+        let initial = configuration.isEmpty ? "" : "configuration: _configuration"
+        let mapped = configuration.isEmpty ? "" : ", configuration: _configuration"
+        let factory: String
+        if positionType != nil {
+            factory = "try Machine._machineForRefinement(state, position: _position(_snapshot))"
+        } else if carriesStorage {
+            factory = "try Machine._machineForRefinement(state, carrying: _carry(_snapshot)\(mapped))"
+        } else {
+            factory = "Machine._machineForRefinement(state\(mapped))"
+        }
+        // The source supplies its hidden fields without exposing them as public API. A target
+        // with no hidden state accepts any source. Otherwise the tuple labels and types must agree.
+        let storage = carriesStorage ? "@escaping (_Source) -> Machine.Snapshot._Carried" : "(_Source) -> _Storage"
+        let generic = carriesStorage ? "" : ", _Storage"
+        let attempt = fields.contains { !$0.setting } ? "try " : ""
+        return """
+            static func _swiftTLAProject<_Source, _Result\(raw: generic)>(
+                _ _carry: \(raw: storage), \(raw: inputs)
+                _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+            ) throws -> _Result {
+                \(raw: setup)
+                return try check(Machine.initialMachines(\(raw: initial))) { _snapshot in
+                    let state = \(raw: attempt)State(\(raw: arguments(settings: false)))
+                    return \(raw: factory)
+                }
+            }
+            """
+    }
+}
+
+private struct InitializerField {
+    let name: TokenSyntax
+    let type: String
+    let setting: Bool
+    let assignment: String
+}

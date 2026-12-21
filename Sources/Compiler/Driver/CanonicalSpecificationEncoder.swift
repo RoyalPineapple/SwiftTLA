@@ -185,7 +185,8 @@ struct CanonicalSpecificationEncoder {
         }
         list("generatedInstances", generatedInstances) { $0 }
         let generatedRefinements = spec.generatedRefinements.map { refinement in
-            node("generated-refinement", [refinement.name, refinement.instanceName, refinement.behavior.rawValue,
+            node(refinement.destination == .model ? "model-refinement" : "generated-refinement",
+                [refinement.name, refinement.instanceName, refinement.behavior.rawValue,
                 canonicalList(refinement.fieldMappings.map {
                     node("map", [$0.fieldName, canonicalExpression($0.source), $0.projected ? "projected" : "exact"])
                 })])

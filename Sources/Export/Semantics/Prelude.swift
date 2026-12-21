@@ -7,8 +7,15 @@ enum Prelude: CaseIterable {
     case absolute, quotient, remainder
     /// The least and the greatest member of a set of integers that is not empty.
     case minimum, maximum
+    /// A sequence with the same value at each index.
+    case repeated
+    /// A finite union of function sets, one per requested length.
+    case arrays, sortedArrays
+    case mapSum, foldSum, foldProduct
     /// A sequence back to front.
     case reversed
+    /// The elements of successive sequences in order, preserving repetitions.
+    case flatten
     /// The members of a set of integers as a sequence, least first.
     case sorted
     /// A sequence of integers, least first.
@@ -16,10 +23,9 @@ enum Prelude: CaseIterable {
     /// A function without one key of its domain; the same function when the key is not there.
     case removingKey
 
-    /// `nil`. It is a model value: the configuration sets it to itself, and TLC treats it as
-    /// equal to nothing but itself.
+    /// The preferred spelling before Names reserves an identifier for nil.
     static let none = TLAName("None")!
-    static let names = allCases.map(\.name) + [none]
+    static let names = allCases.map(\.name)
 
     var name: TLAName {
         switch self {
@@ -28,10 +34,26 @@ enum Prelude: CaseIterable {
         case .remainder: TLAName("SwiftRem")!
         case .minimum: TLAName("SwiftMin")!
         case .maximum: TLAName("SwiftMax")!
+        case .repeated: TLAName("SwiftRepeated")!
+        case .mapSum: TLAName("SwiftMapSum")!
+        case .foldSum: TLAName("SwiftFoldSum")!
+        case .foldProduct: TLAName("SwiftFoldProduct")!
+        case .arrays: TLAName("SwiftArrays")!
+        case .sortedArrays: TLAName("SwiftSortedArrays")!
+        case .flatten: TLAName("SwiftFlatten")!
         case .reversed: TLAName("SwiftReversed")!
         case .sorted: TLAName("SwiftSorted")!
         case .sortedSequence: TLAName("SwiftSortedSeq")!
         case .removingKey: TLAName("SwiftRemovingKey")!
+        }
+    }
+
+    var recursiveArity: Int? {
+        switch self {
+        case .flatten: 1
+        case .foldSum, .foldProduct: 2
+        case .mapSum: 3
+        default: nil
         }
     }
 
@@ -76,6 +98,39 @@ enum Prelude: CaseIterable {
                 as: .infix(.minus, .name(a), .infix(.times, .name(b), .call(Prelude.quotient.name, [.name(a), .name(b)]))))
         case .minimum: return .define(name, parameters: [s], as: extreme(.lessOrEqual))
         case .maximum: return .define(name, parameters: [s], as: extreme(.greaterOrEqual))
+        case .repeated:
+            return .define(name, parameters: [x, n], as: .function(i, in: .infix(.range, .int(1), .name(n)), .name(x)))
+        case .mapSum:
+            // As in Swift, cancel opposite signs first. A sum in range cannot
+            // overflow just because the keys were visited in a different order.
+            let value = TLA.apply(.name(d), [.name(i)])
+            let opposite = TLA.ifThenElse(negative(n), .infix(.greater, value, .int(0)), .infix(.less, value, .int(0)))
+            let candidates = TLA.filter(i, in: .name(s), opposite)
+            let domain = TLA.ifThenElse(.infix(.equal, .name(a), .set([])), .name(s), .name(a))
+            let pick = TLA.choose(x, in: domain, .bool(true))
+            let remaining = TLA.infix(.setDifference, .name(s), .set([.name(k)]))
+            let total = TLA.infix(.plus, .name(n), .apply(.name(d), [.name(k)]))
+            let step = TLA.letIn(a, candidates, .letIn(k, pick, .call(name, [.name(d), remaining, total])))
+            return .define(name, parameters: [d, s, n], as: .ifThenElse(.infix(.equal, .name(s), .set([])), .name(n), step))
+        case .foldSum, .foldProduct:
+            let head = TLA.call(TLAName("Head")!, [.name(s)])
+            let rest = TLA.call(name, [.call(TLAName("Tail")!, [.name(s)]), .name(n)])
+            let step = TLA.infix(self == .foldSum ? .plus : .times, head, rest)
+            return .define(name, parameters: [s, n], as: .ifThenElse(.infix(.equal, .name(s), .tuple([])), .name(n), step))
+        case .arrays, .sortedArrays:
+            // At length zero the function set has exactly the empty sequence, even with no alphabet.
+            var choices = TLA.functionSet(.infix(.range, .int(1), .name(n)), .name(a))
+            if self == .sortedArrays {
+                let previous = TLA.apply(.name(s), [.infix(.minus, .name(i), .int(1))])
+                let ordered = TLA.infix(.lessOrEqual, previous, .apply(.name(s), [.name(i)]))
+                choices = .filter(s, in: choices, .quantified(.forAll, i, in: .infix(.range, .int(2), .name(n)), ordered))
+            }
+            return .define(name, parameters: [a, b], as: .prefix(.bigUnion, .map(choices, n, in: .name(b))))
+        case .flatten:
+            let empty = TLA.infix(.equal, .name(s), .tuple([]))
+            let head = TLA.call(TLAName("Head")!, [.name(s)])
+            let rest = TLA.call(name, [.call(TLAName("Tail")!, [.name(s)])])
+            return .define(name, parameters: [s], as: .ifThenElse(empty, .tuple([]), .infix(.concatenation, head, rest)))
         case .reversed:
             let length = TLA.call(TLAName("Len")!, [.name(s)])
             let mirrored = TLA.infix(.minus, .infix(.plus, length, .int(1)), .name(i))

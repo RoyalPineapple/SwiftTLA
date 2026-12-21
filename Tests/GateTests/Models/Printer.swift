@@ -8,9 +8,9 @@
 
     static let jobs: Set<Int> = Set(1..<4)
 
-    var queue: [Int] = []
-    var done: Set<Int> = []
-    var tray: [Paper] = [.plain, .glossy]
+    private(set) var queue: [Int] = []
+    private(set) var done: Set<Int> = []
+    private(set) var tray: [Paper] = [.plain, .glossy]
 
     var waiting: Set<Int> { Set(queue) }
     var doubled: Set<Int> { Set(done.map { $0 * 2 }) }
@@ -42,7 +42,7 @@
 
 // `removeFirst()` on an empty array stops a Swift program.
 @TLAModel struct PrinterUnguarded {
-    var queue: [Int] = [1]
+    private(set) var queue: [Int] = [1]
 
     @Action mutating func print() throws {
         queue.removeFirst()

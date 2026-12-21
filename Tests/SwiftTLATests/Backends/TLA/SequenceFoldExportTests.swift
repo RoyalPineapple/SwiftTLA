@@ -122,8 +122,8 @@ struct SequenceFoldExportTests {
                 values = [1, 2]
             }
 
-            @TLAName("Total") @Refinement var abstract: TotalTarget.State {
-                .init(value: values.foldRight(0) { item, total in item + total })
+            @TLAName("Total") @Refinement var abstract: TotalTarget {
+                TotalTarget(value: values.foldRight(0) { item, total in item + total })
             }
         }
         """

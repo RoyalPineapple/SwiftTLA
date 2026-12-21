@@ -1,0 +1,10 @@
+{
+  "module": "GroupFairness",
+  "variables": {
+    "chosen": "chosen"
+  },
+  "actions": {
+    "left": "left",
+    "right": "right"
+  }
+}

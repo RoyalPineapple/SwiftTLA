@@ -1,3 +1,4 @@
+import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
 
@@ -49,17 +50,33 @@ struct StmtReader {
         return lateWhen(body, &assigned)
     }
 
-    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool) -> Refusal? {
-        for statement in body {
+    /// An output handler may call a guarded step under exactly the guard the step checks.
+    /// Compare resolved fields and values, so a similarly named field of another member cannot match.
+    private static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
+        guard left.type == right.type else { return false }
+        switch (left.kind, right.kind) {
+        case (.apply(let a, let x), .apply(let b, let y)):
+            return a == b && x.count == y.count && zip(x, y).allSatisfy(sameTest)
+        case (.recordField(let x, let a), .recordField(let y, let b)):
+            return a == b && sameTest(x, y)
+        default: return left.kind == right.kind
+        }
+    }
+
+    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool, knownTrue: Expr? = nil) -> Refusal? {
+        for (index, statement) in body.enumerated() {
             switch statement {
-            case .when(_, let at):
+            case .pick(_, _, let at):
+                if assigned { return Refusal(message: "Choose with `#oneOf` before changing state. An empty choice stops the step.", span: at) }
+            case .when(let test, let at):
+                if index == 0, let knownTrue, sameTest(knownTrue, test) { continue }
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign: assigned = true
-            case .local: break
-            case .branch(_, let then, let otherwise, _):
+            case .local, .assertion: break
+            case .branch(let test, let then, let otherwise, _):
                 var inThen = assigned
                 var inElse = assigned
-                if let found = lateWhen(then, &inThen) ?? lateWhen(otherwise, &inElse) { return found }
+                if let found = lateWhen(then, &inThen, knownTrue: test) ?? lateWhen(otherwise, &inElse) { return found }
                 assigned = inThen || inElse
             }
         }
@@ -69,7 +86,7 @@ struct StmtReader {
     static let whenAfterAssignment =
         "`try #when` comes before the first assignment: an action that says no must leave the model unchanged."
 
-    private func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let at = expressions.span(item)
         if let declaration = item.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
@@ -77,6 +94,7 @@ struct StmtReader {
             else { throw expressions.refuse(item, "A local is `let name = value` in the subset; a model changes only its own properties.") }
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
+            if let pick = try choice(value, as: name, expecting: expected, &scope) { return [pick.statement] }
             let read = try expressions.read(value, &scope, expecting: expected)
             return [.local(scope.bind(name, read.type, at: at), read, at)]
         }
@@ -96,12 +114,22 @@ struct StmtReader {
             }
             return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
         }
+        if let call = expression.as(FunctionCallExprSyntax.self),
+            call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert" {
+            guard !scope.helpers.contains(where: { $0.name == "assert" }), call.arguments.count == 1,
+                let only = call.arguments.first, only.label == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+                throw expressions.refuse(call, "Write `assert(condition)` with a Boolean condition.")
+            }
+            let test = try expressions.read(only.expression, &scope, expecting: .bool)
+            guard test.type == .bool else { throw expressions.refuse(only, "An assertion checks a Boolean condition.") }
+            return [.assertion(test, at)]
+        }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
             do {
                 return try OutputRoute.standalone(output.field).emit(output.value, at: at)
             } catch { throw expressions.refuse(call, error.description) }
         }
-        if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
+        if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, &scope) }
         if let choice = expression.as(SwitchExprSyntax.self) { return try switchStatement(choice, &scope) }
         if let call = expression.as(FunctionCallExprSyntax.self), let carried = try memberCall(call, &scope) { return carried }
         if let infix = expression.as(InfixOperatorExprSyntax.self), let changed = try copyChange(infix, &scope) { return changed }
@@ -139,6 +167,23 @@ struct StmtReader {
                 let labels = call.arguments.map { $0.label?.text }
                 let arguments = call.arguments.map(\.expression)
                 switch (target.type, name, labels) {
+                case (.array, "swapAt", [nil, nil]):
+                    let i = try expressions.read(arguments[0], &scope, expecting: .int)
+                    let j = try expressions.read(arguments[1], &scope, expecting: .int)
+                    let changed = try target.replacing { (old: Expr) throws(Expr.Malformed) in
+                        let left = try Expr.apply(.arraySubscript, [old, i], at: at)
+                        let right = try Expr.apply(.arraySubscript, [old, j], at: at)
+                        let first = try Expr.apply(.arraySetting, [old, i, right], at: at)
+                        return try Expr.apply(.arraySetting, [first, j, left], at: at)
+                    }
+                    return [.assign(target.id, changed, at)]
+                case (.array, "append", ["contentsOf"]):
+                    let contents = try expressions.read(arguments[0], &scope, expecting: target.type)
+                    return [try change(target, .arrayConcat, [contents], call, at)]
+                case (.dictionary(let key, let value), "updateValue", [nil, "forKey"]):
+                    let new = try expressions.read(arguments[0], &scope, expecting: value)
+                    let index = try expressions.read(arguments[1], &scope, expecting: key)
+                    return [try change(target, .dictSetting, [index, new], call, at)]
                 case (.array, "removeFirst", []): return [try change(target, .arrayRemovingFirst, [], call, at)]
                 case (.array, "removeLast", []): return [try change(target, .arrayRemovingLast, [], call, at)]
                 case (.array, "remove", ["at"]):
@@ -175,21 +220,48 @@ struct StmtReader {
         throw expressions.refuse(item, "This kind of statement is not in the subset.")
     }
 
-    private func branch(_ node: IfExprSyntax, _ scope: inout Scope) throws(Refusal) -> Stmt {
-        let at = expressions.span(node)
-        guard node.conditions.count == 1, let only = node.conditions.first else {
-            throw expressions.refuse(node.conditions, "An `if` has one condition in the subset; join several with `&&`.")
+    private func choice(
+        _ value: ExprSyntax, as name: String, expecting type: ModelType?, _ scope: inout Scope
+    ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
+        guard let attempt = value.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil,
+            let choice = attempt.expression.as(MacroExpansionExprSyntax.self), choice.macroName.text == Vocabulary.oneOf else { return nil }
+        guard choice.arguments.count == 1, let only = choice.arguments.first, only.label == nil, choice.trailingClosure == nil else {
+            throw expressions.refuse(choice, "Write `let name = try #oneOf(values)`.")
         }
+        let values = try expressions.read(only.expression, &scope, expecting: type.map(ModelType.array))
+        guard let element = values.type.element, type == nil || element == type else {
+            throw expressions.refuse(only, "Choose from a range, set or array of the value's type.")
+        }
+        let at = expressions.span(value)
+        let id = scope.bind(name, element, at: at)
+        return (.pick(id, values, at), .local(id, element, at: at))
+    }
+
+    private func branch(_ node: IfExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         var otherwise: [Stmt] = []
         switch node.elseBody {
         case .none: break
         case .codeBlock(let block): otherwise = try read(block.statements, &scope)
-        case .ifExpr(let chained): otherwise = [try branch(chained, &scope)]
+        case .ifExpr(let chained): otherwise = try branch(chained, &scope)
         }
+        return try scope.block { (inner: inout Scope) throws(Refusal) in
+            try conditions(Array(node.conditions)[...], node.body.statements, otherwise, &inner)
+        }
+    }
+
+    // Only the true arm reaches the next condition. An empty choice there blocks that arm alone.
+    private func conditions(
+        _ tests: ArraySlice<ConditionElementSyntax>, _ body: CodeBlockItemListSyntax, _ otherwise: [Stmt], _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt] {
+        guard let only = tests.first else { return try read(body, &scope) }
+        let at = expressions.span(only)
         switch only.condition {
         case .expression(let condition):
-            let test = try expressions.read(condition, &scope, expecting: .bool)
-            return .branch(test, then: try read(node.body.statements, &scope), else: otherwise, at)
+            let pick = try choice(condition, as: "_", expecting: .bool, &scope)
+            let test = if let pick { pick.value } else { try expressions.read(condition, &scope, expecting: .bool) }
+            guard test.type == .bool else { throw expressions.refuse(condition, "A condition must give a Bool.") }
+            let then = try conditions(tests.dropFirst(), body, otherwise, &scope)
+            return (pick.map { [$0.statement] } ?? []) + [.branch(test, then: then, else: otherwise, at)]
         case .optionalBinding(let binding):
             // `if let x = optional { ... }`: test for a value, then name it inside the arm.
             let pattern = binding.pattern.as(IdentifierPatternSyntax.self)
@@ -197,15 +269,17 @@ struct StmtReader {
                 throw expressions.refuse(binding, "Write `if let name = optional`.")
             }
             let source = binding.initializer?.value ?? ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
-            let optional = try expressions.read(source, &scope)
+            let pick = try choice(source, as: "_", expecting: nil, &scope)
+            let optional = if let pick { pick.value } else { try expressions.read(source, &scope) }
             do {
                 let empty = try Expr.apply(.optionalIsNil, [optional], at: at)
                 let value = try Expr.apply(.optionalUnwrap, [optional], at: at)
                 let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                     let id = inner.bind(name, value.type, at: expressions.span(binding))
-                    return [.local(id, value, at)] + (try read(node.body.statements, &inner))
+                    return [.local(id, value, at)] + (try conditions(tests.dropFirst(), body, otherwise, &inner))
                 }
-                return .branch(try Expr.apply(.not, [empty], at: at), then: then, else: otherwise, at)
+                let test = try Expr.apply(.not, [empty], at: at)
+                return (pick.map { [$0.statement] } ?? []) + [.branch(test, then: then, else: otherwise, at)]
             } catch let error as Expr.Malformed {
                 throw expressions.refuse(binding, "This does not type-check in the subset: \(error.description).")
             } catch let error as Refusal {
@@ -234,6 +308,7 @@ struct StmtReader {
         enum Step {
             case property(Int)
             case key(Expr)
+            case index(Expr)
         }
         let id: FieldID
         /// The model's property as it is before the assignment.
@@ -257,8 +332,13 @@ struct StmtReader {
             case .property(let index):
                 let inner = try replace(in: try .recordField(whole, index, at: whole.span), path.dropFirst(), new)
                 return try .recordWith(whole, index, inner, at: whole.span)
+            case .index(let index):
+                let old = try Expr.apply(.arraySubscript, [whole, index], at: whole.span)
+                let inner = try replace(in: old, path.dropFirst(), new)
+                return try .apply(.arraySetting, [whole, index, inner], at: whole.span)
             case .key(let key):
                 let inner = try replace(in: try .apply(.dictValue, [whole, key], at: whole.span), path.dropFirst(), new)
+                if case .totalMap = whole.type { return try .apply(.replacingValue, [whole, key, inner], at: whole.span) }
                 return try .apply(.dictSetting, [whole, key, inner], at: whole.span)
             }
         }
@@ -284,9 +364,16 @@ struct StmtReader {
         if let unwrap = node.as(ForceUnwrapExprSyntax.self) { keyed = unwrap.expression.as(SubscriptCallExprSyntax.self) }
         if let keyed {
             let outer = try place(keyed.calledExpression, &scope)
-            guard case .dictionary(let key, let value) = outer.type, keyed.arguments.count == 1, let only = keyed.arguments.first,
-                only.label == nil
-            else { throw refusal }
+            guard keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil else { throw refusal }
+            if case .array(let element) = outer.type, !node.is(ForceUnwrapExprSyntax.self) {
+                let index = try expressions.read(only.expression, &scope, expecting: .int)
+                guard index.type == .int else { throw expressions.refuse(only, "An array index is an Int.") }
+                return Place(id: outer.id, root: outer.root, path: outer.path + [.index(index)], type: element)
+            }
+            guard let (key, value) = outer.type.mapTypes else { throw refusal }
+            if case .totalMap = outer.type, node.is(ForceUnwrapExprSyntax.self) {
+                throw expressions.refuse(node, "A `TotalMap` subscript gives the value directly. Remove the `!`.")
+            }
             let read = try expressions.read(only.expression, &scope, expecting: key)
             guard read.type == key else { throw expressions.refuse(only, "The key is \(key), not \(read.type).") }
             return Place(id: outer.id, root: outer.root, path: outer.path + [.key(read)], type: value)
@@ -303,9 +390,23 @@ struct StmtReader {
 struct TypeReader {
     let expressions: ExprReader
 
+    func totalMap(_ clause: GenericArgumentClauseSyntax?, at node: some SyntaxProtocol) throws(Refusal) -> ModelType {
+        guard let args = clause?.arguments, args.count == 2,
+            case .type(let key)? = args.first?.argument, case .type(let value)? = args.last?.argument
+        else { throw expressions.refuse(node, "Write `TotalMap<Key, Value>` with the types of its keys and values.") }
+        return .totalMap(try read(key), try read(value))
+    }
+
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA", qualified.name.text == "OneOf" {
+            return try oneOf(qualified.genericArgumentClause, at: node)
+        }
+        if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA", qualified.name.text == "TotalMap" {
+            return try totalMap(qualified.genericArgumentClause, at: node)
+        }
         if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
             qualified.genericArgumentClause == nil {
+            if owner.name.text == "SwiftTLA", qualified.name.text == "FormalString" { return .string }
             if owner.name.text == expressions.modelName {
                 if let record = expressions.records[qualified.name.text] { return .record(record) }
                 if let item = expressions.enums[qualified.name.text] { return .enumeration(item.type) }
@@ -322,15 +423,19 @@ struct TypeReader {
         if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
         if let dictionary = node.as(DictionaryTypeSyntax.self) { return .dictionary(try read(dictionary.key), try read(dictionary.value)) }
         if let named = node.as(IdentifierTypeSyntax.self) {
-            // In Swift two empty ranges with different bounds are different values, and a set cannot say that.
             if ["ClosedRange", "Range"].contains(named.name.text) {
-                throw expressions.refuse(node, "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.")
+                guard let arguments = named.genericArgumentClause?.arguments, arguments.count == 1,
+                    case .type(let bound)? = arguments.first?.argument, try read(bound) == .int
+                else { throw expressions.refuse(node, "Use `Range<Int>` or `ClosedRange<Int>` for integer bounds.") }
+                return .range(named.name.text == "Range" ? .halfOpen : .closed)
             }
             switch (named.name.text, named.genericArgumentClause?.arguments.first?.argument) {
             case ("Int", nil): return .int
             case ("Bool", nil): return .bool
-            case ("String", nil): return .string
+            case ("String", nil), ("FormalString", nil): return .string
             case ("Set", .type(let element)?): return .set(try read(element))
+            case ("TotalMap", _): return try totalMap(named.genericArgumentClause, at: node)
+            case ("OneOf", _): return try oneOf(named.genericArgumentClause, at: node)
             case ("Array", .type(let element)?): return .array(try read(element))
             // The key of one copy of a member: `MemberID<Light>`.
             case ("MemberID", .type(let model)?):
@@ -351,6 +456,7 @@ struct EnumReader {
     struct Declared {
         let type: ModelType.Enumeration
         let isCaseIterable: Bool
+        let isFiniteDomain: Bool
     }
 
     let expressions: ExprReader
@@ -358,16 +464,23 @@ struct EnumReader {
     /// Payload fields use the same type reader as stored properties.
     func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
-        let known = ["String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement"]
+        let known = [
+            "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement",
+            "FiniteTLAValueDomain", "FormalCollectionElement"
+        ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "An enum is plain or `String` here, and may be `CaseIterable`.")
         }
         guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic enum is not in the subset.") }
+        let stringNil = inherited.contains("NoneEncodedOptionalElement")
+        if stringNil && !inherited.contains("String") {
+            throw expressions.refuse(declaration.name, "`NoneEncodedOptionalElement` requires a String enum.")
+        }
+        if inherited.contains("Int") { return try integerEnum(declaration, inherited: inherited) }
+        let tag = try tagField(declaration)
         var cases: [ModelType.Enumeration.Case] = []
         for member in declaration.memberBlock.members {
-            guard let list = member.decl.as(EnumCaseDeclSyntax.self) else {
-                throw expressions.refuse(member.decl, "An enum holds only its cases in the subset.")
-            }
+            guard let list = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
             for element in list.elements {
                 var fields: [ModelType.Record.Field] = []
                 for (index, parameter) in (element.parameterClause?.parameters ?? []).enumerated() {
@@ -379,39 +492,69 @@ struct EnumReader {
                         throw expressions.refuse(parameter, "A case takes required values.")
                     }
                     let name = label == nil || label == "_" ? "value\(index)" : label!
-                    fields.append(.init(name: name, type: try TypeReader(expressions: expressions).read(parameter.type)))
+                    if let type = parameter.type.as(IdentifierTypeSyntax.self), type.genericArgumentClause == nil,
+                        [declaration.name.text, "Self"].contains(type.name.text) {
+                        guard declaration.modifiers.contains(where: { $0.name.tokenKind == .keyword(.indirect) })
+                            || list.modifiers.contains(where: { $0.name.tokenKind == .keyword(.indirect) }) else {
+                            throw expressions.refuse(parameter.type, "Mark this case or its enum `indirect` to hold another value of the same type.")
+                        }
+                        fields.append(.init(name: name, type: .recursiveEnum(declaration.name.text)))
+                    } else {
+                        fields.append(.init(name: name, type: try TypeReader(expressions: expressions).read(parameter.type)))
+                    }
                 }
                 var text = element.name.text
                 // `@TLAName("Done") case done`: what the case is called outside Swift.
                 if let mark = list.attributes.attribute(Vocabulary.rename) {
                     guard list.elements.count == 1, let literal = mark.argumentList?.first?.expression.as(StringLiteralExprSyntax.self),
-                        literal.segments.count == 1, let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+                        let value = literal.modelStringValue
                     else { throw expressions.refuse(mark, "Write `@TLAName(\"Name\") case name`, one case on the line.") }
-                    text = segment.content.text
+                    text = value
                 }
                 if let raw = element.rawValue?.value {
-                    guard inherited.contains("String"), let literal = raw.as(StringLiteralExprSyntax.self), literal.segments.count == 1,
-                        let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+                    guard inherited.contains("String"), let literal = raw.as(StringLiteralExprSyntax.self),
+                        let decoded = literal.modelStringValue
                     else { throw expressions.refuse(raw, "A raw value is a plain string in the subset.") }
-                    text = segment.content.text
-                    guard text.unicodeScalars.allSatisfy(\.isASCII) else { throw expressions.refuse(raw, ExprReader.asciiOnly) }
+                    text = decoded
+                }
+                let arguments = element.parameterClause?.parameters
+                let unnamed = arguments?.filter { $0.firstName == nil || $0.firstName?.text == "_" }.count ?? 0
+                guard unnamed == 0 || unnamed == fields.count else {
+                    throw expressions.refuse(element, "Label all the values of a case, or leave them all unlabelled.")
+                }
+                if !declaration.attributes.has(Vocabulary.outputs) {
+                    guard unnamed == 0 ? !fields.contains(where: { $0.name == tag }) : tag != "values" else {
+                        throw expressions.refuse(element, "The tag and the payload must use different field names.")
+                    }
                 }
                 let labels = Set(fields.map(\.name))
                 guard labels.count == fields.count else { throw expressions.refuse(element, "Each associated value needs a distinct label.") }
                 guard !cases.contains(where: { other in
-                    other.text == text && (other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
+                    other.text == text && (!declaration.attributes.has(Vocabulary.outputs)
+                        || other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
                 }) else {
                     throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")
                 }
-                cases.append(.init(name: element.name.text, text: text, fields: fields))
+                let rawValue = inherited.contains("String") ? (element.rawValue == nil ? element.name.text : text) : nil
+                cases.append(.init(name: element.name.text, text: text, fields: fields, rawValue: rawValue, tuplePayload: unnamed > 0))
             }
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
-        let type = ModelType.Enumeration(name: declaration.name.text, cases: cases, effects: declaration.attributes.has(Vocabulary.outputs))
-        if type.tagged && inherited.contains("CaseIterable") && cases.contains(where: { !$0.fields.isEmpty }) {
+        let outputs = declaration.attributes.has(Vocabulary.outputs)
+        let iterable = inherited.contains("CaseIterable") || stringNil
+        let finite = iterable && !outputs && cases.allSatisfy { $0.fields.isEmpty }
+        let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"))
+        if declaration.attributes.has("TLATag"), outputs || !cases.contains(where: { !$0.fields.isEmpty }) {
+            throw expressions.refuse(declaration.name, "Put `@TLATag` on an enum whose cases carry payloads.")
+        }
+        if stringNil, encoded.contains(where: { $0.encoding == .string && $0.text == "none" }) {
+            throw expressions.refuse(declaration.name, "The formal string \"none\" is reserved for nil.")
+        }
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag, usesStringNil: stringNil)
+        if type.tagged && iterable && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }
-        return Declared(type: type, isCaseIterable: inherited.contains("CaseIterable"))
+        return Declared(type: type, isCaseIterable: iterable, isFiniteDomain: finite)
     }
 }
 
@@ -422,7 +565,7 @@ struct RecordReader {
     /// Stored properties with written types and no starting values, so the only way to make one
     /// is with every property named. Anything else in the struct is refused.
     func read(_ declaration: StructDeclSyntax) throws(Refusal) -> ModelType.Record {
-        let known = ["Hashable", "Sendable", "Equatable"]
+        let known = ["Hashable", "Sendable", "Equatable", "FormalCollectionElement"]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "A struct of values is `Hashable` here and nothing more.")
         }

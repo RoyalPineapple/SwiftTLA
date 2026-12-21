@@ -1,0 +1,11 @@
+{
+  "module": "SimpleWorker",
+  "variables": {
+    "position": "position",
+    "value": "value"
+  },
+  "actions": {
+    "begin": "begin",
+    "finish": "finish"
+  }
+}

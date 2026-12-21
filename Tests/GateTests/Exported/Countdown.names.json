@@ -1,0 +1,12 @@
+{
+  "module": "Countdown",
+  "variables": {
+    "left": "left",
+    "position": "position",
+    "rung": "rung"
+  },
+  "actions": {
+    "ring": "ring",
+    "tick": "tick"
+  }
+}

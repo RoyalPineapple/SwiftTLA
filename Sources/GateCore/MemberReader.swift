@@ -21,6 +21,8 @@ struct Member {
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
     let authored: Int
+    /// Owned arguments of this model’s initializer carry a complete machine.
+    var ownedRoles: Set<String> = []
     /// Every queue in its state, at any depth: the path through its record, and the room.
     var queues: [(path: [Int], room: Int)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
@@ -44,7 +46,7 @@ struct Member {
                 positions.append(fields.count)
                 // A linked member's door and queues have no Swift name a holder can write; they
                 // keep the names they have in TLA+.
-                let swift = !field.name.swift.hasPrefix("$")
+                let swift = !field.name.swift.contains(".") && !field.name.swift.hasPrefix("$")
                 fields.append(.init(name: swift ? field.name.swift : field.name.tla ?? field.name.swift, type: field.type))
             }
         }
@@ -89,9 +91,14 @@ struct Held {
     /// The holder's field: the member's record, or the dictionary of copies.
     var fieldType: ModelType { copies.map { .dictionary($0.type, type) } ?? type }
 
-    /// The member's state as the holder reads it now: for copies, the copy under the key being read.
-    func state(at span: SourceSpan) -> Expr {
-        let whole = Expr.field(field, fieldType, at: span)
+    /// Next-state parameters use the same indices and types as the holder's stored fields.
+    func whole(at span: SourceSpan, next: Bool = false) -> Expr {
+        next ? .parameter(ParameterID(field.index), fieldType, at: span) : .field(field, fieldType, at: span)
+    }
+
+    /// The member's state, or the copy under the key being read.
+    func state(at span: SourceSpan, next: Bool = false) -> Expr {
+        let whole = whole(at: span, next: next)
         guard let copies else { return whole }
         // Built from the field's own types, so it cannot be malformed.
         // swiftlint:disable:next force_try
@@ -102,6 +109,15 @@ struct Held {
     func storing(_ value: Expr, at span: SourceSpan) throws(Expr.Malformed) -> Expr {
         guard let copies else { return value }
         return try .apply(.dictSetting, [.field(field, fieldType, at: span), .local(copies.key, copies.type, at: span), value], at: span)
+    }
+
+    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], next: Bool = false, _ scope: inout Scope) -> Expr {
+        let locals = Held.fresh(Stmt.locals(in: [.when(value, value.span)]), of: member.model, &scope)
+        return value.moved(move(parameter: { id, span in
+            guard next else { return .parameter(id, parameters[id.index].type, at: span) }
+            // swiftlint:disable:next force_try
+            return try! .recordField(state(at: span, next: true), member.positions[id.index]!, at: span)
+        }, local: { locals[$0]! }))
     }
 
     /// Queue fields have the same domain as the member dictionary.
@@ -337,7 +353,7 @@ extension StmtReader {
         return held
     }
 
-    /// A member's action as the holder's statements, its parameters read from `arguments`.
+    /// A called action reads its arguments from locals. A carried process step keeps its family parameter.
     func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let locals = Held.fresh(Stmt.locals(in: action.body), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
@@ -347,6 +363,38 @@ extension StmtReader {
             return .local(arguments[id.index], type, at: span)
         }, local: { locals[$0]! })
         return try carry(action.body, held, move, pending: [], &scope)
+    }
+
+    /// Keep a member's process independent of the holder's inputs and queue takes.
+    func carry(
+        _ process: Model.Process, of held: Held, startingAt first: Int, reset: [Stmt], _ scope: inout Scope
+    ) throws(Refusal) -> (Model.Process, [Model.Action]) {
+        let model = held.member.model
+        let prefix = held.queues == nil ? held.name : String(held.name.dropFirst())
+        func qualified(_ name: Name) -> Name { Name("\(prefix).\(name.swift)", tla: "\(prefix)_\(name.tla ?? name.swift)") }
+        guard let position = held.member.positions[process.position.index] else {
+            throw Refusal(message: "A member's process has no position in its state.", span: process.span)
+        }
+        var family = process.family
+        if let parameter = family, case .members(let members) = parameter.domain {
+            family = .init(name: parameter.name, type: parameter.type, domain: .members(held.carried(members, &scope)), span: parameter.span)
+        }
+        let parameters = family.map { [$0] } ?? []
+        let saved = scope.parameters
+        defer { scope.parameters = saved }
+        scope.parameters = parameters.map { ($0.name.swift, $0.type) }
+        var steps: [Model.Action] = []
+        for index in process.steps {
+            let action = model.actions[index]
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                try carry(action, of: held, arguments: nil, &inner)
+            }
+            steps.append(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
+                body: reset + body, span: action.span))
+        }
+        return (.init(name: qualified(process.name), family: family, position: held.field, path: [position] + process.path,
+            positions: process.positions, steps: Array(first..<(first + steps.count)),
+            finished: held.carried(process.finished, &scope), span: process.span), steps)
     }
 
     /// `try $chime.send(.hear)`: the message joins the end of the linked member's inbox.
@@ -369,7 +417,9 @@ extension StmtReader {
         var pending = pending
         for (position, statement) in body.enumerated() {
             switch statement {
+            case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
+            case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
             case .assign(let field, let value, let at):
                 if field == held.member.outputs {
@@ -407,6 +457,16 @@ extension StmtReader {
                     else: try carry(otherwise + rest, held, move, pending: pending, &scope), at))
                 return result
             }
+        }
+        // An owned handler can refuse the entire attempted turn. A leading check independent
+        // of the output payload may run first under the same rules as two consecutive calls.
+        if let check = pending.first, case .when = check, Stmt.locals(in: [check]).isEmpty {
+            let order = CallOrder(reader: self, fields: scope.fields.map(\.name))
+            let checked = try order.order([
+                .init(statements: result, text: held.name, span: result.first?.span ?? check.span),
+                .init(statements: [check], text: "output handler", span: check.span)
+            ])
+            return checked + pending.dropFirst()
         }
         return result + pending
     }
@@ -508,8 +568,8 @@ extension StmtReader {
     }
 
     /// `.name`, `.name(let a, _)` or `.name(label: let a)`: the case, and the names its values get.
-    private func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
-        -> (Int, [(position: Int, name: String)]) {
+    func caseHead(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+        -> (Int, LabeledExprListSyntax?) {
         let form = "Write a case as `.name` or `.name(let value)`."
         guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { throw expressions.refuse(pattern, form) }
         var access = expression.as(MemberAccessExprSyntax.self)
@@ -530,6 +590,13 @@ extension StmtReader {
         guard matching.count == 1, let index = matching.first else {
             throw expressions.refuse(pattern, "`\(family.name)` has no single case `.\(name)` with these values.")
         }
+        return (index, arguments)
+    }
+
+    func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+        -> (Int, [(position: Int, name: String)]) {
+        let form = "Write a case as `.name` or `.name(let value)`."
+        let (index, arguments) = try caseHead(pattern, family)
         var names: [(position: Int, name: String)] = []
         for (position, argument) in (arguments ?? []).enumerated() {
             if argument.expression.is(DiscardAssignmentExprSyntax.self) { continue }
@@ -559,9 +626,9 @@ extension Stmt {
         }
         for statement in body {
             switch statement {
-            case .when(let test, _): expression(test)
+            case .when(let test, _), .assertion(let test, _): expression(test)
             case .assign(_, let value, _): expression(value)
-            case .local(let id, let value, _):
+            case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
                 expression(value)
             case .branch(let test, let then, let otherwise, _):
@@ -581,7 +648,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .local: break
+            case .when, .assertion, .local, .pick: break
             }
         }
         return result
@@ -621,6 +688,8 @@ extension Model {
             claims: claims, temporals: temporals, settings: settings,
             takes: takes.map {
                 .init(name: $0.name, field: $0.field, path: $0.path, address: $0.address, body: keep($0.body), span: $0.span)
-            }, pools: pools)
+            },
+            processes: processes, refinements: refinements, symmetries: symmetries,
+            nextFairness: nextFairness, fairnessGroups: fairnessGroups, pools: pools)
     }
 }

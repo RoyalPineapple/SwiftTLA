@@ -200,7 +200,10 @@ extension SwiftBackend {
             """
         }
 
-        var ownProperties = system.claims.map(\.name)
+        var ownProperties = system.claims.map { claim in
+            if case .refinement(_, _, _, let formalName) = claim.kind { return formalName }
+            return claim.name
+        }
         // A model with a queue has the built-in queue claims.
         let queued = !inFlightHandlers(system).isEmpty || !sendTargets(system).isEmpty
         if queued { ownProperties += [SystemFormalNames.overfillCheckName, SystemFormalNames.unacceptedCheckName] }
@@ -265,10 +268,17 @@ extension SwiftBackend {
             return "if case .\(inside)(\(copy)let value) = action { return (\(position), value) }"
         }
         let claims = system.claims.map { claim in
-            let kind = switch claim.kind {
-            case .invariant: "invariant"
-            case .reachable: "reachable"
-            case .temporal: "temporal"
+            let kind: String
+            switch claim.kind {
+            case .invariant: kind = "invariant"
+            case .reachable: kind = "reachable"
+            case .temporal: kind = "temporal"
+            case .refinement(let target, let behavior, let roles, let formalName):
+                let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
+                let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
+                return ".refinement(.\(name(formalName)), name: \(String(reflecting: formalName)), swiftName: \(String(reflecting: claim.name)), "
+                    + "target: \(target).Machine.self, "
+                    + "behavior: .\(behavior.rawValue), roles: \(dictionary)) { $0.\(name(claim.name)) }"
             }
             return ".\(kind)(.\(name(claim.name)), name: \(String(reflecting: claim.name))) { $0.\(name(claim.name)) }"
         }
@@ -293,6 +303,12 @@ extension SwiftBackend {
         let parameters = system.configuration.map { field in
             "SwiftTLA._systemParameter(\(String(reflecting: field.name)), self.\(name(field.name)))"
         }
+        let projection = system.configuration.map { "\($0.name): model.\(name($0.name))" }.joined(separator: ", ")
+        let refinementConfiguration = configured ? """
+            public static func _refinementConfiguration(of model: Model) -> Configuration {
+                Configuration(\(projection))
+            }
+            """ : ""
         let configurationType = configured ? """
             /// The model's own configuration: its `let` fields without a value, from which it builds its members.
             public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
@@ -420,6 +436,7 @@ extension SwiftBackend {
         public enum \(specification): SwiftTLA.SystemSpecification {
             public typealias Model = \(typeName)
             \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
+            \(refinementConfiguration)
             \(ownTypes)
 
             /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through

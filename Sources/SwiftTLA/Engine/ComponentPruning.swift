@@ -1330,6 +1330,34 @@ package struct ComponentPruning {
         }
     }
 
+    init(nodeCount: Int, phase: Phase, requested: Int, budget: [Int], pending: [Int], position: [Int], partitionCounts: [Int], lastVerdict: Verdict, lastRemaining: Int, reductionPending: Bool, classified: Int, accepted: Bool, fairCount: Int, rejectedCount: Int) {
+        self.nodeCount = nodeCount
+        self.phase = phase
+        self.requested = requested
+        self.budget = budget
+        self.pending = pending
+        self.position = position
+        self.partitionCounts = partitionCounts
+        self.lastVerdict = lastVerdict
+        self.lastRemaining = lastRemaining
+        self.reductionPending = reductionPending
+        self.classified = classified
+        self.accepted = accepted
+        self.fairCount = fairCount
+        self.rejectedCount = rejectedCount
+    }
+
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, nodeCount _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, requested _field2: @escaping (_Source) throws -> Int, budget _field3: @escaping (_Source) throws -> [Int], pending _field4: @escaping (_Source) throws -> [Int], position _field5: @escaping (_Source) throws -> [Int], partitionCounts _field6: @escaping (_Source) throws -> [Int], lastVerdict _field7: @escaping (_Source) throws -> Verdict, lastRemaining _field8: @escaping (_Source) throws -> Int, reductionPending _field9: @escaping (_Source) throws -> Bool, classified _field10: @escaping (_Source) throws -> Int, accepted _field11: @escaping (_Source) throws -> Bool, fairCount _field12: @escaping (_Source) throws -> Int, rejectedCount _field13: @escaping (_Source) throws -> Int,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(nodeCount: _field0(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(phase: _field1(_snapshot), requested: _field2(_snapshot), budget: _field3(_snapshot), pending: _field4(_snapshot), position: _field5(_snapshot), partitionCounts: _field6(_snapshot), lastVerdict: _field7(_snapshot), lastRemaining: _field8(_snapshot), reductionPending: _field9(_snapshot), classified: _field10(_snapshot), accepted: _field11(_snapshot), fairCount: _field12(_snapshot), rejectedCount: _field13(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     private func _swiftTLADomain_partitioned_0() -> [Int] {
         SwiftTLA._authoredDomain(self.nodeBounds)
     }
@@ -1364,6 +1392,11 @@ package struct ComponentPruning {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ComponentPruning")
     }
 
     func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {

@@ -1,5 +1,3 @@
-import Foundation
-
 /// A string that keeps distinct UTF-8 spellings when read from a formal model.
 package typealias FormalString = _NativeString
 
@@ -10,7 +8,7 @@ public struct _NativeString: FormalCollectionElement, Hashable, Sendable, Compar
     @usableFromInline package let value: String
 
     public init(sourceString value: String) {
-        self.value = value.precomposedStringWithCanonicalMapping
+        self.value = FormalStringEncoding.canonicalSource(value)
     }
     @inlinable public init(formalString value: String) { self.value = value }
     public init(stringLiteral value: String) { self.init(sourceString: value) }

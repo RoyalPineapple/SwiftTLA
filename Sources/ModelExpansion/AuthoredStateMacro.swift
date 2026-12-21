@@ -159,14 +159,14 @@ extension FormalNameExpansion {
             return []
         case "Unfair":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Unfair on a step of a @Fair process family.", source: node)
+                throw SourceParseDiagnostic(message: "Put @Unfair on a @Step method of a process.", source: node)
             }
             return []
         case "Temporal", "Fairness":
             guard declaration.is(VariableDeclSyntax.self) || declaration.is(FunctionDeclSyntax.self),
                   isModelStruct(context.lexicalContext.first) else {
                 let name = node.attributeName.trimmedDescription
-                throw SourceParseDiagnostic(message: "Put @\(name) on a property or single-parameter method of a @TLAModel struct.",
+                throw SourceParseDiagnostic(message: "Put @\(name) on a property or method of a @TLAModel struct.",
                     source: node.trimmedDescription)
             }
             return []

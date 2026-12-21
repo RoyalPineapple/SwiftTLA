@@ -239,6 +239,21 @@ public protocol GeneratedModelConfiguration: Hashable, GeneratedModelFields {
 /// Its machine is the one the checker explores.
 public protocol CheckableModel {
     associatedtype Machine: StateMachine
+    @_documentation(visibility: internal)
+    static var _swiftTLAGateRecorded: Bool { get }
+}
+
+extension CheckableModel {
+    public static var _swiftTLAGateRecorded: Bool { false }
+}
+
+/// The plugin extends this type with a property named for the model's module. An
+/// unrecorded module has no such property, even if it imports a recorded target for testing.
+@_documentation(visibility: internal)
+@dynamicMemberLookup
+public struct SwiftTLAGateRecord: Sendable {
+    public init() {}
+    public subscript(dynamicMember module: String) -> [String] { [] }
 }
 
 /// The public types chosen by an executable model declaration.

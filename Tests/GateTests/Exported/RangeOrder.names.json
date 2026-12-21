@@ -1,0 +1,9 @@
+{
+  "module": "RangeOrder",
+  "variables": {
+    "window": "window"
+  },
+  "actions": {
+    "advance": "advance"
+  }
+}

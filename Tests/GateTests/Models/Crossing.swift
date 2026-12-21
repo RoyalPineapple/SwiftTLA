@@ -5,9 +5,9 @@ enum Light: CaseIterable { case red, amber, green }
 
     static let stopped: Set<Light> = [.red]
 
-    var cars: Light = .red
-    var people = Walk.wait
-    var seen: Set<Light> = []
+    private(set) var cars: Light = .red
+    private(set) var people = Walk.wait
+    private(set) var seen: Set<Light> = []
 
     @Action mutating func change(@In(Light.allCases) to: Light) throws {
         try #when(to != cars)

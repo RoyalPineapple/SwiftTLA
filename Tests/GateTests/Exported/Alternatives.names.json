@@ -1,0 +1,14 @@
+{
+  "module": "Alternatives",
+  "variables": {
+    "amount": "process.amount",
+    "position": "position",
+    "totals": "totals"
+  },
+  "actions": {
+    "first": "first",
+    "large": "large",
+    "record": "record",
+    "small": "small"
+  }
+}
