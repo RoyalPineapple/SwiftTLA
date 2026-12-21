@@ -485,11 +485,11 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("A control-free process loop preserves ordered source writes through both emitters")
     func authoredLoopPreservesOrderedWrites() throws {
-        let specification = try syntaxSource(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
-        let sourceStep = try #require(specification.sourceAlgorithms.first?.model.sequentialSteps.first)
+        let compiled = try compiledFixture(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let roots = ["first", "second"]
-        let expected = try sourceResult(sourceStep.statements, roots: roots)
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        // Both writes in the authored copy turn read the entry value of second.
+        let expected: [String: Symbol] = ["first": .initial("second"), "second": .initial("second")]
+        let program = compiled.program
         let action = try #require(program.behavior.actions.first)
         #expect(try compiledResult(action.body, program: program) == expected)
 
@@ -498,7 +498,7 @@ struct OrderedAssignmentLoweringTests {
         let written = try renderedResult(declaration, roots: roots + ["position"], from: "copy")
         #expect(written == expected.merging(["position": .literal(.string("copy"))]) { _, new in new })
         // The machine the macro generates from the authored struct calls its `copy` step.
-        _ = try compiledFixture(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift").nativeMembers()
+        _ = try compiled.nativeMembers()
 
         let machine = try OrderedAlgorithmCopyProofModel.Machine.makeMachine()
         #expect(machine.state.first == 1 && machine.state.second == 2)
@@ -626,10 +626,9 @@ struct OrderedAssignmentLoweringTests {
     @Test("The emitted TLA assignment action has the source's complete symbolic result")
     func renderedCopyKeepsOrderedReadsAndTargets() throws {
         let roots = ["first", "second"]
-        let step = try #require(try syntaxSource(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").sourceAtomicSteps.first)
-        let expected = try sourceResult(step.model.statements, roots: roots)
+        let expected: [String: Symbol] = ["first": .initial("second"), "second": .initial("second")]
         let turn = try CheckedTurn(machine: GeneratedAtomicCopyProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
-        let name = step.model.label.name
+        let name = try turn.action("copy")
         let declaration = try definition(name, in: turn.bundle.tla)
         #expect(turn.bundle.tla.contains("\nNext == \(name)\n"))
         #expect(try renderedResult(declaration, roots: roots) == expected)
