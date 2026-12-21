@@ -16,6 +16,20 @@ struct TypedSelectionTests {
         return turn
     }
 
+    /// Comparison also names the start probes. These consume fresh names
+    /// before the action. Keep one distinct binder for each role in a pick.
+    private func definition(_ turn: CheckedTurn, named name: String = "select") throws -> String {
+        let line = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(name) == ") })
+        var normalized = String(line)
+        for role in ["candidates", "first", "other", "index", "earlier"] {
+            let suffix = try Regex(#"\b"# + role + #"[0-9]+\b"#)
+            let names = Set(line.matches(of: suffix).map { String(line[$0.range]) })
+            try #require(names.count <= 1, "The same role has different binders: \(names)")
+            if let bound = names.first { normalized = normalized.replacingOccurrences(of: bound, with: role) }
+        }
+        return normalized
+    }
+
     private func checkStringOrder(_ turn: CheckedTurn, domain: String) throws {
         let action = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("select == ") })
         #expect(action.contains(#"\in \#(domain) : TRUE}"#))
@@ -117,7 +131,7 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == .alpha)
 
         let turn = try selection(EnumSelection.self)
-        #expect(turn.bundle.tla.contains(#"selected' = (LET candidates == {each \in {"zed", "alpha"} : TRUE} IN IF "alpha" \in candidates THEN "alpha" ELSE "zed")"#))
+        #expect(try definition(turn).contains(#"selected' = (LET candidates == {each \in {"zed", "alpha"} : TRUE} IN IF "alpha" \in candidates THEN "alpha" ELSE "zed")"#))
     }
 
     @Test("Closed String selection uses the same least value in Swift and TLA+")
@@ -196,7 +210,7 @@ struct TypedSelectionTests {
 
         let turn = try selection(SequenceSelection.self)
         let safe = try turn.safety("select")
-        #expect(turn.bundle.tla.contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first2 \in candidates : \A other3 \in candidates : (\E index4 \in DOMAIN first2 \intersect DOMAIN other3 : first2[index4] < other3[index4] /\ (\A earlier5 \in 1..index4 - 1 : first2[earlier5] = other3[earlier5])) \/ (DOMAIN first2 \subseteq DOMAIN other3 /\ (\A index4 \in DOMAIN first2 \intersect DOMAIN other3 : first2[index4] = other3[index4]))) /\ position' = "finished" ELSE FALSE"#))
+        #expect(try definition(turn).contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first \in candidates : \A other \in candidates : (\E index \in DOMAIN first \intersect DOMAIN other : first[index] < other[index] /\ (\A earlier \in 1..index - 1 : first[earlier] = other[earlier])) \/ (DOMAIN first \subseteq DOMAIN other /\ (\A index \in DOMAIN first \intersect DOMAIN other : first[index] = other[index]))) /\ position' = "finished" ELSE FALSE"#))
     }
 
     @Test("An empty matching domain fails when the choice is evaluated")
@@ -229,7 +243,8 @@ struct TypedSelectionTests {
     func nestedSelectionOverflowHasNoTransition() throws {
         let turn = try selection(NestedOverflowSelection.self, step: "advance")
         let failure = try turn.failure("advance")
-        let branch = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == IF ") })
+        let branch = try definition(turn, named: failure)
+        #expect(branch.hasPrefix("\(failure) == IF "))
         #expect(branch.contains(#"TRUE} /= {} THEN <<"integerOverflow.addition", <<LET candidates =="#))
         #expect(branch.contains("32767, 65535, 65535, 65535"))
         #expect(branch.contains(#"0, 0, 0, 1>>>>>> ELSE <<"noSatisfyingChoice", <<>>>>"#))
@@ -266,8 +281,8 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == [1])
 
         let turn = try selection(DynamicSequenceSelection.self)
-        #expect(turn.bundle.tla.contains(#"first3[index5] < other4[index5]"#))
-        #expect(turn.bundle.tla.contains(#"DOMAIN first3 \subseteq DOMAIN other4"#))
+        #expect(try definition(turn).contains(#"first[index] < other[index]"#))
+        #expect(try definition(turn).contains(#"DOMAIN first \subseteq DOMAIN other"#))
     }
 
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
@@ -277,8 +292,8 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == [false])
 
         let turn = try selection(DynamicBooleanSequenceSelection.self)
-        #expect(turn.bundle.tla.contains(#"first3[index5] = FALSE /\ other4[index5] = TRUE"#))
-        #expect(turn.bundle.tla.contains(#"DOMAIN first3 \subseteq DOMAIN other4"#))
+        #expect(try definition(turn).contains(#"first[index] = FALSE /\ other[index] = TRUE"#))
+        #expect(try definition(turn).contains(#"DOMAIN first \subseteq DOMAIN other"#))
     }
 }
 

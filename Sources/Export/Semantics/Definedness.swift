@@ -44,6 +44,16 @@ enum Defined {
         part.map { .letIn(name, value, $0).reporting($0.failure?.binding(name, value)) }
     }
 
+    /// A nondeterministic pick explores every member. A successful alternative
+    /// contributes a transition, a failing one contributes a report.
+    static func choices(_ variable: TLAName, in domain: TLA, _ part: TLA?) -> TLA? {
+        guard let part, let failure = part.failure else { return forEach(variable, in: domain, part) }
+        if case .unordered = failure { return forEach(variable, in: domain, part) }
+        let reports = TLA.ifThenElse(part, .set([]), failure.reports)
+        let all = TLA.prefix(.bigUnion, .map(reports, variable, in: domain))
+        return TLA.quantified(.forAll, variable, in: domain, part).reporting(.alternatives(all.syntax))
+    }
+
     /// The part is evaluated for members of `domain`. Swift may stop early, in an order a set
     /// does not fix, so the condition asks for every member.
     static func forEach(_ variable: TLAName, in domain: TLA, _ part: TLA?) -> TLA? {

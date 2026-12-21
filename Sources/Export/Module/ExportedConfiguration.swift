@@ -112,6 +112,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     /// One condition per source assertion, in declaration order, quantified over every input.
     package internal(set) var assertionChecks: [TLAName: [TLAName]] = [:]
     /// Unlike the safety invariant over all inputs, these take the actual arguments of a send.
+    package internal(set) var choiceFailures: [TLAName: TLAName] = [:]
     package internal(set) var actionSites: [TLAName: TLAName] = [:]
     package internal(set) var actionBefore: [TLAName: TLAName] = [:]
     package internal(set) var actionSafety: [TLAName: TLAName] = [:]
