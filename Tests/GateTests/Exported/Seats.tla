@@ -1,9 +1,11 @@
 ---- MODULE Seats ----
-EXTENDS FiniteSets, Integers
+EXTENDS Integers
 
 CONSTANT None
 
 VARIABLES free, holder
+
+SwiftMin(s) == CHOOSE x \in s : \A y \in s : x <= y
 
 vars == <<free, holder>>
 
@@ -14,9 +16,9 @@ Init ==
 take ==
     /\ holder = None
     /\ ~free = {}
-    /\ LET pick == CHOOSE seat \in free : \A other \in free : seat <= other IN free' = free \ {each \in free : each = pick} /\ holder' = pick
+    /\ LET pick == SwiftMin({seat \in free : \A other \in free : seat <= other}) IN free' = free \ {each \in free : each = pick} /\ holder' = pick
 
-take_defined == holder = None => (~free = {} => Cardinality({seat \in free : \A other \in free : seat <= other}) = 1)
+take_defined == holder = None => (~free = {} => {seat \in free : \A other \in free : seat <= other} /= {})
 
 give == IF ~holder = None THEN LET seat2 == holder IN free' = free \union {each2 \in 1..3 : each2 = seat2} /\ holder' = None ELSE holder' = None /\ UNCHANGED free
 
