@@ -6,7 +6,7 @@ package struct CompiledGeneratedModelBinding: Sendable {
     package let fieldName: String
     package let value: CompiledStateQuery
     package let projected: Bool
-    /// The type the value is checked against: the enum of an enum literal passed with `to:`/`from:`.
+    /// The type the value is checked against: the enum of an enum literal.
     package let expectedType: CompiledValueType?
 
     package init(fieldName: String, value: CompiledStateQuery, projected: Bool = false, expectedType: CompiledValueType? = nil) {
@@ -24,11 +24,8 @@ package struct CompiledGeneratedModelBinding: Sendable {
 package struct CompiledGeneratedModelRefinement: Sendable {
     package let id: PropertyID
     package let name: String
-    package let instanceName: String
-    package let targetModelType: String
-    package let destination: RefinementDestination
+    package let target: String
     package let behavior: ModelBehavior
-    package let parameters: [CompiledGeneratedModelBinding]
     package let state: [CompiledGeneratedModelBinding]
 
     func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
@@ -36,9 +33,7 @@ package struct CompiledGeneratedModelRefinement: Sendable {
     }
 
     func mapBindings(_ transform: (CompiledGeneratedModelBinding) throws -> CompiledGeneratedModelBinding) rethrows -> Self {
-        .init(id: id, name: name, instanceName: instanceName, targetModelType: targetModelType,
-            destination: destination, behavior: behavior,
-            parameters: try parameters.map(transform),
+        .init(id: id, name: name, target: target, behavior: behavior,
             state: try state.map(transform))
     }
 }

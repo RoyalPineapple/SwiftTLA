@@ -115,7 +115,7 @@ package struct NativeTypeDeclarations: Sendable {
         pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.bindings.map(\.domain) })
         pending.append(contentsOf: program.behavior.fairness.compactMap(\.projection))
         pending.append(contentsOf: program.generatedRefinements.flatMap {
-            ($0.parameters + $0.state).map { $0.value.expression }
+            $0.state.map { $0.value.expression }
         })
         pending.append(contentsOf: program.behavior.invariants.compactMap { $0.loweredQuery?.expression })
         pending.append(contentsOf: program.behavior.reachabilityProperties.compactMap { $0.loweredQuery?.expression })

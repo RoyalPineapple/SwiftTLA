@@ -341,8 +341,7 @@ public struct TLASpec: Sendable {
   package var importConfigurations: [FormalModuleConfiguration]
   /// Named source-level TLA+ `INSTANCE` declarations.
   package var moduleInstances: [FormalModuleInstance]
-  package var generatedModelInstances: [any GeneratedModelInstanceSource] = []
-  package var generatedRefinements: [any GeneratedModelRefinementSource] = []
+  package var generatedRefinements: [GeneratedModelRefinement] = []
   package var symmetrySets: [SymmetrySet]
   /// The authored Algorithm declaration that the compiler lowers to actions over the program counter.
   package var sourceAlgorithms: [Algorithm]
@@ -688,8 +687,6 @@ package enum SpecBuilder {
   package static func buildExpression(_ expr: ExtendsDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ImportDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalModuleInstance) -> [SpecComponent] { [expr] }
-  package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelInstance<Model>) -> [SpecComponent] { [expr] }
-  package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelRefinement<Model>) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ConstraintDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ActionConstraintDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: RecursiveFuncDecl) -> [SpecComponent] { [expr] }

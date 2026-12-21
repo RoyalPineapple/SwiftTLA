@@ -241,7 +241,6 @@ extension ParserSession {
         for binding in model.refinements {
             do {
                 let refinement = try refinementMapping(binding)
-                components.generatedModelInstances.append(refinement.instance)
                 components.generatedRefinements.append(refinement.mapping)
                 for (path, offset) in refinement.locations {
                     declarationLocations.properties[path, default: []].append(offset)

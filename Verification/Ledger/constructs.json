@@ -3362,8 +3362,7 @@
         "entryDisposition": "supported",
         "entryRule": "Target fields resolve by declaration, optional configuration accompanies State, and formalProjection is the structural conversion boundary.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#parseStructRefinements",
-          "Sources/Compiler/Frontend/ModelParser+GeneratedComposition.swift#refinement"
+          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#refinementMapping"
         ],
         "relatedConstructs": [
           "I5b",

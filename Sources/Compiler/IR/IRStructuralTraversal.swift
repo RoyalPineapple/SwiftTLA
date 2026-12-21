@@ -36,7 +36,6 @@ struct IRStructuralScope {
 enum IRStructuralRole {
     case initializer
     case domain
-    case argument
     case condition
     case value
     case assignmentValue(VariableID)

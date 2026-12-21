@@ -82,10 +82,6 @@ extension TLASpec {
         if let configuration = imported.configuration { importConfigurations.append(configuration) }
       } else if let instance = comp as? FormalModuleInstance {
         moduleInstances.append(instance)
-      } else if let instance = comp as? any GeneratedModelInstanceSource {
-        generatedModelInstances.append(instance)
-      } else if let refinement = comp as? any GeneratedModelRefinementSource {
-        generatedRefinements.append(refinement)
       }
     }
 

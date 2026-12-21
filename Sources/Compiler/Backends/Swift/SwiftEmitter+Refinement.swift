@@ -140,16 +140,6 @@ extension SwiftEmitter {
         """)
     }
 
-    mutating func generatedRefinementParameters(_ refinement: CompiledGeneratedModelRefinement) throws -> String {
-        try refinement.parameters.map { binding in
-            try generatedRefinementArgument(binding, state: "")
-        }.joined(separator: ", ")
-    }
-
-    private mutating func generatedRefinementArgument(_ binding: CompiledGeneratedModelBinding, state: String) throws -> String {
-        "\(binding.fieldName): " + (try generatedRefinementValue(binding, state: state))
-    }
-
     private mutating func generatedRefinementValue(_ binding: CompiledGeneratedModelBinding, state: String) throws -> String {
         let expression = binding.value.expression
         let value = try self.expression(expression, state: state)
@@ -259,59 +249,24 @@ extension SwiftEmitter {
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
-        var declarations: [DeclSyntax] = []
         var checks: [String] = []
-        for (index, refinement) in program.generatedRefinements.enumerated() {
-            let target = refinement.targetModelType
+        for refinement in program.generatedRefinements {
             let property = propertyCases[refinement.id]!
-            if refinement.destination == .model {
-                let owner = String(target.dropLast(".Machine".count))
-                let inputs = try refinement.state.map { binding in
-                    let value = try generatedRefinementValue(binding, state: "state.")
-                    return "\(binding.fieldName): { state in \(value) }"
-                }.joined(separator: ", ")
-                let arguments = inputs.isEmpty ? "" : ", " + inputs
-                let storage = model.carriesStorage ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
-                // A trailing closure can bind to an omitted field. Keep the checker inside the
-                // argument list so Swift diagnoses the missing field by its label.
-                checks.append("""
-                if checking.contains(.\(property)) {
-                    let failure = try \(owner)._swiftTLAProject(\(storage)\(arguments), { initial, mapping in
-                        try graph._checkRefinement(.\(property), initialMachines: initial,
-                            abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
-                    })
-                    if let failure { failures[.\(property)] = failure }
-                }
-                """)
-                continue
-            }
-            let parameters = try generatedRefinementParameters(refinement)
-            let (projections, arguments) = try projectingStateOnce { emitter in
-                try refinement.state.map { binding in
-                    try emitter.generatedRefinementArgument(binding, state: "state.")
-                }
-            }
-            let state = arguments.joined(separator: ", ")
-            let mapping = "_mapRefinement\(index)"
-            // A target with explicit process control receives the full execution state.
-            let attempt = parameters.isEmpty ? "try " : ""
-            declarations += try fragments.declarations("""
-            private func \(mapping)(_ state: Snapshot, configuration abstractConfiguration: \(target).Configuration) throws -> \(target) {
-                \(projections.map { $0 + "\n" }.joined())let abstractState = \(target).RefinementState(\(state))
-                return \(attempt)\(target)._machineForRefinement(abstractState, configuration: abstractConfiguration)
-            }
-            """)
+            let inputs = try refinement.state.map { binding in
+                let value = try generatedRefinementValue(binding, state: "state.")
+                return "\(binding.fieldName): { state in \(value) }"
+            }.joined(separator: ", ")
+            let arguments = inputs.isEmpty ? "" : ", " + inputs
+            let storage = model.carriesStorage ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
+            // A trailing closure can bind to an omitted field. Keep the checker inside the
+            // argument list so Swift diagnoses the missing field by its label.
             checks.append("""
             if checking.contains(.\(property)) {
-                func check(_ configuration: \(target).Configuration) throws -> RefinementFailure<Snapshot, Action>? {
-                    try graph._checkRefinement(.\(property),
-                        initialMachines: \(target).initialMachines(configuration: configuration),
-                        abstractBehavior: .\(refinement.behavior.rawValue)
-                    ) { try \(mapping)($0, configuration: configuration) }
-                }
-                if let failure = try check(\(target).Configuration(\(parameters))) {
-                    failures[.\(property)] = failure
-                }
+                let failure = try \(refinement.target)._swiftTLAProject(\(storage)\(arguments), { initial, mapping in
+                    try graph._checkRefinement(.\(property), initialMachines: initial,
+                        abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
+                })
+                if let failure { failures[.\(property)] = failure }
             }
             """)
         }
@@ -322,7 +277,7 @@ extension SwiftEmitter {
                 + checks.joined(separator: "\n") + "\nreturn failures"
         let set = swiftCollectionName("Set")
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
-        declarations += try fragments.declarations("""
+        return try fragments.declarations("""
         public static var refinementProperties: [Property] {
             [\(program.generatedRefinements.map {
                 ".\(propertyCases[$0.id]!)"
@@ -332,6 +287,5 @@ extension SwiftEmitter {
             \(body)
         }
         """)
-        return declarations
     }
 }

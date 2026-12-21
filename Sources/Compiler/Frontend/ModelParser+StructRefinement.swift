@@ -17,15 +17,12 @@ extension ParserSession {
     /// the same ordered arguments even when expanding just this declaration.
     func refinementMapping(
         _ binding: Gate.RefinementDeclaration.Binding
-    ) throws(SourceParseDiagnostic) -> (
-        instance: ParsedGeneratedModelInstance, mapping: ParsedGeneratedModelRefinement, locations: [String: Int]
-    ) {
+    ) throws(SourceParseDiagnostic) -> (mapping: GeneratedModelRefinement, locations: [String: Int]) {
         let projection = binding.declaration
         let name = projection.formalName
-        let instance = "RefinementTarget_" + projection.name.unescapedSwift
         let statePath = "generatedRefinements.\(name)"
         let offset = binding.variable.positionAfterSkippingLeadingTrivia.utf8Offset
-        var locations = ["generatedModelInstances.\(instance)": offset, statePath: offset]
+        var locations = [statePath: offset]
         var fields: [GeneratedModelFieldBinding] = []
         for (field, argument) in zip(projection.fields, binding.call.arguments) {
             guard let value = field.value(in: argument), let source = decodeTypedFacadeValue(value, scope: sourceScope) else {
@@ -36,10 +33,17 @@ extension ParserSession {
                 valueType: field.projected ? nil : enumValueType(value)))
         }
         return (
-            .init(name: instance, targetModelType: projection.target + ".Machine", fieldBindings: []),
             .init(name: name, reference: .init(name: name, displayLabel: projection.name.displayLabel),
-                instanceName: instance, behavior: projection.modelBehavior, fieldMappings: fields, destination: .model),
+                target: projection.target, behavior: projection.modelBehavior, fieldMappings: fields),
             locations
         )
+    }
+
+    /// The enum type of a value passed unconverted to the abstract model. Only an enum needs it: its literal's formal
+    /// encoding (a string or a model value) does not say which Swift enum it belongs to.
+    private func enumValueType(_ expression: ExprSyntax) -> CompiledValueType? {
+        guard case .named(let name)? = typedFacadeValueType(expression, scope: sourceScope), !name.hasSuffix("?")
+        else { return nil }
+        return .named(name)
     }
 }

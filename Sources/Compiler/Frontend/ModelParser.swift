@@ -65,14 +65,13 @@ package struct DeclarationLocations: Sendable {
         let end = path.range(of: " → ")?.lowerBound ?? path.endIndex
         var key = String(path[..<end])
         guard key.hasPrefix("invariants.") || key.hasPrefix("reachabilityProperties.")
-            || key.hasPrefix("temporalProperties.") || key.hasPrefix("refinements.")
-            || key.hasPrefix("generatedModelInstances.") || key.hasPrefix("generatedRefinements.")
+            || key.hasPrefix("temporalProperties.") || key.hasPrefix("generatedRefinements.")
             || key.hasPrefix("validation.") || key.hasPrefix("fairnessProfiles.") else { return nil }
         while true {
             if let offsets = properties[key] {
                 return offsets.count == 1 ? offsets[0] : nil
             }
-            guard key.hasPrefix("refinements.") || key.hasPrefix("generatedRefinements."),
+            guard key.hasPrefix("generatedRefinements."),
                   let dot = key.lastIndex(of: ".") else { return nil }
             key = String(key[..<dot])
         }
@@ -415,6 +414,14 @@ package final class ParserSession {
         let name = token.sourceIdentifierName
         guard let field = fields.first(where: { $0.field.name.utf8.elementsEqual(name.utf8) }) else { return nil }
         return (field.field.name, field.type)
+    }
+
+    private func generatedFieldName(_ expression: ExprSyntax) -> String? {
+        guard let keyPath = expression.as(KeyPathExprSyntax.self),
+              keyPath.root == nil, keyPath.components.count == 1,
+              let field = keyPath.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
+              field.genericArgumentClause == nil else { return nil }
+        return field.declName.baseName.sourceIdentifierName
     }
 
     var sourceScope = TypedFacadeScope.empty

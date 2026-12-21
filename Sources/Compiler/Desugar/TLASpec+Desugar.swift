@@ -132,7 +132,6 @@ extension TLASpec {
     lowered.publicActionDeclarations = publicActionDeclarations
     lowered.stateViews = stateViews
     lowered.validationScenarios = validationScenarios
-    lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements
     lowered.fairnessProfiles = fairnessProfiles
     lowered.initialInvariantSelections = initialInvariantSelections

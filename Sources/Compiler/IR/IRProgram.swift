@@ -216,12 +216,6 @@ package struct IRProgram: Sendable {
                     path: "actions.\(action.declaration.name).bindings.\(binding.sourceName).domain")
             }
         }
-        for refinement in generatedRefinements {
-            for parameter in refinement.parameters {
-                try requireImmutableDomain(parameter.value.expression,
-                    path: "generatedModelInstances.\(refinement.instanceName).bindings.\(parameter.fieldName)")
-            }
-        }
     }
 }
 

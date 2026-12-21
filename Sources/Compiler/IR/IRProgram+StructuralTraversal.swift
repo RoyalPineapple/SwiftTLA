@@ -19,10 +19,7 @@ extension CompiledDeclarations {
             try visit(replacement.expression, .init(), .replacement)
         }
         for refinement in generatedRefinements {
-            let scope = IRStructuralScope(.refinement(refinement.instanceName))
-            for parameter in refinement.parameters {
-                try visit(parameter.value.expression, scope, .argument)
-            }
+            let scope = IRStructuralScope(.refinement(refinement.name))
             for mapping in refinement.state {
                 try visit(mapping.value.expression, scope, .refinementMapping)
             }

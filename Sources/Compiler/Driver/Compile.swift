@@ -49,7 +49,6 @@ extension TLASpec {
             (recursiveFuncs.map(\.name), "recursive operator", "recursiveFunctions"),
             (formalOperatorDefinitions.map(\.name), "formal operator", "formalOperators"),
             (moduleInstances.map(\.name), "module instance", "moduleInstances"),
-            (generatedModelInstances.map(\.name), "generated model instance", "generatedModelInstances"),
             (generatedRefinements.map(\.name), "generated refinement", "generatedRefinements")
         ]
 
@@ -127,7 +126,6 @@ extension TLASpec {
             unavailable.formUnion(compiled.metadata.symmetrySets.map { "Symm\($0.variableName)" })
             unavailable.formUnion(compiled.semantics.formalModuleReplacements.map(\.definitionName))
             unavailable.formUnion(compiled.semantics.behavior.fairnessProfiles.map(\.operatorName))
-            unavailable.formUnion(compiled.generatedRefinements.map(\.instanceName))
             for view in compiled.semantics.behavior.validationViews { unavailable.insert("__SwiftTLAView\(view.index)") }
         }
         var instanceReservations = unavailable.union(tlaPredefinedIdentifierNames)
@@ -291,7 +289,6 @@ extension TLASpec {
         var operatorReservations = Set(constants.map(\.name))
         operatorReservations.formUnion(formalParameters.map(\.name))
         operatorReservations.formUnion(moduleInstances.map(\.name))
-        operatorReservations.formUnion(generatedModelInstances.map(\.name))
         operatorReservations.formUnion(symmetrySets.map { "Symm\($0.variableName)" })
         operatorReservations.formUnion(incomingModuleParameters.map(\.operatorName))
         operatorReservations.formUnion(semantics.behavior.fairnessProfiles.map(\.operatorName))
@@ -317,7 +314,6 @@ extension TLASpec {
             .union(bindings.operatorNames.values)
             .union(symmetrySets.map { "Symm\($0.variableName)" })
             .union(incomingModuleParameters.map(\.operatorName))
-            .union(generatedModelInstances.map(\.name))
             .union(semantics.behavior.fairnessProfiles.map(\.operatorName))
         for view in semantics.behavior.validationViews { occupied.insert("__SwiftTLAView\(view.index)") }
         if !semantics.behavior.constraints.isEmpty { occupied.insert("StateConstraint") }
@@ -330,9 +326,8 @@ extension TLASpec {
         let propertyNames = Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) })
         semantics.behavior.resolvePropertyNames(propertyNames)
         let resolvedGenerated = compiledGenerated.map {
-            CompiledGeneratedModelRefinement(id: $0.id, name: propertyNames[$0.id]!, instanceName: $0.instanceName,
-                targetModelType: $0.targetModelType, destination: $0.destination,
-                behavior: $0.behavior, parameters: $0.parameters, state: $0.state)
+            CompiledGeneratedModelRefinement(id: $0.id, name: propertyNames[$0.id]!,
+                target: $0.target, behavior: $0.behavior, state: $0.state)
         }
         occupied.formUnion(propertyNames.values)
         var variableReservations = occupied
@@ -449,40 +444,19 @@ extension TLASpec {
     }
 
     private func validateGeneratedRefinements() throws {
-        try validateUnique(generatedModelInstances.map(\.name), code: .duplicateRefinement,
-            path: "generatedModelInstances")
         try validateUnique(generatedRefinements.map(\.name), code: .duplicateRefinement,
             path: "generatedRefinements")
         let occupied = Set(variables.map(\.name) + actions.map(\.name) + invariants.map(\.name)
             + reachabilityProperties.map(\.name) + temporalProperties.map(\.name)
             + formalOperatorDefinitions.map(\.name) + recursiveFuncs.map(\.name)
             + moduleInstances.map(\.name))
-        for instance in generatedModelInstances {
-            guard !occupied.contains(instance.name), !instance.targetModelType.isEmpty else {
-                throw CompilationDiagnostic(code: .duplicateRefinement, stage: .validation,
-                    path: "generatedModelInstances.\(instance.name)",
-                    expected: "a distinct bound generated-model type and instance",
-                    actual: instance.targetModelType,
-                    nextSafeAction: "Use a distinct let-bound generated model instance.")
-            }
-            try validateUnique(instance.fieldBindings.map(\.fieldName),
-                code: .duplicateRefinementMapping, path: "generatedModelInstances.\(instance.name).bindings")
-        }
-        let instanceNames = Set(generatedModelInstances.map(\.name))
         for refinement in generatedRefinements {
-            guard !occupied.contains(refinement.name), !instanceNames.contains(refinement.name) else {
+            guard !occupied.contains(refinement.name) else {
                 throw CompilationDiagnostic(code: .duplicateRefinement, stage: .validation,
                     path: "generatedRefinements.\(refinement.name)",
                     expected: "a property identity distinct from other declarations",
                     actual: refinement.name,
                     nextSafeAction: "Use a distinct let binding for the refinement.")
-            }
-            guard instanceNames.contains(refinement.instanceName) else {
-                throw CompilationDiagnostic(code: .unresolvedRefinementInstance, stage: .linking,
-                    path: "generatedRefinements.\(refinement.name).instance",
-                    expected: "a registered generated-model Instance",
-                    actual: refinement.instanceName,
-                    nextSafeAction: "Register the bound Instance before its Refinement.")
             }
             try validateUnique(refinement.fieldMappings.map(\.fieldName),
                 code: .duplicateRefinementMapping, path: "generatedRefinements.\(refinement.name).mappings")
@@ -495,28 +469,6 @@ extension TLASpec {
         semantics: CompiledSemantics
     ) throws -> [CompiledGeneratedModelRefinement] {
         try zip(generatedRefinements, layout.generatedRefinementProperties).map { refinement, property in
-            guard let instance = generatedModelInstances.first(where: { $0.name == refinement.instanceName }) else {
-                throw CompilationDiagnostic(code: .unresolvedRefinementInstance, stage: .linking,
-                    path: "generatedRefinements.\(refinement.name).instance",
-                    expected: "a registered generated-model Instance", actual: refinement.instanceName,
-                    nextSafeAction: "Register the bound Instance before its Refinement.")
-            }
-            let parameters = try instance.fieldBindings.map { binding in
-                let expression = try lowerer.refinementExpression(binding.source,
-                    at: "generatedModelInstances.\(instance.name).bindings.\(binding.fieldName)")
-                let requirements = expression.stateRequirements(operators: lowerer.operators)
-                guard requirements.variables.isEmpty && !requirements.requiresCompleteState else {
-                    throw CompilationDiagnostic(code: .stateDependentRefinementParameter, stage: .binding,
-                        path: "generatedModelInstances.\(instance.name).bindings.\(binding.fieldName)",
-                        expected: "a state-independent abstract configuration value",
-                        actual: "an expression that reads concrete model state",
-                        nextSafeAction: "Bind the abstract parameter from concrete configuration only.")
-                }
-                return CompiledGeneratedModelBinding(fieldName: binding.fieldName,
-                    value: .init(expression: expression, operators: lowerer.operators,
-                        actionDependencies: semantics.behavior.enabledActionDependencies), projected: binding.projected,
-                    expectedType: binding.valueType)
-            }
             let state = try refinement.fieldMappings.map { mapping in
                 let expression = try lowerer.refinementExpression(mapping.source,
                     at: "generatedRefinements.\(refinement.name).mappings.\(mapping.fieldName)")
@@ -526,9 +478,7 @@ extension TLASpec {
                     projected: mapping.projected, expectedType: mapping.valueType)
             }
             return .init(id: property.id, name: refinement.name,
-                instanceName: instance.name, targetModelType: instance.targetModelType,
-                destination: refinement.destination, behavior: refinement.behavior,
-                parameters: parameters, state: state)
+                target: refinement.target, behavior: refinement.behavior, state: state)
         }
     }
 
