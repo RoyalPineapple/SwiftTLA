@@ -96,11 +96,12 @@ extension SystemMachine {
     }
 
     /// Visits each distinct transition once, of every action or of the selected ones. False from `visit` stops.
-    private func visitSteps(selecting selected: (Action) -> Bool,
+    private func visitSteps(_ steps: [Step],
                             checking context: inout CheckingContext<CheckingRegisters>,
                             _ visit: (Step) throws -> Bool) throws -> Bool {
         var seen: Set<Transition> = [], found = false
-        for step in try steps(checking: &context) where selected(step.action) {
+        for step in steps {
+            try LinkedPreparation.checkCancellation()
             let transition = Transition(action: step.action, snapshot: step.machine.snapshot, outputs: step.outputs, inside: step.inside)
             guard seen.insert(transition).inserted else { continue }
             context.linkedStepRecorder?(step.inside, step.outputs)
@@ -114,12 +115,30 @@ extension SystemMachine {
 
     public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                 _ visit: (Action, Self) throws -> Bool) throws -> Bool {
-        try visitSteps(selecting: { _ in true }, checking: &context) { try visit($0.action, $0.machine) }
+        try visitSteps(steps(checking: &context), checking: &context) { try visit($0.action, $0.machine) }
     }
 
     public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                 _ visit: (Self) throws -> Bool) throws -> Bool {
-        try visitSteps(selecting: { $0 == action }, checking: &context) { try visit($0.machine) }
+        let selected = try steps(checking: &context).filter { $0.action == action }
+        return try visitSteps(selected, checking: &context) { try visit($0.machine) }
+    }
+
+    /// The system scheduler already computes every enabled turn together.
+    /// Index that row once, retaining candidate order, refused inputs and all
+    /// distinct reply batches. Count each capacity rejection at its actual step.
+    public func visitValidationOutcomes(
+        checking context: inout CheckingContext<CheckingRegisters>,
+        _ visit: (Action, Self) throws -> Bool,
+        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
+    ) throws -> Bool {
+        let candidates = try actionCandidates()
+        guard !candidates.isEmpty else { return false }
+        let groups = Result { Dictionary(grouping: try steps(checking: &context), by: \.action) }
+        return try visitValidationCandidates(candidates, visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
+            guard let selected = try groups.get()[action] else { return false }
+            return try visitSteps(selected, checking: &context) { try yield($0.machine) }
+        }
     }
 
     public func successors() throws -> [(action: Action, machine: Self)] {

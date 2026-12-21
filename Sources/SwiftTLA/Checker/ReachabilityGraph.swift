@@ -404,12 +404,24 @@ extension StateMachine {
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
     ) throws -> Bool {
+        try visitValidationCandidates(actionCandidates(), visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
+            try visitSuccessors(for: action, checking: &context, yield)
+        }
+    }
+
+    /// Keep action order and distinguish evaluation failures from throws in
+    /// the consumer, whether the machine produces one action or a whole row.
+    func visitValidationCandidates(
+        _ candidates: [Action], _ visit: (Action, Self) throws -> Bool,
+        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool,
+        outcomes: (Action, (Self) throws -> Bool) throws -> Bool
+    ) throws -> Bool {
         var found = false
-        for action in try actionCandidates() {
+        for action in candidates {
             var keepGoing = true
             var callbackFailed = false
             do {
-                let actionFound = try visitSuccessors(for: action, checking: &context) { successor in
+                let actionFound = try outcomes(action) { successor in
                     found = true
                     do {
                         keepGoing = try visit(action, successor)
