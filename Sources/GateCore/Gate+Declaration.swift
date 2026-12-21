@@ -14,6 +14,7 @@ extension Gate {
         package let claimIndices: [Int: Int]
         package let process: Model.Process?
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
+        package let witnessServices: Set<String>
         package let awaited: [String: Set<String>]
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
@@ -29,7 +30,8 @@ extension Gate {
         /// declaration ordinals and storage layout.
         package func forOwnPart(_ view: StructDeclSyntax) throws(HeaderError) -> Self? {
             guard header?.process != nil else { return nil }
-            return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], process: process, awaited: awaited,
+            return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], process: process, witnessServices: witnessServices,
+                awaited: awaited,
                 stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved)
         }
@@ -45,12 +47,13 @@ extension Gate {
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
             return .init(header: nil, model: nil, claimIndices: [:], process: nil,
-                awaited: [:], stepResults: [:], implicitSteps: [:], linkedCalls: [:], diagnostics: [issue], unresolved: [])
+                witnessServices: [], awaited: [:], stepResults: [:], implicitSteps: [:], linkedCalls: [:], diagnostics: [issue], unresolved: [])
         }
-        let (issues, awaited) = authoring(in: declaration, nestedInModel: nestedInModel)
+        let (issues, awaited, services) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
             return .init(header: header, model: nil, claimIndices: [:], process: nil,
-                awaited: awaited, stepResults: [:], implicitSteps: [:], linkedCalls: [:], diagnostics: issues, unresolved: [])
+                witnessServices: services, awaited: awaited, stepResults: [:], implicitSteps: [:], linkedCalls: [:],
+                diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
@@ -76,7 +79,7 @@ extension Gate {
             return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
         }
         return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
-            process: reader.resolvedProcess, awaited: awaited,
+            process: reader.resolvedProcess, witnessServices: services, awaited: awaited,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps, linkedCalls: reader.linkedCalls,
             diagnostics: [], unresolved: unresolved)
     }
