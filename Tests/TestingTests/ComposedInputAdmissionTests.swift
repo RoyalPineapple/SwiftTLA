@@ -11,7 +11,8 @@ struct ComposedInputAdmissionTests {
         for (index, action) in turns.enumerated() {
             let before = machine.snapshot
             var context = CheckingContext(registers: Machine.CheckingRegisters())
-            let checked = try #require(try machine.steps(checking: &context).first { $0.action == action })
+            let checkedSteps = try machine.steps(checking: &context)
+            let checked = try #require(checkedSteps.first { $0.action == action })
             #expect(throws: error) { try machine._liveInputOutcomes(action) }
             #expect(throws: error) { try machine.send(action) }
             #expect(machine.snapshot == before)
@@ -21,7 +22,8 @@ struct ComposedInputAdmissionTests {
             #expect(machine.snapshot == checked.machine.snapshot)
             #expect(try machine._systemModel().visit.visits == index + 1)
         }
-        let input = try #require(try machine._liveInputOutcomes(.press).first)
+        let inputOutcomes = try machine._liveInputOutcomes(.press)
+        let input = try #require(inputOutcomes.first)
         #expect(try input.machine._systemModel().doorbell.lamp.lit)
     }
 
@@ -39,7 +41,8 @@ struct ComposedInputAdmissionTests {
 
         let input = Machine.Action.refreshDirect
         #expect(try Machine._systemFormalCall(for: input).name == "refreshDirect")
-        let sent = try #require(try machine._liveInputOutcomes(input).first)
+        let sentOutcomes = try machine._liveInputOutcomes(input)
+        let sent = try #require(sentOutcomes.first)
         try machine.step(input)
         #expect(machine.snapshot == sent.machine.snapshot)
         #expect(try machine._systemModel().direct.requested)
@@ -50,7 +53,8 @@ struct ComposedInputAdmissionTests {
         let delivery = Machine.Action.deliver_self__send_service
         let pending = machine.snapshot
         var context = CheckingContext(registers: Machine.CheckingRegisters())
-        let checked = try #require(try machine.steps(checking: &context).first { $0.action == delivery })
+        let checkedSteps = try machine.steps(checking: &context)
+        let checked = try #require(checkedSteps.first { $0.action == delivery })
         #expect(throws: error) { try machine._liveInputOutcomes(delivery) }
         #expect(throws: error) { try machine.send(delivery) }
         #expect(machine.snapshot == pending)
