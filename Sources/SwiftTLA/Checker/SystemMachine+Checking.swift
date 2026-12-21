@@ -209,10 +209,9 @@ extension SystemMachine {
     public static var claimSwiftNames: [Property: String] {
         var names: [Property: String] = [:]
         for claim in Spec.claims {
-            if case .refinement(let name, _) = claim.kind {
-                names[claim.property] = name
-            } else {
-                names[claim.property] = claim.name
+            switch claim.kind {
+            case .refinement(let name, _), .invariant(let name, _): names[claim.property] = name
+            default: names[claim.property] = claim.name
             }
         }
         for member in Spec.members { names.merge(member.claimSwiftNames) { first, _ in first } }
@@ -241,7 +240,7 @@ extension SystemMachine {
             return model
         }
         for claim in Spec.claims where checking.contains(claim.property) {
-            if case .invariant(let holds) = claim.kind, try !holds(model()) { violated.append(claim.property) }
+            if case .invariant(_, let holds) = claim.kind, try !holds(model()) { violated.append(claim.property) }
         }
         for (index, member) in Spec.members.enumerated() {
             violated += try member.violated(snapshot.members[index], checking, level)

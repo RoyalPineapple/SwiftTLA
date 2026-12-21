@@ -191,6 +191,23 @@ extension SwiftEmitter {
         return declarations
     }
 
+    /// The parent projects the very same fields that storing a member writes.
+    private func ownedProjection(fields: String) -> String {
+        guard !model.surface.isOwnPart else { return "" }
+        let load = program.layout.parameters.isEmpty ? """
+            fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+                SwiftTLA._buildAuthoredModel { SystemModel(_swiftTLALoading: state) }
+            }
+            """ : ""
+        return """
+            @_documentation(visibility: internal)
+            public typealias _OwnedState = State
+            @_documentation(visibility: internal)
+            public static func _ownedState(_ _model: SystemModel) -> State { State(\(fields)) }
+            \(load)
+            """
+    }
+
     /// What a system needs to run this machine as a member: its step without the requests it made, which the system
     /// routes, its process turns, which are its inside steps, and the author's struct at its state, which the system's
     /// claims read.
@@ -246,6 +263,7 @@ extension SwiftEmitter {
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
+        \(ownedProjection(fields: fields))
         \(formalCall)
         \(try systemActionsSource())
         @_documentation(visibility: internal)

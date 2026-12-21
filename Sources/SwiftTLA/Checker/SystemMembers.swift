@@ -1362,7 +1362,7 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
 /// A claim over the full system, including its members and queued deliveries.
 public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     enum Kind: Sendable {
-        case invariant(@Sendable (Spec.Model) throws -> Bool)
+        case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
         case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
         case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, inout ReachabilityGraph<SystemMachine<Spec>>) throws
@@ -1373,9 +1373,9 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     let name: String
     let kind: Kind
 
-    public static func invariant(_ property: Spec.Property, name: String,
+    public static func invariant(_ property: Spec.Property, name: String, swiftName: String? = nil,
                                  _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
-        Self(property: property, name: name, kind: .invariant(holds))
+        Self(property: property, name: name, kind: .invariant(swiftName: swiftName ?? name, holds))
     }
 
     public static func reachable(_ property: Spec.Property, name: String,

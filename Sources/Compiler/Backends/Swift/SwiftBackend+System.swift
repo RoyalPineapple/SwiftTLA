@@ -1,3 +1,4 @@
+import struct SwiftTLACheckedModel.Model
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -26,16 +27,18 @@ extension SwiftBackend {
 
     /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
     /// members are emitted next to the system's.
-    package static func systemMembers(_ system: WiredSystemSyntax.System, typeName: String, own: MacroCompilation?,
-                                      sites: [String: String] = [:]) throws
-        -> [DeclSyntax] {
-        guard let own else { return try nativeDeclarations(systemSource(system, typeName: typeName, sites: sites)) }
+    package static func systemMembers(
+        _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:]
+    ) throws -> [DeclSyntax] {
+        let typeName = host.name.text
+        let queries = try SystemQueries(system, host: host, model: model, own: own)
+        let source = systemSource(system, typeName: typeName, sites: sites, queries: queries)
+        guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember, own.surface.authoredStruct?.process == nil else {
             throw SourceParseDiagnostic(message: "The own part of a model with members takes independent @Action steps: "
-                + "no Configuration and no @Process. A member may have a @Process.",
-                source: Syntax(SwiftSyntax.TokenSyntax.identifier(typeName)))
+                + "no Configuration and no @Process. A member may have a @Process.", source: host.name)
         }
-        return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName, sites: sites))
+        return try members(for: own.ownPart()) + nativeDeclarations(source)
     }
 
     /// The `@Linked` members the model's own code can send to through their doors: all of them, when the model has
@@ -51,7 +54,7 @@ extension SwiftBackend {
         return system.handlers.filter { linked.contains($0.memberHandle) }
     }
 
-    static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String]) -> String {
+    static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String], queries: SystemQueries) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         // Generated code reaches a member through its storage, `_name`: a `@Linked` member's property locks its getter,
@@ -270,7 +273,9 @@ extension SwiftBackend {
         let claims = system.claims.map { claim in
             let kind: String
             switch claim.kind {
-            case .invariant: kind = "invariant"
+            case .invariant:
+                return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
+                    + "swiftName: \(String(reflecting: claim.name))) { $0.\(name(claim.name)) }"
             case .reachable: kind = "reachable"
             case .temporal: kind = "temporal"
             case .refinement(let target, let behavior, let roles, let formalName):
@@ -432,8 +437,10 @@ extension SwiftBackend {
         /// The machine of the system, as a model holding it names it.
         public typealias Machine = \(checked)
 
-        /// The system as `SystemMachine` runs it: its members, its wiring and its claims, in the order written.
-        public enum \(specification): SwiftTLA.SystemSpecification {
+        \(queries.owner)
+
+        public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
+            \(queries.specification)
             public typealias Model = \(typeName)
             \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
             \(refinementConfiguration)
