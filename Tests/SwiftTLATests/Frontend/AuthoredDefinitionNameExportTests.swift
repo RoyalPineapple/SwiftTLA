@@ -1,4 +1,6 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import enum SwiftTLAGateCore.Gate
 @testable import UpstreamParity
 import SwiftTLACompilerSupport
@@ -28,6 +30,24 @@ struct AuthoredDefinitionNameExportTests {
         #expect(turn.bundle.tla.contains("AtLeastOne(\(parameter)) == IF \(parameter) < 1 THEN 1 ELSE \(parameter)"))
         #expect(try turn.definition("advance") == "count' = AtLeastOne(count)")
         #expect(!turn.bundle.tla.contains("__NamedCalls_resolvedFunction"))
+    }
+
+    @Test("The Swift helper and the exported operator share the name allocated beside a property")
+    func resolvesAHelperBesideAProperty() throws {
+        let file = Parser.parse(source: """
+            import SwiftTLA
+            @TLAModel struct Same {
+                private(set) var count = 0
+                private func count(_ input: Int) -> Int { input + 1 }
+                @Action mutating func add() { count = self.count(count) }
+            }
+            """)
+        let declaration = try #require(file.statements.last?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: declaration)
+        let model = try #require(try StructModelSyntax.read(declaration, checked: checked))
+        let helper = try #require(try model.namedHelpers().helpers.first)
+        #expect(checked.model?.helpers.first?.name.tla == "count_function")
+        #expect(try model.helperName(helper.declaration) == "count_function")
     }
 
     @Test("naming a definition leaves the checked names of the export unchanged")

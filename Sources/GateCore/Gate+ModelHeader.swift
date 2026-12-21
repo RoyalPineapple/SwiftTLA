@@ -125,4 +125,31 @@ extension Gate {
         let header = TLAPlusParser.Parser.parse(source: "---- MODULE \(name) ----\n====\n")
         return !header.hasError && header.module.header.name.text == name
     }
+
+    /// A report label may appear alongside a formal name in either order. Only
+    /// the formal name participates in TLA+ declarations and check selection.
+    package static func spellings(
+        _ attributes: AttributeListSyntax, acceptsLabel: Bool
+    ) throws(HeaderError) -> (formal: String?, label: String?) {
+        var formal: String?
+        var label: String?
+        for attribute in attributes {
+            guard let mark = attribute.as(AttributeSyntax.self), attributeName(mark) == Vocabulary.rename else { continue }
+            let argument = mark.argumentList?.first
+            let text = argument?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+            if argument?.label?.text == "label" {
+                guard acceptsLabel else { throw HeaderError(message: "A display label belongs on a property.", source: mark) }
+                guard label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
+                    throw HeaderError(message: "A property label requires one nonempty string literal without interpolation.", source: mark)
+                }
+                label = text
+            } else {
+                guard formal == nil, argument?.label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
+                    throw HeaderError(message: "Give one formal name with one @TLAName(\"Name\").", source: mark)
+                }
+                formal = text
+            }
+        }
+        return (formal, label)
+    }
 }

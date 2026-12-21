@@ -46,11 +46,11 @@ extension ParserSession {
         return try helperDefinitions(helpers, modelScope: .empty)
     }
 
-    func registerHelperSignatures(_ helpers: ModelHelperFunctions, forStructModel: Bool = false) throws(SourceParseDiagnostic) {
+    func registerHelperSignatures(_ helpers: ModelHelperFunctions, in model: StructModelSyntax? = nil) throws(SourceParseDiagnostic) {
         var signatures: [String: HelperSignature] = [:]
         var names = Set<String>()
         for helper in helpers.helpers {
-            let signature = try helperSignature(helper.declaration, forStructModel: forStructModel)
+            let signature = try helperSignature(helper.declaration, in: model)
             guard names.insert(signature.name).inserted else {
                 throw SourceParseDiagnostic(message: "Two model helpers have the formal name '\(signature.name)'.",
                     source: helper.declaration.name)
@@ -76,7 +76,7 @@ extension ParserSession {
         return definitions
     }
 
-    private func helperSignature(_ declaration: FunctionDeclSyntax, forStructModel: Bool)
+    private func helperSignature(_ declaration: FunctionDeclSyntax, in model: StructModelSyntax? = nil)
         throws(SourceParseDiagnostic) -> HelperSignature {
         let name = declaration.name.sourceIdentifierName
         guard let result = declaration.signature.returnClause?.type else {
@@ -110,8 +110,8 @@ extension ParserSession {
                 shape: helperShape(parameter.type, generics: generics, bindings: [:]),
                 typeName: generic ? nil : parameter.type.trimmedDescription))
         }
-        let isInstance = forStructModel && !declaration.modifiers.contains { $0.name.text == "static" }
-        let formalName = forStructModel ? try Self.structHelperName(declaration) : name
+        let isInstance = model != nil && !declaration.modifiers.contains { $0.name.text == "static" }
+        let formalName = try model?.helperName(declaration) ?? name
         return HelperSignature(name: formalName, isInstance: isInstance, generics: generics,
             parameters: parameters, result: result)
     }
@@ -305,7 +305,7 @@ extension ParserSession {
         guard !recordLinkedLibraryIssue(call, scope: scope) else { return nil }
         if let (library, function) = linkedLibraryFunction(call, scope: scope) {
             do {
-                let signature = try helperSignature(function, forStructModel: false)
+                let signature = try helperSignature(function)
                 guard let expression = decodeHelperApplication(call, signature: signature,
                     referenceName: "\(library)!\(signature.name)", scope: scope) else { return nil }
                 helperLibraryDependencies?.insert(library)

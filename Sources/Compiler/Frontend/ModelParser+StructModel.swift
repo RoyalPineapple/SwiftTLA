@@ -27,7 +27,7 @@ extension ModelParser {
         }
         let parser = session(authoredState)
         let helpers = try model.namedHelpers()
-        try parser.registerHelperSignatures(helpers, forStructModel: true)
+        try parser.registerHelperSignatures(helpers, in: model)
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
         specification.preferredStart = authoredState.preferredStart
         specification.outputCases = input.effectBinding == nil ? nil : parser.outputCases
