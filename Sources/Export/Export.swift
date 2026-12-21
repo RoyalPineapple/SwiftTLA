@@ -311,6 +311,7 @@ extension Model {
         declarations += translate.typeDeclarations
         declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
 
+        let configured = try translate.settings(&declarations)
         var prelude: [TLADeclaration] = []
         for definition in Prelude.closure(of: translate.prelude) {
             if let arity = definition.recursiveArity { prelude.append(.recursive(definition.name, arity: arity)) }
@@ -325,31 +326,7 @@ extension Model {
         for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
             checks.constants.append(.init(name: token, value: text))
         }
-        // A setting with a value is fixed for this run of TLC. One without is left to whoever
-        // runs TLC, and the configuration says so.
-        for (index, setting) in settings.enumerated() {
-            guard let value = setting.value else {
-                guard translate.words == nil else { throw ExportDefect("Supply every setting for a model using 64-bit integers") }
-                checks.constants.append(.init(name: names.settings[index], value: nil))
-                continue
-            }
-            guard value.isConfigurationValue else {
-                throw ExportDefect("the value of `\(setting.name.swift)` cannot be written in a configuration file yet")
-            }
-            if let words = translate.words {
-                let name = TLAName(words.prefix + "Setting" + String(index))!
-                var conditions: [TLA] = []
-                let definition = try translate.fixed(value, &conditions)
-                declarations.append(.define(name, as: definition))
-                for condition in conditions { declarations.append(.assume(condition)) }
-                checks.constants.append(.init(name: names.settings[index], value: name.text, replacement: true))
-                continue
-            }
-            var traps: [TLA] = []
-            let written = try translate.configuration(value, &traps)
-            guard traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
-            checks.constants.append(.init(name: names.settings[index], value: written.text))
-        }
+        checks.constants += configured
         // A pool is a set of model values. An unspecified size leaves the set open for the check.
         for (index, pool) in names.poolDefinitions.enumerated() {
             let ids = pool.size == nil ? nil : "{\(pool.ids.joined(separator: ", "))}"
@@ -406,6 +383,36 @@ extension Model {
 }
 
 extension Translator {
+    /// TLC's configuration grammar has no tuples, records or functions. Bind those
+    /// settings to definitions in the module, before collecting the required imports.
+    func settings(_ declarations: inout [TLADeclaration]) throws(ExportDefect) -> [ExportedConfiguration.Constant] {
+        var constants: [ExportedConfiguration.Constant] = []
+        for (index, setting) in model.settings.enumerated() {
+            let name = names.settings[index]
+            guard let value = setting.value else {
+                guard words == nil else { throw ExportDefect("Supply every setting for a model using 64-bit integers") }
+                constants.append(.init(name: name, value: nil))
+                continue
+            }
+            guard value.isSettingLiteral, !value.canTrapItself else {
+                throw ExportDefect("the value of `\(setting.name.swift)` must be a literal that cannot trap")
+            }
+            var traps: [TLA] = []
+            let direct = words == nil && value.isConfigurationValue
+            let written = direct ? try configuration(value, &traps) : try fixed(value, &traps)
+            guard words != nil || traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
+            if direct {
+                constants.append(.init(name: name, value: written.text))
+            } else {
+                let definition = names.fresh((words?.prefix ?? "__SwiftTLA") + "Setting" + String(index))
+                declarations.append(.define(definition, as: written))
+                for condition in traps { declarations.append(.assume(condition)) }
+                constants.append(.init(name: name, value: definition.text, replacement: true))
+            }
+        }
+        return constants
+    }
+
     /// A configuration names the formal value itself, even when its module identifier moved aside.
     func configuration(_ value: Expr, _ traps: inout [TLA]) throws(ExportDefect) -> TLA {
         if case .setLiteral(let members) = value.kind {
@@ -422,6 +429,16 @@ extension Translator {
 }
 
 extension Expr {
+    var isSettingLiteral: Bool {
+        switch kind {
+        case .bool, .int, .string, .none: true
+        case .enumCase, .record, .arrayLiteral, .dictionaryLiteral, .setLiteral,
+            .apply(.intNegate, _), .apply(.optionalSome, _), .apply(.fixedDomain, _):
+            children.allSatisfy(\.isSettingLiteral)
+        default: false
+        }
+    }
+
     /// What a TLC configuration file can hold: numbers, strings, booleans and sets of them.
     var isConfigurationValue: Bool {
         switch kind {
