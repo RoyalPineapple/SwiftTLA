@@ -171,6 +171,6 @@ package final class LinkedCapture<Machine: StateMachine> {
         let result = try LinkedSearch.Analysis.prepare([node], children: children, limit: limit,
                                                        storage: storage, captured: .init(graph: graph, keys: keys))[0]
         guard result.table != nil, let receipt = result.receipt, receipt.handle != nil else { return nil }
-        return receipt.summary(built: !receipt.loaded, partitioned: result.partitioned)
+        return receipt
     }
 }

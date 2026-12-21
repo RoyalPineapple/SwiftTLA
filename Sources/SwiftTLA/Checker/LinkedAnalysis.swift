@@ -3,7 +3,7 @@ import Foundation
 extension LinkedSearch {
     struct Analysis {
         var origin: String?
-        var receipt: LinkedReceipt?
+        var receipt: LinkedReductionSummary?
         var table: Table?
         var discovered: Int?
         var partitioned = false
@@ -43,9 +43,14 @@ extension LinkedSearch {
                     return payloads
                 })
                 for (index, item) in receipts.enumerated() {
-                    let behavior = try? results[index].table?.archive?.canonicalBehavior().data
-                    results[index].receipt = LinkedReceipt(handle: item.handle, loaded: item.loaded, bytes: item.bytes,
-                                                           behavior: behavior.map(storage.digest))
+                    let result = results[index]
+                    guard let table = result.table else { continue }
+                    let behavior = try? table.archive?.canonicalBehavior().data
+                    results[index].receipt = LinkedReductionSummary(
+                        handle: item.handle, behavior: behavior.map(storage.digest), loaded: item.loaded,
+                        built: result.discovered != nil, partitioned: result.partitioned, bytes: item.bytes,
+                        states: result.states, edges: result.edges, classes: table.classes,
+                        operations: nodes[index].route?.operations?.sorted())
                 }
             } else {
                 try explore(nodes, missing: Array(nodes.indices), children: children, limit: limit, results: &results, captured: captured)
