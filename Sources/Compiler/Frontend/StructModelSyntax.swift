@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
+import struct SwiftTLACheckedModel.Name
 import enum SwiftTLAGateCore.InPlaceStepSyntax
 
 /// A model written as one Swift struct. Stored properties declare configuration and state,
@@ -184,7 +185,35 @@ package struct StructModelSyntax {
     /// The claims of `role` the machine reads from the author's struct, in source order. Empty when the model keeps
     /// its generated claims.
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
-        properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
+        if let checkedModel {
+            func names(_ name: SwiftTLACheckedModel.Name) -> (String, String) {
+                let swift = TokenSyntax.identifier(name.swift).sourceIdentifierName
+                return (name.tla ?? swift, swift)
+            }
+            switch role {
+            case .stateView:
+                return checkedModel.helpers.filter { $0.isStateView && $0.value.queriedActions.isEmpty }.map { names($0.name) }
+            case .fairness:
+                // Fairness methods are called with their population, not as zero-argument getters.
+                let getters = Set(properties.filter { $0.declaration.is(VariableDeclSyntax.self) }.map(\.name))
+                return checkedModel.fairnessGroups.map { names($0.name) }.filter { getters.contains($0.0) }
+            case .temporal, .symmetry: return []
+            default:
+                let kind: SwiftTLACheckedModel.Model.Claim.Role
+                switch role {
+                case .invariant: kind = .invariant
+                case .reachable: kind = .reachable
+                case .assumption: kind = .assumption
+                case .actionConstraint: kind = .actionConstraint
+                case .constraint: kind = .constraint
+                default: return []
+                }
+                return checkedModel.claims.filter { $0.role == kind }.map { names($0.name) }
+            }
+        }
+        // A macro callback can lack sibling declarations. In that case the module gate
+        // checks the body, while Swift still needs call sites for the declared properties.
+        return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if let method = property.declaration.as(FunctionDeclSyntax.self) {
                 return role == .actionConstraint ? (property.name, method.name.sourceIdentifierName) : nil
             }

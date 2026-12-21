@@ -53,6 +53,7 @@ extension Gate {
     fileprivate static let unsafeNames: Set<String> = ["Unmanaged", "withoutActuallyEscaping", "unowned", "unsafe"]
 
     package enum AuthoringRule: String, CaseIterable, Sendable {
+        case oldWord = "renamed-model-word"
         case mutatingAccess = "mutating-method-access"
         case settableState = "settable-state"
         case staticStoredVar = "static-stored-var"
@@ -100,6 +101,7 @@ private struct Pass {
     }
 
     mutating func run() {
+        if let old = Gate.oldWord(in: model) { report(.oldWord, at: old.call.calledExpression, old.message) }
         let awaited = processMethods()
         // A well-placed `@Step` keeps the rules of a step even when nothing awaits it.
         let awaitedIDs = Set(awaited.map(\.id))
