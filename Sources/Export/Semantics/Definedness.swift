@@ -10,17 +10,23 @@ enum Defined {
     static func all(_ parts: [TLA?]) -> TLA? {
         let present = parts.compactMap { $0 }
         guard let first = present.first else { return nil }
-        return present.dropFirst().reduce(first) { .infix(.and, $0, $1) }
+        var condition = present.dropFirst().reduce(first) { .infix(.and, $0, $1) }
+        if let last = present.last, present.count > 1, present.contains(where: { $0.failure != nil }) {
+            condition.failure = present.dropLast().reversed().reduce(last.failure) { later, earlier in
+                OrderedFailure.either(earlier, later, earlier.failure)
+            }
+        }
+        return condition
     }
 
     /// The part is evaluated only when `condition` holds.
     static func when(_ condition: TLA, _ part: TLA?) -> TLA? {
-        part.map { .infix(.implies, condition, $0) }
+        part.map { .infix(.implies, condition, $0).reporting($0.failure) }
     }
 
     /// The part is evaluated only when `condition` does not hold.
     static func unless(_ condition: TLA, _ part: TLA?) -> TLA? {
-        part.map { .infix(.or, condition, $0) }
+        part.map { .infix(.or, condition, $0).reporting($0.failure) }
     }
 
     /// One of two parts is evaluated, by `condition`.
@@ -29,18 +35,18 @@ enum Defined {
         case (nil, nil): nil
         case (let yes?, nil): when(condition, yes)
         case (nil, let no?): unless(condition, no)
-        case (let yes?, let no?): .ifThenElse(condition, yes, no)
+        case (let yes?, let no?): .ifThenElse(condition, yes, no).reporting(OrderedFailure.either(condition, yes.failure, no.failure))
         }
     }
 
     /// The part reads a `let` that holds `value`.
     static func binding(_ name: TLAName, _ value: TLA, _ part: TLA?) -> TLA? {
-        part.map { .letIn(name, value, $0) }
+        part.map { .letIn(name, value, $0).reporting($0.failure?.binding(name, value)) }
     }
 
     /// The part is evaluated for members of `domain`. Swift may stop early, in an order a set
     /// does not fix, so the condition asks for every member.
     static func forEach(_ variable: TLAName, in domain: TLA, _ part: TLA?) -> TLA? {
-        part.map { .quantified(.forAll, variable, in: domain, $0) }
+        part.map { .quantified(.forAll, variable, in: domain, $0).reporting($0.failure == nil ? nil : .unordered) }
     }
 }

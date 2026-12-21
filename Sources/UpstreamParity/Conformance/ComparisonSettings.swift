@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLACheckedModel
 
-private typealias Literal = SwiftTLACheckedModel.Expr
+typealias Literal = SwiftTLACheckedModel.Expr
 
 extension Model {
     /// Generated configurations project the Swift property name, even for a
@@ -35,7 +35,7 @@ extension TLAValue {
         .invalidField(record: span.file, field: "configuration value of type \(type)")
     }
 
-    fileprivate func literal(of type: ModelType, at span: SourceSpan) throws -> Literal {
+    func literal(of type: ModelType, at span: SourceSpan) throws -> Literal {
         switch (self, type) {
         case (.bool(let value), .bool): return .bool(value, at: span)
         case (.int(let value), .int): return .int(value, at: span)

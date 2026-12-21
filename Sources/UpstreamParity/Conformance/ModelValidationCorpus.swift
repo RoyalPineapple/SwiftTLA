@@ -39,12 +39,12 @@ private let checkedFixtures: [PortModel] = [
           scenarios: { ConditionalTemporalClaims.scenarios() }),
     .init(id: "transition-property-claims", file: "ValidationModels/TransitionPropertyClaims.swift",
           scenarios: { try TransitionPropertyClaims.scenarios() }),
+    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() }),
     .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
 ]
 
 private let fixtureModelRegistrations: [PortModel] = checkedFixtures + [
-    .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
-    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() })
+    .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] })
 ]
 
 private let fixtureRefinementSources = [

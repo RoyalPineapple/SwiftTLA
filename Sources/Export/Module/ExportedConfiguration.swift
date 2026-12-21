@@ -108,6 +108,10 @@ package struct ExportedConfiguration: Equatable, Sendable {
 
     var temporalPartitions: [TLAName: [Partition]] = [:]
     var initialFailure: TLAName?
+    /// Unlike the safety invariant over all inputs, these take the actual arguments of a send.
+    var actionSafety: [TLAName: TLAName] = [:]
+    var actionFailure: [TLAName: TLAName] = [:]
+    var unorderedFailures: Set<TLAName> = []
 
     var constantLines: [String] {
         var lines: [String] = []
