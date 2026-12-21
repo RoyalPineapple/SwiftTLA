@@ -64,12 +64,51 @@ extension Gate {
 }
 
 extension Gate {
-    /// Only unqualified optional constructors are shorthand for a payload or its absence.
+    /// Swift's conditional `condition ? then : else`. The parse leaves it in a flat operator sequence; `?:` binds
+    /// looser than every operator the model language reads, so the condition is everything before the first `?`.
+    package static func swiftConditional(_ expression: ExprSyntax) -> (condition: ExprSyntax, then: ExprSyntax, else: ExprSyntax)? {
+        if let ternary = expression.as(TernaryExprSyntax.self) {
+            return (ternary.condition, ternary.thenExpression, ternary.elseExpression)
+        }
+        guard let sequence = expression.as(SequenceExprSyntax.self) else { return nil }
+        let elements = Array(sequence.elements)
+        guard let index = elements.firstIndex(where: { $0.is(UnresolvedTernaryExprSyntax.self) }),
+              index > 0, index < elements.count - 1,
+              let ternary = elements[index].as(UnresolvedTernaryExprSyntax.self) else { return nil }
+        func joined(_ part: ArraySlice<ExprSyntax>) -> ExprSyntax? {
+            guard let first = part.first else { return nil }
+            return part.count == 1 ? first : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(Array(part))))
+        }
+        guard let condition = joined(elements[..<index]), let otherwise = joined(elements[(index + 1)...]) else { return nil }
+        return (condition, ternary.thenExpression, otherwise)
+    }
+
+    /// Optional step results are either constructors, conditional returns, or
+    /// values whose type determines whether Swift promotes them to an optional.
     package enum OptionalValue {
         case absent
         case present(ExprSyntax)
+        case conditional(ExprSyntax, then: ExprSyntax, else: ExprSyntax)
 
         package init?(_ expression: ExprSyntax) {
+            if let group = expression.as(TupleExprSyntax.self), group.elements.count == 1,
+               let only = group.elements.first, only.label == nil {
+                guard let inner = Self(only.expression) else { return nil }
+                self = inner
+                return
+            }
+            if let branch = Gate.swiftConditional(expression) {
+                self = .conditional(branch.condition, then: branch.then, else: branch.else)
+                return
+            }
+            if let branch = expression.as(IfExprSyntax.self), branch.conditions.count == 1,
+               case .expression(let condition)? = branch.conditions.first?.condition,
+               branch.body.statements.count == 1, let yes = branch.body.statements.first?.item.as(ExprSyntax.self),
+               case .codeBlock(let other)? = branch.elseBody, other.statements.count == 1,
+               let no = other.statements.first?.item.as(ExprSyntax.self) {
+                self = .conditional(condition, then: yes, else: no)
+                return
+            }
             if expression.is(NilLiteralExprSyntax.self) {
                 self = .absent
                 return

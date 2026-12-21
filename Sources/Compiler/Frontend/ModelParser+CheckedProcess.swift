@@ -55,7 +55,7 @@ extension ParserSession {
             let completed = try bindings.move(call.completed)
             let other = try call.otherwise.map(bindings.move) ?? completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
-                onFalse: other, onNil: call.absent.map(bindings.move))
+                onFalse: other, onNil: call.absent.map(bindings.move), conditional: call.conditional)
             guard let arguments = try call.arguments(reading: bindings.expression) else { throw bindings.unsupported }
             var scope = sourceScope
             for (input, value) in arguments {

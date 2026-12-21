@@ -68,6 +68,7 @@ extension ParserSession {
         let completed: [AlgorithmStatementModel]
         let onFalse: [AlgorithmStatementModel]
         let onNil: [AlgorithmStatementModel]?
+        let conditional: Bool
     }
 
     func processBody(
@@ -79,21 +80,25 @@ extension ParserSession {
         algorithmSourceDiagnostic = nil
         let kind = action.turnResult.kind
         func result(_ payload: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
-            if let onNil = paths.onNil {
-                return immediateBooleanReturn(payload, scope: local, paths: paths, onNil: onNil)
+            let expression: ExprSyntax
+            if paths.conditional || paths.onNil != nil, let shape = Gate.OptionalValue(payload) {
+                switch shape {
+                case .absent: return paths.onNil ?? save?(nil)
+                case .present(let wrapped): expression = wrapped
+                case .conditional(let condition, let yes, let no):
+                    guard let test = decodeTypedFacadeValue(condition, scope: local, expectedType: .bool),
+                          let positive = result(yes, local), let negative = result(no, local) else { return nil }
+                    return [.ifElse(test, positive, negative)]
+                }
+            } else {
+                expression = payload
             }
             if let save {
-                let expression: ExprSyntax
-                switch Gate.OptionalValue(payload) {
-                case .absent: return save(nil)
-                case .present(let value): expression = value
-                case nil: expression = payload
-                }
                 guard let value = decodeTypedFacadeValue(expression, scope: local) else { return nil }
                 return save(value)
             }
-            guard let value = decodeTypedFacadeValue(payload, scope: local) else { return nil }
-            guard kind == .boolean || kind == .progressBoolean else { return nil }
+            guard kind == .boolean || kind == .progressBoolean || paths.onNil != nil,
+                  let value = decodeTypedFacadeValue(expression, scope: local, expectedType: .bool) else { return nil }
             return [.ifElse(value, paths.completed, paths.onFalse)]
         }
 
@@ -145,33 +150,5 @@ extension ParserSession {
                 message: algorithmParseFailure ?? "Unsupported process step.", source: action.function)
         }
         return effectBinding == nil ? statements : ProcessStepRequests.assignedOnce(statements)
-    }
-
-    private func immediateBooleanReturn(
-        _ syntax: ExprSyntax,
-        scope: TypedFacadeScope,
-        paths: TurnPaths,
-        onNil: [AlgorithmStatementModel]
-    ) -> [AlgorithmStatementModel]? {
-        if let group = syntax.as(TupleExprSyntax.self), group.elements.count == 1,
-           let element = group.elements.first, element.label == nil {
-            return immediateBooleanReturn(element.expression, scope: scope, paths: paths, onNil: onNil)
-        }
-        if let constructor = Gate.OptionalValue(syntax) {
-            switch constructor {
-            case .absent: return onNil
-            case .present(let payload):
-                guard let value = decodeTypedFacadeValue(payload, scope: scope, expectedType: .bool) else { return nil }
-                return [.ifElse(value, paths.completed, paths.onFalse)]
-            }
-        }
-        if let conditional = Self.swiftConditional(syntax),
-           let test = decodeTypedFacadeValue(conditional.condition, scope: scope, expectedType: .bool),
-           let yes = immediateBooleanReturn(conditional.then, scope: scope, paths: paths, onNil: onNil),
-           let no = immediateBooleanReturn(conditional.else, scope: scope, paths: paths, onNil: onNil) {
-            return [.ifElse(test, yes, no)]
-        }
-        guard let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: .bool) else { return nil }
-        return [.ifElse(value, paths.completed, paths.onFalse)]
     }
 }
