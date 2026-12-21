@@ -62,3 +62,36 @@ struct ExportNameTests {
         #expect(throws: ExportDefect.self) { try model.exported() }
     }
 }
+
+extension ExportNameTests {
+    @Test func propertiesAndFieldsUseTheNativeMachineSpellingAfterEscaping() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Names {
+                private(set) var WF_total = 0
+                private(set) var _WF_total = 2
+                @Action mutating func reset() { WF_total = _WF_total }
+                @TLAName("SF_valid") @Invariant var valid: Bool { WF_total <= _WF_total }
+                @Temporal var Spec: TemporalProperty { .eventually(WF_total == 2) }
+            }
+            """, file: "Names.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.tla.contains("reset ==\n    /\\ _WF_total__2' = _WF_total"))
+        #expect(module.tla.contains("_SF_valid == _WF_total__2 <= _WF_total"))
+        #expect(module.configuration.contains("INVARIANT _SF_valid"))
+        #expect(module.configuration.contains("PROPERTY Spec__2"))
+        #expect(module.configuration.hasPrefix("SPECIFICATION Spec\n"))
+    }
+
+    @Test(arguments: ["Init", "vars", "WF_counter", "IF", "TRUE"])
+    func anUnavailableExactFieldNameCannotBeChangedToAnotherSpelling(name: String) throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Exact {
+                @TLAName("\(name)") private(set) var x = 0
+                @Action mutating func reset() { x = 0 }
+            }
+            """, file: "Exact.swift")
+        let model = try #require(result.models.first)
+        #expect(throws: ExportDefect.self) { try model.exported() }
+    }
+}

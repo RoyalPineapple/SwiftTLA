@@ -127,15 +127,16 @@ struct Names {
         for setting in model.settings { try properties(setting.type) }
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
-        var wantedFields = try names(model.fields.map(\.name))
-        settings = try names(model.settings.map(\.name))
+        var wantedFields = try Self.declarations(model.fields.map(\.name), role: .field)
+        settings = try Self.declarations(model.settings.map(\.name), role: .setting)
         poolDefinitions = definitions
         pools = try names(definitions.map { Name($0.model + "IDs") })
         symmetries = try names(model.symmetries.map(\.name))
         groups = try names(model.fairnessGroups.map(\.name))
         actions = try names(model.actions.map(\.name))
-        claims = try names(model.claims.map(\.name))
-        temporals = try names(model.temporals.map(\.name))
+        let properties = try Self.declarations(model.claims.map(\.name) + model.temporals.map(\.name), role: .property)
+        claims = Array(properties.prefix(model.claims.count))
+        temporals = Array(properties.dropFirst(model.claims.count))
         temporalsDefined = temporals.map { TLAName($0.text + "_defined")! }
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }

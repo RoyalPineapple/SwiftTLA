@@ -1,3 +1,5 @@
+import SwiftTLAFormalStrings
+
 package enum VariableOrigin: Sendable, Equatable {
   case source
   case compiler
@@ -262,10 +264,10 @@ public enum StandardModule: String, Sendable, Hashable, CaseIterable {
 
   package var exportedDeclarationNames: Set<String> {
     switch self {
-    case .integers: ["Int", "Nat"]
+    case .integers: DeclarationNames.integers
     case .naturals: ["Nat"]
-    case .finiteSets: ["IsFiniteSet", "Cardinality"]
-    case .sequences: ["Seq", "Len", "Append", "Head", "Tail", "SubSeq", "SelectSeq"]
+    case .finiteSets: DeclarationNames.finiteSets
+    case .sequences: DeclarationNames.sequences
     case .tlc: ["Print", "PrintT", "Assert", "JavaTime", "TLCGet", "TLCSet",
                 "Permutations", "SortSeq", "RandomElement", "Any", "ToString", "TLCEval"]
     case .randomization: ["RandomSubset", "RandomSetOfSubsets", "TestRandomSetOfSubsets"]
