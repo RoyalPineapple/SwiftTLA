@@ -78,6 +78,21 @@ struct MutatingHelperTests {
         #expect(module.tla.contains("amount2"))
     }
 
+    @Test func aMethodNamedAssertPerformsItsWrite() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Shadow {
+                private(set) var value = 0
+                private mutating func assert(_ test: Bool) { value = test ? 1 : 2 }
+                @Action mutating func mutate() { assert(false) }
+            }
+            """, file: "Shadow.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let tla = try model.exported().tla
+        #expect(tla.contains("value' = (IF test THEN 1 ELSE 2)"))
+        #expect(!tla.contains("mutate_defined == FALSE"))
+    }
+
     @Test(arguments: [
         "private mutating func change() { change() }",
         "private mutating func change() { other() }; private mutating func other() { change() }",

@@ -440,9 +440,12 @@ struct ExprReader {
             let result = try read(last.expression, &scope, expecting: expecting)
             return try apply(.recordReturning, [value, result], call, span(call))
         }
-        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-            scope.localFunctions.contains(where: { $0.function.name == name }) || scope.forwarded[name] != nil {
-            return try helperCall(name, call, &scope)
+        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text {
+            if scope.localFunctions.contains(where: { $0.function.name == name }) || scope.forwarded[name] != nil {
+                return try helperCall(name, call, &scope)
+            }
+            let qualified = scope.library.map { "\($0).\(name)" } ?? name
+            if scope.specializations.templates[qualified] != nil { return try helperCall(qualified, call, &scope) }
         }
         if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {

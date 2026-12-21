@@ -13,7 +13,8 @@ extension ModelParser {
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
-                configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
+                configurationFields: configurationFields, authoredState: authoredState,
+                structActions: model.actions + (model.checkedProcess == nil ? [] : model.procedureTurns.map(\.turn)),
                 modelDeclaration: model.model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
         }
