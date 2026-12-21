@@ -10,10 +10,10 @@ struct CounterRefinementTests {
     @Test("Two outstanding reads allow a lost increment")
     func lostUpdate() throws {
         var machine = try #require(SplitCounterChecks.upstream.request.initialMachines().first)
-        try machine.send(.read(thread: 1))
-        try machine.send(.read(thread: 2))
-        try machine.send(.write(thread: 1))
-        try machine.send(.write(thread: 2))
+        try machine.send(.read(process: 1))
+        try machine.send(.read(process: 2))
+        try machine.send(.write(process: 1))
+        try machine.send(.write(process: 2))
         #expect(machine.state.counter == 1)
         #expect(try machine.successors().isEmpty)
 
@@ -29,11 +29,11 @@ struct CounterRefinementTests {
     @MainActor
     func lockedIncrement() throws {
         var machine = try #require(LockedCounterChecks.upstream.request.initialMachines().first)
-        try machine.send(.read(thread: 1))
-        #expect(try machine.successors().map { $0.0 } == [.write(thread: 1)])
-        try machine.send(.write(thread: 1))
-        try machine.send(.read(thread: 2))
-        try machine.send(.write(thread: 2))
+        try machine.send(.read(process: 1))
+        #expect(try machine.successors().map { $0.0 } == [.write(process: 1)])
+        try machine.send(.write(process: 1))
+        try machine.send(.read(process: 2))
+        try machine.send(.write(process: 2))
         #expect(machine.state.counter == 2)
         #expect(machine.state.lockOwner == 0)
         #expect(try machine.successors().isEmpty)

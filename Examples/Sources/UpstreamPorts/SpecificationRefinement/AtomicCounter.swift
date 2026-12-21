@@ -4,19 +4,17 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAName("abstract") @TLAModel
+@TLAName("abstract") @TLAModel(refinementTarget: true)
 package struct AtomicCounter {
-    package enum Phase: String, CaseIterable, Hashable, Sendable {
-        case start
-        case done
-    }
-
-    @TLAName("pc") private(set) package var phase: TotalMap<Int, Phase> = TotalMap(keys: 1...2, repeating: Phase.start)
     private(set) package var counter = 0
 
-    @TLAName("Next") @Action mutating func increment(@In(1...2) thread: Int) throws {
-        try #when(phase[thread] == .start)
-        phase[thread] = .done
+    // Upstream's Spec has no fairness, so every step may wait forever.
+    @TLAName("thread") @Process
+    private static func thread(@In(1...2) id: Int) async throws {
+        try await increment(id)
+    }
+
+    @TLAName("start") @Unfair @Step private mutating func increment(_ id: Int) {
         counter += 1
     }
 }
