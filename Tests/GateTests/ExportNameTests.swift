@@ -95,3 +95,21 @@ extension ExportNameTests {
         #expect(throws: ExportDefect.self) { try model.exported() }
     }
 }
+
+extension ExportNameTests {
+    @Test func aReservedBinderDoesNotCaptureAFieldOrAnotherEscapedBinder() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Collision {
+                private(set) var _CASE = 0
+                @Action mutating func add(@In(0...1) CASE: Int) { _CASE += CASE }
+                @Invariant var safe: Bool {
+                    Set([0, 1]).allSatisfy { CASE in Set([2, 3]).allSatisfy { _CASE in CASE < _CASE } }
+                }
+            }
+            """, file: "Collision.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.tla.contains("add(_CASE4) == _CASE' = _CASE + _CASE4"))
+        #expect(module.tla.contains("\\A _CASE3 \\in {0, 1} : \\A _CASE2 \\in {2, 3} : _CASE3 < _CASE2"))
+    }
+}

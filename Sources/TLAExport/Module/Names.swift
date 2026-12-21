@@ -216,13 +216,13 @@ struct Names {
 
         // A parameter, a `let` and a bound variable are seen only inside their definition, and
         // SANY refuses one that is also a definition. So such a name moves aside.
-        var wantedLocals = try names(model.locals.map(\.name))
+        var wantedLocals = try Self.declarations(model.locals.map(\.name), role: .binder)
         var perHelper: [[TLAName]] = []
-        for helper in model.helpers { perHelper.append(try names(helper.parameters.map(\.name))) }
+        for helper in model.helpers { perHelper.append(try Self.declarations(helper.parameters.map(\.name), role: .binder)) }
         var perAction: [[TLAName]] = []
-        for action in model.actions { perAction.append(try names(action.parameters.map(\.name))) }
+        for action in model.actions { perAction.append(try Self.declarations(action.parameters.map(\.name), role: .binder)) }
         var perTemporal: [[TLAName]] = []
-        for temporal in model.temporals { perTemporal.append(try names(temporal.parameters.map(\.name))) }
+        for temporal in model.temporals { perTemporal.append(try Self.declarations(temporal.parameters.map(\.name), role: .binder)) }
         let inner = wantedLocals + perAction.flatMap { $0 } + perHelper.flatMap { $0 } + perTemporal.flatMap { $0 }
         var taken = Set((authored + inner).map(\.text))
         let declared = Set(authored)
