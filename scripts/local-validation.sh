@@ -358,8 +358,8 @@ run_guarded() {
             printf '%s\n' 'swiftpm-local-validation-macro-sources-v1'
             git ls-files --cached --others --exclude-standard -z -- \
                 Sources/SwiftTLA Sources/Compiler Sources/ModelPlugin Sources/DeclarationPlugin Sources/Macros Sources/Declarations \
-                Sources/GateCore Sources/CheckedModel Sources/OutputGraph Sources/FormalStrings Sources/ModelPluginMacro \
-                Sources/CompilerSupport Sources/ModelExpansion Sources/DeclarationExpansion Sources/StandardLibraries \
+                Sources/GateCore Sources/CheckedModel Sources/OutputGraph Sources/FormalStrings Sources/IntegerEncoding \
+                Sources/ModelPluginMacro Sources/CompilerSupport Sources/ModelExpansion Sources/DeclarationExpansion Sources/StandardLibraries \
                 Examples/Plugins Examples/Sources/UpstreamPorts/KeyValueStore/Modules |
                 while IFS= read -r -d '' input_path; do
                     if [[ -f "$input_path" && ! -L "$input_path" ]]; then
