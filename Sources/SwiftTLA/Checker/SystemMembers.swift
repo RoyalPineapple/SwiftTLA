@@ -32,6 +32,14 @@ public protocol SystemMemberMachine: StateMachine {
     static func _systemFormalCall(for action: Action) throws -> FormalActionCall
     /// Deliver only to a checked wait slot of this particular machine.
     func _systemReceiving(_ response: TransitionEffectObservation, address: LinkedReturnAddress) throws -> Self
+    /// Generated identities and typed bindings for reusable checker evidence.
+    /// A machine without the complete binding is always checked locally.
+    @_documentation(visibility: internal)
+    static var _compiledSwiftDigest: String? { get }
+    @_documentation(visibility: internal)
+    func _reductionConfiguration() throws -> TLAStateProjection?
+    @_documentation(visibility: internal)
+    func _restoringReductionState(_ state: TLAStateProjection) throws -> Self?
     static var _hasReplies: Bool { get }
     static func _hasReply(_ action: Action) -> Bool
     /// The machine after a step without the requests the step made, and those requests, in order.
@@ -92,6 +100,9 @@ extension SystemMemberMachine {
     public func _systemReceiving(_: TransitionEffectObservation, address _: LinkedReturnAddress) throws -> Self {
         throw SystemMachineError.memberMismatch
     }
+    public static var _compiledSwiftDigest: String? { nil }
+    public func _reductionConfiguration() throws -> TLAStateProjection? { nil }
+    public func _restoringReductionState(_ state: TLAStateProjection) throws -> Self? { nil }
     public static var _hasReplies: Bool { false }
     public static func _hasReply(_: Action) -> Bool { false }
 
