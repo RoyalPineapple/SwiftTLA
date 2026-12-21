@@ -32,6 +32,26 @@ struct LinkedMemberExportTests {
         #expect(!result.models.contains { $0.name.swift == "LinkedDoorbell" })
     }
 
+    @Test(arguments: ["@Owned @Linked", "@Linked @Owned"])
+    func aMemberCannotHaveBothMarks(marks: String) throws {
+        let source = """
+            @TLAModel struct Bell {
+                private(set) var rings = 0
+                @Action mutating func ring() { rings += 1 }
+            }
+            @TLAModel struct Door {
+                \(marks) private(set) var bell = Bell()
+                private(set) var opened = false
+                @Action mutating func open() { opened = true }
+            }
+            """
+        let result = Gate.check(source: source, file: "Door.swift")
+        #expect(!result.models.contains { $0.name.swift == "Door" })
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.message == "A member is @Owned or @Linked, not both.")
+        #expect(String(decoding: Array(source.utf8)[diagnostic.span.utf8], as: UTF8.self) == "@Linked")
+    }
+
     @Test func queuesAreVariables() throws {
         let tla = try Self.model("LinkedDoorbell").exported().tla
         #expect(tla.contains("VARIABLES bell, chime, confirmed, deliveries, chime_outbox, chime_inbox\n"))
