@@ -225,7 +225,8 @@ if hasPorts {
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Examples/Plugins/UpstreamModelPlugin", swiftSettings: settings),
         .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "GermanProtocolTypes", "UpstreamModelPlugin"],
-            path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings),
+            path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings,
+            plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "GermanProtocolTypes", "UpstreamParity"],
             path: "Examples/Sources/PortRegistry", swiftSettings: settings),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry", "SwiftTLAPortChecker"],
@@ -233,7 +234,7 @@ if hasPorts {
         .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Examples/Tests/Support"),
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
-            "SwiftTLA",
+            "SwiftTLA", "SwiftTLATesting",
             "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry",
             "UpstreamPorts",

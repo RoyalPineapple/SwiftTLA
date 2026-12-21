@@ -91,6 +91,15 @@ public func _checkModel(
     gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
+    let gateNotice: String? = gateRecorded ? nil
+        : "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
+    if let notice = gateNotice {
+        #if compiler(>=6.3)
+        Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)
+        #else
+        print("\(location.filePath):\(location.line):\(location.column): warning: \(notice)")
+        #endif
+    }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
     guard let checked = await checking() else { throw CheckReportUnavailable(model: model) }
     var report: CheckReport
@@ -117,15 +126,7 @@ public func _checkModel(
             + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
-    if !gateRecorded {
-        let notice = "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
-        report.gateNotice = notice
-        #if compiler(>=6.3)
-        Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)
-        #else
-        print("\(location.filePath):\(location.line):\(location.column): warning: \(notice)")
-        #endif
-    }
+    report.gateNotice = gateNotice
     if let surprise = report.surprise(failing: failing) {
         Issue.record(Comment(rawValue: surprise + report.description), sourceLocation: location)
     }

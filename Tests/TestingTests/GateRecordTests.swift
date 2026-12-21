@@ -8,6 +8,8 @@ import Testing
 @Suite struct GateRecordTests {
     @Test func theModelTargetSuppliesTheRecordEvenForPrivateAndRenamedModels() async throws {
         #expect(privateCounterIsRecorded)
+        let entries = SwiftTLAGateRecord()._record_GateRecordFixtures
+        #expect(entries.contains { $0.hasPrefix("SwiftTLAGateRecord.swift:RecordedCounter:") })
         let report = try await #check(RecordedCounter.self)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 2)
