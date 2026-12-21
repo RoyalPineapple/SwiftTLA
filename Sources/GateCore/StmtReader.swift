@@ -15,11 +15,11 @@ struct StmtReader {
 
     /// `action` is set for the top of an action's body, where member calls written one after another may run their
     /// checks first (`CallOrder`). Running code moves the same checks (`MovedChecksSyntax`), and only there.
-    func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, action: Bool = false) throws(Refusal) -> [Stmt] {
+    func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, action: Bool = false, skipping: Int = 0) throws(Refusal) -> [Stmt] {
         try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
             var result: [Stmt] = []
             var row: [CallOrder.Call] = []
-            for item in block {
+            for item in block.dropFirst(skipping) {
                 let read = try statement(item, &inner)
                 if action, let call = Self.call(in: item), let held = held(call, inner) {
                     row.append(.init(statements: read, text: "\(held.name).\(Self.method(of: call))()", span: expressions.span(call)))

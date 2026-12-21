@@ -55,6 +55,31 @@ struct LocalFunctionTests {
         #expect(invalid.diagnostics.contains { $0.message.contains("inner") })
     }
 
+    @Test func aLocalHelperBelongsToItsActionOrClaim() throws {
+        let source = """
+            @TLAModel struct Local {
+                private(set) var value = 2
+                @Action mutating func add(@In(1...3) delta: Int) {
+                    func adjusted(_ amount: Int) -> Int { amount + delta }
+                    value = adjusted(value)
+                }
+                @Invariant var valid: Bool {
+                    func adjusted(_ amount: Int) -> Int { amount - 1 }
+                    return adjusted(value) >= 0
+                }
+            }
+            """
+        let output = try GateTests.model(source).exported().tla
+        #expect(output.contains("add_adjusted(amount, delta) == amount + delta"))
+        #expect(output.contains("add(delta) == value' = add_adjusted(value, delta)"))
+        #expect(output.contains("valid_adjusted(amount) == amount - 1"))
+        #expect(output.contains("valid == valid_adjusted(value) >= 0"))
+        let escaped = source.replacingOccurrences(of: "func adjusted(_ amount: Int) -> Int { amount - 1 }", with: "")
+        let invalid = Gate.check(source: escaped, file: "Local.swift")
+        #expect(invalid.models.isEmpty)
+        #expect(invalid.diagnostics.contains { $0.message.contains("adjusted") })
+    }
+
     @Test func subtractingAnAbsentMemberCannotRecurseForever() throws {
         let result = Gate.check(source: """
             @TLAModel struct Sum {

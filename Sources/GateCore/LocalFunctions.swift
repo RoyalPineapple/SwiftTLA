@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 /// A leading local function becomes a private operator. Its enclosing parameters are explicit
 /// trailing arguments, so shadowing at a call site cannot change what the function captures.
@@ -64,7 +65,8 @@ struct LocalFunctions {
                 while !seen.insert(name).inserted { name += "_captured" }
                 return Model.Helper.Parameter(name: Name(name), type: parameter.type)
             }
-            let name = Name(parent.swift + "." + item.function.name, tla: (parent.tla ?? parent.swift) + "_" + item.function.name)
+            let qualified = (parent.tla ?? parent.swift) + "_" + item.function.name
+            let name = Name(parent.swift + "." + item.function.name, tla: DeclarationNames.tlaDeclarationStem(qualified))
             let value = try scope.reserving(parameters.map { $0.name.swift }) { (inner: inout Scope) throws(Refusal) in
                 try Self.value(of: item.body, at: item.node, name: name, result: item.function.result, reader: reader, scope: &inner)
             }
@@ -78,11 +80,20 @@ struct LocalFunctions {
         of body: CodeBlockItemListSyntax, at node: some SyntaxProtocol, name: Name, result: ModelType,
         reader: ExprReader, scope: inout Scope
     ) throws(Refusal) -> Expr {
+        try withDeclarations(in: body, name: name, reader: reader, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
+            try HelperReader(expressions: reader).value(of: body, &inner, giving: result, at: node, skipping: skip)
+        }
+    }
+
+    static func withDeclarations<Result>(
+        in body: CodeBlockItemListSyntax, name: Name, reader: ExprReader, scope: inout Scope,
+        read: (inout Scope, Int) throws(Refusal) -> Result
+    ) throws(Refusal) -> Result {
         let local = try LocalFunctions(in: body, from: scope.nextHelper, captures: scope.parameters.count, expressions: reader)
         let saved = scope.localFunctions
         scope.localFunctions = local.declarations + saved
         defer { scope.localFunctions = saved }
         try local.read(with: reader, in: &scope, parent: name)
-        return try HelperReader(expressions: reader).value(of: body, &scope, giving: result, at: node, skipping: local.declarations.count)
+        return try read(&scope, local.declarations.count)
     }
 }
