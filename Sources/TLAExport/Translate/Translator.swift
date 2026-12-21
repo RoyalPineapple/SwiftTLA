@@ -8,6 +8,7 @@ final class Translator {
     let words: ConfiguredInteger?
     private(set) var modules: Set<StandardModule> = []
     private(set) var prelude: Set<Prelude> = []
+    private(set) var needsWordDivision = false
     private(set) var usesNone = false
     /// The module declares `None` though none of its own values need it.
     func needsNone() { usesNone = true }
@@ -424,7 +425,8 @@ final class Translator {
         let optional = op == .dictLookup ? expression.type : operands.first?.type ?? expression.type
         let rule = op.rule(none: NilEncoding(name: names.none, isString: optional.usesStringNil))
         if let module = rule.module { modules.insert(module) }
-        if let needed = rule.prelude, !(words != nil && op == .intAbsolute) { prelude.insert(needed) }
+        let wordDivision = words != nil && (op == .intDivide || op == .intRemainder)
+        if let needed = rule.prelude, !wordDivision, !(words != nil && op == .intAbsolute) { prelude.insert(needed) }
         if rule.usesNone { usesNone = true }
         var parts: [Translated] = []
         for operand in operands { parts.append(try self.expression(operand, scope)) }
@@ -436,6 +438,10 @@ final class Translator {
             case .or: Defined.all([parts[0].defined, Defined.unless(values[0], parts[1].defined)])
             default: Defined.all(parts.map(\.defined))
             }
+        if wordDivision, let words {
+            needsWordDivision = true
+            return words.division(values, remainder: op == .intRemainder, defined: operandsDefined)
+        }
         if op == .mapSum, let present = rule.definedWhen?(values) {
             let missing = OrderedFailure.record(TLA.tuple([.string("functionArgumentOutsideDomain"), .tuple([])]).syntax)
             let domain = reportingFailures ? present.reporting(missing) : present

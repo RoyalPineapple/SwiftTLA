@@ -440,6 +440,7 @@ extension Model {
 
         let configured = try translate.settings(&declarations, suppliedByInstance: inheritedWords)
         var prelude: [TLADeclaration] = []
+        if translate.needsWordDivision, let words = translate.words { prelude += words.divisionDeclarations() }
         for definition in Prelude.closure(of: translate.prelude) {
             if let arity = definition.recursiveArity { prelude.append(.recursive(definition.name, arity: arity)) }
             prelude.append(definition.declaration(fresh: names.fresh, words: translate.words))
