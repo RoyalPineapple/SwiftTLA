@@ -118,7 +118,7 @@ public func _checkModel(
         throw CheckReportUnavailable(model: model)
     }
     if !gateRecorded {
-        let notice = "No SwiftTLAGate record for \(model). Add the SwiftTLAGate build plugin to the target that declares this model."
+        let notice = "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
         report.gateNotice = notice
         #if compiler(>=6.3)
         Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)

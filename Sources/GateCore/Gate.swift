@@ -10,7 +10,8 @@ import SwiftTLACheckedModel
 /// declaration checks, while the build plugin also sees sibling files and library sources.
 public enum Gate {
     public struct Result: Sendable {
-        public let models: [Model]
+        public var models: [Model] { declarations.map(\.model) }
+        package let declarations: [(model: Model, record: Record)]
         public let diagnostics: [Diagnostic]
     }
 
@@ -32,7 +33,7 @@ public enum Gate {
         var shared: [EnumDeclSyntax] = []
         var plain: [StructDeclSyntax] = []
         var diagnostics: [Diagnostic] = []
-        // Only a dependency made entirely of @TLALibrary enums supplies model words.
+        // A dependency can supply @TLALibrary functions and @TLAShared value enums.
         // An import cannot make a replacement for a standard operation visible to the gate.
         var external: [String: [EnumDeclSyntax]] = [:]
         for (module, inputs) in libraries.sorted(by: { $0.key < $1.key }) {
@@ -48,11 +49,16 @@ public enum Gate {
                 if !world.refusals.isEmpty || tree.hasError { valid = false }
                 for statement in tree.statements {
                     if statement.item.is(ImportDeclSyntax.self) { continue }
-                    guard let library = statement.item.as(EnumDeclSyntax.self), library.attributes.has(Vocabulary.library) else {
+                    guard let item = statement.item.as(EnumDeclSyntax.self) else {
                         valid = false
                         continue
                     }
-                    declarations.append(library)
+                    if item.attributes.has(Vocabulary.shared) {
+                        // Check every shared type, even if the model never mentions it.
+                        let reader = EnumReader(expressions: ExprReader(file: file))
+                        if item.attributes.has(Vocabulary.library) || (try? reader.read(item)) == nil { valid = false }
+                    } else if !item.attributes.has(Vocabulary.library) { valid = false }
+                    declarations.append(item)
                 }
             }
             if valid && !declarations.isEmpty { external[module] = declarations }
@@ -76,20 +82,20 @@ public enum Gate {
             world.scan(tree)
             diagnostics += world.refusals.map { Diagnostic($0, converter) }
         }
-        guard diagnostics.isEmpty else { return Result(models: [], diagnostics: diagnostics) }
+        guard diagnostics.isEmpty else { return Result(declarations: [], diagnostics: diagnostics) }
         // A model is read after the models it holds, so it can carry their reading in. Models
         // are reported in the order written.
-        var waiting: [(file: String, declaration: StructDeclSyntax)] = []
+        var waiting: [(file: String, declaration: StructDeclSyntax, record: Record)] = []
         // The unqualified names in a nested model are visible only inside its owner.
         var owners: [SyntaxIdentifier: SyntaxIdentifier] = [:]
         var scopes: [SyntaxIdentifier?: [String: SyntaxIdentifier]] = [:]
-        func collect(_ declaration: StructDeclSyntax, file: String) {
-            waiting.append((file, declaration))
+        func collect(_ declaration: StructDeclSyntax, file: String, enclosing: [String] = []) {
+            waiting.append((file, declaration, Record(declaration, file: file, enclosing: enclosing)))
             scopes[owners[declaration.id], default: [:]][declaration.name.text] = declaration.id
             for item in declaration.memberBlock.members {
                 guard let child = item.decl.as(StructDeclSyntax.self), modelAttribute(in: child) != nil else { continue }
                 owners[child.id] = declaration.id
-                collect(child, file: file)
+                collect(child, file: file, enclosing: enclosing + [declaration.name.text])
             }
         }
         for (file, tree) in trees {
@@ -98,11 +104,11 @@ public enum Gate {
                 collect(declaration, file: file)
             }
         }
-        let order = waiting.map(\.declaration.id)
+        let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
-        for (_, declaration) in waiting {
+        for (_, declaration, _) in waiting {
             for name in heldTypes(declaration) {
                 let path = name.split(separator: ".").map(String.init)
                 guard let first = path.first else { continue }
@@ -118,7 +124,7 @@ public enum Gate {
             // A cycle has no ready model. Read the remaining declarations to diagnose each unresolved reference.
             var ready = waiting.filter { pending.isDisjoint(with: dependencies[$0.declaration.id, default: [:]].values) }
             if ready.isEmpty { ready = waiting }
-            for (file, declaration) in ready {
+            for (file, declaration, _) in ready {
                 var reader = ModelReader(file: file, shared: shared + (imported[file] ?? []), sharedStructs: plain)
                 reader.declarationFiles = files
                 reader.values = values
@@ -141,8 +147,8 @@ public enum Gate {
             let finished = Set(ready.map(\.declaration.id))
             waiting.removeAll { finished.contains($0.declaration.id) }
         }
-        let models = order.compactMap { read[$0] }
-        return Result(models: models, diagnostics: diagnostics)
+        let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
+        return Result(declarations: declarations, diagnostics: diagnostics)
     }
 }
 

@@ -3,6 +3,7 @@ import SwiftSyntax
 /// The one list of marks and model words the reader knows.
 enum Vocabulary {
     static let library = "TLALibrary"
+    static let shared = "TLAShared"
     static let model = "TLAModel"
     static let action = "Action"
     static let invariant = "Invariant"

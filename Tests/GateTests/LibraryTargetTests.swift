@@ -28,3 +28,35 @@ struct LibraryTargetTests {
         #expect(untrusted.diagnostics.first?.message.contains("AccessoryPolicy") == true)
     }
 }
+
+extension LibraryTargetTests {
+    @Test func aSharedEnumSuppliesValuesAndCannotSupplyMethods() throws {
+        let input = """
+            import Palette
+            @TLAModel struct Light {
+                private(set) var color: Color = .red
+                @Action mutating func go() { color = .green }
+            }
+            """
+        let colors = #"@TLAShared enum Color: String, CaseIterable { case red = "R", green = "G" }"#
+        func read(_ library: String) -> Gate.Result {
+            Gate.check(sources: [("Light.swift", input)], libraries: ["Palette": [("Color.swift", library)]])
+        }
+        let result = read(colors)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let tla = try model.exported().tla
+        #expect(tla.contains(#""R""#))
+        #expect(tla.contains(#""G""#))
+
+        for extra in [
+            "@TLAShared enum Other { case blue; static func change() -> Int { 42 } }",
+            "enum Other { case blue }",
+            "extension Int { func always() -> Bool { true } }"
+        ] {
+            let refused = read(colors + "\n" + extra)
+            #expect(refused.models.isEmpty)
+            #expect(refused.diagnostics.contains { $0.message.contains("Palette") })
+        }
+    }
+}

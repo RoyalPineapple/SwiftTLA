@@ -109,7 +109,7 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
 
     /// The model's type name, as `#check` names it.
     public let model: String
-    /// Why the model has no record from the SwiftTLAGate build plugin, if one is missing.
+    /// A warning when the SwiftTLAGate build record is missing or out of date.
     public internal(set) var gateNotice: String?
     public let outcome: Outcome
     /// Every checked claim by its Swift name, with what the search found. A member's claim is `role.name`.

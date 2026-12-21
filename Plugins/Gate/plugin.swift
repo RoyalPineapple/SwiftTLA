@@ -13,7 +13,7 @@ import PackagePlugin
         guard let module = target as? SourceModuleTarget else { return [] }
         let sources = module.sourceFiles(withSuffix: "swift").map(\.url)
         if sources.isEmpty { return [] }
-        // Direct local targets can provide @TLALibrary declarations. The gate checks
+        // Local dependencies can provide @TLALibrary functions and @TLAShared value enums. The gate checks
         // their complete sources before admitting the import.
         var libraries: [URL] = []
         var arguments: [String] = []
@@ -22,7 +22,7 @@ import PackagePlugin
                   !["SwiftTLA", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLATesting"].contains(source.name) else { continue }
             for file in source.sourceFiles(withSuffix: "swift") {
                 libraries.append(file.url)
-                arguments += ["--library-source", source.name, file.url.path]
+                arguments += ["--library-source", source.moduleName, file.url.path]
             }
         }
         let output = context.pluginWorkDirectoryURL.appending(path: "Exported")

@@ -278,12 +278,15 @@ extension ModelExpansion {
         }
         let source = OwnedOutputGraphSyntax.declaration(of: model, line: line)
         // #fileID starts with the declaring Swift module, even when #check lives elsewhere.
-        let module = line(Syntax(model))?.file.split(separator: "/").first.map(String.init)
-        let key = "_record_" + (module ?? "")
+        let file = line(Syntax(model))?.file ?? ""
+        let key = "_record_" + (file.split(separator: "/").first.map(String.init) ?? "")
+        var enclosing = context.lexicalContext.reversed().compactMap { $0.as(StructDeclSyntax.self)?.name.text }
+        if enclosing.last == model.name.text { enclosing.removeLast() }
+        let identity = Gate.Record(model, file: file, enclosing: enclosing)
         let record: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
-                SwiftTLAGateRecord().\(raw: key).contains(\(literal: model.name.sourceIdentifierName))
+                SwiftTLAGateRecord().\(raw: key).contains(\(literal: identity.key))
             }
             """
         return [DeclSyntax(stringLiteral: source), record]

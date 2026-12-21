@@ -18,7 +18,7 @@ import Testing
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 3)
         let notice = try #require(report.gateNotice)
-        #expect(notice.contains("No SwiftTLAGate record for CyclingCounter"))
+        #expect(notice.contains("No current SwiftTLAGate record for CyclingCounter"))
         #expect(report.description.contains(notice))
     }
 }
@@ -35,5 +35,24 @@ extension GateRecordTests {
     @Test func aTestableImportCannotSupplyTheCurrentModulesRecord() {
         #expect(!PrivateCounter._swiftTLAGateRecorded)
         #expect(privateCounterIsRecorded)
+    }
+}
+
+extension GateRecordTests {
+    @Test func equallyNamedNestedModelsHaveTheirOwnRecords() {
+        #expect(LeftCounter._swiftTLAGateRecorded)
+        #expect(RightCounter._swiftTLAGateRecorded)
+        #expect(LeftCounter.Counter._swiftTLAGateRecorded)
+        #expect(RightCounter.Counter._swiftTLAGateRecorded)
+        let entries = SwiftTLAGateRecord()._record_GateRecordFixtures
+        #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:LeftCounter.Counter:") })
+        #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:RightCounter.Counter:") })
+    }
+
+    @Test func aStaleRecordReportsTheGapWithoutChangingTheOutcome() async throws {
+        let report = try await #check(StaleCounter.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 1)
+        #expect(report.gateNotice?.contains("No current SwiftTLAGate record for StaleCounter") == true)
     }
 }
