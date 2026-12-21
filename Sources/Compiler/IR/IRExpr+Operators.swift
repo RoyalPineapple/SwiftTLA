@@ -479,6 +479,8 @@ package enum IRDefinition: Sendable {
 
 /// The shared transition structure over compiled expressions.
 package indirect enum IRAction: Sendable {
+    /// A complete checked process turn. Its authored method produces the whole successor.
+    case authoredTurn(AuthoredTurn)
     case assign(VariableID, IRExpr)
     case unchanged(VariableID)
     case guard_(IRExpr)
@@ -497,9 +499,17 @@ package indirect enum IRAction: Sendable {
 
 extension IRAction {
     func verifyBranchwiseContinuation(at path: String) throws {
+        if case .authoredTurn = self { return }
         var pending: [(IRAction, Bool)] = [(self, false)]
         while let (node, withinConjunctionLeft) = pending.popLast() {
             switch node {
+            case .authoredTurn:
+                throw CompilationDiagnostic(
+                    code: .invalidFormalDeclaration, stage: .lowering, path: path,
+                    expected: "an authored turn as the entire action body",
+                    actual: "an authored turn nested inside another action expression",
+                    nextSafeAction: "Report this action-lowering defect."
+                )
             case .assign, .unchanged, .guard_:
                 break
             case .define(_, _, let body):

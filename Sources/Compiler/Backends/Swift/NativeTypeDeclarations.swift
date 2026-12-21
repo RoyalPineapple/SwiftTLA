@@ -130,7 +130,7 @@ package struct NativeTypeDeclarations: Sendable {
             while let action = actions.popLast() {
                 switch action {
                 case .assign(_, let value), .guard_(let value): pending.append(value)
-                case .unchanged: break
+                case .authoredTurn, .unchanged: break
                 case .existsAction(_, let domain, let body), .define(_, let domain, let body):
                     pending.append(domain)
                     actions.append(body)
