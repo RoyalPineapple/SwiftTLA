@@ -1,6 +1,5 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 struct ConstraintBoundaryCheckingTests {
@@ -19,7 +18,7 @@ struct ConstraintBoundaryCheckingTests {
         #expect(try graph.formalProjection(of: target) == machine.formalProjection(of: machine.snapshot))
         #expect(throws: EvidenceFormatError.invalidField(record: "ConstraintReachabilityCounter",
             field: "constraint-boundary counterexamples require evidence beyond the constrained graph")) {
-            try NativeModelRun(graph, rendered: compiledFixture(ConstraintReachabilityCounter.self, in: "ConstraintBoundaryFixtures.swift").render())
+            try NativeModelRun(graph, rendered: checkedFixture(ConstraintReachabilityCounter.Machine.self, in: "ConstraintBoundaryFixtures.swift"))
         }
     }
 
@@ -33,7 +32,8 @@ struct ConstraintBoundaryCheckingTests {
         #expect(machine.state.count == 2)
         #expect(try !machine.satisfiesStateConstraint())
 
-        let graph = try ReachabilityGraph(initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration),
+            maximumStates: 10)
         #expect(Set(graph.transitions.keys.map { $0.state.count }) == [0, 1])
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.deadlockedStates.isEmpty)
@@ -43,7 +43,8 @@ struct ConstraintBoundaryCheckingTests {
     @Test("invariants still check excluded successor states and retain their full native trace")
     func boundaryViolationRetainsTrace() throws {
         let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
-        let graph = try ReachabilityGraph(initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration),
+            maximumStates: 10)
         let boundary = try #require(graph.safetyViolations.keys.first)
         #expect(graph.safetyViolations[boundary] == [.invariant(.Bounded)])
         #expect(boundary.state.count == 2)
@@ -61,7 +62,8 @@ struct ConstraintBoundaryCheckingTests {
         #expect(throws: ExplorationError.traceTargetNotReachable) { try graph.trace(to: machine.snapshot) }
         #expect(throws: EvidenceFormatError.invalidField(record: "ConstraintBoundaryCounter",
             field: "constraint-boundary counterexamples require evidence beyond the constrained graph")) {
-            try NativeModelRun(graph, rendered: compiledFixture(ConstraintBoundaryCounter.self, in: "ConstraintBoundaryFixtures.swift").render(configuration: configuration))
+            let scenario = CheckRequest<ConstraintBoundaryCounter.Machine>("Boundary", configuration: configuration, checking: [.Bounded])
+            _ = try NativeModelRun(graph, rendered: checkedFixture(scenario, in: "ConstraintBoundaryFixtures.swift"))
         }
     }
 
@@ -77,7 +79,7 @@ struct ConstraintBoundaryCheckingTests {
         #expect(graph.safetyViolations[boundary] == [.invariant(.Bounded)])
         #expect(try graph.trace(to: boundary).map { $0.state.state.count } == [2])
         #expect(throws: EvidenceFormatError.self) {
-            try NativeModelRun(graph, rendered: compiledFixture(ConstraintInitialCounter.self, in: "ConstraintBoundaryFixtures.swift").render())
+            try NativeModelRun(graph, rendered: checkedFixture(ConstraintInitialCounter.Machine.self, in: "ConstraintBoundaryFixtures.swift"))
         }
     }
 }
