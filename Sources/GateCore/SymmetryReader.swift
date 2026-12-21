@@ -14,17 +14,7 @@ extension ExprReader {
         var domains: [Expr] = []
         for node in nodes {
             let domain = try read(node, &scope)
-            // TLC allows these permutations as ordinary operators. Only model values
-            // may be selected for symmetry reduction, which Export checks on selection.
-            switch (domain.kind, domain.type) {
-            case (.setting, .set(.int)), (.setting, .set(.string)), (.setting, .set(.bool)):
-                break
-            case (.setting, .set(.enumeration(let family))):
-                guard family.cases.contains(where: \.isModelValue) else { throw refuse(node, form) }
-            case (.apply(.arrayElements, let parts), .set(.enumeration(let family))) where nodes.count == 1:
-                guard case .allCases = parts[0].kind, !family.tagged else { throw refuse(node, form) }
-            default: throw refuse(node, form)
-            }
+            guard Model.Symmetry.accepts(domain, sole: nodes.count == 1) else { throw refuse(node, form) }
             domains.append(domain)
         }
         return .init(name: label, domains: domains, span: span(declaration))

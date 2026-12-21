@@ -161,17 +161,8 @@ extension Model {
             try require((1...2).contains(symmetry.domains.count), "A symmetry has one or two domains")
             for domain in symmetry.domains {
                 try check(domain, parameters: [])
-                guard case .set(.enumeration(let family)) = domain.type else {
-                    throw Expr.Malformed(description: "Symmetry needs a set of model values")
-                }
-                switch domain.kind {
-                case .setting: break
-                case .apply(.arrayElements, let values) where values.count == 1:
-                    guard case .allCases = values[0].kind, !family.tagged else {
-                        throw Expr.Malformed(description: "Expected all cases of a payload-free enum")
-                    }
-                default: throw Expr.Malformed(description: "A symmetry cannot depend on the current state")
-                }
+                try require(Symmetry.accepts(domain, sole: symmetry.domains.count == 1),
+                    "A symmetry requires fixed sets of primitive or model values or one complete enum domain")
             }
         }
         for refinement in refinements {
@@ -365,5 +356,23 @@ extension Expr {
         var result = Set(children.flatMap(\.readFields))
         if case .field(let id) = kind { result.insert(id.index) }
         return result
+    }
+}
+
+extension Model.Symmetry {
+    /// Permutations over primitive settings are ordinary operators. Only permutations
+    /// of model values may be selected to reduce the state graph.
+    package static func accepts(_ domain: Expr, sole: Bool) -> Bool {
+        switch (domain.kind, domain.type) {
+        case (.setting, .set(.int)), (.setting, .set(.string)), (.setting, .set(.bool)):
+            return true
+        case (.setting, .set(.enumeration(let family))):
+            return family.cases.contains(where: \.isModelValue)
+        case (.apply(.arrayElements, let parts), .set(.enumeration(let family))) where sole:
+            guard parts.count == 1, case .allCases = parts[0].kind else { return false }
+            return !family.tagged
+        default:
+            return false
+        }
     }
 }
