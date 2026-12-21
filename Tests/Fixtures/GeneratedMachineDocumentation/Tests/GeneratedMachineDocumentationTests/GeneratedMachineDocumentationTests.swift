@@ -13,10 +13,10 @@ struct GeneratedMachineDocumentationTests {
         let rendered = try CompiledModel(source: #"""
             @TLAModel
             struct IndependentWrite {
-                var value = 0
+                private(set) var value = 0
                 @Action mutating func copy() { value = 3 }
-                @Process static func control() async throws { try await resetThenCopy() }
-                @Step mutating func resetThenCopy() { value = 4 }
+                @Process private static func control() async throws { try await resetThenCopy() }
+                @Step private mutating func resetThenCopy() { value = 4 }
             }
             """#, declarationNamed: "IndependentWrite").render()
         let copy = try #require(rendered.actions.first { $0.sourceName == "copy" })
@@ -41,9 +41,9 @@ struct GeneratedMachineDocumentationTests {
         let reference = try CompiledModel(source: #"""
             @TLAModel
             struct OrderedFieldCopyModel {
-                var x = 2
-                var y = 3
-                var z = 4
+                private(set) var x = 2
+                private(set) var y = 3
+                private(set) var z = 4
                 @Action mutating func copy() { y = x; x = z; z = y }
                 @Action mutating func copyThenReset() { x = 7; y = x; x = 0 }
                 @Action mutating func resetThenCopy() { x = 7; x = 0; y = x }
@@ -66,9 +66,9 @@ struct GeneratedMachineDocumentationTests {
         let expected = try CompiledModel(source: #"""
             @TLAModel
             struct SequentialCounter {
-                var value = 0
-                @TLAName("counter") @Process static func count() async throws { try await advance() }
-                @Step mutating func advance() throws { try #when(value < 5); value = value + 1 }
+                private(set) var value = 0
+                @TLAName("counter") @Process private static func count() async throws { try await advance() }
+                @Step private mutating func advance() throws { try #when(value < 5); value = value + 1 }
             }
             """#, declarationNamed: "SequentialCounter").render().tlaBundle
         let actual = try compiledModel("SequentialCounter", in: "../../Sources/GeneratedMachineDocumentation/SequentialCounter.swift").render().tlaBundle
@@ -155,9 +155,9 @@ struct GeneratedMachineDocumentationTests {
         let expected = try CompiledModel(source: #"""
             @TLAModel
             struct HourRangeFixture {
-                var hour: Int = -1
-                @Process static func clock() async throws { while true { try await tick() } }
-                @Step mutating func tick() { hour = hour + 1 }
+                private(set) var hour: Int = -1
+                @Process private static func clock() async throws { while true { try await tick() } }
+                @Step private mutating func tick() { hour = hour + 1 }
                 @TLAName("ValidHour") @Invariant var validHour: Bool { hour >= 0 && hour <= 23 }
             }
             """#, declarationNamed: "HourRangeFixture").render().tlaBundle
