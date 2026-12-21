@@ -102,6 +102,7 @@ package struct StructModelSyntax {
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, process: process?.checked,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
+        facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.queries = invariantQueries
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
@@ -498,7 +499,7 @@ package struct StructModelSyntax {
                 procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
-            + (process?.implicitMethods.map(DeclSyntax.init) ?? [])
+            + (process?.executableImplicitMethods.map(DeclSyntax.init) ?? [])
     }
 
     static func attribute(named name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {
