@@ -110,7 +110,10 @@ extension Model.Process {
         package let entry: Int?
         package let locals: [Local]
         package let turns: [Turn]
-        package init(entry: Int?, locals: [Local], turns: [Turn]) {
+        /// Existing per-member fields that also hold the result of a turn.
+        package let forwarded: [FieldID: String]
+        package init(entry: Int?, locals: [Local], turns: [Turn], forwarded: [FieldID: String] = [:]) {
+            self.forwarded = forwarded
             self.entry = entry
             self.locals = locals
             self.turns = turns
