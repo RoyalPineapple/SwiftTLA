@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import struct SwiftTLACheckedModel.Name
 import enum SwiftTLAGateCore.Gate
 
 extension StructModelSyntax {
@@ -9,7 +10,7 @@ extension StructModelSyntax {
     func fairnessTargets(access: String) -> String {
         var declarations = ["\(access)static var next: Self { Self() }"]
         for action in actions {
-            let name = action.function.name.sourceIdentifierName
+            let name = Name.unescaped(action.swiftName)
             if name != "next" { declarations.append("\(access)static var `\(name)`: Self { Self() }") }
             if let first = action.parameters.first {
                 let argument = "\(first.label) _: \(first.type.trimmedDescription)"
@@ -34,7 +35,7 @@ extension ParserSession {
         }
         var names: [String] = []
         for name in rule.actions {
-            guard let action = model.actions.first(where: { $0.swiftName == name }) else {
+            guard let action = model.actions.first(where: { Name.unescaped($0.swiftName) == name }) else {
                 throw SourceParseDiagnostic(message: "Name an action or process step of this model.", source: call)
             }
             // A declaration can still be waiting for sibling types. Compare the

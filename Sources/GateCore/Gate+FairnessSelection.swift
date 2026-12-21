@@ -150,8 +150,7 @@ extension Gate {
                 let name = Name.unescaped(member.declName.baseName.text)
                 guard !names.contains(name) else { throw HeaderError(message: "List each action once.", source: entry) }
                 if let parameter {
-                    let method = inputs.actions.values.first { $0.name.unescapedSwift == name }
-                    guard let invocation, let first = method?.parameters.first, invocation.arguments.count == 1,
+                    guard let invocation, let first = inputs.participant(of: name), invocation.arguments.count == 1,
                           invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty,
                           let argument = invocation.arguments.first, argument.label.map({ Name.unescaped($0.text) }) == Name.unescaped(first.label),
                           argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == parameter.name else {
