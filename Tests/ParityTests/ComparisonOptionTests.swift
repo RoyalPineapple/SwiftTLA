@@ -15,6 +15,24 @@ struct ComparisonOptionTests {
         }
         """
 
+    @Test func actionLabelsKeepTheirSourceIdentityAfterEscaping() throws {
+        let run = try CheckedGraphSpecification(source: """
+            @TLAModel struct Counter {
+                private(set) var count = 0
+                @Action mutating func WF_count() { count = 1 }
+                @Action mutating func _WF_count() { count = 2 }
+                @Action mutating func TRUE() { count = 3 }
+                @TLAName("Next") @Action mutating func finish() { count = 4 }
+            }
+            """, file: "Counter.swift", declaration: "Counter")
+        #expect(run.actions.map(\.sourceName) == ["WF_count", "_WF_count", "TRUE", "Next"])
+        #expect(run.actions.map(\.emittedBaseName) == ["_WF_count__2", "_WF_count", "TRUE__2", "Next"])
+        for (index, action) in run.actions.enumerated() {
+            #expect(run.tlaBundle.tla.contains("\(action.emittedBaseName) == count' = \(index + 1)\n"))
+            #expect(action.renderedName == action.emittedBaseName)
+        }
+    }
+
     @Test func independentSearchesKeepTheViewAndActivateOnlyRequestedReductions() throws {
         let run = try CheckedGraphSpecification(source: source, file: "Choice.swift", declaration: "Choice",
             symmetry: "SymmMemberSymmetry", view: "observed", profile: "Progress")

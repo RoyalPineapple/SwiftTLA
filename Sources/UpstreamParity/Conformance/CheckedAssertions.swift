@@ -13,7 +13,8 @@ extension Model {
             let sites = Set(action.body.flatMap(\.assertionSites))
             guard !sites.isEmpty else { continue }
             let label = action.name.tla ?? action.name.swift
-            guard let name = TLAName(label), let predicates = module.checks.assertionChecks[name],
+            let name = module.identifiers.orderedActions[index]
+            guard let predicates = module.checks.assertionChecks[name],
                   predicates.count == sites.count, predicates.allSatisfy(module.checks.invariants.contains) else {
                 throw EvidenceFormatError.invalidField(record: label, field: "exported assertion invariant")
             }

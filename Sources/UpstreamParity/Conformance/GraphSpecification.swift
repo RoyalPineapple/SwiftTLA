@@ -219,7 +219,8 @@ struct CheckedGraphSpecification: GraphSpecification {
         }
         return try model.actions.enumerated().flatMap { index, action -> [RenderedAction] in
             let name = action.name.tla ?? action.name.swift
-            guard let key = TLAName(name), exported.identifiers.actions[key] == action.name.swift else {
+            let key = exported.identifiers.orderedActions[index]
+            guard exported.identifiers.actions[key] == action.name.swift else {
                 throw EvidenceFormatError.invalidField(record: action.name.swift, field: "exported action")
             }
             var calls: [[TLAValue]] = [[]]
@@ -229,8 +230,8 @@ struct CheckedGraphSpecification: GraphSpecification {
                 }
             }
             return calls.map { arguments in
-                let invocation = FormalActionCall(name: name, arguments: arguments)
-                return RenderedAction(sourceName: procedures[index] ?? name, emittedBaseName: name,
+                let invocation = FormalActionCall(name: key.text, arguments: arguments)
+                return RenderedAction(sourceName: procedures[index] ?? name, emittedBaseName: key.text,
                     arguments: arguments, renderedName: invocation.description)
             }
         }
