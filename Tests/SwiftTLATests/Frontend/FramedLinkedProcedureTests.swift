@@ -75,7 +75,8 @@ struct FramedLinkedProcedureTests {
         #expect(try machine._systemModel().client.value == 1)
 
         try advance() // delivery fills the result storage
-        #expect(machine.snapshot.queues.allSatisfy(\.isEmpty))
+        let queuesDrained = machine.snapshot.queues.allSatisfy(\.isEmpty)
+        #expect(queuesDrained)
         #expect(try machine._systemModel().client.value == 1)
         #expect(try !machine._systemModel().client.finished)
 
