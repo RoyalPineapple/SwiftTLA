@@ -2,6 +2,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import struct SwiftTLACheckedModel.Model
 
 /// A model written as one Swift struct. Stored properties declare configuration and state,
 /// mutating methods declare actions and marked getters declare the checks.
@@ -78,6 +79,7 @@ package struct StructModelSyntax {
     /// Computed instance properties: values derived from the configuration, constants or state, read by name.
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
+    var checkedModel: SwiftTLACheckedModel.Model?
     /// The methods the author wrote with `throws`, by name. The async twin of such a turn throws too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
