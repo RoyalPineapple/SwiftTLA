@@ -141,6 +141,38 @@ struct DomainGateTests {
         #expect(tla.contains("SwiftWords"))
     }
 
+    @Test func settingDomainsBecomeAssumptionsEvenWhenAValueIsSupplied() throws {
+        let source = """
+            @TLAModel struct Configured {
+                @In(1...100) @TLAName("Limit") let limit: Int
+                @In([false, true]) let running: Bool
+                let unrestricted: Int
+                private(set) var value = 0
+            }
+            """
+        let result = Gate.check(source: source, file: "Configured.swift", values: ["limit": "101"])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let module = try model.exported()
+        #expect(module.tla.contains("ASSUME Limit \\in 1..100"))
+        #expect(module.tla.contains("ASSUME running \\in {FALSE, TRUE}"))
+        #expect(!module.tla.contains("ASSUME unrestricted"))
+        #expect(module.configuration.contains("CONSTANT Limit = 101"))
+    }
+
+    @Test(arguments: ["0...current", "[true, false]", "1"])
+    func aSettingNeedsAConstantDomainOfTheRightType(_ expression: String) {
+        let source = """
+            @TLAModel struct BadDomain {
+                private(set) var current = 2
+                @In(\(expression)) let limit: Int
+            }
+            """
+        let result = Gate.check(source: source, file: "BadDomain.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
+    }
+
     @Test func unboundedInitialEnumerationExplainsHowToBoundIt() {
         let source = """
             @TLAModel struct SumSequence {

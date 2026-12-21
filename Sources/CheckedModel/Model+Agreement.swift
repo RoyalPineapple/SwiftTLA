@@ -5,6 +5,12 @@
 extension Model {
     func checkAgreement() throws(Expr.Malformed) {
         for setting in settings {
+            if let domain = setting.domain {
+                try check(domain, parameters: [])
+                try require(domain.type == .set(setting.type), "Wrong domain for \(setting.name.swift)")
+                try require(domain.readFields.isEmpty && domain.calledHelpers.isEmpty && domain.queriedActions.isEmpty,
+                    "The domain of \(setting.name.swift) depends on a state or helper")
+            }
             if let value = setting.value {
                 try check(value, parameters: [])
                 try require(value.type == setting.type, "\(setting.name.swift) is \(setting.type), given \(value.type)")

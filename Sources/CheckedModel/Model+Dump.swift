@@ -5,7 +5,8 @@ extension Model {
     public var dump: String {
         var lines = ["model \(name.swift)"]
         for setting in settings {
-            lines.append("setting \(setting.name.swift): \(setting.type)" + (setting.value.map { " = \(text($0, []))" } ?? ""))
+            let domain = setting.domain.map { " in \(text($0, []))" } ?? ""
+            lines.append("setting \(setting.name.swift): \(setting.type)" + domain + (setting.value.map { " = \(text($0, []))" } ?? ""))
         }
         for constant in constants {
             lines.append("constant \(constant.name.swift): \(constant.type) = \(text(constant.value, []))")

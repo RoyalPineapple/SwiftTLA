@@ -205,7 +205,15 @@ struct ModelReader {
                                 refusals.append(expressions.refuse(variable, "The value given for `\(name)` (\(text)) is not \(declared)."))
                             }
                         }
-                        settings.append(.init(name: label, type: declared, value: given, span: at))
+                        var domain: Expr?
+                        if let mark = variable.attributes.attribute(Vocabulary.domain) {
+                            let values = try expressions.declaredDomain(mark, of: name, type: declared, scope: &scope)
+                            guard values.readFields.isEmpty, values.calledHelpers.isEmpty, values.queriedActions.isEmpty else {
+                                throw expressions.refuse(mark, "A setting's domain reads only constants and earlier settings.")
+                            }
+                            domain = values
+                        }
+                        settings.append(.init(name: label, type: declared, value: given, span: at, domain: domain))
                         scope.declare(setting: name, declared)
                         continue
                     }
@@ -261,26 +269,7 @@ struct ModelReader {
                 let type = try types.read(parameter.type)
                 let domain: Model.Domain
                 if let mark = parameter.attributes.attribute(Vocabulary.domain) {
-                    guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first else {
-                        throw expressions.refuse(mark, "Write `@In(values)`.")
-                    }
-                    // `@In(\Self.name)` names a property of the model; it reads the same as `@In(name)`.
-                    var values = only.expression
-                    if let path = values.as(KeyPathExprSyntax.self), path.components.count == 1,
-                        let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) {
-                        values = ExprSyntax(DeclReferenceExprSyntax(baseName: property.declName.baseName))
-                    }
-                    // A domain may read state and the parameters before it.
-                    var members = try expressions.read(values, &scope, expecting: .set(type))
-                    if case .range = members.type { members = try expressions.apply(.rangeMembers, [members], only, members.span) }
-                    if case .array = members.type {
-                        do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
-                            throw expressions.refuse(only, error.description)
-                        }
-                    }
-                    guard members.type == .set(type) else {
-                        throw expressions.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
-                    }
+                    let members = try expressions.declaredDomain(mark, of: name, type: type, scope: &scope)
                     domain = .members(members)
                 } else if type == .bool {
                     domain = .wholeType

@@ -45,7 +45,9 @@ public struct Model: Hashable, Sendable {
     /// export was told to use for it, if anything; it reads no state and no other setting.
     public struct Setting: Hashable, Sendable {
         public let name: Name, type: ModelType, value: Expr?, span: SourceSpan
-        public init(name: Name, type: ModelType, value: Expr?, span: SourceSpan) {
+        public let domain: Expr?
+        public init(name: Name, type: ModelType, value: Expr?, span: SourceSpan, domain: Expr? = nil) {
+            self.domain = domain
             self.name = name; self.type = type; self.value = value; self.span = span
         }
     }

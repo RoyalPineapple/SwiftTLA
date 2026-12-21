@@ -45,6 +45,12 @@ extension Model {
         for (index, constant) in constants.enumerated() {
             declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value, &assumed)))
         }
+        for (index, setting) in settings.enumerated() {
+            if let domain = setting.domain {
+                let allowed = try translate.fixed(domain, &assumed)
+                assumed.append(.infix(.isIn, .name(names.settings[index]), allowed))
+            }
+        }
         for (index, symmetry) in symmetries.enumerated() {
             var permutations: TLA?
             for domain in symmetry.domains {
