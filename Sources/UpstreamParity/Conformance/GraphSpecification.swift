@@ -1,7 +1,6 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
-import SwiftTLACompiler
 import SwiftTLAExport
 import SwiftTLAGateCore
 
@@ -29,17 +28,6 @@ package protocol GraphSpecification: Sendable {
         checking checks: Set<String>, checkDeadlock: Bool, symmetryReduction: SymmetryReduction, behavior: ModelBehavior?) throws -> TLAModuleBundle
     func temporalObligationBundles(checking name: String) throws -> [TLAModuleBundle]?
     func referenceChecks(_ names: Set<String>, checkDeadlock: Bool) throws -> (invariants: [String], properties: [String])
-}
-
-extension RenderedSpecification: GraphSpecification {
-    package var positionProjection: PositionProjection? { nil }
-    package var publicActionChecks: [RenderedPublicActionCheck] { [] }
-    package func violationOperator(for name: String) -> String { name }
-
-    package func referenceChecks(_ names: Set<String>, checkDeadlock: Bool) throws -> (invariants: [String], properties: [String]) {
-        let selection = try checkSelection(checking: names, checkDeadlock: checkDeadlock)
-        return (selection.tlcInvariantNames, selection.tlcPropertyNames)
-    }
 }
 
 extension GraphSpecification {

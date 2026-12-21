@@ -197,13 +197,9 @@ let package = Package(
                 "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
                 "SwiftTLA",
                 "ParityModels",
-                "SwiftTLACompilerSupport",
-                "SwiftTLACompiler",
                 crypto,
                 .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
                 .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
-                .product(name: "SwiftParser", package: "swift-syntax"),
-                .product(name: "SwiftSyntax", package: "swift-syntax")
             ],
             path: "Sources/UpstreamParity/Conformance", swiftSettings: settings
         ),
@@ -240,7 +236,7 @@ if hasPorts {
             "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",
-            "UpstreamParity", "ParityModels",
+            "UpstreamParity", "ParityModels", "CompilerComparison",
             "SwiftTLAModelExpansion", "PortTestScope",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
@@ -250,6 +246,8 @@ if hasPorts {
 }
 
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
+    package.targets.append(.target(name: "CompilerComparison", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"],
+        path: "Tests/CompilerComparison", swiftSettings: settings))
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
@@ -275,7 +273,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
-            "UpstreamParity", "ParityModels",
+            "UpstreamParity", "ParityModels", "CompilerComparison",
             // The composed graph comparison reads fixtures through the gate and the export.
             "SwiftTLAGateCore", "SwiftTLAExport",
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
