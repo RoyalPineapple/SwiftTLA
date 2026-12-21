@@ -172,3 +172,15 @@ package struct ExportedConfiguration: Equatable, Sendable {
         return lines.joined(separator: "\n") + "\n"
     }
 }
+
+/// Keep expressions and escaped strings in the TLA+ module. A configuration
+/// binds them by operator name instead of asking the CFG parser to read them.
+enum TLCConfigurationLiteral {
+    static func accepts(_ value: Int) -> Bool {
+        (0...1_000_000_000).contains(value)
+    }
+
+    static func accepts(_ value: String) -> Bool {
+        !value.unicodeScalars.contains { $0 == "\"" || $0 == "\\" || $0.value < 32 }
+    }
+}

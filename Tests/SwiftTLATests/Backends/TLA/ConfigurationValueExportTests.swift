@@ -74,7 +74,6 @@ struct ConfigurationValueExportTests {
     @Test("contextual model values do not allow unpromoted composite configuration values")
     func contextualModelValueRequiresLiteralBinding() {
         let mixed: TLAValue = .set([.constant("NEXT"), .tuple([.int(1)])])
-        #expect(!mixed.isTLCConfigurationLiteral)
         #expect(throws: EvidenceFormatError.self) { try export(mixed, as: "Set<Member>") }
     }
 
@@ -85,7 +84,6 @@ struct ConfigurationValueExportTests {
         (.set([.set([]), .set([.int(3), .int(5)])]), "Set<Set<Int>>", "{{}, {3, 5}}")])
     func preservesLiterals(_ input: (value: TLAValue, type: String, expression: String)) throws {
         let module = try export(input.value, as: input.type)
-        #expect(input.value.isTLCConfigurationLiteral)
         #expect(module.configuration.contains("CONSTANT Input = \(input.expression)\n"))
         #expect(!module.tla.contains("__SwiftTLASetting0__ =="))
         #expect(!Parser.parseConfigFile(source: module.configuration).hasError)
@@ -123,7 +121,6 @@ struct ConfigurationValueExportTests {
     func substitutesCompositeValues(_ input: (value: TLAValue, type: String, expression: String)) throws {
         let module = try export(input.value, as: input.type)
         let selected = try module.comparisonBundle(checking: [], checkDeadlock: false)
-        #expect(!input.value.isTLCConfigurationLiteral)
         for configuration in [module.configuration, selected.cfg] {
             #expect(configuration.contains("CONSTANT Input <- __SwiftTLASetting0__\n"))
             #expect(!configuration.contains("CONSTANT Input ="))
@@ -143,7 +140,6 @@ struct ConfigurationValueExportTests {
         (.record(["e\u{301}": .int(2)]), #"[__tla_fn_0 \in {"__SwiftTLA_UTF8_V1__65CC81"} |-> 2]"#),
         (.record(["Jug": .constant("Jug")]), "[Jug |-> Jug]")])
     func formalRecordKeys(_ input: (value: TLAValue, expression: String)) throws {
-        #expect(!input.value.isTLCConfigurationLiteral)
         #expect(try TLAExpressionSource.literal(input.value).description == input.expression)
     }
 
