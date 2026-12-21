@@ -28,12 +28,6 @@ small(id) ==
 
 small_defined == \A id \in people : id \in DOMAIN position
 
-record(id) ==
-    /\ position[id] = "record"
-    /\ LET amount3 == amount[id] IN LET id5 == id IN LET amount2 == amount3 IN totals' = id5 :> amount2 @@ totals /\ position' = id :> "finished" @@ position /\ UNCHANGED amount
-
-record_defined == \A id \in people : id \in DOMAIN position /\ (position[id] = "record" => id \in DOMAIN amount /\ amount[id] /= None)
-
 large(id) ==
     /\ position[id] = "large"
     /\ position' = id :> "record" @@ position
@@ -42,6 +36,12 @@ large(id) ==
 
 large_defined == \A id \in people : id \in DOMAIN position
 
+record(id) ==
+    /\ position[id] = "record"
+    /\ LET amount3 == amount[id] IN LET id5 == id IN LET amount2 == amount3 IN totals' = id5 :> amount2 @@ totals /\ position' = id :> "finished" @@ position /\ UNCHANGED amount
+
+record_defined == \A id \in people : id \in DOMAIN position /\ (position[id] = "record" => id \in DOMAIN amount /\ amount[id] /= None)
+
 Terminating ==
     /\ \A id6 \in people : position[id6] = "finished"
     /\ UNCHANGED vars
@@ -49,16 +49,16 @@ Terminating ==
 Next ==
     \/ \E id \in people : first(id)
     \/ \E id \in people : small(id)
-    \/ \E id \in people : record(id)
     \/ \E id \in people : large(id)
+    \/ \E id \in people : record(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(first(id))) /\ (\A id \in people : WF_vars(small(id))) /\ (\A id \in people : WF_vars(record(id))) /\ (\A id \in people : WF_vars(large(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(first(id))) /\ (\A id \in people : WF_vars(small(id))) /\ (\A id \in people : WF_vars(large(id))) /\ (\A id \in people : WF_vars(record(id)))
 
 eachPath == <>(totals = 0 :> 2 @@ 1 :> 5)
 
 TypeOK ==
     /\ \A key \in DOMAIN totals : key \in Int /\ totals[key] \in Int
-    /\ \A key2 \in DOMAIN position : key2 \in Int /\ position[key2] \in {"first", "small", "record", "large", "finished"}
+    /\ \A key2 \in DOMAIN position : key2 \in Int /\ position[key2] \in {"first", "small", "large", "record", "finished"}
     /\ \A key3 \in DOMAIN amount : key3 \in Int /\ amount[key3] \in Int \union {None}
 ====
