@@ -12,8 +12,7 @@ package struct VoucherIssueModel {
     package enum Participant: CaseIterable {
         case holder1, holder2, holder3, issuer1, issuer2, issuer3
     }
-    // Upstream messages are records with a `type` field. The two prepared messages share the
-    // type "Prepared" upstream; here each kind of sender has its own tag so the cases stay distinct.
+
     @TLATag("type")
     package enum Message: Hashable, Sendable {
         @TLAName("HolderPrepared") case holderPrepared(vh: Participant)
@@ -30,8 +29,12 @@ package struct VoucherIssueModel {
         case working
     }
 
-    package enum ParticipantPhase: String, CaseIterable {
-        case aborted, holding, issued, prepared, waiting
+    package enum HolderPhase: String, CaseIterable {
+        case waiting, prepared, holding, aborted
+    }
+
+    package enum IssuerPhase: String, CaseIterable {
+        case waiting, prepared, issued, aborted
     }
 
     package enum ProviderPhase: String, CaseIterable {
@@ -45,8 +48,8 @@ package struct VoucherIssueModel {
 
     @TLAName("vState") private(set) package var voucherStatus: TotalMap<Voucher, VoucherStatus>
     @TLAName("vlcState") private(set) package var lifecyclePhase: TotalMap<Voucher, LifecyclePhase>
-    @TLAName("hState") private(set) package var holderState: TotalMap<Participant, ParticipantPhase>
-    @TLAName("iState") private(set) package var issuerState: TotalMap<Participant, ParticipantPhase>
+    @TLAName("hState") private(set) package var holderState: TotalMap<Participant, HolderPhase>
+    @TLAName("iState") private(set) package var issuerState: TotalMap<Participant, IssuerPhase>
     @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = .initial
     @TLAName("vtpIPrepared") private(set) package var preparedParticipants: Set<Participant> = []
     @TLAName("msgs") private(set) package var messages: Set<Message> = []
@@ -57,24 +60,22 @@ package struct VoucherIssueModel {
         self.issuers = issuers
         voucherStatus = TotalMap(keys: vouchers, repeating: VoucherStatus.phantom)
         lifecyclePhase = TotalMap(keys: vouchers, repeating: LifecyclePhase.initial)
-        holderState = TotalMap(keys: holders, repeating: ParticipantPhase.waiting)
-        issuerState = TotalMap(keys: issuers, repeating: ParticipantPhase.waiting)
+        holderState = TotalMap(keys: holders, repeating: HolderPhase.waiting)
+        issuerState = TotalMap(keys: issuers, repeating: IssuerPhase.waiting)
     }
 
     var participants: Set<Participant> { holders.union(issuers) }
-    var issueMessage: Message { Message.issue }
-    var abortMessage: Message { Message.abort }
 
     var allVouchersAreUnissued: Bool {
-        Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in voucherStatus[voucher] == .phantom }
+        Set(voucherStatus.keys) == vouchers && voucherStatus.values.allSatisfy { $0 == .phantom }
     }
     var allLifecyclesAreInitial: Bool {
-        Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in lifecyclePhase[voucher] == .initial }
+        Set(lifecyclePhase.keys) == vouchers && lifecyclePhase.values.allSatisfy { $0 == .initial }
     }
 
     @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
-        @In(\Self.participants) holder: Participant,
-        @In(\Self.participants) issuer: Participant) throws {
+        @In(\Self.holders) holder: Participant,
+        @In(\Self.issuers) issuer: Participant) throws {
         try #when(allVouchersAreUnissued)
         try #when(allLifecyclesAreInitial)
         try #when(transactionProviderState == .initial)
@@ -92,7 +93,7 @@ package struct VoucherIssueModel {
         transactionProviderState = .done
         voucherStatus[voucher] = .valid
         lifecyclePhase[voucher] = .working
-        messages.insert(issueMessage)
+        messages.insert(Message.issue)
     }
 
     @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
@@ -100,7 +101,7 @@ package struct VoucherIssueModel {
         try #when(lifecyclePhase[voucher] == .initial)
         try #when(transactionProviderState == .initial)
         transactionProviderState = .done
-        messages.insert(abortMessage)
+        messages.insert(Message.abort)
     }
 
     @TLAName("HPrepare") @Action mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
@@ -122,7 +123,7 @@ package struct VoucherIssueModel {
         try #when(Set(voucherStatus.keys) == vouchers)
         try #when(Set(lifecyclePhase.keys) == vouchers)
         try #when(holderState[holder] == .waiting)
-        try #when(messages.contains(issueMessage))
+        try #when(messages.contains(Message.issue))
         holderState[holder] = .holding
     }
 
@@ -130,7 +131,7 @@ package struct VoucherIssueModel {
         try #when(allVouchersAreUnissued)
         try #when(allLifecyclesAreInitial)
         try #when(holderState[holder] == .waiting)
-        try #when(messages.contains(abortMessage))
+        try #when(messages.contains(Message.abort))
         holderState[holder] = .aborted
     }
 
@@ -153,7 +154,7 @@ package struct VoucherIssueModel {
         try #when(Set(voucherStatus.keys) == vouchers)
         try #when(Set(lifecyclePhase.keys) == vouchers)
         try #when(issuerState[issuer] == .waiting)
-        try #when(messages.contains(issueMessage))
+        try #when(messages.contains(Message.issue))
         issuerState[issuer] = .issued
     }
 
@@ -161,30 +162,27 @@ package struct VoucherIssueModel {
         try #when(allVouchersAreUnissued)
         try #when(allLifecyclesAreInitial)
         try #when(issuerState[issuer] == .waiting)
-        try #when(messages.contains(abortMessage))
+        try #when(messages.contains(Message.abort))
         issuerState[issuer] = .aborted
     }
 
     @TLAName("VTPTypeOK") @Invariant var typeOK: Bool {
         Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers && Set(holderState.keys) == holders
             && Set(issuerState.keys) == issuers
-            && holders.allSatisfy { holder in Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted]).contains(holderState[holder]) }
-            && issuers.allSatisfy { issuer in Set<ParticipantPhase>([.waiting, .prepared, .issued, .aborted]).contains(issuerState[issuer]) }
             && preparedParticipants.isSubset(of: participants)
             && messages.allSatisfy { message in
-                message == issueMessage || message == abortMessage
-                    || holders.contains { holder in message == Message.holderPrepared(vh: holder) }
-                    || issuers.contains { issuer in message == Message.issuerPrepared(vi: issuer) }
+                switch message {
+                case .holderPrepared(let sender): holders.contains(sender)
+                case .issuerPrepared(let sender): issuers.contains(sender)
+                case .issue: true
+                case .abort: true
+                }
             }
     }
 
     @TLAName("VTPConsistent") @Invariant var consistent: Bool {
-        holders.allSatisfy { h in
-            issuers.allSatisfy { i in
-                !(holderState[h] == .holding && issuerState[i] == .aborted)
-                    && !(holderState[h] == .aborted && issuerState[i] == .issued)
-            }
-        }
+        !(holderState.values.contains(.holding) && issuerState.values.contains(.aborted))
+            && !(holderState.values.contains(.aborted) && issuerState.values.contains(.issued))
     }
     @TLAName("VSpec") @Refinement
     var lifeCycle: VoucherLifeCycleModel {
