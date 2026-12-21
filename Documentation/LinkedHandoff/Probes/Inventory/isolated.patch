@@ -1,0 +1,74 @@
+diff --git a/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift b/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift
+index 687476c6..045c523d 100644
+--- a/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift
++++ b/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift
+@@ -31,7 +31,6 @@ extension SwiftBackend {
+     package static func systemMembers(
+         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:]
+     ) throws -> [DeclSyntax] {
+-        let typeName = host.name.text
+         let queries = SystemQueries(system, host: host, model: model, own: own)
+         let calls = Set(own?.surface.authoredStruct?.process?.plan?.turns.compactMap { $0.call?.role } ?? [])
+         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls)
+diff --git a/Tests/GateTests/DirectedStoreGraphTests.swift b/Tests/GateTests/DirectedStoreGraphTests.swift
+index cad28f4d..a073cf4c 100644
+--- a/Tests/GateTests/DirectedStoreGraphTests.swift
++++ b/Tests/GateTests/DirectedStoreGraphTests.swift
+@@ -10,7 +10,7 @@ import Testing
+ /// change on delivery; the next process turn commits the entire answer.
+ struct DirectedStoreGraphTests {
+     static let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+-        .appendingPathComponent("TestingTests/DirectedCallsFixtures.swift")
++        .appendingPathComponent("Fixtures/ComposedGraphs/DirectedCallsFixtures.swift")
+ 
+     enum Variant: String, CaseIterable, Sendable {
+         case store = "Store"
+diff --git a/Tests/TestingTests/ReducedInventoryTests.swift b/Tests/TestingTests/ReducedInventoryTests.swift
+index 6768e8bf..44ae7135 100644
+--- a/Tests/TestingTests/ReducedInventoryTests.swift
++++ b/Tests/TestingTests/ReducedInventoryTests.swift
+@@ -10,10 +10,8 @@ struct ReducedInventoryTests {
+ 
+     @Test("An ordinary safety and reachability check merges unused inventory detail at its one owner")
+     func automaticReduction() async throws {
+-        let report = try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
+-                                      \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins)
+-        let full = try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
+-                                    \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins, maximumStates: 200)
++        let report = try await reportForReducedInventoryStore()
++        let full = try await reportForReducedInventoryStoreConcrete()
+         let roles = try #require(report.linkedRoles)
+         #expect(roles.map(\.name) == ["inventory"])
+         let role = try #require(roles.first)
+@@ -137,9 +135,8 @@ struct ReducedInventoryTests {
+ 
+     @Test("A setting that makes the debug value affect the next reserve prevents merging")
+     func observableDebug() async throws {
+-        let report = try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins)
+-        let full = try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins,
+-                                    maximumStates: 200)
++        let report = try await reportForObservableInventoryStore()
++        let full = try await reportForObservableInventoryStoreConcrete()
+         let roles = try #require(report.linkedRoles)
+         #expect(roles.map(\.name) == ["inventory"])
+         let role = try #require(roles.first)
+@@ -165,3 +162,19 @@ struct ReducedInventoryTests {
+         try start.verify(witness.steps.compactMap(\.turn), property: property)
+     }
+ }
++
++private func reportForReducedInventoryStore() async throws -> SwiftTLATesting.CheckReport {
++    try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
++                                      \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins)
++}
++private func reportForReducedInventoryStoreConcrete() async throws -> SwiftTLATesting.CheckReport {
++    try await #check(ReducedInventoryStore.self, claims: \.noDoubleAllocation, \.successRequiresAnswer,
++                                    \.exactlyOneAfterBothAnswers, \.checkoutWins, \.warehouseWins, maximumStates: 200)
++}
++private func reportForObservableInventoryStore() async throws -> SwiftTLATesting.CheckReport {
++    try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins)
++}
++private func reportForObservableInventoryStoreConcrete() async throws -> SwiftTLATesting.CheckReport {
++    try await #check(ObservableInventoryStore.self, claims: \.bothWin, \.checkoutWins, \.warehouseWins,
++                                    maximumStates: 200)
++}

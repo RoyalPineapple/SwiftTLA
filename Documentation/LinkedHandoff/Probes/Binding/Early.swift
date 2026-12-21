@@ -1,0 +1,26 @@
+import SwiftUI
+import ModelAPI
+struct Inventory {}
+struct Endpoint<T> {}
+@propertyWrapper struct Linked<T> {
+    var wrappedValue: T
+    var projectedValue: Endpoint<T> { Endpoint() }
+}
+@propertyWrapper struct Owned<T> { var wrappedValue: T }
+struct Checkout {
+    @ModelBinding var inventory: Inventory
+    init<Owner>(inventory: KeyPath<Owner,Endpoint<Inventory>>) { self.inventory = Inventory() }
+}
+struct Warehouse {
+    @ModelBinding var inventory: Inventory
+    init<Owner>(inventory: KeyPath<Owner,Endpoint<Inventory>>) { self.inventory = Inventory() }
+}
+struct Store {
+    @Linked var inventory = Inventory()
+    @Owned var checkout = Checkout(inventory: $inventory)
+    @Owned var warehouse = Warehouse(inventory: $inventory)
+}
+struct StoreView: View {
+    @Binding var isOpen: Bool
+    var body: some View { Toggle("Open", isOn: $isOpen) }
+}
