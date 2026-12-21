@@ -47,3 +47,20 @@ extension StructRangeMappingTests {
         #expect(machine.state.image == [0, 4, 5, 6, 7, 8, 9])
     }
 }
+
+
+extension StructRangeMappingTests {
+    @Test("Generic recursive set images resolve nested collection shapes at specialization")
+    func genericPermutationImage() throws {
+        let cases: [(Set<Int>, Set<[Int]>)] = [
+            ([], [[]]),
+            ([7], [[7]]),
+            ([2, 5, 7], [[2, 5, 7], [2, 7, 5], [5, 2, 7], [5, 7, 2], [7, 2, 5], [7, 5, 2]])
+        ]
+        for (members, expected) in cases {
+            var machine = try GenericPermutationImage.Machine.makeMachine(configuration: .init(members: members))
+            try machine.send(.collect)
+            #expect(machine.state.orderings == expected)
+        }
+    }
+}

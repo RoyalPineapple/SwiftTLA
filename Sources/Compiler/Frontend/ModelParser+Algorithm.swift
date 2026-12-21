@@ -548,15 +548,21 @@ extension ParserSession {
         try (primitives ?? .init(model: nil)).oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
     }
 
-    /// The members `#oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
-    /// the formal range, an array as the set of its elements.
+    /// The members `#oneOf(s)` chooses among must have a resolved element type.
     func choiceDomain(_ syntax: ExprSyntax, scope: TypedFacadeScope) -> (domain: StateExpr, element: CompiledValueType)? {
+        guard let members = collectionMembers(syntax, scope: scope), members.element.resolved else { return nil }
+        return members
+    }
+
+    /// Build a set of members from a Swift collection. A generic helper knows
+    /// its collection structure before its element type is specialized.
+    func collectionMembers(_ syntax: ExprSyntax, scope: TypedFacadeScope) -> (domain: StateExpr, element: CompiledValueType)? {
         guard let value = decodeTypedFacadeValue(syntax, scope: scope) else { return nil }
         if case .integerRange = value { return (value, .int) }
         switch typedFacadeValueType(syntax, scope: scope) {
-        case .set(let element)? where element.resolved:
+        case .set(let element)?:
             return (value, element)
-        case .array(let element)? where element.resolved:
+        case .array(let element)?:
             let index = structuralBinderName(.expression, of: syntax)
             return (.setMap(.tupleDynamicAccess(value, .variable(index)), index, .domain(value)), element)
         default:
