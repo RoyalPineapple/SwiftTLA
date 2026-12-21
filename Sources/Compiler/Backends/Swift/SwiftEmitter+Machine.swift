@@ -1641,6 +1641,22 @@ extension SwiftEmitter {
         return "[\(records.joined(separator: ", "))]"
     }
 
+    /// Whether the method of `action` can ask `isEnabled(.action(...))`. A sibling can keep a turn's body unresolved.
+    func asksEnabledness(_ action: ActionID) -> Bool {
+        let turn = authoredMethod(of: action)?.turnIndex.flatMap { model.surface.authoredStruct?.process?.turns[$0] }
+        return turn?.asksEnabledness == true || program.behavior.enabledActionDependencies[action]?.isEmpty == false
+    }
+
+    /// Opens the scope in which the author's step gets the machine's answers for the state the step starts from.
+    private func enablednessScope(configurationArguments: String) -> String {
+        "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
+            + "try Self(execution: state\(configurationArguments)).isEnabled(_action) }) {"
+    }
+
+    func withEnabledness(_ read: String, configurationArguments: String) -> String {
+        "\(enablednessScope(configurationArguments: configurationArguments)) \(read) }"
+    }
+
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels, index) = authoredMethod(of: action.id) else { return nil }
@@ -1718,10 +1734,8 @@ extension SwiftEmitter {
         let visited = reply ? "candidate, _reply" : "candidate"
         let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
         // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
-        let asks = program.behavior.enabledActionDependencies[action.id]?.isEmpty == false
-            || (reply && model.surface.authoredStruct?.needsReplyContext == true)
-        let opening = asks ? ["try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
-            + "try Self(execution: state\(configurationArguments)).isEnabled(_action) }) {"] : []
+        let asks = asksEnabledness(action.id) || (reply && model.surface.authoredStruct?.needsReplyContext == true)
+        let opening = asks ? [enablednessScope(configurationArguments: configurationArguments)] : []
         return """
         \(entry)
         let _model = try _loaded.get()
@@ -2139,7 +2153,11 @@ extension SwiftEmitter {
             // An assertion belongs to the point inside a step where it was written.
             // Unlike an @Invariant, it has no getter on the author's struct.
             let layout = program.layout.stateProperties[ordinal]
-            if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
+            if layout.reference == nil, let declaration = try turnAssertion(named: invariant.name, function: "_assertion\(ordinal)",
+                configurationParameters: configurationParameters, configurationArguments: arguments) {
+                declarations += try fragments.declarations(declaration)
+                call = "_assertion\(ordinal)(in: _execution\(arguments))"
+            } else if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
                 guard let query = invariant.loweredQuery else { throw unsupported("missing assertion body") }
                 let body = try projectingStateOnce { emitter in try emitter.expression(query.expression) }
                 declarations += try fragments.declarations("""

@@ -112,12 +112,10 @@ package struct AlgorithmModel: Sendable {
                 if step.method != nil { return value }
                 if let scalarRoots, let statements = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
                     binding: binding) {
-                    return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,
-                        origin: step.origin))
+                    return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
                 }
                 let statements = scheduleAtomicStatements(step.statements, binding: binding)
-                return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,
-                    origin: step.origin))
+                return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
             case .process(let process):
                 return .process(.init(typeName: process.typeName, name: process.name, population: process.population,
                     fairness: process.fairness, components: process.components.map(component),
@@ -339,8 +337,6 @@ package struct AlgorithmStateModel: Sendable {
 }
 
 package struct AlgorithmStepModel: Sendable {
-    package enum Origin: Sendable { case plusCal, checkedSwiftTurn }
-
     package struct Method: Sendable {
         package let turn: AuthoredTurn
         package let entry: Bool
@@ -348,7 +344,7 @@ package struct AlgorithmStepModel: Sendable {
     }
 
     private enum Body: Sendable {
-        case algorithm([AlgorithmStatementModel], Origin)
+        case algorithm([AlgorithmStatementModel])
         case method(Method)
     }
 
@@ -363,17 +359,12 @@ package struct AlgorithmStepModel: Sendable {
     /// The algorithm statements to schedule. A Swift method owns its whole
     /// transition, including the control transfer, and has none to schedule.
     package var statements: [AlgorithmStatementModel] {
-        guard case .algorithm(let values, _) = body else { return [] }
+        guard case .algorithm(let values) = body else { return [] }
         return values
     }
     /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
     /// false condition advances to the following step.
     package let loopCondition: StateExpr?
-    /// Checked Swift turns use authored sequential assignment semantics.
-    package var origin: Origin {
-        guard case .algorithm(_, let origin) = body else { return .checkedSwiftTurn }
-        return origin
-    }
 
     package init(label: AlgorithmLabelModel, turn: AuthoredTurn, entry: Bool, omitsPosition: Bool) {
         self.label = label
@@ -381,10 +372,9 @@ package struct AlgorithmStepModel: Sendable {
         self.loopCondition = nil
     }
 
-    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil,
-                 origin: Origin = .plusCal) {
+    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil) {
         self.label = label
-        self.body = .algorithm(statements, origin)
+        self.body = .algorithm(statements)
         self.loopCondition = loopCondition
     }
 }

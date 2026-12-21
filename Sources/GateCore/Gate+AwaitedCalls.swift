@@ -160,12 +160,12 @@ extension Gate {
 
     /// Optional step results are either constructors, conditional returns, or
     /// values whose type determines whether Swift promotes them to an optional.
-    package enum OptionalValue {
+    enum OptionalValue {
         case absent
         case present(ExprSyntax)
         case conditional(ExprSyntax, then: ExprSyntax, else: ExprSyntax)
 
-        package init?(_ expression: ExprSyntax) {
+        init?(_ expression: ExprSyntax) {
             if let group = expression.as(TupleExprSyntax.self), group.elements.count == 1,
                let only = group.elements.first, only.label == nil {
                 guard let inner = Self(only.expression) else { return nil }

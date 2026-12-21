@@ -189,7 +189,7 @@ extension ParserSession {
         }
         if let process = model.process {
             do {
-                try registerProcess(process, model: model, helpers: helpers, captures: captures, into: &components)
+                try registerProcess(process, model: model, into: &components)
             } catch let error as SourceParseDiagnostic {
                 components.diagnostics.append(error)
             } catch {
@@ -238,6 +238,7 @@ extension ParserSession {
                 components.diagnostics.append(error)
             }
         }
+        registerTurnAssertions(model, into: &components)
         for binding in model.refinements {
             do {
                 let refinement = try refinementMapping(binding)

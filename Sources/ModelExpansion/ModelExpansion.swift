@@ -331,12 +331,11 @@ extension ModelExpansion {
     private static func structModelDeclarations(
         _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
-        let implicitMethods = Set(model.surface.authoredStruct?.process?.plan?.turns.filter(\.isImplicit).map(\.name) ?? [])
-        return try declarations.compactMap { generated in
+        try declarations.compactMap { generated in
             // The system declares Configuration once. Its process consumes the same type.
             if ownPart, let record = generated.as(StructDeclSyntax.self),
                record.name.text == model.surface.authoredHeader?.configuration { return nil }
-            if let method = generated.as(FunctionDeclSyntax.self), implicitMethods.contains(method.name.sourceIdentifierName) {
+            if generated.is(FunctionDeclSyntax.self) {
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }

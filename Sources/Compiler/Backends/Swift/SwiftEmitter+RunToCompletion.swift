@@ -279,7 +279,7 @@ extension SwiftEmitter {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
               let (name, labels, index) = authoredMethod(of: step.compiledAction), labels.isEmpty,
               authored.inPlaceSteps.contains(name),
-              program.behavior.enabledActionDependencies[step.compiledAction]?.isEmpty != false else { return nil }
+              !asksEnabledness(step.compiledAction) else { return nil }
         guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
         guard let index else { return nil }
         switch process.turns[index].resultKind {
