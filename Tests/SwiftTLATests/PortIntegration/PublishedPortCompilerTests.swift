@@ -75,8 +75,35 @@ struct PublishedPortCompilerTests {
         #expect(throws: EvidenceFormatError.invalidField(record: channel.name, field: "compiled validation identity")) {
             try renderCorpusValidation(channel, rendered: rendered)
         }
-        #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
-        #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
+        // A one-step forever loop stores no native program counter. The
+        // formal process can only visit HCnxt, so its terminal action is unreachable.
+        let machine = try #require(try scenario.initialMachines().first)
+        for state in graph.transitions.keys {
+            #expect(try machine.formalProjection(of: state).entries.map(\.token.description) == ["hr"])
+        }
+        let projection = try #require(rendered.positionProjection)
+        #expect(projection.native == nil)
+        #expect(try projection.position("HCnxt") == "HCnxt")
+        #expect(throws: EvidenceFormatError.self) { try projection.position("finished") }
+        #expect(rendered.actions.map(\.emittedBaseName) == ["HCnxt"])
+        #expect(rendered.tlaBundle.tla.contains(#"""
+            Init ==
+                /\ hr \in 1..12
+                /\ position = "HCnxt"
+
+            HCnxt ==
+                /\ position = "HCnxt"
+                /\ hr' = (IF hr = 12 THEN 1 ELSE hr + 1)
+                /\ position' = "HCnxt"
+
+            Terminating ==
+                /\ position = "finished"
+                /\ UNCHANGED vars
+
+            Next ==
+                \/ HCnxt
+                \/ Terminating
+            """#))
     }
 
     @Test("A linked Paxos export can be reused by its concrete validation")
