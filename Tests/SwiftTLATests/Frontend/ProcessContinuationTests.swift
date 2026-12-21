@@ -111,13 +111,12 @@ struct ProcessContinuationTests {
         ])
     }
 
-    @Test("A saved result cannot become a fresh state read after an intervening action")
-    func rejectsExpiredResult() {
-        let source = """
-        let saved = await produce()
-        await intervening()
-        await consume(saved)
-        """
+    @Test("A saved result cannot become a fresh state read on a later arrival", arguments: [
+        "await intervening(); await consume(saved)",
+        "while true { await consume(saved) }"
+    ])
+    func rejectsExpiredResult(_ tail: String) {
+        let source = "let saved = await produce(); " + tail
         let steps: [String: ProcessFlow.Step] = [
             "produce": .init(label: .init(name: "Produce"), parameterLabels: [], parameterTypes: [], kind: .value,
                 forwarded: .init(expression: .variable("storage"), type: .int)) { _, _, paths in paths.completed },

@@ -11,32 +11,13 @@ struct ProcessReader {
     let expressions: ExprReader
     let constants: [Model.Constant]
 
-    /// Where the process waits after a step.
-    enum Next: Hashable {
-        case site(Int)
-        case finished
-        /// The head of a `while true` loop, known once its body is read.
-        case loop(Int)
-        /// Entering a range resets its counter. A completed iteration advances it.
-        indirect case enter(Int, Next)
-        case advance(Int)
-        indirect case test(String, SourceSpan, Next, Next)
-
-        var first: Next {
-            if case .enter(_, let body) = self { return body.first }
-            return self
-        }
-    }
+    typealias Next = Gate.ProcessNext
+    typealias Exit = Gate.ProcessExit
+    typealias Kept = Gate.ProcessBinding
 
     struct Iteration {
         let name: String, lower: Int, last: Int, span: SourceSpan, visible: Range<Int>
         var body: Next, after: Next
-    }
-
-    enum Exit: Hashable {
-        case plain(Next)
-        /// The step gives a `Bool` that picks the way on.
-        case decision(onTrue: Next, onFalse: Next)
     }
 
     /// What a step returns, which says how it moves the position.
@@ -53,12 +34,6 @@ struct ProcessReader {
             case .progress(let type): type
             }
         }
-    }
-
-    /// A value the process keeps from a step for later steps: `let name = try await step()`,
-    /// or an optional binding in a condition.
-    struct Kept {
-        let name: String, conditional: Bool, node: Syntax
     }
 
     struct Argument {
@@ -135,7 +110,7 @@ struct ProcessReader {
         var waiting = [entry]
         while let next = waiting.popLast() {
             let target = flow.resolve(next).first
-            if case .test(_, _, let yes, let no) = target {
+            if case .test(_, let yes, let no) = target {
                 waiting += [no, yes]
                 continue
             }
@@ -155,7 +130,7 @@ struct ProcessReader {
         for (new, old) in order.enumerated() { renumbered[old] = new }
         func moved(_ next: Next) -> Next {
             switch flow.resolve(next) {
-            case .test(let name, let at, let yes, let no): .test(name, at, moved(yes), moved(no))
+            case .test(let name, let yes, let no): .test(name, moved(yes), moved(no))
             case .site(let index): .site(renumbered[index]!)
             case .enter(let range, let body): .enter(range, moved(body))
             case .advance(let range): .advance(range)
@@ -182,7 +157,7 @@ struct ProcessReader {
                 bindings[kept.node.id] = locals.count
                 site.local = locals.count
                 locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
-                    visible: visibility(of: kept)))
+                    visible: kept.visible))
             }
             switch site.exit {
             case .plain(let next): site.exit = .plain(moved(next))
@@ -207,21 +182,6 @@ struct ProcessReader {
         cases.append(.init(name: "finished", text: "finished"))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
-    }
-
-    /// A binding may outlive its Swift scope in the checked state. Only the body that
-    /// introduced the binding may read it. A guard introduces its name after the else block.
-    private func visibility(of kept: Kept) -> Range<Int> {
-        var node = kept.node
-        var start = node.endPosition.utf8Offset
-        while let parent = node.parent {
-            if let branch = parent.as(IfExprSyntax.self) { return expressions.span(branch.body).utf8 }
-            if let loop = parent.as(WhileStmtSyntax.self) { return expressions.span(loop.body).utf8 }
-            if parent.is(GuardStmtSyntax.self) || parent.is(VariableDeclSyntax.self) { start = parent.endPosition.utf8Offset }
-            if parent.is(CodeBlockSyntax.self) { return start..<parent.endPosition.utf8Offset }
-            node = parent
-        }
-        return start..<start
     }
 
     /// The position each copy starts at, and the set of copies for a family.
@@ -332,8 +292,9 @@ struct ProcessReader {
             }
             func move(_ next: Next) throws(Refusal) -> [Stmt] {
                 switch next {
-                case .test(let name, let source, let yes, let no):
-                    guard let index = shape.locals.firstIndex(where: { $0.name == name && $0.visible.contains(source.utf8.lowerBound) }),
+                case .test(let name, let yes, let no):
+                    let source = expressions.span(name)
+                    guard let index = shape.locals.firstIndex(where: { $0.name == name.text && $0.visible.contains(source.utf8.lowerBound) }),
                         shape.locals[index].wrapped == .bool else {
                         throw Refusal(message: "Test a Bool kept by this process.", span: source)
                     }
@@ -610,7 +571,8 @@ struct ProcessReader {
 
 /// The process body read backwards: each statement is read knowing where the process goes
 /// after it, so every await knows where it leads.
-private struct Flow {
+private struct Flow: Gate.ProcessControl {
+    typealias Failure = Refusal
     let reader: ProcessReader
     let steps: [String: FunctionDeclSyntax]
     /// `async` methods that await steps. Each is awaited in one place, so its body is read
@@ -634,156 +596,58 @@ private struct Flow {
 
     var expressions: ExprReader { reader.expressions }
 
-    func resolve(_ next: ProcessReader.Next) -> ProcessReader.Next {
-        var next = next
-        var seen: Set<Int> = []
-        while case .loop(let index) = next, seen.insert(index).inserted, let target = loops[index] { next = target }
-        return next
+    func refuse(_ node: some SyntaxProtocol, _ message: String) -> Refusal { expressions.refuse(node, message) }
+
+    func afterRange(_ index: Int) -> ProcessReader.Next { ranges[index].after }
+
+    mutating func awaitedPosition(_ value: ExprSyntax, kept: ProcessReader.Kept?, exit: ProcessReader.Exit)
+        throws(Refusal) -> ProcessReader.Next {
+        try wait(value, kept: kept, exit: exit)
     }
 
-    /// A test of a kept value takes no turn. A path back to a loop through tests
-    /// alone would spin forever before either the checker or Swift could run a step.
-    private func reachesLoop(_ index: Int, from next: ProcessReader.Next) -> Bool {
-        switch resolve(next) {
-        case .loop(let target): target == index
-        case .test(_, _, let yes, let no): reachesLoop(index, from: yes) || reachesLoop(index, from: no)
-        case .advance(let range): reachesLoop(index, from: ranges[range].after)
-        case .enter(_, let body): reachesLoop(index, from: body)
-        case .site, .finished: false
+    mutating func returnedPosition(_ returned: ReturnStmtSyntax) throws(Refusal) -> ProcessReader.Next {
+        if let returning, let value = returned.expression {
+            return try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
         }
+        guard let returnTo, returned.expression == nil else {
+            throw expressions.refuse(returned, "Return a value only in a procedure that gives a value.")
+        }
+        return returnTo
     }
 
-    mutating func sequence(
-        _ items: [CodeBlockItemSyntax], then next: ProcessReader.Next, breakTo: ProcessReader.Next?
-    ) throws(Refusal) -> ProcessReader.Next {
-        var next = next
-        for item in items.reversed() { next = try statement(item, then: next, breakTo: breakTo) }
-        return next
-    }
-
-    private mutating func statement(
-        _ item: CodeBlockItemSyntax, then next: ProcessReader.Next, breakTo: ProcessReader.Next?
-    ) throws(Refusal) -> ProcessReader.Next {
-        if item.item.is(BreakStmtSyntax.self) {
-            guard let breakTo else { throw expressions.refuse(item, "`break` leaves a loop; there is none here.") }
-            return breakTo
-        }
-        if let returned = item.item.as(ReturnStmtSyntax.self) {
-            if let returning, let value = returned.expression {
-                return try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
-            }
-            guard let returnTo, returned.expression == nil else {
-                throw expressions.refuse(returned, "Return a value only in a procedure that gives a value.")
-            }
-            return returnTo
-        }
-        if let loop = item.item.as(ForStmtSyntax.self) {
-            var scope = Scope()
-            for constant in reader.constants { scope.declare(constant: constant.name.swift, constant.type) }
-            let bounds = try expressions.read(loop.sequence, &scope)
-            func integer(_ value: Expr) -> Int? {
-                switch value.kind {
-                case .int(let literal): return literal
-                case .constant(let id): return integer(reader.constants[id.index].value)
-                case .apply(.intNegate, let args):
-                    guard let n = integer(args[0]), n != Int.min else { return nil }
-                    return -n
-                default: return nil
-                }
-            }
-            guard loop.tryKeyword == nil, loop.awaitKeyword == nil, loop.caseKeyword == nil, loop.whereClause == nil,
-                let name = loop.pattern.as(IdentifierPatternSyntax.self)?.identifier,
-                case .apply(let op, let limits) = bounds.kind, op == .closedRange || op == .halfOpenRange,
-                let lower = integer(limits[0]), let upper = integer(limits[1])
-            else { throw expressions.refuse(loop, "Use an ordered range with constant integer bounds such as `for i in 0..<3`.") }
-            guard lower <= upper else { throw expressions.refuse(loop.sequence, "A range starts at or below its upper bound.") }
-            guard !ranges.contains(where: { $0.name == name.text }) else {
-                throw expressions.refuse(name, "Give each loop variable in a process its own name.")
-            }
-            let index = ranges.count
-            let empty = op == .halfOpenRange && lower == upper
-            ranges.append(.init(name: name.text, lower: lower, last: op == .closedRange || empty ? upper : upper - 1,
-                span: expressions.span(name), visible: expressions.span(loop.body).utf8, body: .finished, after: next))
-            let body = try sequence(Array(loop.body.statements), then: .advance(index), breakTo: next)
-            guard case .site = body.first else {
-                throw expressions.refuse(loop.forKeyword, "Each iteration of a process loop must await a step.")
-            }
-            ranges[index].body = body
-            return empty ? next : .enter(index, body)
-        }
-        if let loop = item.item.as(WhileStmtSyntax.self) {
-            let index = loops.count
-            loops.append(nil)
-            let body = try sequence(Array(loop.body.statements), then: .loop(index), breakTo: next)
-            let entry: ProcessReader.Next
-            if loop.conditions.count == 1, case .expression(let test)? = loop.conditions.first?.condition,
-                test.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind == .keyword(.true) {
-                guard case .site = resolve(body).first else {
-                    throw expressions.refuse(loop.whileKeyword, "A loop in a process awaits a `@Step`; otherwise it never gives way.")
-                }
-                entry = body
-            } else {
-                entry = try condition(loop.conditions, yes: body, no: next)
-            }
-            if reachesLoop(index, from: entry) {
-                throw expressions.refuse(loop.whileKeyword, "Each path back to a process loop must await a step.")
-            }
-            loops[index] = entry
-            return entry
-        }
-        if let guarded = item.item.as(GuardStmtSyntax.self) {
-            let otherwise = try sequence(Array(guarded.body.statements), then: next, breakTo: breakTo)
-            return try condition(guarded.conditions, yes: next, no: otherwise)
-        }
-        if let declaration = item.item.as(VariableDeclSyntax.self) {
-            guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1,
-                let binding = declaration.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self),
-                let source = binding.initializer?.value
-            else { throw expressions.refuse(declaration, "A process keeps a value from a step: `let name = try await step()`.") }
-            let kept = ProcessReader.Kept(name: name.identifier.text, conditional: false, node: Syntax(name))
-            return try wait(source, kept: kept, exit: .plain(next))
-        }
-        var expression = item.item.as(ExprSyntax.self)
-        if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
-        guard let expression else { throw expressions.refuse(item, "This kind of statement is not in a process yet.") }
-        if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, then: next, breakTo: breakTo) }
-        return try wait(expression, exit: .plain(next))
-    }
-
-    private mutating func condition(
-        _ conditions: ConditionElementListSyntax, yes: ProcessReader.Next, no: ProcessReader.Next
-    ) throws(Refusal) -> ProcessReader.Next {
-        let exit = ProcessReader.Exit.decision(onTrue: yes, onFalse: no)
-        if conditions.count == 1, let only = conditions.first {
-            switch only.condition {
-            case .expression(let test):
-                if let name = test.as(DeclReferenceExprSyntax.self)?.baseName {
-                    return .test(name.text, expressions.span(name), yes, no)
-                }
-                return try wait(test, exit: exit)
-            case .optionalBinding(let binding):
-                if binding.bindingSpecifier.tokenKind == .keyword(.let), let name = binding.pattern.as(IdentifierPatternSyntax.self),
-                    let source = binding.initializer?.value {
-                    let kept = ProcessReader.Kept(name: name.identifier.text, conditional: true, node: Syntax(binding))
-                    return try wait(source, kept: kept, exit: exit)
-                }
-            default: break
+    mutating func orderedLoop(_ loop: ForStmtSyntax, then next: ProcessReader.Next) throws(Refusal) -> ProcessReader.Next {
+        var scope = Scope()
+        for constant in reader.constants { scope.declare(constant: constant.name.swift, constant.type) }
+        let bounds = try expressions.read(loop.sequence, &scope)
+        func integer(_ value: Expr) -> Int? {
+            switch value.kind {
+            case .int(let literal): return literal
+            case .constant(let id): return integer(reader.constants[id.index].value)
+            case .apply(.intNegate, let args):
+                guard let n = integer(args[0]), n != Int.min else { return nil }
+                return -n
+            default: return nil
             }
         }
-        throw expressions.refuse(conditions, "Test one awaited Bool or bind one optional with `let value = try await step()`.")
-    }
-
-    private mutating func branch(
-        _ node: IfExprSyntax, then next: ProcessReader.Next, breakTo: ProcessReader.Next?
-    ) throws(Refusal) -> ProcessReader.Next {
-        let yes = try sequence(Array(node.body.statements), then: next, breakTo: breakTo)
-        var no = next
-        switch node.elseBody {
-        case .none: break
-        case .codeBlock(let block): no = try sequence(Array(block.statements), then: next, breakTo: breakTo)
-        case .ifExpr(let chained): no = try branch(chained, then: next, breakTo: breakTo)
+        guard loop.tryKeyword == nil, loop.awaitKeyword == nil, loop.caseKeyword == nil, loop.whereClause == nil,
+            let name = loop.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+            case .apply(let op, let limits) = bounds.kind, op == .closedRange || op == .halfOpenRange,
+            let lower = integer(limits[0]), let upper = integer(limits[1])
+        else { throw expressions.refuse(loop, "Use an ordered range with constant integer bounds such as `for i in 0..<3`.") }
+        guard lower <= upper else { throw expressions.refuse(loop.sequence, "A range starts at or below its upper bound.") }
+        guard !ranges.contains(where: { $0.name == name.text }) else {
+            throw expressions.refuse(name, "Give each loop variable in a process its own name.")
         }
-        return try condition(node.conditions, yes: yes, no: no)
+        let index = ranges.count
+        let empty = op == .halfOpenRange && lower == upper
+        ranges.append(.init(name: name.text, lower: lower, last: op == .closedRange || empty ? upper : upper - 1,
+            span: expressions.span(name), visible: expressions.span(loop.body).utf8, body: .finished, after: next))
+        let body = try sequence(Array(loop.body.statements), then: .advance(index), breakTo: next)
+        guard case .site = body.first else {
+            throw expressions.refuse(loop.forKeyword, "Each iteration of a process loop must await a step.")
+        }
+        ranges[index].body = body
+        return empty ? next : .enter(index, body)
     }
 
     /// The last await of a returning procedure gives its value directly to the caller. It

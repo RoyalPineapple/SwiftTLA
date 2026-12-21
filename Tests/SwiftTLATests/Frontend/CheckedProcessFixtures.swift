@@ -145,3 +145,20 @@ import SwiftTLAMacros
     @Step private mutating func set() { flag = true }
     @Step private mutating func record(_ left: Bool) { seen.append(left) }
 }
+
+@TLAModel struct CheckedFamilyRounds {
+    static let people = Set(0...1)
+    static let rounds = 2
+    private(set) var totals: [Int: Int] = [0: 0, 1: 0]
+
+    @Process private static func run(@In(people) id: Int) async throws {
+        for round in 1...Self.rounds {
+            try await add(id, round)
+        }
+    }
+
+    @Step private mutating func add(_ id: Int, _ round: Int) throws {
+        try #when(round > 0)
+        totals[id] = totals[id]! + round
+    }
+}
