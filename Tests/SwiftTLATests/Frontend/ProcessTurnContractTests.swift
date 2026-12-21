@@ -57,9 +57,9 @@ struct ProcessTurnContractTests {
     func rejectFallthrough() {
         let source = """
         @TLAModel struct EarlyExit {
-            var count = 0
-            @TLAName("Count") @Process static func countOnce() async throws { try await increment() }
-            @Step mutating func increment() -> Progress<Void> {
+            private(set) var count = 0
+            @TLAName("Count") @Process private static func countOnce() async throws { try await increment() }
+            @Step private mutating func increment() -> Progress<Void> {
                 if count == 0 { return .pending }
                 count += 1
                 return .completed()
@@ -214,11 +214,9 @@ struct ProcessTurnContractTests {
         #expect(machine.state.total == 1)
     }
 
-    @Test("A procedure using the source entry as its result slot must not overwrite a peer's result")
-    func rejectSharedResultSlot() throws {
+    @Test("A linked call does not discard the isolated return slot of a process family")
+    func linkedCallPreservesPrivateStorage() throws {
         let source = try String(contentsOf: testSourceFile("ProcessTurnFixtures.swift"), encoding: .utf8)
-        // The linked library is visible to the driver, but the isolated declaration
-        // does not resolve its process. No checked plan provides private result storage.
         let procedure = source.replacingOccurrences(of: "try await record(id, value: contribution)",
             with: "try await record(id, value: contribution)\n        try await finish()")
             .replacingOccurrences(of: "    @Step private mutating func reserve", with: """
@@ -228,12 +226,13 @@ struct ProcessTurnContractTests {
             """)
         let changed = procedure.replacingOccurrences(of: "saved[id] = count", with: "saved[1] = count")
         try #require(procedure != changed)
-        _ = try CompiledModel(source: procedure, declarationNamed: "InterleavedTurns", linked: [NestedInnerLibrary.self])
-        do {
-            _ = try CompiledModel(source: changed, declarationNamed: "InterleavedTurns", linked: [NestedInnerLibrary.self])
-            Issue.record("A process may not overwrite another process's saved result")
-        } catch {
-            #expect(String(describing: error).contains("outside its own process slot"))
+        for input in [procedure, changed] {
+            let model = try CompiledModel(source: input, declarationNamed: "InterleavedTurns", linked: [NestedInnerLibrary.self])
+            let algorithm = try #require(model.parsedSpecification.sourceAlgorithms.first?.model)
+            #expect(algorithm.procedures.count == 1)
+            let steps = try #require(algorithm.processes.first?.steps)
+            let saved = StateExpr.tupleHead(.functionApply(.variable("process_contribution"), .currentProcess))
+            #expect(steps[1].statements.contains(.set(target: .root("total"), value: .add(.variable("total"), saved))))
         }
     }
 }

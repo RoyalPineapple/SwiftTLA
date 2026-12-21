@@ -206,8 +206,8 @@ import SwiftSyntax
         let source = """
         @TLAModel
         struct BranchingCall {
-            var value = 0
-            @Process static func run() async throws {
+            private(set) var value = 0
+            @Process private static func run() async throws {
                 if try await choose() {
                     try await start()
                     try await copy(7)
@@ -216,12 +216,12 @@ import SwiftSyntax
                 }
                 try await finish()
             }
-            @Step func choose() -> Bool { value == 0 }
-            @Step func start() {}
-            mutating func copy(_ input: Int) async { await write(input) }
-            @Step mutating func write(_ input: Int) { value = input }
-            @Step func skip() {}
-            @Step func finish() {}
+            @Step private func choose() -> Bool { value == 0 }
+            @Step private func start() {}
+            private mutating func copy(_ input: Int) async { await write(input) }
+            @Step private mutating func write(_ input: Int) { value = input }
+            @Step private func skip() {}
+            @Step private func finish() {}
         }
         """
         do {

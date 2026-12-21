@@ -10,6 +10,7 @@ import SwiftTLACheckedModel
 struct ProcessReader {
     let expressions: ExprReader
     let constants: [Model.Constant]
+    let declaration: StructDeclSyntax
 
     typealias Next = Gate.ProcessNext
     typealias Exit = Gate.ProcessExit
@@ -90,7 +91,7 @@ struct ProcessReader {
         }
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
-        var flow = Flow(reader: self, steps: steps, procedures: procedures)
+        var flow = ProcessControl(reader: self, steps: steps, procedures: procedures)
         let entry = try flow.sequence(Array(body.statements), then: .finished, breakTo: nil)
         let idle = (Array(steps.values) + Array(procedures.values)).filter { !flow.awaited.contains($0.name.text) }
         if let first = idle.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
@@ -143,6 +144,9 @@ struct ProcessReader {
                 site.local = index
             } else if let kept = site.kept, var wrapped = site.result.given {
                 if kept.conditional, case .optional(let inner) = wrapped { wrapped = inner }
+                guard family?.name.swift != kept.name else {
+                    throw expressions.refuse(kept.identifier, "A process result cannot shadow its process identifier.")
+                }
                 guard !locals.contains(where: { $0.name == kept.name }) else {
                     throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
                 }
@@ -243,8 +247,9 @@ struct ProcessReader {
     /// kept values are the fields right after `position`.
     func actions(
         _ shape: Shape, position: FieldID, statements: StmtReader, reset: [Stmt], _ scope: inout Scope
-    ) throws(Refusal) -> ([Model.Action], Model.Process.Plan) {
+    ) throws(Refusal) -> (Result<[Model.Action], Refusal>, Model.Process.Plan) {
         var actions: [Model.Action] = []
+        var bodyIssue: Refusal?
         var turns: [Model.Process.Plan.Turn] = []
         let family = shape.family.map { [$0] } ?? []
         for (index, site) in shape.sites.enumerated() {
@@ -338,7 +343,7 @@ struct ProcessReader {
             }
             var bindings: [Stmt] = []
             var frame: Model.Process.Plan.Frame?
-            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt]? in
                 let waiting = try built(at) { () throws(Expr.Malformed) -> Expr in
                     let now = shape.family == nil ? held : try .apply(.dictValue, [held, here], at: at)
                     return try .apply(.equal, [now, .enumCase(shape.positions, index, at: at)], at: at)
@@ -346,13 +351,22 @@ struct ProcessReader {
                 var result: [Stmt] = [.when(waiting, at)]
                 (bindings, frame) = try bind(site, shape.locals, read, statements.helpers, &inner)
                 result += bindings
-                result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
+                // A step may refer to a linked library unavailable to an attached
+                // macro. Finish checking the call sites, but fail the whole action list.
+                guard bodyIssue == nil else { return nil }
+                do {
+                    result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
+                        try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
+                    }
+                } catch {
+                    bodyIssue = error
+                    return nil
                 }
                 return result
             }
             turns.append(.init(frame: frame, bindings: bindings, result: site.local.map { kept($0).field },
                 conditional: site.kept?.conditional == true, completed: completed, otherwise: otherwise))
+            guard let body else { continue }
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
             actions.append(.init(name: Name(step.name.text, tla: try ModelReader.rename(step.attributes, expressions)),
                 parameters: family, fairness: fairness, body: reset + body, span: at))
@@ -361,7 +375,9 @@ struct ProcessReader {
             Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.name, type: local.wrapped,
                 start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
         }
-        return (actions, .init(entry: shape.entry, locals: locals, turns: turns))
+        let plan = Model.Process.Plan(entry: shape.entry, locals: locals, turns: turns)
+        if let bodyIssue { return (.failure(bodyIssue), plan) }
+        return (.success(actions), plan)
     }
 
     /// All the arguments of a call are read in the caller's scope, before
@@ -432,6 +448,9 @@ struct ProcessReader {
         }
         var result: [Argument] = []
         for (parameter, argument) in zip(parameters, call.arguments) {
+            if Gate.AwaitedCalls(in: argument.expression).foundAwait {
+                throw expressions.refuse(argument, "Bind the awaited result before passing it to another step.")
+            }
             let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
             guard argument.label?.text == label else { throw expressions.refuse(argument, "The label here is `\(label ?? "_")`.") }
             let name = (parameter.secondName ?? parameter.firstName).text
@@ -552,15 +571,14 @@ struct ProcessReader {
 
     /// What a step returns, from its signature.
     func result(of step: FunctionDeclSyntax) throws(Refusal) -> Result {
-        guard let type = step.signature.returnClause?.type else { return .void }
-        guard let named = type.as(IdentifierTypeSyntax.self), named.name.text == "Progress" else {
-            return .value(try TypeReader(expressions: expressions).read(type))
+        let result: Gate.StepResult
+        do { result = try Gate.StepResult.read(step.signature.returnClause?.type, in: declaration) } catch {
+            throw expressions.refuse(error.source, error.message)
         }
-        guard let arguments = named.genericArgumentClause?.arguments, arguments.count == 1,
-            case .type(let given) = arguments.first?.argument
-        else { throw expressions.refuse(type, "Write `Progress<Value>`, or `Progress<Void>`.") }
-        if ["Void", "()"].contains(given.trimmedDescription) { return .progress(nil) }
-        return .progress(try TypeReader(expressions: expressions).read(given))
+        guard let payload = result.payload else { return .void }
+        if result.kind == .progressUnit { return .progress(nil) }
+        let type = try TypeReader(expressions: expressions).read(payload)
+        return result.kind.mayPend ? .progress(type) : .value(type)
     }
 
     private func built<T>(_ at: SourceSpan, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
@@ -570,8 +588,7 @@ struct ProcessReader {
 
 /// The process body read backwards: each statement is read knowing where the process goes
 /// after it, so every await knows where it leads.
-private struct Flow: Gate.ProcessControl {
-    typealias Failure = Refusal
+struct ProcessControl {
     let reader: ProcessReader
     let steps: [String: FunctionDeclSyntax]
     /// `async` methods that await steps. Each is awaited in one place, so its body is read
@@ -595,15 +612,6 @@ private struct Flow: Gate.ProcessControl {
     }
 
     var expressions: ExprReader { reader.expressions }
-
-    func refuse(_ node: some SyntaxProtocol, _ message: String) -> Refusal { expressions.refuse(node, message) }
-
-    func afterRange(_ index: Int) -> ProcessReader.Next { ranges[index].after }
-
-    mutating func awaitedPosition(_ value: ExprSyntax, kept: ProcessReader.Kept?, exit: ProcessReader.Exit)
-        throws(Refusal) -> ProcessReader.Next {
-        try wait(value, kept: kept, exit: exit)
-    }
 
     mutating func returnedPosition(_ returned: ReturnStmtSyntax) throws(Refusal) -> ProcessReader.Next {
         if let returning, let value = returned.expression {
@@ -697,7 +705,7 @@ private struct Flow: Gate.ProcessControl {
         return try sequence(items, then: end, breakTo: nil)
     }
 
-    private mutating func wait(
+    mutating func wait(
         _ expression: ExprSyntax, kept: ProcessReader.Kept? = nil, exit: ProcessReader.Exit, expecting expected: ModelType? = nil
     ) throws(Refusal) -> ProcessReader.Next {
         guard let invocation = Gate.AwaitedCall(expression)

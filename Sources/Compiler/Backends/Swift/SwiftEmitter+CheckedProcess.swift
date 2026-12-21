@@ -8,6 +8,17 @@ extension SwiftEmitter {
         let destination: String
     }
 
+    /// The ordinary machine and the in-place loop select the same physical label.
+    func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: SwiftTLACheckedModel.Model.Process) throws -> String {
+        guard case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
+        if index == process.steps.count { return try processDestination(nil) }
+        let name = process.positions.cases[index].name
+        guard let to = model.surface.authoredStruct?.process?.turns.first(where: { $0.name == name }) else {
+            throw unsupported("a process destination without a turn")
+        }
+        return try processDestination(to.action)
+    }
+
     /// The gate has already followed the procedure calls and assigned every
     /// step to its position. Call the original method once for each choice and
     /// use its actual return to continue from this snapshot.
@@ -70,13 +81,7 @@ extension SwiftEmitter {
                 case .assign(let field, var value, _):
                     if case .apply(.dictSetting, let operands) = value.kind { value = operands[2] }
                     if field != process.position { return try write(field, read(value)) }
-                    guard case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
-                    if index == process.steps.count { return "_to = \(try processDestination(nil))" }
-                    let name = process.positions.cases[index].name
-                    guard let to = model.surface.authoredStruct?.process?.turns.first(where: { $0.name == name }) else {
-                        throw unsupported("a process destination without a turn")
-                    }
-                    return "_to = \(try processDestination(to.action))"
+                    return "_to = \(try checkedDestination(value, process: process))"
                 case .branch(let test, let yes, let no, _):
                     return "if \(try read(test)) {\n\(try move(yes))\n} else {\n\(try move(no))\n}"
                 default: throw unsupported("a process continuation")

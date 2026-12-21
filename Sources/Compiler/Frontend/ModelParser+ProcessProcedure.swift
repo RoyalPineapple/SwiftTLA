@@ -76,13 +76,6 @@ extension StructModelSyntax {
 struct AuthoredProcessProcedure {
     let source: StructModelSyntax.ProcedureMethod
     let slots: [AlgorithmProcedureParameterModel]
-    let types: [CompiledValueType]
-
-    var parameters: [String: ProcessFlow.Value] {
-        Dictionary(uniqueKeysWithValues: zip(source.parameters, zip(slots, types)).map { parameter, entry in
-            (parameter.name, ProcessFlow.Value(expression: .variable(entry.0.root), type: entry.1))
-        })
-    }
 }
 
 extension ParserSession {
@@ -98,7 +91,7 @@ extension ParserSession {
                 return AlgorithmProcedureParameterModel(root: AlgorithmProcedureParameterModel.rootName(at: index),
                     initial: Self.procedureParameterInitialValue(type.swiftType), swiftTypeName: type.swiftType)
             }
-            return AuthoredProcessProcedure(source: procedure, slots: slots, types: types)
+            return AuthoredProcessProcedure(source: procedure, slots: slots)
         }
     }
 }

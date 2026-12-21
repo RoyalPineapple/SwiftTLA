@@ -727,7 +727,7 @@ struct ModelReader {
         }
 
         // The process: where it waits is a field of the state, named `position`.
-        let processes = ProcessReader(expressions: expressions, constants: constants)
+        let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration)
         var process: (shape: ProcessReader.Shape, position: FieldID)?
         if let function = processFunction {
             do throws(Refusal) {
@@ -1051,11 +1051,11 @@ struct ModelReader {
                 let (read, plan) = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
                 let finished = try processes.finished(shape, position: position, &scope)
                 var own = Model.Process(name: shape.name, family: shape.family, position: position, positions: shape.positions,
-                    steps: Array(actions.count..<(actions.count + read.count)), finished: finished, span: expressions.span(shape.process))
+                    steps: Array(actions.count..<(actions.count + plan.turns.count)), finished: finished, span: expressions.span(shape.process))
                 own.plan = plan
                 resolvedProcess = own
+                actions += try read.get()
                 processList.append(own)
-                actions += read
             } catch { refusals.append(error) }
         }
 

@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
+import enum SwiftTLACheckedModel.Stmt
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -265,8 +266,9 @@ extension SwiftEmitter {
               authored.actions[name]?.refusesBeforeWriting == true,
               program.behavior.enabledActionDependencies[step.compiledAction]?.isEmpty != false else { return nil }
         guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
-        guard let index = process.turns.firstIndex(where: { $0.name == name }) else { return nil }
-        switch process.turns[index].result {
+        guard let turn = process.turns.first(where: { $0.name == name }),
+              let index = process.checked?.positions.cases.firstIndex(where: { $0.name == name }) else { return nil }
+        switch turn.result {
         case .unit: return InPlaceTurn(method: name, turn: (index, false))
         case .boolean: return InPlaceTurn(method: name, turn: (index, true))
         default: return nil
@@ -327,8 +329,13 @@ extension SwiftEmitter {
                 """)
                 continue
             }
-            guard let process = authored.process, let paths = process.destinations[process.turns[turn.index].action] else {
-                throw unsupported("an in-place process turn without resolved continuations")
+            guard let process = authored.process?.checked, let checked = process.plan, checked.turns.indices.contains(turn.index)
+            else { throw unsupported("an in-place process turn without a checked plan") }
+            let paths = checked.turns[turn.index]
+            func destination(_ statements: [Stmt]?) throws -> String {
+                guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
+                      field == process.position else { throw unsupported("an in-place step without one destination") }
+                return try checkedDestination(value, process: process)
             }
             // Both the in-place and ordinary step use the compiler-resolved destinations. Assigning the location cannot
             // fail after the authored step writes.
@@ -337,12 +344,12 @@ extension SwiftEmitter {
                 take = """
                 var _turn = false
                 try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { _turn = try SwiftTLA._authoredResult(\(call)) }
-                _at = _turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))
+                _at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))
                 """
             } else {
                 take = """
                 try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { try SwiftTLA._authoredStep(\(call)) }
-                _at = \(try processDestination(paths.completed))
+                _at = \(try destination(paths.completed))
                 """
             }
             cases.append("""

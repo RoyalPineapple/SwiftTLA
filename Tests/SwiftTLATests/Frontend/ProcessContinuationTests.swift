@@ -1,5 +1,4 @@
-import SwiftParser
-import SwiftSyntax
+import Foundation
 import SwiftTLA
 import Testing
 @testable import SwiftTLACompiler
@@ -18,16 +17,21 @@ struct ProcessContinuationTests {
             await advance()
         }
         """
-        let steps = try ProcessFlow(body(source)).lower(processParameter: nil, steps: [
-            "remaining": predicate("L3"), "fetch": unit("L5"), "mismatch": predicate("L6"),
-            "shouldShift": predicate("L7"), "shift": unit("L8"), "follow": unit("L9"), "advance": unit("LVR")
-        ])
+        let steps = try lower(source, members: """
+            @TLAName("L3") @Step private func remaining() -> Bool { flag }
+            @TLAName("L5") @Step private func fetch() {}
+            @TLAName("L6") @Step private func mismatch() -> Bool { flag }
+            @TLAName("L7") @Step private func shouldShift() -> Bool { flag }
+            @TLAName("L8") @Step private func shift() {}
+            @TLAName("L9") @Step private func follow() {}
+            @TLAName("LVR") @Step private func advance() {}
+            """)
         #expect(steps.map(\.label.name) == ["L3", "L5", "L6", "L7", "L8", "L9", "LVR"])
         #expect(steps.map(\.statements) == [
-            [.ifElse(.variable("L3"), [jump("L5")], [.stop])],
+            [.ifElse(.variable("flag"), [jump("L5")], [.stop])],
             [jump("L6")],
-            [.ifElse(.variable("L6"), [jump("L7")], [jump("LVR")])],
-            [.ifElse(.variable("L7"), [jump("L8")], [jump("L9")])],
+            [.ifElse(.variable("flag"), [jump("L7")], [jump("LVR")])],
+            [.ifElse(.variable("flag"), [jump("L8")], [jump("L9")])],
             [jump("L9")],
             [jump("L6")],
             [jump("L3")]
@@ -44,36 +48,30 @@ struct ProcessContinuationTests {
             await release(id)
         }
         """
-        let maximum = StateExpr.functionApply(.variable("maxima"), .currentProcess)
-        let peer = StateExpr.functionApply(.variable("peers"), .currentProcess)
-        let steps = try ProcessFlow(body(source)).lower(processParameter: "id", steps: [
-            "find": .init(label: .init(name: "Find"), parameterLabels: [nil], parameterTypes: [.int], kind: .progressValue,
-                forwarded: .init(expression: maximum, type: .int)) { _, arguments, paths in
-                #expect(arguments == [.currentProcess])
-                return [.either(paths.pending, paths.completed)]
-            },
-            "choose": .init(label: .init(name: "Choose"), parameterLabels: [nil, "above"], parameterTypes: [.int, .int], kind: .unit,
-                forwarded: nil) { _, arguments, paths in
-                #expect(arguments == [.currentProcess, maximum])
-                return paths.completed
-            },
-            "select": .init(label: .init(name: "Select"), parameterLabels: [nil], parameterTypes: [.int], kind: .optional,
-                forwarded: .init(expression: peer, type: .int)) { _, _, paths in
-                [.ifElse(.variable("foundPeer"), paths.onTrue, paths.onFalse)]
-            },
-            "wait": .init(label: .init(name: "Wait"), parameterLabels: [nil, "peer"], parameterTypes: [.int, .int], kind: .unit,
-                forwarded: nil) { _, arguments, paths in
-                #expect(arguments == [.currentProcess, peer])
-                return paths.completed
-            },
-            "release": unit("Release", labels: [nil])
-        ])
+        let steps = try lower(source, family: true, members: """
+            @TLAName("Find") @Step private func find(_ id: Int) -> Progress<Int> {
+                if flag { return .pending } else { return .completed(id) }
+            }
+            @TLAName("Choose") @Step private mutating func choose(_ id: Int, above value: Int) { sink = id + value }
+            @TLAName("Select") @Step private func select(_ id: Int) -> Int? {
+                if flag { return id } else { return nil }
+            }
+            @TLAName("Wait") @Step private mutating func wait(_ id: Int, peer value: Int) { sink = id + value }
+            @TLAName("Release") @Step private func release(_ id: Int) {}
+            """)
         #expect(steps.map(\.label.name) == ["Find", "Choose", "Select", "Wait", "Release"])
-        #expect(steps.map(\.statements) == [
-            [.either([jump("Find")], [jump("Choose")])], [jump("Select")],
-            [.ifElse(.variable("foundPeer"), [jump("Wait")], [jump("Release")])],
-            [jump("Select")], [jump("Find")]
-        ])
+        let maximum = AlgorithmLValueModel.function(base: .root("process_maximum"), key: .currentProcess)
+        let peer = AlgorithmLValueModel.function(base: .root("process_peer"), key: .currentProcess)
+        let present = StateExpr.tupleLiteral([.currentProcess])
+        #expect(steps[0].statements == [.ifElse(.variable("flag"), [jump("Find")],
+            [.set(target: maximum, value: present), jump("Choose")])])
+        #expect(steps[1].statements == [.set(target: .root("sink"), value: .add(.currentProcess, .tupleHead(maximum.expression))),
+            jump("Select")])
+        #expect(steps[2].statements == [.ifElse(.variable("flag"), [.set(target: peer, value: present), jump("Wait")],
+            [.set(target: peer, value: .tupleLiteral([])), jump("Release")])])
+        #expect(steps[3].statements == [.set(target: .root("sink"), value: .add(.currentProcess, .tupleHead(peer.expression))),
+            jump("Select")])
+        #expect(steps[4].statements == [jump("Find")])
     }
 
     @Test("A progress predicate's false result breaks only its inner loop",
@@ -88,48 +86,40 @@ struct ProcessContinuationTests {
             await enter(id)
         }
         """
-        let peer = StateExpr.functionApply(.variable("peers"), .currentProcess)
-        let steps = try ProcessFlow(body(source)).lower(processParameter: "id", steps: [
-            "outside": unit("Outside", labels: [nil]),
-            "select": .init(label: .init(name: "Select"), parameterLabels: [nil], parameterTypes: [.int], kind: .optional,
-                forwarded: .init(expression: peer, type: .int)) { _, _, paths in
-                [.ifElse(.variable("hasPeer"), paths.onTrue, paths.onFalse)]
-            },
-            "wait": .init(label: .init(name: "Wait"), parameterLabels: [nil, "peer"], parameterTypes: [.int, .int], kind: .progressBoolean,
-                forwarded: nil) { _, arguments, paths in
-                #expect(arguments == [.currentProcess, peer])
-                return [.either(paths.pending, [.ifElse(.variable("hasMorePeers"), paths.onTrue, paths.onFalse)])]
-            },
-            "enter": unit("Enter", labels: [nil])
-        ])
+        let steps = try lower(source, family: true, members: """
+            @TLAName("Outside") @Step private func outside(_ id: Int) {}
+            @TLAName("Select") @Step private func select(_ id: Int) -> Int? {
+                if flag { return id } else { return nil }
+            }
+            @TLAName("Wait") @Step private func wait(_ id: Int, peer value: Int) -> Progress<Bool> {
+                if flag { return .pending } else { return .completed(value == id) }
+            }
+            @TLAName("Enter") @Step private func enter(_ id: Int) {}
+            """)
         #expect(steps.map(\.label.name) == ["Outside", "Select", "Wait", "Enter"])
-        #expect(steps.map(\.statements) == [
-            [jump("Select")],
-            [.ifElse(.variable("hasPeer"), [jump("Wait")], [jump("Enter")])],
-            [.either([jump("Wait")], [.ifElse(.variable("hasMorePeers"), [jump("Select")], [jump("Enter")])])],
-            [jump("Outside")]
-        ])
+        let peer = AlgorithmLValueModel.function(base: .root("process_peer"), key: .currentProcess)
+        #expect(steps[0].statements == [jump("Select")])
+        #expect(steps[1].statements == [.ifElse(.variable("flag"), [
+            .set(target: peer, value: .tupleLiteral([.currentProcess])), jump("Wait")
+        ], [.set(target: peer, value: .tupleLiteral([])), jump("Enter")])])
+        #expect(steps[2].statements == [.ifElse(.variable("flag"), [jump("Wait")], [
+            .ifElse(.equal(.tupleHead(peer.expression), .currentProcess), [jump("Select")], [jump("Enter")])
+        ])])
+        #expect(steps[3].statements == [jump("Outside")])
     }
 
     @Test("A saved result cannot become a fresh state read on a later arrival", arguments: [
         "await intervening(); await consume(saved)",
         "while true { await consume(saved) }"
     ])
-    func rejectsExpiredResult(_ tail: String) {
-        let source = "let saved = await produce(); " + tail
-        let steps: [String: ProcessFlow.Step] = [
-            "produce": .init(label: .init(name: "Produce"), parameterLabels: [], parameterTypes: [], kind: .value,
-                forwarded: .init(expression: .variable("storage"), type: .int)) { _, _, paths in paths.completed },
-            "intervening": unit("Intervening"), "consume": unit("Consume", labels: [nil])
-        ]
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body(source)).lower(processParameter: nil, steps: steps)
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("Pass the stored result 'saved' to the next awaited step."))
-                throw diagnostic
-            }
-        }
+    func keepsResultOnLaterArrivals(_ tail: String) throws {
+        let middle = tail.hasPrefix("await intervening") ? "@Step private mutating func intervening() { sink = 9 }" : ""
+        let steps = try lower("let saved = await produce(); " + tail, members: """
+            @Step private func produce() -> Int { sink }
+            \(middle)
+            @Step private mutating func consume(_ n: Int) { sink = n }
+            """)
+        #expect(steps.last?.statements.first == .set(target: .root("sink"), value: .tupleHead(.variable("process_saved"))))
     }
 
     @Test("A completing step receives the old argument even after writing the field it came from")
@@ -179,107 +169,75 @@ struct ProcessContinuationTests {
             value: .add(.tupleHead(.variable("process_saved")), .value(.int(1))))) == true)
     }
 
-    @Test("Neither a pending consumer nor a later occurrence can change the meaning of its label")
-    func rejectsAmbiguousContinuation() {
-        let source = """
-        let saved = await produce()
-        await consume(saved)
-        """
-        let producer = ProcessFlow.Step(label: .init(name: "Produce"), parameterLabels: [], parameterTypes: [], kind: .value,
-            forwarded: .init(expression: .variable("storage"), type: .int)) { _, _, paths in paths.completed }
-        let mutatingConsumer = ProcessFlow.Step(label: .init(name: "Consume"), parameterLabels: [nil], parameterTypes: [.int], kind: .progressUnit,
-            forwarded: nil) { _, _, paths in
-            [.either([.set(target: .root("storage"), value: .value(.int(0)))] + paths.pending, paths.completed)]
-        }
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body(source)).lower(processParameter: nil,
-                    steps: ["produce": producer, "consume": mutatingConsumer])
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("cannot write 'storage'"))
-                throw diagnostic
+    @Test("A pending consumer can change the original field without changing its saved argument")
+    func preservesArgumentWhilePending() throws {
+        let steps = try lower("let saved = await produce(); await consume(saved)", members: """
+            @Step private func produce() -> Int { sink }
+            @Step private mutating func consume(_ n: Int) -> Progress<Void> {
+                if flag { sink = 0; return .pending } else { sink = n; return .completed() }
             }
+            """)
+        #expect(steps.last?.statements == [.ifElse(.variable("flag"), [
+            .set(target: .root("sink"), value: .value(.int(0))), jump("consume")
+        ], [.set(target: .root("sink"), value: .tupleHead(.variable("process_saved"))), .stop])])
+    }
+
+    @Test func rejectsTwoCallsToTheSameStep() throws {
+        let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try lower("await tick(); await tick()", members: "@Step private func tick() {}")
         }
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body("await tick(); await tick()")).lower(processParameter: nil,
-                    steps: ["tick": unit("Tick")])
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("only one source site"))
-                throw diagnostic
-            }
-        }
+        #expect(diagnostic.message.contains("awaited in one place"))
     }
 
     @Test("Calls bind the declared argument identity and type even when the turn ignores its argument")
-    func rejectsWrongInput() {
-        let produce = ProcessFlow.Step(label: .init(name: "Produce"), parameterLabels: [], parameterTypes: [], kind: .value,
-            forwarded: .init(expression: .variable("storage"), type: .bool)) { _, _, paths in paths.completed }
-        let steps = ["produce": produce, "consume": unit("Consume", labels: [nil])]
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body("let saved = await produce(); await consume(saved)")).lower(processParameter: nil, steps: steps)
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("has type Bool. This step expects Int."))
-                throw diagnostic
-            }
+    func rejectsWrongInput() throws {
+        let members = """
+            @Step private func produce() -> Bool { flag }
+            @Step private func consume(_ n: Int) {}
+            """
+        let wrongType = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try lower("let saved = await produce(); await consume(saved)", members: members)
         }
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body("await consume(await produce())")).lower(processParameter: nil, steps: steps)
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("Bind the awaited result before passing it to another step."))
-                throw diagnostic
-            }
+        #expect(wrongType.message.contains("This is bool, not int."))
+        let nested = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try lower("await consume(await produce())", members: members)
         }
+        #expect(nested.message.contains("Bind the awaited result before passing it to another step."))
     }
 
     @Test("Process identifiers cannot be supplied by another expression or shadowed by a result")
-    func rejectsAnotherIdentity() {
-        let producer = ProcessFlow.Step(label: .init(name: "Produce"), parameterLabels: [nil], parameterTypes: [.int], kind: .value,
-            forwarded: .init(expression: .functionApply(.variable("storage"), .currentProcess), type: .int)) { _, _, paths in
-            paths.completed
+    func rejectsAnotherIdentity() throws {
+        let other = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try lower("await tick(other)", family: true, members: "@Step private func tick(_ id: Int) {}")
         }
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body("await run(other)")).lower(processParameter: "id", steps: ["run": unit("Run", labels: [nil])])
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("Pass the process identifier 'id' as the first step argument."))
-                throw diagnostic
-            }
+        #expect(other.message.contains("`other` is not a property, parameter or `let`"))
+        let shadow = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try lower("let id = await produce(id)", family: true, members: "@Step private func produce(_ id: Int) -> Int { id }")
         }
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body("let id = await produce(id)")).lower(processParameter: "id", steps: ["produce": producer])
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("A process result cannot shadow its process identifier."))
-                throw diagnostic
-            }
-        }
+        #expect(shadow.message.contains("A process result cannot shadow its process identifier."))
     }
 
     @Test("An immediate optional decision selects existing labels and rejoins the loop body")
     func lowersImmediateOptionalBoolean() throws {
-        let source = """
-        while let left = await choose() {
-            if left { await takeLeft() } else { await takeRight() }
-            await afterChoice()
-        }
-        await finish()
-        """
-        let flow = try ProcessFlow(body(source))
-        #expect(flow.immediateBooleanResultSteps == ["choose"])
-        let steps = try flow.lower(processParameter: nil, steps: [
-            "choose": .init(label: .init(name: "Choose"), parameterLabels: [], parameterTypes: [], kind: .optional,
-                forwarded: nil) { _, _, paths in
-                let onNil = try #require(paths.onNil)
-                return [.ifElse(.variable("present"), [.ifElse(.variable("left"), paths.onTrue, paths.onFalse)], onNil)]
-            },
-            "takeLeft": unit("Left"), "takeRight": unit("Right"), "afterChoice": unit("After"), "finish": unit("Finish")
-        ])
+        let steps = try lower("""
+            while let left = await choose() {
+                if left { await takeLeft() } else { await takeRight() }
+                await afterChoice()
+            }
+            await finish()
+            """, members: """
+            @TLAName("Choose") @Step private func choose() -> Bool? {
+                if flag { return .some(sink == 0) } else { return nil }
+            }
+            @TLAName("Left") @Step private func takeLeft() {}
+            @TLAName("Right") @Step private func takeRight() {}
+            @TLAName("After") @Step private func afterChoice() {}
+            @TLAName("Finish") @Step private func finish() {}
+            """)
         #expect(steps.map(\.label.name) == ["Choose", "Left", "Right", "After", "Finish"])
         #expect(steps.map(\.statements) == [
-            [.ifElse(.variable("present"), [.ifElse(.variable("left"), [jump("Left")], [jump("Right")])], [jump("Finish")])],
+            [.ifElse(.variable("flag"), [.ifElse(.equal(.variable("sink"), .value(.int(0))),
+                [jump("Left")], [jump("Right")])], [jump("Finish")])],
             [jump("After")], [jump("After")], [jump("Choose")], [.stop]
         ])
     }
@@ -312,46 +270,38 @@ struct ProcessContinuationTests {
         #expect(machine.snapshot == finished)
     }
 
-    @Test("The control-only binding cannot escape into an awaited argument, even when it shadows another binding")
-    func rejectsUsingAnImmediateBooleanAsData() {
-        let source = """
-        let left = await remember()
-        while let left = await choose() {
-            if left { await consume(left) }
+    @Test("A shadowed Boolean binding cannot use the older binding’s saved slot")
+    func rejectsShadowedBinding() throws {
+        let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try lower("""
+                let left = await remember()
+                while let left = await choose() {
+                    if left { await consume(left) }
+                }
+                """, members: """
+                @Step private func remember() -> Int { sink }
+                @Step private func choose() -> Bool? { flag }
+                @Step private func consume(_ n: Int) {}
+                """)
         }
-        """
-        let steps: [String: ProcessFlow.Step] = [
-            "remember": .init(label: .init(name: "Remember"), parameterLabels: [], parameterTypes: [], kind: .value,
-                forwarded: .init(expression: .variable("stored"), type: .int)) { _, _, paths in paths.completed },
-            "choose": .init(label: .init(name: "Choose"), parameterLabels: [], parameterTypes: [], kind: .optional,
-                forwarded: nil) { _, _, paths in paths.onTrue },
-            "consume": unit("Consume", labels: [nil])
-        ]
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try ProcessFlow(body(source)).lower(processParameter: nil, steps: steps)
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("only in its immediate process condition"))
-                throw diagnostic
-            }
-        }
+        #expect(diagnostic.message.contains("`left` is kept once in a process"))
     }
 
     @Test("An optional turn made of one if statement can return from each arm")
     func optionalTurnWithExplicitReturns() throws {
         let source = """
         @TLAModel struct MergeDecision {
-            var remaining = 1
-            @TLAName("Merge") @Process static func run() async throws {
+            private(set) var remaining = 1
+            @TLAName("Merge") @Process private static func run() async throws {
                 while let left = try await choose() {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            @Step func choose() -> Bool? {
+            @Step private func choose() -> Bool? {
                 if remaining == 0 { return nil } else { return remaining == 1 }
             }
-            @Step mutating func takeLeft() { remaining = 0 }
-            @Step mutating func takeRight() { remaining = 1 }
+            @Step private mutating func takeLeft() { remaining = 0 }
+            @Step private mutating func takeRight() { remaining = 1 }
         }
         """
         let module = try CompiledModel(source: source, declarationNamed: "MergeDecision").render()
@@ -362,15 +312,15 @@ struct ProcessContinuationTests {
     func rejectsOpaqueOptionalReturn() {
         let source = """
         @TLAModel struct OptionalLookup {
-            var flags: [Int: Bool] = [1: false]
-            @TLAName("Lookup") @Process static func run() async throws {
+            private(set) var flags: [Int: Bool] = [1: false]
+            @TLAName("Lookup") @Process private static func run() async throws {
                 while let left = try await choose() {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            @Step func choose() -> Bool? { flags[2] }
-            @Step func takeLeft() {}
-            @Step func takeRight() {}
+            @Step private func choose() -> Bool? { flags[2] }
+            @Step private func takeLeft() {}
+            @Step private func takeRight() {}
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {
@@ -387,42 +337,43 @@ struct ProcessContinuationTests {
     func rejectsWrongOptionalPayloadType() {
         let source = """
         @TLAModel struct NonBooleanDecision {
-            var count = 0
-            @TLAName("Decide") @Process static func run() async throws {
+            private(set) var count = 0
+            @TLAName("Decide") @Process private static func run() async throws {
                 while let left = try await choose() {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            @Step func choose() -> Int? { 1 }
-            @Step func takeLeft() {}
-            @Step func takeRight() {}
+            @Step private func choose() -> Int? { 1 }
+            @Step private func takeLeft() {}
+            @Step private func takeRight() {}
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {
             do {
                 _ = try CompiledModel(source: source, declarationNamed: "NonBooleanDecision")
             } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("Use a step returning `Bool?`"))
+                #expect(diagnostic.message.contains("Test a Bool kept by this process."))
                 throw diagnostic
             }
         }
     }
 
-    private func body(_ source: String) throws -> CodeBlockItemListSyntax {
-        let file = Parser.parse(source: "func run() async {\n\(source)\n}")
-        return try #require(file.statements.first?.item.as(FunctionDeclSyntax.self)?.body?.statements)
+    private func lower(_ body: String, family: Bool = false, members: String) throws -> [AlgorithmStepModel] {
+        let parameter = family ? "@In(1...2) id: Int" : ""
+        let source = """
+            @TLAModel struct Steps {
+                private(set) var sink = 0
+                private(set) var flag = true
+                @Process private static func run(\(parameter)) async throws {
+                    \(body.replacingOccurrences(of: "await ", with: "try await "))
+                }
+                \(members)
+            }
+            """
+        let compiled = try CompiledModel(source: source, declarationNamed: "Steps")
+        let algorithm = try #require(compiled.parsedSpecification.sourceAlgorithms.first?.model)
+        return try family ? #require(algorithm.processes.first?.steps) : algorithm.sequentialSteps
     }
 
     private func jump(_ label: String) -> AlgorithmStatementModel { .goto(.init(name: label)) }
-
-    private func unit(_ label: String, labels: [String?] = []) -> ProcessFlow.Step {
-        .init(label: .init(name: label), parameterLabels: labels, parameterTypes: labels.map { _ in .int },
-            kind: .unit, forwarded: nil) { _, _, paths in paths.completed }
-    }
-
-    private func predicate(_ label: String) -> ProcessFlow.Step {
-        .init(label: .init(name: label), parameterLabels: [], parameterTypes: [], kind: .boolean, forwarded: nil) { _, _, paths in
-            [.ifElse(.variable(label), paths.onTrue, paths.onFalse)]
-        }
-    }
 }

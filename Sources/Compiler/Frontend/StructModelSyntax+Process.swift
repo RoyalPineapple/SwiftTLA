@@ -28,10 +28,18 @@ extension StructModelSyntax {
                 throw SourceParseDiagnostic(message: "Give this step another name: `position == .finished` means the process "
                     + "function has returned. `@TLAName(\"finished\")` keeps a formal label.", source: method.name)
             }
+            let written = method.signature.returnClause?.type
+            let result: Gate.StepResult
+            do { result = try Gate.StepResult.read(written, in: primitives.model) } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
+            }
+            if let written, result.kind.mayPend {
+                try primitives.validate(.init(primitive: .progress, qualified: result.qualified), at: written)
+            }
             return ActionMethod(function: method, formalName: try ParserSession.structHelperName(method),
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
                 fairness: nil, fairnessProjection: nil, isProcessTurn: true,
-                turnResult: try ProcessTurnResult.read(method.signature.returnClause?.type, primitives: primitives))
+                turnResult: result)
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
@@ -83,8 +91,7 @@ extension StructModelSyntax {
                 """
             }
             // The first step in source order can be unreachable, for example in an empty range.
-            let order = checked?.positions.cases.map(\.name)
-                ?? function.body.map { Self.stepOrder(in: $0.statements, procedures: procedures, entered: []) } ?? []
+            let order = checked?.positions.cases.map(\.name) ?? []
             let positions = (turns + procedureTurns).sorted { first, second in
                 (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
             }
@@ -134,17 +141,6 @@ extension StructModelSyntax {
             }
             return source
         }
-
-        /// The awaited names in reading order, with each awaited procedure replaced by the names its body awaits.
-        private static func stepOrder(
-            in statements: CodeBlockItemListSyntax, procedures: [FunctionDeclSyntax], entered: Set<String>
-        ) -> [String] {
-            Gate.AwaitedCalls(in: statements).order.flatMap { name -> [String] in
-                guard !entered.contains(name),
-                      let body = procedures.first(where: { $0.name.sourceIdentifierName == name })?.body else { return [name] }
-                return stepOrder(in: body.statements, procedures: procedures, entered: entered.union([name]))
-            }
-        }
     }
 
     /// Writes `try` before each `await` that has none. A procedure's body awaits steps that cannot throw, and the static
@@ -190,50 +186,7 @@ extension StructModelSyntax {
 
 }
 
-struct ProcessTurnResult {
-    let payload: TypeSyntax?
-    let kind: ProcessFlow.ResultKind
-
-    static var unit: Self { .init(payload: nil, kind: .unit) }
-
-    static func read(_ written: TypeSyntax?, primitives: ModelPrimitiveBindings) throws(SourceParseDiagnostic) -> Self {
-        guard let written else { return .unit }
-        let type = try primitives.underlyingType(of: written)
-        if let progress = ModelPrimitive.progress.type(in: type) {
-            try primitives.validate(progress.reference, at: written)
-            guard let arguments = progress.arguments, arguments.count == 1,
-                  let payload = arguments.first?.argument.as(TypeSyntax.self) else {
-                throw SourceParseDiagnostic(message: "Progress takes one payload type, as in `SwiftTLA.Progress<Void>`.", source: written)
-            }
-            let resolvedPayload = try primitives.underlyingType(of: payload)
-            let kind: ProcessFlow.ResultKind = if isUnit(resolvedPayload) {
-                .progressUnit
-            } else if isBoolean(resolvedPayload) {
-                .progressBoolean
-            } else {
-                .progressValue
-            }
-            return .init(payload: payload, kind: kind)
-        }
-        if let member = type.as(MemberTypeSyntax.self), member.name.sourceIdentifierName == "Progress",
-           member.genericArgumentClause != nil {
-            throw SourceParseDiagnostic(message: "Use `SwiftTLA.Progress` for pending or completed process turns.", source: written)
-        }
-        if isUnit(type) { return .init(payload: type, kind: .unit) }
-        if type.is(OptionalTypeSyntax.self) { return .init(payload: type, kind: .optional) }
-        return .init(payload: type, kind: isBoolean(type) ? .boolean : .value)
-    }
-
-    private static func isUnit(_ type: TypeSyntax) -> Bool {
-        ["Void", "Swift.Void", "()"].contains(type.trimmedDescription)
-    }
-
-    private static func isBoolean(_ type: TypeSyntax) -> Bool {
-        ["Bool", "Swift.Bool"].contains(type.trimmedDescription)
-    }
-}
-
 extension StructModelSyntax.ActionMethod {
     var payloadType: TypeSyntax? { turnResult.payload }
-    var resultKind: ProcessFlow.ResultKind { turnResult.kind }
+    var resultKind: Gate.ProcessTurnKind { turnResult.kind }
 }

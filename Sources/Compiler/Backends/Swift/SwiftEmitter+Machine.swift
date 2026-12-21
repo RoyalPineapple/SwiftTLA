@@ -1503,7 +1503,7 @@ extension SwiftEmitter {
         """
     }
 
-    /// A destination that ProcessFlow resolved for a turn result, in the same control-location layout as the formal step.
+    /// The physical location of a checked process destination.
     func processDestination(_ action: String?) throws -> String {
         let location: ControlLocationID
         if let action {
@@ -1536,35 +1536,11 @@ extension SwiftEmitter {
            let turn = process.turns.first(where: { $0.action == program[action].declaration.name }) {
             return (turn.name, turn.labels)
         }
-        // A step inside a procedure takes what its procedure was passed, which the turn alone fixes. No binding carries it.
-        if let turn = procedureTurn(of: action) { return (turn.turn.name, turn.turn.labels) }
         // A process's `Terminating` step is the stutter after it finished, which the expansion writes as a method.
         if program[action].isTermination, authored.process != nil { return ("_swiftTLATerminating", []) }
         let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-        // A turn's parameter that takes a value an earlier turn returned has no binding: the step reads the value from the state.
-        let handed = authored.process?.handed[name]?.compactMap { $0 }.count ?? 0
-        guard let method = authored.actions[name], method.labels.count == program[action].bindings.count + handed else { return nil }
+        guard let method = authored.actions[name], method.labels.count == program[action].bindings.count else { return nil }
         return (name, method.labels)
-    }
-
-    /// The turn inside a procedure that `action` runs, and where the calls stand while the process waits at it.
-    private func procedureTurn(of action: ActionID) -> (turn: GeneratedSurface.ProcessTurn, context: GeneratedSurface.ProcedureContext)? {
-        guard let process = model.surface.authoredStruct?.process, let calls = process.procedures else { return nil }
-        let formal = program[action].declaration.name
-        guard let context = calls.contexts[formal], let turn = process.turns.first(where: { $0.action == formal }) else { return nil }
-        return (turn, context)
-    }
-
-    /// A value a procedure call passed, as the author's method takes it: a Swift literal, or the process identifier `member`.
-    private func authoredProcedureArgument(_ value: GeneratedSurface.ProcedureValue, member: String?) throws -> String {
-        switch value {
-        case .process:
-            guard let member else { throw unsupported("a procedure argument that names a process outside a process family") }
-            return member
-        case .int(let number): return String(number)
-        case .bool(let flag): return String(flag)
-        case .string(let text): return String(reflecting: text)
-        }
     }
 
     /// A value a procedure call passed, as the machine stores it in a slot or a frame field of type `type`.
@@ -1694,38 +1670,13 @@ extension SwiftEmitter {
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels) = authoredMethod(of: action.id) else { return nil }
-        // A parameter that takes a value an earlier turn returned reads it where the formal step reads it: from the field
-        // that turn returned, in the state before this turn. The process function's argument only lets it type-check.
-        let handed = model.surface.authoredStruct?.process?.handed[name] ?? []
-        var bindings = action.bindings.makeIterator()
-        var takes: [String] = []
-        // A step inside a procedure gets what the calls passed: a literal, or the process identifier, its only binding.
-        let procedure = procedureTurn(of: action.id)
         let processMember = model.surface.authoredStruct?.process?.hasParameter == true
             ? action.bindings.first.map { binder($0.binder) } : nil
         let checked = model.surface.authoredStruct?.process.flatMap { process in
             process.turns.contains(where: { $0.name == name }) ? process.checked : nil
         }
-        let arguments = checked != nil ? "" : try labels.enumerated().map { index, label in
-            let value: String
-            if let procedure {
-                guard procedure.context.arguments.indices.contains(index) else {
-                    throw unsupported("a procedure step without a value for each parameter")
-                }
-                value = try authoredProcedureArgument(procedure.context.arguments[index], member: processMember)
-            } else if index < handed.count, let source = handed[index] {
-                value = "_handed\(index)"
-                let read = "_model.`\(source.field)`"
-                if source.indexed {
-                    guard let member = action.bindings.first else { throw unsupported("a handed process value without its process") }
-                    takes.append("let \(value) = SwiftTLA._handedValue(\(read)[\(binder(member.binder))])")
-                } else {
-                    takes.append("let \(value) = \(read)")
-                }
-            } else {
-                guard let binding = bindings.next() else { throw unsupported("an authored step without a binding for each parameter") }
-                value = binder(binding.binder)
-            }
+        let arguments = checked != nil ? "" : zip(labels, action.bindings).map { label, binding in
+            let value = binder(binding.binder)
             return label.map { "\($0): \(value)" } ?? value
         }.joined(separator: ", ")
         // `_loaded` holds the state loaded once into the author's struct, which the caller passes.
@@ -1740,8 +1691,7 @@ extension SwiftEmitter {
                 kept[field.id] = "state." + variable(field.id)
             }
         }
-        // A turn runs only where its process stands at it. Its result selects the continuation that ProcessFlow resolved
-        // from the author's process body, which the formal step uses too.
+        // A turn runs only where its process stands at it, then follows the gate's checked continuation.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = model.surface.authoredStruct?.process {
@@ -1751,55 +1701,12 @@ extension SwiftEmitter {
                 let key = try processKey(of: action, counter: counter.id)
                 let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
-                if let checked {
-                    let step = try checkedTurn(process.turns[index], process: checked, member: processMember,
-                        key: key, here: here, kept: &kept)
-                    entry += "\n" + step.entry
-                    call = step.call
-                    destination = step.destination
-                } else {
-                    guard let paths = process.destinations[process.turns[index].action] else {
-                        throw unsupported("a process turn without resolved continuations")
-                    }
-                    let next: String
-                    switch process.turns[index].result {
-                    case .unit:
-                        next = try processDestination(paths.completed)
-                    case .boolean:
-                        entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType = false"
-                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                        next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
-                    case .progressUnit:
-                        entry += "\nvar _turn = SwiftTLA.Progress<Void>.pending"
-                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                        next = "{ () -> _ControlLocation in if case .pending = _turn { return \(here) }; "
-                            + "return \(try processDestination(paths.completed)) }()"
-                    case .progressBoolean:
-                        entry += "\nvar _turn = SwiftTLA.Progress<SwiftTLA.TLAValue.BooleanLiteralType>.pending"
-                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                        next = "{ () -> _ControlLocation in guard case .completed(let _value) = _turn else { return \(here) }; "
-                            + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
-                    case .value:
-                        // The value waits in the state for the next turn.
-                        call = "_ = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                        next = try processDestination(paths.completed)
-                    case .optional where !paths.testsBoolean:
-                        entry += "\nvar _turn = false"
-                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments))) != nil"
-                        next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
-                    case .optional:
-                        entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType? = nil"
-                        call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                        next = "{ () -> _ControlLocation in guard let _value = _turn else { "
-                            + "return \(try processDestination(paths.onNil)) }; "
-                            + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
-                    case .progressValue:
-                        entry += "\nvar _turn = false"
-                        call = "_turn = try SwiftTLA._completed($0.`\(name)`(\(arguments)))"
-                        next = "_turn ? \(try processDestination(paths.completed)) : \(here)"
-                    }
-                    destination = "let _to: _ControlLocation = \(next)"
-                }
+                guard let checked else { throw unsupported("a process turn without a checked plan") }
+                let step = try checkedTurn(process.turns[index], process: checked, member: processMember,
+                    key: key, here: here, kept: &kept)
+                entry += "\n" + step.entry
+                call = step.call
+                destination = step.destination
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
                 // The procedure stack and the parameter slots follow the location the turn leads to.
                 if let calls = process.procedures {
@@ -1829,7 +1736,6 @@ extension SwiftEmitter {
         return """
         \(entry)
         let _model = try _loaded.get()
-        \(takes.joined(separator: "\n"))
         var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }

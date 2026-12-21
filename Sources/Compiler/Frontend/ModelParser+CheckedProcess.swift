@@ -83,9 +83,8 @@ extension ParserSession {
             let decision = plan.immediateDecision(call)
             let completed = try bindings.move(decision?.yes ?? call.completed)
             let other = try (decision?.no ?? call.otherwise).map(bindings.move) ?? completed
-            let paths = try ProcessFlow.Continuations(pending: [.goto(label)], completed: completed, onTrue: completed,
+            let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
                 onFalse: other, onNil: decision.map { try bindings.move($0.absent) })
-            if owner == nil { processContinuations[action.formalName] = paths }
             let inputs = try StructModelSyntax.parameters(of: action.function)
             var scope = sourceScope
             let arguments = try bindings.arguments(call.bindings).suffix(inputs.count)
@@ -102,7 +101,7 @@ extension ParserSession {
             } else {
                 save = nil
             }
-            let body = try processBody(action, scope: scope, helpers: helpers, forwarded: nil, paths: paths, save: save)
+            let body = try processBody(action, scope: scope, helpers: helpers, paths: paths, save: save)
             if let conflict = captures.reorderedRead(in: body) {
                 throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                     source: action.function)

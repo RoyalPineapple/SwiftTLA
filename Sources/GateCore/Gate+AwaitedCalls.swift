@@ -35,10 +35,8 @@ extension Gate {
     /// The process and its procedures share this inventory with the authoring
     /// checks. An argument in `await consume(other())` is not itself awaited.
     package final class AwaitedCalls: SyntaxVisitor {
-        package private(set) var order: [String] = []
-        package private(set) var counts: [String: Int] = [:]
-        package private(set) var foundAwait = false
-        package var names: Set<String> { Set(counts.keys) }
+        package private(set) var names: Set<String> = []
+        private(set) var foundAwait = false
         private(set) var calls: Set<SyntaxIdentifier> = []
 
         package init(in body: some SyntaxProtocol) {
@@ -49,8 +47,7 @@ extension Gate {
         package override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
             foundAwait = true
             if let invocation = AwaitedCall(ExprSyntax(node)), calls.insert(invocation.call.id).inserted {
-                if counts[invocation.name] == nil { order.append(invocation.name) }
-                counts[invocation.name, default: 0] += 1
+                names.insert(invocation.name)
             }
             return .visitChildren
         }

@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 enum ModelPrimitive: String {
     /// The model words are macros. The reader sees `#when(c)` as a call whose callee is named `#when`
@@ -128,19 +129,8 @@ struct ModelPrimitiveBindings {
     }
 
     func underlyingType(of written: TypeSyntax) throws(SourceParseDiagnostic) -> TypeSyntax {
-        guard let model else { return written }
-        var type = written
-        var seen = Set<String>()
-        while let identifier = type.as(IdentifierTypeSyntax.self),
-              let alias = model.memberBlock.members.compactMap({ $0.decl.as(TypeAliasDeclSyntax.self) })
-                .first(where: { $0.name.sourceIdentifierName == identifier.name.sourceIdentifierName }) {
-            let name = alias.name.sourceIdentifierName
-            guard seen.insert(name).inserted else {
-                throw SourceParseDiagnostic(message: "A model type alias cannot refer to itself.", source: written)
-            }
-            if alias.genericParameterClause != nil || identifier.genericArgumentClause != nil { break }
-            type = alias.initializer.value
+        do { return try Gate.underlyingType(of: written, in: model) } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
-        return type
     }
 }

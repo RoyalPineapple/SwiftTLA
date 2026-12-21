@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
@@ -112,12 +113,6 @@ package struct GeneratedSurface: Sendable {
             /// The turns in the order the macro numbers their twins: the process function's own turns, then the turns
             /// inside each procedure.
             package var turns: [ProcessTurn]
-            /// For each turn that takes a value an earlier turn returned, by turn name: one entry per parameter of the
-            /// author's method, the field that holds the value, or nil for a parameter the machine fills itself.
-            /// The parser reads this from the program it lowers; the syntax alone does not say where a value waits.
-            package var handed: [String: [HandedValue?]] = [:]
-            /// Where each step result leads, by the formal name of the step. Resolved by ProcessFlow.
-            package var destinations: [String: TurnDestinations] = [:]
             /// Where the calls stand at each turn inside a procedure. Nil for a process without procedures.
             package var procedures: ProcedureCalls?
             var checked: SwiftTLACheckedModel.Model.Process?
@@ -128,22 +123,12 @@ package struct GeneratedSurface: Sendable {
     package struct ProcessTurn: Sendable {
         /// The author's method.
         package var name: String
-        package var result: ProcessTurnKind
+        package var result: Gate.ProcessTurnKind
         /// The formal name of the turn's action: the step's label, or `procedure.<name>.<label>` inside a procedure.
         package var action: String
         /// The argument label of each parameter of the author's method, `nil` for `_`.
         package var labels: [String?]
         var payload: String?
-    }
-
-    /// The destinations of a turn, from the same continuations as the formal step. Nil means the process returned.
-    package struct TurnDestinations: Sendable {
-        package var completed: String?
-        package var onTrue: String?
-        package var onFalse: String?
-        /// An immediate Bool? test has three paths, even when its nil branch returns.
-        package var testsBoolean: Bool
-        package var onNil: String?
     }
 
     /// The calls of a process with procedures. Each procedure is awaited at one place and each step too, so the turn a
@@ -161,8 +146,6 @@ package struct GeneratedSurface: Sendable {
         package var frames: [ProcedureFrame]
         /// What each parameter slot holds.
         package var slots: [String: ProcedureValue]
-        /// What the turn passes to each parameter of the author's method.
-        package var arguments: [ProcedureValue]
     }
 
     /// The frame a call pushes: the procedure, where it returns to, and the slots before the call.
@@ -180,33 +163,6 @@ package struct GeneratedSurface: Sendable {
         case int(Int)
         case bool(Bool)
         case string(String)
-    }
-
-    /// Where a value waits between the turn that returns it and the turn that takes it: a state field the returning
-    /// turn read, or this process's entry of one.
-    package struct HandedValue: Sendable, Equatable {
-        /// The Swift name of the field.
-        package var field: String
-        /// The field holds one entry for each process, keyed by the process identifier.
-        package var indexed: Bool
-    }
-
-    /// What an awaited turn hands back to the process function.
-    package enum ProcessTurnKind: Equatable, Sendable {
-        case unit
-        case boolean
-        case value
-        case optional
-        case progressUnit
-        case progressBoolean
-        case progressValue
-
-        var mayPend: Bool {
-            switch self {
-            case .progressUnit, .progressBoolean, .progressValue: true
-            case .unit, .boolean, .value, .optional: false
-            }
-        }
     }
 
     package init(typeName: String) {

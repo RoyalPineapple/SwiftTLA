@@ -117,14 +117,8 @@ package final class ParserSession {
     /// The first `min()` or `max()` in a model body that the reader cannot read as CHOOSE; see `decodeExtremum`.
     var extremumDiagnostic: SourceParseDiagnostic?
     var authoredActionNames: [String: String] = [:]
-    /// For each process turn that takes values earlier turns returned, by Swift name: where each parameter's value waits.
-    var processHandedValues: [String: [GeneratedSurface.HandedValue?]] = [:]
-    /// What each step inside a procedure passes to its method, by the formal name of its action.
-    var procedureStepArguments: [String: [StateExpr]] = [:]
     /// Where the calls of the process stand at each turn inside a procedure.
     var processProcedureCalls: GeneratedSurface.ProcedureCalls?
-    var processContinuations: [String: ProcessFlow.Continuations] = [:]
-    var processDestinations: [String: GeneratedSurface.TurnDestinations] = [:]
     var declarationLocations = DeclarationLocations()
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     var branchLocations: [Int: String] = [:]
@@ -3846,11 +3840,8 @@ package enum ModelParser {
         package let branchLocations: [Int: String]
         package let invariantLocations: [String: String]
         package let declarationLocations: DeclarationLocations
-        /// For each process turn that takes values earlier turns returned: where each parameter's value waits.
-        var processHandedValues: [String: [GeneratedSurface.HandedValue?]] = [:]
         /// Where the calls of the process stand at each turn inside a procedure.
         var processProcedureCalls: GeneratedSurface.ProcedureCalls?
-        var processDestinations: [String: GeneratedSurface.TurnDestinations] = [:]
     }
 
     /// Parses one model and throws the first source diagnostic.

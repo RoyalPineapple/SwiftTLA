@@ -14,7 +14,7 @@ extension ModelParser {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState,
-                structActions: model.actions + (model.checkedProcess == nil ? [] : model.procedureTurns.map(\.turn)),
+                structActions: model.actions + model.procedureTurns.map(\.turn),
                 modelDeclaration: model.model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
         }
@@ -38,8 +38,8 @@ extension ModelParser {
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues,
-            processProcedureCalls: parser.processProcedureCalls, processDestinations: parser.processDestinations)
+            declarationLocations: parser.declarationLocations,
+            processProcedureCalls: parser.processProcedureCalls)
     }
 }
 
@@ -154,11 +154,6 @@ extension ParserSession {
         }
         for action in model.actions where !action.isProcessTurn {
             guard let step = parseActionMethod(action, model: model.typeName, helpers: helpers, into: &components) else { continue }
-            if let field = conflictingProcessResult(in: step.model.statements) {
-                components.diagnostics.append(.init(message: "This action can change the saved process result in '\(field)' "
-                    + "before the next step reads it. Return a field that the action leaves unchanged.", source: action.function))
-                continue
-            }
             if let conflict = captures.reorderedRead(in: step.model.statements) {
                 components.diagnostics.append(.init(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after "
                     + "this action may have written it. Pass the current field as a helper argument.", source: action.function))

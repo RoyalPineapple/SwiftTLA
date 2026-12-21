@@ -39,7 +39,7 @@ package struct StructModelSyntax {
         /// `@Fair(on: \Self.value)`: fair only to steps that change the value.
         let fairnessProjection: ExprSyntax?
         var isProcessTurn = false
-        var turnResult = ProcessTurnResult.unit
+        var turnResult = Gate.StepResult.unit
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
     }
 
@@ -84,6 +84,7 @@ package struct StructModelSyntax {
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
     let checkedProcess: SwiftTLACheckedModel.Model.Process?
+    let processDiagnostic: SourceParseDiagnostic?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
@@ -475,6 +476,9 @@ package struct StructModelSyntax {
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
             derived: derived, process: process, checkedModel: checked?.model, checkedProcess: checked?.process,
+            processDiagnostic: (checked?.unresolved.first ?? checked?.diagnostics.first).map {
+                SourceParseDiagnostic(message: $0.message, source: $0.node)
+            },
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
