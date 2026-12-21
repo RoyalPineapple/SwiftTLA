@@ -1,93 +1,86 @@
+import SwiftTLAExport
 import Testing
 import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 struct TypedSignedArithmeticRenderingTests {
-    @Test("Signed division retains both typed bindings and the exact normalized quotient under modulo",
+    @Test("The formal divide and modulo operations round toward minus infinity",
           arguments: [CompiledOperation.divide, .integerDivide])
     func nestedSignedDivision(operation: CompiledOperation) throws {
         let compiled = try TLASpec(name: "Signed", variables: [], actions: [], invariants: []).compile()
-        let renderer = TLAEmitter(moduleName: "Signed", reservedNames: ["__Signed_dividend0"],
-            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
+        let evaluator = IREvaluator(variableValues: [:], operators: compiled.semantics.operators)
         let three = IRExpr.value(.integer(3))
         let dividend = IRExpr(operation: .add, resultType: .int, children: [three, .value(.integer(2))])
         let division = IRExpr(operation: operation, resultType: .int, children: [dividend, .value(.integer(-2))])
         let modulo = IRExpr(operation: .modulo, resultType: .int, children: [division, three])
-
-        let source = try renderer.stateSource(modulo).expression
-        let remainder = try #require(source.operands.first)
-        let dividendBinding = try #require(remainder.operands.first?.operands.first)
-        let divisorBinding = try #require(dividendBinding.operands.last?.operands.first)
-        let normalized = try #require(divisorBinding.operands.last?.operands.first)
-        #expect(remainder.operatorText == "%")
-        #expect(dividendBinding.is(LetExprSyntax.self))
-        #expect(divisorBinding.is(LetExprSyntax.self))
-        #expect(normalized.is(IfExprSyntax.self))
-        #expect(normalized.operands.map(\.operatorText) == ["<", "\\div", "\\div"])
-        #expect(normalized.operands[1].operands.allSatisfy { $0.is(ParenExprSyntax.self) })
-        #expect(source.description ==
-            #"((LET __Signed_dividend0_ == (3 + 2) IN (LET __Signed_divisor1 == -2 IN (IF __Signed_divisor1 < 0 THEN (-__Signed_dividend0_) \div (-__Signed_divisor1) ELSE __Signed_dividend0_ \div __Signed_divisor1))) % 3)"#)
+        #expect(try evaluator.evaluate(division) == .integer(-3))
+        #expect(try evaluator.evaluate(modulo) == .integer(0))
     }
 
-    @Test("The rendered divisor failures precede a failing dividend and keep their original guard spelling")
+    @Test("The checked Swift quotient and remainder keep the original signs and operands")
+    func checkedSwiftDivision() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Signed {
+                private(set) var __Signed_dividend0 = 0
+                @Action mutating func update() { __Signed_dividend0 = ((3 + 2) / -2) % 3 }
+            }
+            """, declaration: "Signed")
+        let quotient = try turn.expression("SwiftDiv")
+        #expect(quotient.is(IfExprSyntax.self))
+        #expect(quotient.operands.map(\.operatorText) == ["=", "\\div", "-"])
+        #expect(quotient.operands[1].operands.map(\.trimmedDescription) == ["SwiftAbs(a)", "SwiftAbs(b)"])
+        #expect(quotient.operands[2].operands.first?.operatorText == "\\div")
+        let operation = try turn.definition("update")
+        #expect(operation.contains("__Signed_dividend0' = SwiftRem(SwiftDiv(3 + 2, -2), 3)"))
+        #expect(try turn.definition(turn.safety("update")) == #"-2 /= 0 /\ 3 /= 0"#)
+        #expect(try turn.definition("SwiftRem") == "a - b * SwiftDiv(a, b)")
+    }
+
+    @Test("Formal modulo rejects an invalid divisor before a failing dividend")
     func divisorFailurePrecedesDividend() throws {
-        let compiled = try TLASpec(name: "Signed", variables: [.init(name: "result", initial: .int(0))],
-            actions: [], invariants: []).compile()
-        let target = try #require(compiled.layout.variables.first?.id)
-        let renderer = TLAEmitter(moduleName: "Signed", reservedNames: [],
-            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
-        let overflow = IRExpr(operation: .add, resultType: .int,
-            children: [.value(.integer(.max)), .value(.integer(1))])
-        let divisor = IRExpr(operation: .modulo, resultType: .int,
-            children: [.value(.integer(5)), .value(.integer(-2))])
-        let division = IRExpr(operation: .divide, resultType: .int, children: [overflow, divisor])
-
-        let failures = try renderer.evaluationFailures(.assign(target, division))
-        try #require(failures.count == 5)
-        guard case .divisionByZero(let moduloDivisor) = failures[0].payload,
-              case .negativeModuloDivisor(let negativeDivisor) = failures[1].payload,
-              case .overflow(.addition, let additionOperands) = failures[2].payload,
-              case .divisionByZero(let divisionDivisor) = failures[3].payload,
-              case .overflow(.division, let divisionOperands) = failures[4].payload else {
-            Issue.record("The modulo checks must precede the dividend overflow and the outer division checks")
-            return
+        let compiled = try TLASpec(name: "Signed", variables: [], actions: [], invariants: []).compile()
+        let evaluator = IREvaluator(variableValues: [:], operators: compiled.semantics.operators)
+        let overflow = IRExpr(operation: .add, resultType: .int, children: [.value(.integer(.max)), .value(.integer(1))])
+        for (number, expected) in [(0, EvalError.divisionByZero), (-2, .negativeModuloDivisor(-2)),
+                                   (2, .integerOverflow(.addition, operands: [Int.max, 1]))] {
+            let divisor = IRExpr(operation: .modulo, resultType: .int,
+                children: [.value(.integer(5)), .value(.integer(number))])
+            let division = IRExpr(operation: .divide, resultType: .int, children: [overflow, divisor])
+            #expect(throws: expected) { try evaluator.evaluate(division) }
         }
-        #expect(failures[0].predicate == "~(-2 # 0)")
-        #expect(failures[1].predicate == "(IF -2 # 0 THEN ~(-2 > 0) ELSE FALSE)")
-        #expect(moduloDivisor == "-2" && negativeDivisor == "-2")
-        #expect(failures[2].predicate.text.hasPrefix("(IF -2 # 0 THEN (IF -2 > 0 THEN "))
-        let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
-        #expect(additionOperands == "<<\(maximum), 1>>")
-        #expect(divisionDivisor == "(5 % -2)")
-        #expect(divisionOperands == "<<(\(maximum) + 1), (5 % -2)>>")
-
         let extreme = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.value(.integer(.min)), .value(.integer(-1))])
-        let extremeFailures = try renderer.evaluationFailures(.assign(target, extreme))
-        try #require(extremeFailures.count == 2)
-        let minimum = "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)"
-        #expect(extremeFailures[1].predicate ==
-            "(IF -1 # 0 THEN ~((IF -1 # -1 THEN TRUE ELSE \(minimum) # \(minimum))) ELSE FALSE)")
-        guard case .overflow(.division, let extremeOperands) = extremeFailures[1].payload else {
-            Issue.record("The minimum integer divided by −1 must carry a division overflow payload")
-            return
-        }
-        #expect(extremeOperands == "<<\(minimum), -1>>")
+        #expect(throws: EvalError.integerOverflow(.division, operands: [Int.min, -1])) { try evaluator.evaluate(extreme) }
     }
 
-    @Test("An opaque qualified input keeps its source in the division syntax")
+    @Test("A failing Swift operand keeps its guard and both original words")
+    func reportedOperands() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Bound {
+                private(set) var value = 0
+                @Action mutating func overflow() { value = (Int.max + 1) / -1 }
+                @Action mutating func divide() { value = Int.min / -1 }
+            }
+            """, declaration: "Bound")
+        let word = ConfiguredInt64.literal
+        let first = "__SwiftIntCanAdd(\(word(.max)), \(word(1)))"
+        let sum = "__SwiftIntAdd(\(word(.max)), \(word(1)))"
+        let second = "__SwiftIntCanSubtract(\(word(0)), \(sum))"
+        #expect(try turn.definition(turn.safety("overflow")) == "\(first) /\\ \(second)")
+        let addition = "<<\"integerOverflow.addition\", <<\(word(.max)), \(word(1))>>>>"
+        let division = "<<\"integerOverflow.division\", <<\(sum), \(word(-1))>>>>"
+        #expect(try turn.definition(turn.failure("overflow")) == "IF \(first) THEN \(division) ELSE \(addition)")
+        #expect(try turn.definition(turn.safety("divide")) == "__SwiftIntCanSubtract(\(word(0)), \(word(.min)))")
+        #expect(try turn.definition(turn.failure("divide")) == "<<\"integerOverflow.division\", <<\(word(.min)), \(word(-1))>>>>")
+    }
+
+    @Test("A qualified input keeps its source in the division syntax")
     func opaqueInput() throws {
-        let compiled = try TLASpec(name: "Signed", variables: [.init(name: "value", initial: .int(0))],
-            actions: [], invariants: []).compile()
-        let id = try #require(compiled.layout.variables.first?.id)
-        let renderer = TLAEmitter(moduleName: "Signed", reservedNames: [],
-            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
-        let expression = IRExpr(operation: .integerDivide, resultType: .int,
-            children: [.stateVariable(id), .value(.integer(-2))])
-        let source = try renderer.stateSource(expression, stateNames: [id: "Numbers!Dividend"])
-        #expect(source.expression.is(ParenExprSyntax.self))
-        #expect(source.description ==
-            #"(LET __Signed_dividend0 == Numbers!Dividend IN (LET __Signed_divisor1 == -2 IN (IF __Signed_divisor1 < 0 THEN (-__Signed_dividend0) \div (-__Signed_divisor1) ELSE __Signed_dividend0 \div __Signed_divisor1)))"#)
+        let input = TLA.name(TLAName("Dividend")!, in: TLAName("Numbers")!)
+        let quotient = TLA.call(TLAName("SwiftDiv")!, [input, .int(-2)])
+        #expect(quotient.syntax.is(OperatorApplicationExprSyntax.self))
+        #expect(quotient.text == "SwiftDiv(Numbers!Dividend, -2)")
+        #expect(quotient.syntax.operands.suffix(2).map(\.trimmedDescription) == ["Numbers!Dividend", "-2"])
     }
 }

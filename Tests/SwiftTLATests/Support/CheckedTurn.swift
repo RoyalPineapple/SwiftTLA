@@ -45,11 +45,15 @@ struct CheckedTurn {
     func action(_ name: String) throws -> String { try identifier(name).text }
 
     func definition(_ name: String) throws -> String {
+        try expression(name).trimmedDescription
+    }
+
+    func expression(_ name: String) throws -> ExprSyntax {
         let parsed = TLAPlusParser.Parser.parse(source: bundle.tla)
         try #require(!parsed.hasError)
         let definitions = parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }.filter { $0.definedName == name }
         try #require(definitions.count == 1, "Expected one definition of \(name)")
-        return try #require(definitions.first).body.trimmedDescription
+        return try #require(definitions.first).body
     }
 
     /// The arithmetic sites in the straight-line test fixtures, operands before their parent.
