@@ -23,6 +23,7 @@ struct ModelReader {
     /// The target’s file-level enum and struct declarations.
     let shared: [EnumDeclSyntax]
     let sharedStructs: [StructDeclSyntax]
+    var imports: [SharedTypes] = []
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
     /// The models already read, by type name, as a refinement names them.
@@ -51,32 +52,14 @@ struct ModelReader {
             .filter { Gate.modelAttribute(in: $0, names: modelNames) == nil }
         let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
-        var waiting = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + aliases.map(DeclSyntax.init)
-        var problems: [SyntaxIdentifier: Refusal] = [:]
-        while !waiting.isEmpty {
-            let count = waiting.count
-            waiting = waiting.filter { node in
-                do throws(Refusal) {
-                    if let item = node.as(EnumDeclSyntax.self) {
-                        expressions.enums[item.name.text] = try EnumReader(expressions: expressions).read(item)
-                    } else if let item = node.as(StructDeclSyntax.self) {
-                        expressions.records[item.name.text] = try RecordReader(expressions: expressions).read(item)
-                    } else if let alias = node.as(TypeAliasDeclSyntax.self) {
-                        guard alias.genericParameterClause == nil else {
-                            throw expressions.refuse(alias.name, "A generic `typealias` is not in the subset.")
-                        }
-                        expressions.aliases[alias.name.text] = try TypeReader(expressions: expressions).read(alias.initializer.value)
-                    }
-                    return false
-                } catch {
-                    problems[node.id] = error
-                    return true
-                }
-            }
-            if waiting.count == count { break }
+        if !imports.isEmpty {
+            let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map(\.name.text)
+            SharedTypes.install(imports, hiding: Set(local), in: &expressions)
         }
+        let declarations = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + aliases.map(DeclSyntax.init)
+        let problems = expressions.readTypes(declarations)
         let own = Set(nested.map(\.id) + ownStructs.map(\.id) + aliases.map(\.id))
-        for node in waiting where own.contains(node.id) {
+        for node in declarations where own.contains(node.id) {
             if let problem = problems[node.id] { refusals.append(problem) }
         }
         let types = TypeReader(expressions: expressions)
