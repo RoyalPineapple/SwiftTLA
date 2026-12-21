@@ -6,7 +6,7 @@ struct ClaimNameTests {
     private static func model(_ members: String) -> String {
         """
         @TLAModel struct Named {
-            var value = 0
+            private(set) var value = 0
             \(members)
         }
         """
@@ -22,7 +22,7 @@ struct ClaimNameTests {
             @TLAName("SeenOne") @Reachable var seen: Bool { value == 1 }
             @Temporal var recurring: TemporalProperty { .alwaysEventually(value == 0) }
             """)
-        let tla = try CompiledModel(source: source, declarationNamed: "Named").render().tlaBundle.root.tla
+        let tla = try CheckedTurn(source: source, declaration: "Named").bundle.tla
         for name in ["step ==", "Reset ==", "bounded ==", "TypeOK =="] {
             #expect(tla.contains(name), "\(name) in \(tla)")
         }

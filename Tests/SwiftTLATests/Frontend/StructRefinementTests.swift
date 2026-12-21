@@ -1,3 +1,7 @@
+import UpstreamParity
+import SwiftSyntax
+import Foundation
+import enum SwiftTLAGateCore.Gate
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -17,10 +21,13 @@ struct StructRefinementTests {
             return
         }
         #expect(from.state.count == 0 && action == .write && to.state.count == 1)
-        let model = try compiledFixture(DelayedCounter.self, in: "StructRefinementFixtures.swift")
-        let target = try compiledFixture(UnitCounter.self, in: "StructRefinementFixtures.swift")
-        #expect(throws: (any Error).self) { try model.render(validation: run) }
-        let text = try model.render(validation: run, linking: [target]).tlaBundle.tla
+        let file = "StructRefinementFixtures.swift"
+        let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+        let declaration = try CompiledModel.sourceDeclaration(in: source, named: "DelayedCounter")
+        let unlinked = Gate.check(source: declaration.description, file: file)
+        #expect(unlinked.models.isEmpty)
+        #expect(unlinked.diagnostics.contains { $0.message.contains("`UnitCounter` is not a `@TLAModel`") })
+        let text = try checkedScenario(run, in: file).tlaBundle.tla
         #expect(text.contains("INSTANCE UnitCounter"))
         #expect(text.contains("Steps ==") && text.contains("Wrong =="))
     }
@@ -50,9 +57,7 @@ struct StructRefinementTests {
             Issue.record("The projected steps must be legal for the configured target")
             return
         }
-        let model = try compiledFixture(ConfiguredProjection.self, in: "StructRefinementFixtures.swift")
-        let target = try compiledFixture(BoundedUnitCounter.self, in: "StructRefinementFixtures.swift")
-        let text = try model.render(validation: run, linking: [target]).tlaBundle.tla
+        let text = try checkedScenario(run, in: "StructRefinementFixtures.swift").tlaBundle.tla
         #expect(text.contains("INSTANCE BoundedUnitCounter"))
     }
 
@@ -84,7 +89,7 @@ struct StructRefinementTests {
         "UnitCounter { OtherCounter(count: n) }",
         "UnitCounter.State { .init(count: n) }",
         "UnitCounter.Machine.RefinementState { .init(count: n) }",
-        "(configuration: Target.Configuration, state: Target.State) { (configuration: .init(limit: 1), state: .init(count: n)) }",
+        "(configuration: Target.Configuration, state: Target.State) { (configuration: .init(limit: 1), state: .init(count: n)) }"
     ])
     func rejectsWrongTarget(_ projection: String) {
         let source = """
