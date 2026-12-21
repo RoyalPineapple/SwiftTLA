@@ -183,6 +183,7 @@ struct ClosedWorld {
                     if case .decls(let inner)? = clause.elements { members(inner, owner: owner) }
                 }
             } else if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.text) {
+                if ["hash", "=="].contains(function.name.text), !Gate.mayDefineIdentity(function) { continue }
                 refuse(function.name, "`\(owner)` keeps the `\(function.name.text)` Swift writes for it; a hand-written one is not in the subset.")
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
@@ -193,6 +194,38 @@ struct ClosedWorld {
             } else {
                 scan(member.decl, inExtension: true)
             }
+        }
+    }
+}
+
+extension Gate {
+    /// Named types can be aliases or generic parameters, including qualified
+    /// spellings. Rule out only signatures that cannot witness Hashable or Equatable.
+    package static func mayDefineIdentity(_ function: FunctionDeclSyntax) -> Bool {
+        guard function.signature.effectSpecifiers?.asyncSpecifier == nil else { return false }
+        let signature = function.signature
+        let parameters = signature.parameterClause.parameters
+        let isStatic = function.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" }
+        switch function.name.text {
+        case "hash":
+            guard !isStatic, parameters.count == 1, let parameter = parameters.first, parameter.firstName.text == "into",
+                  let type = parameter.type.as(AttributedTypeSyntax.self),
+                  type.specifiers.contains(where: { $0.as(SimpleTypeSpecifierSyntax.self)?.specifier.text == "inout" })
+            else { return false }
+            return canNameNominalType(type.baseType)
+        case "==":
+            return isStatic && parameters.count == 2 && parameters.allSatisfy { canNameNominalType($0.type) }
+        default:
+            return false
+        }
+    }
+
+    private static func canNameNominalType(_ type: TypeSyntax) -> Bool {
+        switch type.kind {
+        case .arrayType, .dictionaryType, .functionType, .metatypeType, .optionalType, .implicitlyUnwrappedOptionalType:
+            return false
+        default:
+            return true
         }
     }
 }
