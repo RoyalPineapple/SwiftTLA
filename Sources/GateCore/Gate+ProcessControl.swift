@@ -36,7 +36,6 @@ extension Gate {
         let conditional: Bool
         let node: Syntax
         var generated = false
-        var capturedLocal = false
         var name: String { identifier.text }
 
         /// A binding may outlive its Swift scope in the checked state. Only the body that
