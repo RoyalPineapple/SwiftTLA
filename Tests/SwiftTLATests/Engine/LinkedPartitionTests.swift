@@ -135,6 +135,9 @@ struct LinkedPartitionTests {
             let after = taken.machine.state
             rounds.steps += 1
             switch taken.action {
+            case .Terminating:
+                Issue.record("The terminal stutter was enabled before stability")
+                return
             case .classify:
                 #expect(before.next.count < graph.count)
                 #expect(after.next.count == before.next.count + 1)
@@ -164,11 +167,13 @@ struct LinkedPartitionTests {
                 }
             }
             machine = taken.machine
-            #expect(try machine.violatedInvariants(checking: [.stable], atLevel: rounds.steps).isEmpty)
+            #expect(try machine.violatedInvariants(checking: [.stable, .phaseMatchesRows], atLevel: rounds.steps).isEmpty)
         }
 
         #expect(machine.state.blocks == generated.blocks)
-        #expect(try machine.successors().isEmpty)
+        let terminal = try machine.successors()
+        #expect(terminal.map(\.action) == [.Terminating])
+        #expect(terminal.first?.machine.snapshot == machine.snapshot)
         #expect(rounds.naming <= 1)
         #expect(rounds.strict <= graph.count - 1)
         #expect(rounds.stable == 1)

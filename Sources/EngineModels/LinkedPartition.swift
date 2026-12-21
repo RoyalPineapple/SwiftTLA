@@ -25,7 +25,10 @@ package struct LinkedPartition {
     private(set) package var blocks: [Int]
     private(set) package var next: [Int] = []
     private(set) package var representatives: [Signature: Int] = [:]
-    private(set) package var done = false
+    package enum Location: String, CaseIterable, Sendable {
+        case classify, finishRound, done
+    }
+    private(set) package var pc: Location = .classify
 
     init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int]) {
         self.observations = observations
@@ -53,7 +56,7 @@ package struct LinkedPartition {
     }
 
     @Action mutating func classify() throws {
-        try #when(!done && next.count < blocks.count)
+        try #when(pc == .classify)
         let state = next.count
         let signature = Signature(block: blocks[state], successors: continuations(state))
         let first = representatives[signature, default: state]
@@ -61,23 +64,39 @@ package struct LinkedPartition {
             representatives.updateValue(state, forKey: signature)
         }
         next.append(first)
+        if next.count == blocks.count { pc = .finishRound }
     }
 
     @Action mutating func finishRound() throws {
-        try #when(!done && next.count == blocks.count)
-        done = blocks == next
+        try #when(pc == .finishRound)
+        if blocks == next { pc = .done } else { pc = .classify }
         blocks = next
         next = []
         representatives = [:]
     }
 
+    // swiftlint:disable:next identifier_name
+    @Action mutating func Terminating() throws {
+        try #when(pc == .done)
+    }
+
+    @Invariant var phaseMatchesRows: Bool {
+        (pc != .classify || next.count < blocks.count)
+            && (pc != .finishRound || next.count == blocks.count)
+            && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
+    }
+
     @Invariant var stable: Bool {
-        !done || (0..<blocks.count).allSatisfy { i in
+        pc != .done || (0..<blocks.count).allSatisfy { i in
             observations[i] == observations[blocks[i]] && continuations(i) == continuations(blocks[i])
         }
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+}
+
+extension LinkedPartition.State {
+    package var done: Bool { pc == .done }
 }
 
 extension LinkedPartition.Configuration {

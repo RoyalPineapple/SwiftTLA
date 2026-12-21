@@ -128,23 +128,6 @@ struct LinkedRelation: Sendable {
     }
 }
 
-extension LinkedPartition {
-    /// Each reachable nonterminal state has exactly one enabled step.
-    static func run(_ configuration: Configuration) throws -> State {
-        var machine = try Machine.makeMachine(configuration: configuration)
-        var steps = 0
-        while !machine.state.done {
-            try LinkedPreparation.checkCancellation()
-            guard steps < configuration.stepBound else { throw LinkedPlanError.incomplete }
-            let choices = try machine.successors()
-            guard choices.count == 1 else { throw LinkedPlanError.invalid }
-            machine = choices[0].machine
-            steps += 1
-        }
-        return machine.state
-    }
-}
-
 package struct LinkedProjectionFailure: Error {
     package let admitted: Int
 }
