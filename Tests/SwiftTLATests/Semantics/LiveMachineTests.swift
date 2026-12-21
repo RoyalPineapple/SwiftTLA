@@ -58,7 +58,17 @@ struct LiveMachineTests {
     @Test("A model whose inside steps never stop throws after the bound the scheduling model sets")
     func neverIdleThrows() throws {
         var machine = try Spinner.Machine.makeMachine()
+        let start = machine.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.spin) }
+        #expect(machine.snapshot == start)
+
         let bound = SystemScheduling.maximumInsideSteps()
-        #expect(throws: MachineRunError.stillRunning(steps: bound)) { try machine.send(.spin) }
+        var committed = 0
+        // The same run used by a live machine, with no external input at startup.
+        #expect(throws: MachineRunError.stillRunning(steps: bound)) {
+            try MachineRun<Spinner.Machine>.run(&machine, input: nil, committed: &committed) { _, _ in }
+        }
+        #expect(committed == bound)
+        #expect(machine.state.turn == bound % 3)
     }
 }
