@@ -478,7 +478,7 @@ package final class ParserSession {
         self.configurationFields = configurationFields
         self.authoredState = authoredState
         structProcess = structModel?.process
-        structActions = structModel.map { $0.actions + $0.procedures.flatMap(\.turns) } ?? []
+        structActions = structModel?.actions.filter { !$0.isProcessTurn } ?? []
         primitiveBindings = ModelPrimitiveBindings(model: structModel?.model)
         self.armLocation = armLocation
         self.invariantLocation = invariantLocation

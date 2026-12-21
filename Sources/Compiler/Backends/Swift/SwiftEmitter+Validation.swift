@@ -50,14 +50,6 @@ extension SwiftEmitter {
         return declarations
     }
 
-    /// The Swift name of the `@StateView` property the view at validation index `index` reads, when the machine loads the
-    /// author's struct. Nil for a view a scenario writes inline, and for one that keeps its generated evaluation.
-    private func authoredViewProperty(at index: Int) -> String? {
-        let named = index - program.behavior.validationScenarios.count
-        guard program.behavior.namedViews.indices.contains(named) else { return nil }
-        return model.surface.authoredStruct?.views[program.behavior.namedViews[named].name]
-    }
-
     private func viewAdmissionSource() -> String {
         let checks = model.api.variables.flatMap { field -> [String] in
             let value = "machine.state." + field.swiftIdentifier
@@ -95,11 +87,13 @@ extension SwiftEmitter {
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
         var needsViewAdmission = false
-        for (index, view) in program.behavior.validationViews {
-            let previousCheckingLevelName = checkingLevelName
-            checkingLevelName = "level"
-            defer { checkingLevelName = previousCheckingLevelName }
-            // The identity closure reads one machine's snapshot; the view projection reads `snapshot`.
+        var viewNames: [String] = []
+        for (index, named) in program.behavior.namedViews.enumerated() {
+            guard let property = model.surface.authoredStruct?.views[named.name] else {
+                throw unsupported("the checked state view \(named.name) has no Swift property")
+            }
+            viewNames.append(property.swiftName)
+            let view = named.expression
             let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
             let viewKey = "__SwiftTLAViewKey\(index)"
             if usesFormalTupleKey {
@@ -114,34 +108,22 @@ extension SwiftEmitter {
             needsViewAdmission = needsViewAdmission || checksAdmission
             // The validator supplies level one to admitted starts. Successor probes start at level two.
             let admission = checksAdmission ? ["if level == 1 { try Self.__swifttlaValidateViewStart(machine) }"] : []
-            // A named view of a model that steps through its methods reads the author's own `@StateView` property. The
-            // author's value becomes the generated value type the way an authored state field does.
-            let identityProjections: [String]
-            let identityValue: String
-            let projections: [String]
-            let projected: String
-            if let property = authoredViewProperty(at: index) {
-                let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
-                let convert = "let _view = try SwiftTLA._nativeCheckedProjection(_model.`\(property)`) as \(try swiftType(view.resultType))"
-                identityProjections = ["let _model = try Self._authoredModel(machine.snapshot\(arguments))", convert]
-                identityValue = usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(_view))" : "_view"
-                projections = ["let _model = try Self._authoredModel(snapshot\(arguments))", convert]
-                projected = "_view"
-            } else {
-                (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
-                    let value = try emitter.expression(view, state: "machine.snapshot.")
-                    return usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(\(value)))" : value
-                }
-                (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
-                    try emitter.expression(view, state: "snapshot.")
-                }
+            // Search and replay ask the same getter about the supplied snapshot.
+            let parameters = hasConfiguration ? ", " + machineParameters : ""
+            let arguments = hasConfiguration ? ", " + machineArguments : ""
+            let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property.swiftName)`)"
+            let body = authoredModelRead(read, needsEnabledness: property.needsEnabledness, configurationArguments: arguments)
+            viewDeclarations.append("""
+            private static func _readView\(index)(_ state: Snapshot\(parameters)) throws -> \(try swiftType(view.resultType)) {
+                \(body)
             }
-            // The search's identity closure is static, so it reads the configuration of the machine it is given.
-            let readsConfiguration = hasConfiguration && (identityProjections + [identityValue]).contains { $0.contains("configuration") }
-            let identityStatements = admission + (readsConfiguration ? ["let configuration = machine.configuration"] : [])
-                + identityProjections
-            let identity = identityStatements.isEmpty
-                ? identityValue : (identityStatements + ["return \(identityValue)"]).joined(separator: "\n")
+            """)
+            let settings = hasConfiguration ? ", configuration: machine.configuration" : ""
+            let identityValue = usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(_view))" : "_view"
+            let identity = (admission + [
+                "let _view = try Self._readView\(index)(machine.snapshot\(settings))",
+                "return \(identityValue)"
+            ]).joined(separator: "\n")
             let slots = view.children.compactMap { child -> Int? in
                 guard case .stateVariable(let id) = child.operation,
                       program.variableTypes[id] == child.resultType else { return nil }
@@ -184,16 +166,15 @@ extension SwiftEmitter {
             """)
             viewProjections.append("""
             case \(index):
-                \(projections.joined(separator: "\n"))
+                let _view = try Self._readView\(index)(snapshot\(arguments))
                 return try SwiftTLA._nativeFormalProjection([
                     .init(token: SwiftTLA.TLAStateProjection.Token(validating: "View")!,
-                          value: \(try formalValue(projected, type: view.resultType)))])
+                          value: \(try formalValue("_view", type: view.resultType)))])
             """)
         }
         if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
         let configurationType = hasConfiguration ? "Configuration" : "SwiftTLA.EmptyModelConfiguration"
         let configurationArgument = hasConfiguration ? "configuration: configuration" : ""
-        let viewNames = program.behavior.namedViews.map { model.surface.authoredStruct?.views[$0.name] ?? $0.name }
         let profiles = program.behavior.fairnessProfiles
         let fairnessNames = profiles.map { model.surface.authoredStruct?.fairnessGroups[$0.name] ?? $0.name }
         var hooks: [String] = ["""

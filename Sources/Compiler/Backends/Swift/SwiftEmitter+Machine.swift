@@ -1483,18 +1483,18 @@ extension SwiftEmitter {
     }
 
     /// Loads `state` into the author's struct as `_model` and returns `read`.
-    func authoredModelRead(_ read: String, enabledActions: Set<ActionID>, configurationArguments: String) -> String {
+    func authoredModelRead(_ read: String, needsEnabledness: Bool, configurationArguments: String) -> String {
         """
         let _model = try Self._authoredModel(state\(configurationArguments))
-        return \(authoredModelValue(read, enabledActions: enabledActions, configurationArguments: configurationArguments))
+        return \(authoredModelValue(read, needsEnabledness: needsEnabledness, configurationArguments: configurationArguments))
         """
     }
 
     /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` or `isEnabled(.next)` gets the machine's answer for
     /// the same state.
-    private func authoredModelValue(_ read: String, enabledActions: Set<ActionID>, configurationArguments: String) -> String {
+    private func authoredModelValue(_ read: String, needsEnabledness: Bool, configurationArguments: String) -> String {
         let machine = "Self(execution: state\(configurationArguments))"
-        return enabledActions.isEmpty ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
+        return !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
             + "try \(machine).isEnabled(_action) }, next: { try !\(machine).enabledActions().isEmpty }) { \(read) }"
     }
 
@@ -2100,7 +2100,7 @@ extension SwiftEmitter {
         }
         if let constraint = program.behavior.constraint {
             let read = constraints.map { "_model.`\($0.swiftName)`" }.joined(separator: " && ")
-            let body = authoredModelRead(read, enabledActions: constraint.enabledActions, configurationArguments: arguments)
+            let body = authoredModelRead(read, needsEnabledness: !constraint.enabledActions.isEmpty, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             private static func _constraintHolds(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
@@ -2159,7 +2159,8 @@ extension SwiftEmitter {
                     """)
                     value = "Self._readInvariant\(ordinal)(_model)"
                 } else {
-                    value = authoredModelValue(getter, enabledActions: invariant.predicate.enabledActions, configurationArguments: arguments)
+                    value = authoredModelValue(getter, needsEnabledness: !invariant.predicate.enabledActions.isEmpty,
+                        configurationArguments: arguments)
                 }
                 declarations += try fragments.declarations("""
                 private static func _invariant\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName),
@@ -2188,7 +2189,7 @@ extension SwiftEmitter {
                 throw unsupported("the checked reachable claim \(property.name) has no Swift property")
             }
             let ordinal = property.id.ordinal
-            let value = authoredModelValue("_model.`\(propertyName)`", enabledActions: property.predicate.enabledActions,
+            let value = authoredModelValue("_model.`\(propertyName)`", needsEnabledness: !property.predicate.enabledActions.isEmpty,
                 configurationArguments: arguments)
             declarations += try fragments.declarations("""
             private static func _reachable\(ordinal)(in state: Snapshot, model _model: \(model.surface.typeName)\(configurationParameters))
@@ -2247,7 +2248,7 @@ extension SwiftEmitter {
         }
         if let assume = program.behavior.assume {
             let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
-            let body = authoredModelRead(read, enabledActions: assume.enabledActions, configurationArguments: arguments)
+            let body = authoredModelRead(read, needsEnabledness: !assume.enabledActions.isEmpty, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(body)

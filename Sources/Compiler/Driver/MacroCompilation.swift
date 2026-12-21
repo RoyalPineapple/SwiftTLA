@@ -94,8 +94,8 @@ package struct GeneratedSurface: Sendable {
         package var constraints: [(formalName: String, swiftName: String)] = []
         package var actionConstraints: [(formalName: String, swiftName: String)] = []
         package var assumptions: [String] = []
-        /// The Swift name of each `@StateView` property, by formal name.
-        package var views: [String: String] = [:]
+        /// The getter and evaluation context of each `@StateView`, by formal name.
+        package var views: [String: (swiftName: String, needsEnabledness: Bool)] = [:]
         /// The Swift name of each @Fairness property, by formal name.
         package var fairnessGroups: [String: String] = [:]
     }

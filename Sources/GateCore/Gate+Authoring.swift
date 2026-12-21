@@ -110,6 +110,7 @@ private struct Pass {
     var awaited: [String: Set<String>] = [:]
     var receivers: [SyntaxIdentifier: String] = [:]
     private(set) var allowed: Set<SyntaxIdentifier> = []
+    private var withoutAwaits: Set<SyntaxIdentifier> = []
 
     private var functions: [FunctionDeclSyntax] {
         model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
@@ -267,6 +268,8 @@ private struct Pass {
             for call in calls.linked {
                 if let token = call.receiver { receivers[token.id] = token.spelling }
             }
+            // The local call graph omits linked receivers. Both kinds suspend a procedure.
+            if calls.calls.isEmpty { withoutAwaits.insert(next.id) }
             allowed.formUnion(calls.calls)
             awaited[next.name.spelling, default: []].formUnion(calls.names)
             for name in calls.names { work += byName[name] ?? [] }
@@ -280,7 +283,7 @@ private struct Pass {
             let declarations = Dictionary(grouping: functions) { $0.name.spelling }
             // The process reader diagnoses a missing return-await at the returning procedure itself.
             let empty = Set(procedures.filter {
-                $0.signature.returnClause == nil && awaited[$0.name.spelling]?.isEmpty == true
+                $0.signature.returnClause == nil && withoutAwaits.contains($0.id)
             }.map { $0.name.spelling })
             for procedure in procedures where declarations[procedure.name.spelling]?.count != 1 {
                 report(.procedure, at: procedure.signature, "A procedure is an async instance method with one definition.")
