@@ -615,7 +615,10 @@ extension Model {
         }
         return try Model(
             name: name, span: span, constants: constants, fields: Array(fields.dropLast()), locals: locals, helpers: helpers,
-            actions: actions.map { .init(name: $0.name, parameters: $0.parameters, fairness: $0.fairness, body: keep($0.body), span: $0.span) },
+            actions: actions.map {
+                .init(name: $0.name, parameters: $0.parameters, fairness: $0.fairness,
+                    body: keep($0.body), span: $0.span, fairnessProjection: $0.fairnessProjection)
+            },
             claims: claims, temporals: temporals, settings: settings,
             takes: takes.map { .init(name: $0.name, field: $0.field, path: $0.path, body: keep($0.body), span: $0.span) },
             processes: processes, refinements: refinements, symmetries: symmetries,

@@ -130,13 +130,23 @@ extension Model {
                 checks.invariants.append(names.actionsDefined[index])
             }
             stepsByIndex[index] = step
+            var frame = TLA.name(variables)
+            if let projection = action.fairnessProjection {
+                let value = try translate.expression(projection, .init())
+                frame = value.tla
+                if let safe = value.defined {
+                    let check = translate.fresh("FairnessDefined")
+                    declarations.append(.define(check, as: safe))
+                    checks.invariants.append(check)
+                }
+            }
             switch action.fairness {
             case .none: break
-            case .weak: fairness.append(.fairness(.weak, variables, step))
-            case .strong: fairness.append(.fairness(.strong, variables, step))
+            case .weak: fairness.append(.fairness(.weak, frame: frame, step))
+            case .strong: fairness.append(.fairness(.strong, frame: frame, step))
             case .weakEach, .strongEach:
                 // One promise for each choice of the parameters.
-                var each = TLA.fairness(action.fairness == .weakEach ? .weak : .strong, variables, call)
+                var each = TLA.fairness(action.fairness == .weakEach ? .weak : .strong, frame: frame, call)
                 for position in parameters.indices.reversed() { each = .quantified(.forAll, parameters[position], in: domains[position], each) }
                 fairness.append(each)
             }

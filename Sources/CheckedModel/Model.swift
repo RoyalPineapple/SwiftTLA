@@ -164,7 +164,9 @@ public struct Model: Hashable, Sendable {
 
     public struct Action: Hashable, Sendable {
         public let name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan
-        public init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan) {
+        public let fairnessProjection: Expr?
+        public init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan, fairnessProjection: Expr? = nil) {
+            self.fairnessProjection = fairnessProjection
             self.name = name; self.parameters = parameters; self.fairness = fairness; self.body = body; self.span = span
         }
     }

@@ -1,47 +1,14 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension StructModelSyntax {
-    /// `@Fair` as written: nothing, `.strong`, `.each` or `.strong, .each`, then optionally `on: \Self.value`.
-    struct FairMark {
-        let attribute: AttributeSyntax
-        let strong: Bool
-        let each: Bool
-        let projection: ExprSyntax?
+    static func fairMark(in attributes: AttributeListSyntax) throws(SourceParseDiagnostic) -> Gate.FairMark? {
+        do { return try Gate.fairMark(in: attributes) } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
+        }
     }
-
-    /// The one `@Fair` among these attributes. The overloads of the macro already rule out a repeated or reordered
-    /// argument; the reader still checks the spelling, because it reads source that Swift may not have type-checked yet.
-    static func fairMark(in attributes: AttributeListSyntax) throws(SourceParseDiagnostic) -> FairMark? {
-        let marks = attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { SourceDeclarationTypes.attributeName($0) == "Fair" }
-        guard let mark = marks.first else { return nil }
-        guard marks.count == 1 else {
-            throw SourceParseDiagnostic(message: "Write @Fair once on a declaration.", source: marks[1])
-        }
-        var options: [String] = []
-        var projection: ExprSyntax?
-        for argument in mark.arguments?.as(LabeledExprListSyntax.self) ?? [] {
-            if argument.label?.text == "on", projection == nil {
-                projection = argument.expression
-                continue
-            }
-            guard projection == nil, argument.label == nil, let option = argument.expression.as(MemberAccessExprSyntax.self),
-                  option.base == nil, option.declName.argumentNames == nil else {
-                throw SourceParseDiagnostic(message: Self.fairArguments, source: argument)
-            }
-            options.append(option.declName.baseName.text)
-        }
-        let accepted: [[String]] = [[], ["strong"], ["each"], ["strong", "each"]]
-        guard accepted.contains(options) else {
-            throw SourceParseDiagnostic(message: Self.fairArguments, source: mark)
-        }
-        return FairMark(attribute: mark, strong: options.contains("strong"), each: options.contains("each"),
-            projection: projection)
-    }
-
-    private static let fairArguments = "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`, "
-        + "then optionally `on: \\Self.value`."
 
     /// `@Fair` on the model struct is weak or strong fairness of the whole next step, `WF_vars(Next)` or `SF_vars(Next)`.
     static func modelFairness(_ model: StructDeclSyntax) throws(SourceParseDiagnostic) -> FairnessCondition? {
