@@ -752,7 +752,8 @@ struct ModelReader {
                     throw expressions.refuse(function.name, "`position` is where the process waits; name the property something else.")
                 }
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
-                let shape = try processes.shape(function, family: family, steps: stepFunctions, procedures: procedureFunctions, name: name)
+                let shape = try processes.shape(function, family: family, steps: stepFunctions, procedures: procedureFunctions,
+                    name: name, state: scope)
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
                 process = (shape, FieldID(fields.count))
@@ -766,9 +767,6 @@ struct ModelReader {
                 // outside the process reaches them.
                 for (index, local) in shape.locals.enumerated() {
                     let type = processes.fieldType(shape, local: index)
-                    guard scope.field(local.name) == nil else {
-                        throw Refusal(message: "`\(local.name)` is a property already; give the kept value another name.", span: local.span)
-                    }
                     let start = try processes.start(shape, local: index, &scope)
                     fields.append(.init(name: Name("process.\(local.name)", tla: local.name), type: type, start: start, span: local.span))
                     scope.declare(field: "process.\(local.name)", type)

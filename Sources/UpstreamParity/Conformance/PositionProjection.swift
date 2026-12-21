@@ -24,7 +24,7 @@ package struct PositionProjection: Sendable, Equatable {
         let fields = Set(start.entries.map { $0.token.description })
         var rest = Set(names.variables.keys.map(\.text)).subtracting([exported])
         var saved: [String: ProcessSlot] = [:]
-        for local in process.plan?.storedLocals ?? [] {
+        for local in process.plan?.locals ?? [] {
             let swift = model.fields[local.field.index].name.swift
             guard let field = names.variables.first(where: { $0.value == swift })?.key.text,
                   rest.remove(field) != nil, rest.insert(local.storageName).inserted else { throw failure }

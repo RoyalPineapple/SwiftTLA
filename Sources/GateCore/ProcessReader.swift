@@ -42,6 +42,7 @@ struct ProcessReader {
         let type: ModelType
         let parameter: FunctionParameterSyntax
         let actual: LabeledExprSyntax
+        let references: [TokenSyntax]
     }
 
     /// The arguments of each enclosing procedure call, outermost first,
@@ -51,6 +52,7 @@ struct ProcessReader {
         let calls: [[Argument]]
         var frame: (procedure: String, next: Next)?
         var exit: Exit
+        var absent: Next?
         /// Which of the process's kept values this site sets.
         var local: Int?
     }
@@ -81,7 +83,7 @@ struct ProcessReader {
     /// Reads the order of the steps. `family` is the process's parameter, read by the caller.
     func shape(
         _ process: FunctionDeclSyntax, family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
-        procedures: [String: FunctionDeclSyntax], name: Name
+        procedures: [String: FunctionDeclSyntax], name: Name, state: Scope
     ) throws(Refusal) -> Shape {
         let body: CodeBlockSyntax, strong: Bool
         do { (body, strong) = try Gate.processHeader(process) } catch {
@@ -163,6 +165,10 @@ struct ProcessReader {
             }
             sites.append(site)
         }
+        for local in locals where local.name == "position" || state.field(local.name) != nil {
+            throw Refusal(message: "`\(local.name)` is a property already; give the kept value another name.", span: local.span)
+        }
+        consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
         let first: Int?
         switch moved(entry).first {
         case .site(let index): first = index
@@ -177,6 +183,51 @@ struct ProcessReader {
         cases.append(.init(name: "finished", text: Gate.finishedLabel(among: cases.map(\.text))))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, labels: labels, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
+    }
+
+    /// `if let b = await decide() { if b ... }` has three exits from
+    /// one turn. No state carries b unless another test or argument reads it.
+    private func consumeImmediateDecisions(_ sites: inout [Site], locals: inout [Local], ranges: [Iteration]) {
+        guard locals.contains(where: { $0.wrapped == .bool }) else { return }
+        var reads: [String: Int] = [:]
+        func count(_ next: Next) {
+            switch next {
+            case .test(let name, let yes, let no):
+                reads[name.text, default: 0] += 1
+                count(yes)
+                count(no)
+            case .enter(_, let body): count(body)
+            case .site, .advance, .finished, .loop: break
+            }
+        }
+        for range in ranges {
+            count(range.body)
+            count(range.after)
+        }
+        for site in sites {
+            for name in site.calls.flatMap({ $0 }).flatMap(\.references) { reads[name.text, default: 0] += 1 }
+            switch site.exit {
+            case .plain(let next): count(next)
+            case .decision(let yes, let no): count(yes); count(no)
+            }
+        }
+        var immediate: Set<Int> = []
+        for index in sites.indices {
+            guard let local = sites[index].local, sites[index].kept?.conditional == true,
+                  locals[local].wrapped == .bool,
+                  case .decision(.test(let name, let yes, let no), let absent) = sites[index].exit,
+                  name.text == locals[local].name, reads[name.text] == 1,
+                  locals[local].visible.contains(name.positionAfterSkippingLeadingTrivia.utf8Offset) else { continue }
+            sites[index].exit = .decision(onTrue: yes, onFalse: no)
+            sites[index].absent = absent
+            immediate.insert(local)
+        }
+        guard !immediate.isEmpty else { return }
+        let retained = locals.indices.filter { !immediate.contains($0) }
+        for index in sites.indices {
+            sites[index].local = sites[index].local.flatMap { retained.firstIndex(of: $0) }
+        }
+        locals = retained.map { locals[$0] }
     }
 
     /// Native layouts number the process's own steps first, then each procedure in
@@ -343,12 +394,25 @@ struct ProcessReader {
                 completed = try move(yes)
                 otherwise = try move(no)
             }
+            let absent = try site.absent.map { next throws(Refusal) in try move(next) }
             func leave(_ outcome: Outcome) throws(Refusal) -> [Stmt] {
                 guard case .advance(let value) = outcome else { return [] }
                 let stored = try value.map { value throws(Refusal) in try store(value) } ?? []
                 guard let otherwise else { return stored + completed }
                 guard let value else {
                     throw expressions.refuse(step.name, "The process tests what this step returns, so it returns a value.")
+                }
+                if let absent {
+                    if case .none = value.kind { return absent }
+                    if case .apply(.optionalSome, let payload) = value.kind {
+                        return [.branch(payload[0], then: completed, else: otherwise, value.span)]
+                    }
+                    return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
+                        let missing = try Expr.apply(.optionalIsNil, [value], at: value.span)
+                        let flag = try Expr.apply(.optionalUnwrap, [value], at: value.span)
+                        let test = Stmt.branch(flag, then: completed, else: otherwise, value.span)
+                        return [.branch(missing, then: absent, else: [test], value.span)]
+                    }
                 }
                 if site.kept?.conditional == true {
                     if case .none = value.kind { return stored + otherwise }
@@ -388,7 +452,7 @@ struct ProcessReader {
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
             turns.append(.init(sourceLabel: source, fairness: fairness, frame: frame, bindings: bindings,
                 result: site.local.map { kept($0).field }, conditional: site.kept?.conditional == true,
-                completed: completed, otherwise: otherwise))
+                completed: completed, otherwise: otherwise, absent: absent))
             guard let body else { continue }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
@@ -415,10 +479,7 @@ struct ProcessReader {
         for (index, arguments) in site.calls.enumerated() {
             let isStep = index == site.calls.count - 1
             let values = try scope.called(with: passed) { (caller: inout Scope) throws(Refusal) -> [Expr] in
-                let references = arguments.flatMap { $0.actual.expression.tokens(viewMode: .sourceAccurate) }.filter { token in
-                    guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
-                    return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
-                }
+                let references = arguments.flatMap(\.references)
                 for (id, local) in locals.enumerated() {
                     guard references.contains(where: {
                         $0.text == local.name && local.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset)
@@ -478,7 +539,11 @@ struct ProcessReader {
             guard argument.label?.text == label else { throw expressions.refuse(argument, "The label here is `\(label ?? "_")`.") }
             let name = (parameter.secondName ?? parameter.firstName).text
             let type = try TypeReader(expressions: expressions).read(parameter.type)
-            result.append(Argument(name: name, type: type, parameter: parameter, actual: argument))
+            let references = argument.expression.tokens(viewMode: .sourceAccurate).filter { token in
+                guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+                return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+            }
+            result.append(Argument(name: name, type: type, parameter: parameter, actual: argument, references: references))
         }
         return result
     }

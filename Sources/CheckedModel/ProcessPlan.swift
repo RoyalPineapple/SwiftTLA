@@ -70,10 +70,12 @@ extension Model.Process {
             package let conditional: Bool
             package let completed: [Stmt]
             package let otherwise: [Stmt]?
+            /// An optional Boolean consumed by this turn has three distinct exits.
+            package let absent: [Stmt]?
 
             package init(
                 sourceLabel: String, fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
-                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?
+                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?
             ) {
                 self.sourceLabel = sourceLabel
                 self.fairness = fairness
@@ -83,30 +85,8 @@ extension Model.Process {
                 self.conditional = conditional
                 self.completed = completed
                 self.otherwise = otherwise
+                self.absent = absent
             }
-        }
-
-        /// An optional Boolean tested immediately has three exits. It needs no
-        /// storage unless the process also reads the value in another expression.
-        package func immediateDecision(_ turn: Turn) -> (yes: [Stmt], no: [Stmt], absent: [Stmt])? {
-            guard turn.conditional, let result = turn.result, let absent = turn.otherwise,
-                  turn.completed.count == 1, case .branch(let test, let yes, let no, _) = turn.completed[0],
-                  case .apply(.optionalUnwrap, _) = test.kind, test.readFields == [result.index] else { return nil }
-            var reads = 0
-            for other in turns {
-                for statement in other.bindings + other.completed + (other.otherwise ?? []) {
-                    for value in statement.expressions where value.readFields.contains(result.index) {
-                        reads += 1
-                        if reads > 1 { return nil }
-                    }
-                }
-            }
-            return (yes, no, absent)
-        }
-
-        package var storedLocals: [Local] {
-            let immediate: Set<FieldID> = Set(turns.compactMap { immediateDecision($0) == nil ? nil : $0.result })
-            return locals.filter { !immediate.contains($0.field) }
         }
 
         package let entry: Int?

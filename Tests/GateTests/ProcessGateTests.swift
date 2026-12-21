@@ -41,6 +41,18 @@ import Testing
         #expect(exported.tla.contains("deliver_defined == position = \"deliver\" => message /= None"))
     }
 
+    @Test func onlyTheDecisionConsumedWithinTheTurnNeedsNoField() throws {
+        let immediate = try String(contentsOf: Self.folder.appendingPathComponent("Models/Decisions.swift"), encoding: .utf8)
+        let model = try #require(Gate.check(source: immediate, file: "Decisions.swift").models.first)
+        #expect(model.fields.map(\.name.swift) == ["marks", "index", "position"])
+        #expect(model.processes.first?.plan?.turns.first?.absent != nil)
+        let later = immediate.replacingOccurrences(of: "await select()", with: "await select(selected)")
+            .replacingOccurrences(of: "func select()", with: "func select(_ selected: Bool)")
+        let saved = try #require(Gate.check(source: later, file: "Decisions.swift").models.first)
+        #expect(saved.fields.last?.name.swift == "process.selected")
+        #expect(saved.processes.first?.plan?.turns.first?.absent == nil)
+    }
+
     @Test func aProcedureHandsItsLastStepToTheCaller() throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/Selection.swift"), encoding: .utf8)
         let model = try #require(Gate.check(source: source, file: "Selection.swift").models.first)
