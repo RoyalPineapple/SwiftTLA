@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLACompiler
@@ -52,15 +53,15 @@ struct ProcessContinuationTests {
             @TLAName("L9") @Step private func follow() {}
             @TLAName("LVR") @Step private func advance() {}
             """)
-        #expect(steps.map(\.label.name) == ["L3", "L5", "L6", "L7", "L8", "L9", "LVR"])
-        #expect(steps.map(\.statements) == [
-            [.ifElse(.variable("flag"), [jump("L5")], [.stop])],
-            [jump("L6")],
-            [.ifElse(.variable("flag"), [jump("L7")], [jump("LVR")])],
-            [.ifElse(.variable("flag"), [jump("L8")], [jump("L9")])],
-            [jump("L9")],
-            [jump("L6")],
-            [jump("L3")]
+        #expect(steps.map(\.label) == ["L3", "L5", "L6", "L7", "L8", "L9", "LVR"])
+        #expect(steps.map(\.body) == [
+            ["if flag", "  assign position = Position.fetch", "else", "  assign position = Position.finished"],
+            ["assign position = Position.mismatch"],
+            ["if flag", "  assign position = Position.shouldShift", "else", "  assign position = Position.advance"],
+            ["if flag", "  assign position = Position.shift", "else", "  assign position = Position.follow"],
+            ["assign position = Position.follow"],
+            ["assign position = Position.mismatch"],
+            ["assign position = Position.remaining"]
         ])
     }
 
@@ -85,19 +86,18 @@ struct ProcessContinuationTests {
             @TLAName("Wait") @Step private mutating func wait(_ id: Int, peer value: Int) { sink = id + value }
             @TLAName("Release") @Step private func release(_ id: Int) {}
             """)
-        #expect(steps.map(\.label.name) == ["Find", "Choose", "Select", "Wait", "Release"])
-        let maximum = AlgorithmLValueModel.function(base: .root("process_maximum"), key: .currentProcess)
-        let peer = AlgorithmLValueModel.function(base: .root("process_peer"), key: .currentProcess)
-        let present = StateExpr.tupleLiteral([.currentProcess])
-        #expect(steps[0].statements == [.ifElse(.variable("flag"), [jump("Find")],
-            [.set(target: maximum, value: present), jump("Choose")])])
-        #expect(steps[1].statements == [.set(target: .root("sink"), value: .add(.currentProcess, .tupleHead(maximum.expression))),
-            jump("Select")])
-        #expect(steps[2].statements == [.ifElse(.variable("flag"), [.set(target: peer, value: present), jump("Wait")],
-            [.set(target: peer, value: .tupleLiteral([])), jump("Release")])])
-        #expect(steps[3].statements == [.set(target: .root("sink"), value: .add(.currentProcess, .tupleHead(peer.expression))),
-            jump("Select")])
-        #expect(steps[4].statements == [jump("Find")])
+        #expect(steps.map(\.label) == ["Find", "Choose", "Select", "Wait", "Release"])
+        #expect(steps.map(\.body) == [
+            ["let id = id", "if flag", "else",
+             "  assign process.maximum = dictSetting(process.maximum, id, optionalSome(id))",
+             "  assign position = dictSetting(position, id, Position.choose)"],
+            ["let maximum = optionalUnwrap(dictValue(process.maximum, id))", "let id = id", "let value = maximum",
+             "assign sink = intAdd(id, value)", "assign position = dictSetting(position, id, Position.select)"],
+            selectPeer(or: "release"),
+            ["let peer = optionalUnwrap(dictValue(process.peer, id))", "let id = id", "let value = peer",
+             "assign sink = intAdd(id, value)", "assign position = dictSetting(position, id, Position.select)"],
+            ["let id = id", "assign position = dictSetting(position, id, Position.find)"]
+        ])
     }
 
     @Test("A progress predicate's false result breaks only its inner loop",
@@ -122,16 +122,15 @@ struct ProcessContinuationTests {
             }
             @TLAName("Enter") @Step private func enter(_ id: Int) {}
             """)
-        #expect(steps.map(\.label.name) == ["Outside", "Select", "Wait", "Enter"])
-        let peer = AlgorithmLValueModel.function(base: .root("process_peer"), key: .currentProcess)
-        #expect(steps[0].statements == [jump("Select")])
-        #expect(steps[1].statements == [.ifElse(.variable("flag"), [
-            .set(target: peer, value: .tupleLiteral([.currentProcess])), jump("Wait")
-        ], [.set(target: peer, value: .tupleLiteral([])), jump("Enter")])])
-        #expect(steps[2].statements == [.ifElse(.variable("flag"), [jump("Wait")], [
-            .ifElse(.equal(.tupleHead(peer.expression), .currentProcess), [jump("Select")], [jump("Enter")])
-        ])])
-        #expect(steps[3].statements == [jump("Outside")])
+        #expect(steps.map(\.label) == ["Outside", "Select", "Wait", "Enter"])
+        #expect(steps.map(\.body) == [
+            ["let id = id", "assign position = dictSetting(position, id, Position.select)"],
+            selectPeer(or: "enter"),
+            ["let peer = optionalUnwrap(dictValue(process.peer, id))", "let id = id", "let value = peer",
+             "if flag", "else", "  if equal(value, id)", "    assign position = dictSetting(position, id, Position.select)",
+             "  else", "    assign position = dictSetting(position, id, Position.enter)"],
+            ["let id = id", "assign position = dictSetting(position, id, Position.outside)"]
+        ])
     }
 
     @Test("A saved result cannot become a fresh state read on a later arrival", arguments: [
@@ -145,7 +144,10 @@ struct ProcessContinuationTests {
             \(middle)
             @Step private mutating func consume(_ n: Int) { sink = n }
             """)
-        #expect(steps.last?.statements.first == .set(target: .root("sink"), value: .tupleHead(.variable("process_saved"))))
+        let consumer = try #require(steps.last)
+        #expect(Array(consumer.body.prefix(3)) == [
+            "let saved = optionalUnwrap(process.saved)", "let n = saved", "assign sink = n"
+        ])
     }
 
     @Test("A completing step receives the old argument even after writing the field it came from")
@@ -167,10 +169,23 @@ struct ProcessContinuationTests {
             }
         }
         """
-        let compiled = try CompiledModel(source: source, declarationNamed: "Handoff")
-        let consumer = try #require(compiled.parsedSpecification.sourceAlgorithms.first?.model.sequentialSteps.last)
-        let saved = StateExpr.tupleHead(.variable("process_saved"))
-        #expect(consumer.statements.contains(.set(target: .root("observed"), value: saved)))
+        let steps = try turns(in: source, declaration: "Handoff")
+        let consumer = try #require(steps.last)
+        try #require(consumer.body == [
+            "let saved = optionalUnwrap(process.saved)", "let saved = saved", "assign value = 3",
+            "assign observed = saved", "assign position = Position.finished"
+        ])
+        // The process and the step both spell their value “saved”. Check
+        // their identities as well as the order of the two assignments.
+        guard consumer.statements.count == 5, case .local(let held, _, _) = consumer.statements[0],
+              case .local(let input, let binding, _) = consumer.statements[1],
+              case .assign(_, let observed, _) = consumer.statements[3] else {
+            Issue.record("The consumer did not bind its saved argument")
+            return
+        }
+        #expect(held != input)
+        #expect(binding.kind == .local(held))
+        #expect(observed.kind == .local(input))
     }
 
     @Test("An independent action cannot overwrite the field carrying a result to the next turn")
@@ -187,12 +202,12 @@ struct ProcessContinuationTests {
             @Action mutating func clear() { value = 0 }
         }
         """
-        let compiled = try CompiledModel(source: source, declarationNamed: "Interference")
-        let steps = try #require(compiled.parsedSpecification.sourceAlgorithms.first?.model.sequentialSteps)
-        #expect(steps.first?.statements.contains(.set(target: .root("process_saved"),
-            value: .tupleLiteral([.variable("value")]))) == true)
-        #expect(steps.last?.statements.contains(.set(target: .root("value"),
-            value: .add(.tupleHead(.variable("process_saved")), .value(.int(1))))) == true)
+        let steps = try turns(in: source, declaration: "Interference")
+        #expect(steps.first?.body == ["assign process.saved = optionalSome(value)", "assign position = Position.consume"])
+        #expect(steps.last?.body == [
+            "let saved = optionalUnwrap(process.saved)", "let saved = saved",
+            "assign value = intAdd(saved, 1)", "assign position = Position.finished"
+        ])
     }
 
     @Test("A pending consumer can change the original field without changing its saved argument")
@@ -203,9 +218,10 @@ struct ProcessContinuationTests {
                 if flag { sink = 0; return .pending } else { sink = n; return .completed() }
             }
             """)
-        #expect(steps.last?.statements == [.ifElse(.variable("flag"), [
-            .set(target: .root("sink"), value: .value(.int(0))), jump("consume")
-        ], [.set(target: .root("sink"), value: .tupleHead(.variable("process_saved"))), .stop])])
+        #expect(steps.last?.body == [
+            "let saved = optionalUnwrap(process.saved)", "let n = saved", "if flag", "  assign sink = 0",
+            "else", "  assign sink = n", "  assign position = Position.finished"
+        ])
     }
 
     @Test func rejectsTwoCallsToTheSameStep() throws {
@@ -260,11 +276,12 @@ struct ProcessContinuationTests {
             @TLAName("After") @Step private func afterChoice() {}
             @TLAName("Finish") @Step private func finish() {}
             """)
-        #expect(steps.map(\.label.name) == ["Choose", "Left", "Right", "After", "Finish"])
-        #expect(steps.map(\.statements) == [
-            [.ifElse(.variable("flag"), [.ifElse(.equal(.variable("sink"), .value(.int(0))),
-                [jump("Left")], [jump("Right")])], [jump("Finish")])],
-            [jump("After")], [jump("After")], [jump("Choose")], [.stop]
+        #expect(steps.map(\.label) == ["Choose", "Left", "Right", "After", "Finish"])
+        #expect(steps.map(\.body) == [
+            ["if flag", "  if equal(sink, 0)", "    assign position = Position.takeLeft", "  else",
+             "    assign position = Position.takeRight", "else", "  assign position = Position.finish"],
+            ["assign position = Position.afterChoice"], ["assign position = Position.afterChoice"],
+            ["assign position = Position.choose"], ["assign position = Position.finished"]
         ])
     }
 
@@ -330,8 +347,8 @@ struct ProcessContinuationTests {
             @Step private mutating func takeRight() { remaining = 1 }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "MergeDecision").render()
-        #expect(module.actions.contains { $0.sourceName == "choose" })
+        let turn = try CheckedTurn(source: source, declaration: "MergeDecision")
+        #expect(try turn.action("choose") == "choose")
     }
 
     @Test("A merely optional lookup cannot be mistaken for a present Boolean result")
@@ -412,7 +429,7 @@ struct ProcessContinuationTests {
         }
     }
 
-    private func lower(_ body: String, family: Bool = false, members: String) throws -> [AlgorithmStepModel] {
+    private func lower(_ body: String, family: Bool = false, members: String) throws -> [Step] {
         let parameter = family ? "@In(1...2) id: Int" : ""
         let source = """
             @TLAModel struct Steps {
@@ -424,10 +441,32 @@ struct ProcessContinuationTests {
                 \(members)
             }
             """
-        let compiled = try CompiledModel(source: source, declarationNamed: "Steps")
-        let algorithm = try #require(compiled.parsedSpecification.sourceAlgorithms.first?.model)
-        return try family ? #require(algorithm.processes.first?.steps) : algorithm.sequentialSteps
+        return try turns(in: source, declaration: "Steps")
     }
 
-    private func jump(_ label: String) -> AlgorithmStatementModel { .goto(.init(name: label)) }
+    private typealias Step = (label: String, body: [String], statements: [Stmt])
+
+    private func turns(in source: String, declaration: String) throws -> [Step] {
+        // Retain the native refusal diagnostics as well as the checked action bodies.
+        _ = try CompiledModel(source: source, declarationNamed: declaration)
+        let model = try checkedModel(source: source, declaration: declaration)
+        let process = try #require(model.processes.first)
+        return try process.steps.map { index in
+            let action = model.actions[index]
+            let lines = model.dump(of: action)
+            let current = process.family == nil ? "position" : "dictValue(position, id)"
+            try #require(lines.first == "when equal(\(current), Position.\(action.name.swift))")
+            return (action.name.tla ?? action.name.swift, Array(lines.dropFirst()), Array(action.body.dropFirst()))
+        }
+    }
+
+    private func selectPeer(or next: String) -> [String] {
+        ["let id = id", "if flag",
+         "  assign process.peer = dictSetting(process.peer, id, optionalSome(id))",
+         "  if not(optionalIsNil(optionalSome(id)))",
+         "    assign position = dictSetting(position, id, Position.wait)",
+         "  else", "    assign position = dictSetting(position, id, Position.\(next))",
+         "else", "  assign process.peer = dictSetting(process.peer, id, nil)",
+         "  assign position = dictSetting(position, id, Position.\(next))"]
+    }
 }

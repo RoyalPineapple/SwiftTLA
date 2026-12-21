@@ -75,6 +75,11 @@ extension Model {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// One action without unrelated model declarations or source locations.
+    package func dump(of action: Action) -> [String] {
+        text(action.body, action.parameters.map(\.name), indent: 0)
+    }
+
     private func text(_ body: [Stmt], _ parameters: [Name], indent: Int) -> [String] {
         let pad = String(repeating: "  ", count: indent)
         return body.flatMap { statement -> [String] in
