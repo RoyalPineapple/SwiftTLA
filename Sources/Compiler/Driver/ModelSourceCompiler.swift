@@ -211,14 +211,7 @@ package enum ModelSourceCompiler {
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
         })
         let authored = read.authored
-        for action in authored.actionCases {
-            let name = SwiftTLACheckedModel.Name.unescaped(action.swiftName)
-            surface.authoredActionNames[action.formalName] = name
-            surface.authoredActionCases.insert(name)
-            if !action.parameters.isEmpty {
-                surface.payloadLabels[name] = action.parameters.map { SwiftTLACheckedModel.Name.unescaped($0.label) }
-            }
-        }
+        surface.actionCases = authored.actionCases
         for action in authored.actions {
             let function = Syntax(action.function)
             surface.actionLocations[action.swiftName] = locate?(function, function)

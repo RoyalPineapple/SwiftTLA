@@ -1760,10 +1760,8 @@ extension SwiftEmitter {
     }
 
     mutating func dispatchDeclarations(configurationArguments: String) throws -> [DeclSyntax] {
-        let modeledCases = Set(model.api.actions.map {
-            $0.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-        })
-        let hasUnmodeledCases = !model.surface.authoredActionCases.isSubset(of: modeledCases)
+        let modeledCases = Set(model.api.actions.map(\.swiftIdentifier))
+        let hasUnmodeledCases = model.surface.actionCases.values.contains { !modeledCases.contains($0.identifier) }
         guard !model.api.actions.isEmpty else {
             let formalBody = hasUnmodeledCases ? " throw GeneratedMachineError.noMatchingSuccessor " : ""
             return try nativeDeclarations("""

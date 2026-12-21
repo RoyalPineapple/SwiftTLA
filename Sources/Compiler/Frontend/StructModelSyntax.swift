@@ -61,6 +61,7 @@ package struct StructModelSyntax {
     let procedures: [FunctionDeclSyntax]
     let effectDeclaration: String?
     let actions: [ActionMethod]
+    let actionCases: [String: GeneratedSurface.ActionCase]
     let properties: [CheckingProperty]
     let refinements: [Gate.RefinementDeclaration.Binding]
     /// `@Fair` on the model struct: weak or strong fairness of the whole next step.
@@ -377,7 +378,8 @@ package struct StructModelSyntax {
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, process: process, checkedModel: checked.model,
             procedures: procedures, effectDeclaration: effects?.name,
-            actions: actions, properties: properties, refinements: refinements, nextFairness: nextFairness,
+            actions: actions, actionCases: actionCases(for: actions), properties: properties,
+            refinements: refinements, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
     }
 
@@ -415,14 +417,17 @@ package struct StructModelSyntax {
         actions.compactMap { $0.input?.result != nil ? $0.function : nil }
     }
 
-    var actionCases: [ActionMethod] {
-        actions.map { turn in
-            guard turn.processTurn?.frame != nil else { return turn }
-            let name = turn.caseName
-            return ActionMethod(function: turn.function, formalName: name,
-                swiftName: name == turn.formalName ? turn.swiftName : GeneratedMachineAPI.generatedIdentifiers([name], fallback: "action")[0],
-                parameters: turn.parameters, input: nil)
-        }
+    /// Only framed procedures need a synthesized spelling. Reserve the actual
+    /// methods first, even when their declarations follow the procedure.
+    private static func actionCases(for actions: [ActionMethod]) -> [String: GeneratedSurface.ActionCase] {
+        let fixed = Dictionary(actions.compactMap { action -> (String, String)? in
+            guard action.processTurn?.frame == nil else { return nil }
+            return (action.caseName, action.function.name.text)
+        }, uniquingKeysWith: { first, _ in first })
+        let identifiers = GeneratedMachineAPI.generatedIdentifiers(actions.map(\.caseName), fallback: "action", fixed: fixed)
+        return Dictionary(zip(actions, identifiers).map { action, identifier in
+            (action.caseName, GeneratedSurface.ActionCase(identifier: identifier, labels: action.parameters.map { Name.unescaped($0.label) }))
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
@@ -436,7 +441,10 @@ package struct StructModelSyntax {
         if !settings.isEmpty {
             source += "\(access)struct \(Self.configurationTypeName) {\n\(members(settings.map(recordField)))\n}\n"
         }
-        let allActions = actionCases
+        let allActions = try actions.map { action -> (formalName: String, swiftName: String, parameters: [Parameter]) in
+            guard let item = actionCases[action.caseName] else { throw ModelMacroError.invalidHost }
+            return (action.caseName, item.identifier, action.parameters)
+        }
         let cases = allActions.map { action in
             let payload = action.parameters.isEmpty ? ""
                 : "(" + action.parameters.map { "\($0.label): \($0.type.trimmedDescription)" }.joined(separator: ", ") + ")"

@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
+import struct SwiftTLACheckedModel.Name
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
 /// storage choices, the registered header and the diagnostic locations.
@@ -13,11 +14,14 @@ package struct GeneratedSurface: Sendable {
     /// The model is an enum namespace whose generated machine is the nested `Machine`.
     package var namespace = false
     package var hasPublicActionDeclarations = false
-    /// The Swift spelling of each action, keyed by its formal name.
-    package var authoredActionNames: [String: String] = [:]
-    /// Swift enum cases in the registered action type, including cases with no modeled step.
-    package var authoredActionCases: Set<String> = []
-    package var payloadLabels: [String: [String]] = [:]
+    /// One case per formal action. Keep the Swift identifier exactly as declared,
+    /// including any backticks needed when the generated machine references it.
+    package struct ActionCase: Sendable, Equatable {
+        package let identifier: String
+        package let labels: [String]
+        package var name: String { Name.unescaped(identifier) }
+    }
+    package var actionCases: [String: ActionCase] = [:]
     package var constrainedConfigurationFields: Set<String> = []
     /// The author's Swift type of each configuration field, by field name.
     package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
@@ -184,7 +188,7 @@ package final class MacroCompilation: Sendable {
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
-            authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
+            actionCases: surface.actionCases)
         let authored = surface.authoredStruct
         let turns = authored?.process?.turns ?? []
         let locations = program.layout.controlLocations
@@ -212,7 +216,7 @@ package final class MacroCompilation: Sendable {
                 terminal = entry.swiftIdentifier
                 if authored?.process != nil { methods[id] = ("_swiftTLATerminating", [], nil) }
             } else {
-                let name = surface.authoredActionNames[action.declaration.name] ?? action.declaration.name
+                let name = surface.actionCases[action.declaration.name]?.name ?? action.declaration.name
                 if let method = authored?.actions[name], method.labels.count == action.bindings.count {
                     let input: Method = (name, method.labels, nil)
                     methods[id] = input
