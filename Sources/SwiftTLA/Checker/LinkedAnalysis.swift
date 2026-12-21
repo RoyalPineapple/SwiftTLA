@@ -36,7 +36,7 @@ extension LinkedSearch {
                     try explore(nodes, missing: missing, children: children, limit: limit, results: &results, captured: captured)
                     var payloads: [Int: Data] = [:]
                     for index in missing {
-                        if let archive = results[index].table?.archive {
+                        if let archive = results[index].table?.evidence?.archive {
                             payloads[index] = try? scopes[index].encode(archive)
                         }
                     }
@@ -45,9 +45,8 @@ extension LinkedSearch {
                 for (index, item) in receipts.enumerated() {
                     let result = results[index]
                     guard let table = result.table else { continue }
-                    let behavior = try? table.archive?.canonicalBehavior().data
                     results[index].receipt = LinkedReductionSummary(
-                        handle: item.handle, behavior: behavior.map(storage.digest), loaded: item.loaded,
+                        handle: item.handle, behavior: table.evidence.map { storage.digest($0.data) }, loaded: item.loaded,
                         built: result.discovered != nil, partitioned: result.partitioned, bytes: item.bytes,
                         states: result.states, edges: result.edges, classes: table.classes,
                         operations: nodes[index].route?.operations?.sorted())
@@ -62,7 +61,7 @@ extension LinkedSearch {
         private mutating func install(_ found: Table) {
             table = found
             states = found.ordered.count
-            if let archive = found.archive { edges = archive.rows.reduce(0) { $0 + $1.edges.count } }
+            if let archive = found.evidence?.archive { edges = archive.rows.reduce(0) { $0 + $1.edges.count } }
             if found.classes == states { fallback = "no equivalent states" }
         }
 
@@ -136,11 +135,15 @@ extension LinkedGraph {
             row.observation.refused = row.observation.refused.filter(permits)
             row.observation.failed.formIntersection(node.selection)
             row.observation.reached.formIntersection(node.selection)
-            row.edges = try outgoing[source].map { edge in
+            // Child projection and pre-enqueue drops can make two concrete alternatives
+            // identical. Keep distinct ordered batches and preserve first witness order.
+            var seen = Set<Edge>()
+            row.edges = try outgoing[source].compactMap { edge in
                 guard let target = ids[edge.target] else { throw LinkedPlanError.invalid }
                 let original = edge.label
                 let label = LinkedInteraction(role: original.role, copy: original.copy, move: original.move, outputs: node.visible(original.outputs))
-                return Edge(label: label, target: target)
+                let projected = Edge(label: label, target: target)
+                return seen.insert(projected).inserted ? projected : nil
             }
             local.rows.append(row)
         }

@@ -9,7 +9,7 @@ extension LinkedSearch {
         case unavailable
 
         init(_ table: Table?) {
-            guard let table, let archive = table.archive, let behavior = try? archive.canonicalBehavior(),
+            guard let table, let behavior = table.evidence,
                   table.ordered.count == behavior.classes.count else {
                 self = .unavailable
                 return
@@ -60,11 +60,11 @@ extension LinkedSearch {
     }
 }
 
-extension LinkedArchive {
+extension LinkedArchive.Validated {
     /// When the current check has already visited every row, use its typed witnesses
     /// directly. The archive can have a different traversal order, but no different moves.
     func checkedOrder(graph: LinkedGraph, keys: [TLAStateProjection]) throws -> [Int] {
-        let archived = try projectedKeys()
+        let archived = projections
         guard graph.complete, !graph.starts.isEmpty, graph.rows.count == keys.count,
               keys.count == archived.count, Set(keys).count == keys.count else { throw LinkedPlanError.invalid }
         let positions = Dictionary(uniqueKeysWithValues: zip(archived, archived.indices))
@@ -73,7 +73,7 @@ extension LinkedArchive {
             return index
         }
         guard graph.starts.allSatisfy(targets.indices.contains),
-              Set(graph.starts.map { targets[$0] }) == Set(starts) else { throw LinkedPlanError.invalid }
+              Set(graph.starts.map { targets[$0] }) == Set(archive.starts) else { throw LinkedPlanError.invalid }
         var order = targets
         for (index, position) in targets.enumerated() {
             try Task.checkCancellation()
@@ -82,14 +82,17 @@ extension LinkedArchive {
                 guard targets.indices.contains(edge.target) else { throw LinkedPlanError.invalid }
                 return .init(label: edge.label, target: targets[edge.target])
             }
-            let candidate = try Row(row)
-            guard candidate.observation == rows[position].observation,
-                  Set(candidate.edges) == Set(rows[position].edges) else { throw LinkedPlanError.invalid }
+            let candidate = try LinkedArchive.Row(row)
+            guard candidate.observation == archive.rows[position].observation,
+                  Set(candidate.edges) == Set(archive.rows[position].edges) else { throw LinkedPlanError.invalid }
             order[position] = index
         }
         return order
     }
 
+}
+
+extension LinkedArchive {
     /// Rebuild typed representatives from this revision's starts and one recorded
     /// incoming edge per key. A cached row never supplies an executable queue.
     func rebind(node: LinkedNode, keys: [TLAStateProjection], children: LinkedSearch) throws -> [SystemMemberState] {

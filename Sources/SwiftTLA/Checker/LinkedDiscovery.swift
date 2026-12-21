@@ -20,7 +20,7 @@ package struct LinkedSearch: Sendable {
         let ordered: [SystemMemberState]
         let mapping: [Int]
         var classes: Int { Set(mapping).count }
-        var archive: LinkedArchive?
+        let evidence: LinkedArchive.Validated?
         let projection: [SystemMemberState: SystemMemberState]
     }
 
@@ -162,12 +162,11 @@ package struct LinkedSearch: Sendable {
     static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch) throws -> Table {
         let relation = try graph.partition()
         guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
-        var table = try bind(keys: keys, mapping: relation.mapping)
-        table.archive = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation)
-        return table
+        let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
+        return try bind(keys: keys, mapping: relation.mapping, evidence: evidence)
     }
 
-    static func bind(keys: [SystemMemberState], mapping: [Int]) throws -> Table {
+    static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?) throws -> Table {
         guard mapping.count == keys.count else { throw LinkedPlanError.invalid }
         var witnesses: [Int: SystemMemberState] = [:]
         var projection: [SystemMemberState: SystemMemberState] = [:]
@@ -177,7 +176,7 @@ package struct LinkedSearch: Sendable {
             projection[state] = witness
         }
         guard projection.count == keys.count else { throw LinkedPlanError.invalid }
-        return Table(ordered: keys, mapping: mapping, projection: projection)
+        return Table(ordered: keys, mapping: mapping, evidence: evidence, projection: projection)
     }
 }
 
