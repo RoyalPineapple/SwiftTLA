@@ -102,6 +102,14 @@ struct LinkedMemberExportTests {
         #expect(messages.contains("Write `@Linked(capacity: n)` with a positive number."), "\(messages)")
         #expect(!result.models.contains { $0.name.swift == "RoomyLinkedDoorbell" })
     }
+
+    @Test func aCapacityFromTheConfigurationIsRefused() throws {
+        let result = try Self.read(replacing: "@Linked(capacity: 2)", with: "@Linked(capacity: \\Self.room)")
+        let messages = result.diagnostics.map(\.message)
+        #expect(messages.contains("A capacity read from the model's Configuration is not supported yet. "
+            + "Write the capacity as a number: capacity: 2."), "\(messages)")
+        #expect(!result.models.contains { $0.name.swift == "RoomyLinkedDoorbell" })
+    }
 }
 
 extension CheckedOutputTLCTests {

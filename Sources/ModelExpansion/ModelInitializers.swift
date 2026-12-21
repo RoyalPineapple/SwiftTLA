@@ -169,10 +169,22 @@ extension ModelExpansion {
             parameters.append("configuration _swiftTLAConfiguration: Configuration")
             assignments += storage.settings.map { "self.`\($0)` = _swiftTLAConfiguration.`\($0)`" }
         }
-        // A process turn can only send through a door. The enclosing system
-        // installs the actual service from its snapshot when loading the full model.
-        for member in members where member.isLinked && member.initializedInInit {
-            assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")
+        // The own machine reaches a member only through the enclosing system, which installs each member from its
+        // snapshot when it loads the whole model. A member the authored init builds gets a stand-in: a linked member
+        // an empty door, an owned member the model its declaration builds.
+        for member in members where member.initializedInInit {
+            if member.isLinked {
+                assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")
+                continue
+            }
+            let arguments = (member.configuration ?? []).map { argument in
+                let value = switch argument.value {
+                case .field(let field): "_swiftTLAConfiguration.`\(field)`"
+                case .literal(let literal): literal
+                }
+                return "\(argument.label): \(value)"
+            } + member.bindings.map { "\($0.label): \\Self.$\($0.target)" }
+            assignments.append("self.`_\(member.handle)` = \(member.typeName)(\(arguments.joined(separator: ", ")))")
         }
         if let position = storage.position {
             let type = switch position {
