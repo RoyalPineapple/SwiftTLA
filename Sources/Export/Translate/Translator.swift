@@ -23,9 +23,9 @@ final class Translator {
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
 
-    init(_ model: Model, _ names: Names, reportingFailures: Bool = false) throws(ExportDefect) {
+    init(_ model: Model, _ names: Names, reportingFailures: Bool = false, inheritedWords: Bool = false) throws(ExportDefect) {
         self.reportingFailures = reportingFailures
-        self.words = try model.integerEncoding(names)
+        self.words = try model.integerEncoding(names, inheritedWords: inheritedWords)
         self.model = model
         self.names = names
         self.reads = model.helperReads

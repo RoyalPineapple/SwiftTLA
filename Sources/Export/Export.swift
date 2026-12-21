@@ -35,10 +35,10 @@ extension Model {
     }
 
     private func exported(
-        forComparison: Bool, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
+        forComparison: Bool, inheritedWords: Bool = false, freezing selection: FreezeSelection? = nil, temporalBindings: [Int: [[Expr]]] = [:]
     ) throws(ExportDefect) -> ExportedModule {
         let names = try Names(self)
-        let translate = try Translator(self, names, reportingFailures: forComparison)
+        let translate = try Translator(self, names, reportingFailures: forComparison, inheritedWords: inheritedWords)
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
@@ -371,10 +371,7 @@ extension Model {
             }
             for pool in targetNames.pools { substitutions.append((pool, .name(pool))) }
             // The target's own `None` is this module's.
-            let imported = try target.exported()
-            if ConfiguredInteger.isDeclared(in: imported.tla) {
-                throw ExportDefect("Refinement of a model using 64-bit integers is unsupported")
-            }
+            let imported = try target.exported(forComparison: false, inheritedWords: translate.words != nil)
             imports[names.refinementTargets[index]] = imported
             if imported.declaresNone {
                 translate.needsNone()
@@ -407,7 +404,7 @@ extension Model {
         declarations += translate.typeDeclarations
         if !checks.assumptionsOnly { declarations.append(.define(names.typeInvariant, as: .conjunction(typed))) }
 
-        let configured = try translate.settings(&declarations)
+        let configured = try translate.settings(&declarations, suppliedByInstance: inheritedWords)
         var prelude: [TLADeclaration] = []
         for definition in Prelude.closure(of: translate.prelude) {
             if let arity = definition.recursiveArity { prelude.append(.recursive(definition.name, arity: arity)) }
@@ -492,12 +489,12 @@ extension Translator {
 
     /// TLC's configuration grammar has no tuples, records or functions. Bind those
     /// settings to definitions in the module, before collecting the required imports.
-    func settings(_ declarations: inout [TLADeclaration]) throws(ExportDefect) -> [ExportedConfiguration.Constant] {
+    func settings(_ declarations: inout [TLADeclaration], suppliedByInstance: Bool) throws(ExportDefect) -> [ExportedConfiguration.Constant] {
         var constants: [ExportedConfiguration.Constant] = []
         for (index, setting) in model.settings.enumerated() {
             let name = names.settings[index]
             guard let value = setting.value else {
-                guard words == nil else { throw ExportDefect("Supply every setting for a model using 64-bit integers") }
+                guard words == nil || suppliedByInstance else { throw ExportDefect("Supply every setting for a model using 64-bit integers") }
                 constants.append(.init(name: name, value: nil))
                 continue
             }
