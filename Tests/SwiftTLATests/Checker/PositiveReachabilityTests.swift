@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
@@ -27,19 +29,27 @@ struct PositiveReachabilityTests {
         }
     }
 
-    @Test("positive predicates and parameter bindings survive typed lowering")
+    @Test("positive predicates and setting bindings survive Gate checking")
     func retainsPositivePredicate() throws {
-        let model = try compiledFixture(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
-        let program = model.program
-        let goal = try #require(program.behavior.reachabilityProperties.first)
-        #expect(goal.name == "Target")
-        #expect(goal.predicate.expression.operation == .equal)
-        #expect(goal.predicate.expression.resultType == .bool)
-        #expect(goal.predicate.expression.children.map(\.resultType) == [.int, .int])
-        let target = try #require(program.layout.parameters.first { $0.reference.name == "target" })
-        #expect(goal.predicate.expression.children.last?.operation == .boundValue(target.binder))
-        #expect(model.specification.description.reachabilityProperties == ["Target"])
-        #expect(program.layout.stateProperties.map(\.declaration.kind) == [.invariant, .reachability])
+        let file = "ReachabilityFixtures.swift"
+        let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+        let model = try checkedModel(source: source, declaration: "ReachabilityCounter", file: file)
+        let goals = model.claims.filter { $0.role == .reachable }
+        let goal = try #require(goals.first)
+        #expect(goals.map { $0.name.tla ?? $0.name.swift } == ["Target"])
+        #expect(goal.condition.type == .bool)
+        guard case .apply(.equal, let operands) = goal.condition.kind, operands.count == 2,
+              case .field(let field) = operands[0].kind,
+              case .setting(let setting) = operands[1].kind else {
+            Issue.record("Expected the positive goal to compare the state to its configured target.")
+            return
+        }
+        #expect(operands.map(\.type) == [.int, .int])
+        #expect(model.fields[field.index].name.swift == "count")
+        #expect(model.settings[setting.index].name.swift == "target")
+        #expect(model.settings[setting.index].type == .int)
+        #expect(model.claims.filter { $0.role == .invariant || $0.role == .reachable }.map(\.role)
+            == [.invariant, .reachable])
     }
 
     @Test("native reachability retains full witnesses and does not truncate graph capture")
