@@ -2951,7 +2951,9 @@
         "testLeads": [
           "Tests/SwiftTLATests/Specialize/ProcedureParameterBindingTests.swift",
           "Tests/SwiftTLATests/Checker/ConformanceAlgorithmTLCTests.swift",
-          "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift"
+          "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift",
+          "Tests/SwiftTLATests/Frontend/LinkedProcessWitnessExpansionTests.swift",
+          "Tests/TestingTests/LinkedProcessWitnessTests.swift"
         ],
         "remaining": "Use real frame phase plus atomic preceding write, two caller sites, and a failed transfer retaining the earlier committed turn. Isolate byte comparisons from TLC behavior.",
         "currentNote": "A procedure marker on a non-method member is rejected at the marker."
@@ -3424,11 +3426,13 @@
         "sources": [
           "Sources/Macros/Macros.swift#public macro _TLAState",
           "Sources/Declarations/Declarations.swift#public macro _TLAFiniteEnum",
-          "Sources/ModelExpansion/ModelExpansion.swift#expandMemberAttributes"
+          "Sources/ModelExpansion/ModelExpansion.swift#expandMemberAttributes",
+          "Sources/Macros/Macros.swift#public macro _TLAProcessWitness"
         ],
         "relatedConstructs": [],
         "testLeads": [
-          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift"
+          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
+          "Tests/SwiftTLATests/Frontend/LinkedProcessWitnessExpansionTests.swift"
         ],
         "remaining": "Retain fixtures as regression evidence while publishing a narrower language inventory. Explicitly decide each former public legacy call before counting it."
       },
@@ -3545,7 +3549,8 @@
         "relatedConstructs": [],
         "testLeads": [
           "Tests/TestingTests/DirectedCallsTests.swift",
-          "Tests/GateTests/DirectedCallExportTests.swift"
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/LinkedProcessWitnessTests.swift"
         ],
         "currentNote": "Motivation: last-unit Inventory must answer the actual Checkout or Warehouse requester. Example: reserved = try await inventory.reserve(); answered = true in an instance process and let accepted = try await inventory.reserve(); try await finish(accepted: accepted) in a static process. Both clients can win but both cannot win the same unit. MeterOwner exercises Int arguments and result, retained sample and repeated calls. Boundary: false is a successfully delivered result; a guard refusal or blocked queue delivers no synthesized false.",
         "remaining": "UNQUALIFIED. Compare complete generated concrete, reduced and configured TLC graphs with caller identities present, including two identical requests, both winner orders, repeated awaits, reversed responses, false, refused and trapped actions, queue admission, caller removal and ID reuse."
