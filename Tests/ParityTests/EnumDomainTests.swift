@@ -50,7 +50,7 @@ struct EnumDomainTests {
   func enumBundle() throws {
     let bundle = try renderIntegerToggle(named: "IntEnumBundle", withTypeInvariant: true).tlaBundle
     #expect(bundle.tla.contains("MODULE"))
-    #expect(bundle.tla.contains("VARIABLES mode"))
+    #expect(bundle.tla.contains("\nVARIABLE mode\n"))
     #expect(bundle.cfg.contains("INVARIANT TypeOK"))
   }
 
