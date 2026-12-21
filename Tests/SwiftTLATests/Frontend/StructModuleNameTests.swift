@@ -1,3 +1,4 @@
+import UpstreamParity
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -25,7 +26,7 @@ struct StructModuleNameTests {
         let configuration = NamedCounter.Configuration(start: 6)
         let scenario = CheckRequest<NamedCounter.Machine>("Named", configuration: configuration, checking: [])
         let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
-        let module = try model.render(validation: scenario).tlaBundle.root
+        let module = try checkedScenario(scenario, in: "StructModuleNameFixtures.swift").tlaBundle.root
         #expect(module.name == "PublishedNamedCounter")
         #expect(module.tla.contains("MODULE PublishedNamedCounter "))
         #expect(CheckRequest<NamedCounter.Machine>.modelDeclarationName == "NamedCounter")
@@ -39,15 +40,15 @@ struct StructModuleNameTests {
 
     @Test("Without @TLAName the compiler uses the Swift declaration name")
     func defaultModule() throws {
-        let model = try CompiledModel(source: source(attribute: "@TLAModel"), declarationNamed: "StandardCounter")
-        #expect(try model.render().tlaBundle.root.name == "StandardCounter")
+        let model = try CheckedTurn(source: source(attribute: "@TLAModel"), declaration: "StandardCounter")
+        #expect(model.bundle.root.name == "StandardCounter")
     }
 
     @Test("@TLAName on the model struct names the module")
     func renamedModule() throws {
         let source = source(attribute: #"@TLAName("Published") @TLAModel"#)
-        let model = try CompiledModel(source: source, declarationNamed: "StandardCounter")
-        let module = try model.render().tlaBundle.root
+        let model = try CheckedTurn(source: source, declaration: "StandardCounter")
+        let module = model.bundle.root
         #expect(module.name == "Published")
         #expect(module.tla.contains("MODULE Published "))
     }
@@ -78,7 +79,7 @@ struct StructModuleNameTests {
         """
         \(attribute)
         struct StandardCounter {
-            var count = 0
+            private(set) var count = 0
             @TLAName("Advance") @Action mutating func advance() { count += 1 }
         }
         """

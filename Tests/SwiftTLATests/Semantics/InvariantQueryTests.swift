@@ -82,6 +82,8 @@ struct InvariantQueryTests {
     @Test func publicClient() throws {
         let package = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation")
         let models = try String(contentsOf: package.appendingPathComponent("Sources/GeneratedMachineDocumentation/Seat.swift"), encoding: .utf8)
+        let examples = try String(contentsOf: package.appendingPathComponent("Sources/GeneratedMachineDocumentation/ReservationExamples.swift"),
+            encoding: .utf8)
         let client = """
             import SwiftTLA
             @main struct Client {
@@ -99,7 +101,7 @@ struct InvariantQueryTests {
                 }
             }
             """
-        let run = try runExternalGeneratedConsumer(files: [("Seat.swift", models), ("Client.swift", client)])
+        let run = try runExternalGeneratedConsumer(files: [("Seat.swift", models), ("Bookings.swift", examples), ("Client.swift", client)])
         try #require(run.status == 0, "\(run.output)")
     }
 

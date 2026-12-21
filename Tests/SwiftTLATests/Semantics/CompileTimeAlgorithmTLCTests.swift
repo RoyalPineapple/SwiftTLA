@@ -1,4 +1,5 @@
 import Foundation
+@testable import SwiftTLACompiler
 @testable import SwiftTLA
 import Testing
 import UpstreamParity

@@ -12,9 +12,8 @@ extension Model {
             case .int(let n): if n.magnitude > Int32.max { wide = true }
             case .apply(let operation, _):
                 switch operation {
-                case .intSubtract, .intNegate, .intAbsolute: subtraction = true
+                case .intSubtract, .intNegate, .intAbsolute, .intDivide, .intRemainder: subtraction = true
                 case .intMultiply: multiplication = true
-                case .intDivide where value.dividesByMinusOne: subtraction = true
                 case .intAdd, .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual, .intMinimum, .intMaximum,
                     .and, .or, .not, .equal, .notEqual, .setContains, .setIsEmpty, .setUnion, .setSubtracting, .arrayAppending,
                     .arrayReversed, .arrayDroppingFirst, .arrayCount, .arraySubscript, .mapSum,

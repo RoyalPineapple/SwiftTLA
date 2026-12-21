@@ -55,6 +55,6 @@ product_defined == values_defined /\ SwiftSequenceFold1_defined(values, 1)
 product == SwiftSequenceFold1(values, 1) = (IF Len(entries) = 0 THEN 1 ELSE 12)
 
 TypeOK ==
-    /\ \A position \in DOMAIN entries : IF entries[position].kind = "reading" THEN DOMAIN entries[position] = {"kind", "value"} /\ entries[position].value \in Int ELSE IF entries[position].kind = "idle" THEN DOMAIN entries[position] = {"kind"} ELSE FALSE
+    /\ DOMAIN entries = 1..Len(entries) /\ (\A position \in DOMAIN entries : IF entries[position].kind = "reading" THEN DOMAIN entries[position] = {"kind", "value"} /\ entries[position].value \in Int ELSE IF entries[position].kind = "idle" THEN DOMAIN entries[position] = {"kind"} ELSE FALSE)
     /\ \A key2 \in DOMAIN weights : key2 \in Int /\ weights[key2] \in Int
 ====

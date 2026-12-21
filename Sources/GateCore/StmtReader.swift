@@ -448,7 +448,8 @@ struct TypeReader {
             qualified.genericArgumentClause == nil {
             if owner.name.text == "SwiftTLA", qualified.name.text == "FormalString" { return .string }
             if owner.name.text == expressions.modelName {
-                if let record = expressions.records[qualified.name.text] { return .record(record) }
+                if expressions.nestedRecords.contains(qualified.name.text),
+                   let record = expressions.records[qualified.name.text] { return .record(record) }
                 if let item = expressions.enums[qualified.name.text] { return .enumeration(item.type) }
             }
             if owner.name.text == "Swift" {

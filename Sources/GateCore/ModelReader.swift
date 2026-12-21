@@ -52,6 +52,7 @@ struct ModelReader {
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { Gate.modelAttribute(in: $0, names: modelNames) == nil }
+        expressions.nestedRecords = Set(ownStructs.map(\.name.text))
         let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
         if !imports.isEmpty {

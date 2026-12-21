@@ -22,12 +22,10 @@ struct ConstraintBoundaryEvaluationTests {
     @Test("Pinned TLC reports the generated evaluation invariant at the excluded x=3 arrival",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCBoundaryFailure() throws {
-        let source = try compiledFixture(BoundaryDivision.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
-        let rendered = try source.render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let bundle = try CheckedTurn(machine: BoundaryDivision.Machine.self, in: "ConstraintBoundaryEvaluationFixtures.swift").bundle
         let result = try pinnedTLCRun(bundle: bundle, id: "evaluation-constraint-boundary")
         try #require(result.outcome == .safetyViolation, "\(result.output)")
-        try #require(result.output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(result.output)")
+        try #require(result.output.contains("Invariant divide_defined is violated"), "\(result.output)")
         try requireExcludedTerminal(result.output, wireIntegers: bundle.usesConfiguredInt64)
         print("Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
     }
