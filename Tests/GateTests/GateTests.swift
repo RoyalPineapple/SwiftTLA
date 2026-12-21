@@ -49,6 +49,29 @@ import Testing
         #expect(try Self.model(Self.counter).exported().tla == Self.golden("Counter", "Counter"))
     }
 
+    @Test func aKnownGuardSurvivesOnlyImmutableArgumentBindings() throws {
+        let source = """
+            @TLAModel struct Guarded {
+                private(set) var ready = true
+                private(set) var value = false
+                @Action mutating func record() throws {
+                    value = true
+                    if ready {
+                        let argument = value
+                        try #when(ready)
+                        value = argument
+                    }
+                }
+            }
+            """
+        _ = try Self.model(source)
+        for change in ["ready = false", "try #when(value)"] {
+            let mutant = source.replacingOccurrences(of: "try #when(ready)", with: change + "\ntry #when(ready)")
+            let result = Gate.check(source: mutant, file: "Guarded.swift")
+            #expect(result.diagnostics.contains { $0.message.contains("before the first assignment") })
+        }
+    }
+
     @Test func aLaterStatementSeesAnEarlierAssignment() throws {
         let source = """
             @TLAModel struct Counter {
