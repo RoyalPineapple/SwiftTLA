@@ -126,7 +126,7 @@ extension ParserSession {
                 method.modifiers.contains { $0.name.text == "mutating" }
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
-                    && !StructModelSyntax.isProcedure(method)
+                    && method.signature.effectSpecifiers?.asyncSpecifier == nil
                     && model.process?.names.contains(method.name.sourceIdentifierName) != true
                     && !procedureTurnNames.contains(method.name.sourceIdentifierName)
             }

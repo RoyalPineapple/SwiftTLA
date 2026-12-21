@@ -197,6 +197,11 @@ struct AuthoringRestrictionTests {
     @Test("A step carries @Step, beside @TLAName and @Unfair, and is awaited only by the process or a procedure")
     func acceptsMarkedSteps() throws {
         #expect(try diagnostics(Self.worker).isEmpty)
+        let file = Parser.parse(source: Self.worker)
+        let model = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let signatures = Gate.check(declaration: model).awaited
+        #expect(signatures == ["run": ["take", "settle"], "settle": ["finish"]])
+        #expect(Gate.awaitedMethods(in: model) == signatures)
     }
 
     @Test("A method the process or a procedure awaits is a step, so it carries @Step")

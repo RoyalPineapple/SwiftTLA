@@ -9,7 +9,8 @@ extension StructModelSyntax {
         let function: FunctionDeclSyntax
         let name: String
         let parameter: Parameter?
-        let names: Set<String>
+        let awaited: [String: Set<String>]
+        var names: Set<String> { awaited[function.name.sourceIdentifierName] ?? [] }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
             let result: Gate.StepResult
@@ -105,7 +106,7 @@ extension StructModelSyntax {
         }
     }
 
-    static func processMethod(in model: StructDeclSyntax) throws -> ProcessMethod? {
+    static func processMethod(in model: StructDeclSyntax, awaited: [String: Set<String>]?) throws -> ProcessMethod? {
         var result: ProcessMethod?
         for member in model.memberBlock.members {
             guard let method = member.decl.as(FunctionDeclSyntax.self),
@@ -126,11 +127,12 @@ extension StructModelSyntax {
                 }
                 return Parameter(label: "process", name: id.name, type: id.type, domain: domain, syntax: id.syntax)
             }
-            let names = Gate.AwaitedCalls(in: body).names
-            guard !names.isEmpty else {
+            let process = ProcessMethod(function: method, name: name, parameter: parameter,
+                awaited: awaited ?? Gate.awaitedMethods(in: model))
+            guard !process.names.isEmpty else {
                 throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
             }
-            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names)
+            result = process
         }
         return result
     }

@@ -31,9 +31,22 @@ extension Gate {
     package static func authoringDiagnostics(
         in model: StructDeclSyntax, nestedInModel: Bool = false, modelNames: Set<String> = Gate.builtInModels
     ) -> [SwiftDiagnostics.Diagnostic] {
+        authoring(in: model, nestedInModel: nestedInModel, modelNames: modelNames).issues
+    }
+
+    static func authoring(
+        in model: StructDeclSyntax, nestedInModel: Bool, modelNames: Set<String> = Gate.builtInModels
+    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>]) {
         var pass = Pass(model: model, nestedInModel: nestedInModel, modelNames: modelNames)
         pass.run()
-        return pass.found.sorted { $0.position < $1.position }
+        return (pass.found.sorted { $0.position < $1.position }, pass.awaited)
+    }
+
+    /// The header-only reader needs the same signature inventory without a model body.
+    package static func awaitedMethods(in model: StructDeclSyntax) -> [String: Set<String>] {
+        var pass = Pass(model: model, nestedInModel: false, modelNames: Gate.builtInModels)
+        _ = pass.processMethods()
+        return pass.awaited
     }
 
     /// Calls that read a hidden input: time, randomness, the environment, files, the network, other threads, or
@@ -91,6 +104,8 @@ private struct Pass {
     let nestedInModel: Bool
     let modelNames: Set<String>
     var found: [SwiftDiagnostics.Diagnostic] = []
+    var awaited: [String: Set<String>] = [:]
+    private(set) var allowed: Set<SyntaxIdentifier> = []
 
     private var functions: [FunctionDeclSyntax] {
         model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
@@ -115,7 +130,7 @@ private struct Pass {
         checkHiddenInputs()
         checkUnorderedIteration(steps)
         checkStepMarks(awaited)
-        checkStepCalls(awaited)
+        checkStepCalls()
         checkStartingValues()
     }
 
@@ -226,7 +241,7 @@ private struct Pass {
     // MARK: Rule 4: the process function, its steps and its procedures are private.
 
     /// The `@Process` function and every method it awaits, directly or through an async method (a procedure).
-    private func processMethods() -> [FunctionDeclSyntax] {
+    mutating func processMethods() -> [FunctionDeclSyntax] {
         let processes = functions.filter { marked($0.attributes, "Process") }
         guard !processes.isEmpty else { return [] }
         let instance = functions.filter { !has($0.modifiers, "static") && !marked($0.attributes, "Action") }
@@ -239,8 +254,10 @@ private struct Pass {
             result.append(next)
             let awaitsInside = next.signature.effectSpecifiers?.asyncSpecifier != nil || marked(next.attributes, "Process")
             guard awaitsInside, let body = next.body else { continue }
-            let awaited = Gate.AwaitedCalls(in: body)
-            for name in awaited.names { work += byName[name] ?? [] }
+            let calls = Gate.AwaitedCalls(in: body)
+            allowed.formUnion(calls.calls)
+            awaited[next.name.spelling, default: []].formUnion(calls.names)
+            for name in calls.names { work += byName[name] ?? [] }
         }
         return result
     }
@@ -306,15 +323,9 @@ private struct Pass {
     }
 
     /// A step runs as one turn of the process, so only an `await` in the process function or in a procedure calls it.
-    private mutating func checkStepCalls(_ processMethods: [FunctionDeclSyntax]) {
+    private mutating func checkStepCalls() {
         let steps = Set(functions.filter { marked($0.attributes, "Step") }.map { $0.name.spelling })
         guard !steps.isEmpty else { return }
-        var allowed: Set<SyntaxIdentifier> = []
-        for awaiter in processMethods where marked(awaiter.attributes, "Process") || isAsync(awaiter) {
-            guard let body = awaiter.body else { continue }
-            let awaited = Gate.AwaitedCalls(in: body)
-            allowed.formUnion(awaited.calls)
-        }
         let calls = ModelCalls(root: model)
         calls.walk(model)
         for call in calls.calls where steps.contains(call.name) && !allowed.contains(call.node.id) {
