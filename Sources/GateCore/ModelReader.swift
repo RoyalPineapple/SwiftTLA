@@ -1023,7 +1023,7 @@ struct ModelReader {
             return try TemporalReader(expressions: reader).read(value, &scope)
         }
         var symmetries: [Model.Symmetry] = []
-        var groups: [(CodeBlockItemListSyntax, Name)] = []
+        var groups: [(CodeBlockItemListSyntax, Gate.CheckingDeclaration)] = []
         func readClaim(_ variable: VariableDeclSyntax) throws(Refusal) {
             let check = checks[variable.id]
             let allowed = [check?.role.rawValue ?? Vocabulary.refinement, Vocabulary.rename]
@@ -1043,7 +1043,7 @@ struct ModelReader {
             let label = check.name
             switch check.role {
             case .fairness:
-                groups.append((body, label))
+                groups.append((body, check))
                 return
             case .symmetry:
                 symmetries.append(try expressions.symmetry(label, body, variable, &scope))
@@ -1502,9 +1502,9 @@ struct ModelReader {
 
         var promises: [Model.FairnessGroup] = []
         do throws(Refusal) {
-            for (body, name) in groups {
+            for (body, check) in groups {
                 scope.parameters = []
-                promises.append(try expressions.fairnessRule(body, name: name, parameter: nil, actions: actions, methods: [], &scope))
+                promises.append(try expressions.fairnessRule(body, check: check, parameter: nil, actions: actions, &scope))
             }
             for (function, check) in fairnessFunctions {
                 let parameters = try domains(header.parameters(of: function, in: declaration))
@@ -1514,8 +1514,8 @@ struct ModelReader {
                 if case .members(let values) = parameter.domain, !fixed(values) {
                     throw expressions.refuse(function, "The population of a fairness group stays fixed.")
                 }
-                promises.append(try expressions.fairnessRule(body.statements, name: check.name, parameter: parameter,
-                    actions: actions, methods: steps, &scope))
+                promises.append(try expressions.fairnessRule(body.statements, check: check, parameter: parameter,
+                    actions: actions, &scope))
             }
             let eligible = Set(promises.flatMap { group -> [Int] in
                 if case .each = group.target { return group.actions }

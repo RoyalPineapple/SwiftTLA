@@ -83,7 +83,7 @@ extension Gate {
         var inputs = Inputs()
         let process = try processHeader(in: model, inputs: &inputs)
         return try ModelHeader(name: name, output: output, process: process, initializer: ModelInitializer(model),
-            checks: checks(in: model), inputs: inputs,
+            checks: checks(in: model, inputs: inputs), inputs: inputs,
             nextFairness: modelFairness(model), keyParameters: keyParameters(model))
     }
 

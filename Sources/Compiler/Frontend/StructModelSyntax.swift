@@ -500,8 +500,11 @@ package struct StructModelSyntax {
             type = result
             statements = body
         }
-        if check.role == .fairness, try !primitives.isFairnessRuleType(type) {
-            throw SourceParseDiagnostic(message: form, source: declaration)
+        if let rule = check.fairness {
+            try primitives.validate(.init(primitive: .fairnessRule, qualified: rule.typeQualified), at: type)
+            if let qualified = rule.operationQualified {
+                try primitives.validate(.init(primitive: .fairnessRule, qualified: qualified), at: statements)
+            }
         }
         return CheckingProperty(check: check, claimIndex: claimIndex, declaration: declaration,
             parameters: inputs, resultType: type, body: statements)

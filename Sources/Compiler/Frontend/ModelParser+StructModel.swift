@@ -256,12 +256,7 @@ extension ParserSession {
             components.symmetrySets.append(SymmetrySetDecl(name, domain: domain).resolved())
             declarationLocations.symmetries.append(offset)
         case .fairness:
-            if let profile = try fairnessProfile(property, model: model) {
-                components.fairnessProfiles.append(profile)
-                declarationLocations.properties["fairnessProfiles.\(name)", default: []].append(offset)
-            } else {
-                components.fairness += try fairnessConditions(property, model: model)
-            }
+            try registerFairness(property, model: model, into: &components, offset: offset)
         case .temporal:
             var scope = sourceScope
             var bindings: [ActionBinding] = []

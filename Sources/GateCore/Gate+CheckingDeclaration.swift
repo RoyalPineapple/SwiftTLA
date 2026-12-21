@@ -60,9 +60,10 @@ extension Gate {
         package let member: Int
         package let role: CheckingRole
         package let name: Name
+        package let fairness: FairnessSelection?
     }
 
-    static func checks(in model: StructDeclSyntax) throws(HeaderError) -> [Int: CheckingDeclaration] {
+    static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> [Int: CheckingDeclaration] {
         var result: [Int: CheckingDeclaration] = [:]
         for (index, member) in model.memberBlock.members.enumerated() {
             guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
@@ -95,7 +96,8 @@ extension Gate {
             let identifier = try checkingIdentifier(member.decl, role: role)
             let names = try spellings(attributes, acceptsLabel: member.decl.is(VariableDeclSyntax.self) || role == .temporal)
             result[index] = CheckingDeclaration(member: index, role: role,
-                name: Name(identifier.text, tla: names.formal, displayLabel: names.label))
+                name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
+                fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil)
         }
         return result
     }
