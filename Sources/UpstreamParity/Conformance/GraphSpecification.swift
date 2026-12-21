@@ -45,7 +45,7 @@ extension GraphSpecification {
     }
 }
 
-private extension SystemMemberMachine {
+extension SystemMemberMachine {
     static var declaration: (name: String, digest: String)? {
         (SystemModel.self as? any CheckableModel.Type)?._swiftTLADeclaration
     }

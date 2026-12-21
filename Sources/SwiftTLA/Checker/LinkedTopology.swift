@@ -91,6 +91,7 @@ protocol LinkedProvider: Sendable {
     func verify(_ turns: [RecordedTurn], property: Int) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func projected(by children: LinkedSearch) throws -> SystemMemberState
+    var comparisonTypes: [any SystemMemberMachine.Type] { get }
     func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord]
 }
 
@@ -155,6 +156,21 @@ extension SystemMachine: LinkedProvider {
 }
 
 extension SystemMachine {
+    /// The checked declarations behind a generated machine, including services whose
+    /// code may change without changing the enclosing model's source.
+    package var comparisonTypes: [any SystemMemberMachine.Type] {
+        var types: [any SystemMemberMachine.Type] = [Self.self]
+        for (index, member) in Spec.members.enumerated() where member.role != "self" {
+            guard let machine = snapshot.members[index].base else { continue }
+            if let nested = machine as? any LinkedProvider {
+                types += nested.comparisonTypes
+            } else {
+                types.append(Swift.type(of: machine))
+            }
+        }
+        return types
+    }
+
     func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord] {
         let members = Spec.members
         var rows: [[TLARecord.Field]] = [[]]

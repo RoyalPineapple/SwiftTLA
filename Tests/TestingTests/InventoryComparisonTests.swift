@@ -9,18 +9,19 @@ import UpstreamParity
 struct InventoryComparisonTests {
     private typealias Machine = ReducedInventoryStore.Machine
 
-    private func inventoryModel(_ name: String) throws -> Model {
+    private func inventoryModel(_ name: String) throws -> (Gate.Result, Model) {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ReducedInventoryFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let matches = result.models.filter { $0.name.swift == name }
         try #require(matches.count == 1, "Expected one checked model for \(name)")
-        return try #require(matches.first)
+        let model = try #require(matches.first)
+        return (result, model)
     }
 
     @Test("The generated machine supplies the same two inventory classes checked by TLC")
     func stateChecks() throws {
-        let model = try inventoryModel("ReducedInventoryStore")
+        let (result, model) = try inventoryModel("ReducedInventoryStore")
         let inventory = try #require(model.fields.first { $0.name.swift == "$inventory" })
         guard case .record(let schema) = inventory.type else {
             Issue.record("Expected an inventory record, found \(inventory.type)")
@@ -43,20 +44,34 @@ struct InventoryComparisonTests {
         try #require(expected.tla != concrete.tla, "A concrete fallback would leave the private bit in the graph")
 
         let selected = Set(Machine.invariantProperties + Machine.reachabilityProperties)
-        let actual = try model.comparisonExport(for: Machine.self, checking: selected)
+        let actual = try result.comparisonExport(for: Machine.self, checking: selected)
         #expect(actual == expected)
         #expect(!actual.configuration.contains("PROPERTY completed\n"))
         #expect(Set(actual.reachability.keys) == ["checkoutWins", "warehouseWins"])
     }
 
+    @Test("Changing only the service declaration invalidates the native table before export")
+    func staleService() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ReducedInventoryFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let changed = source.replacingOccurrences(of: "debugChangesReserve && debug == 1", with: "debug == 1")
+        try #require(source != changed)
+        let result = Gate.check(source: changed, file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let selected = Set(Machine.invariantProperties + Machine.reachabilityProperties)
+        #expect(throws: EvidenceFormatError.invalidField(record: "ReducedInventoryStore", field: "member declaration")) {
+            try result.comparisonExport(for: Machine.self, checking: selected)
+        }
+    }
+
     @Test("Both default and explicitly selected completion checks retain the full export")
     func temporalChecks() throws {
-        let model = try inventoryModel("ReducedInventoryStore")
+        let (result, model) = try inventoryModel("ReducedInventoryStore")
         let concrete = try model.exported()
         let selected = Set(Machine.invariantProperties + Machine.reachabilityProperties)
         try #require(!selected.contains(.completed))
-        let all = try model.comparisonExport(for: Machine.self)
-        let completion = try model.comparisonExport(for: Machine.self, checking: selected.union([.completed]))
+        let all = try result.comparisonExport(for: Machine.self)
+        let completion = try result.comparisonExport(for: Machine.self, checking: selected.union([.completed]))
         for module in [all, completion] {
             #expect(module == concrete)
             #expect(module.configuration.contains("PROPERTY completed\n"))
@@ -66,7 +81,7 @@ struct InventoryComparisonTests {
     @Test("A private bit that changes the next reserve leaves the comparison concrete")
     func observableInventory() throws {
         typealias Observable = ObservableInventoryStore.Machine
-        let model = try inventoryModel("ObservableInventoryStore")
+        let (result, model) = try inventoryModel("ObservableInventoryStore")
         let selected = Set(Observable.invariantProperties + Observable.reachabilityProperties)
         let request = CheckRequest<Observable>(model.name.swift, checking: selected, deadlock: nil)
         let plan = try request.linkedSearch(initial: request.initialMachines(), maximumStates: 1_000_000)
@@ -77,7 +92,7 @@ struct InventoryComparisonTests {
         #expect(inventory.fallback == "no equivalent states")
         #expect(!plan.reduced)
         let concrete = try model.exported()
-        let actual = try model.comparisonExport(for: Observable.self, checking: selected)
+        let actual = try result.comparisonExport(for: Observable.self, checking: selected)
         #expect(actual == concrete)
         #expect(Set(actual.reachability.keys) == ["bothWin", "checkoutWins", "warehouseWins"])
     }

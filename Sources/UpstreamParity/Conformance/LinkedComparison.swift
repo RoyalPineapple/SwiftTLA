@@ -1,34 +1,47 @@
 import SwiftTLA
 import SwiftTLACheckedModel
 import SwiftTLAExport
+import SwiftTLAGateCore
 
-extension SwiftTLACheckedModel.Model {
+extension Gate.Result {
     /// The comparison driver supplies both the checked declaration and its generated
     /// machine. The ordinary source-only export remains the concrete reference.
     package func comparisonExport<Spec: SystemSpecification>(
         for machine: SystemMachine<Spec>.Type, checking selected: Set<SystemMachine<Spec>.Property>? = nil
     ) throws -> ExportedModule where Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemMachine<Spec>
+        guard diagnostics.isEmpty, let root = M.declaration,
+              let model = declarations.first(where: { $0.record.name == root.name && $0.record.digest == root.digest })?.model else {
+            throw EvidenceFormatError.invalidField(record: Spec.name, field: "model declaration")
+        }
         let selection = selected ?? Set(M.Property.allCases)
         let stateChecksOnly = selection == Set(M.invariantProperties + M.reachabilityProperties)
-        guard name.swift == Spec.name, settings.isEmpty, pools.isEmpty, refinements.isEmpty, symmetries.isEmpty,
-              stateChecksOnly || temporals.isEmpty && selection == Set(M.Property.allCases) else { return try exported() }
-        let request = CheckRequest<M>(name.swift, checking: selection, deadlock: nil,
+        guard model.settings.isEmpty, model.pools.isEmpty, model.refinements.isEmpty, model.symmetries.isEmpty,
+              stateChecksOnly || model.temporals.isEmpty && selection == Set(M.Property.allCases) else { return try model.exported() }
+        let request = CheckRequest<M>(model.name.swift, checking: selection, deadlock: nil,
             starts: { _ in .init(states: try M.initialMachines(), failures: []) })
-        let plan = try request.linkedSearch(initial: request.initialMachines(), maximumStates: 1_000_000)
+        let initial = try request.initialMachines()
+        guard let start = initial.first else { return try model.exported() }
+        for type in start.comparisonTypes {
+            guard let expected = type.declaration,
+                  declarations.contains(where: { $0.record.name == expected.name && $0.record.digest == expected.digest }) else {
+                throw EvidenceFormatError.invalidField(record: Spec.name, field: "member declaration")
+            }
+        }
+        let plan = try request.linkedSearch(initial: initial, maximumStates: 1_000_000)
         var rows: [String: [LinkedEncoding.Row]] = [:]
-        guard let tables = try? plan.comparisonRows() else { return try exported() }
+        guard let tables = try? plan.comparisonRows() else { return try model.exported() }
         for (role, values) in tables {
-            guard let field = fields.first(where: { $0.name.swift == "$" + role }),
-                  case .record(let record) = field.type else { return try exported() }
+            guard let field = model.fields.first(where: { $0.name.swift == "$" + role }),
+                  case .record(let record) = field.type else { return try model.exported() }
             for (projection, block) in values {
                 guard case .record(let parts) = LinkedEncoding.Scalar(.record(projection), as: .record(record)) else {
-                    return try exported()
+                    return try model.exported()
                 }
                 rows[role, default: []].append(.init(values: parts, block: block))
             }
         }
-        return try exported(linked: LinkedEncoding(model: self, rows: rows, stateChecksOnly: stateChecksOnly))
+        return try model.exported(linked: LinkedEncoding(model: model, rows: rows, stateChecksOnly: stateChecksOnly))
     }
 }
 
