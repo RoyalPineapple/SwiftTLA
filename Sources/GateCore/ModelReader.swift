@@ -568,7 +568,7 @@ struct ModelReader {
             }
             // A procedure: an `async` method that awaits steps, read where the process awaits it.
             if function.signature.effectSpecifiers?.asyncSpecifier != nil, !function.attributes.has(Vocabulary.process) {
-                if let mark = function.attributes.unknown(besides: []).first {
+                if let mark = function.attributes.unknown(besides: [Vocabulary.rename]).first {
                     let name = mark.attributeName.trimmedDescription
                     throw expressions.refuse(mark, "`@\(name)` on a procedure is not accepted by the new reader yet.")
                 }

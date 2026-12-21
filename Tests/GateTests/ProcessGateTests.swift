@@ -60,6 +60,30 @@ import Testing
         #expect(model.actions.map(\.name.swift) == ["first", "small", "large", "record"])
     }
 
+    @Test func aProcedureFrameUsesItsDeclaredFormalName() throws {
+        let source = """
+            @TLAModel struct Qualified {
+                private(set) var value = 0
+                @Process private static func run() async throws {
+                    try await begin()
+                    try await addOne()
+                    try await finish()
+                }
+                @Step private func begin() {}
+                @SwiftTLAMacros.TLAName("Record")
+                private mutating func addOne() async { await increment() }
+                @TLAName("Bump") @Step private mutating func increment() { value += 1 }
+                @Step private func finish() {}
+            }
+            """
+        let model = try #require(Gate.check(source: source, file: "Qualified.swift").models.first)
+        let plan = try #require(model.processes.first?.plan)
+        let call = try #require(plan.turns.first { $0.name == "increment" })
+        #expect(call.action == "procedure.Record.Bump")
+        #expect(call.frame?.procedure == "Record")
+        #expect(call.frame?.resume == 2)
+    }
+
     @Test func aProcedureAtEntryHasNoSuspendedCaller() throws {
         let path = Self.folder.appendingPathComponent("Models/Handshake.swift")
         let source = try String(contentsOf: path, encoding: .utf8)
@@ -188,6 +212,13 @@ import Testing
 
     /// Each refusal names the authored place.
     @Test(arguments: [
+        ("@Process private static func run() async throws { try await a(); try await left(); try await b(); try await right() }\n"
+            + "@TLAName(\"Record\") private func left() async { await first() }\n"
+            + "@TLAName(\"Record\") private func right() async { await second() }\n"
+            + "@Step private func a() {}\n@Step private func b() {}\n@Step private func first() {}\n@Step private func second() {}",
+            "Each stored procedure needs a distinct formal name.", "right"),
+        ("@Process private static func run(_ id: Int) async throws { try await a(id) }\n@Step private func a(_ id: Int) {}",
+            "Say which values `id` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "_ id: Int"),
         ("@Process private static func run() async throws { try await a(1) }\n@Step private func a(_ n: Int = 0) {}",
             "Name each input and pass its value at the await, without a default or a domain.", "_ n: Int = 0"),
         ("@Process private static func run() async throws { try await a() }\n@Step private func a() throws(Never) {}",

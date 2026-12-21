@@ -12,7 +12,6 @@ extension ParserSession {
         helpers: StructActionHelpers, captures: StructHelperCaptures, into components: inout TLASpec
     ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
         let turns = model.actions.filter(\.isProcessTurn) + model.procedures.flatMap(\.turns)
-        let names = Dictionary(uniqueKeysWithValues: model.procedures.map { ($0.function.name.text, $0.name) })
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
             let name = plan.turns[index].method.swift
             guard let found = turns.first(where: { $0.function.name.text == name }) else {
@@ -49,10 +48,10 @@ extension ParserSession {
         }
         return try plan.turns.enumerated().map { index, call in
             let action = try turn(index)
-            let owner = call.frame.flatMap { names[$0.procedure] }
+            let owner = call.frame?.procedure
             declarationLocations.actions[call.action, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
             let label = AlgorithmLabelModel(name: call.sourceLabel)
-            let bindings = CheckedCall(process: process, plan: plan, source: action.function, index: index, names: names)
+            let bindings = CheckedCall(process: process, plan: plan, source: action.function, index: index)
             let completed = try bindings.move(call.completed)
             let other = try call.otherwise.map(bindings.move) ?? completed
             let paths = try TurnPaths(pending: [.goto(label)], completed: completed,
@@ -83,7 +82,9 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                     source: action.function)
             }
-            return (owner, .init(label: label, statements: body))
+            // The authored test is already in the body. The loop marker
+            // sets the physical return address for a call back to this turn.
+            return (owner, .init(label: label, statements: body, loopCondition: call.callReturnsHere ? .value(.bool(true)) : nil))
         }
     }
 }
@@ -95,7 +96,6 @@ private struct CheckedCall {
     let plan: SwiftTLACheckedModel.Model.Process.Plan
     let source: FunctionDeclSyntax
     let index: Int
-    let names: [String: String]
 
     func target(_ field: FieldID) throws -> AlgorithmLValueModel {
         guard let name = plan.forwarded[field] ?? plan.locals.first(where: { $0.field == field })?.storageName else {
@@ -144,8 +144,7 @@ private struct CheckedCall {
         if let caller, target == (caller.resume ?? end) { return .return }
         if target == end { return .stop }
         if let callee = plan.turns[target].frame, callee.procedure != caller?.procedure {
-            guard let name = names[callee.procedure] else { throw unsupported }
-            return .call(target: name, arguments: try callee.arguments.map { try expression($0) })
+            return .call(target: callee.procedure, arguments: try callee.arguments.map { try expression($0) })
         }
         return .goto(.init(name: plan.turns[target].sourceLabel))
     }

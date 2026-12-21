@@ -58,18 +58,20 @@ extension StructModelSyntax {
                 if !procedures.isEmpty { source += overload(turn.function, result: turn.payloadType, instance: true) }
                 source += overload(turn.function, result: turn.payloadType)
             }
-            // The first step in source order can be unreachable, for example in an empty range.
-            let order = checked?.positions.cases.map(\.name) ?? []
-            let positions = (turns + procedureTurns).sorted { first, second in
-                (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
+            // The checked order includes the terminal case and disambiguates
+            // labels shared by steps inside different procedures.
+            let positions: [ModelType.Enumeration.Case]
+            if let checked {
+                positions = checked.positions.cases
+            } else {
+                // A header can be requested before sibling types are known.
+                let steps = turns + procedureTurns
+                positions = steps.map { .init(name: $0.function.name.text, text: $0.formalName) }
+                    + [.init(name: "finished", text: Gate.finishedLabel(among: steps.map(\.formalName)))]
             }
-            // `finished` is the last case: the process function has returned.
-            let end = checked?.positions.cases.last?.text ?? Gate.finishedLabel(among: positions.map(\.formalName))
-            let terminal = mapsPosition && end != "finished" ? "case finished = " + String(reflecting: end) : "case finished"
-            let cases = (positions.map { step in
-                let label = checked?.positions.cases.first(where: { $0.name == step.swiftName })?.text ?? step.formalName
-                return "case " + step.function.name.trimmedDescription + (mapsPosition ? " = " + String(reflecting: label) : "")
-            } + [terminal]).joined(separator: "\n")
+            let cases = positions.map { step in
+                "case " + step.name + (mapsPosition ? " = " + String(reflecting: step.text) : "")
+            }.joined(separator: "\n")
             let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
             source += """
             enum Position: \(raw)Hashable, Sendable, CaseIterable {
@@ -94,9 +96,9 @@ extension StructModelSyntax {
             } else {
                 let start: String
                 if let plan = checked?.plan {
-                    start = plan.entry.map { order[$0] } ?? "finished"
+                    start = plan.entry.map { positions[$0].name } ?? "finished"
                 } else {
-                    start = positions.first.map { $0.function.name.trimmedDescription } ?? "finished"
+                    start = positions.first?.name ?? "finished"
                 }
                 source += """
                 var _swiftTLAPosition: Position = .\(start)
@@ -131,11 +133,8 @@ extension StructModelSyntax {
                 }
                 name = try formalName(in: method.attributes, swiftName: method.name.sourceIdentifierName)
             }
-            let parameter = try parameters.first.map { id in
-                guard let domain = id.domain else {
-                    throw SourceParseDiagnostic(message: "Declare the process population with @In on its ID.", source: id.syntax)
-                }
-                return Parameter(label: "process", name: id.name, type: id.type, domain: domain, syntax: id.syntax)
+            let parameter = parameters.first.map { id in
+                Parameter(label: "process", name: id.name, type: id.type, domain: id.domain, syntax: id.syntax)
             }
             let process = ProcessMethod(function: method, name: name, parameter: parameter,
                 awaited: checked?.awaited ?? Gate.awaitedMethods(in: model), stepResults: checked?.stepResults ?? [:])

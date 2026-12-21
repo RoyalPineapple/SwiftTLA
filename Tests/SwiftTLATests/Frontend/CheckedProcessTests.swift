@@ -16,6 +16,31 @@ import Testing
         #expect(try first.member._liveInsideOutcomes(2).map { $0.machine.snapshot } == [second.member.snapshot])
     }
 
+    @Test func aProcedureAtTheEndOfALoopReturnsToItsCondition() throws {
+        var machine = try CheckedLoopCall.Machine.makeMachine()
+        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        try machine.step(.ready)
+        let frame = TLAValue.record(["procedure": .string("Work"), "pc": .string("ready"), "parameter0": .int(0)])
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([frame]))
+        let write = try #require(try machine.enabledActions().first)
+        try machine.step(write)
+        #expect(machine.state.value == 7)
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([]))
+        #expect(try machine.enabledActions() == [.ready])
+        try machine.step(.ready)
+        #expect(try machine.enabledActions() == [.finish])
+        try machine.step(.finish)
+        #expect(try machine.enabledActions() == [.Terminating])
+    }
+
+    @Test func anImplicitBooleanFamilyRunsEachMemberOnce() throws {
+        let start = try CheckedBooleanFamily.Machine.makeMachine()
+        #expect(Set(try start.enabledActions()) == [.record(process: false), .record(process: true)])
+        let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 5)
+        let orders = Set(graph.transitions.keys.map(\.state.order))
+        #expect(orders == [[], [false], [true], [false, true], [true, false]])
+    }
+
     @Test func aPendingTurnWithoutACounterPublishesEachWriteOnce() throws {
         var machine = try CheckedProgressLoop.Machine.makeMachine()
         for value in [1, 2] {

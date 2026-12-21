@@ -40,7 +40,7 @@ extension ParserSession {
     func procedureSlots(
         for procedure: StructModelSyntax.ProcedureMethod, in plan: SwiftTLACheckedModel.Model.Process.Plan?
     ) throws -> [AlgorithmProcedureParameterModel] {
-        let frame = plan?.turns.compactMap(\.frame).first { $0.procedure == procedure.function.name.text }
+        let frame = plan?.turns.compactMap(\.frame).first { $0.procedure == procedure.name }
         return try procedure.parameters.enumerated().map { index, parameter in
             let type: CompiledValueType
             if let frame, frame.arguments.indices.contains(index),
