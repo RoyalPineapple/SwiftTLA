@@ -40,10 +40,22 @@ package enum ModelSourceCompiler {
         invariantLocation: ((Syntax) -> String?)? = nil,
         ownPart: Bool = false, checkedModel: SwiftTLACheckedModel.Model? = nil
     ) throws -> MacroCompilation {
-        try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
+        try parseForExpansion(declaration, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
+            ownPart: ownPart, checkedModel: checkedModel).model
+    }
+
+    /// Keep the exact declaration that supplied the machine for State, Action and initializer generation.
+    package static func parseForExpansion(
+        _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil,
+        ownPart: Bool = false, checkedModel: SwiftTLACheckedModel.Model? = nil
+    ) throws -> (model: MacroCompilation, authored: StructModelSyntax) {
+        let read = try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
             invariantLocation: invariantLocation, ownPart: ownPart, checkedModel: checkedModel) { parsed in
             (try Pipeline.lower(parsed), ())
-        }.model
+        }
+        return (read.model, read.authored)
     }
 
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
@@ -180,7 +192,7 @@ package enum ModelSourceCompiler {
         inPlaceSteps inPlaceStepsFromSource: Set<String>? = nil,
         ownPart: Bool = false, checkedModel: SwiftTLACheckedModel.Model? = nil,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
-    ) throws -> (model: MacroCompilation, evidence: Evidence) {
+    ) throws -> (model: MacroCompilation, evidence: Evidence, authored: StructModelSyntax) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
         // Read from the authored source before its `try`s are blanked: they mark where a step can refuse or throw.
@@ -227,7 +239,7 @@ package enum ModelSourceCompiler {
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: inPlaceSteps,
-                                 locate: armLocation)), evidence)
+                                 locate: armLocation)), evidence, read.authored)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)

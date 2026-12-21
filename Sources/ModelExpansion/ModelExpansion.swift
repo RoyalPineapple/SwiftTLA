@@ -215,10 +215,10 @@ extension ModelExpansion {
     /// Initializers and the methods that read each `@In` domain belong to the author's struct so
     /// `Self` and the names of stored properties resolve as they do where the author wrote them.
     private static func authoringMembers(
-        of declaration: some DeclGroupSyntax, view: some DeclGroupSyntax, facts: DeclarationFacts, ownPart: Bool
+        of declaration: some DeclGroupSyntax, syntax: StructModelSyntax, facts: DeclarationFacts, ownPart: Bool
     ) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        guard facts.loadsAuthoredState, let syntax = try StructModelSyntax.read(view) else { return try modelInitializers(model) }
+        guard facts.loadsAuthoredState else { return try modelInitializers(model) }
         let initializers = try modelInitializers(model, projectsState: !ownPart && facts.projectsState,
             positionType: !ownPart && facts.carriesStorage ? syntax.refinementPositionType : nil,
             carriesStorage: facts.carriesStorage)
@@ -380,12 +380,12 @@ extension ModelExpansion {
         emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
-            let compiled = try ModelSourceCompiler.parseAndVerify(model, linked: linked,
+            let (compiled, syntax) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checkedModel: checked?.model)
             let facts = DeclarationFacts(compiled, types: NativeTypeDeclarations(model: compiled))
-            let surface = includeSurface ? try structModelDeclarations(of: node, model, facts: facts) : []
-            let authoring = try authoringMembers(of: declaration, view: model, facts: facts, ownPart: ownPart)
+            let surface = includeSurface ? try structModelDeclarations(of: node, model, syntax: syntax, facts: facts) : []
+            let authoring = try authoringMembers(of: declaration, syntax: syntax, facts: facts, ownPart: ownPart)
             return try surface + emit(compiled) + authoring
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
@@ -416,8 +416,15 @@ extension ModelExpansion {
         } else {
             view = declaration
         }
-        guard let model = try StructModelSyntax.read(view) else { return [] }
-        return try model.generatedDeclarations().map { generated in
+        let checked = view.as(StructDeclSyntax.self).flatMap { Gate.check(declaration: $0).model }
+        guard let model = try StructModelSyntax.read(view, checkedModel: checked) else { return [] }
+        return try structModelDeclarations(of: node, declaration, syntax: model, facts: facts)
+    }
+
+    private static func structModelDeclarations(
+        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, syntax: StructModelSyntax, facts: DeclarationFacts?
+    ) throws -> [DeclSyntax] {
+        try syntax.generatedDeclarations().map { generated in
             let attributes = try expandMemberAttributes(of: node, attachedTo: declaration, providingAttributesFor: generated, facts: facts)
             guard !attributes.isEmpty else { return generated }
             let prefix = attributes.map(\.trimmedDescription).joined(separator: " ")
