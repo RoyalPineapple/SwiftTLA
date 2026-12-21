@@ -15,7 +15,8 @@ extension Model {
                 case .intSubtract, .intNegate, .intAbsolute: subtraction = true
                 case .intMultiply: multiplication = true
                 case .intAdd, .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual, .intMinimum, .intMaximum,
-                    .and, .or, .not, .equal, .notEqual, .setContains, .setIsEmpty, .setSubtracting, .closedRange, .halfOpenRange, .rangeMembers: break
+                    .and, .or, .not, .equal, .notEqual, .setContains, .setIsEmpty, .setUnion, .setSubtracting, .arrayAppending,
+                    .closedRange, .halfOpenRange, .rangeMembers: break
                 default: unsupported = "\(operation)"
                 }
             case .quantified(.countWhere, _, _, _): unsupported = "count(where:)"
@@ -34,7 +35,26 @@ extension Model {
         for parameter in actions.flatMap(\.parameters) + temporals.flatMap(\.parameters) {
             if case .members(let domain) = parameter.domain { visit(domain) }
         }
-        for statement in actions.flatMap(\.body) + takes.flatMap(\.body) { statement.expressions.forEach(visit) }
+        // A literal rejection ends the path. Keep looking for wide literals so the
+        // encoding choice agrees with the sequencer, but ignore unreachable operators.
+        func visitBody(_ statements: [Stmt]) {
+            for (index, statement) in statements.enumerated() {
+                switch statement {
+                case .branch(let test, let yes, let no, _):
+                    visit(test)
+                    visitBody(yes)
+                    visitBody(no)
+                case .when(let test, _) where test.kind == .bool(false):
+                    let reached = unsupported
+                    for rest in statements.dropFirst(index + 1) { rest.expressions.forEach(visit) }
+                    unsupported = reached
+                    return
+                default: statement.expressions.forEach(visit)
+                }
+            }
+        }
+        for action in actions { visitBody(action.body) }
+        for take in takes { visitBody(take.body) }
         for claim in claims { visit(claim.condition) }
         for symmetry in symmetries { symmetry.domains.forEach(visit) }
         func visitTemporal(_ shape: Temporal.Shape) {
@@ -61,7 +81,7 @@ extension Model {
         }
         for field in fields {
             switch field.type {
-            case .bool, .int, .string, .identifier, .set(.int): break
+            case .bool, .int, .string, .identifier, .set(.int), .set(.bool), .array(.int): break
             case .enumeration(let family) where !family.tagged && !family.isUnion: break
             default: throw ExportDefect("Cannot export \(field.name.swift) with 64-bit integers")
             }

@@ -26,53 +26,60 @@ struct Sequencer {
         let defined: TLA?
     }
 
-    func step(_ body: [Stmt], _ scope: Translator.Scope) throws(ExportDefect) -> Step {
+    func step(_ body: [Stmt], _ scope: Translator.Scope, writes: [TLA] = []) throws(ExportDefect) -> Step {
         guard let first = body.first else { return Step(transition: .update(scope.assigned), defined: nil) }
         let rest = Array(body.dropFirst())
+        func here(_ condition: TLA?) -> TLA? {
+            guard translate.reportingFailures, let failure = condition?.failure else { return condition }
+            return condition?.reporting(failure.after(writes))
+        }
         switch first {
         case .when(let condition, _):
+            if translate.words != nil, case .bool(false) = condition.kind {
+                return Step(transition: .guarded(.bool(false), .update(scope.assigned)), defined: nil)
+            }
             let test = try translate.expression(condition, scope)
-            let after = try step(rest, scope)
+            let after = try step(rest, scope, writes: writes)
             // What follows a `#when` runs only if it let the step through.
             return Step(
                 transition: .guarded(test.tla, after.transition),
-                defined: Defined.all([test.defined, Defined.when(test.tla, after.defined)]))
+                defined: Defined.all([here(test.defined), Defined.when(test.tla, after.defined)]))
         case .assertion(let condition, _):
             let test = try translate.expression(condition, scope)
-            let after = try step(rest, scope)
+            let after = try step(rest, scope, writes: writes)
             // A failed assertion violates the invariant, even when a later guard
             // refuses the step or a different choice can complete it.
-            return Step(transition: after.transition, defined: Defined.all([test.defined, test.tla, Defined.when(test.tla, after.defined)]))
+            return Step(transition: after.transition, defined: Defined.all([here(test.defined), test.tla, Defined.when(test.tla, after.defined)]))
         case .assign(let field, let value, _):
             var next = scope
             let assigned = try translate.expression(value, scope)
             next.assigned[field.index] = assigned.tla
-            let after = try step(rest, next)
-            return Step(transition: after.transition, defined: Defined.all([assigned.defined, after.defined]))
+            let after = try step(rest, next, writes: translate.reportingFailures ? writes + [assigned.tla] : [])
+            return Step(transition: after.transition, defined: Defined.all([here(assigned.defined), after.defined]))
         case .pick(let local, let values, _):
             let domain = try translate.members(values, scope)
             let name = translate.names.locals[local.index]
-            let after = try step(rest, scope)
+            let after = try step(rest, scope, writes: writes)
             // Existence gives the transitions. Safety must hold for every choice, even
             // when a different member can complete the step without a trap.
             return Step(transition: .pick(name, domain.tla, after.transition),
-                defined: Defined.all([domain.defined, Defined.forEach(name, in: domain.tla, after.defined)]))
+                defined: Defined.all([here(domain.defined), Defined.forEach(name, in: domain.tla, after.defined)]))
         case .local(let local, let value, _):
             // The `let` is written as a `LET`, not copied into each use: a copy placed under a
             // binder that reuses one of its bound names would change meaning.
             let bound = try translate.expression(value, scope)
             let name = translate.names.locals[local.index]
-            let after = try step(rest, scope)
+            let after = try step(rest, scope, writes: writes)
             return Step(
                 transition: .bind(name, bound.tla, after.transition),
-                defined: Defined.all([bound.defined, Defined.binding(name, bound.tla, after.defined)]))
+                defined: Defined.all([here(bound.defined), Defined.binding(name, bound.tla, after.defined)]))
         case .branch(let condition, let yes, let no, _):
             // What follows the `if` runs after either arm, so it continues both.
             let test = try translate.expression(condition, scope)
-            let taken = try step(yes + rest, scope), other = try step(no + rest, scope)
+            let taken = try step(yes + rest, scope, writes: writes), other = try step(no + rest, scope, writes: writes)
             return Step(
                 transition: .branch(test.tla, taken.transition, other.transition),
-                defined: Defined.all([test.defined, Defined.either(test.tla, taken.defined, other.defined)]))
+                defined: Defined.all([here(test.defined), Defined.either(test.tla, taken.defined, other.defined)]))
         }
     }
 }

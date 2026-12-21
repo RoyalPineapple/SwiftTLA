@@ -156,6 +156,11 @@ extension Model {
                         let report = translate.fresh(actionName.text + "_failure")
                         declarations.append(.define(report, parameters: parameters, as: failure.value))
                         checks.actionFailure[actionName] = report
+                        if let writes = failure.writes {
+                            let before = translate.fresh(actionName.text + "_before")
+                            declarations.append(.define(before, parameters: parameters, as: writes))
+                            checks.actionBefore[actionName] = before
+                        }
                     case .unordered: checks.unorderedFailures.insert(actionName)
                     }
                 }
