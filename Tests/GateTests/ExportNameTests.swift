@@ -19,6 +19,22 @@ struct ExportNameTests {
         }
     }
 
+    @Test func aProcessPositionYieldsToTheExplicitStateName() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Cursor {
+                @TLAName("position") private(set) var cursor = 0
+                private(set) var position2 = 2
+                @Process private static func run() async throws { try await move() }
+                @Step private mutating func move() { cursor = position2 }
+            }
+            """, file: "Cursor.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.tla.contains("VARIABLES position, position2, position3"))
+        #expect(module.tla.contains("position' = position2"))
+        #expect(module.tla.contains("position3' = \"finished\""))
+    }
+
     @Test func anImplicitFieldMovesAsideForAnExplicitAction() throws {
         let result = Gate.check(source: """
             @TLAModel struct Numbering {

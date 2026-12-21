@@ -328,9 +328,6 @@ package struct StructModelSyntax {
         } else {
             do { effects = try Gate.outputDeclaration(in: model) } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
         }
-        if let effects, SourceDeclarationTypes.declaresMember(named: "outputs", in: members) {
-            throw SourceParseDiagnostic(message: "A model with outputs cannot declare a member named outputs.", source: effects.syntax)
-        }
         var state: [Gate.StoredProperty] = []
         var configuration: [Gate.StoredProperty] = []
         var constants: [VariableDeclSyntax] = []

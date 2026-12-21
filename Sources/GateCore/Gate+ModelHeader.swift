@@ -55,6 +55,15 @@ extension Gate {
             throw HeaderError(message: "Use an explicit @Outputs declaration metatype, as in outputs: CameraOutputs.self.",
                 source: argument)
         }
+        for member in model.memberBlock.members {
+            let named = member.decl.asProtocol(NamedDeclSyntax.self)?.name.identifier?.name
+            let bindings = member.decl.as(VariableDeclSyntax.self)?.bindings
+            if named == "outputs" || bindings?.contains(where: {
+                $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.identifier?.name == "outputs"
+            }) == true {
+                throw HeaderError(message: "A model with outputs cannot declare a member named outputs.", source: argument)
+            }
+        }
         return OutputDeclaration(name: name, syntax: argument, model: model)
     }
 

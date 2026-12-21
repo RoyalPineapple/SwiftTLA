@@ -16,7 +16,11 @@ extension Names {
             if role != .field { reserved.insert("vars") }
         }
         let originals = names.map { $0.tla ?? Name.unescaped($0.swift) }
-        guard Set(originals).count == originals.count else { throw ExportDefect("two declarations share a TLA+ name") }
+        // Fields are allocated together with the other operators in Names.init.
+        // An implicit position field must yield to an explicitly named state field.
+        guard role == .field || Set(originals).count == originals.count else {
+            throw ExportDefect("two declarations share a TLA+ name")
+        }
         var used = reserved.union(originals)
         var result: [TLAName] = []
         for (declaration, original) in zip(names, originals) {
