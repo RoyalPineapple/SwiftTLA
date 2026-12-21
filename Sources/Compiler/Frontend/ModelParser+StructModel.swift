@@ -68,7 +68,7 @@ extension ParserSession {
             return binding.pattern.trimmedDescription == "initial" && binding.typeAnnotation?.type.trimmedDescription == "State"
         }
         let fields = try AuthoredStateField.read(members: model.stateFields + preference, ownerName: model.typeName,
-            source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName)
+            source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName, model: model)
         if !preference.isEmpty {
             binding.preferredStart = try preferredStart(fields)
         }

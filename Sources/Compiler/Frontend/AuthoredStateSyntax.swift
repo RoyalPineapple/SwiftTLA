@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftTLA
+import enum SwiftTLACheckedModel.ModelType
 
 /// The shared-state declarations read by the attached State macro and the source compiler.
 package struct AuthoredStateField {
@@ -25,11 +26,18 @@ package struct AuthoredStateField {
 
     /// Generated Swift names inferred primitives explicitly so user declarations cannot shadow them.
     package var emittedType: String {
-        switch fieldType {
-        case .inferred(.int): nativeIntTypeTokens.joined()
-        case .inferred(.bool): nativeBoolTypeTokens.joined()
-        default: type
+        func spelling(_ type: CompiledValueType) -> String {
+            switch type {
+            case .int: nativeIntType
+            case .bool: nativeBoolType
+            case .string: nativeStringType
+            case .array(let element): "[\(spelling(element))]"
+            case .dictionary(let key, let value): "[\(spelling(key)): \(spelling(value))]"
+            default: type.swiftType
+            }
         }
+        guard case .inferred(let value) = fieldType else { return type }
+        return spelling(value)
     }
 
     package func resolvedType(using resolver: SourceTypeResolver) throws -> CompiledValueType {
@@ -65,7 +73,7 @@ package struct AuthoredStateField {
     /// Reads stored fields from members of `ownerName`, in place, so each identifier keeps its source position.
     package static func read(
         members: [MemberBlockItemSyntax], ownerName: String, source: Syntax, configuration: Bool = false,
-        initialType: String = "Self"
+        initialType: String = "Self", model: StructModelSyntax? = nil
     ) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
         var preferred: [String: ExprSyntax]?
@@ -149,6 +157,9 @@ package struct AuthoredStateField {
             let type: FieldType
             if let annotation = binding.typeAnnotation {
                 type = .annotated(annotation.type)
+            } else if let checked = model?.checkedModel?.fields.first(where: { $0.name.swift == identifier.text }),
+                      let inferred = CompiledValueType.checkedStorage(checked.type) {
+                type = .inferred(inferred)
             } else if let initial, SourceIntegerLiteral.value(initial) != nil {
                 type = .inferred(.int)
             } else if initial?.is(BooleanLiteralExprSyntax.self) == true {
@@ -176,6 +187,23 @@ package struct AuthoredStateField {
             throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: source)
         }
         return fields
+    }
+}
+
+extension CompiledValueType {
+    /// Preserve the source collection shape for an unannotated literal. The gate
+    /// already checked every element, including the keys of a dictionary.
+    static func checkedStorage(_ type: ModelType) -> CompiledValueType? {
+        switch type {
+        case .int: return .int
+        case .bool: return .bool
+        case .string: return .string
+        case .array(let item): return checkedStorage(item).map(Self.array)
+        case .dictionary(let key, let value):
+            guard let index = checkedStorage(key), let item = checkedStorage(value) else { return nil }
+            return .dictionary(index, item)
+        default: return nil
+        }
     }
 }
 
