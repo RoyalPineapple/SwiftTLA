@@ -1,7 +1,7 @@
 import Testing
 import SwiftTLA
-import SwiftTLACompiler
-import UpstreamParity
+import Foundation
+@testable import UpstreamParity
 
 struct NativeGraphExportTests {
     @Test("canonical lookup resolves snapshot hash collisions by complete state")
@@ -80,9 +80,15 @@ struct NativeGraphExportTests {
         let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
         let original = try checkedFixture(CyclicExportModel.Machine.self, in: "NativeGraphExportFixtures.swift")
         let exported = try NativeModelRun(native, rendered: original)
-        var specification = try syntaxSource(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift")
-        specification.reachabilityProperties = [.init(name: "ReachGoal", body: .value(.bool(true)))]
-        let rendered = try specification.compile().productExport()
+        let file = projectURL("Tests/ParityTests/NativeGraphExportFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let changed = source.replacingOccurrences(of: "struct CyclicExportModel {", with: """
+            struct CyclicExportModel {
+                @Reachable var ReachGoal: Bool { true }
+            """)
+        let rendered = try CheckedGraphSpecification(source: changed, file: file.path, declaration: "CyclicExportModel")
+        try #require(rendered.checkNames == original.checkNames.union(["ReachGoal"]))
+        try #require(rendered.reachabilityNames == ["ReachGoal"])
         #expect(throws: EvidenceFormatError.invalidField(record: rendered.tlaBundle.root.name,
             field: "native check coverage")) {
             try NativeModelRun(rendered: rendered, graph: exported.graph, checks: exported.checks)

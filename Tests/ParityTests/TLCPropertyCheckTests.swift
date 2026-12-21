@@ -1,20 +1,18 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import Testing
-import UpstreamParity
+@testable import UpstreamParity
 
 @Suite(.serialized)
 struct TLCPropertyCheckTests {
   @Test("conditional obligations retain every result and never hide unavailable branches",
     arguments: [(false, false), (true, false), (false, true), (true, true)])
   func checksConditionalObligations(unavailableBranch: Bool, violatedBranch: Bool) throws {
-    let spec = TLASpec(name: "TemporalFixture", variables: [.init(name: "x", initial: .int(1))],
-      actions: [], invariants: [], temporalProperties: [.init(name: "Conditional", expr:
-        .conditional(.equal(.variable("x"), .int(1)),
-          then: .always(.equal(.variable("x"), .int(1))),
-          else: .eventually(.equal(.variable("x"), .int(2)))))])
-    let rendered = try spec.compile().productExport()
+    let rendered = try Fixture.specification("""
+      @Temporal var Conditional: TemporalProperty {
+        .conditional(x == 1, then: .always(x == 1), else: .eventually(x == 2))
+      }
+      """)
     let fixture = try Fixture(check: .property("Conditional"), renderedOverride: rendered)
     let trace = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(), states: fixture.swiftRun.graph.states.values)
     let comparison = try fixture.capture(processAdapter: .init(executor:
@@ -32,12 +30,7 @@ struct TLCPropertyCheckTests {
   @Test("an unsupported batch retains partial output and isolates every check without accepting unavailable results",
     arguments: [false, true], [false, true])
   func isolatesUnsupportedBatch(unsupportedProperty: Bool, partialBatchGraph: Bool) throws {
-    let x = Var<Int>("x", 1)
-    let rendered = try TLASpec("TemporalFixture") {
-      Variable(x)
-      Invariant("Positive") { x > 0 }
-      AlwaysEventually("Progress", x == 1)
-    }.compile().productExport()
+    let rendered = try Fixture.safetyAndProgress()
     let fixture = try Fixture(renderedOverride: rendered)
     let deadlock = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(), states: fixture.swiftRun.graph.states.values)
     let native = try NativeModelRun(rendered: rendered, graph: fixture.swiftRun,
@@ -76,12 +69,7 @@ struct TLCPropertyCheckTests {
 
   @Test("an integer representation abort leaves the affected property unavailable and checks the others")
   func isolatesIntegerRepresentationAbort() throws {
-    let x = Var<Int>("x", 1)
-    let rendered = try TLASpec("TemporalFixture") {
-      Variable(x)
-      Invariant("Positive") { x > 0 }
-      AlwaysEventually("Progress", x == 1)
-    }.compile().productExport()
+    let rendered = try Fixture.safetyAndProgress()
     let fixture = try Fixture(renderedOverride: rendered)
     let native = try NativeModelRun(rendered: rendered, graph: fixture.swiftRun,
       checks: .init(properties: ["Positive": .satisfied, "Progress": .satisfied], deadlock: .unavailable))
@@ -103,12 +91,7 @@ struct TLCPropertyCheckTests {
 
   @Test("a temporal tautology never replaces graph capture or the other batch checks", arguments: [false, true])
   func isolatesTautology(failingSafety: Bool) throws {
-    let x = Var<Int>("x", 1)
-    let rendered = try TLASpec("TemporalFixture") {
-      Variable(x)
-      Invariant("Positive") { x > 0 }
-      AlwaysEventually("Progress", x == 1)
-    }.compile().productExport()
+    let rendered = try Fixture.safetyAndProgress()
     let fixture = try Fixture(renderedOverride: rendered)
     let deadlock = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(), states: fixture.swiftRun.graph.states.values)
     let native = try NativeModelRun(rendered: rendered, graph: fixture.swiftRun,
@@ -189,11 +172,7 @@ struct TLCPropertyCheckTests {
 
   @Test("positive reachability compares complete graphs and finite matching witnesses", arguments: [false, true])
   func comparesPositiveReachability(reached: Bool) throws {
-    let x = Var<Int>("x", 1)
-    let rendered = try TLASpec("TemporalFixture") {
-      Variable(x)
-      Reachable("Target") { x == (reached ? 1 : 2) }
-    }.compile().productExport()
+    let rendered = try Fixture.specification("@Reachable var Target: Bool { x == \(reached ? 1 : 2) }")
     let fixture = try Fixture(check: .property("Target"), renderedOverride: rendered)
     let witness = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(),
       states: fixture.swiftRun.graph.states.values)
@@ -210,11 +189,7 @@ struct TLCPropertyCheckTests {
 
   @Test("a graph-valid TLC witness must end at a native matching state")
   func rejectsFalseReachabilityEndpoint() throws {
-    let x = Var<Int>("x", 1)
-    let rendered = try TLASpec("TemporalFixture") {
-      Variable(x)
-      Reachable("Target") { x == 2 }
-    }.compile().productExport()
+    let rendered = try Fixture.specification("@Reachable var Target: Bool { x == 2 }")
     let fixture = try Fixture(check: .property("Target"), renderedOverride: rendered)
     #expect(throws: EvidenceFormatError.invalidField(record: "Target", field: "reachability witness endpoint")) {
       try fixture.capture(processAdapter: .init(executor: PropertyExecutor(
@@ -243,12 +218,10 @@ struct TLCPropertyCheckTests {
   @Test("passing checks share TLC graph capture and batch failures are isolated",
     arguments: [(false, false), (true, false), (false, true), (true, true)])
   func batchesPassingChecks(isTwoFails: Bool, reuseGraph: Bool) throws {
-    let x = Var<Int>("x", 1)
-    let rendered = try TLASpec("TemporalFixture") {
-      Variable(x)
-      Invariant("Positive") { x > 0 }
-      Invariant("IsTwo") { x == 2 }
-    }.compile().productExport()
+    let rendered = try Fixture.specification("""
+      @Invariant var Positive: Bool { x > 0 }
+      @Invariant var IsTwo: Bool { x == 2 }
+      """)
     let fixture = try Fixture(renderedOverride: rendered)
     let deadlock = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(),
       states: fixture.swiftRun.graph.states.values)
@@ -340,12 +313,10 @@ struct TLCPropertyCheckTests {
   @Test("reference checks preserve original configuration and use the declared property kind",
     arguments: [("Safe", "INVARIANT Safe"), ("Progress", "PROPERTY Progress")])
   func preservesReferenceConfiguration(name: String, directive: String) throws {
-    let x = Var<Int>("x", 0)
-    let rendered = try TLASpec("Generated") {
-      Variable(x)
-      Invariant("Safe") { x >= 0 }
-      Eventually("Progress", x == 1)
-    }.compile().productExport()
+    let rendered = try Fixture.specification("""
+      @Invariant var Safe: Bool { x >= 0 }
+      @Temporal var Progress: TemporalProperty { .eventually(x == 1) }
+      """, name: "Generated", initial: 0)
     let configuration = "CONSTANT N = 4\nSPECIFICATION LiveSpec\n"
     let reference = TLAModuleBundle.external(root: .init(name: "Original", tla: "original module bytes", cfg: configuration))
     let selected = try rendered.referenceBundle(checking: [name], checkDeadlock: false, declarations: configuration, in: reference)
@@ -864,28 +835,43 @@ struct TLCPropertyCheckTests {
     let check: ModelCheck
     let completeGraphRequest: TLCProcessRequest
     let swiftRun: GraphRun
-    let rendered: RenderedSpecification
+    let rendered: CheckedGraphSpecification
 
-    init(check: ModelCheck = .property("AlwaysEventuallyP"), renderedOverride: RenderedSpecification? = nil) throws {
+    static func specification(_ claims: String, name: String = "TemporalFixture", initial: Int = 1) throws -> CheckedGraphSpecification {
+      try CheckedGraphSpecification(source: """
+        @TLAModel struct \(name) {
+          private(set) var x = \(initial)
+          \(claims)
+        }
+        """, file: "\(name).swift", declaration: name)
+    }
+
+    static func safetyAndProgress() throws -> CheckedGraphSpecification {
+      try specification("""
+        @Invariant var Positive: Bool { x > 0 }
+        @Temporal var Progress: TemporalProperty { .alwaysEventually(x == 1) }
+        """)
+    }
+
+    static func claim(for check: ModelCheck) -> String {
+      guard case .property(let name) = check else { return "" }
+      switch name {
+      case "Positive": return "@Invariant var Positive: Bool { x > 0 }"
+      case "IsTwo": return "@Invariant var IsTwo: Bool { x == 2 }"
+      case "AlwaysP": return "@Temporal var AlwaysP: TemporalProperty { .always(x == 2) }"
+      case "AlwaysEventuallyP": return "@Temporal var AlwaysEventuallyP: TemporalProperty { .alwaysEventually(x == 2) }"
+      default: return "@Temporal var \(name): TemporalProperty { .eventually(x == 2) }"
+      }
+    }
+
+    init(check: ModelCheck = .property("AlwaysEventuallyP"), renderedOverride: CheckedGraphSpecification? = nil) throws {
       self.check = check
       root = FileManager.default.temporaryDirectory.appendingPathComponent("TLCPropertyCheckTests-\(UUID())")
       module = root.appendingPathComponent("TemporalFixture.tla")
       directory = root.appendingPathComponent("reports")
       output = directory.appendingPathComponent(check.artifactPath)
       try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-      let x = Var<Int>("x")
-      rendered = try renderedOverride ?? TLASpec("TemporalFixture") {
-        Variable(x, 1)
-        if case .property(let name) = check {
-          switch name {
-          case "Positive": Invariant(name) { x > 0 }
-          case "IsTwo": Invariant(name) { x == 2 }
-          case "AlwaysP": Always(name, x == 2)
-          case "AlwaysEventuallyP": AlwaysEventually(name, x == 2)
-          default: Eventually(name, x == 2)
-          }
-        }
-      }.compile().productExport()
+      rendered = try renderedOverride ?? Self.specification(Self.claim(for: check))
       let graphBundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
       try Data(graphBundle.tla.utf8).write(to: module)
       completeGraphCase = try FiniteGraphCase(
