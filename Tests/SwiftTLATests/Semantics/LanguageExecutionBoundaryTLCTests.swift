@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAExport
 import Testing
 import UpstreamParity
 
@@ -7,26 +7,23 @@ struct LanguageExecutionBoundaryTLCTests {
     @Test("Pinned TLC sees empty and singleton ranges, successful reads, and reached versus masked missing keys",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredRangesAndKeys() throws {
-        let model = try compiledFixture(LanguageExecutionBoundaryModel.self, in: "LanguageExecutionBoundaryFixtures.swift")
-        let rendered = try model.render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let turn = try CheckedTurn(LanguageExecutionBoundaryModel.self, in: "LanguageExecutionBoundaryFixtures.swift")
+        let bundle = turn.bundle
         try #require(!bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             Issue.record("Expected the compiler's root and linked dependencies for the boundary fixture")
             return
         }
 
-        let pick = try action("pick", in: rendered)
-        let read = try action("read", in: rendered)
-        let guarded = try action("guardedRead", in: rendered)
-        let module = try model.program.renderModule()
-        let pickFailure = module.actionFailureOperators[pick.emittedBaseName] ?? "FALSE"
-        let readFailure = try #require(module.actionFailureOperators[read.emittedBaseName])
-        let guardedFailure = module.actionFailureOperators[guarded.emittedBaseName] ?? "FALSE"
-        let readIndex = try #require(model.program.behavior.actions.first { $0.declaration.name == "read" }).id.ordinal
-        let domainFailure = "__SwiftTLAFunctionArgumentOutsideDomainFailure\(readIndex)"
-        try #require(module.evaluationFailureDeclarations.contains { $0.hasPrefix(domainFailure + " == ") })
-        let evaluationOK = try #require(rendered.intrinsicInvariantNames.first { $0.hasPrefix("__SwiftTLAEvaluationOK") })
+        let pick = try turn.action("pick")
+        let read = try turn.action("read")
+        let guarded = try turn.action("guardedRead")
+        let pickSafe = try turn.safety("pick")
+        let readSafe = try turn.safety("read")
+        let guardedSafe = try turn.safety("guardedRead")
+        let failure = try turn.failure("read")
+        let before = try turn.before("read")
+        let evaluationOK = try #require(turn.exported.checks.invariants.first { $0.text == read + "_defined" }).text
 
         let wrapper = "LanguageExecutionBoundaryProbe"
         let probe = #"""
@@ -44,22 +41,23 @@ struct LanguageExecutionBoundaryTLCTests {
                 /\ (Init <=> value = 0)
             ExpectedOutcomes ==
                 /\ ExpectedState
-                /\ ~(\#(pickFailure))
-                /\ (\#(domainFailure) <=> key = 2)
-                /\ (\#(readFailure) <=> key = 2)
-                /\ ~(\#(guardedFailure))
+                /\ \#(pickSafe)
+                /\ (\#(readSafe) <=> key = 1)
+                /\ (key = 2 => /\ \#(failure) = <<"missingKey", <<2>>>>
+                               /\ \#(before) = <<99>>)
+                /\ \#(guardedSafe)
                 /\ (\#(evaluationOK) <=> key = 1)
                 /\ ~ENABLED (Next /\ ~(ExpectedPick \/ ExpectedRead))
-                /\ ~ENABLED (\#(pick.emittedInvocationName) /\ ~ExpectedPick)
-                /\ ~ENABLED (\#(read.emittedInvocationName) /\ ~ExpectedRead)
-                /\ ~ENABLED (\#(guarded.emittedInvocationName) /\ ~ExpectedRead)
-                /\ (limit = 1 => ENABLED (Next /\ \#(pick.emittedInvocationName) /\ ExpectedPick))
-                /\ (key = 1 => ENABLED (Next /\ \#(read.emittedInvocationName) /\ ExpectedRead))
-                /\ (key = 1 => ENABLED (Next /\ \#(guarded.emittedInvocationName) /\ ExpectedRead))
+                /\ ~ENABLED (\#(pick) /\ ~ExpectedPick)
+                /\ ~ENABLED (\#(read) /\ ~ExpectedRead)
+                /\ ~ENABLED (\#(guarded) /\ ~ExpectedRead)
+                /\ (limit = 1 => ENABLED (Next /\ \#(pick) /\ ExpectedPick))
+                /\ (key = 1 => ENABLED (Next /\ \#(read) /\ ExpectedRead))
+                /\ (key = 1 => ENABLED (Next /\ \#(guarded) /\ ExpectedRead))
             ExpectedPopulation == TLCGet("stats").distinct = 8
 
             ReachedMissingKey == Init /\ limit = 1 /\ key = 2
-            FailingRead == \#(read.emittedInvocationName)
+            FailingRead == \#(read)
             ====
             """#
         let modules = bundle.files.map { ($0.name, $0.tla) } + [(wrapper, probe)]
@@ -87,9 +85,5 @@ struct LanguageExecutionBoundaryTLCTests {
         try #require(reached.outcome == .safetyViolation, "\(reached.output)")
         try #require(reached.output.contains("Invariant \(evaluationOK) is violated"), "\(reached.output)")
         print("Semantic probe · language-execution-boundary-missing-key · TLC=generated evaluation invariant rejects the reached missing key")
-    }
-
-    private func action(_ name: String, in rendered: RenderedSpecification) throws -> RenderedAction {
-        try #require(rendered.actions.first { $0.sourceName == name && $0.arguments.isEmpty })
     }
 }
