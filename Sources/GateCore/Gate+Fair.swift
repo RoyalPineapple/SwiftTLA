@@ -1,16 +1,6 @@
 import SwiftSyntax
 
 extension Gate {
-    package struct HeaderError: Error {
-        package let message: String
-        package let source: Syntax
-
-        init(message: String, source: some SyntaxProtocol) {
-            self.message = message
-            self.source = Syntax(source)
-        }
-    }
-
     /// `@Fair` as written: nothing, `.strong`, `.each` or `.strong, .each`, then optionally `on: \Self.value`.
     package struct FairMark {
         package let attribute: AttributeSyntax
