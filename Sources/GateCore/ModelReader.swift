@@ -208,11 +208,9 @@ struct ModelReader {
                             }
                             return try store(Name("\(door).\(part)", tla: "\(name)_\(part)"), empty.type, start: empty)
                         }
-                        let inbox = try queue("inbox", .enumeration(member.inputs))
+                        let inbox = try queue("inbox", .enumeration(member.requests))
                         var outbox: FieldID?
-                        if let outputs = member.outputs, case .array(let element) = member.model.fields[outputs.index].type {
-                            outbox = try queue("outbox", element)
-                        }
+                        if let replies = member.replies { outbox = try queue("outbox", .enumeration(replies)) }
                         owned.append(.init(name: door, field: field, member: member, node: variable,
                             queues: .init(inbox: inbox, outbox: outbox, capacity: capacity), copies: key != nil))
                         continue
@@ -1048,6 +1046,9 @@ struct ModelReader {
         // with its steps after the authored ones.
         let authored = actions.count
         var takes: [Model.Take] = []
+        var ownTakes: [(Held, FieldID, Int, Int)] = []
+        var invocations: [LinkedCalls.Invocation] = []
+        var pendingCalls: [LinkedCalls.Invocation] = []
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             do throws(Refusal) {
                 let carried = held.member.model.actions.dropFirst(held.member.authored)
@@ -1066,17 +1067,15 @@ struct ModelReader {
                 }
             } catch { refusals.append(error) }
             guard let queues = held.queues else { continue }
-            do throws(Refusal) {
-                var steps = [(queues.inbox, try receive(held, queues))]
-                if let outbox = queues.outbox { steps.append((outbox, try answer(held, outbox))) }
-                for (queue, step) in steps {
-                    let action = try held.addressed(step)
-                    actions.append(action)
-                    let field = fields[queue.index].name
-                    takes.append(.init(name: Name(field.swift + ".takes", tla: (field.tla ?? field.swift) + "_takes"),
-                        field: queue, path: [], address: action.parameters.first, body: action.body, span: action.span))
-                }
-            } catch { refusals.append(error) }
+            // Reserve the queue action indices before carrying process turns. Returns
+            // use the actual checked invocation records collected from those turns.
+            for queue in [queues.inbox, queues.outbox].compactMap({ $0 }) {
+                let field = fields[queue.index]
+                ownTakes.append((held, queue, actions.count, takes.count))
+                actions.append(.init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span))
+                takes.append(.init(name: Name(field.name.swift + ".takes", tla: (field.name.tla ?? field.name.swift) + "_takes"),
+                    field: queue, path: [], body: [], span: field.span))
+            }
         }
 
         // All process steps follow the queue takes, including those of nested members.
@@ -1084,7 +1083,8 @@ struct ModelReader {
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             for memberProcess in held.member.model.processes {
                 do throws(Refusal) {
-                    let (carried, steps) = try statements.carry(memberProcess, of: held, startingAt: actions.count, reset: reset, &scope)
+                    let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: actions.count, reset: reset, &scope)
+                    invocations += calls
                     processList.append(carried)
                     actions += steps
                 } catch { refusals.append(error) }
@@ -1102,6 +1102,11 @@ struct ModelReader {
                 var own = Model.Process(name: shape.name, family: shape.family, position: position, positions: shape.positions,
                     steps: Array(actions.count..<(actions.count + plan.turns.count)), finished: finished, span: expressions.span(shape.process))
                 own.plan = plan
+                for (site, turn) in plan.turns.enumerated() {
+                    if let call = turn.call {
+                        invocations.append(.init(call, process: own, site: site, action: actions.count + site))
+                    }
+                }
                 resolvedProcess = own
                 actions += try read.get()
                 processList.append(own)
@@ -1109,6 +1114,40 @@ struct ModelReader {
         }
 
         readProcess()
+        for invocation in invocations {
+            do throws(Refusal) {
+                guard invocation.family == nil || invocation.family?.type == .int else {
+                    throw Refusal(message: "A linked call's process family uses `Int` identifiers.", span: invocation.span)
+                }
+                guard let target = holding.owned["$" + invocation.service] else {
+                    guard requirements[invocation.service] != nil else {
+                        throw Refusal(message: "The linked call has no service bound to `\(invocation.service)`.", span: invocation.span)
+                    }
+                    pendingCalls.append(invocation)
+                    continue
+                }
+                guard target.copies == nil else {
+                    throw Refusal(message: "Name one linked service instance for this awaited call.", span: invocation.span)
+                }
+                let action = actions[invocation.action]
+                let enqueue = try built(invocation.span) { () throws(Expr.Malformed) in
+                    try invocation.enqueue(to: target, in: scope)
+                }
+                actions[invocation.action] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
+                    body: action.body + [enqueue], span: action.span, fairnessProjection: action.fairnessProjection, result: action.result)
+            } catch { refusals.append(error) }
+        }
+        for (held, queue, index, takeIndex) in ownTakes {
+            do throws(Refusal) {
+                guard let queues = held.queues else { continue }
+                let step = try queue == queues.inbox ? receive(held, queues) : answer(held, queue)
+                let action = try held.addressed(step)
+                actions[index] = action
+                let take = takes[takeIndex]
+                takes[takeIndex] = .init(name: take.name, field: take.field, path: [], address: action.parameters.first,
+                    body: action.body, span: action.span)
+            } catch { refusals.append(error) }
+        }
 
         func receive(_ held: Held, _ queues: Held.Queues) throws(Refusal) -> Model.Action {
             let at = fields[held.field.index].span
@@ -1126,7 +1165,21 @@ struct ModelReader {
                         }, at))
                         arguments.append(id)
                     }
-                    let carried = bound + (try statements.carry(action, of: held, arguments: arguments, &inner))
+                    let part = try statements.carry(action, of: held, arguments: arguments,
+                        returning: action.result.map { [$0] } ?? [], &inner)
+                    var carried = bound + part.statements
+                    if let result = part.values.first, let outbox = queues.outbox, let replies = held.member.replies {
+                        carried.append(try built(at) { () throws(Expr.Malformed) -> Stmt in
+                            let caller = try Expr.caseField(message, index, action.parameters.count, at: at)
+                            let key = "_return_" + action.name.swift
+                            guard let reply = replies.cases.firstIndex(where: { $0.name == key }) else {
+                                throw Expr.Malformed(description: "No reply case for \(key)")
+                            }
+                            let answer = try Expr.enumCase(replies, reply, values: [result, caller], at: at)
+                            let list = try held.queue(outbox, type: .array(.enumeration(replies)), at: at)
+                            return try held.writing(.apply(.arrayAppending, [list, answer], at: at), to: outbox, at: at)
+                        })
+                    }
                     if result.isEmpty {
                         result = carried
                     } else {
@@ -1140,30 +1193,70 @@ struct ModelReader {
         }
         func answer(_ held: Held, _ outbox: FieldID) throws(Refusal) -> Model.Action {
             let at = fields[outbox.index].span
-            guard let method = holding.handlers[held.name] else {
-                throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
+            let ordinary = held.member.ordinaryOutputs
+            let method = holding.handlers[held.name]
+            if ordinary != nil, method == nil {
+                throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of:)` method.", span: at)
             }
-            let parameters = method.signature.parameterClause.parameters
-            guard let parameter = parameters.first, parameters.count == (held.copies == nil ? 1 : 2), let code = method.body else {
-                throw expressions.refuse(method.signature, held.copies == nil
-                    ? "An `@Outputs(of:)` method takes the output as its one parameter."
-                    : "A handler for linked copies takes an output and `from id: MemberID<Model>`.")
+            guard let replies = held.member.replies else {
+                throw Refusal(message: "The linked service has no output cases.", span: at)
             }
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                let (_, taken) = try next(outbox, of: held, called: (parameter.secondName ?? parameter.firstName).text, at: at, &inner)
-                var bound = taken
-                if let copies = held.copies, let speaker = parameters.last {
-                    guard speaker.firstName.text == "from", try types.read(speaker.type) == copies.type else {
-                        throw expressions.refuse(speaker, "Name the sender with `from id: \(copies.type)`.")
+                func handler(_ output: Expr, _ inner: inout Scope) throws(Refusal) -> [Stmt] {
+                    guard let method, let code = method.body else { return [] }
+                    let parameters = method.signature.parameterClause.parameters
+                    guard let parameter = parameters.first, parameters.count == (held.copies == nil ? 1 : 2) else {
+                        throw expressions.refuse(method.signature, held.copies == nil
+                            ? "An `@Outputs(of:)` method takes the output as its one parameter."
+                            : "A handler for linked copies takes an output and `from id: MemberID<Model>`.")
                     }
-                    let key = inner.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
-                    bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
+                    return try inner.block { (handlerScope: inout Scope) throws(Refusal) -> [Stmt] in
+                        let id = handlerScope.bind((parameter.secondName ?? parameter.firstName).text, output.type, at: at)
+                        var bound: [Stmt] = [.local(id, output, at)]
+                        if let copies = held.copies, let speaker = parameters.last {
+                            guard speaker.firstName.text == "from", try types.read(speaker.type) == copies.type else {
+                                throw expressions.refuse(speaker, "Name the sender with `from id: \(copies.type)`.")
+                            }
+                            let key = handlerScope.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
+                            bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
+                        }
+                        return bound + (try statements.read(code.statements, &handlerScope))
+                    }
                 }
-                return bound + (try statements.read(code.statements, &inner))
+                let (message, taken) = try next(outbox, of: held, called: "reply", at: at, &inner)
+                if ordinary == replies { return taken + (try handler(message, &inner)) }
+                var alternatives: [Stmt] = [.when(.bool(false, at: at), at)]
+                for index in replies.cases.indices.reversed() {
+                    let test = try built(at) { () throws(Expr.Malformed) in try Expr.isCase(message, index, at: at) }
+                    var delivery: [Stmt]
+                    if let ordinary, ordinary.cases.indices.contains(index) {
+                        let output = try built(at) { () throws(Expr.Malformed) in
+                            try Expr.enumCase(ordinary, index, values: ordinary.payload(index).indices.map { position throws(Expr.Malformed) in
+                                try Expr.caseField(message, index, position, at: at)
+                            }, at: at)
+                        }
+                        delivery = try handler(output, &inner)
+                    } else {
+                        let value = try built(at) { () throws(Expr.Malformed) in try Expr.caseField(message, index, 0, at: at) }
+                        let caller = try built(at) { () throws(Expr.Malformed) in try Expr.caseField(message, index, 1, at: at) }
+                        delivery = [.when(.bool(false, at: at), at)]
+                        for invocation in invocations.reversed() where "$" + invocation.service == held.name &&
+                            replies.cases[index].name == "_return_" + invocation.operation {
+                            let (matches, writes) = try built(at) { () throws(Expr.Malformed) in
+                                try invocation.deliver(caller, value: value, in: inner)
+                            }
+                            delivery = [.branch(matches, then: writes, else: delivery, at)]
+                        }
+                    }
+                    alternatives = [.branch(test, then: delivery, else: alternatives, at)]
+                }
+                return taken + alternatives
             }
-            // The step that takes the member's next output, written in TLA+ under the method's name.
-            let name = Name("\(held.name).outputs", tla: try ModelReader.rename(method.attributes, expressions) ?? method.name.text)
-            return .init(name: name, parameters: [], fairness: .weak, body: body, span: expressions.span(method))
+            let formal = try method.map { method throws(Refusal) in
+                try ModelReader.rename(method.attributes, expressions) ?? method.name.text
+            } ?? String(held.name.dropFirst()) + "_outputs"
+            return .init(name: Name("\(held.name).outputs", tla: formal), parameters: [], fairness: .weak, body: body,
+                span: method.map { expressions.span($0) } ?? at)
         }
         /// The front of a queue, bound to `called`, and the queue without it.
         func next(_ queue: FieldID, of held: Held, called: String, at: SourceSpan, _ inner: inout Scope) throws(Refusal) -> (Expr, [Stmt]) {
@@ -1340,6 +1433,7 @@ struct ModelReader {
             for method in steps { member.authoredSignatures[method.name.text] = method }
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements
+            member.pendingCalls = pendingCalls
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
                 return ([position] + room.path, room.room)
