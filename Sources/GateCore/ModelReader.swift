@@ -999,10 +999,12 @@ struct ModelReader {
         }
         if let (shape, position) = process {
             do throws(Refusal) {
-                let read = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
+                let (read, plan) = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
                 let finished = try processes.finished(shape, position: position, &scope)
-                processList.append(.init(name: shape.name, family: shape.family, position: position, positions: shape.positions,
-                    steps: Array(actions.count..<(actions.count + read.count)), finished: finished, span: expressions.span(shape.process)))
+                var own = Model.Process(name: shape.name, family: shape.family, position: position, positions: shape.positions,
+                    steps: Array(actions.count..<(actions.count + read.count)), finished: finished, span: expressions.span(shape.process))
+                own.plan = plan
+                processList.append(own)
                 actions += read
             } catch { refusals.append(error) }
         }

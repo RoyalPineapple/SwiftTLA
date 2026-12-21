@@ -207,6 +207,7 @@ public struct Model: Hashable, Sendable {
         public let positions: ModelType.Enumeration
         /// The actions that are its steps, in reading order: step `i` waits at case `i`.
         public let steps: [Int]
+        package var plan: Plan?
         /// True when every copy has returned. It reads only `position`.
         public let finished: Expr
         public let span: SourceSpan
