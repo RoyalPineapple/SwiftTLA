@@ -89,7 +89,7 @@ extension Model {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
         }
         // A definition comes before its uses, so a helper is written after the helpers it calls.
-        let queries = Self.helperQueries(helpers)
+        let queries = translate.queries
         var written: Set<Int> = []
         func write(_ index: Int) throws(ExportDefect) {
             guard written.insert(index).inserted else { return }

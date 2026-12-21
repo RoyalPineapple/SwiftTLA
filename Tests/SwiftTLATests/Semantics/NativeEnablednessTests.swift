@@ -1,6 +1,7 @@
+import SwiftTLAExport
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct NativeEnablednessTests {
     @Test("bound independent steps share enabledness and fairness across configuration, checking, and export")
@@ -10,9 +11,9 @@ struct NativeEnablednessTests {
         #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.Finished]?.status == .satisfied)
-        let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario).tlaBundle.tla
+        let rendered = try checkedScenario(scenario, in: "EnablednessFixtures.swift").tlaBundle.tla
         #expect(rendered.contains("ENABLED"))
-        #expect(rendered.contains("WF_count((\\E amount \\in choices : advance(amount)))"))
+        #expect(rendered.contains("WF_count(\\E amount \\in choices : advance(amount))"))
         #expect(rendered.contains("SF_count(finish)"))
         let configuration = BoundStepEnabledness.Configuration(choices: [])
         let empty = try BoundStepEnabledness.Machine.makeMachine(configuration: configuration)
@@ -35,8 +36,51 @@ struct NativeEnablednessTests {
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties(checking: [.guardedReachable]) == [.guardedReachable])
-        let rendered = try compiledFixture(GuardedEnabledness.self, in: "EnablednessFixtures.swift").render().tlaBundle.root.tla
-        #expect(rendered.contains("IF (count > 0) THEN (ENABLED divide) ELSE FALSE"))
+        let rendered = try CheckedTurn(GuardedEnabledness.self, in: "EnablednessFixtures.swift")
+        #expect(try rendered.definition("blocked").contains("IF count > 0 THEN ENABLED divide ELSE FALSE"))
+        #expect(try rendered.definition("guardedStay").contains("IF count = 0 THEN TRUE ELSE ENABLED divide"))
+    }
+
+    @Test("The exporter skips a division on the unused side of a guard")
+    func shortCircuitsGuard() throws {
+        let turn = try CheckedTurn(GuardedEnabledness.self, in: "EnablednessFixtures.swift")
+        let exported = try turn.checked.exported()
+        #expect(exported.tla.contains("IF count = 0 THEN TRUE ELSE ENABLED divide"))
+        #expect(!exported.tla.contains(#"count = 0 \/ ENABLED divide"#))
+    }
+
+    @Test("Short circuiting also guards a query through two computed properties")
+    func shortCircuitsHelper() throws {
+        let model = try checkedModel(source: """
+            @TLAModel
+            struct Indirect {
+                private(set) var count = 0
+                var divides: Bool { isEnabled(.action(.divide)) }
+                var available: Bool { divides }
+                @Action mutating func divide() { count = 1 / count }
+                @Action mutating func stay() throws { try #when(count == 0 || available) }
+            }
+            """, declaration: "Indirect")
+        #expect(try model.exported().tla.contains("IF count = 0 THEN TRUE ELSE available"))
+    }
+
+    @Test("Pinned TLC runs only the guarded action without evaluating the skipped divide", .enabled(if: pinnedTLCIsInstalled))
+    func configuredShortCircuit() throws {
+        let turn = try CheckedTurn(GuardedEnabledness.self, in: "EnablednessFixtures.swift")
+        let exported = try turn.checked.exported()
+        // The ordinary export leaves the actual division in the action. Asking about it
+        // eagerly at count zero makes TLC fail, even though the guard already succeeded.
+        let cfg = "INIT Init\nNEXT guardedStay\nCHECK_DEADLOCK FALSE\n"
+        let name = "GuardedEnabledness"
+        let result = try pinnedTLCRun(modules: [(name, exported.tla)], root: name, cfg: cfg, id: "guarded-enabledness")
+        try #require(result.outcome == .completed, "\(result.output)")
+    }
+}
+
+extension BoundStepEnabledness {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("choicesValidation", label: "Choices", configuration: .init(choices: [1, 2]),
+              checking: Set(Machine.Property.allCases))]
     }
 }
 

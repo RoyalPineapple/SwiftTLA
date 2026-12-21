@@ -22,6 +22,7 @@ final class Translator {
     let reportingFailures: Bool
     /// The fields each helper reads, itself or through the helpers it calls.
     let reads: [Set<Int>]
+    let queries: [Set<Int>]
 
     init(_ model: Model, _ names: Names, reportingFailures: Bool = false, inheritedWords: Bool = false) throws(ExportDefect) {
         self.reportingFailures = reportingFailures
@@ -29,6 +30,7 @@ final class Translator {
         self.model = model
         self.names = names
         self.reads = model.helperReads
+        self.queries = Model.helperQueries(model.helpers)
     }
 
     /// A recursive call cannot inline its own body after an assignment. Pass the fields
@@ -432,11 +434,17 @@ final class Translator {
             default: Defined.all(parts.map(\.defined))
             }
         if let encoded = words?.operation(op, values, defined: operandsDefined) { return encoded }
-        // As a guard of an action, TLC takes `a \/ b` as two ways to step and evaluates both,
-        // so a right side that can trap would be evaluated where Swift skips it. `IF` is
-        // evaluated one arm at a time everywhere.
-        if op == .or, parts[1].defined != nil {
-            return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
+        // A disjunction in an action gives TLC two ways to step. Keep an
+        // enabledness query behind its Swift guard, including calls through helpers.
+        if op == .or || op == .and {
+            let rhs = operands[1]
+            let asks = !rhs.queriedActions.isEmpty || rhs.calledHelpers.contains { !queries[$0].isEmpty }
+            if op == .or, asks || parts[1].defined != nil {
+                return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
+            }
+            if op == .and, asks {
+                return Translated(tla: .ifThenElse(values[0], values[1], .bool(false)), defined: operandsDefined)
+            }
         }
         // `1...3`: both bounds are written numbers in order, so there is nothing to ask.
         if expression.hasOrderedBounds {
