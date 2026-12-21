@@ -38,6 +38,7 @@ struct ExportedTypeOKTests {
             }
             """, declaration: "Shapes")
         let typeOK = try turn.definition("TypeOK")
+        let binder = try #require(typeOK.firstMatch(of: #/\\A (key[0-9]*) \\in DOMAIN labels /#)).1
         let expected = #"""
             /\ signed \in Int
                 /\ boolean \in BOOLEAN
@@ -47,7 +48,7 @@ struct ExportedTypeOKTests {
                 /\ numbers \in SUBSET Int
                 /\ flags \in Seq(BOOLEAN)
                 /\ nodes \in Seq({"a", "b"})
-                /\ \A key \in DOMAIN labels : key \in {"a", "b"} /\ labels[key] \in SUBSET STRING
+                /\ \A \#(binder) \in DOMAIN labels : \#(binder) \in {"a", "b"} /\ labels[\#(binder)] \in SUBSET STRING
                 /\ note \in [count: Int, label: STRING]
                 /\ record \in [items: Seq(BOOLEAN)]
                 /\ Len(pair) = 2 /\ pair[1] \in BOOLEAN /\ pair[2] \in {"a", "b"}
