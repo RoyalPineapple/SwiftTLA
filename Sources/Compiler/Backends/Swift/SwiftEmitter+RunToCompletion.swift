@@ -250,7 +250,7 @@ extension SwiftEmitter {
     /// machine's state is the struct's stored properties and, for a process, where the process stands.
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
         guard let authored = model.surface.authoredStruct,
-              authored.process?.storesFrames != true,
+              authored.process?.checked?.plan?.storesFrames != true,
               plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil

@@ -60,6 +60,15 @@ import Testing
         #expect(model.actions.map(\.name.swift) == ["first", "small", "large", "record"])
     }
 
+    @Test func aProcedureAtEntryHasNoSuspendedCaller() throws {
+        let path = Self.folder.appendingPathComponent("Models/Handshake.swift")
+        let source = try String(contentsOf: path, encoding: .utf8)
+        let model = try #require(Gate.check(source: source, file: path.lastPathComponent).models.first)
+        let plan = try #require(model.processes.first?.plan)
+        #expect(!plan.storesFrames)
+        #expect(plan.turns.map(\.sourceLabel) == ["wave", "waitForOther", "finish"])
+    }
+
     @Test func aProcedureHandsItsLastStepToTheCaller() throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/Selection.swift"), encoding: .utf8)
         let model = try #require(Gate.check(source: source, file: "Selection.swift").models.first)

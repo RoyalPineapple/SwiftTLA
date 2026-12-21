@@ -241,11 +241,15 @@ import SwiftSyntax
             @Step private func finish() {}
         }
         """
+        let message = "A procedure call must return to the next awaited step in source order."
+        let result = Gate.check(source: source, file: "BranchingCall.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message == message })
         do {
             _ = try CompiledModel(source: source, declarationNamed: "BranchingCall")
             Issue.record("Accepted a procedure call that would return to the other branch")
         } catch {
-            #expect(String(describing: error).contains("A procedure call must return to the next awaited step in source order."))
+            #expect(String(describing: error).contains(message))
         }
     }
 

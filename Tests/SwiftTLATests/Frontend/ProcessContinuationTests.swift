@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLACompiler
 
@@ -399,11 +400,15 @@ struct ProcessContinuationTests {
                 @Step private func finish() {}
             }
             """
+        let message = "A procedure needs a step after its call to 'inner' to return to."
+        let result = Gate.check(source: source, file: "TailCall.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message == message })
         do {
             _ = try CompiledModel(source: source, declarationNamed: "TailCall")
             Issue.record("Accepted a nested call without a return step")
         } catch {
-            #expect(String(describing: error).contains("A procedure needs a step after its call to 'inner' to return to."))
+            #expect(String(describing: error).contains(message))
         }
     }
 
