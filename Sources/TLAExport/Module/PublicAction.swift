@@ -65,7 +65,7 @@ extension ExportedModule {
         }
 
         let base = identifiers.module
-        var prefix = base.text + "__Expect\(index)"
+        var prefix = DeclarationNames.tlaDeclarationStem(base.text + "__Expect\(index)")
         while tla.contains(prefix) || imports.values.contains(where: { $0.identifiers.module.text == prefix }) { prefix += "_" }
         let name = TLAName(prefix)!
         let sent = TLAName(prefix + "Sent")!

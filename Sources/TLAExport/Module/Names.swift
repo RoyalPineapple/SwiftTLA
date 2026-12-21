@@ -126,7 +126,9 @@ struct Names {
         }
         for field in model.fields { try properties(field.type) }
         for setting in model.settings { try properties(setting.type) }
-        module = try name(model.name)
+        let spelling = model.name.tla ?? model.name.swift
+        guard let header = TLAName(module: spelling) else { throw ExportDefect("`\(spelling)` is not a TLA+ module name") }
+        module = header
         constants = try names(model.constants.map(\.name))
         var wantedFields = try Self.declarations(model.fields.map(\.name), role: .field)
         settings = try Self.declarations(model.settings.map(\.name), role: .setting)
