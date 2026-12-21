@@ -345,7 +345,7 @@ extension CheckedOutputTLCTests {
         try #require(status == 0, "\(log)")
         try #require(log.contains(" 10 distinct states found"), "\(log)")
         let events = try Data(contentsOf: path).split(separator: 10).map { try JSONDecoder().decode(Event.self, from: Data($0)) }
-        let transitions = events.filter { $0.type == "transition" }
+        let transitions = Event.transitions(in: events)
         var state = try #require(events.first { $0.type == "initial" }?.state)
         let module = try model.exported()
         let process = try #require(model.processes.first { $0.name.swift.hasPrefix("client.") })
@@ -391,7 +391,7 @@ extension CheckedOutputTLCTests {
                 #expect(queue.isEmpty)
             }
             let outgoing = transitions.filter { $0.source?.value == state.value }
-            try #require(outgoing.count == 1)
+            try #require(outgoing.count == 1, "\(label) from \(state.value) has edges \(outgoing)")
             #expect(outgoing[0].action?.name == label)
             state = try #require(outgoing[0].target)
         }
