@@ -91,3 +91,24 @@ struct EnabledActionTests {
         #expect(result.diagnostics.contains { $0.message.contains("cycle") })
     }
 }
+
+extension EnabledActionTests {
+    @Test func enablednessCanMapAStateFieldButCannotSupplyAFixedSetting() {
+        let result = Gate.check(source: """
+            @TLAModel struct Target {
+                let allowed: Bool
+                private(set) var value = 0
+                @Action mutating func add() { value += 1 }
+            }
+            @TLAModel struct Source {
+                private(set) var count = 0
+                @Action mutating func add() { count += 1 }
+                @Refinement var target: Target {
+                    Target(allowed: isEnabled(.action(.add)), value: count)
+                }
+            }
+            """, file: "Mapping.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("must stay fixed") })
+        #expect(!result.models.contains { $0.name.swift == "Source" })
+    }
+}

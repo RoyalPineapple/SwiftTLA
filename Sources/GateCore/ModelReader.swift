@@ -369,6 +369,8 @@ struct ModelReader {
                     call, "Give every setting and state property of `\(type)`, by name, in the order declared: `\(type)(\(expected))`.")
             }
             scope.parameters = []
+            var mapping = expressions
+            mapping.selectedActions = steps
             for (argument, part) in zip(call.arguments, parts) {
                 let read: Expr
                 guard let (input, projecting) = Gate.refinementArgument(argument.expression) else {
@@ -391,7 +393,7 @@ struct ModelReader {
                     }
                     read = linked
                 } else {
-                    read = try expressions.read(input, &scope, expecting: projecting ? nil : part.type)
+                    read = try mapping.read(input, &scope, expecting: projecting ? nil : part.type)
                 }
                 guard read.type == part.type || (projecting && read.type.canProject(to: part.type)) else {
                     throw expressions.refuse(argument.expression, "`\(part.name)` is \(part.type), not \(read.type).")
