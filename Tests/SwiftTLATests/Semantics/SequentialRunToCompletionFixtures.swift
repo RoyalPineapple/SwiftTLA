@@ -273,3 +273,23 @@ struct SequentialLateRefusal {
         try #when(value > 2)
     }
 }
+
+@TLAModel
+struct SequentialRenamedSteps {
+    private(set) var value = 0
+
+    @Process private static func run() async throws {
+        try await prime()
+        try await publish()
+        try await seal()
+    }
+
+    @TLAName("SeedValue") @Step private mutating func prime() { value = 2 }
+
+    @TLAName("DeliverValue") @Step private mutating func publish() throws {
+        value += 3
+        try #when(value == 5)
+    }
+
+    @TLAName("CloseValue") @Step private mutating func seal() { value += 5 }
+}
