@@ -38,9 +38,9 @@ struct EWD840CorpusExecutionTests {
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
         #expect(conditions[0].matches(.initiateProbe))
-        #expect(conditions[0].matches(.passToken(i: 1)))
-        #expect(!conditions[0].matches(.sendMessage(i: 1)))
-        #expect(!conditions[0].matches(.deactivate(i: 1)))
+        #expect(conditions[0].matches(.passToken(node: 1)))
+        #expect(!conditions[0].matches(.sendMessage(sender: 1)))
+        #expect(!conditions[0].matches(.deactivate(node: 1)))
         let rendered = try compiledFixture(EWD840Model.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/EWD840.swift").render(configuration: configuration,
             linking: [compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")])
         let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
@@ -56,8 +56,8 @@ struct EWD840CorpusExecutionTests {
         let initial = try EWD840Model.Machine.initialMachines(configuration: configuration)
         for machine in initial {
             for node in 0..<configuration.nodeCount {
-                let action = EWD840Model.Machine.Action.deactivate(i: node)
-                let active = try #require(machine.state.active[node] as Bool?)
+                let action = EWD840Model.Machine.Action.deactivate(node: node)
+                let active = machine.state.active[node]
                 #expect(try machine.isEnabled(action) == active)
                 guard active else { continue }
                 var next = machine
@@ -67,8 +67,8 @@ struct EWD840CorpusExecutionTests {
                     #expect(next.state.active[other] == machine.state.active[other])
                 }
                 #expect(next.state.color == machine.state.color)
-                #expect(next.state.tpos == machine.state.tpos)
-                #expect(next.state.tcolor == machine.state.tcolor)
+                #expect(next.state.tokenPosition == machine.state.tokenPosition)
+                #expect(next.state.tokenColor == machine.state.tokenColor)
             }
         }
     }
@@ -89,7 +89,7 @@ struct EWD840CorpusExecutionTests {
             $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
         })
         let outgoing = try #require(native.transitions[sender.snapshot])
-        let sends = outgoing.filter { $0.action == .sendMessage(i: 0) }
+        let sends = outgoing.filter { $0.action == .sendMessage(sender: 0) }
         #expect(sends.count == 2)
         #expect(sends.contains { $0.target.state.active[1] == true && $0.target.state.active[2] == false })
         #expect(sends.contains { $0.target.state.active[1] == false && $0.target.state.active[2] == true })
