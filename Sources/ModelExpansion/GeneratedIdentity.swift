@@ -31,7 +31,8 @@ extension ModelExpansion {
         let children = (system?.members ?? []).filter { !$0.isLinked }.map { $0.typeName + ".self" }
         let witness: DeclSyntax = """
             @_documentation(visibility: internal)
-            public static var _swiftTLAGeneratedSwift: (digest: Swift.String, build: Swift.String, owned: [Any.Type])? {
+            public static var _swiftTLAGeneratedSwift: (
+                digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
                 #if DEBUG
                 let _build = "debug"
                 #else

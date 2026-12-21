@@ -155,9 +155,9 @@ extension SwiftBackend {
             if role.requiresLink || layout.callers.contains(role.handle) {
                 let waits = forwarded.map { "\($0.0)._awaits_\($0.1)" }
                 let uses = calls[role.handle] != nil ? "true" : waits.isEmpty ? "false" : waits.joined(separator: " || ")
-                returnSites.append("public static var _awaits_\(role.handle): Swift.Bool { \(uses) }")
+                returnSites.append("public static var _awaits_\(role.handle): \(nativeBoolType) { \(uses) }")
             }
-            let signature = "public static var _operations_\(role.handle): Swift.Set<Swift.String>?"
+            let signature = "public static var _operations_\(role.handle): SwiftTLA.SystemLink._Operations?"
             guard let sent = system.sentOperations[role.handle] ?? [] else {
                 returnSites.append("\(signature) { nil }")
                 continue

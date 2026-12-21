@@ -280,7 +280,7 @@ extension SwiftEmitter {
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
         @_documentation(visibility: internal)
-        public static var _inputNames: [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
+        public static var _inputNames: [\(nativeStringType): \(nativeStringType)] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
         \(ownedProjection(fields: fields))
         \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
         \(formalCall)

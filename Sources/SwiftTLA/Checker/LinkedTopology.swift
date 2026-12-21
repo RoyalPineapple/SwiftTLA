@@ -26,6 +26,8 @@ public struct SystemLinkReference: Sendable {
 /// wire list. No value here enables a send. Every request still goes through its door.
 @_documentation(visibility: internal)
 public struct SystemLink: Equatable, Sendable {
+    public typealias _Operations = Set<String>
+
     var role: String
     var producers: [String]
     var receives: Bool
@@ -34,7 +36,7 @@ public struct SystemLink: Equatable, Sendable {
     var capacity: Int
     var returns: Bool
     /// Complete formal inputs for this physical service, or nil if any producer is unresolved.
-    var operations: Set<String>?
+    var operations: _Operations?
 
     public init(role: String, producers: [String], receives: Bool, handler: String?, dropped: Set<String>, capacity: Int,
                 returns: Bool = false, operations: Set<String>? = nil) {
