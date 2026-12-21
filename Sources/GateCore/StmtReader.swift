@@ -414,7 +414,19 @@ struct TypeReader {
         return .totalMap(try read(key), try read(value))
     }
 
+    private func formalDictionary(_ clause: GenericArgumentClauseSyntax?, at node: TypeSyntax) throws(Refusal) -> ModelType {
+        guard let args = clause?.arguments, args.count == 2,
+            case .type(let key)? = args.first?.argument, case .type(let value)? = args.last?.argument
+        else { throw expressions.refuse(node, "Write `FormalDictionary<Key, Value>` with the types of its keys and values.") }
+        return .dictionary(try read(key), try read(value))
+    }
+
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA",
+            qualified.name.text == "FormalDictionary", expressions.enums["SwiftTLA"] == nil, expressions.records["SwiftTLA"] == nil,
+            expressions.aliases["SwiftTLA"] == nil, expressions.modelName != "SwiftTLA" {
+            return try formalDictionary(qualified.genericArgumentClause, at: node)
+        }
         if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA",
             let tuple = TupleType(rawValue: qualified.name.text) {
             return .record(try tuple.read(qualified.genericArgumentClause, using: self, at: node))
@@ -468,6 +480,9 @@ struct TypeReader {
             case ("Bool", nil): return .bool
             case ("String", nil), ("FormalString", nil): return .string
             case ("Set", .type(let element)?): return .set(try read(element))
+            case ("FormalDictionary", _) where expressions.enums["FormalDictionary"] == nil && expressions.records["FormalDictionary"] == nil
+                && expressions.aliases["FormalDictionary"] == nil && expressions.modelName != "FormalDictionary":
+                return try formalDictionary(named.genericArgumentClause, at: node)
             case ("FormalSet", .type(let element)?) where named.genericArgumentClause?.arguments.count == 1
                 && expressions.enums["FormalSet"] == nil && expressions.records["FormalSet"] == nil && expressions.aliases["FormalSet"] == nil:
                 return .set(try read(element))
