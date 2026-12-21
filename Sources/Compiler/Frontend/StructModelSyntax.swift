@@ -117,11 +117,8 @@ package struct StructModelSyntax {
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
-        let constraints = claimNames(.constraint), transitions = claimNames(.actionConstraint)
-        facts.constraints = constraints.map(\.swiftName)
-        facts.actionConstraints = transitions.map(\.swiftName)
-        facts.stateConstraintNames = constraints.map(\.formalName)
-        facts.actionConstraintNames = transitions.map(\.formalName)
+        facts.constraints = claimNames(.constraint)
+        facts.actionConstraints = claimNames(.actionConstraint)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
         facts.views = claimProperties(.stateView)
         facts.fairnessGroups = claimProperties(.fairness)

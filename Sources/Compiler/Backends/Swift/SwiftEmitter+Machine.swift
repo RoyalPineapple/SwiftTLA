@@ -1469,18 +1469,6 @@ extension SwiftEmitter {
             + "try \(machine).isEnabled(_action) }, next: { try !\(machine).enabledActions().isEmpty }) { \(read) }"
     }
 
-    /// The author's `@ActionConstraint` methods, called on the state before the step with the state after it, conjoined in
-    /// source order as the compiled predicate conjoins its clauses. Nil when the model keeps the generated evaluation, or
-    /// when the clauses of the compiled predicate are not the recorded methods one for one.
-    func authoredActionConstraintBody(methods: [String], of query: CompiledStateQuery, configurationArguments: String) -> String? {
-        guard !methods.isEmpty, methods.count == query.clauseSourceOffsets.count else { return nil }
-        return """
-        let _model = try Self._authoredModel(state\(configurationArguments))
-        let _next = try Self._authoredModel(nextState\(configurationArguments))
-        return \(methods.map { "_model.`\($0)`(next: _next)" }.joined(separator: " && "))
-        """
-    }
-
     /// The author's `Position` for each location the process can stand at: a step or `.finished`.
     func authoredProcessDeclarations() throws -> String? {
         guard let process = model.surface.authoredStruct?.process else { return nil }
@@ -2019,23 +2007,20 @@ extension SwiftEmitter {
                 public var _hasUnfinishedProcess: \(nativeBoolType) { \(unfinished) }
                 """)
         }
-        declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
-        // The check report names the constraints that limited the search.
-        for (names, property) in [(model.surface.authoredStruct?.stateConstraintNames ?? [], "stateConstraintNames"),
-                                  (model.surface.authoredStruct?.actionConstraintNames ?? [], "actionConstraintNames")]
-            where !names.isEmpty {
-            let list = names.map { String(reflecting: $0) }.joined(separator: ", ")
+        let constraints = model.surface.authoredStruct?.constraints ?? []
+        let transitions = model.surface.authoredStruct?.actionConstraints ?? []
+        guard constraints.count == (program.behavior.constraint?.clauseSourceOffsets.count ?? 0),
+              transitions.count == (program.behavior.actionConstraint?.clauseSourceOffsets.count ?? 0) else {
+            throw unsupported("the checked constraints do not match the model's declarations")
+        }
+        declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(!transitions.isEmpty) }")
+        for (clauses, property) in [(constraints, "stateConstraintNames"), (transitions, "actionConstraintNames")] where !clauses.isEmpty {
+            let list = clauses.map { String(reflecting: $0.formalName) }.joined(separator: ", ")
             declarations += try fragments.declarations("public static var \(property): [\(nativeStringType)] { [\(list)] }")
         }
         if let constraint = program.behavior.constraint {
-            // A model that steps through its methods checks the author's own `@Constraint` properties.
-            let body: String
-            if let authored = authoredClaimBody(properties: model.surface.authoredStruct?.constraints ?? [], of: constraint,
-                configurationArguments: arguments) {
-                body = authored
-            } else {
-                body = try projectingStateOnce { emitter in try emitter.expression(constraint.expression) }
-            }
+            let read = constraints.map { "_model.`\($0.swiftName)`" }.joined(separator: " && ")
+            let body = authoredModelRead(read, enabledActions: constraint.enabledActions, configurationArguments: arguments)
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             private static func _constraintHolds(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
@@ -2048,29 +2033,14 @@ extension SwiftEmitter {
         } else {
             declarations += try fragments.declarations("public func satisfiesStateConstraint() throws -> \(nativeBoolType) { true }")
         }
-        if let actionConstraint = program.behavior.actionConstraint {
-            // A model that steps through its methods calls the author's own `@ActionConstraint` methods.
-            let body: String
-            if let authored = authoredActionConstraintBody(methods: model.surface.authoredStruct?.actionConstraints ?? [],
-                of: actionConstraint, configurationArguments: arguments) {
-                body = authored
-            } else {
-                let previousCheckingContextName = checkingContextName
-                checkingContextName = "context"
-                body = try projectingTransitionOnce(expression: { emitter in try emitter.expression(actionConstraint.expression) })
-                checkingContextName = previousCheckingContextName
-            }
+        if !transitions.isEmpty {
+            let read = transitions.map { "_model.`\($0.swiftName)`(next: _next)" }.joined(separator: " && ")
             declarations += try fragments.declarations("""
-            private static func _actionConstraintHolds(in state: Snapshot, nextState: Snapshot,
-                checking context: inout CheckingContext<CheckingRegisters>?\(configurationParameters)) throws -> \(nativeBoolType) {
-                \(body)
-            }
             public func satisfiesActionConstraint(to successor: Self,
                 checking context: inout CheckingContext<CheckingRegisters>) throws -> \(nativeBoolType) {
-                var run: CheckingContext<CheckingRegisters>? = context
-                defer { context = run! }
-                return try Self._actionConstraintHolds(in: _execution, nextState: successor._execution,
-                    checking: &run\(arguments))
+                let _model = try Self._authoredModel(_execution\(arguments))
+                let _next = try Self._authoredModel(successor._execution\(arguments))
+                return \(read)
             }
             """)
         } else {

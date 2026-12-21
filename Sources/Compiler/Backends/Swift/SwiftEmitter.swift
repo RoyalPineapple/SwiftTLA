@@ -469,12 +469,6 @@ struct SwiftEmitter {
         return (current + next, result)
     }
 
-    /// A single-expression body over `state` and `nextState` that projects each variable of each at most once.
-    mutating func projectingTransitionOnce(expression body: (inout SwiftEmitter) throws -> String) throws -> String {
-        let (declarations, value) = try projectingTransitionOnce(body)
-        return declarations.isEmpty ? value : (declarations + ["return \(value)"]).joined(separator: "\n")
-    }
-
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
 
     private func localValueBinding(named name: String, type: CompiledValueType, value: String,

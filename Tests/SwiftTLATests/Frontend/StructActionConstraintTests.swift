@@ -19,9 +19,9 @@ struct StructActionConstraintTests {
         #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.advance])
         #expect(graph.deadlockedStates.isEmpty)
 
-        let bundle = try compiledFixture(Model.self, in: "StructActionConstraintFixtures.swift").render().tlaBundle
-        #expect(bundle.tla.contains("ActionConstraint =="))
-        #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
+        let bundle = try CheckedTurn(Model.self, in: "StructActionConstraintFixtures.swift").bundle
+        #expect(bundle.tla.contains("permits == LET advanced == count' = count + 1 IN advanced /\\ flipped /= flipped' /\\ count' < 2"))
+        #expect(bundle.cfg.contains("ACTION_CONSTRAINT permits"))
     }
 
     @Test("Several action constraints all limit the search, and the report names each by its method or @TLAName")
