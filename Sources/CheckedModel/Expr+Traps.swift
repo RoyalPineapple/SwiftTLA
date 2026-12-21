@@ -56,24 +56,26 @@ extension Stmt {
     public var expressions: [Expr] {
         switch self {
         case .when(let test, _), .assertion(let test, _): [test]
-        case .assign(_, let value, _), .local(_, let value, _), .pick(_, let value, _): [value]
+        case .assign(_, let value, _), .send(_, let value, _), .local(_, let value, _), .pick(_, let value, _): [value]
         case .branch(let test, let then, let otherwise, _): [test] + (then + otherwise).flatMap(\.expressions)
         }
     }
 
-    /// The fields the statement assigns, on any path.
+    /// The fields the statement assigns, on any path. A send to a required
+    /// link has no local queue field until its owner resolves the requirement.
     public var writtenFields: Set<Int> {
         switch self {
         case .assign(let field, _, _): [field.index]
-        case .when, .assertion, .local, .pick: []
+        case .when, .assertion, .local, .pick, .send: []
         case .branch(_, let then, let otherwise, _): Set((then + otherwise).flatMap(\.writtenFields))
         }
     }
 
-    /// Whether the statement is `try #when`, or holds one on some path.
+    /// Whether the statement may refuse its containing action on some path,
+    /// including when a linked send cannot enter its inbox.
     public var refuses: Bool {
         switch self {
-        case .when, .pick: true
+        case .when, .pick, .send: true
         case .assign, .assertion, .local: false
         case .branch(_, let then, let otherwise, _): (then + otherwise).contains(where: \.refuses)
         }
