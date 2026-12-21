@@ -104,6 +104,7 @@ package final class ParserSession {
     var outputCases: [CompiledValueType] = []
     let sourceModelTypeName: String?
     let structActions: [StructModelSyntax.ActionMethod]
+    let structProcess: StructModelSyntax.ProcessMethod?
     private let primitiveBindings: ModelPrimitiveBindings
     /// The comparison tool can observe evaluated values in a module of assumptions alone.
     var recordsEvaluations = false
@@ -463,7 +464,7 @@ package final class ParserSession {
         modelTypeName: String? = nil, effectBinding: String? = nil,
         configurationFields: [AuthoredStateField] = [],
         authoredState: AuthoredStateBinding = .init(),
-        structActions: [StructModelSyntax.ActionMethod] = [], modelDeclaration: StructDeclSyntax? = nil,
+        structModel: StructModelSyntax? = nil,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
         constants: [ConstantDecl] = [], allowsUnboundValueNames: Bool = true, scope: TypedFacadeScope = .empty
@@ -476,8 +477,9 @@ package final class ParserSession {
         self.effectBinding = effectBinding
         self.configurationFields = configurationFields
         self.authoredState = authoredState
-        self.structActions = structActions
-        primitiveBindings = ModelPrimitiveBindings(model: modelDeclaration)
+        structProcess = structModel?.process
+        structActions = structModel.map { $0.actions + $0.procedures.flatMap(\.turns) } ?? []
+        primitiveBindings = ModelPrimitiveBindings(model: structModel?.model)
         self.armLocation = armLocation
         self.invariantLocation = invariantLocation
         self.constants = constants

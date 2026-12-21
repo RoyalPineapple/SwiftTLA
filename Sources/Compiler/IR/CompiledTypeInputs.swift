@@ -10,35 +10,6 @@ package struct CompiledEnums: Sendable {
         return members.count != values.count
     }
 
-    /// The TLA value of a projected read is determined by the declared integer cases.
-    func integerProjectionInput(_ rhs: IRExpr) -> IRExpr? {
-        guard rhs.operation == .convert, rhs.resultType == .int, rhs.children.count == 1 else { return nil }
-        let read = rhs.children[0]
-        guard read.children.isEmpty else { return nil }
-        switch read.operation {
-        case .stateVariable, .boundValue: break
-        default: return nil
-        }
-        guard let members = integerMembers(of: read.resultType) else { return nil }
-        for member in members {
-            var stack = [member]
-            guard (try? rhs.operation.apply(to: &stack, operandCount: 1)) != nil, stack == [member] else { return nil }
-        }
-        return read
-    }
-
-    private func integerMembers(of type: CompiledValueType) -> [CompiledValue]? {
-        let members: [CompiledValue]
-        switch type {
-        case .named(let name): members = cases[name]?.map(\.value) ?? []
-        case .finite(let values): members = values
-        default: return nil
-        }
-        guard !members.isEmpty, members.allSatisfy({ if case .integer = $0 { true } else { false } })
-        else { return nil }
-        return members
-    }
-
     /// The values that a finite type declares, in order; nil for a type that declares none.
     func declaredMembers(of type: CompiledValueType) -> [CompiledValue]? {
         let members: [CompiledValue]

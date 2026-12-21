@@ -42,6 +42,7 @@ struct IndependentMemberCheckTests {
             case .assertion: "assert"
             case .pick: "pick"
             case .assign: "assign"
+            case .send: "send"
             case .local: "let"
             case .branch: "if"
             }

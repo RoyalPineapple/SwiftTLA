@@ -153,6 +153,22 @@ struct RetiredCallerTLCTests {
 }
 
 extension CheckedOutputTLCTests {
+    private struct RetiredCallerCursor {
+        var current: Event.State
+        let edges: [Event]
+        let projection: RetiredCallerTLCTests.Projection
+
+        mutating func advance(_ expected: RetiredCallerTLCTests.Snapshot, enabled: Set<String>, taking action: String) throws {
+            let actual = try projection.state(current)
+            #expect(actual == expected, "\(current.value)")
+            let choices = edges.filter { $0.source?.value == current.value }
+            #expect(Set(choices.compactMap { $0.action?.name }) == enabled, "\(current.value)")
+            let selected = choices.filter { $0.action?.name == action }
+            try #require(selected.count == 1, "\(action) from \(current.value)")
+            current = try #require(selected.first?.target)
+        }
+    }
+
     @Test func retiredCallRoutesSurviveRemovalButCannotResumeTheNewCopy() throws {
         let model = try RetiredCallerTLCTests.read()
         let projection = try RetiredCallerTLCTests.Projection(model)
@@ -194,44 +210,36 @@ extension CheckedOutputTLCTests {
         // at each boundary rule out a premature resume, an absent-copy turn, or an
         // extra delivery; all record fields and both FIFO sequences are compared.
         for servedBeforeRemoval in [false, true] {
-            var current = start
-            func advance(_ expected: RetiredCallerTLCTests.Snapshot, enabled: Set<String>, taking action: String) throws {
-                #expect(try p.state(current) == expected, "\(current.value)")
-                let choices = edges.filter { $0.source?.value == current.value }
-                #expect(Set(choices.compactMap { $0.action?.name }) == enabled, "\(current.value)")
-                let selected = choices.filter { $0.action?.name == action }
-                try #require(selected.count == 1, "\(action) from \(current.value)")
-                current = try #require(selected.first?.target)
-            }
-            try advance(.init(phase: 0, available: true, buyer: nil, inbox: [], outbox: []), enabled: ["add"], taking: "add")
-            try advance(.init(phase: 1, available: true, buyer: p.fresh, inbox: [], outbox: []),
+            var cursor = RetiredCallerCursor(current: start, edges: edges, projection: p)
+            try cursor.advance(.init(phase: 0, available: true, buyer: nil, inbox: [], outbox: []), enabled: ["add"], taking: "add")
+            try cursor.advance(.init(phase: 1, available: true, buyer: p.fresh, inbox: [], outbox: []),
                 enabled: ["remove", p.send], taking: p.send)
-            try advance(.init(phase: 1, available: true, buyer: p.waiting, inbox: [.request], outbox: []),
+            try cursor.advance(.init(phase: 1, available: true, buyer: p.waiting, inbox: [.request], outbox: []),
                 enabled: ["remove", p.serve], taking: servedBeforeRemoval ? p.serve : "remove")
             if servedBeforeRemoval {
-                try advance(.init(phase: 1, available: false, buyer: p.waiting, inbox: [], outbox: [.answer]),
+                try cursor.advance(.init(phase: 1, available: false, buyer: p.waiting, inbox: [], outbox: [.answer]),
                     enabled: ["remove", p.deliver], taking: "remove")
             }
             let oldInbox: [RetiredCallerTLCTests.Message] = servedBeforeRemoval ? [] : [.oldRequest]
             let oldOutbox: [RetiredCallerTLCTests.Message] = servedBeforeRemoval ? [.oldAnswer] : []
             let oldWire = servedBeforeRemoval ? p.deliver : p.serve
-            try advance(.init(phase: 2, available: !servedBeforeRemoval, buyer: nil, inbox: oldInbox, outbox: oldOutbox),
+            try cursor.advance(.init(phase: 2, available: !servedBeforeRemoval, buyer: nil, inbox: oldInbox, outbox: oldOutbox),
                 enabled: ["replace", oldWire], taking: "replace")
-            try advance(.init(phase: 3, available: !servedBeforeRemoval, buyer: p.fresh, inbox: oldInbox, outbox: oldOutbox),
+            try cursor.advance(.init(phase: 3, available: !servedBeforeRemoval, buyer: p.fresh, inbox: oldInbox, outbox: oldOutbox),
                 enabled: [p.send, oldWire], taking: p.send)
             if !servedBeforeRemoval {
-                try advance(.init(phase: 3, available: true, buyer: p.waiting, inbox: [.oldRequest, .request], outbox: []),
+                try cursor.advance(.init(phase: 3, available: true, buyer: p.waiting, inbox: [.oldRequest, .request], outbox: []),
                     enabled: [p.serve], taking: p.serve)
             }
-            try advance(.init(phase: 3, available: false, buyer: p.waiting, inbox: [.request], outbox: [.oldAnswer]),
+            try cursor.advance(.init(phase: 3, available: false, buyer: p.waiting, inbox: [.request], outbox: [.oldAnswer]),
                 enabled: [p.serve, p.deliver], taking: p.deliver)
-            try advance(.init(phase: 3, available: false, buyer: p.waiting, inbox: [.request], outbox: []),
+            try cursor.advance(.init(phase: 3, available: false, buyer: p.waiting, inbox: [.request], outbox: []),
                 enabled: [p.serve], taking: p.serve)
-            try advance(.init(phase: 3, available: false, buyer: p.waiting, inbox: [], outbox: [.refusal]),
+            try cursor.advance(.init(phase: 3, available: false, buyer: p.waiting, inbox: [], outbox: [.refusal]),
                 enabled: [p.deliver], taking: p.deliver)
-            try advance(.init(phase: 3, available: false, buyer: p.ready, inbox: [], outbox: []),
+            try cursor.advance(.init(phase: 3, available: false, buyer: p.ready, inbox: [], outbox: []),
                 enabled: [p.commit], taking: p.commit)
-            try advance(.init(phase: 3, available: false, buyer: p.done, inbox: [], outbox: []),
+            try cursor.advance(.init(phase: 3, available: false, buyer: p.done, inbox: [], outbox: []),
                 enabled: [p.terminating], taking: p.terminating)
         }
     }

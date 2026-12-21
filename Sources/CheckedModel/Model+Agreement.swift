@@ -228,6 +228,13 @@ extension Model {
                 try require(fields.indices.contains(id.index), "no field \(id.index)")
                 let field = fields[id.index]
                 try require(field.type == value.type, "\(field.name.swift) is \(field.type), assigned \(value.type)")
+            case .send(let requirement, let message, _):
+                try require(!requirement.isEmpty, "A linked send needs a requirement name")
+                try check(message, parameters: parameters)
+                guard case .enumeration(let inputs) = message.type, inputs.name.hasSuffix(".Input"), inputs.tagged,
+                      inputs.tagField == nil, !inputs.isUnion, !inputs.cases.isEmpty else {
+                    throw Expr.Malformed(description: "A linked send needs a checked input message")
+                }
             case .pick(let id, let values, _):
                 try check(values, parameters: parameters)
                 try require(locals.indices.contains(id.index), "no local \(id.index)")

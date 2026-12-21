@@ -2,10 +2,23 @@
 import Testing
 
 struct InjectedOneWayTests {
+    private typealias Owner = InjectedOneWayOwner
+    private typealias Machine = Owner.Machine
+
+    private func take(_ action: Machine.Action, on machine: inout Machine) throws -> RecordedTurn {
+        let before = machine.snapshot
+        try machine.step(action)
+        let recorded = try machine._recordedTurn(action, from: before, to: machine.snapshot)
+        return try #require(recorded)
+    }
+
+    private func service(_ machine: Machine) throws -> MixedService.Machine {
+        let member = machine.snapshot.members.compactMap { $0.base as? MixedService.Machine }.first
+        return try #require(member)
+    }
+
     @Test("Injected and forwarded one-way sends use only the declaring service's inbox")
     func sharedInbox() throws {
-        typealias Owner = InjectedOneWayOwner
-        typealias Machine = Owner.Machine
         let routes = Owner._SwiftTLASystem._links
         try #require(routes.count == 1)
         let route = try #require(routes.first)
@@ -20,21 +33,15 @@ struct InjectedOneWayTests {
         try Machine.validateRoutes(routes)
 
         var machine = try Machine.makeMachine()
-        func take(_ action: Machine.Action) throws -> RecordedTurn {
-            let before = machine.snapshot
-            try machine.step(action)
-            return try #require(try machine._recordedTurn(action, from: before, to: machine.snapshot))
-        }
-        func service() throws -> MixedService.Machine {
-            try #require(machine.snapshot.members.compactMap { $0.base as? MixedService.Machine }.first)
-        }
-        #expect(try !service().state.available)
+        let initialService = try service(machine)
+        #expect(!initialService.state.available)
 
-        let direct = try take(.refreshDirect)
+        let direct = try take(.refreshDirect, on: &machine)
         #expect(machine.snapshot.queues.map(\.count) == [1])
-        let forwarded = try take(.refreshForwarded)
+        let forwarded = try take(.refreshForwarded, on: &machine)
         #expect(machine.snapshot.queues.map(\.count) == [2])
-        #expect(try !service().state.available)
+        let waitingService = try service(machine)
+        #expect(!waitingService.state.available)
         let model = try machine._systemModel()
         #expect(model.direct.requested && model.forwarded.client.requested)
 
@@ -51,14 +58,17 @@ struct InjectedOneWayTests {
         var delivered: [RecordedTurn.Message] = []
         for remaining in [1, 0] {
             let action = Machine.Action.deliver_self__send_service
-            #expect(try machine.formalCall(for: action).name == "deliver_self__send_service")
-            let turn = try take(action)
+            let call = try machine.formalCall(for: action)
+            #expect(call.name == "deliver_self__send_service")
+            let turn = try take(action, on: &machine)
             delivered += turn.events.delivered
             #expect(turn.events.queued.isEmpty)
             #expect(machine.snapshot.queues.map(\.count) == [remaining])
-            #expect(try service().state.available)
+            let deliveredService = try service(machine)
+            #expect(deliveredService.state.available)
         }
         #expect(delivered == queued)
-        #expect(try !machine.isEnabled(.deliver_self__send_service))
+        let canDeliver = try machine.isEnabled(.deliver_self__send_service)
+        #expect(!canDeliver)
     }
 }
