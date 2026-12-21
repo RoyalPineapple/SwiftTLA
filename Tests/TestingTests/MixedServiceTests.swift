@@ -21,7 +21,11 @@ struct MixedServiceTests {
         #expect(throws: LinkedPlanError.self) {
             try MixedServiceOwner.Machine.validateRoutes([phantomReturn])
         }
-        let report = try await #check(MixedServiceOwner.self)
+        let report = try await mixedServiceReport()
         #expect(report.claims["service.refreshed"] == .reached)
     }
+}
+
+private func mixedServiceReport() async throws -> SwiftTLATesting.CheckReport {
+    try await #check(MixedServiceOwner.self)
 }
