@@ -594,9 +594,9 @@
   {
     "id": "derived-key-symmetry-ignores-the-configuration",
     "construct": "TLA+ export: symmetry derived from a key type parameter",
-    "file": "Sources/Compiler/Backends/TLA/DerivedKeySymmetry.swift",
-    "find": "                if configuration.allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
-    "replace": "                if configuration.prefix(0).allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "file": "Sources/SwiftTLA/Formal/KeySymmetry.swift",
+    "find": "                if configuration.allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
+    "replace": "                if configuration.prefix(0).allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
     "expect_layer": "tests",
     "expect_test": "DerivedKeySymmetryTests",
     "why": "The derivation no longer compares the configured values, so a key the configuration names (RootedVisit's first: Key, KeyedClosure's ordered seeds) is treated as interchangeable and TLC gets Permutations(Key): an unsound reduction. The class tests read one class, and the commutation witness finds a renaming that moves `first` and does not commute with the generated machine's steps."
