@@ -146,12 +146,18 @@ public enum Gate {
                     reader.members[name] = members[id]
                     reader.targets[name] = read[id]
                 }
+                let header: Name
+                do { header = try modelHeader(declaration, names: macros.names) } catch {
+                    let refusal = ExprReader(file: file).refuse(error.source, error.message)
+                    diagnostics.append(Diagnostic(refusal, locations[file]!))
+                    continue
+                }
                 let issues = authoringDiagnostics(in: declaration, nestedInModel: owners[declaration.id] != nil, modelNames: macros.names)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]!))
                 }
-                if issues.isEmpty, let result = reader.read(declaration) {
+                if issues.isEmpty, let result = reader.read(declaration, named: header) {
                     read[declaration.id] = result.model
                     members[declaration.id] = result.member
                 }

@@ -39,7 +39,7 @@ struct ModelReader {
         let member: Member
     }
 
-    mutating func read(_ declaration: StructDeclSyntax) -> Read? {
+    mutating func read(_ declaration: StructDeclSyntax, named name: Name) -> Read? {
         resolvedProcess = nil
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A struct may contain an enum and an enum may carry a struct declared later.
@@ -1217,7 +1217,6 @@ struct ModelReader {
         }
         guard refusals.isEmpty else { return nil }
         do {
-            let name = Name(declaration.name.text, tla: try ModelReader.rename(declaration.attributes, expressions))
             // One pool of ids for each model held in copies, sized by the bound given for its property; and the pools of
             // the members, whose ids the holder's state holds too.
             var pools: [Model.Pool] = []

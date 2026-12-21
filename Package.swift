@@ -71,6 +71,7 @@ let package = Package(
         ], path: "Tests/ExportTests", exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
+            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLAStandardLibraries",
             "SwiftTLACheckedModel", "SwiftTLAOutputGraph", "SwiftTLAFormalStrings",
