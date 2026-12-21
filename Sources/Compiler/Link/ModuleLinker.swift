@@ -422,7 +422,7 @@ package struct ModuleLinker: Sendable {
       switch action {
       case .assign(_, let value), .guard_(let value), .authoredGuard(let value, _), .queueCapacityGuard(let value):
         return value.freeVariableNames
-      case .unchanged:
+      case .authoredTurn, .unchanged:
         return []
       case .existsAction(let name, let set, let body):
         return set.freeVariableNames.union(actionFreeNames(body).subtracting([name]))

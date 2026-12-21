@@ -56,6 +56,9 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
+    /// A complete, assertion-free process can bind directly to the checked
+    /// turns. Effect payload layouts still come from request lowering.
+    let turnIdentity: String?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [FunctionDeclSyntax]
@@ -104,6 +107,7 @@ package struct StructModelSyntax {
             default: break
             }
         }
+        facts.turnIdentity = turnIdentity
         facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.linkedOperations = process?.linkedOperations ?? [:]
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
@@ -372,8 +376,17 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
+        let identity: String?
+        if let process, let resolved = checked.model, effects == nil,
+           process.checked.steps.allSatisfy({ index in
+               resolved.actions[index].body.allSatisfy { $0.assertionSites.isEmpty }
+           }) {
+            identity = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
+        } else {
+            identity = nil
+        }
         return Self(model: model, state: state, settings: configuration, constants: constants,
-            derived: derived, process: process, checkedModel: checked.model,
+            derived: derived, process: process, checkedModel: checked.model, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,

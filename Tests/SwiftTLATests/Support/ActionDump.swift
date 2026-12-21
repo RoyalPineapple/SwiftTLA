@@ -52,6 +52,7 @@ private struct ActionDumper {
     mutating func append(_ action: IRAction, _ scope: Scope) {
         switch action {
         case .assign(let target, let value): write("commit \(field(target)) = \(text(value, scope))", scope)
+        case .authoredTurn(let turn): write("turn \(turn.method)", scope)
         case .unchanged(let target): write("keep \(field(target))", scope)
         case .guard_(let condition):
             if condition.booleanConstant != true { write("guard \(text(condition, scope))", scope) }

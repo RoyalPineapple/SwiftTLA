@@ -197,7 +197,7 @@ private struct LoweredGrowth: Sendable {
             switch action {
             case .assign(_, let value), .guard_(let value):
                 pendingExpressions.append(value)
-            case .unchanged: break
+            case .authoredTurn, .unchanged: break
             case .define(_, let value, let child):
                 definitions += 1
                 pendingExpressions.append(value)

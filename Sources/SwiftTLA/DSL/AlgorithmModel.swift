@@ -109,6 +109,7 @@ package struct AlgorithmModel: Sendable {
         func component(_ value: AlgorithmComponentModel) -> AlgorithmComponentModel {
             switch value {
             case .step(let step):
+                if step.method != nil { return value }
                 if let scalarRoots, let statements = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
                     binding: binding) {
                     return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,
@@ -337,20 +338,51 @@ package struct AlgorithmStateModel: Sendable {
 package struct AlgorithmStepModel: Sendable {
     package enum Origin: Sendable { case plusCal, checkedSwiftTurn }
 
+    package struct Method: Sendable {
+        package let turn: AuthoredTurn
+        package let entry: Bool
+        package let omitsPosition: Bool
+    }
+
+    private enum Body: Sendable {
+        case algorithm([AlgorithmStatementModel], Origin)
+        case method(Method)
+    }
+
     package let label: AlgorithmLabelModel
-    package let statements: [AlgorithmStatementModel]
+    private let body: Body
+
+    package var method: Method? {
+        guard case .method(let value) = body else { return nil }
+        return value
+    }
+
+    /// The algorithm statements to schedule. A Swift method owns its whole
+    /// transition, including the control transfer, and has none to schedule.
+    package var statements: [AlgorithmStatementModel] {
+        guard case .algorithm(let values, _) = body else { return [] }
+        return values
+    }
     /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
     /// false condition advances to the following step.
     package let loopCondition: StateExpr?
     /// Checked Swift turns use authored sequential assignment semantics.
-    package let origin: Origin
+    package var origin: Origin {
+        guard case .algorithm(_, let origin) = body else { return .checkedSwiftTurn }
+        return origin
+    }
+
+    package init(label: AlgorithmLabelModel, turn: AuthoredTurn, entry: Bool, omitsPosition: Bool) {
+        self.label = label
+        self.body = .method(.init(turn: turn, entry: entry, omitsPosition: omitsPosition))
+        self.loopCondition = nil
+    }
 
     package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil,
                  origin: Origin = .plusCal) {
         self.label = label
-        self.statements = statements
+        self.body = .algorithm(statements, origin)
         self.loopCondition = loopCondition
-        self.origin = origin
     }
 }
 

@@ -882,7 +882,7 @@ package struct TypeChecker: Sendable {
             let checked = try checkOperand(expression, expected: variables[id] ?? .unknown)
             variables[id] = try CompiledValueType.merge(variables[id] ?? .unknown, checked.resultType)
             return .leaf(.assign(id, checked))
-        case .unchanged: return .leaf(action)
+        case .authoredTurn, .unchanged: return .leaf(action)
         case .guard_(let expression):
             return .leaf(.guard_(try checkOperand(expression, expected: .bool).recordingGuard(expression.guardObservation)))
         case .and(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .and(children[0], children[1]) }

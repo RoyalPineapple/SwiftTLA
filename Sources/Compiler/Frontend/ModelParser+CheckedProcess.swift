@@ -85,6 +85,10 @@ extension ParserSession {
             let owner = call.frame?.procedure
             declarationLocations.actions[call.action, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
             let label = AlgorithmLabelModel(name: call.sourceLabel)
+            if let identity = model.turnIdentity {
+                let reference = AuthoredTurn(index: index, method: call.name, identity: identity)
+                return (owner, .init(label: label, turn: reference, entry: plan.entry == index, omitsPosition: plan.canOmitPosition))
+            }
             let bindings = CheckedCall(process: process, plan: plan, source: action.function, index: index)
             let completed: [AlgorithmStatementModel]
             if let invocation = call.call {

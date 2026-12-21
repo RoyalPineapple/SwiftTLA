@@ -27,7 +27,22 @@ package enum ActionDefinition: Hashable, Sendable {
     }
 }
 
+/// One checked process turn. Its authored method and continuation publish
+/// the entire snapshot together.
+package struct AuthoredTurn: Hashable, Sendable {
+    package let index: Int
+    package let method: String
+    package let identity: String
+
+    package init(index: Int, method: String, identity: String) {
+        self.index = index
+        self.method = method
+        self.identity = identity
+    }
+}
+
 package indirect enum ActionExpr: Hashable, Sendable {
+    case authoredTurn(AuthoredTurn)
     case assign(ActionTarget, StateExpr)
     case unchanged(ActionTarget)
     case guard_(StateExpr)
@@ -110,7 +125,7 @@ extension ActionExpr {
         }
         switch self {
         case .assign(let target, let value): return .assign(target, state(value))
-        case .unchanged: return self
+        case .authoredTurn, .unchanged: return self
         case .guard_(let condition): return .guard_(state(condition))
         case .authoredGuard(let condition, let offset): return .authoredGuard(state(condition), armOffset: offset)
         case .queueCapacityGuard(let condition): return .queueCapacityGuard(state(condition))
@@ -126,11 +141,15 @@ extension ActionExpr {
         }
     }
 
-    package var scopeNames: Set<String> {
+    package var scopeNames: Set<String> { frameScope.names }
+
+    var frameScope: (names: Set<String>, containsTurn: Bool) {
+        var containsTurn = false
         var pending = [self]
         var names: Set<String> = []
         while let action = pending.popLast() {
             switch action {
+            case .authoredTurn: containsTurn = true
             case .assign(let target, let value):
                 if case .named(let name) = target { names.insert(name) }
                 names.formUnion(value.freeVariableNames)
@@ -153,7 +172,7 @@ extension ActionExpr {
             case .and(let lhs, let rhs), .or(let lhs, let rhs): pending.append(contentsOf: [lhs, rhs])
             }
         }
-        return names
+        return (names, containsTurn)
     }
 }
 
@@ -195,6 +214,7 @@ package func renameVar(_ from: String, to: String, in action: ActionExpr) -> Act
     func r(_ s: StateExpr) -> StateExpr { renameVar(from, to: to, in: s) }
     func ra(_ a: ActionExpr) -> ActionExpr { renameVar(from, to: to, in: a) }
     switch action {
+    case .authoredTurn: return action
     case .assign(let target, let e): return .assign(rename(target), r(e))
     case .unchanged(let target): return .unchanged(rename(target))
     case .guard_(let e): return .guard_(r(e))

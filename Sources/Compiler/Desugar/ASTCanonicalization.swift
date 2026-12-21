@@ -101,7 +101,7 @@ private func hasScheduledWriteAndFork(_ action: ActionExpr) -> Bool {
         case .and(let left, let right):
             pending.append(right)
             pending.append(left)
-        case .assign, .unchanged, .guard_, .authoredGuard, .queueCapacityGuard:
+        case .authoredTurn, .assign, .unchanged, .guard_, .authoredGuard, .queueCapacityGuard:
             break
         }
         if sawWrite && sawFork { return true }
@@ -205,6 +205,8 @@ private func actionKey(
                 stateKey(value, environment: environment, next: &next)
             }
             switch expression {
+            case .authoredTurn(let turn):
+                parts.append(typeKeyNode("authoredTurn", [String(turn.index), turn.method, turn.identity]))
             case .assign(let variable, let value):
                 parts.append("assign(\(variable),\(state(value)))")
             case .unchanged(let variable):

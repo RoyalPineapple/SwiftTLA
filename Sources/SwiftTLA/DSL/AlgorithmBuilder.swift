@@ -774,6 +774,8 @@ package struct Algorithm: Sendable, SpecComponent {
     package func droppingUncalledProcedures() -> Algorithm {
         let procedures = model.procedures
         guard !procedures.isEmpty else { return self }
+        // Gate supplies exactly the live procedure frames for method turns.
+        if procedures.contains(where: { $0.steps.contains { $0.method != nil } }) { return self }
         func calls(_ statements: [AlgorithmStatementModel]) -> [String] {
             statements.flatMap { statement -> [String] in
                 switch statement {

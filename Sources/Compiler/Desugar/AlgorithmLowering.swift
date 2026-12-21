@@ -225,7 +225,7 @@ enum AlgorithmLowerer {
                     .union(partial, domain)
                 }
             let controlCases = processes.enumerated().flatMap { processIndex, process -> [StateExpr] in
-                guard let first = process.steps.first else { return [] }
+                guard let first = process.steps.first(where: { $0.method?.entry == true }) ?? process.steps.first else { return [] }
                 let control = ControlFlow(
                     algorithm: algorithm.name,
                     owner: .process(algorithm: algorithm.name, ordinal: processIndex, typeName: process.typeName)
@@ -307,7 +307,16 @@ enum AlgorithmLowerer {
         var generatedAssertionInvariants: [NamedStatePredicate] = []
         var fairness: [FairnessCondition] = []
         var actions = processes.enumerated().flatMap { processIndex, process in
-            process.steps.enumerated().map { index, atomic in
+            process.steps.enumerated().map { index, atomic -> NamedAction in
+                let bindings: [ActionBinding]
+                switch process.population {
+                case .fixed: bindings = []
+                case .family(let domain):
+                    bindings = [ActionBinding(name: processBinding.rawValue, domain: domain, generatedSwiftType: process.typeName)]
+                }
+                if let method = atomic.method {
+                    return NamedAction(name: atomic.label.name, body: .authoredTurn(method.turn), bindings: bindings)
+                }
                 let controlOwner = ControlOwner.process(
                     algorithm: algorithm.name,
                     ordinal: processIndex,
@@ -342,17 +351,9 @@ enum AlgorithmLowerer {
                         .functionApply(.programCounter, .variable(processBinding.rawValue)),
                         control.location(atomic.label.name))), body)
                     : body
-                let bindings: [ActionBinding]
-                let action: ActionExpr
-                switch process.population {
-                case .fixed(let id):
-                    bindings = []
-                    action = guarded.substitutingVariable(processBinding.rawValue, with: id)
-                case .family(let domain):
-                    bindings = [ActionBinding(name: processBinding.rawValue, domain: domain,
-                        generatedSwiftType: process.typeName)]
-                    action = guarded
-                }
+                let action = process.population.fixedID.map {
+                    guarded.substitutingVariable(processBinding.rawValue, with: $0)
+                } ?? guarded
                 let generatedAction = NamedAction(
                     name: requiresProgramCounter ? atomic.label.name : processNames[processIndex],
                     body: ActionNormalization.complete(action, variables: variables),
@@ -382,12 +383,17 @@ enum AlgorithmLowerer {
         }
 
         let procedureActions = procedures.flatMap { procedure in
-            procedure.steps.enumerated().map { index, atomic in
+            procedure.steps.enumerated().map { index, atomic -> NamedAction in
                 let control = ControlFlow(
                     algorithm: algorithm.name,
                     owner: .procedure(algorithm: algorithm.name, name: procedure.name)
                 )
                 let label = emittedLabel(atomic.label.name, owner: procedure)
+                let bindings = [ActionBinding(name: processBinding.rawValue, domain: controlDomain(processes),
+                    generatedSwiftType: procedureProcessType)]
+                if let method = atomic.method {
+                    return NamedAction(name: label, body: .authoredTurn(method.turn), bindings: bindings)
+                }
                 let nextLabel = procedure.steps.indices.contains(index + 1)
                     ? control.location(procedure.steps[index + 1].label.name)
                     : control.finished
@@ -416,11 +422,7 @@ enum AlgorithmLowerer {
                 return NamedAction(
                     name: label,
                     body: ActionNormalization.complete(.and(.guard_(guardExpression), body), variables: variables),
-                    bindings: [ActionBinding(
-                        name: processBinding.rawValue,
-                        domain: controlDomain(processes),
-                        generatedSwiftType: procedureProcessType
-                    )]
+                    bindings: bindings
                 )
             }
         }
@@ -528,6 +530,7 @@ enum AlgorithmLowerer {
     }
 
     private static func isControlFreeLoop(_ steps: [AlgorithmStepModel]) -> Bool {
+        if steps.count == 1, let method = steps[0].method { return method.omitsPosition }
         guard steps.count == 1, let condition = steps[0].loopCondition,
               case .value(.bool(true)) = condition else { return false }
         return !containsControlTransfer(steps[0].statements)
@@ -621,7 +624,7 @@ enum AlgorithmLowerer {
                 ))
             }
         }
-        guard let first = steps.first else {
+        guard let first = steps.first(where: { $0.method?.entry == true }) ?? steps.first else {
             var result = TLASpec(
                 name: algorithm.name,
                 variables: sharedVariables + procedureVariables,
@@ -681,6 +684,10 @@ enum AlgorithmLowerer {
                     sourceName: CompilerControlSymbol.done.rawValue
                 ))
             let label = emittedLabel(atomic.label.name, owner: owner)
+            if let method = atomic.method {
+                actions.append(NamedAction(name: label, body: .authoredTurn(method.turn)))
+                continue
+            }
             let continuation = atomic.loopCondition == nil ? nextLabel : control.location(atomic.label.name)
             let statements = lower(
                 atomic.statements,

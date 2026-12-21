@@ -77,6 +77,7 @@ package struct GeneratedSurface: Sendable {
         package var isGeneric = false
         /// A sibling-dependent declaration cannot rule out queries in a returned value.
         var needsReplyContext = false
+        var turnIdentity: String?
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.
@@ -226,6 +227,19 @@ package final class MacroCompilation: Sendable {
         for entry in api.actions {
             let id = entry.compiledAction
             let action = program[id]
+            if case .authoredTurn(let reference) = action.body {
+                guard turns.indices.contains(reference.index), turns[reference.index].action == action.declaration.name,
+                      turns[reference.index].name == reference.method, authored?.turnIdentity == reference.identity,
+                      !action.isTermination else {
+                    throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                        path: "actions.\(action.declaration.name)", expected: "the checked method and its process position",
+                        actual: "a turn from another process or declaration", nextSafeAction: "Recompile the model declaration.")
+                }
+            } else if authored?.turnIdentity != nil, indices[action.declaration.name] != nil {
+                throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                    path: "actions.\(action.declaration.name)", expected: "a checked process turn",
+                    actual: "a missing method reference", nextSafeAction: "Recompile the model declaration.")
+            }
             if let index = indices[action.declaration.name] {
                 let turn = turns[index]
                 ordered[index] = entry

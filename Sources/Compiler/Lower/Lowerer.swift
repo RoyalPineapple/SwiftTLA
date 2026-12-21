@@ -1959,6 +1959,8 @@ struct Lowerer {
                         assignmentTarget(target, scope: scope, at: "\(taskPath).assign"),
                         lower(value, at: "\(taskPath).value", scope: scope)
                     ))
+                case .authoredTurn(let reference):
+                    lowered.append(.authoredTurn(reference))
                 case .unchanged(let target):
                     lowered.append(try .unchanged(assignmentTarget(target, scope: scope, at: "\(taskPath).unchanged")))
                 case .authoredGuard(let condition, let offset):

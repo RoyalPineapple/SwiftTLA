@@ -227,7 +227,7 @@ import Testing
                 pending.append(first)
             case .existsAction(_, _, let child):
                 pending.append(child)
-            case .assign, .guard_, .unchanged:
+            case .assign, .guard_, .unchanged, .authoredTurn:
                 break
             }
         }

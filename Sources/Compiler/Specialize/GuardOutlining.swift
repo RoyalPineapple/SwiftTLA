@@ -50,7 +50,7 @@ package struct GuardOutlining: Sendable {
                     uses.append((predicate, key, arguments))
                     counts[key, default: 0] += 1
                 }
-            case .assign, .unchanged: break
+            case .authoredTurn, .assign, .unchanged: break
             }
         }
         var indices: [[Node]: Int] = [:]
