@@ -311,13 +311,19 @@ public protocol _PublicActionChecking: GeneratedModelMachine where State: Sendab
                                    configuration: Configuration) throws -> [PublicActionResult]
 }
 
-/// `State` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
-public protocol ConfiguredGeneratedModel: StateMachine {
+/// A member needs only the legal starts for its configuration. Composed
+/// machines have those starts without a flat generated state constructor.
+@_documentation(visibility: internal)
+public protocol _ConfiguredStarts: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration
+    static func initialMachines(configuration: Configuration) throws -> [Self]
+}
+
+/// `State` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
+public protocol ConfiguredGeneratedModel: _ConfiguredStarts {
     associatedtype State
     associatedtype RefinementState: GeneratedModelFields = State
     var state: State { get }
-    static func initialMachines(configuration: Configuration) throws -> [Self]
     static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self
 }
 

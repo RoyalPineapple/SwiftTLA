@@ -172,7 +172,7 @@ extension SystemMemberMachine {
 }
 
 /// The machine of a member without a Configuration: its starts need nothing from the model holding it. A member with
-/// a Configuration is a `ConfiguredGeneratedModel`, and the model holding it builds that Configuration from its own.
+/// a Configuration supplies `_ConfiguredStarts`, and the model holding it builds that Configuration from its own.
 public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine {
     static func initialMachines() throws -> [Self]
 }
@@ -1120,7 +1120,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 
     /// The box `role` of a member with a Configuration: `configuration` builds it from the Configuration of the model
     /// holding it, as that model's init builds the member.
-    public init<Machine: SystemMemberMachine & ConfiguredGeneratedModel>(
+    public init<Machine: SystemMemberMachine & _ConfiguredStarts>(
         _: Machine.Type, role: String,
         configuration: @escaping @Sendable (Spec.Configuration) throws -> Machine.Configuration, linked: Bool = false,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,

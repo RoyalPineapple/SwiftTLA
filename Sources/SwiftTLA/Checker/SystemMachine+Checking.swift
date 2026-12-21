@@ -444,6 +444,10 @@ extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
 }
 
 /// A system without a Configuration starts as a member with nothing from the model holding it.
+extension SystemMachine: _ConfiguredStarts {
+    public typealias Configuration = Spec.Configuration
+}
+
 extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuration == EmptyModelConfiguration {}
 
 /// A system as a member of a system. Its inputs are its passed-through actions, its effects its passed-through
