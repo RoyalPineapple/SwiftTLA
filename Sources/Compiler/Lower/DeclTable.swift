@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACheckedModel
 
 package struct CompiledDeclaration: Hashable, Sendable {
     package enum Kind: String, Hashable, Sendable {
@@ -417,16 +418,8 @@ package struct DeclTable: Hashable, Sendable {
                 )
             )
         }
-        let counts = Dictionary(grouping: labels, by: \.sourceName).mapValues(\.count)
-        var used = Set(labels.map(\.sourceName))
-        for index in labels.indices {
-            let source = labels[index].sourceName
-            // A label also becomes an action name in the exported module.
-            guard counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source else { continue }
-            var name = "__pcal_location_\(index)"
-            while !used.insert(name).inserted { name += "_" }
-            labels[index].formalName = name
-        }
+        let formal = SwiftTLACheckedModel.Model.Process.formalLocations(labels.map(\.sourceName)) { tlaDeclarationStem($0) != $0 }
+        for index in labels.indices { labels[index].formalName = formal[index] }
         return labels
     }
 
