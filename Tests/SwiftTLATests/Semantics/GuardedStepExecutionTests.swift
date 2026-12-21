@@ -1,13 +1,10 @@
-import SwiftTLACompilerSupport
+import SwiftTLACheckedModel
+import SwiftTLAGateCore
 import Foundation
 import Testing
 import SwiftTLAExport
 @testable import UpstreamParity
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 
 struct GuardedStepExecutionTests {
     @Test("The first matching arm wins, unreached predicates stay lazy, and a trailing guard can reject the write")
@@ -45,6 +42,14 @@ struct GuardedStepExecutionTests {
             }
             try machine.step(enter)
             #expect(machine.state.value == 1)
+            let projection = try machine.formalProjection(of: machine.snapshot)
+            let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
+            let current = TLAValue.string(node.rawValue)
+            let idle = TLAValue.string(node == .first ? "second" : "first")
+            let frame = TLAValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .int(0)])
+            #expect(fields["pc"] == .function([current: .string("prepare"), idle: .string("enter")]))
+            #expect(fields["stack"] == .function([current: .tuple([frame]), idle: .tuple([])]))
+            #expect(fields["parameter0"] == .function([current: .int(1), idle: .int(0)]))
             let prepare = GuardedProcesses.Action.procedure_choose_prepare(process: node)
             let body = GuardedProcesses.Action.procedure_choose_body(process: node)
             for other in GuardedProcesses.Node.allCases where other != node {
@@ -82,15 +87,13 @@ struct GuardedStepExecutionTests {
 #if compiler(>=6.2)
         if entryReady == 1 && bodyReady == 1 {
             let source = testSourceFile("GuardedStepExecutionFixtures.swift")
-            let rendered = try CheckedGraphSpecification(file: source.path, declaration: "GuardedProcesses")
+            let authored = try Data(contentsOf: source)
+            let text = String(decoding: authored, as: UTF8.self)
+            let rendered = try CheckedGraphSpecification(result: Gate.check(source: text, file: source.path),
+                declaration: "GuardedProcesses", nativeStart: { try initial.formalProjection(of: initial.snapshot) })
             let module = rendered.tlaBundle.root
             let cfg = try #require(module.cfg)
-            let authored = try Data(contentsOf: source)
-            let parsed = Parser.parse(source: String(decoding: authored, as: UTF8.self))
-            let declaration = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-                .first { $0.name.text == String(describing: GuardedProcesses.self) })
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
-            try checkBooleanProcedureGuard(in: declaration)
+            try checkBooleanProcedureGuard(in: text)
             let workers = rendered.actions.filter { $0.sourceName == "procedure.choose.prepare" }
             try #require(workers.count == 2)
             let nativeCalls = try Set(GuardedProcesses.Node.allCases.map {
@@ -105,21 +108,21 @@ struct GuardedStepExecutionTests {
 #endif
     }
 
-    private func checkBooleanProcedureGuard(in declaration: StructDeclSyntax) throws {
-        let booleanSource = declaration.description
+    private func checkBooleanProcedureGuard(in source: String) throws {
+        let booleanSource = source
             .replacingOccurrences(of: "var bodyReady: Int = #anyOf(0...1)", with: "var bodyReady = true")
             .replacingOccurrences(of: "_ divisor: Int", with: "_ divisor: Bool")
             .replacingOccurrences(of: "choose(1)", with: "choose(true)")
             .replacingOccurrences(of: "bodyReady == 1", with: "bodyReady")
             .replacingOccurrences(of: "divisor > 0", with: "divisor")
             .replacingOccurrences(of: "1 / divisor", with: "1")
-        let parsed = Parser.parse(source: booleanSource)
-        let variant = try #require(parsed.statements.first?.item.as(StructDeclSyntax.self))
-        let (compiled, source, _) = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(variant, linked: LinkedDeclarations(TLAStandardLibrary.linked))
-        let procedure = try #require(source.sourceAlgorithms.first?.model.procedures.first)
-        let localRoots = Set(procedure.parameters.map(\.root) + procedure.locals.map(\.root))
-        #expect(compiled.program.layout.variables.contains { $0.declaration.name == "bodyReady" })
-        #expect(compiled.program.layout.variables.contains { localRoots.contains($0.declaration.name) })
+        let turn = try CheckedTurn(source: booleanSource, declaration: "GuardedProcesses")
+        let fields = turn.checked.fields
+        #expect(fields.first { $0.name.swift == "bodyReady" }?.type == .bool)
+        let plan = try #require(turn.checked.processes.first?.plan)
+        let frames = plan.turns.compactMap(\.frame)
+        #expect(frames.map(\.procedure) == ["choose", "choose"])
+        #expect(frames.map { $0.arguments.map(\.kind) } == [[.bool(true)], [.bool(true)]])
     }
 
     @Test("Whole-step guards precede body evaluation and preserve every enabled branch", arguments: [0, 1])
