@@ -696,7 +696,8 @@ final class Translator {
     /// so it is tested key by key.
     func belongs(_ value: TLA, to type: ModelType) -> TLA {
         if let words, type == .int { return .call(TLAName(words.inRange)!, [value]) }
-        guard type.needsStructuralCheck || words != nil && type == .set(.int) else { return .infix(.isIn, value, values(of: type)) }
+        let holdsWords = words != nil && (type == .set(.int) || type == .array(.int))
+        guard type.needsStructuralCheck || holdsWords else { return .infix(.isIn, value, values(of: type)) }
         switch type {
         case .range:
             let lower = Op.lowerBound.rule.tla([value]), upper = Op.upperBound.rule.tla([value])
@@ -722,7 +723,11 @@ final class Translator {
             return .quantified(.forAll, each, in: value, belongs(.name(each), to: element))
         case .array(let element):
             let each = fresh("position")
-            return .quantified(.forAll, each, in: .prefix(.domain, value), belongs(.apply(value, [.name(each)]), to: element))
+            modules.formUnion([.integers, .sequences])
+            let domain = TLA.prefix(.domain, value)
+            let indices = TLA.infix(.range, .int(1), .call(TLAName("Len")!, [value]))
+            let elements = TLA.quantified(.forAll, each, in: domain, belongs(.apply(value, [.name(each)]), to: element))
+            return .infix(.and, .infix(.equal, domain, indices), elements)
         case .dictionary(let key, let held), .totalMap(let key, let held):
             let each = fresh("key")
             let both = TLA.infix(.and, belongs(.name(each), to: key), belongs(.apply(value, [.name(each)]), to: held))

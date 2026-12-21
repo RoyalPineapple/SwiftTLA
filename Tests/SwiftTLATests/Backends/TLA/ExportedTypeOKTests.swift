@@ -1,112 +1,128 @@
-import Foundation
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
-/// The predicate for each value type, with the prefix `T`.
-private func predicate(_ type: CompiledValueType, configuredIntegers: Bool = false,
-                       enumerations: [String: Set<CompiledValue>] = [:]) throws -> String? {
-    var needs: TypeOKPredicate.Needs = []
-    return try TypeOKPredicate(prefix: "T", configuredIntegers: configuredIntegers, enumerations: enumerations) { member in
-        switch member {
-        case .string(let text): .string(text)
-        case .integer(let number): .int(number)
-        default: nil
-        }
-    }.predicate("x", type, needs: &needs)
-}
-
-private var authoredStorageSource: URL {
-    testSourceFile("AuthoredStorageFixtures.swift")
-}
-
-/// Every TLC run of an exported model checks a `TypeOK` invariant written from the resolved types of the
-/// state variables: the types Swift's type checker proved the generated machine keeps. A translation that
-/// changes a value's shape or range breaks it.
+/// TypeOK covers each stored value even when no authored invariant mentions it.
 @Suite("The export states the types of the state variables as an invariant")
 struct ExportedTypeOKTests {
-    @Test("each value type gives a predicate, never a set to enumerate",
-          arguments: [
-            (CompiledValueType.int, "x \\in Int"),
-            (.bool, "x \\in BOOLEAN"),
-            (.string, "x \\in STRING"),
-            (.parameter("Key"), "x \\in Key"),
-            (.finite([.string("b"), .string("a")]), "x \\in {\"a\", \"b\"}"),
-            (.finite([.integer(2), .integer(10)]), "x \\in {10, 2}"),
-            (.set(.int), "\\A T0 \\in x : T0 \\in Int"),
-            (.array(.bool), "DOMAIN x = 1..Len(x) /\\ \\A T0 \\in DOMAIN x : (x[T0] \\in BOOLEAN)"),
-            (.array(.modelValue), "DOMAIN x = 1..Len(x)"),
-            (.dictionary(.parameter("Key"), .set(.string)),
-             "\\A T0 \\in DOMAIN x : (T0 \\in Key) /\\ (\\A T1 \\in x[T0] : T1 \\in STRING)"),
-            (.record([.init(name: "count", type: .int), .init(name: "label", type: .string)]),
-             "DOMAIN x = {\"count\", \"label\"} /\\ (x[\"count\"] \\in Int) /\\ (x[\"label\"] \\in STRING)"),
-            (.record([.init(name: "items", type: .array(.bool))]),
-             #"DOMAIN x = {"items"} /\ (DOMAIN x["items"] = 1..Len(x["items"]) /\ \A T0 \in DOMAIN x["items"] : (x["items"][T0] \in BOOLEAN))"#),
-            (.tuple([.bool, .modelValue]), "DOMAIN x = {1, 2} /\\ (x[1] \\in BOOLEAN)"),
-            (.tuple([.array(.bool)]),
-             "DOMAIN x = {1} /\\ (DOMAIN x[1] = 1..Len(x[1]) /\\ \\A T0 \\in DOMAIN x[1] : (x[1][T0] \\in BOOLEAN))")
-          ])
-    func predicateForEachType(type: CompiledValueType, expected: String) throws {
-        let actual = try predicate(type)
-        #expect(actual == expected, "Rendered predicate \(actual ?? "<nil>")")
+    @Test("The declared Swift types determine membership for primitives, enumerations, collections, records and tuples")
+    func predicateForEachType() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Shapes {
+                enum Node: String, CaseIterable, FiniteTLAValueDomain {
+                    case a, b
+                    static let finiteValues = allCases
+                }
+                enum Choice: Int, CaseIterable, FiniteTLAValueDomain {
+                    case two = 2, ten = 10
+                    static let finiteValues = allCases
+                }
+                struct Note { let count: Int; let label: String }
+                struct Flags { let items: [Bool] }
+                private(set) var signed: Int = 0
+                private(set) var boolean = true
+                private(set) var text = "x"
+                private(set) var node: Node = .a
+                private(set) var choice: Choice = .two
+                private(set) var numbers: Set<Int> = []
+                private(set) var flags: [Bool] = []
+                private(set) var nodes: [Node] = []
+                private(set) var labels: [Node: Set<String>] = [:]
+                private(set) var note: Note = Note(count: 0, label: "x")
+                private(set) var record: Flags = Flags(items: [])
+                private(set) var pair: Pair<Bool, Node> = Pair(first: true, second: .a)
+                private(set) var nested: Pair<[Bool], Bool> = Pair(first: [], second: true)
+                @Action mutating func stay() {}
+            }
+            """, declaration: "Shapes")
+        #expect(try turn.definition("TypeOK") == #"""
+            /\ signed \in Int
+                /\ boolean \in BOOLEAN
+                /\ text \in STRING
+                /\ node \in {"a", "b"}
+                /\ choice \in {2, 10}
+                /\ numbers \in SUBSET Int
+                /\ flags \in Seq(BOOLEAN)
+                /\ nodes \in Seq({"a", "b"})
+                /\ \A key \in DOMAIN labels : key \in {"a", "b"} /\ labels[key] \in SUBSET STRING
+                /\ note \in [count: Int, label: STRING]
+                /\ record \in [items: Seq(BOOLEAN)]
+                /\ Len(pair) = 2 /\ pair[1] \in BOOLEAN /\ pair[2] \in {"a", "b"}
+                /\ Len(nested) = 2 /\ nested[1] \in Seq(BOOLEAN) /\ nested[2] \in BOOLEAN
+            """#)
     }
 
-    @Test("a type whose rendered form depends on more than the type gives no conjunct",
-          arguments: [CompiledValueType.modelValue, .unknown, .union([.int, .string]), .oneOf(.int, .string),
-                      .set(.modelValue), .dictionary(.modelValue, .modelValue), .named("Missing")])
-    func noConjunct(type: CompiledValueType) throws {
-        #expect(try predicate(type) == nil)
+    @Test("An unknown, unbound or unrepresentable type cannot silently lose its TypeOK conjunct",
+        arguments: ["ModelValue", "Missing", "Any", "Set<ModelValue>", "[ModelValue: ModelValue]", "OneOf<Int, String>"])
+    func rejectsUnresolvedTypes(_ type: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct Unresolved {
+                let initial: \(type)
+                private(set) var value: \(type)
+                init(initial: \(type)) { self.initial = initial; value = initial }
+            }
+            """, file: "Unresolved.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
     }
 
-    @Test("configured Int64 integers are not TLA+ integers: an integer gives no conjunct")
+    @Test("TypeOK checks each configured Int64 word and the sequence holding it")
     func configuredIntegers() throws {
-        #expect(try predicate(.int, configuredIntegers: true) == nil)
-        #expect(try predicate(.finite([.integer(1), .integer(2)]), configuredIntegers: true) == nil)
-        #expect(try predicate(.array(.int), configuredIntegers: true) == "DOMAIN x = 1..Len(x)")
+        let source = """
+            @TLAModel struct Wide {
+                enum Choice: Int, CaseIterable, FiniteTLAValueDomain {
+                    case one = 1, two = 2
+                    static let finiteValues = allCases
+                }
+                private(set) var signed = 9223372036854775807
+                private(set) var choice: Choice = .one
+                private(set) var values: [Int] = [1]
+                @Action mutating func stay() {}
+            }
+            """
+        let exported = try checkedModel(source: source, declaration: "Wide").exported()
+        #expect(exported.tla.contains("__SwiftIntInRange(signed)"))
+        #expect(exported.tla.contains(#"choice \in {<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>}"#))
+        #expect(exported.tla.contains("DOMAIN values = 1..Len(values)"))
+        #expect(exported.tla.contains(#"\A position \in DOMAIN values : __SwiftIntInRange(values[position])"#))
+        #expect(!exported.tla.contains("Seq(Int)"))
     }
 
-    @Test("a named enumeration gives membership in its cases")
-    func namedEnumeration() throws {
-        #expect(try predicate(.named("Node"), enumerations: ["Node": [.string("a"), .string("b")]]) == "x \\in {\"a\", \"b\"}")
-    }
-
-    @Test("the export writes TypeOK for a model with records, dictionaries and enumerations, and selects it")
+    @Test("The export checks each stored record, dictionary and enumeration")
     func authoredStorageTypeOK() throws {
-        let rendered = try CompiledModel(contentsOf: authoredStorageSource, declarationNamed: "AuthoredStorageModel").render()
-        let module = rendered.tlaBundle
-        let lines = module.tla.split(separator: "\n").map(String.init)
-        let start = try #require(lines.firstIndex(of: "TypeOK =="), "\(module.tla)")
-        let conjuncts = lines[(start + 1)...].prefix { $0.hasPrefix("    /\\ ") }
-        #expect(conjuncts.count == 3, "\(module.tla)")
-        let note = try #require(conjuncts.first { $0.contains("note") }, "\(module.tla)")
-        #expect(note.contains("DOMAIN note = {\"count\", \"label\"}"), "\(note)")
-        #expect(note.contains("note[\"label\"] \\in STRING"), "\(note)")
-        let links = try #require(conjuncts.first { $0.contains("links") }, "\(module.tla)")
-        #expect(links.contains("\\in {\"a\", \"b\"}"), "\(links)")
-        #expect(module.cfg.contains("INVARIANT TypeOK"), "\(module.cfg)")
-        #expect(rendered.intrinsicInvariantNames.contains("TypeOK"))
+        let turn = try CheckedTurn(machine: AuthoredStorageModel.Machine.self, in: "AuthoredStorageFixtures.swift")
+        let ordinary = try turn.checked.exported()
+        #expect(ordinary.tla.contains(#"""
+            TypeOK ==
+                /\ note \in [label: STRING, count: Int]
+                /\ \A key \in DOMAIN counts : key \in Int /\ counts[key] \in Int
+                /\ \A key2 \in DOMAIN links : key2 \in {"a", "b"} /\ links[key2] \in SUBSET {"a", "b"}
+            """#))
+        #expect(turn.bundle.cfg.contains("INVARIANT TypeOK"))
+        #expect(turn.exported.checks.invariants.contains { $0.text == "TypeOK" })
     }
 
     @Test("TypeOK of a model generic over its keys states membership in the key set")
     func keyedVisitTypeOK() throws {
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
-        let module = rendered.tlaBundle
-        #expect(module.tla.contains("""
+        let request = CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Machine>(
+            "type", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(3))), checking: [], deadlock: nil)
+        let module = try checkedScenario(request, in: "KeyTypeParameterFixtures.swift").tlaBundle
+        #expect(module.tla.contains(#"""
             TypeOK ==
-                /\\ \\A __SwiftTLATypeOK0 \\in seen : __SwiftTLATypeOK0 \\in Key
-                /\\ DOMAIN last = 1..Len(last) /\\ \\A __SwiftTLATypeOK0 \\in DOMAIN last : (last[__SwiftTLATypeOK0] \\in Key)
-            """), "\(module.tla)")
-        // `Len` comes from the module's own EXTENDS: the root module instances no module.
+                /\ seen \in SUBSET Key
+                /\ last \in Seq(Key)
+            """#), "\(module.tla)")
+        #expect(module.tla.contains("Sequences"))
         #expect(!module.tla.contains("INSTANCE"), "\(module.tla)")
     }
 
-    @Test("every scenario selects TypeOK, including one that selects no other check")
+    @Test("Every scenario selects TypeOK, including one that selects no other check")
     func everyScenarioSelectsTypeOK() throws {
-        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let scenario = CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Machine>(
             "none", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(2))), checking: [], deadlock: nil)
-        let rendered = try model.render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
         #expect(rendered.tlaBundle.cfg.contains("INVARIANT TypeOK"), "\(rendered.tlaBundle.cfg)")
         let selected = try rendered.tlaBundle(checking: [], checkDeadlock: false)
         #expect(selected.cfg.contains("INVARIANT TypeOK"), "\(selected.cfg)")

@@ -1,6 +1,5 @@
 import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
@@ -9,14 +8,9 @@ import UpstreamParity
 ///
 /// Runs only where the pinned tools are installed: set FINITE_GRAPH_TOOL_ROOT.
 struct ExportedTypeOKTLCTests {
-    private static var source: URL {
-        testSourceFile("AuthoredStorageFixtures.swift")
-    }
-
     @Test("TLC finds no TypeOK violation in the faithful export", .enabled(if: pinnedTLCIsInstalled))
     func faithfulExportKeepsItsTypes() throws {
-        let rendered = try CompiledModel(contentsOf: Self.source, declarationNamed: "AuthoredStorageModel").render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let bundle = try CheckedTurn(machine: AuthoredStorageModel.Machine.self, in: "AuthoredStorageFixtures.swift").bundle
         #expect(bundle.cfg.contains("INVARIANT TypeOK"), "\(bundle.cfg)")
         let (outcome, output) = try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) },
             root: bundle.root.name, cfg: bundle.cfg, id: "typeok-faithful")
@@ -28,10 +22,9 @@ struct ExportedTypeOKTLCTests {
     func mistranslatedStepBreaksTypeOK() throws {
         // The rendered step of `link` writes `{"b"}`, a set of `Node`. A mistranslation that writes a value
         // that is not a `Node` keeps the module well formed, and no authored invariant reads `links`.
-        let rendered = try CompiledModel(contentsOf: Self.source, declarationNamed: "AuthoredStorageModel").render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let bundle = try CheckedTurn(machine: AuthoredStorageModel.Machine.self, in: "AuthoredStorageFixtures.swift").bundle
         var lines = bundle.root.tla.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        let step = try #require(lines.firstIndex { $0.hasPrefix("link") && $0.contains("{\"b\"}") }, "\(bundle.root.tla)")
+        let step = try #require(lines.firstIndex { $0.contains(#"links' = from :> {"b"} @@ links"#) }, "\(bundle.root.tla)")
         lines[step] = lines[step].replacingOccurrences(of: "{\"b\"}", with: "{\"c\"}")
         let modules = [(name: bundle.root.name, tla: lines.joined(separator: "\n"))]
             + bundle.imports.map { (name: $0.name, tla: $0.tla) }
