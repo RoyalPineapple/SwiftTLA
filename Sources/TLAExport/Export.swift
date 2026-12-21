@@ -521,10 +521,44 @@ extension Translator {
     /// for INVARIANT, including the negation of a reachability goal.
     func statePredicate(_ predicate: TLA, for claim: Model.Claim) -> TLA {
         guard claim.role == .invariant || claim.role == .reachable,
-              claim.condition.readFields.isEmpty, claim.condition.queriedActions.isEmpty,
-              claim.condition.calledHelpers.allSatisfy({ reads[$0].isEmpty }),
-              let first = names.fields.first else { return predicate }
+              let first = names.fields.first, !hasStateLevel(claim.condition) else { return predicate }
         return .infix(.and, predicate, .infix(.equal, .name(first), .name(first)))
+    }
+
+    /// Swift evaluates every argument. TLA+ substitutes only the arguments an
+    /// operator uses, so passing a field to a constant operator gives no witness.
+    private func hasStateLevel(_ expression: Expr) -> Bool {
+        enum Input: Hashable { case state, argument(Int), local(LocalID) }
+        var helpers: [HelperID: Set<Input>] = [:]
+        func inputs(_ expression: Expr) -> Set<Input> {
+            switch expression.kind {
+            case .field, .enabled: return [.state]
+            case .parameter(let id): return [.argument(id.index)]
+            case .local(let id): return [.local(id)]
+            case .binding(let id, let value, let body):
+                var result = inputs(body)
+                if result.remove(.local(id)) != nil { result.formUnion(inputs(value)) }
+                return result
+            case .call(let id, let arguments):
+                if helpers[id] == nil {
+                    // Ignore a recursive edge. At worst we add a redundant witness.
+                    helpers[id] = []
+                    helpers[id] = inputs(model.helpers[id.index].value)
+                }
+                var result = Set<Input>()
+                for input in helpers[id] ?? [] {
+                    if case .argument(let index) = input {
+                        result.formUnion(inputs(arguments[index]))
+                    } else {
+                        result.insert(input)
+                    }
+                }
+                return result
+            default:
+                return expression.children.reduce(into: Set<Input>()) { $0.formUnion(inputs($1)) }
+            }
+        }
+        return inputs(expression).contains(.state)
     }
 
     /// TLC's configuration grammar has no tuples, records or functions. Bind those
