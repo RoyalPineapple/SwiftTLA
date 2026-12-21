@@ -148,6 +148,15 @@ extension LinkedBoundaryTests {
         let encoding = try #require(table, "Every independently listed relay state has the checked record shape")
         let concrete = try model.exported()
         let reduced = try model.exported(linked: encoding)
+        // The carried chime handler is called receive. It is a different step
+        // from the outer relay's inbox, even though both prefer relay_receive.
+        for module in [concrete, reduced] {
+            let names = module.identifiers.actions
+            let handler = try #require(names.first { $0.value == "relay.$chime.outputs" }?.key)
+            let input = try #require(names.first { $0.value == "$relay.receive" }?.key)
+            #expect(handler.text == "relay_receive")
+            #expect(input != handler)
+        }
         try #require(reduced.tla != concrete.tla)
         #expect(reduced.configuration.contains("INVARIANT NoUnacceptedMessage\n"))
 
