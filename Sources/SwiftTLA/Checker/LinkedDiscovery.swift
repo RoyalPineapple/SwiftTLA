@@ -29,7 +29,8 @@ package struct LinkedSearch: Sendable {
     package private(set) var roles: [LinkedCheckScope] = []
     private var entries: [Entry] = []
     package var reduced: Bool { !entries.isEmpty }
-    package var discoveryStates: Int { roles.reduce(0) { $0 + $1.states } }
+    package private(set) var discoveryStates = 0
+    private(set) var analyses = 0
 
     /// Re-expand private child keys only for the comparison writer. Every concrete
     /// record produced by the original assignment must map to the enclosing class.
@@ -98,31 +99,41 @@ package struct LinkedSearch: Sendable {
         return try provider.projected(by: self)
     }
 
-    /// Build each declaration once, in containment postorder. A peer can never supply
-    /// a premise to a sibling. Their joint behavior is explored by the owner.
+    /// Intern closed leaf problems before doing any work. The queue, address and current
+    /// position stay at the declaration. A composite still executes its own scheduler.
     init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = 64) throws {
+        var groups = LeafGroups()
+        if reason == nil { try groups.collect(nodes) }
+        let leaves = try groups.unique.map { try Analysis($0, children: LinkedSearch(), limit: limit) }
+        try self.init(nodes, reason: reason, limit: limit, groups: groups, leaves: leaves)
+    }
+
+    private init(_ nodes: [LinkedNode], reason: String?, limit: Int, groups: LeafGroups, leaves: [Analysis]) throws {
         for node in nodes {
             try Task.checkCancellation()
-            let children = try LinkedSearch(node.children, reason: reason, limit: limit)
+            let children = try LinkedSearch(node.children, reason: reason, limit: limit, groups: groups, leaves: leaves)
             roles += children.roles
+            discoveryStates += children.discoveryStates
+            analyses += children.analyses
             var table: Table?
             if let route = node.route {
-                var fallback = reason ?? node.reason
-                var graph = LinkedGraph(starts: [], rows: [], complete: false)
-                if fallback == nil, let machine = node.starts.first?.base {
-                    do {
-                        table = try discoverMember(machine, node: node, children: children, limit: limit, graph: &graph)
-                        if table == nil { fallback = "no equivalent states" }
-                    } catch is CancellationError {
-                        throw CancellationError()
-                    } catch {
-                        fallback = String(describing: error)
-                    }
+                let result: Analysis
+                if let fallback = reason ?? node.reason {
+                    result = Analysis(fallback: fallback)
+                } else if let id = groups.byPath[node.path] {
+                    result = leaves[id]
+                } else {
+                    result = try Analysis(node, children: children, limit: limit)
                 }
+                if result.origin == node.path {
+                    discoveryStates += result.states
+                    analyses += 1
+                }
+                table = result.fallback == nil ? result.table : nil
                 let dependencies = children.roles.filter { $0.fallback == nil }.map(\.name)
-                roles.append(.init(name: node.path, states: graph.rows.count, edges: graph.rows.reduce(0) { $0 + $1.edges.count },
-                                   classes: table?.relation.rows.count ?? graph.rows.count, fallback: fallback, dependencies: dependencies,
-                                   producers: route.producers, handler: route.handler, capacity: route.capacity))
+                roles.append(.init(name: node.path, states: result.states, edges: result.edges,
+                                   classes: result.table?.relation.rows.count ?? result.states, fallback: result.fallback,
+                                   dependencies: dependencies, producers: route.producers, handler: route.handler, capacity: route.capacity))
             }
             if table != nil || children.reduced {
                 entries.append(Entry(path: node.path, index: node.index, copies: node.copies, children: children, table: table))
@@ -130,10 +141,36 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState]) throws -> Table? {
+    private struct Analysis {
+        var origin: String?
+        var table: Table?
+        var states = 0
+        var edges = 0
+        var fallback: String?
+
+        init(fallback: String) { self.fallback = fallback }
+
+        init(_ node: LinkedNode, children: LinkedSearch, limit: Int) throws {
+            try Task.checkCancellation()
+            guard let machine = node.starts.first?.base else { throw LinkedPlanError.invalid }
+            origin = node.path
+            var graph = LinkedGraph(starts: [], rows: [], complete: false)
+            do {
+                table = try discoverMember(machine, node: node, children: children, limit: limit, graph: &graph)
+                if table?.relation.rows.count == graph.rows.count { fallback = "no equivalent states" }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                fallback = String(describing: error)
+            }
+            states = graph.rows.count
+            edges = graph.rows.reduce(0) { $0 + $1.edges.count }
+        }
+    }
+
+    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState]) throws -> Table {
         let relation = try graph.partition()
         guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
-        guard relation.rows.count < keys.count else { return nil }
         var witnesses: [Int: SystemMemberState] = [:]
         var projection: [SystemMemberState: SystemMemberState] = [:]
         for (state, block) in zip(keys, relation.mapping) {
@@ -146,11 +183,72 @@ package struct LinkedSearch: Sendable {
     }
 }
 
+/// All nodes in this pass inherit one task-local ID domain. A closed leaf enumerates
+/// its entire input domain, independent of which producers use it at any one owner.
+private struct LeafGroups {
+    private struct Key: Hashable {
+        let type: ObjectIdentifier
+        let first: any SystemMemberMachine
+        let starts: Set<SystemMemberState>
+        let selection: Set<Int>
+        let copies: Bool
+
+        init?(_ node: LinkedNode) {
+            guard node.children.isEmpty, let first = node.starts.first?.base, !(first is any LinkedProvider),
+                  node.starts.allSatisfy({ Self.sameConfiguration(first, $0.base) }) else { return nil }
+            type = ObjectIdentifier(Swift.type(of: first))
+            self.first = first
+            starts = Set(node.starts)
+            selection = node.selection
+            copies = node.copies
+        }
+
+        // Snapshot equality intentionally omits configuration. Use the same typed
+        // comparison as admission, including before comparing two sets of starts.
+        private static func sameConfiguration<M: SystemMemberMachine>(_ first: M, _ other: (any SystemMemberMachine)?) -> Bool {
+            guard let other = other as? M else { return false }
+            return first.hasSameConfiguration(as: other)
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.type == rhs.type && lhs.copies == rhs.copies && lhs.selection == rhs.selection
+                && sameConfiguration(lhs.first, rhs.first) && lhs.starts == rhs.starts
+        }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(type)
+            hasher.combine(copies)
+            hasher.combine(selection)
+            hasher.combine(starts)
+        }
+    }
+
+    private var ids: [Key: Int] = [:]
+    private(set) var byPath: [String: Int] = [:]
+    private(set) var unique: [LinkedNode] = []
+
+    mutating func collect(_ nodes: [LinkedNode]) throws {
+        for node in nodes {
+            try Task.checkCancellation()
+            try collect(node.children)
+            guard node.route != nil, node.reason == nil, let key = Key(node) else { continue }
+            let id = ids[key] ?? unique.count
+            if id == unique.count {
+                ids[key] = id
+                unique.append(node)
+            }
+            guard byPath.updateValue(id, forKey: node.path) == nil else { throw LinkedPlanError.invalid }
+        }
+    }
+}
+
+/// Interactions and property positions are local. Only the enclosing machine assigns a
+/// role, copy and caller when it actually executes the transition and records the turn.
 /// Saturate the same typed domain the inbox checks on delivery. Use the first concrete
 /// witness of each child-projected key for execution, including the real scheduler.
 private func discoverMember<M: SystemMemberMachine>(
     _ first: M, node: LinkedNode, children: LinkedSearch, limit: Int, graph: inout LinkedGraph
-) throws -> LinkedSearch.Table? {
+) throws -> LinkedSearch.Table {
     guard !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,
           M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty, M._systemCopyRoles.isEmpty else { throw LinkedPlanError.unsupported }
     var states: [SystemMemberState] = [], keys: [SystemMemberState] = [], ids: [SystemMemberState: Int] = [:]
@@ -187,7 +285,7 @@ private func discoverMember<M: SystemMemberMachine>(
             guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
             if outcomes.isEmpty { row.observation.refused.insert(call) }
             for outcome in outcomes {
-                let label = LinkedInteraction(role: node.path, copy: nil, move: .input(call), outputs: outcome.requests)
+                let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
                 row.edges.append(.init(label: label, target: try admit(SystemMemberState(outcome.member))))
             }
         }
@@ -197,7 +295,7 @@ private func discoverMember<M: SystemMemberMachine>(
             guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
             for outcome in outcomes {
                 let call = try machine.formalCall(for: outcome.action)
-                let label = LinkedInteraction(role: node.path, copy: nil, move: .inside(number, call), outputs: outcome.requests)
+                let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
                 row.edges.append(.init(label: label, target: try admit(SystemMemberState(outcome.member))))
             }
         }
