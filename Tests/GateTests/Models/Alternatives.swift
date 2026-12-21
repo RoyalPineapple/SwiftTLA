@@ -3,7 +3,7 @@
     static let people = Set(0...1)
     private(set) var totals: [Int: Int] = [:]
 
-    @Process private static func run(@In(\Self.people) id: Int) async throws {
+    @Process private static func run(@In(people) id: Int) async throws {
         let amount = try await request(id)
         try await record(id, amount)
     }

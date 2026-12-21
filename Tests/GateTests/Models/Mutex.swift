@@ -3,7 +3,7 @@
     static let workers: Set<Int> = Set(0...1)
     private(set) var holder: Int?
 
-    @Process private static func worker(@In(\Self.workers) id: Int) async throws {
+    @Process private static func worker(@In(workers) id: Int) async throws {
         while true {
             try await rest(id)
             try await acquire(id)
@@ -24,7 +24,7 @@
         holder = nil
     }
 
-    @Temporal func theLockComesBack(@In(\Self.workers) id: Int) -> TemporalProperty {
+    @Temporal func theLockComesBack(@In(workers) id: Int) -> TemporalProperty {
         .leadsTo(holder == id, holder != id)
     }
 }
@@ -35,7 +35,7 @@
     static let workers: Set<Int> = Set(0...1)
     private(set) var holder: Int?
 
-    @Process private static func worker(@In(\Self.workers) id: Int) async throws {
+    @Process private static func worker(@In(workers) id: Int) async throws {
         while true {
             try await rest(id)
             try await acquire(id)
@@ -55,7 +55,7 @@
         holder = nil
     }
 
-    @Temporal func eachTakesTheLock(@In(\Self.workers) id: Int) -> TemporalProperty {
+    @Temporal func eachTakesTheLock(@In(workers) id: Int) -> TemporalProperty {
         .alwaysEventually(holder == id)
     }
 }
