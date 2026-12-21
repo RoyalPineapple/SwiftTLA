@@ -360,13 +360,6 @@ package struct StructModelSyntax {
         } else {
             do { effects = try Gate.outputDeclaration(in: model) } catch { throw SourceParseDiagnostic(message: error.message, source: error.source) }
         }
-        // A step of the process requests outputs like an action. The process function and its procedures only order the
-        // steps, so a request there belongs to no step.
-        if effects != nil, let process,
-           let request = EffectRequestBetweenSteps.first(in: [process.function] + procedures.map(\.function)) {
-            throw SourceParseDiagnostic(message: "Request an output inside a step. Code between steps is only order.",
-                source: request)
-        }
         if let effects, SourceDeclarationTypes.declaresMember(named: "outputs", in: members) {
             throw SourceParseDiagnostic(message: "A model with outputs cannot declare a member named outputs.", source: effects.syntax)
         }
@@ -852,27 +845,5 @@ extension AccessorBlockSyntax {
     var isObserverOnly: Bool {
         guard case .accessors(let list) = accessors else { return false }
         return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
-    }
-}
-
-/// Finds a request `outputs.name(...)` in the process function or a procedure, outside every step.
-private final class EffectRequestBetweenSteps: SyntaxVisitor {
-    private var found: FunctionCallExprSyntax?
-
-    static func first(in functions: [FunctionDeclSyntax]) -> FunctionCallExprSyntax? {
-        let finder = EffectRequestBetweenSteps(viewMode: .sourceAccurate)
-        for body in functions.compactMap(\.body) where finder.found == nil {
-            finder.walk(body)
-        }
-        return finder.found
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard found == nil else { return .skipChildren }
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-           member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "outputs" {
-            found = node
-        }
-        return .visitChildren
     }
 }

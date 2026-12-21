@@ -37,11 +37,20 @@ extension Gate {
     final class AwaitedCalls: SyntaxVisitor {
         private(set) var names: Set<String> = []
         private(set) var foundAwait = false
+        private(set) var output: FunctionCallExprSyntax?
         private(set) var calls: Set<SyntaxIdentifier> = []
 
         init(in body: some SyntaxProtocol) {
             super.init(viewMode: .sourceAccurate)
             walk(body)
+        }
+
+        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            if output == nil, let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "outputs" {
+                output = node
+            }
+            return .visitChildren
         }
 
         override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
