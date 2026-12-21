@@ -28,9 +28,11 @@ final class Translator {
 
     private let linked: LinkedEncoding?
 
-    private func current(_ index: Int) -> TLA {
+    /// Every read observes a concrete member record, even when the stored variable is a class.
+    func current(_ index: Int, primed: Bool = false) -> TLA {
         let variable = TLA.name(names.fields[index])
-        return linked?.decode(variable, field: index) ?? variable
+        let stored = primed ? TLA.prime(variable) : variable
+        return linked?.decode(stored, field: index) ?? stored
     }
 
     init(_ model: Model, _ names: Names, reportingFailures: Bool = false, inheritedWords: Bool = false,

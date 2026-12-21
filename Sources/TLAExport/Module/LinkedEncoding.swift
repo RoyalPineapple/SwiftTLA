@@ -15,9 +15,9 @@ package struct LinkedEncoding: Sendable {
 
         func literal(for type: ModelType) -> TLA? {
             switch (self, type) {
-            case (.int(let value), .int): return .int(value)
+            case (.int(let value), .int): return Int32(exactly: value) == nil ? nil : .int(value)
             case (.bool(let value), .bool): return .bool(value)
-            case (.record(let values), .record(let record)):
+            case (.record(let values), .record(let record)) where !record.isTuple:
                 return Self.recordLiteral(values, record.fields)
             case (.sequence(let values), .array(let element)):
                 let items = values.compactMap { $0.literal(for: element) }

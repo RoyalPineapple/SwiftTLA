@@ -293,7 +293,7 @@ extension Model {
 
         var actionProperties: [TLAName] = []
         for (index, claim) in claims.enumerated() {
-            let next: [TLA] = claim.role == .actionConstraint ? names.fields.map { .prime(.name($0)) } : []
+            let next: [TLA] = claim.role == .actionConstraint ? names.fields.indices.map { translate.current($0, primed: true) } : []
             let condition = try translate.expression(claim.condition, .init(parameters: next))
             if let defined = condition.defined {
                 let safety: TLA = claim.role == .actionConstraint ? .prefix(.always, .stepOrStutter(defined, variables))
@@ -329,7 +329,7 @@ extension Model {
         // behind it. The room check is left out of each take: a full queue waits, it does not refuse.
         var takers: [TLA] = []
         for (index, take) in takes.enumerated() {
-            var queue = TLA.name(names.fields[take.field.index])
+            var queue = translate.current(take.field.index)
             var type = fields[take.field.index].type
             for position in take.path {
                 guard case .record(let declared) = type else { throw ExportDefect("a take's path leaves the records") }
@@ -437,7 +437,7 @@ extension Model {
             declarations.append(.define(names.refinements[index], as: property))
         }
         let typed = fields.enumerated().map { index, field in
-            translate.belongs(.name(names.fields[index]), to: field.type)
+            translate.belongs(translate.current(index), to: field.type)
         }
         declarations += translate.typeDeclarations
         if !checks.assumptionsOnly { declarations.append(.define(names.typeInvariant, as: .conjunction(typed))) }
