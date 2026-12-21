@@ -79,6 +79,12 @@ import Testing
         let result = Gate.check(source: source, file: "M.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.last)
+        let mapping = try #require(model.refinements.first)
+        #expect(mapping.behavior == .initialAndNext)
+        #expect(mapping.target.settings.map(\.name.swift) == ["limit"])
+        #expect(mapping.settings.map(\.type) == [.int])
+        #expect(mapping.target.fields.map(\.name.swift) == ["value"])
+        #expect(mapping.fields.map(\.type) == [.int])
         let tla = try model.exported().tla
         #expect(tla.contains("INSTANCE Target WITH limit <- bound + 1, value <- count"))
         #expect(tla.contains("simple_target!Init /\\ [][simple_target!Next]_simple_state"))
@@ -187,11 +193,27 @@ import Testing
             "`Coarse` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.", "Coarse"),
         ("@Refinement var r: Target { Target(m: n) }",
             "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(m: n)"),
+        ("@Refinement var r: Target { Target(limit: 1) }",
+            "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(limit: 1)"),
+        ("@Refinement var r: Target { Target(m: n, limit: 1) }",
+            "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(m: n, limit: 1)"),
+        ("@Refinement var r: Target { Target(limit: 1, limit: n) }",
+            "Supply each refinement field once with its Swift label.", "limit: n"),
+        ("@Refinement(behavior: .eventual) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", "behavior: .eventual"),
+        ("@Refinement(.initialAndNext) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", ".initialAndNext"),
+        ("@Refinement(mode: .specification) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", "mode: .specification"),
+        ("@Refinement(behavior: .initialAndNext, behavior: .specification) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", "behavior: .initialAndNext, behavior: .specification"),
+        ("@Refinement var r: Target { .init(limit: 1, m: n) }", nil, nil),
+        ("@Refinement var r: Target { Target(1, m: n) }", nil, nil),
         ("@Refinement var r: Target { Target(limit: true, m: n) }", "`limit` is int, not bool.", "true"),
         ("@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }",
             "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`.", "@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }")
-    ] as [(String, String, String)])
-    func aRefinementOutsideTheSubsetIsRefused(member: String, message: String, place: String) throws {
+    ] as [(String, String?, String?)])
+    func aRefinementOutsideTheSubsetIsRefused(member: String, message: String?, place: String?) throws {
         let source = """
             @TLAModel struct Target {
                 let limit: Int
@@ -205,10 +227,13 @@ import Testing
 
             """
         let result = Gate.check(source: source, file: "M.swift")
+        #expect(!result.models.contains { $0.name.swift == "M" })
         let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
-        #expect(diagnostic.message == message)
-        let bytes = Array(source.utf8)[diagnostic.span.utf8]
-        #expect(String(decoding: bytes, as: UTF8.self) == place)
+        if let message { #expect(diagnostic.message == message) }
+        if let place {
+            let bytes = Array(source.utf8)[diagnostic.span.utf8]
+            #expect(String(decoding: bytes, as: UTF8.self) == place)
+        }
     }
 }
 
