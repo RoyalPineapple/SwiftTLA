@@ -10,13 +10,26 @@ struct LinkedBudgetTests {
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
         let root = try #require(starts.first)
         let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
-        let plan = try LinkedSearch(nodes, limit: 70)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = ReductionStorage(root: directory)
+        let plan = try LinkedSearch(nodes, limit: 70, storage: storage)
         #expect(plan.analyses == 1)
         #expect(plan.discoveryStates == 70)
         #expect(!plan.reduced)
         let role = try #require(plan.roles.first)
         #expect(role.fallback == "incomplete")
         #expect(role.reduction == nil)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(!files.contains { $0.hasSuffix(".reduction") || $0.hasSuffix(".partial") })
+
+        let retry = try LinkedSearch(nodes, limit: 81, storage: storage)
+        let receipt = try #require(retry.roles.first?.reduction)
+        #expect(!receipt.loaded && receipt.handle != nil)
+        #expect(retry.discoveryStates == 81 && receipt.classes == 2)
+        let restored = try LinkedSearch(nodes, limit: 81, storage: storage)
+        #expect(restored.roles.first?.reduction?.loaded == true)
+        #expect(restored.discoveryStates == 0)
     }
 
     private func prepared<Spec: SystemSpecification>(
