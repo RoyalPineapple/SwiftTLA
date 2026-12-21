@@ -1531,6 +1531,11 @@ extension SwiftEmitter {
     func authoredMethod(of action: ActionID) -> (name: String, labels: [String?])? {
         guard let authored = model.surface.authoredStruct,
               let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
+        // A checked turn gets arguments from the call site. Only the family ID is an action binding.
+        if let process = authored.process, process.checked != nil,
+           let turn = process.turns.first(where: { $0.action == program[action].declaration.name }) {
+            return (turn.name, turn.labels)
+        }
         // A step inside a procedure takes what its procedure was passed, which the turn alone fixes. No binding carries it.
         if let turn = procedureTurn(of: action) { return (turn.turn.name, turn.turn.labels) }
         // A process's `Terminating` step is the stutter after it finished, which the expansion writes as a method.
