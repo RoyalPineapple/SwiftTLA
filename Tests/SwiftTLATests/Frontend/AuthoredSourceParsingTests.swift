@@ -13,6 +13,32 @@ struct AuthoredSourceParsingTests {
         static var linked: [any TLALinked.Type] { standardLinkedDeclarations }
     }
 
+    @Test func nestedValuesDoNotCompileTheEnclosingMachine() throws {
+        struct IsolatedHost: ModelExpansion {
+            static var linked: [any TLALinked.Type] {
+                Issue.record("A nested value requested compilation of its enclosing model.")
+                return []
+            }
+        }
+        let file = Parser.parse(source: """
+            @TLAModel struct Model {
+                enum Phase: String, CaseIterable, Sendable { case ready }
+                enum Message: Hashable, Sendable { case changed(Phase) }
+                private(set) var received: Message = .changed(.ready)
+                @Action mutating func receive() { received = .changed(.ready) }
+            }
+            """)
+        let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
+        let context = BasicMacroExpansionContext()
+        let attributes = try declaration.memberBlock.members.flatMap { member in
+            try IsolatedHost.expansion(of: attribute, attachedTo: declaration,
+                providingAttributesFor: member.decl, in: context)
+        }
+        #expect(attributes.map(\.trimmedDescription) == ["@_TLAFiniteEnum", "@_TLAVariantValue"])
+        #expect(context.diagnostics.isEmpty)
+    }
+
     private static let sourcePath =
         "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/NestedConditionals.swift"
 

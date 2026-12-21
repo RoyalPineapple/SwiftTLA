@@ -26,35 +26,18 @@ public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacr
 }
 
 package struct DeclarationFacts {
-    let records: Set<String>
-    let enums: Set<String>
     let header: SpecTypeHeader?
     let projectsState: Bool
     let carriesStorage: Bool
     let stateIdentityFields: [String]
     let stateFormalNames: [(field: String, formal: String)]
-    /// The enums with payloads the model uses: each gets its formal value from `@_TLAVariantValue`.
-    let variants: Set<String>
     let configurationIdentityFields: [String]
     let actionIdentityPayloads: [(name: String, positions: [Int])]
     let terminalActionName: String?
     /// The machine builds the author's struct with `init(_swiftTLALoading:)` for each step and claim.
     let loadsAuthoredState: Bool
 
-    init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
-        records = Set(types.nominalRecords.compactMap {
-            if case .nominalRecord(let name, _) = $0 { return name }
-            return nil
-        })
-        // An external output declaration can name a nested enum even when the action passes only nil or [].
-        let declared = model.program.enums
-        if model.surface.effectsType != nil {
-            enums = types.enumNames.union(declared.cases.keys)
-            variants = Set(declared.variants.keys)
-        } else {
-            enums = types.enumNames
-            variants = types.enumNames.intersection(declared.variants.keys)
-        }
+    init(_ model: MacroCompilation) {
         header = model.surface.authoredHeader
         projectsState = model.hasMachine && !model.program.layout.variables.isEmpty
         carriesStorage = model.program.layout.variables.contains { !$0.exposesPublicState }
@@ -68,14 +51,6 @@ package struct DeclarationFacts {
 }
 
 extension ModelExpansion {
-    /// A separately invoked member attribute may need the identity of a nested type.
-    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax) -> DeclarationFacts? {
-        guard declaration.asProtocol(NamedDeclSyntax.self) != nil,
-              let model = try? ModelSourceCompiler.parseAndVerify(declaration, linked: linked)
-        else { return nil }
-        return DeclarationFacts(model, types: NativeTypeDeclarations(model: model))
-    }
-
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo original: some DeclGroupSyntax,
@@ -91,7 +66,7 @@ extension ModelExpansion {
     package static func expandMemberAttributes(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,
-        providingAttributesFor member: some DeclSyntaxProtocol, facts supplied: DeclarationFacts? = nil
+        providingAttributesFor member: some DeclSyntaxProtocol, facts: DeclarationFacts? = nil
     ) throws -> [AttributeSyntax] {
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
             guard declaration.is(EnumDeclSyntax.self) else { return [] }
@@ -115,28 +90,20 @@ extension ModelExpansion {
             // runs on a copy of the struct, so they are told apart by their marks, not by where they stand.
             if let variable = member.as(VariableDeclSyntax.self), WiredSystemSyntax.isMarkedMember(variable) { return [] }
             if let function = member.as(FunctionDeclSyntax.self), WiredSystemSyntax.isHandler(function) { return [] }
-            return try expandMemberAttributes(of: node, attachedTo: own.view, providingAttributesFor: member)
+            return try expandMemberAttributes(of: node, attachedTo: own.view, providingAttributesFor: member, facts: facts)
         }
-        lazy var resolved = supplied ?? declarationFacts(declaration)
-        if let action = member.as(EnumDeclSyntax.self), action.name.text == StructModelSyntax.actionTypeName,
-           let host = declaration.asProtocol(NamedDeclSyntax.self),
-           let facts = resolved, facts.header?.actions == action.name.text {
-            let selected = action.memberBlock.members.compactMap { member -> String? in
-                if let record = member.decl.as(StructDeclSyntax.self),
-                   facts.records.contains(SourceTypeResolver.qualifiedName(of: host) + "." + action.name.text + "." + record.name.text) { return record.name.text }
-                if let value = member.decl.as(EnumDeclSyntax.self),
-                   facts.enums.contains(action.name.text + "." + value.name.text) { return value.name.text }
-                return nil
-            }
+        // A generated Action has cases and selectors. The model declares the
+        // payload types alongside it, so they receive their own member attributes.
+        if let action = member.as(EnumDeclSyntax.self), let facts, facts.header?.actions == action.name.text {
             let identity = facts.actionIdentityPayloads
             let declaredCases = Set(action.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
                 .flatMap { $0.elements.map { $0.name.sourceIdentifierName } })
             let implicitTerminal = facts.terminalActionName.flatMap { name in
                 declaredCases.contains(name) ? nil : name
             }
-            if implicitTerminal != nil || !selected.isEmpty || !identity.isEmpty
+            if implicitTerminal != nil || !identity.isEmpty
                 || !SourceDeclarationTypes.actionLabelCases(in: action).isEmpty {
-                var arguments = selected.map { String(reflecting: $0) }
+                var arguments: [String] = []
                 if !identity.isEmpty {
                     let entries = identity.map { "\(String(reflecting: $0.name)): \($0.positions)" }
                     arguments.append("formalIdentityPayloads: [\(entries.joined(separator: ", "))]")
@@ -149,21 +116,20 @@ extension ModelExpansion {
         }
         if let record = member.as(StructDeclSyntax.self) {
             if record.name.text == StructModelSyntax.configurationTypeName, let host = declaration.asProtocol(NamedDeclSyntax.self),
-               let header = resolved?.header,
+               let header = facts?.header,
                record.name.text == header.configuration {
                 let namespace = declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration)
                 let owner = host.name.text + (header.state != nil && namespace ? ".Machine" : "")
-                let fields = resolved?.configurationIdentityFields ?? []
+                let fields = facts?.configurationIdentityFields ?? []
                 let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                 let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
                 return [AttributeSyntax(stringLiteral: "@_TLAConfiguration(\(owner).self\(identity))")]
             }
-            if record.name.text == StructModelSyntax.stateTypeName, let header = resolved?.header,
+            if record.name.text == StructModelSyntax.stateTypeName, let header = facts?.header,
                record.name.text == header.state {
                 // Swift checks nested macro arguments before expanding the peer that supplies the effect family.
                 // The State macro emits the family name as a typealias so Swift checks it with the other declarations.
                 var arguments = header.effects.map { ["effectsType: " + String(reflecting: $0 + "Requests")] } ?? []
-                let facts = resolved
                 let fields = facts?.stateIdentityFields ?? []
                 if !fields.isEmpty {
                     let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
@@ -183,17 +149,15 @@ extension ModelExpansion {
                   }) else { return [] }
             return ModelSourceCompiler.isStructModel(declaration) ? ["@_TLARecordValue"] : []
         }
-        if let variant = member.as(EnumDeclSyntax.self),
-           resolved?.variants.contains(variant.name.sourceIdentifierName) == true {
+        guard let enumeration = member.as(EnumDeclSyntax.self),
+              enumeration.name.text != StructModelSyntax.actionTypeName else { return [] }
+        if SourceDeclarationTypes.isPayloadEnum(enumeration) {
+            let inherited = SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)
+            guard enumeration.genericParameterClause == nil, inherited.contains("Hashable"),
+                  !inherited.contains("TLAValueType") else { return [] }
             return ["@_TLAVariantValue"]
         }
-        guard let enumDeclaration = member.as(EnumDeclSyntax.self), enumDeclaration.inheritanceClause != nil,
-              let value = NestedValueMacro(enumDeclaration) else { return [] }
-        if SourceDeclarationTypes.infersFiniteEnumConformance(
-            SourceDeclarationTypes.inheritedTypeNames(in: enumDeclaration.inheritanceClause)),
-           resolved?.enums.contains(enumDeclaration.name.sourceIdentifierName) != true {
-            return []
-        }
+        guard let value = NestedValueMacro(enumeration) else { return [] }
         return [value.attribute]
     }
 
@@ -375,7 +339,7 @@ extension ModelExpansion {
             let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
-            let facts = DeclarationFacts(compiled, types: NativeTypeDeclarations(model: compiled))
+            let facts = DeclarationFacts(compiled)
             let surface = includeSurface ? try structModelDeclarations(of: node, model, declarations: declarations, facts: facts) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, facts: facts, ownPart: ownPart)
             return try surface + emit(compiled) + authoring
@@ -398,7 +362,7 @@ extension ModelExpansion {
     /// A struct model's generated State, Configuration and Action, each with the attributes the member-attribute
     /// role gives a written one: Swift does not run that role on members a macro adds.
     static func structModelDeclarations(
-        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, facts: DeclarationFacts? = nil
+        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax
     ) throws -> [DeclSyntax] {
         // A model with members declares the types of its own part: the struct without its members.
         let view: any DeclGroupSyntax
@@ -409,8 +373,8 @@ extension ModelExpansion {
             view = declaration
         }
         let checked = view.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
-        guard let model = try StructModelSyntax.read(view, checked: checked) else { return [] }
-        return try structModelDeclarations(of: node, declaration, declarations: model.generatedDeclarations(), facts: facts)
+        let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, checked: checked)
+        return try structModelDeclarations(of: node, view, declarations: declarations, facts: DeclarationFacts(compiled))
     }
 
     private static func structModelDeclarations(

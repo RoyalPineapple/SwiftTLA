@@ -8,7 +8,6 @@ package struct NativeTypeDeclarations: Sendable {
     let records: [CompiledValueType]
     package let nominalRecords: [CompiledValueType]
     let identityElements: [CompiledValueType]
-    package let enumNames: Set<String>
     let unions: [CompiledValueType]
     let finiteValues: [[CompiledValue]]
     let modelValueCases: [String: String]
@@ -244,10 +243,6 @@ package struct NativeTypeDeclarations: Sendable {
         self.records = records
         self.nominalRecords = nominalRecords
         self.identityElements = identityElements
-        self.enumNames = Set(visited.compactMap {
-            if case .named(let name) = $0 { return name.hasSuffix("?") ? String(name.dropLast()) : name }
-            return nil
-        })
         self.unions = unions
         self.finiteValues = finiteValues
     }
