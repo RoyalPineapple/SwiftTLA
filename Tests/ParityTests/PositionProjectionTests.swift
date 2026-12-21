@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLAGateCore
 import Testing
 @testable import UpstreamParity
 
@@ -114,6 +115,48 @@ extension PositionProjectionTests {
         }
         #expect(throws: TLCTraceError.invalidState(0)) {
             try projection.traceBindings(["position": "start", "stack": []], at: 0)
+        }
+    }
+}
+
+extension PositionProjectionTests {
+    @Test func nestedCallsKeepTheInnermostReturnSiteAtTheHead() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Nested {
+                @Process private static func run() async throws {
+                    try await start()
+                    try await outer()
+                    try await finish()
+                }
+                @Step private func start() {}
+                private mutating func outer() async {
+                    await outerEnter()
+                    await inner()
+                    await resume()
+                }
+                @Step private func outerEnter() {}
+                @Step private func resume() {}
+                private mutating func inner() async { await innerEnter() }
+                @Step private func innerEnter() {}
+                @Step private func finish() {}
+            }
+            """, file: "Nested.swift")
+        let graph = try CheckedGraphSpecification(result: result, declaration: "Nested", nativeStart: {
+            try TLAStateProjection(validating: [
+                .init(token: .init(validating: "pc")!, value: .string("start")),
+                .init(token: .init(validating: "stack")!, value: .tuple([]))
+            ])
+        })
+        let projection = try #require(graph.positionProjection)
+        let inner = TLAValue.record(["procedure": .string("inner"), "pc": .string("resume")])
+        let outer = TLAValue.record(["procedure": .string("outer"), "pc": .string("finish")])
+        let rows: [(String, [TLAValue])] = [
+            ("outerEnter", [outer]), ("innerEnter", [inner, outer]), ("resume", [outer]), ("finish", [])
+        ]
+        for (label, stack) in rows {
+            let checked = try key(["position": .string(label)])
+            let native = try key(["pc": .string(label), "stack": .tuple(stack)])
+            #expect(try CanonicalBinaryState.mappingPosition(checked, projection) == native)
         }
     }
 }

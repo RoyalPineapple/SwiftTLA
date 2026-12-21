@@ -3,7 +3,7 @@ import SwiftTLACheckedModel
 
 /// A void procedure awaited at one site can expose its caller and parameters in
 /// the native snapshot. Recover them only when the checked position determines
-/// every saved value. A nested call or a varying argument needs a richer frame.
+/// every saved value. A varying argument needs a richer frame.
 struct ProcedureProjection: Sendable, Equatable {
     let idle: [String: TLAValue]
     let entered: [String: [String: TLAValue]]
@@ -23,31 +23,37 @@ struct ProcedureProjection: Sendable, Equatable {
         var active: [String: [String: TLAValue]] = [:]
         var names: [String: String] = [:]
         for (index, turn) in plan.turns.enumerated() {
-            guard let frame = turn.frame else { continue }
-            if let next = frame.resume, plan.turns[next].frame != nil { throw failure }
+            guard let current = turn.frame else { continue }
+            guard let frames = plan.frames(at: index) else { throw failure }
             let step = process.positions.cases[index].text
             var values = defaults
-            var saved = [
-                CompilerControlSymbol.procedure.rawValue: TLAValue.string(frame.procedure),
-                pc: .string(frame.resume.map { process.positions.cases[$0].text } ?? CompilerControlSymbol.done.rawValue)
-            ]
-            for (ordinal, argument) in frame.arguments.enumerated() {
-                let key = AlgorithmProcedureParameterModel.rootName(at: ordinal)
-                guard let original = defaults[key] else { throw failure }
-                saved[key] = original
-                switch (argument.kind, original) {
-                case (.bool(let flag), .bool(false)): values[key] = .bool(flag)
-                case (.int(let number), .int(0)): values[key] = .int(number)
-                case (.string(let text), .string("")): values[key] = .string(text)
-                default: throw failure
+            var records: [TLAValue] = []
+            // A call saves its caller's parameter values. Install the outer
+            // frames first, then expose the innermost record at the stack head.
+            for frame in frames.reversed() {
+                var saved = [
+                    CompilerControlSymbol.procedure.rawValue: TLAValue.string(frame.procedure),
+                    pc: .string(frame.resume.map { process.positions.cases[$0].text } ?? CompilerControlSymbol.done.rawValue)
+                ]
+                for (ordinal, argument) in frame.arguments.enumerated() {
+                    let key = AlgorithmProcedureParameterModel.rootName(at: ordinal)
+                    guard let original = defaults[key], let previous = values[key] else { throw failure }
+                    saved[key] = previous
+                    switch (argument.kind, original) {
+                    case (.bool(let flag), .bool(false)): values[key] = .bool(flag)
+                    case (.int(let number), .int(0)): values[key] = .int(number)
+                    case (.string(let text), .string("")): values[key] = .string(text)
+                    default: throw failure
+                    }
                 }
+                records.append(.record(TLARecord(saved.map { .init($0.key, $0.value) })))
             }
-            guard frame.arguments.count == slots.count else { throw failure }
-            values[stack] = .tuple([.record(TLARecord(saved.map { .init($0.key, $0.value) }))])
+            values[stack] = .tuple(Array(records.reversed()))
             active[step] = values
-            names[step] = "procedure.\(frame.procedure).\(step)"
+            names[step] = "procedure.\(current.procedure).\(step)"
         }
-        guard !active.isEmpty else { throw failure }
+        let parameterCount = plan.turns.compactMap { $0.frame?.arguments.count }.max() ?? 0
+        guard !active.isEmpty, slots.count == parameterCount else { throw failure }
         idle = defaults
         entered = active
         actions = names
