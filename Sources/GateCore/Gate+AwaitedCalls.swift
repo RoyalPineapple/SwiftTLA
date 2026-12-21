@@ -3,7 +3,8 @@ import SwiftSyntax
 extension Gate {
     /// An await of a method on this model. Read both the authored call and the
     /// form left after the Swift writer has removed a plain `try`.
-    package struct AwaitedCall {
+    package struct AwaitedCall: Sendable {
+        package let receiver: TokenSyntax?
         package let call: FunctionCallExprSyntax
         package let reference: DeclReferenceExprSyntax
         package var name: String { reference.baseName.identifier?.name ?? reference.baseName.text }
@@ -22,9 +23,15 @@ extension Gate {
             guard awaited, let call = inner.as(FunctionCallExprSyntax.self),
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
             if let direct = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+                receiver = nil
                 reference = direct
-            } else if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-                      member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+            } else if let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base {
+                if let direct = base.as(DeclReferenceExprSyntax.self) {
+                    receiver = direct.baseName.tokenKind == .keyword(.self) ? nil : direct.baseName
+                } else if let qualified = base.as(MemberAccessExprSyntax.self),
+                          qualified.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                    receiver = qualified.declName.baseName
+                } else { return nil }
                 reference = member.declName
             } else { return nil }
             guard reference.argumentNames == nil else { return nil }
@@ -32,10 +39,15 @@ extension Gate {
         }
     }
 
+    package static func linkedAwaits(in body: some SyntaxProtocol) -> [AwaitedCall] {
+        AwaitedCalls(in: body).linked
+    }
+
     /// The process and its procedures share this inventory with the authoring
     /// checks. An argument in `await consume(other())` is not itself awaited.
     final class AwaitedCalls: SyntaxVisitor {
         private(set) var names: Set<String> = []
+        private(set) var linked: [AwaitedCall] = []
         private(set) var foundAwait = false
         private(set) var output: FunctionCallExprSyntax?
         private(set) var calls: Set<SyntaxIdentifier> = []
@@ -56,7 +68,7 @@ extension Gate {
         override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
             foundAwait = true
             if let invocation = AwaitedCall(ExprSyntax(node)), calls.insert(invocation.call.id).inserted {
-                names.insert(invocation.name)
+                if invocation.receiver == nil { names.insert(invocation.name) } else { linked.append(invocation) }
             }
             return .visitChildren
         }
