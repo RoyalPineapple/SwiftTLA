@@ -1,6 +1,7 @@
 import Foundation
 import SwiftTLAExport
 import SwiftTLACompilerSupport
+import SwiftParser
 import Testing
 import SwiftSyntax
 @testable import UpstreamParity
@@ -11,16 +12,33 @@ import SwiftSyntax
 struct ParameterResolutionTests {
     @Test("macro declarations retain names, source locations, and range structure")
     func retainsSourceDeclarations() throws {
-        let spec = try syntaxSource(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
-        #expect(spec.parameters.map { $0.reference.name } == ["limit", "stopAtLimit"])
-        let compilation = try spec.compile()
-        for (source, lowered) in zip(spec.parameters, compilation.layout.parameters) {
-            #expect(source.reference == lowered.reference)
-            #expect(lowered.reference.sourceSpan.location != .unavailable)
-            #expect(lowered.reference.sourceSpan.utf8Length > 0)
+        let path = "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift"
+        let program = try compiledFixture(ConfiguredCounter.self, in: path).program
+        let parameters = program.layout.parameters
+        #expect(parameters.map(\.reference.name) == ["limit", "stopAtLimit"])
+
+        let source = try String(contentsOf: testSourceFile(path), encoding: .utf8)
+        let file = Parser.parse(source: source)
+        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "ConfiguredCounter" })
+        let bytes = Array(source.utf8)
+        for parameter in parameters {
+            let reference = parameter.reference
+            guard case .utf8Offset(let offset) = reference.sourceSpan.location else {
+                Issue.record("Missing the source location of \(reference.name)")
+                continue
+            }
+            let start = declaration.position.utf8Offset + offset
+            let end = start + reference.sourceSpan.utf8Length
+            try #require(start >= 0 && start < end && end <= bytes.count)
+            #expect(String(decoding: bytes[start..<end], as: UTF8.self) == reference.name)
         }
-        let limit = try #require(compilation.layout.parameters.first)
-        #expect(compilation.semantics.behavior.parameterDomains[limit.binder]?.operation == .integerRange)
+        let limit = try #require(parameters.first)
+        #expect(program.behavior.parameterDomains[limit.binder]?.operation == .integerRange)
+        #expect(program.bindingTypes[limit.binder] == .int)
+        let stop = try #require(parameters.last)
+        #expect(program.bindingTypes[stop.binder] == .bool)
+        #expect(program.behavior.parameterDomains[stop.binder] == nil)
     }
 
     @Test("parameter identity survives variable substitution")
