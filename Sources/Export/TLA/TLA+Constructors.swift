@@ -350,10 +350,14 @@ extension TLA {
 
     /// `WF_v(A)` or `SF_v(A)`.
     public static func fairness(_ kind: FairnessKind, _ subscript: TLAName, _ action: TLA) -> TLA {
+        fairness(kind, frame: .name(`subscript`), action)
+    }
+
+    static func fairness(_ kind: FairnessKind, frame: TLA, _ action: TLA) -> TLA {
         TLA(
             FairnessExprSyntax(
                 fairnessSpecifier: .keyword(kind == .weak ? .WF_ : .SF_),
-                subscript: GeneralIdentifierExprSyntax(name: .identifier(`subscript`.text)),
+                subscript: frame.syntax.is(GeneralIdentifierExprSyntax.self) ? frame.syntax : frame.bracketed,
                 leftParen: .leftParenToken(),
                 action: action.syntax,
                 rightParen: .rightParenToken()),

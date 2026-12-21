@@ -143,7 +143,6 @@ extension Model {
             promises[index] = fairness
         }
         var steps = stepsByIndex.compactMap { $0 }
-        var fairness = promises.flatMap { $0 }
         for index in helpers.indices { try write(index) }
         // Once every process has returned, the model may stay as it is: that is an end, not a
         // stop. While a process still waits and nothing can happen, TLC reports a deadlock.
@@ -158,16 +157,7 @@ extension Model {
         }
         declarations.append(.define(names.next, as: .disjunction(steps)))
 
-        if nextFairness != .none {
-            fairness.append(.fairness(nextFairness == .strong ? .strong : .weak, variables, .name(names.next)))
-        }
-        for (index, group) in fairnessGroups.enumerated() {
-            let alternatives = group.actions.map { steps[$0] }
-            declarations.append(.define(names.groups[index], as: .disjunction(alternatives)))
-            fairness.append(.fairness(group.strong ? .strong : .weak, variables, .name(names.groups[index])))
-        }
-        let behaviour = [.name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables))] + fairness
-        declarations.append(.define(names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
+        try translate.specifications(variables: variables, steps: steps, promises: promises, into: &declarations, checks: &checks)
 
         var actionProperties: [TLAName] = []
         for (index, claim) in claims.enumerated() {

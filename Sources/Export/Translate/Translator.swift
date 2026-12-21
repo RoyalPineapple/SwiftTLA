@@ -548,7 +548,7 @@ final class Translator {
     private var made = 0
 
     /// A name the module does not use yet, for a variable the export binds itself.
-    private func fresh(_ wanted: String) -> TLAName {
+    func fresh(_ wanted: String) -> TLAName {
         while true {
             made += 1
             if let name = TLAName(made == 1 ? wanted : "\(wanted)\(made)"), !names.taken.contains(name.text) { return name }

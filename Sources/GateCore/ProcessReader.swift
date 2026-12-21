@@ -494,8 +494,9 @@ struct ProcessReader {
         _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
         // `{ value }`: a step that gives a value with one expression returns it, as in Swift.
-        if continuation == nil, result.given != nil, items.count == 1, let only = items.first?.item.as(ExprSyntax.self),
-            !only.is(IfExprSyntax.self), !only.is(SwitchExprSyntax.self) {
+        if continuation == nil, result.given != nil, items.count == 1, let item = items.first?.item,
+            let only = item.as(ExprSyntax.self) ?? item.as(ExpressionStmtSyntax.self)?.expression,
+            !only.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
             return try leave(try outcome(only, at: only, result, &scope))
         }
         var read: [Stmt] = []
