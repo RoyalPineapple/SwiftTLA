@@ -27,7 +27,6 @@ extension ModelType.Record {
 
 extension Translator {
     func record(_ fields: [(String, TLA)]) -> TLA {
-        guard !fields.isEmpty else { return .tuple([]) }
         let labels = fields.compactMap { TLAName(field: Name.unescaped($0.0)) }
         if labels.count == fields.count { return .record(Array(zip(labels, fields.map(\.1)))) }
 

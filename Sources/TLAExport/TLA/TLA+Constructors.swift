@@ -152,6 +152,7 @@ extension TLA {
 
     /// `[a |-> x, b |-> y]`.
     public static func record(_ fields: [(TLAName, TLA)]) -> TLA {
+        guard !fields.isEmpty else { return .tuple([]) }
         let last = fields.count - 1
         let list = RecordFieldListSyntax(fields.enumerated().map { index, field in
             RecordFieldSyntax(
@@ -163,6 +164,8 @@ extension TLA {
 
     /// `[a: S, b: T]`: every record with those parts.
     public static func recordSet(_ fields: [(TLAName, TLA)]) -> TLA {
+        // [] is the temporal operator. The empty record is the empty function.
+        guard !fields.isEmpty else { return .set([.record([])]) }
         let last = fields.count - 1
         let list = RecordFieldSetListSyntax(fields.enumerated().map { index, field in
             RecordFieldSetSyntax(
