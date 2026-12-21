@@ -2,26 +2,13 @@
 import Testing
 @testable import SwiftTLA
 
-/// The export of a model whose one variable starts at `initial`: the definitions that `initial` calls are written.
-private func exportedModel(
-  _ name: String, definitions: [FormalOperatorDefinition], initial: StateExpr
-) throws -> String {
-  try TLASpec(
-    name: name,
-    variables: [.init(name: "used", initialization: .expression(initial), origin: .source)],
-    actions: [],
-    invariants: [],
-    formalOperatorDefinitions: definitions
-  ).compile().productExport().tlaBundle.tla
-}
+import Foundation
+import SwiftTLAExport
+import SwiftTLAGateCore
+@testable import UpstreamParity
 
 private func call(_ name: String, _ arguments: StateExpr...) -> StateExpr {
   .operatorApplication(.reference(name, arity: arguments.count), arguments.map { .value($0) })
-}
-
-private func renderedLocalOperatorExpression(_ body: StateExpr) throws -> String {
-  try exportedModel("LocalOperatorRendering",
-    definitions: [.init(name: "Rendered", parameters: [], body: body)], initial: call("Rendered"))
 }
 
 @Suite("Local TLA+ operators")
@@ -30,8 +17,10 @@ struct LocalOperatorTests {
   func generatedUnboundedLocalRecursion() throws {
     let scenario = try #require(UnboundedLocalRecursionFixture.scenarios().first)
     #expect(try scenario.evaluateAssumptions().satisfied)
-    let rendered = try compiledFixture(UnboundedLocalRecursionFixture.self, in: "LocalOperatorFixtures.swift")
-      .render(validation: scenario).tlaBundle.tla
+    let file = testSourceFile("LocalOperatorFixtures.swift")
+    let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+    let rendered = try CheckedGraphSpecification(result: result, identity: .init(value: scenario.compilationIdentity),
+      assumptions: scenario).tlaBundle.tla
     let declaration = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("RECURSIVE ") })
     let name = try #require(declaration.dropFirst("RECURSIVE ".count).split(separator: "(").first)
     #expect(rendered.contains("\(name)(number) =="))
@@ -91,9 +80,27 @@ struct LocalOperatorTests {
     ], .functionApply(.variable("SA"), .int(0)))
 
     #expect(try compiledValue(expression) == .bool(true))
-    let rendered = try renderedLocalOperatorExpression(expression)
-    #expect(rendered.contains("\nRendered == (LET RECURSIVE SA(_)\n     SA(ballot) == CASE (ballot \\in 0..2) -> "
-      + "((\\E prior \\in -1..0 : (IF (prior = -1) THEN TRUE ELSE SA(prior)))) IN SA(0))\n"))
+    let source = """
+      @TLAModel struct Bounded {
+        private(set) var x = 0
+        var Rendered: Bool {
+          func SA(_ ballot: Int) -> Bool {
+            ballot == 0 ? true : (0...2).contains(ballot) && (-1...0).contains { prior in
+              prior == -1 || SA(ballot - 1)
+            }
+          }
+          return SA(1)
+        }
+        @Invariant var correct: Bool { Rendered }
+      }
+      """
+    let rendered = try checkedModel(source: source, declaration: "Bounded").exported().tla
+    #expect(rendered.contains(#"ballot \in 0..2 /\ (\E prior \in -1..0 : IF prior = -1 THEN TRUE ELSE IF ballot > 0 THEN Rendered_SA(ballot - 1)"#))
+    #expect(rendered.contains(#"prior = -1 \/ (IF ballot > 0 THEN Rendered_SA_defined(ballot - 1) ELSE FALSE)"#))
+    let unsafe = source.replacingOccurrences(of: "SA(ballot - 1)", with: "SA(prior)")
+    let refused = Gate.check(source: unsafe, file: "Unsafe.swift")
+    #expect(refused.models.isEmpty)
+    #expect(refused.diagnostics.contains { $0.message.contains("calls itself") })
   }
 
   @Test("bounded LET lowering respects an inner operator shadow")
@@ -158,16 +165,22 @@ struct LocalOperatorTests {
     #expect(try compiledValue(expression) == .int(131_328))
   }
 
-  @Test("LET operators are emitted as executable TLA+ source")
-  func emitsLetInSource() throws {
-    let local = LocalOperator("AddOne", parameters: ["number"], body: .add(.variable("number"), .int(1)))
-    let rendered = try exportedModel("LocalOperatorSource", definitions: [
-      .init(name: "Answer", parameters: [], body: .letIn([local], .recursiveCall("AddOne", [.int(41)])))
-    ], initial: call("Answer"))
-
-    #expect(rendered.contains("Answer == (LET AddOne(number) == (number + 1)"))
-    #expect(!rendered.contains("RECURSIVE AddOne"))
-    #expect(rendered.contains("IN AddOne(41)"))
+  @Test("A local operator has one scoped definition and the call uses that definition")
+  func emitsScopedOperator() throws {
+    let checked = try checkedModel(source: """
+      @TLAModel struct LocalOperatorSource {
+        private(set) var source = 0
+        var Answer: Int {
+          func AddOne(_ number: Int) -> Int { number + 1 }
+          return AddOne(41)
+        }
+        @Invariant var correct: Bool { Answer == 42 }
+      }
+      """, declaration: "LocalOperatorSource")
+    let rendered = try checked.exported().tla
+    #expect(rendered.contains("Answer_AddOne(number) == number + 1"))
+    #expect(!rendered.contains("RECURSIVE Answer_AddOne"))
+    #expect(rendered.contains("Answer == Answer_AddOne(41)"))
   }
 
   @Test("compiled rendering declares recursive LET operators",
@@ -190,16 +203,23 @@ struct LocalOperatorTests {
     let compilation = try spec.compile()
     let expected = ["WF_sum": "_WF_sum", "SF_sum": "_SF_sum", "_1": "v_1",
                     "TRUE": "TRUE_1", "FALSE": "FALSE_1", "BOOLEAN": "BOOLEAN_1", "STRING": "STRING_1"][name] ?? name
-    let rendered = try compilation.productExport().tlaBundle.tla
-    if expected.hasPrefix("_") {
-      // The binding layer renames a name that TLA+ reserves with an underscore, the prefix of generated
-      // names; such a local is written as a top-level function under a generated name.
-      #expect(rendered.contains("\nAnswer == __RecursiveLocalOperatorSource_resolvedFunction1(4)\n"))
-      #expect(rendered.contains("\n__RecursiveLocalOperatorSource_resolvedFunction1(number) == (IF (number = 0) THEN 0 "
-        + "ELSE (number + __RecursiveLocalOperatorSource_resolvedFunction1((number - 1))))\n"))
-    } else {
-      #expect(rendered.contains("\nAnswer == (LET RECURSIVE \(expected)(_)\n"))
-    }
+    let checked = try checkedModel(source: """
+      @TLAModel struct RecursiveLocalOperatorSource {
+        private(set) var source = 0
+        var Answer: Int {
+          func \(name)(_ number: Int) -> Int {
+            number == 0 ? 0 : number + \(name)(number - 1)
+          }
+          return \(name)(4)
+        }
+        @Invariant var correct: Bool { Answer == 10 }
+      }
+      """, declaration: "RecursiveLocalOperatorSource")
+    let rendered = try checked.exported().tla
+    let scoped = "Answer_\(name)"
+    #expect(rendered.contains("\nRECURSIVE \(scoped)(_)\n"))
+    #expect(rendered.contains("\nAnswer == \(scoped)(4)\n"))
+    #expect(rendered.contains("\n\(scoped)(number) == IF number = 0 THEN 0 ELSE number + (IF number > 0 THEN \(scoped)(number - 1)"))
     #expect(try compiledValue(.letIn([sumTo], .recursiveCall(name, [.int(4)]))) == .int(10))
 
     let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
@@ -239,7 +259,13 @@ struct LocalOperatorTests {
 
     #expect(try compiledValue(expression, values: [("value", .int(0))]) == .int(5))
     #expect(try compiledValue(substituted, values: [("value", .int(0))]) == .int(5))
-    let rendered = try renderedLocalOperatorExpression(expression)
-    #expect(rendered.contains("LET value == 4 IN (value + 1)"))
+    let checked = try checkedModel(source: """
+      @TLAModel struct Scoped {
+        private(set) var value = 0
+        @Action mutating func copy() { let value = 4; self.value = value + 1 }
+      }
+      """, declaration: "Scoped")
+    let rendered = try checked.exported().tla
+    #expect(rendered.contains("copy == LET value2 == 4 IN value' = value2 + 1"))
   }
 }

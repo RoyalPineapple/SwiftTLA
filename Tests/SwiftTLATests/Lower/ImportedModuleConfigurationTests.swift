@@ -1,5 +1,7 @@
 import SwiftTLACompilerSupport
 import Testing
+import SwiftTLAExport
+import UpstreamParity
 import SwiftSyntax
 import SwiftTLAMacros
 @testable import SwiftTLA
@@ -99,8 +101,11 @@ struct ImportedModuleConfigurationTests {
             }
             let compilation = try specification.compile()
             if expression == .tupleLiteral([]) || expression == .value(.tuple([])) {
-                let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-                #expect(try program.renderModule().renderedModuleSource.contains("<<>>"))
+                _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+                let model = try checkedModel(source: """
+                    @TLAModel struct ContextualFunction { private(set) var target: [Int: Int] = [:] }
+                    """, declaration: "ContextualFunction")
+                #expect(try model.exported().tla.contains("Init == target = <<>>"))
             } else {
                 #expect(throws: CompilationDiagnostic.self) {
                     try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -122,13 +127,28 @@ struct ImportedModuleConfigurationTests {
             Action("stay") { value.stays }
         }
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
-        let rendered = try program.renderModule()
-        #expect(Set(rendered.imports.map(\.name)) == ["Leaf", "Middle"])
-        let bundle = TLAModuleBundle(root: .init(name: "Root", tla: rendered.renderedModuleSource),
-            imports: rendered.imports,
-            provenance: .compiled(identity: program.identity, ownership: [
-                .init(moduleName: "Root", owningRoot: "Root", structuralPath: [])
-            ] + rendered.importedOwnership, dependencies: rendered.dependencies))
+        #expect(Set(program.moduleImports.modules.map(\.metadata.name)) == ["Leaf", "Middle"])
+        let checked = try checkedModel(source: """
+            @TLAModel struct Leaf {
+                private(set) var slot = 0
+                @Action mutating func stay() {}
+            }
+            @TLAModel struct Middle {
+                private(set) var value = 0
+                @Action mutating func stay() {}
+                @Refinement var toLeaf: Leaf { Leaf(slot: value) }
+            }
+            @TLAModel struct Root {
+                private(set) var value = 0
+                @Action mutating func stay() {}
+                @Refinement var toMiddle: Middle { Middle(value: value) }
+            }
+            """, declaration: "Root")
+        let bundle = try checked.exported().comparisonBundle(checking: [], checkDeadlock: false)
+        #expect(Set(bundle.imports.map(\.name)) == ["Leaf", "Middle"])
+        #expect(bundle.tla.contains("INSTANCE Middle WITH value <- value"))
+        let dependency = try #require(bundle.imports.first { $0.name == "Middle" })
+        #expect(dependency.tla.contains("INSTANCE Leaf WITH slot <- value"))
         try bundle.validateDeclaredClosure()
     }
 }
