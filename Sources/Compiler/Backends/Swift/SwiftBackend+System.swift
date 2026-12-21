@@ -33,7 +33,7 @@ extension SwiftBackend {
         let typeName = host.name.text
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = Set(own?.surface.authoredStruct?.process?.plan?.turns.compactMap { $0.call?.role } ?? [])
-        let source = systemSource(system, typeName: typeName, sites: sites, queries: queries, calls: calls)
+        let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
@@ -98,7 +98,19 @@ extension SwiftBackend {
         }
     }
 
-    static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String], queries: SystemQueries, calls: Set<String>) -> String {
+    private struct WireSource {
+        let handle: String
+        let box: Int
+        let output: Bool
+        let copyType: String?
+        let delivery: String
+        let expression: String
+        let condition: String?
+    }
+
+    private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, sites: [String: String],
+                                     queries: SystemQueries, calls: Set<String>) throws -> String {
+        let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         // Generated code reaches a member through its storage, `_name`: a `@Linked` member's property locks its getter,
@@ -115,20 +127,21 @@ extension SwiftBackend {
 
         // A parent with only handlers still sends. Give it a distinct request mark after the last stored box.
         let parent = index[ownRole] ?? boxes.count
-        var actionCases: [String] = [], descriptions: [String] = []
-        var wires: [String] = []
-        var pending: [(handle: String, box: Int, output: Bool)] = []
-        func addWire(_ handle: String, _ delivery: String, output: Bool, _ expression: String) {
-            pending.append((handle, index[handle] ?? 0, output))
-            if let member = system.members.first(where: { $0.handle == handle && $0.isCopies }) {
-                actionCases.append("case \(name(delivery))(SwiftTLA.MemberID<\(member.typeName)>)")
-                descriptions.append("case .\(name(delivery))(let id): \"\(delivery)(\\(id))\"")
-                wires.append("SwiftTLA.SystemWire.copies(\(member.typeName).self) { _id in \(expression) }")
-            } else {
-                actionCases.append("case \(name(delivery))")
-                descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
-                wires.append(expression)
+        func position(_ handle: String) throws -> Int {
+            guard let box = index[handle] else {
+                throw SourceParseDiagnostic(message: "No member named '\(handle)' owns this route.", source: host)
             }
+            return box
+        }
+        var wires: [WireSource] = []
+        func addWire(_ handle: String, _ delivery: String, output: Bool, condition: String? = nil,
+                     constructor: (Int) -> String) throws {
+            let box = try position(handle)
+            let copy = system.members.first(where: { $0.handle == handle && $0.isCopies })
+            let expression = constructor(box)
+            let bound = copy.map { "SwiftTLA.SystemWire.copies(\($0.typeName).self) { _id in \(expression) }" }
+            wires.append(WireSource(handle: handle, box: box, output: output, copyType: copy?.typeName, delivery: delivery,
+                                    expression: bound ?? expression, condition: condition))
         }
         // The `@Outputs` method of a `@Linked` member takes every output of its member through a wire of its own: its
         // step runs the method on the whole model with the member's typed `Output`.
@@ -137,23 +150,25 @@ extension SwiftBackend {
             let delivery = SystemFormalNames.deliveryStepName(from: handler.memberHandle, effect: "outputs")
             let many = copies.contains(handler.memberHandle)
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
-            addWire(handler.memberHandle, delivery, output: true, """
-            SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
-                handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : ""))) },
-                dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
-                capacity: \(capacityOf[handler.memberHandle] ?? 1), delivery: .\(name(delivery))\(many ? "(_id)" : ""))
-            """)
+            try addWire(handler.memberHandle, delivery, output: true) { box in
+                """
+                SwiftTLA.SystemWire(from: \(box), \(sender).self,
+                    handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : ""))) },
+                    dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
+                    capacity: \(capacityOf[handler.memberHandle] ?? 1), delivery: .\(name(delivery))\(many ? "(_id)" : ""))
+                """
+            }
         }
         // An `@Owned` member's `@Outputs` method runs inside the step that makes the output: no wire, no queue.
         let linkedHandles = Set(system.members.filter(\.isLinked).map(\.handle))
-        let handlers = system.handlers.filter {
+        let handlers = try system.handlers.filter {
             !linkedHandles.contains($0.memberHandle)
         }.map { handler in
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             let many = copies.contains(handler.memberHandle)
             let source = many ? "copiesFrom" : "from"
             return """
-            SwiftTLA.SystemHandler(\(source): \(index[handler.memberHandle] ?? 0), \(sender).self,
+            SwiftTLA.SystemHandler(\(source): \(try position(handler.memberHandle)), \(sender).self,
                 handler: { _model, _output\(many ? ", _id" : "") in
                     try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))
                 },
@@ -165,25 +180,42 @@ extension SwiftBackend {
         for member in sendTargets(system) {
             let delivery = SystemFormalNames.deliveryStepName(from: ownRole, effect: "_send_" + member.handle)
             let many = copies.contains(member.handle)
-            addWire(member.handle, delivery, output: false, """
-            SwiftTLA.SystemWire(sendingTo: \(index[member.handle] ?? 0), \(member.typeName).Machine.self, from: \(parent),
-                role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
-                \(many ? "copy: _id, " : "")delivery: .\(name(delivery))\(many ? "(_id)" : ""))
-            """)
+            try addWire(member.handle, delivery, output: false) { box in
+                """
+                SwiftTLA.SystemWire(sendingTo: \(box), \(member.typeName).Machine.self, from: \(parent),
+                    role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
+                    \(many ? "copy: _id, " : "")delivery: .\(name(delivery))\(many ? "(_id)" : ""))
+                """
+            }
         }
-        let replyWires = sendTargets(system).compactMap { member -> String? in
-            guard hasCaller(member, in: system, calls: calls),
-                  !system.handlers.contains(where: { $0.memberHandle == member.handle }) else { return nil }
-            pending.append((member.handle, index[member.handle] ?? 0, true))
+        for member in sendTargets(system) where hasCaller(member, in: system, calls: calls) {
+            guard !system.handlers.contains(where: { $0.memberHandle == member.handle }) else { continue }
             let delivery = SystemFormalNames.deliveryStepName(from: member.handle, effect: "outputs")
-            actionCases.append("case \(name(delivery))")
-            descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
-            return """
-             + (\(member.typeName).Machine._hasReplies ? [SwiftTLA.SystemWire<\(specification)>(
-                returningFrom: \(index[member.handle] ?? 0), capacity: \(member.capacity), delivery: .\(name(delivery)))] : [])
-            """
-        }.joined()
-        let observed = observedMembers(system, typeName: typeName, pending: pending)
+            try addWire(member.handle, delivery, output: true, condition: "\(member.typeName).Machine._hasReplies") { box in
+                """
+                SwiftTLA.SystemWire<\(specification)>(
+                    returningFrom: \(box), capacity: \(member.capacity), delivery: .\(name(delivery)))
+                """
+            }
+        }
+        var actionCases: [String] = [], descriptions: [String] = []
+        for wire in wires {
+            let delivery = wire.delivery
+            if let type = wire.copyType {
+                actionCases.append("case \(name(delivery))(SwiftTLA.MemberID<\(type)>)")
+                descriptions.append("case .\(name(delivery))(let id): \"\(delivery)(\\(id))\"")
+            } else {
+                actionCases.append("case \(name(delivery))")
+                descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
+            }
+        }
+        let wireList = list(wires.map { wire in
+            wire.condition.map { "\($0) ? \(wire.expression) : nil" } ?? wire.expression
+        })
+        let wireArray = wires.contains { $0.condition != nil }
+            ? "([\(wireList)] as [SwiftTLA.SystemWire<\(specification)>?]).compactMap { $0 }"
+            : "[\(wireList)]"
+        let observed = observedMembers(typeName: typeName, wires: wires)
 
         // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
         // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
@@ -222,7 +254,7 @@ extension SwiftBackend {
             public static let \(publicName) = SwiftTLA._systemActionName(Self(), \(entry))
             """)
             passthroughs.append("""
-            SwiftTLA.SystemPassthrough(member: \(index[passthrough.memberHandle] ?? 0), \(member).self, \(entry),
+            SwiftTLA.SystemPassthrough(member: \(try position(passthrough.memberHandle)), \(member).self, \(entry),
                 written: \(String(reflecting: passthrough.name)), name: \(String(reflecting: passthrough.publicName)),
                 action: Action.\(name(input)), memberAction: \(unwrap))
             """)
@@ -266,7 +298,7 @@ extension SwiftBackend {
             return claim.name
         }
         // A model with a queue has the built-in queue claims.
-        let queued = !inFlightHandlers(system).isEmpty || !sendTargets(system).isEmpty
+        let queued = !wires.isEmpty
         if queued { ownProperties += [SystemFormalNames.overfillCheckName, SystemFormalNames.unacceptedCheckName] }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
@@ -308,17 +340,17 @@ extension SwiftBackend {
                 property: Property.\(role))
             """
         }
-        let outputSites = system.handlers.map { handler in
+        let outputSites = try system.handlers.map { handler in
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             if copies.contains(handler.memberHandle) {
                 return """
-                SwiftTLA.SystemOutputSite(copiesFrom: \(index[handler.memberHandle] ?? 0), \(sender).self,
+                SwiftTLA.SystemOutputSite(copiesFrom: \(try position(handler.memberHandle)), \(sender).self,
                     method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                     handler: { _model, _output, _id in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output, from: _id)) })
                 """
             }
             return """
-            SwiftTLA.SystemOutputSite(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
+            SwiftTLA.SystemOutputSite(from: \(try position(handler.memberHandle)), \(sender).self,
                 method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) })
             """
@@ -419,9 +451,10 @@ extension SwiftBackend {
             return "\(field) = \(field)._requesting(0, sender: SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent)))"
         }
         let requirements = system.requirements.map { String(reflecting: $0.handle) }
-        let bindings = system.members.flatMap { caller in
-            caller.bindings.map { link in
-                "SwiftTLA.SystemLinkReference(box: \(index[caller.handle] ?? 0), requirement: \(String(reflecting: link.label)), "
+        let bindings = try system.members.flatMap { caller in
+            let box = try position(caller.handle)
+            return caller.bindings.map { link in
+                "SwiftTLA.SystemLinkReference(box: \(box), requirement: \(String(reflecting: link.label)), "
                     + "target: \(String(reflecting: link.target)))"
             }
         }
@@ -597,7 +630,7 @@ extension SwiftBackend {
                 return nil
             }
 
-            public static let wires: [SwiftTLA.SystemWire<\(specification)>] = [\(list(wires))]\(replyWires)
+            public static let wires: [SwiftTLA.SystemWire<\(specification)>] = \(wireArray)
             public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]
             public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph { \(typeName)._swiftTLAOutputGraph }
 
@@ -669,8 +702,7 @@ extension SwiftBackend {
             """
     }
 
-    static func observedMembers(_ system: WiredSystemSyntax.System, typeName: String,
-                                pending: [(handle: String, box: Int, output: Bool)])
+    private static func observedMembers(typeName: String, wires: [WireSource])
         -> (declarations: String, loads: String) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         var declarations = """
@@ -682,13 +714,13 @@ extension SwiftBackend {
 
             """
         var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
-        guard !pending.isEmpty else { return (declarations, loads) }
+        guard !wires.isEmpty else { return (declarations, loads) }
         var cases: [String] = [], reads: [String] = []
-        for (handle, box, output) in pending {
-            let delivery = name(output ? handle + "Output" : "sentTo_" + handle)
-            let endpoint = "(\(box), \(output))"
-            if let member = system.members.first(where: { $0.handle == handle && $0.isCopies }) {
-                let id = "SwiftTLA.MemberID<\(member.typeName)>"
+        for wire in wires {
+            let delivery = name(wire.output ? wire.handle + "Output" : "sentTo_" + wire.handle)
+            let endpoint = "(\(wire.box), \(wire.output))"
+            if let copyType = wire.copyType {
+                let id = "SwiftTLA.MemberID<\(copyType)>"
                 cases.append("case \(delivery)(\(id))")
                 reads.append("""
                 case \(endpoint):
