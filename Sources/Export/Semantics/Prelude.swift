@@ -7,6 +7,8 @@ enum Prelude: CaseIterable {
     case absolute, quotient, remainder
     /// The least and the greatest member of a set of integers that is not empty.
     case minimum, maximum
+    /// The UTF-8 bytes of a formal string, in their original order.
+    case utf8
     /// A sequence with the same value at each index.
     case repeated
     /// A finite union of function sets, one per requested length.
@@ -35,6 +37,7 @@ enum Prelude: CaseIterable {
         case .remainder: TLAName("SwiftRem")!
         case .minimum: TLAName("SwiftMin")!
         case .maximum: TLAName("SwiftMax")!
+        case .utf8: TLAName("SwiftUTF8")!
         case .repeated: TLAName("SwiftRepeated")!
         case .mapSum: TLAName("SwiftMapSum")!
         case .foldSum: TLAName("SwiftFoldSum")!
@@ -98,6 +101,7 @@ enum Prelude: CaseIterable {
             return .define(
                 name, parameters: [a, b],
                 as: .infix(.minus, .name(a), .infix(.times, .name(b), .call(Prelude.quotient.name, [.name(a), .name(b)]))))
+        case .utf8: return .define(name, parameters: [s], as: Self.utf8Bytes(s, fresh: fresh))
         case .minimum: return .define(name, parameters: [s], as: extreme(.lessOrEqual))
         case .maximum: return .define(name, parameters: [s], as: extreme(.greaterOrEqual))
         case .repeated:

@@ -471,13 +471,20 @@ final class Translator {
         case .choose:
             let matches = TLA.filter(bound, in: domain.tla, inner.tla)
             let element = collection.type.element!
-            let nonempty = TLA.infix(.notEqual, matches, .set([]))
+            var nonempty = TLA.infix(.notEqual, matches, .set([]))
+            if reportingFailures {
+                nonempty = nonempty.reporting(.record(TLA.tuple([.string("noSatisfyingChoice"), .tuple([])]).syntax))
+            }
             if element == .int, words == nil {
                 modules.insert(.integers)
                 prelude.insert(.minimum)
                 return Translated(tla: .call(Prelude.minimum.name, [matches]), defined: Defined.all([defined, nonempty]))
             }
             if let least = leastChoice(matches, element: element) {
+                if element == .string {
+                    modules.insert(.sequences)
+                    prelude.insert(.utf8)
+                }
                 if element != .bool { modules.insert(.integers) }
                 return Translated(tla: least, defined: Defined.all([defined, nonempty]))
             }
