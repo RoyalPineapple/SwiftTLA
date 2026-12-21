@@ -46,4 +46,6 @@ struct QualifiedFamilyPosition {
     @Invariant var completedMembersAreFinished: Bool {
         (0...1).allSatisfy { member in completed.contains(member) == (.finished == self.position[member]) }
     }
+
+    @Invariant var outsideDomain: Bool { self.position[2] != .finished }
 }
