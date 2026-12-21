@@ -349,9 +349,20 @@ struct CanonicalBinaryStateTests {
         }
     }
 
+    @Test(arguments: ["spanning", "ap-spanning"])
+    func messageDirectionSurvivesComparison(caseID: String) throws {
+        let layout = try #require(publishedPorts().referenceTuples[caseID])
+        let source = try state([("msg", .set([.tuple([.int(1), .int(2)])]))])
+        let forward = try state([("msg", .set([.record(["sender": .int(1), "receiver": .int(2)])]))])
+        let reverse = try state([("msg", .set([.record(["sender": .int(2), "receiver": .int(1)])]))])
+        let mapped = try CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(source), layouts: layout)
+        #expect(try mapped == CanonicalBinaryState.encode(forward))
+        #expect(try mapped != CanonicalBinaryState.encode(reverse))
+    }
+
     private func state(_ bindings: [(String, TLAValue)]) throws -> TLAStateProjection {
         try TLAStateProjection(validating: bindings.map { name, value in
-            TLAStateProjection.Entry(token: TLAStateProjection.Token(validating: name)!, value: value)
+            TLAStateProjection.Entry(token: try #require(TLAStateProjection.Token(validating: name)), value: value)
         })
     }
 }

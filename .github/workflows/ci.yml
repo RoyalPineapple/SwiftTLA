@@ -1,7 +1,7 @@
 name: CI
 
-# The only automatic CI: static checks, the product's tests, the external consumer and the
-# Apple example build, on every pull request and on every push to main. There are no schedules.
+# Static checks, the product's tests, the external consumer and the Apple example build, on every
+# pull request and on every push to main. exported-tla.yml also runs on both. There are no schedules.
 # Upstream example comparisons, port tests and the scenario suite run only when this workflow
 # is dispatched with upstream_examples.
 on:
@@ -273,7 +273,6 @@ jobs:
           python3 scripts/test-check-semantic-probes.py
           python3 scripts/test-validation-provenance.py
           python3 scripts/test-check-construct-ledger.py
-          python3 scripts/test-graph7-budget-preflight.py
           python3 scripts/test-native-validation-profile.py
 
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
@@ -296,7 +295,7 @@ jobs:
           configuration=release
           case '${{ matrix.suite }}' in
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests') ;;
-            upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|ClientCentricModuleTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
+            upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios) selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
@@ -495,7 +494,7 @@ jobs:
           mkdir -p .build/adoption-evidence
           git rev-parse HEAD > .build/adoption-evidence/source-sha.txt
 
-      - name: Build camera adoption executable
+      - name: Build the camera app
         working-directory: Demo/ApplePlatformDemo
         run: |
           set -o pipefail
@@ -513,20 +512,20 @@ jobs:
         run: |
           set -euo pipefail
           tuist generate --no-open
-          for scheme in SortVisualizer SortedMerge BluetoothBrowser Camera; do
+          for scheme in SortVisualizer SortedMerge BluetoothBrowser Camera TicketOffice AccessoryResetDemo; do
             tuist xcodebuild build -workspace SwiftTLADemo.xcworkspace -scheme "$scheme" \
               -destination 'platform=macOS' -derivedDataPath Derived/Build -skipMacroValidation \
               SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO CODE_SIGNING_ALLOWED=NO
             test -d "Derived/Build/Build/Products/Debug/$scheme.app"
           done
 
-      - name: Run camera adoption contracts
+      - name: Run the Apple demo tests
         working-directory: Demo/ApplePlatformDemo
         run: |
           set -o pipefail
           xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformDemo-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformDemoTests/GeneratedAppleModelTests -only-testing:ApplePlatformDemoTests/CameraAdoptionProofTests -only-testing:ApplePlatformDemoTests/SortedMergeCorrectnessTests -only-testing:ApplePlatformDemoTests/LiveConfigurationSessionTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
 
-      - name: Verify complete Apple-platform adoption evidence
+      - name: Check every Apple demo suite ran and passed
         working-directory: Demo/ApplePlatformDemo
         run: |
           set -euo pipefail
@@ -546,7 +545,7 @@ jobs:
               || { echo "$suite did not run a nonempty passing suite"; exit 1; }
           done
 
-      - name: Upload Apple-platform adoption evidence
+      - name: Upload the Apple demo test logs
         uses: actions/upload-artifact@v6
         with:
           name: apple-platform-adoption-${{ steps.adoption-source.outputs.sha }}

@@ -89,14 +89,13 @@ package struct TransactionalKeyValueStoreModel {
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         let storable = values.union([Value.absent])
-        return Set(store.keys) == keys && keys.allSatisfy { key in storable.contains(store[key]) }
+        return Set(store.keys) == keys && store.values.allSatisfy { storable.contains($0) }
             && openTransactions.isSubset(of: transactions)
-            && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in
-                Set(snapshots[transaction].keys) == keys
-                    && keys.allSatisfy { key in storable.contains(snapshots[transaction][key]) }
+            && Set(snapshots.keys) == transactions && snapshots.values.allSatisfy { snapshot in
+                Set(snapshot.keys) == keys && snapshot.values.allSatisfy { storable.contains($0) }
             }
             && Set(written.keys) == transactions && Set(missed.keys) == transactions
-            && transactions.allSatisfy { transaction in written[transaction].isSubset(of: keys) && missed[transaction].isSubset(of: keys) }
+            && written.values.allSatisfy { $0.isSubset(of: keys) } && missed.values.allSatisfy { $0.isSubset(of: keys) }
     }
 
     @TLAName("TxLifecycle") @Invariant var lifecycle: Bool {
@@ -106,7 +105,7 @@ package struct TransactionalKeyValueStoreModel {
                     || written[transaction].contains(key) || missed[transaction].contains(key)
             }
         } && transactions.subtracting(openTransactions).allSatisfy { transaction in
-            keys.allSatisfy { key in snapshots[transaction][key] == .absent }
+            snapshots[transaction].values.allSatisfy { $0 == .absent }
                 && written[transaction].isEmpty && missed[transaction].isEmpty
         }
     }

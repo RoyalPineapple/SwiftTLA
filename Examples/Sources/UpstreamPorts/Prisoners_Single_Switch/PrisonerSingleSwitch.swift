@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/Prisoners_Single_Switch/Prisoner.tla.
 @TLAModel
 package struct PrisonerSingleSwitchModel {
     package enum Light: String, CaseIterable {
@@ -14,14 +13,13 @@ package struct PrisonerSingleSwitchModel {
     @TLAName("Prisoner") package let prisoners: Set<String>
     @TLAName("Light_Unknown") package let initialLightIsUnknown: Bool
 
-    /// Upstream `Counter == CHOOSE p \in Prisoner : TRUE`.
     var designatedCounter: String { #choose(from: prisoners) { _ in true } }
-    var otherPrisoners: Set<String> { prisoners.subtracting(Set<String>([designatedCounter])) }
+    var otherPrisoners: Set<String> { prisoners.subtracting([designatedCounter]) }
     var signalLimit: Int { initialLightIsUnknown ? 2 : 1 }
-    var victoryThreshold: Int { initialLightIsUnknown ? 2 * prisoners.count - 1 : prisoners.count }
+    var victoryThreshold: Int { 1 + signalLimit * (prisoners.count - 1) }
 
-    private(set) package var count: Int = 1
-    private(set) package var announced: Bool = false
+    private(set) package var count = 1
+    private(set) package var announced = false
     private(set) package var signalled: TotalMap<String, Int>
     private(set) package var light: Light
     @TLAName("has_visited") private(set) package var visitedPrisoners: Set<String> = []
@@ -29,7 +27,7 @@ package struct PrisonerSingleSwitchModel {
     init(prisoners: Set<String>, initialLightIsUnknown: Bool) {
         self.prisoners = prisoners
         self.initialLightIsUnknown = initialLightIsUnknown
-        signalled = TotalMap(keys: prisoners.subtracting(Set<String>([#choose(from: prisoners) { _ in true }])), repeating: 0)
+        signalled = TotalMap(keys: prisoners.subtracting([#choose(from: prisoners) { _ in true }]), repeating: 0)
         light = #anyOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }
 
@@ -50,7 +48,7 @@ package struct PrisonerSingleSwitchModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (1...victoryThreshold + 1).contains(count)
-            && Set(signalled.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(signalled[prisoner]) }
+            && Set(signalled.keys) == otherPrisoners && signalled.values.allSatisfy { (0...2).contains($0) }
             && visitedPrisoners.isSubset(of: prisoners)
     }
 
