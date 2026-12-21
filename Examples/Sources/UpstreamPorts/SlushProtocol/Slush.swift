@@ -169,10 +169,11 @@ package struct SlushModel {
 
     @TLAName("TallyQueryReplies") @Action mutating func tally(@In(\Self.slushLoopProcess) process: ID) throws {
         try #when(locations[process] == .tally)
+        let sample = sampleSet[process]
         let received = message.filter { entry in
-            if case .reply(let src, let dst, _) = entry { dst == process && sampleSet[process].contains(src) } else { false }
+            if case .reply(let src, let dst, _) = entry { dst == process && sample.contains(src) } else { false }
         }
-        try #when(sampleSet[process].allSatisfy { sender in
+        try #when(sample.allSatisfy { sender in
             received.contains { entry in
                 if case .reply(let src, _, _) = entry { src == sender } else { false }
             }
@@ -215,11 +216,11 @@ package struct SlushModel {
     }
 
     @TLAName("Terminating") @Action mutating func terminating() throws {
-        try #when(processes.allSatisfy { pid in locations[pid] == .done })
+        try #when(locations.values.allSatisfy { $0 == .done })
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(pick.keys) == node && node.allSatisfy { id in Self.colors.union([noColor]).contains(pick[id]) }
+        Set(pick.keys) == node && pick.values.allSatisfy { $0 == noColor || Self.colors.contains($0) }
             && message.allSatisfy { entry in
                 switch entry {
                 case .query(let src, let dst, let color):
