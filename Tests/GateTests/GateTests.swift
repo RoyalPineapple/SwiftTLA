@@ -64,11 +64,24 @@ import Testing
                 }
             }
             """
-        _ = try Self.model(source)
+        let owner = """
+
+            @TLAModel struct Owner {
+                @Owned private(set) var worker = Guarded()
+                @Action mutating func record() throws { try worker.record() }
+            }
+            """
+        let accepted = Gate.check(source: source + owner, file: "Guarded.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        #expect(accepted.models.contains { $0.name.swift == "Owner" })
         for change in ["ready = false", "try #when(value)"] {
             let mutant = source.replacingOccurrences(of: "try #when(ready)", with: change + "\ntry #when(ready)")
-            let result = Gate.check(source: mutant, file: "Guarded.swift")
-            #expect(result.diagnostics.contains { $0.message.contains("before the first assignment") })
+            // The standalone action can abandon its copy. Its owner carries
+            // the same action and cannot move either changed guard.
+            _ = try Self.model(mutant)
+            let result = Gate.check(source: mutant + owner, file: "Guarded.swift")
+            #expect(!result.models.contains { $0.name.swift == "Owner" })
+            #expect(result.diagnostics.contains { $0.message.contains("before the first assignment") }, "\(result.diagnostics)")
         }
     }
 
