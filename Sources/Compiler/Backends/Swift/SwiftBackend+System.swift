@@ -31,7 +31,7 @@ extension SwiftBackend {
         _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:]
     ) throws -> [DeclSyntax] {
         let typeName = host.name.text
-        let queries = try SystemQueries(system, host: host, model: model, own: own)
+        let queries = SystemQueries(system, host: host, model: model, own: own)
         let source = systemSource(system, typeName: typeName, sites: sites, queries: queries)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember, own.surface.authoredStruct?.process == nil else {

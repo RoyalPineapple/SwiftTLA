@@ -1,5 +1,4 @@
 import SwiftSyntax
-import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 
 extension SwiftBackend {
@@ -10,7 +9,7 @@ extension SwiftBackend {
         let specification: String
         let conformances: String
 
-        init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?) throws {
+        init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?) {
             let ownerName = host.name.text
             let invariants = system.claims.compactMap { claim -> String? in
                 guard case .invariant = claim.kind else { return nil }
@@ -29,10 +28,8 @@ extension SwiftBackend {
             var ownerParts = [projection.owner]
             var specParts = [projection.specification]
             var protocols = [complete ? "SwiftTLA._OwnedSystemLoading" : "SwiftTLA._OwnedSystemProjection"]
-            var introduced: Set<String> = ["OwnedState"]
             if complete && !facts.isEmpty { protocols.append("SwiftTLA._SystemInvariantAggregate") }
             if !accessible.isEmpty {
-                introduced.formUnion(["Invariant", "satisfies"])
                 ownerParts.append(Self.selector("Invariant", accessible))
                 let cases = accessible.map { "case .`\($0)`: return self.`\($0)`" }.joined(separator: "\n")
                 ownerParts.append("""
@@ -46,7 +43,6 @@ extension SwiftBackend {
             if !invariants.isEmpty {
                 let selector = accessible == invariants ? "Invariant" : "MachineInvariant"
                 if selector != "Invariant" {
-                    introduced.insert(selector)
                     ownerParts.append(Self.selector(selector, invariants))
                 }
                 protocols.append("SwiftTLA._SystemInvariantQueries")
@@ -60,7 +56,6 @@ extension SwiftBackend {
                     }
                     """)
             }
-            try Self.checkCollisions(host, names: introduced)
             owner = ownerParts.joined(separator: "\n")
             specification = specParts.joined(separator: "\n")
             conformances = protocols.joined(separator: ", ")
@@ -76,21 +71,6 @@ extension SwiftBackend {
             case .linked, .queue: false
             case .owned(let children): children.allSatisfy(owned)
             default: true
-            }
-        }
-
-        private static func checkCollisions(_ host: StructDeclSyntax, names: Set<String>) throws {
-            for member in host.memberBlock.members {
-                let token = member.decl.asProtocol(NamedDeclSyntax.self)?.name
-                    ?? member.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier
-                guard let token, names.contains(token.sourceIdentifierName) else { continue }
-                if let method = member.decl.as(FunctionDeclSyntax.self) {
-                    let parameters = method.signature.parameterClause.parameters
-                    guard method.name.text == "satisfies", parameters.count == 1, let first = parameters.first,
-                          first.firstName.text == "_", first.type.trimmedDescription == "Invariant" else { continue }
-                }
-                throw SourceParseDiagnostic(message: "Rename '\(token.text)'. The composed model generates that name for invariant queries.",
-                    source: token)
             }
         }
 
