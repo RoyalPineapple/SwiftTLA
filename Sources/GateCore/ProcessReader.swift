@@ -161,6 +161,9 @@ struct ProcessReader {
         func allocate(_ kept: Kept, type: ModelType, syntax: TypeSyntax) throws(Refusal) -> Int {
             if let index = bindings[kept.node.id] { return index }
             var wrapped = type
+            if declarationOnly, case .key = type {
+                wrapped = try constrainedResult(kept, sites: flow.sites, state: state) ?? type
+            }
             var typeSyntax = syntax
             if kept.conditional, case .optional(let inner) = wrapped {
                 wrapped = inner
@@ -231,6 +234,34 @@ struct ProcessReader {
         cases.append(.init(name: "finished", text: Gate.finishedLabel(among: cases.map(\.text))))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, labels: labels, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
+    }
+
+    /// A declaration-only macro cannot see the service's result type. A
+    /// direct use in an authored, typed consumer supplies a real constraint;
+    /// the emitted Swift parameter still names the service's associated type.
+    private func constrainedResult(_ kept: Kept, sites: [Site], state: Scope) throws(Refusal) -> ModelType? {
+        var constraints: Set<ModelType> = []
+        func isKept(_ expression: ExprSyntax) -> Bool {
+            guard let reference = expression.as(DeclReferenceExprSyntax.self), reference.baseName.text == kept.name else { return false }
+            return kept.visible.contains(reference.positionAfterSkippingLeadingTrivia.utf8Offset)
+        }
+        for site in sites {
+            for argument in site.calls.flatMap({ $0 }) where isKept(argument.actual.expression) {
+                constraints.insert(argument.type)
+            }
+            for item in site.region ?? [] {
+                let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+                guard let assignment = expression?.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self),
+                      isKept(assignment.rightOperand) else { continue }
+                let target = assignment.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text
+                    ?? assignment.leftOperand.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+                if let target, let field = state.field(target) { constraints.insert(field.1) }
+            }
+        }
+        guard constraints.count <= 1 else {
+            throw expressions.refuse(kept.node, "The linked result has incompatible typed uses.")
+        }
+        return constraints.first
     }
 
     /// Bind process locals and family identifiers read by the authored region to
