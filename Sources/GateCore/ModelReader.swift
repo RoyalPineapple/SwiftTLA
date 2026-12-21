@@ -74,7 +74,13 @@ struct ModelReader {
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
         var settings: [Model.Setting] = []
-        var authoredInitializer: InitializerDeclSyntax?
+        let authoredInitializer = declaration.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
+        var initialAssignments: [Gate.ModelInitializer.Start] = []
+        if let plan = header.initializer, let initializer = authoredInitializer {
+            do { initialAssignments = try plan.stateStarts(in: initializer) } catch {
+                refusals.append(expressions.refuse(error.source, error.message))
+            }
+        }
         // A property and how it starts; `nil` until its default or `init` says.
         struct Slot {
             let name: Name
@@ -93,6 +99,7 @@ struct ModelReader {
             var queues: Held.Queues?
             /// Copies of the member keyed by `MemberID`, rather than one member.
             var copies = false
+            var constructor: FunctionCallExprSyntax?
         }
         var owned: [Declared] = []
         var requirements: [String: String] = [:]
@@ -106,7 +113,12 @@ struct ModelReader {
         /// runtime ID does not change the service referenced by its constructor.
         func links(_ made: FunctionCallExprSyntax, of member: Member, role: String) throws(Refusal) -> [String: String] {
             var resolved: [String: String] = [:]
+            var supplied: Set<String> = []
             for argument in made.arguments {
+                guard let label = argument.label?.text, supplied.insert(label).inserted else {
+                    throw expressions.refuse(argument, "Give each constructor argument its declared label once.")
+                }
+                if member.model.settings.contains(where: { $0.name.swift == label }) { continue }
                 guard let link = Gate.LinkedBinding(argument), let expected = member.requirements[link.label],
                       resolved[link.label] == nil, link.target != role, linkedNames.contains(link.target),
                       declaration.memberBlock.members.contains(where: {
@@ -145,6 +157,7 @@ struct ModelReader {
                     if linked != nil || variable.attributes.has(Vocabulary.owned) {
                         let member: Member
                         let key: ModelType?
+                        var constructor: FunctionCallExprSyntax?
                         if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
                             guard let held = dictionary.value.as(IdentifierTypeSyntax.self), held.genericArgumentClause == nil,
                                 try types.read(dictionary.key) == .identifier(held.name.text),
@@ -158,6 +171,9 @@ struct ModelReader {
                             }
                             member = found
                             key = .identifier(held.name.text)
+                            guard found.model.settings.isEmpty else {
+                                throw expressions.refuse(variable, "Configured copies require their settings at each insertion.")
+                            }
                             if !found.requirements.isEmpty {
                                 let constructors = Gate.linkedConstructors(in: declaration, copies: name)
                                 guard let first = constructors.first else {
@@ -172,20 +188,26 @@ struct ModelReader {
                                 bindings[name] = routes
                             }
                         } else {
-                            if binding.initializer == nil, let linked, let type = binding.typeAnnotation?.type.trimmedDescription {
+                            let assigned = initialAssignments.first { Name.unescaped($0.name) == Name.unescaped(name) }
+                            guard binding.initializer == nil || assigned == nil else {
+                                throw expressions.refuse(variable, "Construct each model member once, here or in `init`.")
+                            }
+                            let source = binding.initializer?.value ?? assigned?.value
+                            if source == nil, let linked, let type = binding.typeAnnotation?.type.trimmedDescription {
                                 guard linked.argumentList == nil, members[type] != nil else {
                                     throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
                                 }
                                 requirements[name] = type
                                 continue
                             }
-                            guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+                            guard let made = source?.as(FunctionCallExprSyntax.self),
                                 made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
                             else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
                             guard let found = members[type] else {
                                 throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
                             }
                             bindings[name] = try links(made, of: found, role: name)
+                            constructor = made
                             member = found
                             key = nil
                         }
@@ -208,7 +230,8 @@ struct ModelReader {
                             slots[field.index].storage = .owned(member.model.fields.enumerated().compactMap { index, part in
                                 member.positions[index] == nil ? nil : part.storage
                             })
-                            owned.append(.init(name: name, field: field, member: member, node: variable, queues: nil, copies: key != nil))
+                            owned.append(.init(name: name, field: field, member: member, node: variable, queues: nil,
+                                copies: key != nil, constructor: constructor))
                             continue
                         }
                         slots[field.index].storage = .linked
@@ -233,7 +256,8 @@ struct ModelReader {
                         var outbox: FieldID?
                         if let replies = delivery.outputs { outbox = try queue("outbox", .enumeration(replies)) }
                         owned.append(.init(name: door, field: field, member: member, node: variable,
-                            queues: .init(inbox: inbox, outbox: outbox, capacity: capacity, delivery: delivery), copies: key != nil))
+                            queues: .init(inbox: inbox, outbox: outbox, capacity: capacity, delivery: delivery),
+                            copies: key != nil, constructor: constructor))
                         continue
                     }
                     var declared: ModelType?
@@ -307,8 +331,8 @@ struct ModelReader {
                     scope.declare(field: name, type)
                 } else if let function = member.decl.as(FunctionDeclSyntax.self) {
                     functions.append(function)
-                } else if let initializer = member.decl.as(InitializerDeclSyntax.self) {
-                    authoredInitializer = initializer
+                } else if member.decl.is(InitializerDeclSyntax.self) {
+                    continue
                 } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) || member.decl.is(TypeAliasDeclSyntax.self) {
                     continue
                 } else {
@@ -549,7 +573,35 @@ struct ModelReader {
                 }
                 let name = queues == nil ? name : String(name.dropFirst())
                 let at = expressions.span(node)
-                guard member.model.settings.isEmpty else { throw expressions.refuse(node, "A member made with values is not exported to TLA+ yet.") }
+                if !member.model.settings.isEmpty {
+                    guard let made = declared.constructor else {
+                        throw expressions.refuse(node, "Construct the configured model with each of its settings.")
+                    }
+                    for setting in member.model.settings {
+                        guard let argument = made.arguments.first(where: { $0.label?.text == setting.name.swift }) else {
+                            throw expressions.refuse(made, "Supply the member's `\(setting.name.swift)` setting.")
+                        }
+                        let value = try expressions.read(argument.expression, &scope, expecting: setting.type)
+                        guard value.type == setting.type, fixed(value) else {
+                            throw expressions.refuse(argument, "A member's setting is a fixed \(setting.type) value.")
+                        }
+                        // Give the constructor's fixed expression one checked definition.
+                        let label = Name("\(name).\(setting.name.swift)", tla: "\(name)_\(setting.name.tla ?? setting.name.swift)")
+                        let id = ConstantID(constants.count)
+                        constants.append(.init(name: label, value: value, span: value.span))
+                        scope.declare(constant: label.swift, value.type)
+                        held.settings.append(.constant(id, value.type, at: value.span))
+                    }
+                    for (index, setting) in member.model.settings.enumerated() {
+                        guard let domain = setting.domain else { continue }
+                        let allowed = held.carried(domain, &scope)
+                        let condition = try built(at) { () throws(Expr.Malformed) in
+                            try Expr.apply(.setContains, [allowed, held.settings[index]], at: at)
+                        }
+                        let label = Name("\(name).\(setting.name.swift).domain", tla: "\(name)_\(setting.name.tla ?? setting.name.swift)_domain")
+                        claims.append(.init(name: label, role: .assumption, condition: condition, span: at))
+                    }
+                }
                 guard member.model.temporals.isEmpty else {
                     throw expressions.refuse(node, "A member with temporal claims is not exported to TLA+ yet.")
                 }
@@ -758,7 +810,7 @@ struct ModelReader {
         // `init`: each parameter is a setting of the same name, handed over unchanged; every
         // other line gives a state property its starting value.
         func initializeFields() {
-            if let plan = header.initializer, let initializer = authoredInitializer {
+            if let initializer = authoredInitializer {
                 do throws(Refusal) {
                     scope.parameters = []
                     for parameter in initializer.signature.parameterClause.parameters {
@@ -768,12 +820,12 @@ struct ModelReader {
                             throw expressions.refuse(parameter, "A parameter of `init` is a `let \(name)` of the model, with the same name and type.")
                         }
                     }
-                    let starts: [Gate.ModelInitializer.Start]
-                    do { starts = try plan.stateStarts(in: initializer) } catch {
-                        throw expressions.refuse(error.source, error.message)
-                    }
-                    for assignment in starts {
+                    for assignment in initialAssignments {
                         let target = assignment.name
+                        if owned.contains(where: { member in
+                            member.constructor != nil && Name.unescaped(member.name.hasPrefix("$") ? String(member.name.dropFirst()) : member.name)
+                                == Name.unescaped(target)
+                        }) { continue }
                         guard let (id, type) = scope.field(target), slots[id.index].start == nil else {
                             throw expressions.refuse(assignment.target,
                                 "`\(target)` is not a state property that still needs its starting value.")

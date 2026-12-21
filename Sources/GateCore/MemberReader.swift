@@ -74,6 +74,8 @@ struct Held {
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
     var copies: Copies?
     var bindings: [String: String] = [:]
+    /// Immutable arguments in the holder's checked scope, in the member's setting order.
+    var settings: [Expr] = []
 
     struct Copies {
         /// The id of the copy being read: a local the holder binds, for each id the dictionary holds in a claim, and for
@@ -176,7 +178,8 @@ struct Held {
                     // swiftlint:disable:next force_try
                     try! Expr.recordField(held.state(at: span), positions[id.index]!, at: span)
                 },
-                constant: constant, parameter: parameter, local: local, helper: { HelperID(base + $0.index) })
+                constant: constant, setting: { id, _ in held.settings[id.index] },
+                parameter: parameter, local: local, helper: { HelperID(base + $0.index) })
         }
         return make()
     }
