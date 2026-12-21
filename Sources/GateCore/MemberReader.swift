@@ -18,6 +18,7 @@ struct Member {
     let positions: [Int?]
     /// What can be sent to it when it is linked: one case per action, its parameters the values.
     let inputs: ModelType.Enumeration
+    let returningInputs: [(index: Int, type: ModelType)]
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
     let authored: Int
@@ -38,7 +39,9 @@ struct Member {
         self.model = model
         self.authored = authored
         self.outputGraph = outputGraph
-        inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: model.actions.prefix(authored).map { action in
+        let actions = model.actions.prefix(authored)
+        returningInputs = actions.enumerated().compactMap { index, action in action.result.map { (index, $0.type) } }
+        inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: actions.map { action in
             .init(name: Name.unescaped(action.name.swift), text: Name.unescaped(action.name.swift),
                 fields: action.parameters.map { .init(name: $0.name.swift, type: $0.type) })
         }, effects: true)
@@ -301,7 +304,6 @@ extension StmtReader {
         guard held.copies == nil else {
             throw expressions.refuse(call, "Call a copy's action through its id: `\(held.name)[id]?.\(Self.method(of: call))()`.")
         }
-        let name = held.name
         let at = expressions.span(call)
         let method = access.declName.baseName.text
         guard let action = held.member.model.actions.prefix(held.member.authored).first(where: { $0.name.swift == method }) else {
@@ -605,7 +607,7 @@ extension StmtReader {
         guard message.type == .enumeration(service.inputs) else {
             throw expressions.refuse(only, "Send an input of `\(service.model.name.swift)`.")
         }
-        if service.model.actions.prefix(service.authored).contains(where: { $0.result != nil }) {
+        if !service.returningInputs.isEmpty {
             guard case .enumCase(let index, _) = message.kind, service.model.actions[index].result == nil else {
                 throw expressions.refuse(only, "A linked value action must be awaited by a process.")
             }
