@@ -7,6 +7,7 @@ extension ProcessReader {
     /// Use the same result field and handoff used by a named step.
     func captureLocals(in sites: inout [Site], order: [Int], state: Scope) throws(Refusal) {
         let siteUses = sites.map(uses)
+        let lexical = ProcessLexicalBindings(in: declaration)
         for index in order {
             guard let items = sites[index].region else { continue }
             let source = items.map { expressions.span($0).utf8 }
@@ -19,8 +20,7 @@ extension ProcessReader {
                 for binding in variable.bindings {
                     guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else { continue }
                     let kept = Kept(identifier: pattern.identifier, conditional: false, node: Syntax(pattern), capturedLocal: true)
-                    guard later.contains(where: { $0.text == kept.name && kept.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset) })
-                    else { continue }
+                    guard later.contains(where: { lexical.resolves($0, to: kept) }) else { continue }
                     guard variable.bindingSpecifier.tokenKind == .keyword(.let), binding.initializer != nil else {
                         throw expressions.refuse(binding, "A value kept across a process suspension must be an immutable local.")
                     }
@@ -33,7 +33,9 @@ extension ProcessReader {
                 let at = carried[0].1.positionAfterSkippingLeadingTrivia.utf8Offset
                 if let other = sites[prior].kept, let type = sites[prior].linked?.returnType ?? sites[prior].result.given,
                    other.visible.contains(at) {
-                    _ = scope.bind(other.name, type, at: expressions.span(other.node))
+                    let payload: ModelType
+                    if other.conditional, case .optional(let wrapped) = type { payload = wrapped } else { payload = type }
+                    _ = scope.bind(other.name, payload, at: expressions.span(other.node))
                 }
                 for capture in sites[prior].captures where capture.kept.visible.contains(at) {
                     _ = scope.bind(capture.kept.name, capture.type, at: expressions.span(capture.kept.node))
@@ -82,8 +84,9 @@ extension ProcessReader {
         let reference = ExprSyntax(DeclReferenceExprSyntax(baseName: first.0.identifier.trimmed))
         guard values.count > 1 else { return (first.2, first.1, reference, [[]]) }
         let tail = capturedPayload(Array(values.dropFirst()))
-        let type = SwiftProcessType.generic("Pair", [first.2, tail.type])
-        let callee = DeclReferenceExprSyntax(baseName: .identifier("Pair"))
+        let type = SwiftProcessType.generic("Pair", [first.2, tail.type], module: "SwiftTLA")
+        let callee = MemberAccessExprSyntax(base: ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier("SwiftTLA"))),
+            declName: DeclReferenceExprSyntax(baseName: .identifier("Pair")))
         let arguments = LabeledExprListSyntax([
             LabeledExprSyntax(label: .identifier("first"), colon: .colonToken(trailingTrivia: .space), expression: reference,
                 trailingComma: .commaToken(trailingTrivia: .space)),
@@ -118,6 +121,32 @@ extension ProcessReader {
             }
         }
         return references + control + site.calls.flatMap { $0 }.flatMap(\.references)
+    }
+}
+
+/// A later reference to a same-spelled, inner declaration does not make an
+/// outer binding live. Resolve each occurrence to the declaration whose
+/// lexical scope contains it and whose declaration is innermost/latest.
+private final class ProcessLexicalBindings: SyntaxVisitor {
+    private var bindings: [Gate.ProcessBinding] = []
+
+    init(in declaration: StructDeclSyntax) {
+        super.init(viewMode: .sourceAccurate)
+        walk(declaration)
+    }
+
+    override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
+        bindings.append(.init(identifier: node.identifier, conditional: false, node: Syntax(node)))
+        return .visitChildren
+    }
+
+    func resolves(_ token: TokenSyntax, to binding: Gate.ProcessBinding) -> Bool {
+        let location = token.positionAfterSkippingLeadingTrivia.utf8Offset
+        guard token.text == binding.name, binding.visible.contains(location) else { return false }
+        let innermost = bindings.filter { $0.name == binding.name && $0.visible.contains(location) }.max {
+            $0.visible.lowerBound < $1.visible.lowerBound
+        }
+        return innermost?.identifier.id == binding.identifier.id
     }
 }
 
@@ -156,11 +185,14 @@ private enum SwiftProcessType {
         return type
     }
 
-    static func generic(_ name: String, _ types: [TypeSyntax]) -> TypeSyntax {
+    static func generic(_ name: String, _ types: [TypeSyntax], module: String? = nil) -> TypeSyntax {
         let arguments = types.enumerated().map { index, type in
             GenericArgumentSyntax(argument: .type(type), trailingComma: index + 1 == types.count ? nil : .commaToken(trailingTrivia: .space))
         }
-        return TypeSyntax(IdentifierTypeSyntax(name: .identifier(name),
-            genericArgumentClause: GenericArgumentClauseSyntax(arguments: GenericArgumentListSyntax(arguments))))
+        let clause = GenericArgumentClauseSyntax(arguments: GenericArgumentListSyntax(arguments))
+        if let module {
+            return TypeSyntax(MemberTypeSyntax(baseType: named(module), name: .identifier(name), genericArgumentClause: clause))
+        }
+        return TypeSyntax(IdentifierTypeSyntax(name: .identifier(name), genericArgumentClause: clause))
     }
 }

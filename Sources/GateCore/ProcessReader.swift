@@ -122,6 +122,7 @@ struct ProcessReader {
 
         var flow = ProcessControl(reader: self, steps: steps, procedures: procedures, state: state)
         let entry = try flow.sequence(Array(body.statements), then: .finished, breakTo: nil)
+        try flow.closeRegions()
         let idle = (Array(steps.values) + Array(procedures.values)).filter { !flow.awaited.contains($0.name.text) }
         if let first = idle.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
             throw expressions.refuse(first.name, "The process never awaits `\(first.name.text)`, so it never runs.")
@@ -982,9 +983,38 @@ struct ProcessControl {
 
     private func regionName() -> String {
         var name = "processRegion_\(sites.count)"
-        let occupied = Set(reader.declaration.tokens(viewMode: .sourceAccurate).map(\.text))
+        var occupied = Set(reader.declaration.tokens(viewMode: .sourceAccurate).map(\.text))
+        for member in reader.declaration.memberBlock.members {
+            if let method = member.decl.as(FunctionDeclSyntax.self), let formal = try? ModelReader.rename(method.attributes, expressions) {
+                occupied.insert(formal)
+            }
+        }
         while occupied.contains(name) { name += "_" }
         return name
+    }
+
+    /// Back edges are resolved only after a loop has been read. Fuse a
+    /// resumed suffix with the next synchronous prefix now, before assigning
+    /// physical positions, so crossing the loop head adds no scheduler turn.
+    mutating func closeRegions() throws(Refusal) {
+        for index in sites.indices {
+            var seen: Set<Int> = [index]
+            while let prefix = sites[index].region, sites[index].linked == nil,
+                  case .plain(let following) = sites[index].exit,
+                  case .site(let target) = resolve(following), seen.insert(target).inserted,
+                  let suffix = sites[target].region, sites[index].calls.count == sites[target].calls.count,
+                  sites[index].frame?.procedure == sites[target].frame?.procedure {
+                let merged = prefix + suffix
+                let next = sites[target]
+                let method = sites[index].step.name.text
+                sites[index].region = merged
+                sites[index].step = regionMethod(merged, name: method)
+                sites[index].result = try regionResult(merged)
+                sites[index].kept = next.kept
+                sites[index].linked = next.linked
+                sites[index].exit = next.exit
+            }
+        }
     }
 
     func reachable(from entry: ProcessReader.Next) -> Set<Int> {
