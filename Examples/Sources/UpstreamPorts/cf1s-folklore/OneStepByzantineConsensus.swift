@@ -7,7 +7,11 @@ import SwiftTLAMacros
 @TLAName("cf1s_folklore") @TLAModel
 package struct OneStepByzantineConsensusModel {
     package enum Phase: String, CaseIterable, Sendable {
-        case v0 = "V0", v1 = "V1", s0 = "S0", s1 = "S1", d0 = "D0", d1 = "D1", u0 = "U0", u1 = "U1", byz = "BYZ"
+        case initialZero = "V0", initialOne = "V1"
+        case sentZero = "S0", sentOne = "S1"
+        case decidedZero = "D0", decidedOne = "D1"
+        case fallbackZero = "U0", fallbackOne = "U1"
+        case byzantine = "BYZ"
     }
 
     enum Move: CaseIterable {
@@ -18,22 +22,22 @@ package struct OneStepByzantineConsensusModel {
     @TLAName("T") package let faultTolerance: Int
     @TLAName("F") package let faultCount: Int
 
-    private(set) package var pc: TotalMap<Int, Phase>
-    private(set) package var nSnt0 = 0
-    private(set) package var nSnt1 = 0
-    private(set) package var nSnt0F = 0
-    private(set) package var nSnt1F = 0
-    private(set) package var nFaulty = 0
-    private(set) package var nRcvd0: TotalMap<Int, Int>
-    private(set) package var nRcvd1: TotalMap<Int, Int>
+    @TLAName("pc") private(set) package var phases: TotalMap<Int, Phase>
+    @TLAName("nSnt0") private(set) package var zerosSent = 0
+    @TLAName("nSnt1") private(set) package var onesSent = 0
+    @TLAName("nSnt0F") private(set) package var faultyZeros = 0
+    @TLAName("nSnt1F") private(set) package var faultyOnes = 0
+    @TLAName("nFaulty") private(set) package var faultyCount = 0
+    @TLAName("nRcvd0") private(set) package var zerosReceived: TotalMap<Int, Int>
+    @TLAName("nRcvd1") private(set) package var onesReceived: TotalMap<Int, Int>
 
     init(processCount: Int, faultTolerance: Int, faultCount: Int) {
         self.processCount = processCount
         self.faultTolerance = faultTolerance
         self.faultCount = faultCount
-        pc = #anyOf(TotalMap.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
-        nRcvd0 = TotalMap(keys: 1...processCount) { process in 0 }
-        nRcvd1 = TotalMap(keys: 1...processCount) { process in 0 }
+        phases = #anyOf(TotalMap.all(from: 1...processCount, to: [Phase.initialZero, Phase.initialOne]))
+        zerosReceived = TotalMap(keys: 1...processCount, repeating: 0)
+        onesReceived = TotalMap(keys: 1...processCount, repeating: 0)
     }
 
     @Assumption var validFaultThreshold: Bool {
@@ -46,44 +50,44 @@ package struct OneStepByzantineConsensusModel {
 
     @TLAName("Next") @Action mutating func next() throws {
         let process = try #oneOf(processes)
-        let phase = pc[process]
-        let receivedZero = nRcvd0[process]
-        let receivedOne = nRcvd1[process]
-        let canDecide = (phase == .s0 || phase == .s1) && receivedZero + receivedOne >= quorum
+        let phase = phases[process]
+        let receivedZero = zerosReceived[process]
+        let receivedOne = onesReceived[process]
+        let canDecide = (phase == .sentZero || phase == .sentOne) && receivedZero + receivedOne >= quorum
 
         let move = try #oneOf(Move.allCases)
 
         switch move {
         case .receiveZero:
-            try #when(receivedZero < nSnt0 + nSnt0F)
-            nRcvd0[process] += 1
+            try #when(receivedZero < zerosSent + faultyZeros)
+            zerosReceived[process] += 1
         case .receiveOne:
-            try #when(receivedOne < nSnt1 + nSnt1F)
-            nRcvd1[process] += 1
+            try #when(receivedOne < onesSent + faultyOnes)
+            onesReceived[process] += 1
         case .proposeZero:
-            try #when(phase == .v0)
-            pc[process] = .s0
-            nSnt0 += 1
+            try #when(phase == .initialZero)
+            phases[process] = .sentZero
+            zerosSent += 1
         case .proposeOne:
-            try #when(phase == .v1)
-            pc[process] = .s1
-            nSnt1 += 1
+            try #when(phase == .initialOne)
+            phases[process] = .sentOne
+            onesSent += 1
         case .decideZero:
             try #when(canDecide && receivedZero >= quorum)
-            pc[process] = .d0
+            phases[process] = .decidedZero
         case .decideOne:
             try #when(canDecide && receivedOne >= quorum)
-            pc[process] = .d1
+            phases[process] = .decidedOne
         case .fallback:
             try #when(canDecide && receivedZero < quorum && receivedOne < quorum)
-            pc[process] = phase == .s0 ? Phase.u0 : Phase.u1
+            phases[process] = phase == .sentZero ? Phase.fallbackZero : Phase.fallbackOne
         case .becomeByzantine:
-            // With at most one fault, the published V1 branch requires nSnt0F' to be both 0 and 1.
-            try #when(nFaulty < faultCount && phase != .byz && phase != .v1)
-            pc[process] = .byz
-            nFaulty += 1
-            if phase == .v0 {
-                nSnt0F += 1
+            // With at most one fault, the published V1 branch requires faultyZeros' to be both 0 and 1.
+            try #when(faultyCount < faultCount && phase != .byzantine && phase != .initialOne)
+            phases[process] = .byzantine
+            faultyCount += 1
+            if phase == .initialZero {
+                faultyZeros += 1
             }
         case .stutter:
             break
@@ -91,34 +95,33 @@ package struct OneStepByzantineConsensusModel {
     }
 
     // Faulty is the only branch that increments the fault count.
-    @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: nFaulty) }
+    @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: faultyCount) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        counts.contains(nSnt0) && counts.contains(nSnt1) && counts.contains(nSnt0F) && counts.contains(nSnt1F)
-            && (0...faultCount).contains(nFaulty)
-            && Set(pc.keys) == processes && Set(nRcvd0.keys) == processes && Set(nRcvd1.keys) == processes
-            && processes.allSatisfy { process in
-                counts.contains(nRcvd0[process]) && counts.contains(nRcvd1[process])
-            }
+        counts.contains(zerosSent) && counts.contains(onesSent) && counts.contains(faultyZeros) && counts.contains(faultyOnes)
+            && (0...faultCount).contains(faultyCount)
+            && Set(phases.keys) == processes && Set(zerosReceived.keys) == processes && Set(onesReceived.keys) == processes
+            && zerosReceived.values.allSatisfy { counts.contains($0) }
+            && onesReceived.values.allSatisfy { counts.contains($0) }
     }
 
     var zeroOnly: Bool {
         processes.allSatisfy { process in
-            pc[process] != .u0 && pc[process] != .u1 && pc[process] != .d1
+            phases[process] != .fallbackZero && phases[process] != .fallbackOne && phases[process] != .decidedOne
         }
     }
     var oneOnly: Bool {
         processes.allSatisfy { process in
-            pc[process] != .u0 && pc[process] != .u1 && pc[process] != .d0
+            phases[process] != .fallbackZero && phases[process] != .fallbackOne && phases[process] != .decidedZero
         }
     }
 
     @TLAName("OneStep0_Ltl") @Temporal var oneStepZero: TemporalProperty {
-        .conditional(processes.allSatisfy { process in pc[process] == .v0 },
+        .conditional(processes.allSatisfy { process in phases[process] == .initialZero },
             then: .always(zeroOnly), else: .always(true))
     }
     @TLAName("OneStep1_Ltl") @Temporal var oneStepOne: TemporalProperty {
-        .conditional(processes.allSatisfy { process in pc[process] == .v1 },
+        .conditional(processes.allSatisfy { process in phases[process] == .initialOne },
             then: .eventually(oneOnly), else: .always(true))
     }
 }

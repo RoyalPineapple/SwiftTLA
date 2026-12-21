@@ -20,7 +20,7 @@ package struct FolkloreBroadcastModel {
         case v0 = "V0", v1 = "V1", ac = "AC", cr = "CR"
     }
 
-    enum Move: CaseIterable { case originate, echo, crash, stutter }
+    enum Move: CaseIterable { case accept, crash, receiveOnly }
 
     @TLAName("N") package let processCount: Int
     @TLAName("T") package let threshold: Int
@@ -51,27 +51,25 @@ package struct FolkloreBroadcastModel {
     }
 
     @TLAName("Step") @Action mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
-        try #when(correct.contains(process) && phases[process] != .cr)
-        // A delivery keeps what the process has and adds some of the sent messages it lacks.
-        try #when(inboxes[process].isSubset(of: sent))
-        let arrivals = try #oneOf(Set.all(subsetsOf: sent.subtracting(inboxes[process])))
-        inboxes[process].formUnion(arrivals)
+        let phase = phases[process]
+        try #when(correct.contains(process) && phase != .cr)
         let move = try #oneOf(Move.allCases)
+        try #when(move != .crash || crashes < faultLimit)
+        try #when(move != .accept || phase == .v0 || phase == .v1)
+
+        let missing = sent.subtracting(inboxes[process])
+        let arrivals = try #oneOf(Set.all(subsetsOf: missing))
+        inboxes[process].formUnion(arrivals)
         switch move {
-        case .originate:
-            try #when(phases[process] == .v1)
-            phases[process] = .ac
-            sent.insert(Message(sender: process, kind: MessageKind.echo))
-        case .echo:
-            try #when((phases[process] == .v0 || phases[process] == .v1) && !inboxes[process].isEmpty)
+        case .accept:
+            try #when(phase == .v1 || !inboxes[process].isEmpty)
             phases[process] = .ac
             sent.insert(Message(sender: process, kind: MessageKind.echo))
         case .crash:
-            try #when(crashes < faultLimit)
             crashes += 1
             phases[process] = .cr
             correct.remove(process)
-        case .stutter:
+        case .receiveOnly:
             break
         }
     }
@@ -79,10 +77,12 @@ package struct FolkloreBroadcastModel {
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashes) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        sent.isSubset(of: messages)
-            && Set(phases.keys) == processes
-            && Set(inboxes.keys) == processes && processes.allSatisfy { process in inboxes[process].isSubset(of: messages) }
-            && (0...processCount).contains(crashes) && correct.isSubset(of: processes)
+        let members = processes
+        return sent.allSatisfy { members.contains($0.sender) }
+            && Set(phases.keys) == members
+            && Set(inboxes.keys) == members
+            && inboxes.values.allSatisfy { inbox in inbox.allSatisfy { members.contains($0.sender) } }
+            && (0...processCount).contains(crashes) && correct.isSubset(of: members)
     }
 
     @TLAName("UnforgLtl") @Temporal var unforgeability: TemporalProperty {
