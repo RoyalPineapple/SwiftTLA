@@ -1284,9 +1284,10 @@ struct ModelReader {
                 let recipients = try invocations.filter { "$" + $0.service == held.name }.map { invocation throws(Refusal) in
                     let site = try invocation.index(in: delivery)
                     let receivingScope = inner
-                    return LinkedDelivery.Recipient(operation: invocation.operation, site: site, callSite: invocation.site, resume: { value, identity in
-                        try invocation.deliver(value, identity: identity, in: receivingScope)
-                    })
+                    return LinkedDelivery.Recipient(operation: invocation.operation, site: site, callSite: invocation.site,
+                        resume: { value, identity throws(Refusal) in
+                            try invocation.deliver(value, identity: identity, in: receivingScope)
+                        })
                 }
                 alternatives = try delivery.dispatch(message, recipients: recipients, otherwise: alternatives, at: at)
                 return taken + alternatives
