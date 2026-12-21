@@ -203,118 +203,14 @@ enum ExportGraph {
     }
 }
 
-/// Formal dependencies retain compiled declarations until the export boundary.
+/// Imported declarations and their provenance for the compiled module.
 struct CompiledModuleImports: Sendable {
     let root: String
     let modules: [CompiledModule]
     let provenance: TLAModuleBundle.Provenance
-
-    private var dependencies: [TLAModuleBundle.ModuleDependency] {
-        guard case .compiled(_, _, let dependencies) = provenance else {
-            preconditionFailure("Compiler-owned imports require compiled provenance")
-        }
-        return dependencies
-    }
-
-    private func selectedNames(_ directImports: [String]) -> Set<String> {
-        do {
-            return try ExportGraph.importClosure(directImports: directImports,
-                edges: dependencies.map { ($0.importingModule, $0.importedModule) })
-        } catch {
-            preconditionFailure("The import closure search failed on a numbered graph: \(error)")
-        }
-    }
-
-    /// The modules that a replacement configures, in the root or in any import.
-    var configuredModuleNames: Set<String> {
-        Set(modules.flatMap { $0.semantics.formalModuleReplacements.map(\.moduleName) })
-    }
-
-    /// The imported module whose own text declares the operator with this exported name.
-    func module(declaring name: String) -> String? {
-        modules.first { declares(name, in: $0) }?.metadata.name
-    }
-
-    /// Resolve a linked operator's nested qualifiers against the INSTANCE declarations of its imported modules.
-    func nestedOperatorModules(declaring name: String, through qualifiers: ArraySlice<String>,
-                               startingAt importName: String) -> [String]? {
-        var path = [importName]
-        var owner = importName
-        for qualifier in qualifiers {
-            guard let module = modules.first(where: { $0.metadata.name == owner }),
-                  let instance = module.layout.moduleInstances.first(where: { $0.formalName == qualifier })
-            else { return nil }
-            owner = instance.moduleName
-            path.append(owner)
-        }
-        guard let module = modules.first(where: { $0.metadata.name == owner }), declares(name, in: module)
-        else { return nil }
-        return path
-    }
-
-    private func declares(_ name: String, in module: CompiledModule) -> Bool {
-        let operators = module.semantics.operators
-        return operators.formalDefinitionIDs.prefix(module.metadata.formalDefinitionCount)
-            .contains { module.bindings.operatorName($0) == name }
-            || operators.recursiveFunctionIDs.prefix(module.metadata.recursiveFunctionCount)
-            .contains { module.bindings.operatorName($0) == name }
-    }
-
-    func names(for directImports: [String], rootName: String,
-        namespace: Bool, configured: Bool, reserving reservedNames: Set<String>) -> [String: String] {
-        let selected = selectedNames(directImports)
-        let needsNamespace = configured || modules.contains {
-            selected.contains($0.metadata.name) && !$0.semantics.formalModuleReplacements.isEmpty
-        }
-        let standardNames = Set(StandardModule.allCases.map(\.rawValue))
-        var occupied = Set(modules.map { $0.metadata.name }).union(standardNames).union(reservedNames)
-        let formalRoot = StateExpr.freshBoundName(tlaDeclarationStem(rootName), avoiding: occupied)
-        occupied.insert(formalRoot)
-        var names = [root: formalRoot]
-        for (offset, name) in selected.sorted().enumerated() {
-            let preferred = needsNamespace && namespace ? "\(formalRoot)__Import\(offset)" : tlaDeclarationStem(name)
-            let formalName = preferred == name && !standardNames.contains(name)
-                ? name : StateExpr.freshBoundName(preferred, avoiding: occupied)
-            occupied.insert(formalName)
-            names[name] = formalName
-        }
-        return names
-    }
-
-    func replacements(for directImports: [String], moduleNames: [String: String]) -> [TLCModuleReplacement] {
-        let selected = selectedNames(directImports)
-        return modules.filter { selected.contains($0.metadata.name) }.flatMap {
-            $0.semantics.formalModuleReplacements.map { $0.configuration(moduleNames: moduleNames) }
-        }
-    }
-
-    func append(to result: inout RenderedModule, directImports: [String], moduleNames: [String: String],
-                            rootName: String, owningRoot: String, structuralPath: [String]) throws {
-        guard case .compiled(_, let ownership, _) = provenance else {
-            preconditionFailure("Compiler-owned imports require compiled provenance")
-        }
-        let selected = selectedNames(directImports)
-        for module in modules where selected.contains(module.metadata.name) {
-            let rendered = try module.metadata.renderImportedModule(module, moduleNames: moduleNames)
-            result.imports.append(.init(name: moduleNames[module.metadata.name] ?? module.metadata.name,
-                tla: rendered.renderedModuleSource))
-        }
-        result.importedOwnership += ownership.filter { selected.contains($0.moduleName) }.map {
-            .init(moduleName: moduleNames[$0.moduleName] ?? $0.moduleName, owningRoot: owningRoot,
-                structuralPath: structuralPath + $0.structuralPath)
-        }
-        result.dependencies += dependencies.filter {
-            selected.contains($0.importingModule)
-                || ($0.importingModule == root && directImports.contains($0.importedModule))
-        }.map {
-            .init(importingModule: $0.importingModule == root ? rootName : moduleNames[$0.importingModule] ?? $0.importingModule,
-                importedModule: moduleNames[$0.importedModule] ?? $0.importedModule,
-                structuralPath: structuralPath + $0.structuralPath)
-        }
-    }
 }
 
-/// The validated program consumed by native generation, formal execution, and rendering.
+/// The validated program consumed by native generation and formal execution.
 public struct LoweredModule: Sendable {
     public let description: CompilationDescription
     public var identity: CompilationIdentity { description.identity }

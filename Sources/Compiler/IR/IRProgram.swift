@@ -81,12 +81,6 @@ package struct ResolvedFunction: Sendable {
     package var eagerArgumentCount: Int { signature.evaluatesFormalsEagerly ? signature.formals.count : 0 }
 }
 
-/// Where a function that is an instance of a local (LET) operator was declared.
-package struct LocalFunctionScope: Sendable, Equatable {
-    /// The functions whose own definition text holds the LET that declares the operator.
-    package let declaringFunctions: Set<ResolvedFunctionID>
-}
-
 package struct ResolvedProjectionPair: Hashable, Sendable {
     package let source: CompiledValueType
     package let target: CompiledValueType
@@ -115,7 +109,6 @@ package struct IRProgram: Sendable {
         let requiredStandardModules: Set<StandardModule>
         let layout: DeclTable
         var expressionOutlining = ExpressionOutlining()
-        var operatorParameters: OperatorParameterExport?
         var behavior: CompiledBehavior
         let refinements: [CompiledRefinementProgram]
         let generatedRefinements: [CompiledGeneratedModelRefinement]
@@ -128,12 +121,6 @@ package struct IRProgram: Sendable {
         let bindingTypes: [BinderID: CompiledValueType]
         let binderNames: [BinderID: String]
         let functions: [ResolvedFunction]
-        var authoredFunctionNames: [ResolvedFunctionID: String] = [:]
-        var localFunctionNames: [ResolvedFunctionID: String] = [:]
-        var localFunctionScopes: [ResolvedFunctionID: LocalFunctionScope] = [:]
-        var importedFunctionDefinitions: [ResolvedFunctionID: ImportedDefinition] = [:]
-        var specializedFunctionNames: [ResolvedFunctionID: String] = [:]
-        var importedInstances: [ModuleInstanceID: ImportedInstance] = [:]
     }
 
     private let storage: Storage
@@ -155,8 +142,6 @@ package struct IRProgram: Sendable {
     var requiredStandardModules: Set<StandardModule> { storage.requiredStandardModules }
     package var layout: DeclTable { storage.layout }
     package var expressionOutlining: ExpressionOutlining { storage.expressionOutlining }
-    /// How the export writes definitions with operator parameters, when every higher-order function fits.
-    var operatorParameters: OperatorParameterExport? { storage.operatorParameters }
     package var behavior: CompiledBehavior { storage.behavior }
     package var refinements: [CompiledRefinementProgram] { storage.refinements }
     package var generatedRefinements: [CompiledGeneratedModelRefinement] { storage.generatedRefinements }
@@ -169,24 +154,6 @@ package struct IRProgram: Sendable {
     package var bindingTypes: [BinderID: CompiledValueType] { storage.bindingTypes }
     package var binderNames: [BinderID: String] { storage.binderNames }
     package var functions: [ResolvedFunction] { storage.functions }
-    /// The author's operator name for each function that is an instance of one of this module's own definitions.
-    /// A function without an entry is exported under a generated name. Instances of one definition share a name;
-    /// `exportedFunctions` decides whether the export can write them as one definition.
-    package var authoredFunctionNames: [ResolvedFunctionID: String] { storage.authoredFunctionNames }
-    /// The author's name of each function that is an instance of a local (LET) operator of this module.
-    /// The export uses it only where the name is free in the whole module.
-    package var localFunctionNames: [ResolvedFunctionID: String] { storage.localFunctionNames }
-    /// For each function in `localFunctionNames`, the functions whose definition declares its LET and the number
-    /// of its parameters, at the end, that carry captured values. The export uses it to keep a LET in place.
-    package var localFunctionScopes: [ResolvedFunctionID: LocalFunctionScope] { storage.localFunctionScopes }
-    /// For each function that is the root's typed copy of an imported operator, that operator. The export calls
-    /// the operator by name where the copy's text is the operator's own.
-    var importedFunctionDefinitions: [ResolvedFunctionID: ImportedDefinition] { storage.importedFunctionDefinitions }
-    /// The operator's name for each function that is the root's copy of an imported operator. The export writes
-    /// a copy that it does not call by its own name under this name, with a numeric suffix where it is taken.
-    var specializedFunctionNames: [ResolvedFunctionID: String] { storage.specializedFunctionNames }
-    /// The named instances whose `INSTANCE` line the export can write.
-    var importedInstances: [ModuleInstanceID: ImportedInstance] { storage.importedInstances }
 
     package var symmetryNames: [String] { moduleMetadata.symmetrySets.map(\.variableName) }
     package var moduleName: String { moduleMetadata.name }
@@ -368,12 +335,6 @@ extension IRProgram {
             let type = variableTypes[variable.id] ?? .unknown
             guard type.resolved else {
                 throw CompiledValueType.unresolvedDiagnostic(type, at: "variables.\(variable.declaration.name)")
-            }
-        }
-        for id in localFunctionScopes.keys.sorted(by: { $0.ordinal < $1.ordinal }) {
-            let path = "function[\(id.ordinal)].localScope"
-            guard functions.indices.contains(id.ordinal) else {
-                throw Self.incompleteResolution(path, "no resolved declaration for the local scope")
             }
         }
     }
