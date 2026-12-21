@@ -63,7 +63,9 @@ final class Translator {
             if let auxiliary { parameters.append(auxiliary) }
             declarations.append(.recursive(names.helpers[index], arity: parameters.count))
             helperTraps[index] = true
-            if reportingFailures, words != nil { helperFailures[index] = fresh(names.helpers[index].text + "_failure") }
+            // The recursive call can report an earlier failure, including a zero
+            // divisor in a suffix. Its operator must be known before reading the body.
+            if reportingFailures { helperFailures[index] = fresh(names.helpers[index].text + "_failure") }
         }
         let value = try expression(helper.value, scope)
         declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))
