@@ -4,7 +4,7 @@ import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
-import UpstreamParity
+@testable import UpstreamParity
 
 @Suite(PublishedPortsScope())
 struct LearnProofsCorpusCheckingTests {
@@ -46,7 +46,8 @@ struct LearnProofsCorpusCheckingTests {
             try machine.send(.next)
             #expect(machine.state == next.machine.state)
         }
-        let rendered = try compiledFixture(AddTwoModel.self, in: "../../Examples/Sources/UpstreamPorts/LearnProofs/AddTwo.swift").render()
+        let path = projectURL("Examples/Sources/UpstreamPorts/LearnProofs/AddTwo.swift")
+        let rendered = try CheckedGraphSpecification(file: path.path, declaration: "AddTwoModel")
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
         #expect(!rendered.tlaBundle.tla.contains("pc"))
         #expect(rendered.checkNames == ["TypeOK", "Even"])

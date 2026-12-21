@@ -38,7 +38,8 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         #expect(outcomes.count == 1)
         #expect(outcomes[0].target.state.active[1] == true)
 
-        let rendered = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: SyncTerminationDetectionModel.Machine.Configuration(nodeCount: 2))
+        let rendered = try renderCorpusValidation(CheckRequest<SyncTerminationDetectionModel.Machine>(
+            "TwoNodes", configuration: .init(nodeCount: 2), checking: [.TypeOK]))
         #expect(rendered.tlaBundle.root.tla.contains("Wakeup(node, destination) =="))
     }
 

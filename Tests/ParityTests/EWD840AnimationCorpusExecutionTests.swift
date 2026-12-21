@@ -119,7 +119,8 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(machine.state.level == 5)
         #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("InitiateProbe")]))
 
-        let rendered = try compiledFixture(EWD840AnimationModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/EWD840Animation.swift").render(configuration: configuration)
+        let rendered = try renderCorpusValidation(CheckRequest<EWD840AnimationModel.Machine>(
+            "TwoNodes", configuration: configuration, checking: [.AnimInv]))
         #expect(!rendered.tlaBundle.root.tla.contains("TLCGet("))
         #expect(rendered.checkNames.contains("AnimInv"))
     }

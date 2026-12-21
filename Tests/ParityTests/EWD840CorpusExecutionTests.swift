@@ -44,8 +44,7 @@ struct EWD840CorpusExecutionTests {
         #expect(conditions[0].matches(.passToken(i: 1)))
         #expect(!conditions[0].matches(.sendMessage(i: 1)))
         #expect(!conditions[0].matches(.deactivate(i: 1)))
-        let rendered = try compiledFixture(EWD840Model.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/EWD840.swift").render(configuration: configuration,
-            linking: [compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")])
+        let rendered = try renderCorpusValidation(EWD840Checks.ewd840.request)
         let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
         #expect(obligations[0].contains("InitiateProbe"))
@@ -86,8 +85,7 @@ struct EWD840CorpusExecutionTests {
         #expect(native.temporalResults[.Liveness]?.status == .satisfied)
         #expect(native.checking.properties.contains(.TDSpec))
         #expect(native.refinementFailures[.TDSpec] == nil)
-        #expect(try compiledFixture(EWD840Model.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/EWD840.swift").render(configuration: configuration,
-            linking: [compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")]).checkNames.contains("Liveness"))
+        #expect(try renderCorpusValidation(EWD840Checks.ewd840.request).checkNames.contains("Liveness"))
         let sender = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
         })

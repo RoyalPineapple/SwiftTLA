@@ -1,7 +1,7 @@
 import PortTestScope
 import PortRegistry
 import SwiftTLA
-import SwiftTLACompiler
+import UpstreamParity
 import Testing
 import UpstreamPorts
 
@@ -16,11 +16,11 @@ struct PublishedAssumptionClauseTests {
         #expect(throws: ExplorationError.assumptionViolated) {
             try invalid.explore(maximumStates: 16)
         }
-        let model = try compiledFixture(TokenRingModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd426/TokenRing.swift")
-        let rendered = try model.render(validation: TokenRingChecks.sixNodes.request).tlaBundle
-        let assumptions = rendered.tla.split(separator: "\n").filter { $0.hasPrefix("ASSUME ") }
-        for predicate in ["(N > 0)", "(M > 0)", "(N <= (M + 1))"] {
-            #expect(assumptions.contains { $0.contains(predicate) })
+        let rendered = try renderCorpusValidation(TokenRingChecks.sixNodes.request).tlaBundle
+        let lines = Set(rendered.tla.split(separator: "\n").map(String.init))
+        for (name, predicate) in [("positiveNodeCount", "N > 0"), ("positiveModulus", "M > 0"), ("sufficientValues", "N <= M + 1")] {
+            #expect(lines.contains("ASSUME \(name)"))
+            #expect(lines.contains("\(name) == \(predicate)"))
         }
         let start = try TokenRingModel.Machine.makeMachine(.init(counters: TotalMap(keys: 0..<6,
             repeating: 0)), configuration: .init(nodeCount: 6, counterModulus: 6))
