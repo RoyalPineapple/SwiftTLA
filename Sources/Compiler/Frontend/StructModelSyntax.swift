@@ -150,7 +150,7 @@ package struct StructModelSyntax {
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
         if let checkedModel {
             func names(_ name: SwiftTLACheckedModel.Name) -> (String, String) {
-                let swift = TokenSyntax.identifier(name.swift).sourceIdentifierName
+                let swift = Name.unescaped(name.swift)
                 return (name.tla ?? swift, swift)
             }
             switch role {

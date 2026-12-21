@@ -1,3 +1,4 @@
+import struct SwiftTLACheckedModel.Name
 import SwiftTLACompilerSupport
 import SwiftTLA
 import SwiftSyntax
@@ -24,7 +25,7 @@ package final class SourceTypeResolver {
         enums = CompiledEnums(cases: cases)
         self.metadata = metadata
         let names = Set(metadata.enums.map(\.typeName)).union(metadata.structs.keys).union(metadata.variants.keys)
-        var nominalNames = Dictionary(grouping: names) { TokenSyntax.identifier($0).sourceIdentifierName }
+        var nominalNames = Dictionary(grouping: names) { SwiftTLACheckedModel.Name.unescaped($0) }
         for (name, declaration) in metadata.structs {
             let qualified = Self.qualifiedName(of: declaration)
             if qualified != name { nominalNames[qualified, default: []].append(name) }
@@ -316,7 +317,7 @@ package final class SourceTypeResolver {
         _ type: TypeSyntax, resolving: Set<String>, lookup: String? = nil, arguments: GenericArgumentClauseSyntax? = nil
     ) throws -> ResolvedSourceType {
         let source = type.trimmedDescription
-        let identity = lookup ?? TokenSyntax.identifier(source).sourceIdentifierName
+        let identity = lookup ?? SwiftTLACheckedModel.Name.unescaped(source)
         let declarations = nominalNames[identity, default: []]
         guard declarations.count <= 1 else {
             throw CompiledValueType.diagnostic("types.\(identity)", "multiple declarations have the same Swift identifier")
@@ -499,7 +500,7 @@ extension SourceTypeResolver {
     package func resolve(in compilation: LoweredModule) throws -> CompiledTypeInputs {
         let namedDomains = self.namedDomains
         let formalNames = Dictionary(uniqueKeysWithValues: namedDomains.keys.map {
-            ($0, TokenSyntax.identifier($0).sourceIdentifierName)
+            ($0, SwiftTLACheckedModel.Name.unescaped($0))
         })
         return try CompiledTypeInputs(compilation: compilation,
             types: CompiledTypeContext(enums: enums, formalNames: formalNames),

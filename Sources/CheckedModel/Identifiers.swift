@@ -40,6 +40,12 @@ public struct Name: Hashable, Sendable {
     public let swift: String
     public let tla: String?
 
+    /// The spelling used for lookup when a Swift keyword was written in backticks.
+    package static func unescaped(_ name: String) -> String {
+        guard name.count > 1, name.hasPrefix("`"), name.hasSuffix("`") else { return name }
+        return String(name.dropFirst().dropLast())
+    }
+
     /// An optional report label. Several declarations can share one.
     public let displayLabel: String?
 
