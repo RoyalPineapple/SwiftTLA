@@ -277,12 +277,14 @@ extension SwiftEmitter {
                 let arguments = inputs.isEmpty ? "" : ", " + inputs
                 let carries = program.layout.variables.contains { !$0.exposesPublicState }
                 let storage = carries ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
+                // A trailing closure can bind to an omitted field. Keep the checker inside the
+                // argument list so Swift diagnoses the missing field by its label.
                 checks.append("""
                 if checking.contains(.\(property)) {
-                    let failure = try \(owner)._swiftTLAProject(\(storage)\(arguments)) { initial, mapping in
+                    let failure = try \(owner)._swiftTLAProject(\(storage)\(arguments), { initial, mapping in
                         try graph._checkRefinement(.\(property), initialMachines: initial,
                             abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
-                    }
+                    })
                     if let failure { failures[.\(property)] = failure }
                 }
                 """)

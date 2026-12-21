@@ -46,10 +46,12 @@ struct GeneratedAlgorithmMachineTests {
 
         var machine = try Counter.Machine.makeMachine()
         let scopes = try machine.fairnessConditions()
-        #expect(scopes.map(\.name) == ["Next"])
-        let scope = try #require(scopes.first)
-        #expect(!scope.isStrong)
-        #expect(scope.matches(.advance) && scope.matches(.Terminating))
+        #expect(scopes.map(\.name) == ["Next", "advance"])
+        let whole = try #require(scopes.first { $0.name == "Next" })
+        let process = try #require(scopes.first { $0.name == "advance" })
+        #expect(!whole.isStrong && !process.isStrong)
+        #expect(whole.matches(.advance) && whole.matches(.Terminating))
+        #expect(process.matches(.advance) && !process.matches(.Terminating))
         var run = machine
         let start = machine.snapshot
         #expect(try machine.enabledActions() == [.advance])
@@ -76,6 +78,7 @@ struct GeneratedAlgorithmMachineTests {
         let implicit = try compiledFixture(ImplicitTerminationCounter.self, in: "ImplicitTerminationFixtures.swift")
             .render().tlaBundle
         #expect(implicit.tla.contains("WF_<<value, pc>>(Next)"))
+        #expect(implicit.tla.contains("WF_<<value, pc>>((advance))"))
     }
 
     @Test("generated actions accept a case named toInvocation")

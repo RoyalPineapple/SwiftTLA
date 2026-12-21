@@ -136,13 +136,18 @@ Rules
 - A process is `@Process private static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
 - The steps it awaits are synchronous `@Step private mutating` methods. Only a process may call a step, with `await`. Calling one from anywhere else, or awaiting a method that isn’t a `@Step`, is a compile error.
 - Each awaited step is one atomic step. Other processes and outside actions can slip in between two steps.
-- Use `while`, `if`, or `guard` to choose the next step. Use `if let` or `guard let` when a step returns an optional value.
-- Use `for i in 0..<3` to run the same steps in order. The gate accepts integer literals and static integer constants as bounds. Each iteration must await a step.
+- Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
-- A procedure is a private `async` instance method. Await it in one place. To pass the last step’s result to the caller, write `return try await read()`. Each branch can return a different awaited step. The return takes no extra turn.
+- A procedure is a private `async` instance method. Await it in one place.
 - The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
 - Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
+
+**Export only.** The standalone `swifttla-export` tool accepts three more forms. The current Swift macro cannot generate a runnable machine for these yet.
+
+- Use `if let` or `guard let` to unwrap an awaited step’s optional value.
+- Use `for i in 0..<3` to run the same steps in order. The bounds can be integer literals or static integer constants. Each iteration must await a step.
+- To pass a procedure’s last step result to the caller, write `return try await read()`. Each branch can return a different awaited step. The return takes no extra turn.
 
 Example
 
