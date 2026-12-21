@@ -27,7 +27,7 @@ struct LinkedProcedureWitnessStore {
 }
 
 @TLAModel
-struct UnreachableLinkedWitnessStore {
+struct UnusedLinkedWitnessStore {
     @Linked(capacity: 1) var inventory = Inventory()
     @Linked(capacity: 1) var spare = Inventory()
     private(set) var reserved = false
@@ -36,8 +36,6 @@ struct UnreachableLinkedWitnessStore {
     @Process private mutating func buy() async throws {
         reserved = try await inventory.reserve()
         answered = true
-        return;
-        reserved = try await spare.reserve()
     }
 
     @Invariant var atomicCompletion: Bool { !reserved || answered }
