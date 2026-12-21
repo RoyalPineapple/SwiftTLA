@@ -1068,6 +1068,13 @@ package struct TemporalEvidence {
         public typealias SystemModel = TemporalEvidence
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

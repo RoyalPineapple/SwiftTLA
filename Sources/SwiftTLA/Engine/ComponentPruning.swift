@@ -1214,6 +1214,13 @@ package struct ComponentPruning {
         public typealias SystemModel = ComponentPruning
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(phase: _model.phase, requested: _model.requested, budget: _model.budget, pending: _model.pending, position: _model.position, partitionCounts: _model.partitionCounts, lastVerdict: _model.lastVerdict, lastRemaining: _model.lastRemaining, reductionPending: _model.reductionPending, classified: _model.classified, accepted: _model.accepted, fairCount: _model.fairCount, rejectedCount: _model.rejectedCount)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

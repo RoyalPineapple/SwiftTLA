@@ -1499,6 +1499,13 @@ package struct TemporalPolicy {
         public typealias SystemModel = TemporalPolicy
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

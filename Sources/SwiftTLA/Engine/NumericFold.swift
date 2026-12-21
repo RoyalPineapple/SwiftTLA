@@ -1106,6 +1106,13 @@ package struct NumericFold {
         public typealias SystemModel = NumericFold
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, position: _model.position, overflow: _model.overflow, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }

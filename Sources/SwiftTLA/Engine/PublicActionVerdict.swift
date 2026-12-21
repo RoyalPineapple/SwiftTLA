@@ -906,6 +906,17 @@ package struct PublicActionVerdict {
         public typealias SystemModel = PublicActionVerdict
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)
+        }
+        fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+            SwiftTLA._buildAuthoredModel {
+                SystemModel(_swiftTLALoading: state)
+            }
+        }
+        @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
         }
