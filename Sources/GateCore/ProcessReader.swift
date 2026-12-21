@@ -47,10 +47,12 @@ struct ProcessReader {
     }
 
     struct LinkedCall {
-        let source: Gate.LinkedAwaitSyntax
+        var source: Gate.LinkedAwaitSyntax
         let action: Model.Action?
         let returnType: ModelType
         let syntax: TypeSyntax
+        var references: [TokenSyntax]
+        var assignment: (field: FieldID, continuation: Next)?
     }
 
     struct Argument {
@@ -271,13 +273,7 @@ struct ProcessReader {
         _ site: inout Site, locals: [Local], process: FunctionDeclSyntax, family: Model.Parameter?
     ) throws(Refusal) {
         guard let region = site.region else { return }
-        let nodes = region.map(Syntax.init) + (site.linked.map { [Syntax($0.source.invocation.call)] } ?? [])
-        let references = nodes.flatMap { item in
-            item.tokens(viewMode: .sourceAccurate).filter { token in
-                guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
-                return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
-            }
-        }
+        let references = region.flatMap { ProcessControl.references(in: $0) } + (site.linked?.references ?? [])
         var inputs: [Argument] = []
         func capture(_ name: String, _ type: ModelType, _ syntax: TypeSyntax, _ references: [TokenSyntax]) {
             guard let reference = references.first?.parent?.as(DeclReferenceExprSyntax.self) else { return }
@@ -1122,6 +1118,57 @@ struct ProcessControl {
         return .site(sites.count - 1)
     }
 
+    static func references(in syntax: some SyntaxProtocol) -> [TokenSyntax] {
+        syntax.tokens(viewMode: .sourceAccurate).filter { token in
+            guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+            return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+        }
+    }
+
+    /// The two arms have already resolved their suspensions. If the operation
+    /// and resumed assignment have the same checked identity, branch only on
+    /// their argument values inside that same request turn. A common prefix
+    /// can subsequently fuse with the returned location.
+    mutating func joinedRequest(
+        when test: ExprSyntax, yes: ProcessReader.Next, no: ProcessReader.Next
+    ) throws(Refusal) -> ProcessReader.Next? {
+        guard case .site(let left) = yes, case .site(let right) = no,
+              let yesCall = sites[left].linked, let noCall = sites[right].linked,
+              let yesResume = yesCall.assignment, let noResume = noCall.assignment,
+              yesResume.field == noResume.field, yesResume.continuation == noResume.continuation,
+              yesCall.source.invocation.receiver?.text == noCall.source.invocation.receiver?.text,
+              yesCall.source.invocation.name == noCall.source.invocation.name,
+              yesCall.action?.name == noCall.action?.name, yesCall.returnType == noCall.returnType,
+              sites[left].region?.isEmpty == true, sites[right].region?.isEmpty == true else { return nil }
+        let yesArguments = yesCall.source.invocation.call.arguments
+        let noArguments = noCall.source.invocation.call.arguments
+        guard yesArguments.count == noArguments.count, yesArguments.map({ $0.label?.text }) == noArguments.map({ $0.label?.text }) else {
+            return nil
+        }
+        var selector = "processRequestChoice_\(sites.count)"
+        let occupied = Set(reader.declaration.tokens(viewMode: .sourceAccurate).map(\.text))
+        while occupied.contains(selector) { selector += "_" }
+        let binding = VariableDeclSyntax(bindingSpecifier: .keyword(.let, leadingTrivia: .newline, trailingTrivia: .space),
+            bindings: PatternBindingListSyntax([
+                PatternBindingSyntax(pattern: PatternSyntax(IdentifierPatternSyntax(identifier: .identifier(selector))),
+                    initializer: InitializerClauseSyntax(value: test))
+            ]))
+        let arguments = LabeledExprListSyntax(zip(yesArguments, noArguments).map { first, second in
+            let condition = ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(selector)))
+            let choice = TernaryExprSyntax(condition: condition, questionMark: .infixQuestionMarkToken(trailingTrivia: .space),
+                thenExpression: first.expression.trimmed, colon: .colonToken(trailingTrivia: .space), elseExpression: second.expression.trimmed)
+            return first.with(\.expression, ExprSyntax(choice))
+        })
+        var call = yesCall
+        call.references = yesCall.references + noCall.references + Self.references(in: test)
+        call.source = call.source.replacing(arguments: arguments)
+        let body = [CodeBlockItemSyntax(item: .decl(DeclSyntax(binding)))]
+        let method = regionMethod(body, name: regionName())
+        sites.append(.init(step: method, result: try regionResult(body), kept: sites[left].kept,
+            calls: calls + [[]], region: body, linked: call, frame: frame, exit: sites[left].exit))
+        return .site(sites.count - 1)
+    }
+
     private mutating func linkedWait(
         _ invocation: Gate.AwaitedCall, kept: ProcessReader.Kept?, exit: ProcessReader.Exit, expecting expected: ModelType?
     ) throws(Refusal) -> ProcessReader.Next {
@@ -1171,7 +1218,8 @@ struct ProcessControl {
         } else {
             throw expressions.refuse(invocation.call, "Keep or test the linked action's result.")
         }
-        let linked = ProcessReader.LinkedCall(source: source, action: action, returnType: result, syntax: source.returnTypeSyntax)
+        let linked = ProcessReader.LinkedCall(source: source, action: action, returnType: result, syntax: source.returnTypeSyntax,
+            references: Self.references(in: invocation.call))
         let method = regionMethod([], name: regionName())
         sites.append(.init(step: method, result: try regionResult([]), kept: binding, calls: calls + [[]],
             region: [], linked: linked, frame: frame, exit: exit))

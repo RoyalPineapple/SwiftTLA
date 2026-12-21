@@ -9,6 +9,12 @@ extension Gate {
         package let reference: DeclReferenceExprSyntax
         package var name: String { reference.baseName.identifier?.name ?? reference.baseName.text }
 
+        fileprivate init(replacing call: FunctionCallExprSyntax, of original: AwaitedCall) {
+            self.call = call
+            receiver = original.receiver
+            reference = original.reference
+        }
+
         package init?(_ expression: ExprSyntax) {
             var inner = expression
             var awaited = false
@@ -49,6 +55,15 @@ extension Gate {
         private func associatedType(_ prefix: String) -> TypeSyntax {
             let machine = TypeSyntax(MemberTypeSyntax(baseType: serviceType.trimmed, name: .identifier("Machine")))
             return TypeSyntax(MemberTypeSyntax(baseType: machine, name: .identifier(prefix + invocation.name)))
+        }
+
+        func replacing(arguments: LabeledExprListSyntax) -> Self {
+            Self(invocation: AwaitedCall(replacing: invocation.call.with(\.arguments, arguments), of: invocation), serviceType: serviceType)
+        }
+
+        private init(invocation: AwaitedCall, serviceType: TypeSyntax) {
+            self.invocation = invocation
+            self.serviceType = serviceType
         }
 
         init(_ invocation: AwaitedCall, in declaration: StructDeclSyntax) throws(HeaderError) {
