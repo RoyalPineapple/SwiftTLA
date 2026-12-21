@@ -103,6 +103,10 @@ package final class ArrivalCheckingRegisters<Registers: Sendable>: Sendable {
 
 /// Run-owned data that does not participate in model-state identity.
 public struct CheckingContext<Registers: Sendable>: Sendable {
+    /// The generated action visitor supplies the actual result before visiting its successor.
+    @_documentation(visibility: internal)
+    public internal(set) var _linkedReplyRecorder: (@Sendable (TransitionEffectObservation?) -> Void)?
+
     private var branchYieldBatches: [[NativeBranchYield]]?
 
     public mutating func startRecordingBranchYields() { branchYieldBatches = [] }
