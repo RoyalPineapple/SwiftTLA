@@ -98,7 +98,7 @@ struct ClaimResolution {
             "ClaimResolution"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "a30ecf549506fb47c06dae79c6143d7ce4d177b52ee882d4a3b636bc41e63943"
+            "a83e0482ae9f08ce403892e850698b5b9331ef7ac2da4511ffddc6314dfa0371"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -120,7 +120,6 @@ struct ClaimResolution {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -596,7 +595,6 @@ struct ClaimResolution {
             return []
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             return [:]
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
@@ -613,7 +611,6 @@ struct ClaimResolution {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -827,7 +824,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("0f4737634cf7f7c0b1716fa4ecbb311ab3ffe9a6ddea65711a2ee94421172922", _build + ":" + ReviewDecisionRequests._swiftTLAOutputDigest, [])
+        return ("56267d687fc6c9ec38aba8353909d05695b1b22816ce4f4f2d07862dc1cd4f43", _build + ":" + ReviewDecisionRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

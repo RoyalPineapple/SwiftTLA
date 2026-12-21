@@ -401,7 +401,7 @@ package struct LassoCandidateControl {
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "49fc0e124184fe00c9b40fd5dcf3489ddd8dbd87a66fd4280d680895ccc9e139"
+            "d742eb681e6ca9a47a27f3d1c0ed93ecfee87f9ac8c53f8db0635dad03cd7a65"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`componentSizes`: .init(swiftName: "componentSizes", formalName: "componentSizes"),
@@ -467,7 +467,7 @@ package struct LassoCandidateControl {
             "LassoCandidateControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "49fc0e124184fe00c9b40fd5dcf3489ddd8dbd87a66fd4280d680895ccc9e139"
+            "d742eb681e6ca9a47a27f3d1c0ed93ecfee87f9ac8c53f8db0635dad03cd7a65"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -500,7 +500,6 @@ package struct LassoCandidateControl {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -522,7 +521,6 @@ package struct LassoCandidateControl {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -1315,7 +1313,6 @@ package struct LassoCandidateControl {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1344,7 +1341,6 @@ package struct LassoCandidateControl {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1706,7 +1702,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("bb833a8d3fcef33daeb378571be584b4303e60085d6946a27f7a2381b72f11dc", _build, [])
+        return ("31c96287befce603229f3830cb1536dde8f4e9cfe421477ef30c30587bd970f0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

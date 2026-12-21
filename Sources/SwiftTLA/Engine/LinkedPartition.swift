@@ -171,7 +171,7 @@ package struct LinkedPartition {
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
         fileprivate static var _configurationIdentity: String {
-            "8814720e09d48db872b7885fedca481db93786c473e8821c6a9af3221bcd0040"
+            "9e30a8d8d3f42c14788f789c04951ae3acda5bc5356ef466b8ee54a6588436b5"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`observations`: .init(swiftName: "observations", formalName: "observations"),
@@ -212,7 +212,7 @@ package struct LinkedPartition {
             "LinkedPartition"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "8814720e09d48db872b7885fedca481db93786c473e8821c6a9af3221bcd0040"
+            "9e30a8d8d3f42c14788f789c04951ae3acda5bc5356ef466b8ee54a6588436b5"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -235,7 +235,6 @@ package struct LinkedPartition {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -257,7 +256,6 @@ package struct LinkedPartition {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -721,7 +719,6 @@ package struct LinkedPartition {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -750,7 +747,6 @@ package struct LinkedPartition {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1072,7 +1068,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("e516acf9873bd030aaa1fa955fec30fadd8a4cc76d35b70bbeacaab86de322d4", _build, [])
+        return ("a5ce11eb34cefb2078f1282428307c93603febae4fb84e940c254c8583664893", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
