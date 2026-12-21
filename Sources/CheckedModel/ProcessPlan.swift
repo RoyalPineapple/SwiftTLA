@@ -26,6 +26,7 @@ extension Model.Process {
             package let name: String
             package var storageName: String { "process_\(name)" }
             package let type: ModelType
+            package var storedAsArray: Bool { type.isOptional }
             /// The start of a loop, or nil until a step gives this value.
             package let start: Int?
             package init(field: FieldID, name: String, type: ModelType, start: Int?) {
@@ -108,9 +109,24 @@ extension Model.Process {
             }
         }
 
+        /// One synchronous region can carry several live lexical values across
+        /// a suspension. Its executable returns their right-nested Pair; each
+        /// capture names the field and the checked projection from that value.
+        package struct Capture: Hashable, Sendable {
+            package let field: FieldID
+            package let path: [Int]
+
+            package init(field: FieldID, path: [Int]) {
+                self.field = field
+                self.path = path
+            }
+        }
+
         package struct Turn: Hashable, Sendable {
             package let isImplicit: Bool
             package let call: Call?
+            package let captures: [Capture]
+            package let capturePayload: String?
             package let method: Name
             package let inputs: [Input]
             package let resultKind: TurnResult
@@ -155,10 +171,12 @@ extension Model.Process {
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
                 fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
                 conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?, callReturnsHere: Bool,
-                isImplicit: Bool = false, call: Call? = nil
+                isImplicit: Bool = false, call: Call? = nil, captures: [Capture] = [], capturePayload: String? = nil
             ) {
                 self.isImplicit = isImplicit
                 self.call = call
+                self.captures = captures
+                self.capturePayload = capturePayload
                 self.method = method
                 self.inputs = inputs
                 self.resultKind = resultKind

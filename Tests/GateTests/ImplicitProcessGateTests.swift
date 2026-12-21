@@ -71,7 +71,7 @@ extension ImplicitProcessGateTests {
         let slot = try #require(plan.locals.first)
         #expect(slot.type == .int)
         #expect(slot.field.index != 0)
-        #expect(plan.turns[0].result == slot.field)
+        #expect(plan.turns[0].captures.map(\.field) == [slot.field])
         #expect(plan.turns[2].inputs.map(\.name) == ["saved"])
         let final = try #require(model.actions.last)
         #expect(final.body.contains { statement in
@@ -141,5 +141,63 @@ extension ImplicitProcessGateTests {
         let result = Gate.check(source: source, file: "Ticket.swift")
         #expect(result.models.isEmpty)
         #expect(result.diagnostics.contains { $0.message.contains("Each iteration of a process loop must await a step") })
+    }
+}
+
+extension ImplicitProcessGateTests {
+    @Test func aRegionCarriesEachLiveLocalToItsLaterUser() throws {
+        let source = """
+            @TLAModel struct Ticket {
+                private(set) var observed = 0
+                private(set) var answered = false
+                @Process private mutating func reserve() async throws {
+                    let count = 7
+                    let ready = true
+                    let adjusted = count + 1
+                    try await named()
+                    observed = count + adjusted
+                    answered = ready
+                }
+                @Step private func named() {}
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let plan = try #require(model.processes.first?.plan)
+        #expect(plan.locals.map(\.type) == [.int, .bool, .int])
+        #expect(plan.turns[0].captures.map(\.path) == [[0], [1, 0], [1, 1]])
+        #expect(plan.turns[2].inputs.map(\.name) == ["count", "ready", "adjusted"])
+    }
+
+    @Test func aRequestCarriesItsLivePrefixLocalWithoutAnExtraTurn() throws {
+        let source = """
+            @TLAModel struct Inventory {
+                private(set) var total = 0
+                @Action mutating func reserve(@In(1...7) count: Int) -> Int {
+                    total += count
+                    return count
+                }
+            }
+            @TLAModel struct Ticket {
+                @Linked var inventory = Inventory()
+                private(set) var observed = 0
+                @Process private mutating func reserve() async throws {
+                    let count = 7
+                    let accepted = try await inventory.reserve(count: count)
+                    observed = count + accepted
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Ticket" })
+        let plan = try #require(model.processes.first?.plan)
+        #expect(plan.turns.count == 2)
+        let request = try #require(plan.turns.first?.call)
+        let capture = try #require(plan.turns.first?.captures.first)
+        #expect(request.result != capture.field)
+        #expect(request.continuation == 1)
+        #expect(plan.turns[1].inputs.map(\.name).sorted() == ["accepted", "count"])
     }
 }
