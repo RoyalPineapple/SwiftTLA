@@ -418,8 +418,9 @@ extension SwiftEmitter {
             if !model.namespace {
                 declarations.append("public mutating func send(_ action: Action) throws { try step(action) }")
             }
-        } else if model.namespace, model.effectsType != nil {
-            // The own part of a model with members may have no steps: its `@Outputs(of:)` methods send its outputs.
+        } else if model.namespace {
+            // A handler-only parent still exposes its output type to the enclosing system,
+            // including Never when it only consumes replies.
             declarations += try outputDeclarations()
         }
         if let effects = model.effectsType {
