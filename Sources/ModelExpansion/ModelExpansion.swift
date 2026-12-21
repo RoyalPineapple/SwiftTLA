@@ -291,7 +291,7 @@ extension ModelExpansion {
             let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, includeQueries: !ownPart) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
             let members = try emit(compiled) + authoring
-            guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.reachedLibrarySources,
+            guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
                   checked?.model != nil || system != nil || !dependencies.isEmpty else { return surface + members }
             // The engine host emits the surface separately. Hash the same declaration
             // inputs in both hosts without invoking either generator a second time.
