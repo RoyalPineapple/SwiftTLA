@@ -47,24 +47,17 @@ package struct CheckpointCoordinationModel {
 
     var links: Set<Link> { Self.allLinks(node) }
     var indices: ClosedRange<Int> { 1...maxLog }
-    static func directedPaths(_ links: Set<Link>, _ isNodeUp: TotalMap<Member, Bool>, _ networkPath: TotalMap<Link, Bool>)
-        -> TotalMap<Link, Bool> {
-        TotalMap(keys: links) { link in
-            isNodeUp[link.source] && isNodeUp[link.destination] && networkPath[link]
-        }
+
+    private func canSend(from source: Member, to destination: Member) -> Bool {
+        isNodeUp[source] && isNodeUp[destination] && networkPath[Link(source: source, destination: destination)]
     }
 
-    static func reciprocalPaths(_ links: Set<Link>, _ oneWay: TotalMap<Link, Bool>) -> TotalMap<Link, Bool> {
-        TotalMap(keys: links) { link in
-            oneWay[link] && oneWay[Link(source: link.destination, destination: link.source)]
-        }
+    private func connected(_ source: Member, to destination: Member) -> Bool {
+        canSend(from: source, to: destination) && networkPath[Link(source: destination, destination: source)]
     }
 
-    static func quorumAvailability(_ node: Set<Member>, _ isNodeUp: TotalMap<Member, Bool>, _ connected: TotalMap<Link, Bool>,
-                                   _ majority: Int) -> TotalMap<Member, Bool> {
-        TotalMap(keys: node) { leader in
-            isNodeUp[leader] && node.filter { n in connected[Link(source: leader, destination: n)] }.count >= majority
-        }
+    private func hasQuorum(_ candidate: Member) -> Bool {
+        isNodeUp[candidate] && node.filter { connected(candidate, to: $0) }.count >= majority
     }
 
     /// Whether `lease` is held by `member`.
@@ -80,9 +73,6 @@ package struct CheckpointCoordinationModel {
         }
     }
 
-    var oneWay: TotalMap<Link, Bool> { Self.directedPaths(links, isNodeUp, networkPath) }
-    var connected: TotalMap<Link, Bool> { Self.reciprocalPaths(links, oneWay) }
-    var quorum: TotalMap<Member, Bool> { Self.quorumAvailability(node, isNodeUp, connected, majority) }
     var openIndices: Set<Int> {
         Set(indices.filter { index in node.allSatisfy { n in
             index > replicatedLog[n].count || replicatedLog[n][index - 1] == .noNode
@@ -152,25 +142,25 @@ package struct CheckpointCoordinationModel {
     }
 
     @Fair(.strong, .each) @TLAName("ElectLeader") @Action mutating func electLeader(@In(\Self.node) n: Member) throws {
-        try #when(leader == .noNode && isNodeUp[n] && !isTakingCheckpoint[n] && quorum[n])
+        try #when(leader == .noNode && !isTakingCheckpoint[n] && hasQuorum(n))
         try #when(executionCounter[n] == firstOpen)
         leader = n
         canTakeCheckpoint[n] = false
     }
 
     @Fair(.strong, .each) @TLAName("SendReplicatedRequest") @Action mutating func send(@In(\Self.node) prospect: Member) throws {
-        try #when(leader != .noNode && quorum[leader] && leader != prospect && connected[Link(source: leader, destination: prospect)])
+        try #when(leader != .noNode && leader != prospect && connected(leader, to: prospect) && hasQuorum(leader))
         let replaceable = switch currentLease[leader] {
         case .none: true
         case .held(let holder, let counter):
             counter < timeoutCounter
-                || (connected[Link(source: leader, destination: holder)] && counter < lastVotePayload[holder])
+                || (connected(leader, to: holder) && counter < lastVotePayload[holder])
                 || (incorrectlyReplaceLeaderLease && holder == leader)
         }
         try #when(replaceable)
         let index = firstOpen
         replicatedLog = TotalMap(keys: node) { n in
-            oneWay[Link(source: leader, destination: n)] ? (1...maxLog).map { i in
+            canSend(from: leader, to: n) ? (1...maxLog).map { i in
                 i == index ? prospect : (i <= replicatedLog[n].count ? replicatedLog[n][i - 1] : Member.noNode)
             } : replicatedLog[n]
         }
@@ -179,7 +169,7 @@ package struct CheckpointCoordinationModel {
 
     @Fair(.strong, .each) @TLAName("PropagateReplicatedRequest") @Action
     mutating func propagate(@In(\Self.node) src: Member, @In(\Self.node) dst: Member) throws {
-        try #when(oneWay[Link(source: src, destination: dst)])
+        try #when(canSend(from: src, to: dst))
         replicatedLog[dst] = (1...maxLog).map { i in
             i <= replicatedLog[dst].count && replicatedLog[dst][i - 1] != .noNode
                 ? replicatedLog[dst][i - 1] : (i <= replicatedLog[src].count ? replicatedLog[src][i - 1] : Member.noNode)
@@ -224,8 +214,9 @@ package struct CheckpointCoordinationModel {
     @TLAName("NodeSymmetry") @Symmetry var nodeSymmetry: Set<Member> { node }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(isNodeUp.keys) == node && Set(networkPath.keys) == links && logValues.contains(leader)
-            && Set(replicatedLog.keys) == node && node.allSatisfy { n in Array.all(of: logValues).contains(replicatedLog[n]) }
+        let allowed = logValues
+        return Set(isNodeUp.keys) == node && Set(networkPath.keys) == links && allowed.contains(leader)
+            && Set(replicatedLog.keys) == node && replicatedLog.values.allSatisfy { log in log.allSatisfy { allowed.contains($0) } }
             && Set(executionCounter.keys) == node && Set(lastVotePayload.keys) == node
             && node.allSatisfy { n in indices.contains(executionCounter[n]) && indices.contains(lastVotePayload[n]) }
             && Set(currentLease.keys) == node && node.allSatisfy { n in
@@ -236,7 +227,7 @@ package struct CheckpointCoordinationModel {
             }
             && Set(canTakeCheckpoint.keys) == node && Set(isTakingCheckpoint.keys) == node
             && indices.contains(timeoutCounter) && indices.contains(latestCheckpoint.counter)
-            && Array.all(of: logValues).contains(latestCheckpoint.log)
+            && latestCheckpoint.log.allSatisfy { allowed.contains($0) }
     }
 
     @TLAName("SafetyInvariant") @Invariant var safetyInvariant: Bool {
@@ -245,8 +236,8 @@ package struct CheckpointCoordinationModel {
                 (!canTakeCheckpoint[n] && !isTakingCheckpoint[n])
                     || Self.isHeld(currentLease[leader], by: n)
             }))
-            && node.filter { n in canTakeCheckpoint[n] }.count <= 1
-            && node.filter { n in isTakingCheckpoint[n] }.count <= 1
+            && node.filter { canTakeCheckpoint[$0] }.count <= 1
+            && node.filter { isTakingCheckpoint[$0] }.count <= 1
             && node.allSatisfy { n in
                 (!isTakingCheckpoint[n] || canTakeCheckpoint[n])
                     && (!canTakeCheckpoint[n]
