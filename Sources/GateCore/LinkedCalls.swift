@@ -168,6 +168,7 @@ struct LinkedCalls {
                 let parameters = [copy, key].compactMap { $0 }
                 let move = Move(field: { .field($0, scope.fields[$0.index].type, at: $1) },
                     constant: { .constant($0, scope.constants[$0.index].type, at: $1) },
+                    setting: { .setting($0, scope.settings[$0.index].type, at: $1) },
                     parameter: { id, _ in parameters[id.index] }, local: { $0 }, helper: { $0 })
                 let yes = completed.map { $0.movingExpressions(move) }
                 let continuation: [Stmt]
