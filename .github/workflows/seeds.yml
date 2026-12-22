@@ -5,6 +5,11 @@ name: Seeded bugs
 # Manual only: run it before and after a change that deletes or replaces checks.
 on:
   workflow_dispatch:
+    inputs:
+      ids:
+        description: Seed ids to run, separated by spaces. Empty runs every seed.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -25,7 +30,9 @@ jobs:
       - name: Check that every seed still matches its file exactly once
         run: python3 scripts/seeds.py check
       - id: list
-        run: echo "ids=$(python3 scripts/seeds.py list --json)" >> "$GITHUB_OUTPUT"
+        env:
+          SELECTED: ${{ inputs.ids }}
+        run: echo "ids=$(python3 scripts/seeds.py list --json $SELECTED)" >> "$GITHUB_OUTPUT"
 
   seed:
     name: ${{ matrix.id }}
@@ -34,6 +41,8 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      # Leave runners for the pull requests.
+      max-parallel: 10
       matrix:
         id: ${{ fromJSON(needs.seeds.outputs.ids) }}
     steps:
@@ -51,7 +60,8 @@ jobs:
   report:
     name: Seed table
     needs: seed
-    if: always()
+    # The table checks that every seed has a result, so a run of selected seeds has none.
+    if: always() && !inputs.ids
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
