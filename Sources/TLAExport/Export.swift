@@ -602,13 +602,11 @@ extension Translator {
             var traps: [TLA] = []
             let direct = words == nil && value.isConfigurationValue
             let written = direct ? try configuration(value, &traps) : try fixed(value, &traps)
-            guard words != nil || traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
             if direct {
                 constants.append(.init(name: name, value: written.text))
             } else {
                 let definition = names.fresh((words?.prefix ?? "__SwiftTLA") + "Setting" + String(index))
                 declarations.append(.define(definition, as: written))
-                for condition in traps { declarations.append(.assume(condition)) }
                 constants.append(.init(name: name, value: definition.text, replacement: true))
             }
         }
