@@ -154,4 +154,24 @@ struct ProcessMemberModelTests {
             return
         }
     }
+
+    @Test("A holder's own process compiles and runs, static or instance, touching its member or not")
+    func holderHasItsOwnProcess() throws {
+        // The hand count for the foreman. A state is (where the foreman stands f, jobs j, where the worker stands w).
+        // The foreman's turns are its own steps, not inputs, so they interleave with the worker's:
+        //   (a1,0,start) -> (a2,1,start) -> (end,2,start) or (a2,0,finish)
+        //   (end,2,start) -> (end,1,finish);  (a2,0,finish) -> (end,1,finish) or (a2,0,finished)
+        //   (end,1,finish) -> (end,1,finished);  (a2,0,finished) -> (end,1,finished)
+        // 7 states and 8 steps, the same for both spellings of the process.
+        guard let foreman = try graph(Foreman.Interleaving.makeMachine()),
+              let instance = try graph(InstanceForeman.Interleaving.makeMachine()),
+              let tally = try graph(TallyDesk.Interleaving.makeMachine()) else { return }
+        #expect(foreman.transitions.count == 7)
+        #expect(edges(foreman) == 8)
+        #expect(instance.transitions.count == 7)
+        #expect(edges(instance) == 8)
+        // The tally desk ticks twice and the worker waits for a job that never comes: 3 states, 2 steps.
+        #expect(tally.transitions.count == 3)
+        #expect(edges(tally) == 2)
+    }
 }
