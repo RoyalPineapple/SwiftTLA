@@ -57,8 +57,21 @@ package struct SingleLaneBridgeModel {
         return queue(members)
     }
 
-    static func nextPosition(_ position: Int, _ right: Bool, _ first: Int, _ last: Int) -> Int {
-        right ? (position > first ? position - 1 : last) : (position < last ? position + 1 : first)
+    /// Upstream's `NextLocation(car)`: right-lane cars step down and left-lane cars step up, each wrapping round
+    /// to the far end of the road.
+    func nextLocation(of car: Car) -> Int {
+        rightLane.contains(car)
+            ? (location[car] > firstPosition ? location[car] - 1 : lastPosition)
+            : (location[car] < lastPosition ? location[car] + 1 : firstPosition)
+    }
+
+    /// Upstream's `ChangeLocation(car)`: move `car` on, and queue it when it reaches the spot just before the bridge.
+    private mutating func changeLocation(_ car: Car) {
+        let next = nextLocation(of: car)
+        if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
+            waiting.append(car)
+        }
+        location[car] = next
     }
 
     @Assumption var nonemptyDisjointLanes: Bool {
@@ -70,28 +83,20 @@ package struct SingleLaneBridgeModel {
 
     @Fair(.each) @TLAName("MoveOutsideBridge") @Action
     mutating func moveOutsideBridge(@In(\Self.cars) car: Car) throws {
-        let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
-        try #when(!bridge.contains(next))
-        if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
-            waiting.append(car)
-        }
-        location[car] = next
+        try #when(!bridge.contains(nextLocation(of: car)))
+        changeLocation(car)
     }
 
     @Fair(.each) @TLAName("MoveInsideBridge") @Action
     mutating func moveInsideBridge(@In(\Self.cars) car: Car) throws {
-        let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
-        try #when(carsOnBridge.contains(car) && !location.values.contains(next))
-        if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
-            waiting.append(car)
-        }
-        location[car] = next
+        try #when(carsOnBridge.contains(car) && !location.values.contains(nextLocation(of: car)))
+        changeLocation(car)
     }
 
     @Fair @TLAName("EnterBridge") @Action mutating func enterBridge() throws {
         try #when(!waiting.isEmpty)
         let car = waiting[0]
-        let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
+        let next = nextLocation(of: car)
         let canFollow = !carsOnBridge.contains(car)
             && carsOnBridge.allSatisfy { other in rightLane.contains(other) == rightLane.contains(car) }
             && !location.values.contains(next)
