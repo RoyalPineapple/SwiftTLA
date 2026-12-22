@@ -157,6 +157,13 @@ extension SystemMemberMachine {
         return steps
     }
 
+    /// The steps of one turn that takes no parameters: the turn is its own one candidate.
+    @_documentation(visibility: internal)
+    public func _systemTurnSteps(of turn: Action) throws
+        -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
+        try _systemSteps(for: turn).map { (action: turn, member: $0.member, requests: $0.requests) }
+    }
+
     public func _systemDescription(at path: String) throws -> [String] {
         [path + ": " + (try describeForReport(snapshot))]
     }

@@ -24,8 +24,8 @@ private struct GroupProblem: CustomStringConvertible {
               takes: takes, enabled: flatEnabled)
     }
 
-    static func random(using generator: inout SeededGenerator, maximumNodes: Int = 5) -> Self {
-        let count = Int.random(in: 1...maximumNodes, using: &generator)
+    static func random(using generator: inout SeededGenerator, maximumNodes: Int = 5, minimumNodes: Int = 1) -> Self {
+        let count = Int.random(in: minimumNodes...maximumNodes, using: &generator)
         let conditions = Int.random(in: 0...2, using: &generator)
         func bits() -> [Bool] { (0..<conditions).map { _ in Int.random(in: 0..<3, using: &generator) == 0 } }
         return .init(
@@ -133,6 +133,18 @@ struct FairGroupSearchTests {
         }
         print("fair groups: 1500 graphs compared; \(withRejected) with rejected groups; longest run \(longest) steps")
         #expect(withRejected > 100)
+    }
+
+    @Test("A search over 60 states finishes and returns today's groups")
+    func runsOnALargerGraph() throws {
+        // Each member call once listed every subset of the states, as candidate inputs and to test a sent group, so
+        // 60 states never finished.
+        var generator = SeededGenerator(state: 0x60)
+        let problem = GroupProblem.random(using: &generator, maximumNodes: 60, minimumNodes: 60)
+        let today = try todayFairComponents(problem)
+        let composed = try composedFairGroups(problem)
+        #expect(composed.fair == today.fair)
+        #expect(composed.rejected == today.rejected)
     }
 
     @Test("Every claim holds on small graphs, and the search always finishes", arguments: [

@@ -61,4 +61,19 @@ struct LinkedKeywordTests {
         let afterResume = try resumed._systemModel()
         #expect(afterResume.answered && afterResume.recorded == 6)
     }
+
+    /// The guard costs no turn. An order takes a request, a delivery, its answer and `finish`; the refused second request
+    /// takes three more, for eight states in a row.
+    @Test func aGuardOnAReplyTakesNoTurnOfItsOwn() throws {
+        typealias Machine = GuardedReplyCaller.Machine
+        var context = CheckingContext(registers: Machine.CheckingRegisters())
+        var machine = try Machine.makeMachine()
+        var states = 1
+        while states < 20, let next = try machine.steps(checking: &context).first(where: { $0.machine.snapshot != machine.snapshot }) {
+            machine = next.machine
+            states += 1
+        }
+        #expect(states == 8)
+        #expect(try machine._systemModel().orders == 1)
+    }
 }

@@ -86,8 +86,8 @@ extension ProcessControl {
     ) throws(Refusal) -> Gate.ProcessNext {
         var next = next
         var synchronous: [CodeBlockItemSyntax] = []
-        for item in items.reversed() {
-            if isSynchronous(item) {
+        for (index, item) in items.enumerated().reversed() {
+            if isSynchronous(item), index == 0 || !tests(item, resultOf: items[index - 1]) {
                 synchronous.append(item)
             } else {
                 next = try region(Array(synchronous.reversed()), then: next)
@@ -97,6 +97,18 @@ extension ProcessControl {
         }
         next = try region(Array(synchronous.reversed()), then: next)
         return next
+    }
+
+    /// `let open = try await serve()` and then `guard open else { return }`. The guard only picks the way on, like
+    /// `if open`, so it takes no turn of its own.
+    private func tests(_ item: CodeBlockItemSyntax, resultOf previous: CodeBlockItemSyntax) -> Bool {
+        guard let guarded = item.item.as(GuardStmtSyntax.self), guarded.conditions.count == 1,
+              guarded.body.statements.count == 1, case .expression(let test)? = guarded.conditions.first?.condition,
+              let name = test.as(DeclReferenceExprSyntax.self)?.baseName,
+              let declaration = previous.item.as(VariableDeclSyntax.self), declaration.bindings.count == 1,
+              let binding = declaration.bindings.first, let value = binding.initializer?.value,
+              Gate.AwaitedCall(value) != nil else { return false }
+        return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name.text
     }
 
     private func isSynchronous(_ item: CodeBlockItemSyntax) -> Bool {

@@ -53,7 +53,7 @@ struct CheckSelectionTests {
         }
         let variables = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("VARIABLES ") }
         #expect(variables == ["VARIABLES value, position"])
-        let position = try #require(rendered.positionProjection)
+        let position = try #require(rendered.positionProjection?.processes.first)
         #expect(position.exported == "position")
         #expect(position.native == nil)
         #expect(try position.position("advance") == "advance")

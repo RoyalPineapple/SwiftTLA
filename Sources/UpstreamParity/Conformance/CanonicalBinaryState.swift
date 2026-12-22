@@ -330,38 +330,109 @@ enum CanonicalBinaryState {
         guard cursor.atEnd else { throw CodingError.malformed }
     }
 
-    /// Map the position and saved process values of a validated TLC state.
+    /// Map the positions and saved process values of a validated TLC state.
     /// Other fields, including any string equal to a label, stay byte-identical.
-    static func mappingPosition(_ data: Data, _ position: PositionProjection) throws -> Data {
+    static func mappingPosition(_ data: Data, _ projection: PositionProjection) throws -> Data {
         var cursor = Cursor(data: data)
         guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
         let count = try cursor.count()
         var fields: [(String, Data)] = []
-        var found = false
-        var slots = position.slots
+        var pending = Dictionary(uniqueKeysWithValues: projection.processes.map { ($0.exported, $0) })
+        var slots: [String: (slot: ProcessSlot, family: Bool)] = [:]
+        var reserved = Set<String>()
+        for process in projection.processes {
+            for (field, slot) in process.slots {
+                guard slots.updateValue((slot, process.family), forKey: field) == nil else { throw CodingError.malformed }
+                reserved.formUnion([field, slot.native])
+            }
+            reserved.formUnion(process.procedure.map { Array($0.idle.keys) } ?? [])
+            if let native = process.native { reserved.insert(native) }
+        }
         for _ in 0..<count {
             let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
-            if name == position.exported {
-                guard !found else { throw CodingError.malformed }
-                found = true
-                if let procedure = position.procedure {
+            if let process = pending.removeValue(forKey: name) {
+                if let procedure = process.procedure {
                     for field in procedure.idle.keys {
                         var copy = cursor
-                        fields.append((field, try copy.position(position, field: field)))
+                        fields.append((field, try copy.position(process, field: field)))
                     }
                 }
-                let value = try cursor.position(position)
-                if let native = position.native { fields.append((native, value)) }
-            } else if let slot = slots.removeValue(forKey: name) {
-                let mapped = try cursor.savedValue(slot, family: position.family)
-                fields.append((slot.native, mapped))
+                let value = try cursor.position(process)
+                if let native = process.native { fields.append((native, value)) }
+            } else if let saved = slots.removeValue(forKey: name) {
+                let mapped = try cursor.savedValue(saved.slot, family: saved.family)
+                fields.append((saved.slot.native, mapped))
             } else {
-                guard name != position.native, position.procedure?.idle[name] == nil, position.slots[name] == nil,
-                      !position.slots.values.contains(where: { $0.native == name }) else { throw CodingError.malformed }
+                guard !reserved.contains(name) else { throw CodingError.malformed }
                 fields.append((name, try cursor.encodedValue()))
             }
         }
-        guard found, slots.isEmpty, cursor.atEnd else { throw CodingError.malformed }
+        guard pending.isEmpty, slots.isEmpty, cursor.atEnd else { throw CodingError.malformed }
+        return try state(fields)
+    }
+
+    /// Upstream's one program counter over `ProcSet`, split into the port's position for each process.
+    struct CounterSplit: Sendable {
+        enum Members: Sendable {
+            case single(TLAValue)
+            case family(Set<TLAValue>)
+        }
+        struct Target: Sendable {
+            let process: String
+            let native: String
+            let members: Members
+        }
+        let field: String
+        let targets: [Target]
+    }
+
+    /// Replace upstream's program counter with one position per process. Every `ProcSet` id
+    /// belongs to exactly one process; an id that none or two claim fails the comparison.
+    static func splittingCounter(_ data: Data, _ split: CounterSplit) throws -> Data {
+        func failure(_ detail: String) -> ValidationEvidenceComparisonError {
+            .invalidEvidence("upstream \(split.field): \(detail)")
+        }
+        var cursor = Cursor(data: data)
+        guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
+        let count = try cursor.count()
+        let natives = Set(split.targets.map(\.native))
+        var fields: [(String, Data)] = []
+        var counter: [TLAValue: TLAValue]?
+        for _ in 0..<count {
+            let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
+            if name == split.field {
+                counter = try cursor.scalarFunction()
+            } else {
+                guard !natives.contains(name) else { throw failure("the state already has \(name)") }
+                fields.append((name, try cursor.encodedValue()))
+            }
+        }
+        guard cursor.atEnd else { throw CodingError.malformed }
+        guard var entries = counter else { throw failure("missing") }
+        var writer = CanonicalWriter()
+        for target in split.targets {
+            let value: TLAValue
+            switch target.members {
+            case .single(let id):
+                guard let label = entries.removeValue(forKey: id) else { throw failure("no id \(id) for \(target.process)") }
+                value = label
+            case .family(let members):
+                var restricted: [TLAValue: TLAValue] = [:]
+                for member in members {
+                    guard let label = entries.removeValue(forKey: member) else {
+                        throw failure("no id \(member) for \(target.process)")
+                    }
+                    restricted[member] = label
+                }
+                value = .function(restricted)
+            }
+            writer.reset()
+            try writer.value(value)
+            fields.append((target.native, Data(writer.bytes)))
+        }
+        guard entries.isEmpty else {
+            throw failure("no process has ids \(entries.keys.map(\.description).sorted().joined(separator: ", "))")
+        }
         return try state(fields)
     }
 
@@ -642,7 +713,7 @@ enum CanonicalBinaryState {
             return value
         }
 
-        mutating func position(_ projection: PositionProjection, field: String? = nil) throws -> Data {
+        mutating func position(_ projection: PositionProjection.Process, field: String? = nil) throws -> Data {
             func write(_ cursor: inout Cursor, _ output: inout Data) throws {
                 guard try cursor.byte() == 3 else { throw CodingError.malformed }
                 let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
@@ -661,6 +732,46 @@ enum CanonicalBinaryState {
             var result = Data()
             try write(&self, &result)
             return result
+        }
+
+        /// A function whose keys and values are integers, Booleans, strings or model values.
+        mutating func scalarFunction() throws -> [TLAValue: TLAValue] {
+            let tag = try byte()
+            guard (6...8).contains(tag) else { throw CodingError.malformed }
+            let length = try count()
+            let end = offset + length
+            let members = try count()
+            var result: [TLAValue: TLAValue] = [:]
+            for index in 0..<members {
+                let key: TLAValue
+                switch tag {
+                case 6: key = .int(index + 1)
+                case 7: key = .string(String(decoding: try stringBytes(), as: UTF8.self))
+                default: key = try scalar()
+                }
+                guard result.updateValue(try scalar(), forKey: key) == nil else { throw CodingError.malformed }
+            }
+            guard offset == end else { throw CodingError.malformed }
+            return result
+        }
+
+        mutating func scalar() throws -> TLAValue {
+            let tag = try byte()
+            let length = try count()
+            switch tag {
+            case 1:
+                guard length == 8 else { throw CodingError.malformed }
+                let bits = try take(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+                return .int(Int(Int64(bitPattern: bits)))
+            case 2:
+                guard length == 1 else { throw CodingError.malformed }
+                let flag = try byte()
+                guard flag <= 1 else { throw CodingError.malformed }
+                return .bool(flag == 1)
+            case 3: return .string(String(decoding: try take(length), as: UTF8.self))
+            case 4: return .constant(String(decoding: try take(length), as: UTF8.self))
+            default: throw CodingError.malformed
+            }
         }
 
         mutating func savedValue(_ slot: ProcessSlot, family: Bool) throws -> Data {
