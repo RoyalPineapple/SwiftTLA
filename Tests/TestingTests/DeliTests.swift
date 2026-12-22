@@ -85,9 +85,8 @@ struct DeliTests {
     func fair() async throws {
         let report = try await Self.steps()[3]
         #expect(report.outcome == .held)
-        // The hand count is the deli's 31, and TLC agrees. The native checker finds one state more once the counter
-        // has finished; until that difference is found and fixed, this pins what it says today.
-        #expect(report.distinctStates == 32)
+        // The deli's 31: the counter's last sandwich stays part of the state once it has finished. TLC agrees.
+        #expect(report.distinctStates == 31)
     }
 
     @Test("when new customers keep coming, the tickets climb forever and the check cannot finish")
@@ -112,9 +111,8 @@ struct DeliTests {
         #expect(report.outcome == .held)
         // waiting from 0 to sandwiches, for each of the 151 stock levels: 151 * 152 / 2 = 11,476. And whether a
         // sandwich was just handed over (every pair but the 301 with nothing served or nobody waiting: 11,175 more).
-        // That is 22,651, and TLC agrees. The native checker finds one state more once the counter has finished;
-        // until that difference is found and fixed, this pins what it says today.
-        #expect(report.distinctStates == 22_652)
+        // That is 22,651, and TLC agrees.
+        #expect(report.distinctStates == 22_651)
     }
 
     @Test("whoever walks in eats, and whoever stays home owes nothing; walking out hungry breaks the promise")

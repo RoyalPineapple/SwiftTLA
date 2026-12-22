@@ -6,15 +6,8 @@ import SwiftTLAMacros
 
 @TLAName("Slush") @TLAModel
 package struct SlushModel {
-    package enum ID: String, CaseIterable {
+    package enum ID: CaseIterable {
         case n1, n2, n3, n4, l1, l2, l3, l4, q1, q2, q3, q4
-        case client = "ClientRequest"
-        package var tlaValue: TLAValue {
-            switch self {
-            case .client: .string(rawValue)
-            case .n1, .n2, .n3, .n4, .l1, .l2, .l3, .l4, .q1, .q2, .q3, .q4: .constant(rawValue)
-            }
-        }
     }
 
     package enum Color: String, CaseIterable {
@@ -40,13 +33,6 @@ package struct SlushModel {
         @TLAName("TerminationMessageType") case termination(pid: ID)
     }
 
-    package enum Location: String, CaseIterable {
-        case queryLoop = "QueryReplyLoop", wait = "WaitForQueryMessageOrTermination", respond = "RespondToQueryMessage"
-        case requireColor = "RequireColorAssignment", execute = "ExecuteSlushLoop", sample = "QuerySampleSet"
-        case tally = "TallyQueryReplies", terminate = "SlushLoopTermination"
-        case clientLoop = "ClientRequestLoop", assign = "AssignColorToNode", done = "Done"
-    }
-
     @TLAName("SlushIterationCount") package let slushIterationCount: Int
     @TLAName("SampleSetSize") package let sampleSetSize: Int
     @TLAName("PickFlipThreshold") package let pickFlipThreshold: Int
@@ -62,10 +48,8 @@ package struct SlushModel {
     private(set) package var message: Set<Message> = []
     private(set) package var sampleSet: TotalMap<ID, Set<ID>>
     private(set) package var loopVariant: TotalMap<ID, Int>
-    @TLAName("pc") private(set) package var locations: TotalMap<ID, Location>
 
     static let colors = Set([Color.red, Color.blue])
-    var processes: Set<ID> { slushQueryProcess.union(slushLoopProcess).union([ID.client]) }
     var hostOf: TotalMap<ID, ID> { Self.hosts(slushLoopProcess.union(slushQueryProcess), node, hostMapping) }
 
     static func hosts(_ processes: Set<ID>, _ nodes: Set<ID>, _ mapping: Set<Set<ID>>) -> TotalMap<ID, ID> {
@@ -91,10 +75,6 @@ package struct SlushModel {
         pick = TotalMap(keys: node) { member in noColor }
         sampleSet = TotalMap(keys: slushLoopProcess) { pid in Set<ID>() }
         loopVariant = TotalMap(keys: slushLoopProcess) { pid in 0 }
-        locations = TotalMap(keys: slushQueryProcess.union(slushLoopProcess).union([ID.client])) { pid in
-            slushQueryProcess.contains(pid) ? Location.queryLoop
-                : (slushLoopProcess.contains(pid) ? Location.requireColor : Location.clientLoop)
-        }
     }
 
     @Assumption var equalPopulations: Bool { node.count == slushLoopProcess.count && node.count == slushQueryProcess.count }
@@ -107,78 +87,99 @@ package struct SlushModel {
         }
     }
 
-    @TLAName("QueryReplyLoop") @Action mutating func queryLoop(@In(\Self.slushQueryProcess) process: ID) throws {
-        try #when(locations[process] == .queryLoop)
-        locations[process] = message == finished ? Location.done : Location.wait
+    /// Answers queries until every loop process has sent its termination message.
+    @TLAName("SlushQuery") @Process
+    private static func slushQuery(@In(\Self.slushQueryProcess) id: ID) async throws {
+        while try await queryLoop(id) {
+            if try await wait(id) {
+                try await respond(id)
+            }
+        }
     }
 
-    @TLAName("WaitForQueryMessageOrTermination") @Action mutating func wait(@In(\Self.slushQueryProcess) process: ID) throws {
-        try #when(locations[process] == .wait)
+    /// Waits for a color, runs the sampling rounds and then announces its termination.
+    @TLAName("SlushLoop") @Process
+    private static func slushLoop(@In(\Self.slushLoopProcess) id: ID) async throws {
+        try await requireColor(id)
+        while try await execute(id) {
+            try await sample(id)
+            try await tally(id)
+        }
+        try await terminate(id)
+    }
+
+    /// Colors nodes until every node has a color.
+    @TLAName("ClientRequest") @Process
+    private static func clientRequest() async throws {
+        while try await clientLoop() {
+            try await assign()
+        }
+    }
+
+    @TLAName("QueryReplyLoop") @Unfair @Step private func queryLoop(_ id: ID) -> Bool {
+        message != finished
+    }
+
+    /// Waits for a query or termination. Returns whether to respond: on termination it goes back to the loop test.
+    @TLAName("WaitForQueryMessageOrTermination") @Unfair @Step private func wait(_ id: ID) throws -> Bool {
         let requested = message.contains { entry in
-            if case .query(_, let dst, _) = entry { dst == process } else { false }
+            if case .query(_, let dst, _) = entry { dst == id } else { false }
         }
         try #when(requested || message == finished)
-        locations[process] = message == finished ? Location.queryLoop : Location.respond
+        return message != finished
     }
 
-    @TLAName("RespondToQueryMessage") @Action mutating func respond(@In(\Self.slushQueryProcess) process: ID) throws {
-        try #when(locations[process] == .respond)
+    @TLAName("RespondToQueryMessage") @Unfair @Step private mutating func respond(_ id: ID) throws {
         let request = try #oneOf(message.filter { entry in
-            if case .query(_, let dst, _) = entry { dst == process } else { false }
+            if case .query(_, let dst, _) = entry { dst == id } else { false }
         })
         // `request` is a query, so the `default` arms below are never taken.
         let requester = switch request {
         case .query(let src, _, _): src
-        default: process
+        default: id
         }
         let requestedColor = switch request {
         case .query(_, _, let color): color
         default: noColor
         }
-        let host = hostOf[process]
+        let host = hostOf[id]
         let color = pick[host] == noColor ? requestedColor : pick[host]
         pick[host] = color
         message.remove(request)
-        message.insert(Message.reply(src: process, dst: requester, color: color))
-        locations[process] = .queryLoop
+        message.insert(Message.reply(src: id, dst: requester, color: color))
     }
 
-    @TLAName("RequireColorAssignment") @Action mutating func requireColor(@In(\Self.slushLoopProcess) process: ID) throws {
-        try #when(locations[process] == .requireColor && pick[hostOf[process]] != noColor)
-        locations[process] = .execute
+    @TLAName("RequireColorAssignment") @Unfair @Step private func requireColor(_ id: ID) throws {
+        try #when(pick[hostOf[id]] != noColor)
     }
 
-    @TLAName("ExecuteSlushLoop") @Action mutating func execute(@In(\Self.slushLoopProcess) process: ID) throws {
-        try #when(locations[process] == .execute)
-        locations[process] = loopVariant[process] < slushIterationCount ? Location.sample : Location.terminate
+    @TLAName("ExecuteSlushLoop") @Unfair @Step private func execute(_ id: ID) -> Bool {
+        loopVariant[id] < slushIterationCount
     }
 
-    @TLAName("QuerySampleSet") @Action mutating func sample(@In(\Self.slushLoopProcess) process: ID) throws {
-        try #when(locations[process] == .sample)
+    @TLAName("QuerySampleSet") @Unfair @Step private mutating func sample(_ id: ID) throws {
         let hosts = hostOf
-        let host = hosts[process]
+        let host = hosts[id]
         let others = slushQueryProcess.filter { other in hosts[other] != host }
         let group = try #oneOf(Set.all(subsetsOf: others).filter { candidate in candidate.count == sampleSetSize })
-        sampleSet[process] = group
+        sampleSet[id] = group
         let color = pick[host]
         message.formUnion(Set(group.map { destination in
-            Message.query(src: process, dst: destination, color: color)
+            Message.query(src: id, dst: destination, color: color)
         }))
-        locations[process] = .tally
     }
 
-    @TLAName("TallyQueryReplies") @Action mutating func tally(@In(\Self.slushLoopProcess) process: ID) throws {
-        try #when(locations[process] == .tally)
-        let sample = sampleSet[process]
+    @TLAName("TallyQueryReplies") @Unfair @Step private mutating func tally(_ id: ID) throws {
+        let sample = sampleSet[id]
         let received = message.filter { entry in
-            if case .reply(let src, let dst, _) = entry { dst == process && sample.contains(src) } else { false }
+            if case .reply(let src, let dst, _) = entry { dst == id && sample.contains(src) } else { false }
         }
         try #when(sample.allSatisfy { sender in
             received.contains { entry in
                 if case .reply(let src, _, _) = entry { src == sender } else { false }
             }
         })
-        let host = hostOf[process]
+        let host = hostOf[id]
         let redReplies = received.filter { entry in
             if case .reply(_, _, let color) = entry { color == .red } else { false }
         }
@@ -191,32 +192,22 @@ package struct SlushModel {
             pick[host] = .blue
         }
         message = message.subtracting(received)
-        sampleSet[process] = Set<ID>()
-        loopVariant[process] += 1
-        locations[process] = .execute
+        sampleSet[id] = Set<ID>()
+        loopVariant[id] += 1
     }
 
-    @TLAName("SlushLoopTermination") @Action mutating func terminate(@In(\Self.slushLoopProcess) process: ID) throws {
-        try #when(locations[process] == .terminate)
-        message.insert(Message.termination(pid: process))
-        locations[process] = .done
+    @TLAName("SlushLoopTermination") @Unfair @Step private mutating func terminate(_ id: ID) {
+        message.insert(Message.termination(pid: id))
     }
 
-    @TLAName("ClientRequestLoop") @Action mutating func clientLoop() throws {
-        try #when(locations[.client] == .clientLoop)
-        locations[.client] = node.contains { member in pick[member] == noColor } ? Location.assign : Location.done
+    @TLAName("ClientRequestLoop") @Unfair @Step private func clientLoop() -> Bool {
+        node.contains { member in pick[member] == noColor }
     }
 
-    @TLAName("AssignColorToNode") @Action mutating func assign() throws {
-        try #when(locations[.client] == .assign)
+    @TLAName("AssignColorToNode") @Unfair @Step private mutating func assign() throws {
         let member = try #oneOf(node)
         let color = try #oneOf(Self.colors)
         if pick[member] == noColor { pick[member] = color }
-        locations[.client] = .clientLoop
-    }
-
-    @TLAName("Terminating") @Action mutating func terminating() throws {
-        try #when(locations.values.allSatisfy { $0 == .done })
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
