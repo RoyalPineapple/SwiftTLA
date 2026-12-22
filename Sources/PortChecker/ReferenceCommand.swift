@@ -62,9 +62,10 @@ func runReference(arguments: [String]) throws {
             throw ValidationCLIError.invalidManifest("complete TLC reference and registered native case required")
         }
         let native = URL(fileURLWithPath: arguments[10]).appendingPathComponent(arguments[2])
+        let rendered = try renderCorpusValidation(scenario.scenario)
         let difference = try ValidationEvidenceComparison.compareNativeReferenceGraph(caseID: arguments[2],
             native: native, reference: output.appendingPathComponent("graph-events.bin.gz"),
-            actions: renderCorpusValidation(scenario.scenario).actions, in: output)
+            actions: rendered.actions, position: rendered.positionProjection, in: output)
         if let difference { throw ValidationCLIError.invalidManifest("graph mismatch: " + difference) }
         print("native/reference initial states and labeled graph: exact")
     }
