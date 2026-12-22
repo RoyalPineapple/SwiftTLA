@@ -10,7 +10,7 @@ package enum InternalMemoryChecks {
             .init("Upstream",
                      configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
                      checking: [.TypeInvariant],
-                     fairness: "ISpec")
+                     fairness: "withoutFairness")
         }
     }
 
