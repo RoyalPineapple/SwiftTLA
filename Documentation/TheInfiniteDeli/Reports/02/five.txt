@@ -1,0 +1,67 @@
+Till held: every checked claim holds.
+
+Checked
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, allBusy reached, bothReady reached, buzzer1Returns held, buzzer2Returns held, buzzer3Returns held, buzzer4Returns held, buzzer5Returns held, kitchen.firstInFirstOut held, rightSandwich held
+  Left out: none
+  Constraints: none
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak self.pickup(4), weak self.pickup(5), weak kitchen.prepare or call
+  State limit: 1000000
+
+Linked members
+  kitchen · 0 local states · 0 interactions · from self.order · to receive · capacity 5 · concrete (selected evidence requires concrete states)
+
+Reached
+  Distinct states: 374283
+  Transitions: 1212072
+  Depth: 46
+
+Witness: allBusy is reached
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.empty, 4: Chapter02.Till.Slot.empty], self.ready: [1: Chapter02.Till.Slot.empty, 4: Chapter02.Till.Slot.empty, 2: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty]
+     in flight: none
+  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/Till.swift:87:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.empty, 4: Chapter02.Till.Slot.empty] → [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty]
+     queued self.accept(1, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen
+  2. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/Till.swift:87:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "blt")], self.promises: [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty] → [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty]
+     queued self.accept(2, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen, self.accept(2, "blt") → kitchen
+  3. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/Till.swift:87:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "blt")] → [accept(1, "blt"), accept(2, "blt"), accept(3, "blt")], self.promises: [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty] → [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty]
+     queued self.accept(3, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen, self.accept(2, "blt") → kitchen, self.accept(3, "blt") → kitchen
+  4. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/Till.swift:87:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "blt"), accept(3, "blt")] → [accept(1, "blt"), accept(2, "blt"), accept(3, "blt"), accept(4, "blt")], self.promises: [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty] → [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt)]
+     queued self.accept(4, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen, self.accept(2, "blt") → kitchen, self.accept(3, "blt") → kitchen, self.accept(4, "blt") → kitchen
+  5. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/Till.swift:87:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "blt"), accept(3, "blt"), accept(4, "blt")] → [accept(1, "blt"), accept(2, "blt"), accept(3, "blt"), accept(4, "blt"), accept(5, "blt")], self.promises: [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt)] → [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt)]
+     queued self.accept(5, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen, self.accept(2, "blt") → kitchen, self.accept(3, "blt") → kitchen, self.accept(4, "blt") → kitchen, self.accept(5, "blt") → kitchen
+
+Witness: bothReady is reached
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.empty, 4: Chapter02.Till.Slot.empty], self.ready: [1: Chapter02.Till.Slot.empty, 4: Chapter02.Till.Slot.empty, 2: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty]
+     in flight: none
+  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/Till.swift:87:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.empty, 4: Chapter02.Till.Slot.empty] → [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty]
+     queued self.accept(1, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen
+  2. self.order(item: DeliMenu.MenuItem.grilledCheese) (Chapter02/Till.swift:87:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "grilledCheese")], self.promises: [2: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty] → [2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.grilledCheese), 5: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty]
+     queued self.accept(2, "grilledCheese") → kitchen
+     in flight: self.accept(1, "blt") → kitchen, self.accept(2, "grilledCheese") → kitchen
+  3. deliver to kitchen.accept (Chapter02/Till.swift:25:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "grilledCheese")] → [accept(2, "grilledCheese")], kitchen.tickets: [] → [Ticket(number: 1, item: blt)]
+     delivered self.accept(1, "blt") → kitchen
+     in flight: self.accept(2, "grilledCheese") → kitchen
+  4. deliver to kitchen.accept (Chapter02/Till.swift:25:5): kitchen.inputs waiting: [accept(2, "grilledCheese")] → [], kitchen.tickets: [Ticket(number: 1, item: blt)] → [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)]
+     delivered self.accept(2, "grilledCheese") → kitchen
+     in flight: none
+  5. kitchen.prepare (Chapter02/Till.swift:36:5): kitchen.grill: empty → cooking(ticket: Ticket(number: 1, item: blt))
+     in flight: none
+  6. kitchen.call (Chapter02/Till.swift:41:5): kitchen.grill: cooking(ticket: Ticket(number: 1, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(1, "blt")], kitchen.tickets: [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)] → [Ticket(number: 2, item: grilledCheese)]
+     queued kitchen.ready(1, "blt") → self
+     in flight: kitchen.ready(1, "blt") → self
+  7. handle self.receive (Chapter02/Till.swift:95:5) for kitchen.ready(1, "blt") → self: kitchen.outputs waiting: [ready(1, "blt")] → [], self.ready: [1: Chapter02.Till.Slot.empty, 4: Chapter02.Till.Slot.empty, 2: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty] → [1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty, 2: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty]
+     delivered kitchen.ready(1, "blt") → self
+     in flight: none
+  8. kitchen.prepare (Chapter02/Till.swift:36:5): kitchen.grill: empty → cooking(ticket: Ticket(number: 2, item: grilledCheese))
+     in flight: none
+  9. kitchen.call (Chapter02/Till.swift:41:5): kitchen.grill: cooking(ticket: Ticket(number: 2, item: grilledCheese)) → empty, kitchen.outputs waiting: [] → [ready(2, "grilledCheese")], kitchen.tickets: [Ticket(number: 2, item: grilledCheese)] → []
+     queued kitchen.ready(2, "grilledCheese") → self
+     in flight: kitchen.ready(2, "grilledCheese") → self
+  10. handle self.receive (Chapter02/Till.swift:95:5) for kitchen.ready(2, "grilledCheese") → self: kitchen.outputs waiting: [ready(2, "grilledCheese")] → [], self.ready: [1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty, 2: Chapter02.Till.Slot.empty, 3: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty] → [1: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.blt), 4: Chapter02.Till.Slot.empty, 2: Chapter02.Till.Slot.sandwich(item: DeliMenu.MenuItem.grilledCheese), 3: Chapter02.Till.Slot.empty, 5: Chapter02.Till.Slot.empty]
+     delivered kitchen.ready(2, "grilledCheese") → self
+     in flight: none

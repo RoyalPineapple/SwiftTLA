@@ -67,8 +67,7 @@ struct SkippingDeli {
     }
 
     @Invariant var neverSkipsATicket: Bool {
-        nowServing == previous.nowServing ||
-        nowServing == previous.nowServing + 1
+        nowServing == previous.nowServing || nowServing == previous.nowServing + 1
     }
 
     @Invariant var oneTicketAtATime: Bool {
@@ -100,8 +99,7 @@ struct PayMovesSignDeli {
     }
 
     @Invariant var neverSkipsATicket: Bool {
-        nowServing == previous.nowServing ||
-        nowServing == previous.nowServing + 1
+        nowServing == previous.nowServing || nowServing == previous.nowServing + 1
     }
 
     @Invariant var oneTicketAtATime: Bool {

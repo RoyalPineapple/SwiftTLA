@@ -1,13 +1,3 @@
-Buzzer 1  reuben   5   1   4
-Buzzer 2  reuben   5   2   3
-Buzzer 3  reuben   5   3   2
-Buzzer 4  reuben   5   4   1
-Buzzer 5  reuben   5   5   0
-Called  1  reuben   4   4   0
-Sold out   reuben   4   4   0
-Buzzer 1  blt   4   4   0
-Called  2  reuben   3   3   0
-Called  3  reuben   2   2   0
-Called  4  reuben   1   1   0
-Called  5  reuben   0   0   0
-Called  1  blt   0   0   0
+Reuben [Chapter03.Counter.soldOut(item: DeliMenu.MenuItem.reuben), Chapter03.Counter.ready(number: 2), Chapter03.Counter.ready(number: 3), Chapter03.Counter.ready(number: 4), Chapter03.Counter.ready(number: 5)]
+BLT [Chapter03.Counter.buzzer(number: 1), Chapter03.Counter.ready(number: 2), Chapter03.Counter.ready(number: 3), Chapter03.Counter.ready(number: 4), Chapter03.Counter.ready(number: 5), Chapter03.Counter.ready(number: 1)]
+Reuben after delivery [Chapter03.Counter.buzzer(number: 1), Chapter03.Counter.ready(number: 2), Chapter03.Counter.ready(number: 3), Chapter03.Counter.ready(number: 4), Chapter03.Counter.ready(number: 5), Chapter03.Counter.ready(number: 1)]

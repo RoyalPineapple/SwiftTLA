@@ -1,4 +1,12 @@
-blt  paid 5  served 5  refused 1  left 0
-grilledCheese  paid 5  served 5  refused 1  left 0
-reuben  paid 5  served 5  refused 1  left 0
-hotDog  paid 5  served 5  refused 1  left 0
+blt collected: 5
+grilledCheese collected: 5
+reuben collected: 5
+hotDog collected: 5
+soldOut(item: DeliMenu.MenuItem.blt)
+soldOut(item: DeliMenu.MenuItem.grilledCheese)
+soldOut(item: DeliMenu.MenuItem.reuben)
+soldOut(item: DeliMenu.MenuItem.hotDog)
+After delivery
+buzzer(number: 1)
+ready(number: 1)
+sandwich(item: DeliMenu.MenuItem.reuben)

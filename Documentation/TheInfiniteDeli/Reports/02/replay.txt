@@ -1,3 +1,0 @@
-First waiting  1  blt
-Buzzer called  1
-Sandwich       1  grilledCheese

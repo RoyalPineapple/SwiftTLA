@@ -8,7 +8,7 @@ The ticket machine has five tickets, numbered 1 through 5. You order, pay and ta
 
 To see who’s in line, look at the last ticket sold and the number on the sign. If the machine has sold ticket 4 and the sign says 1, tickets 2, 3 and 4 are waiting. The difference tells us how many.
 
-In a Swift test we get to decide who goes next. Will the deli serve you before I order, or will I get my ticket first? We’ll [write the deli](Sources/01/Chapter.swift) once, try one morning ourselves, then ask SwiftTLA to explore both possibilities every time it has that choice.
+In a Swift test we get to decide who goes next. We can have the deli serve you before I order, or let me get my ticket first. We’ll [write the deli](Sources/01/Chapter.swift) once, try one morning ourselves, then ask SwiftTLA to explore both possibilities every time it has that choice.
 
 ```swift
 import SwiftTLA
@@ -84,7 +84,7 @@ flowchart TD
 
 ## No cutting in line
 
-How do you know the counter won’t skip you? For a start, the *Now Serving* sign should never go backwards.
+I’m behind you. The *Now Serving* sign should never go backwards.
 
 ```swift
 @Invariant var signNeverGoesBack: Bool {
@@ -109,7 +109,7 @@ Checked
 ...
 ```
 
-Would that [same check](Reports/01/first.txt) catch a broken counter? In a [copy of the deli](Sources/01/Chapter.swift) called `SkippingDeli`, change one line in `serve()`.
+Let’s see what it takes to break [that check](Reports/01/first.txt). In a [copy of the deli](Sources/01/Chapter.swift) called `SkippingDeli`, change one line in `serve()`.
 
 ```diff
 -    nowServing += 1
@@ -129,7 +129,27 @@ Checked
 
 **The check passes.** On the step that skipped you, it asked whether `2 >= 0`. It is.
 
-Leave the bug in. What should we have asked? When you pay, the ticket machine advances by one and the sign stays put. When you get your sandwich, the sign advances by one and the ticket machine stays put. So between the two of them, they can advance at most one place in a single step.
+We could insist that the sign stay put or advance by exactly one.
+
+```swift
+@Invariant var neverSkipsATicket: Bool {
+    nowServing == previous.nowServing || nowServing == previous.nowServing + 1
+}
+```
+
+Try a different mistake. In [`PayMovesSignDeli`](Sources/01/Chapter.swift), the sign advances by one **when you order**. You have ticket 1 and the sign says 1. Nobody’s made a sandwich.
+
+```text
+PayMovesSignDeli held: every checked claim holds.
+
+Checked
+  Claims: neverSkipsATicket held
+...
+```
+
+Of course [it passes](Reports/01/order-moves-sign-old-check.txt). The sign moved by one. We forgot to say when.
+
+Taking an order moves the ticket machine. Serving a sandwich moves the sign. Add up how far the two numbers moved. In one step the total can be at most one.
 
 ```swift
 @Invariant var oneTicketAtATime: Bool {
@@ -150,7 +170,7 @@ Trace
 
 The [checker](Reports/01/broken.txt) found a shorter way to skip you. You order, and the sign jumps straight to 2, a ticket nobody has bought.
 
-Why add `sold` and `called`? We tried a second mistake. The sign advanced by one **when you paid**, along with the ticket machine. Even [checking that the sign moved by zero or one](Reports/01/order-moves-sign-old-check.txt) let that through. [Watch both](Reports/01/order-moves-sign.txt) and the very first payment breaks the rule.
+In the [other deli](Reports/01/order-moves-sign.txt), the very first order moves both numbers.
 
 ```text
 PayMovesSignDeli violated oneTicketAtATime.
@@ -172,7 +192,7 @@ Reached
   Depth: 11
 ```
 
-Why 31 states? There are only 21 possible pairs of numbers. Look at `(2, 1)` in the drawing. In one box the deli just handed out sandwich 1. In the other it just sold ticket 2. SwiftTLA remembers the last output, so those count as two states. Ten pairs can be reached both ways. At `(2, 2)` even the outputs agree, and the checker explores the rest of the morning once.
+There are only 21 possible pairs of numbers, yet the checker found 31 states. Look at `(2, 1)` in the drawing. In one box the deli just handed out sandwich 1. In the other it just sold ticket 2. SwiftTLA remembers the last output, so those count as two states. Ten pairs can be reached both ways. At `(2, 2)` even the outputs agree, and the checker explores the rest of the morning once.
 
 ## Can or will?
 
@@ -198,6 +218,8 @@ Witness: everyoneCanGetASandwich is reached
 
 You’re right. But I don’t need to know that my sandwich is possible. I need to know that it’s coming.
 
+This is where *temporal logic* comes in. A run of the deli is a sequence of states. Leslie Lamport calls that sequence a *behavior* in [The Temporal Logic of Actions](https://lamport.azurewebsites.net/pubs/lamport-actions.pdf), the TLA in SwiftTLA. We’ve written rules about a state and about the step from one state to the next. With words like *always* and *eventually* we can make a claim about a whole behavior.
+
 *Will* everyone who pays get a sandwich? That’s a *liveness* question. We’re asking for something to happen eventually. Look at `serve()` again. The only way out of this line is with a sandwich. If the line empties again after I join it, I must have my sandwich.
 
 ```swift
@@ -217,6 +239,8 @@ Trace
 ```
 
 An hour into a test, you still wouldn’t know whether that first customer will eat. The checker found a loop. After one order the deli can sit in state 1 forever.
+
+If you’ve written a download manager, you know the difference. One test can show a download finishing. Your user wants to know whether the download they started will ever finish.
 
 ## Who’s making the sandwiches?
 
@@ -285,8 +309,6 @@ Look at `Fairness: weak serve`. For a step in the deli’s own process, SwiftTLA
 
 Both promises hold. With five tickets, the line can form at most five times. Once it empties after the last sale, it stays empty. That’s true even if we only sell three.
 
-What would it take for the two of us to disagree?
-
 ## The sandwiches are too good
 
 Oh no. The customers love our sandwiches. They tell their friends, and people never stop coming.
@@ -335,7 +357,7 @@ Back at our [five-ticket deli](Sources/01/Chapter.swift), give the machine an en
 +    return true
 ```
 
-Will the line still empty?
+This time we ask the checker the same two questions.
 
 ```text
 EndlessDeli did not finish: the search reached its limit of 1000000 states.
@@ -348,7 +370,7 @@ Checked
 ...
 ```
 
-Two states were enough to check a shift that lasts forever. Why wasn’t a million enough this time? Take that same quiet afternoon and write down the two numbers each time the line empties.
+Two states were enough for a shift that lasts forever. Now a million won’t do. Take that same quiet afternoon and write down the two numbers each time the line empties.
 
 ```text
 (0, 0)    (1, 1)    (2, 2)    (3, 3)    (4, 4)    …
@@ -401,7 +423,7 @@ If we hand over the last sandwich while you’re still waiting, no amount of fai
 @Invariant var enoughSandwiches: Bool { waiting <= sandwiches }
 ```
 
-When would you expect that to fail? I’d have gone looking for the moment the cook gave away the last sandwich. Here are the [last three steps](Reports/01/oversold.txt) the checker found.
+I’d have gone looking for the moment the cook gave away the last sandwich. Here are the [last three steps](Reports/01/oversold.txt) the checker found.
 
 ```text
 SoldOutDeli violated enoughSandwiches.
@@ -419,7 +441,7 @@ The deli hasn’t run out of sandwiches. It has run out of sandwiches it can sel
 
 ## Closing time
 
-How many sandwiches can we still sell? Take the number in the kitchen and subtract the ones we owe. That’s `sandwiches - waiting`.
+To find out how many sandwiches we can still sell, take the number in the kitchen and subtract the ones we owe. That’s `sandwiches - waiting`.
 
 When I pay, `waiting` goes up by one and there’s one less sandwich for sale. When the clerk serves me, both numbers go down by one. The difference stays the same. We can take another order as long as there are more sandwiches than people waiting.
 
@@ -438,7 +460,7 @@ The clerk can finish work when the last sandwich goes out. Here’s the change t
 +    return sandwiches > 0
 ```
 
-Can we sell the last sandwich? Will we?
+Selling the last sandwich is possible. The clerk wants to know if it’s inevitable.
 
 ```swift
 @Reachable var everySandwichCanBeSold: Bool { sandwiches == 0 }
@@ -467,11 +489,11 @@ Reached
 ...
 ```
 
-Each order reserves a roll, so the ticket machine can never get past 150. This time the [checker finished](Reports/01/closing.txt). The line always empties again, and the only way out is still through `serve()`.
+Each order reserves a roll, so the ticket machine can never get past 150. This time the [checker finished](Reports/01/closing.txt). The Swift test took about three seconds on an M2 Max in a debug build. The line always empties again, and the only way out is still through `serve()`.
 
-Can we serve everyone who comes through the door? No. We have 150 sandwiches. But everyone who pays gets one.
+We can feed the first 150 people through the door. Everyone who pays gets a sandwich.
 
-Tomorrow we’ll have bread delivered throughout the day. That brings back both of our problems. The ticket numbers keep getting bigger, and the line might never empty. How will we know whether *you* got served?
+Starting tomorrow the bakery will bring us fresh rolls all day. We can stay open. That brings back both of our problems. The ticket numbers keep getting bigger, and the line might never empty. How will we know whether *you* got served?
 
 The clerk unplugs the sign. On the counter is a charging rack with five buzzers.
 
@@ -482,3 +504,18 @@ The clerk unplugs the sign. On the counter is a charging rack with five buzzers.
 ---
 
 [Swift files](Sources/01/) · [Tests](Sources/01/Reports.swift) · [Closing shift test](Sources/01/CheckClosingTime.swift) · [Checker reports and test output](Reports/01/)
+
+## Run the examples
+
+All three chapters are test targets in [one Swift package](Package.swift). The package builds the [shared menu](Sources/DeliMenu/Menu.swift) and its [compiler plugin](Sources/MenuPlugin/Plugin.swift) for you.
+
+I ran the examples on an M2 Max with a debug build. Timings are for the Swift tests, including the checker process, after the build finished. From the repository root, run one combined check per chapter with these commands.
+
+```sh
+cd Documentation/TheInfiniteDeli
+../../scripts/local-validation.sh swiftpm-test checkClosingTime 4
+../../scripts/local-validation.sh swiftpm-test checkAllBuzzers 4
+../../scripts/local-validation.sh swiftpm-test checkAllOrders 4
+```
+
+Replace the test name with `reversePickup` to try the two actors or `oversell` to replay the sixth Reuben. Scheduling can change the order of events in the live runs.

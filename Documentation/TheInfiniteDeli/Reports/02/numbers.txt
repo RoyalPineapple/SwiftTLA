@@ -1,3 +1,0 @@
-First waiting  1  blt
-Buzzer called  2
-Sandwich       2  blt

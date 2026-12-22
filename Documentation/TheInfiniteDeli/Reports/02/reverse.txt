@@ -1,0 +1,6 @@
+buzzer(number: 1)
+ready(number: 1)
+buzzer(number: 2)
+ready(number: 2)
+sandwich(item: DeliMenu.MenuItem.grilledCheese)
+sandwich(item: DeliMenu.MenuItem.blt)

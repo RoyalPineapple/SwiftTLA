@@ -1,8 +1,9 @@
-Run 1
-Buzzer 1  blt
-Sandwich 1  blt
-Buzzer 2  grilledCheese
-Sandwich 2  grilledCheese
-Both buzzers before the first sandwich: 52 of 100
-Lunches served out of order: 0 of 100
-Lunches with the wrong filling: 0 of 100
+buzzer(number: 1)
+buzzer(number: 2)
+ready(number: 1)
+ready(number: 2)
+sandwich(item: DeliMenu.MenuItem.grilledCheese)
+sandwich(item: DeliMenu.MenuItem.blt)
+Both buzzers before the first call: 12 of 100
+Called out of order: 0 of 100
+Wrong sandwich at pickup: 0 of 100

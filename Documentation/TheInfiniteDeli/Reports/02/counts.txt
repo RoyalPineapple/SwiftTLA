@@ -1,6 +1,3 @@
-0 waiting  1 menus  1 positions  5 states
-1 waiting  4 menus  4 positions  80 states
-2 waiting  16 menus  10 positions  800 states
-3 waiting  64 menus  20 positions  6400 states
-4 waiting  256 menus  35 positions  44800 states
-5 waiting  1024 menus  56 positions  286720 states
+3 buzzers, 4 fillings, 11789 combinations
+5 buzzers, 2 fillings, 374283 combinations
+5 buzzers, 4 fillings, 10212805 combinations

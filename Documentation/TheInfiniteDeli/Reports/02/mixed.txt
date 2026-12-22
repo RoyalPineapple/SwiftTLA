@@ -1,42 +1,44 @@
-MixedDeli violated rightSandwich.
+MixedTill violated rightSandwich.
 
 Checked
   Claims: rightSandwich violated
-  Left out: NoQueueOverfill, NoUnacceptedMessage, bothWaiting, buzzer1Returns, buzzer2Returns, buzzer3Returns, buzzer4Returns, buzzer5Returns, firstInFirstOut, nextBuzzerIsFree
+  Left out: NoQueueOverfill, NoUnacceptedMessage, kitchen.firstInFirstOut
   Constraints: none
-  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.handOver, weak kitchen.serve
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak self.pickup(4), weak self.pickup(5), weak kitchen.prepare or call
   State limit: 1000000
 
 Linked members
-  kitchen · 0 local states · 0 interactions · from self.pay · to receive · capacity 5 · concrete (process scheduling)
+  kitchen · 0 local states · 0 interactions · from self.order · to receive · capacity 5 · concrete (process scheduling)
 
 Reached
-  Distinct states: 2141
-  Transitions: 2832
-  Depth: 7
+  Distinct states: 302
+  Transitions: 530
+  Depth: 8
 
 Trace
-  0. start: kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [], self.counter: [], self.rack: [1, 2, 3, 4, 5]
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [2: Chapter02.MixedTill.Slot.empty, 4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.empty, 3: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty], self.ready: [4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.empty, 3: Chapter02.MixedTill.Slot.empty, 2: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty]
      in flight: none
-  1. self.pay(item: DeliMenu.MenuItem.blt) (Chapter02/MixedDeli.swift:50:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.buzzers: [] → [Buzzer(number: 1, item: blt)], self.rack: [1, 2, 3, 4, 5] → [2, 3, 4, 5]
+  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/MixedTill.swift:76:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [2: Chapter02.MixedTill.Slot.empty, 4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.empty, 3: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty] → [2: Chapter02.MixedTill.Slot.empty, 4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty]
      queued self.accept(1, "blt") → kitchen
      in flight: self.accept(1, "blt") → kitchen
-  2. self.pay(item: DeliMenu.MenuItem.grilledCheese) (Chapter02/MixedDeli.swift:50:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "grilledCheese")], self.buzzers: [Buzzer(number: 1, item: blt)] → [Buzzer(number: 1, item: blt), Buzzer(number: 2, item: grilledCheese)], self.rack: [2, 3, 4, 5] → [3, 4, 5]
+  2. self.order(item: DeliMenu.MenuItem.grilledCheese) (Chapter02/MixedTill.swift:76:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "grilledCheese")], self.promises: [2: Chapter02.MixedTill.Slot.empty, 4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty] → [2: Chapter02.MixedTill.Slot.sandwich(item: DeliMenu.MenuItem.grilledCheese), 4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty]
      queued self.accept(2, "grilledCheese") → kitchen
      in flight: self.accept(1, "blt") → kitchen, self.accept(2, "grilledCheese") → kitchen
-  3. deliver to kitchen.accept (Chapter02/MixedDeli.swift:14:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "grilledCheese")] → [accept(2, "grilledCheese")], kitchen.tickets: [] → [Ticket(number: 1, item: blt)]
+  3. deliver to kitchen.accept (Chapter02/MixedTill.swift:20:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "grilledCheese")] → [accept(2, "grilledCheese")], kitchen.tickets: [] → [Ticket(number: 1, item: blt)]
      delivered self.accept(1, "blt") → kitchen
      in flight: self.accept(2, "grilledCheese") → kitchen
-  4. deliver to kitchen.accept (Chapter02/MixedDeli.swift:14:5): kitchen.inputs waiting: [accept(2, "grilledCheese")] → [], kitchen.tickets: [Ticket(number: 1, item: blt)] → [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)]
+  4. deliver to kitchen.accept (Chapter02/MixedTill.swift:20:5): kitchen.inputs waiting: [accept(2, "grilledCheese")] → [], kitchen.tickets: [Ticket(number: 1, item: blt)] → [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)]
      delivered self.accept(2, "grilledCheese") → kitchen
      in flight: none
-  5. kitchen.serve (Chapter02/MixedDeli.swift:22:5): kitchen.outputs waiting: [] → [call(1, [item |-> "grilledCheese", number |-> 1])], kitchen.tickets: [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)] → [Ticket(number: 2, item: grilledCheese)]
-     queued kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self
-     in flight: kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self
-  6. handle self.receive (Chapter02/MixedDeli.swift:60:5) for kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self: kitchen.outputs waiting: [call(1, [item |-> "grilledCheese", number |-> 1])] → [], self.counter: [] → [Handoff(number: 1, sandwich: Sandwich(number: 1, item: grilledCheese))]
-     delivered kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self
+  5. kitchen.prepare (Chapter02/MixedTill.swift:31:5): kitchen.grill: empty → cooking(ticket: Ticket(number: 1, item: blt))
+     in flight: none
+  6. kitchen.call (Chapter02/MixedTill.swift:36:5): kitchen.grill: cooking(ticket: Ticket(number: 1, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(1, "grilledCheese")], kitchen.tickets: [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)] → [Ticket(number: 2, item: grilledCheese)]
+     queued kitchen.ready(1, "grilledCheese") → self
+     in flight: kitchen.ready(1, "grilledCheese") → self
+  7. handle self.receive (Chapter02/MixedTill.swift:84:5) for kitchen.ready(1, "grilledCheese") → self: kitchen.outputs waiting: [ready(1, "grilledCheese")] → [], self.ready: [4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.empty, 3: Chapter02.MixedTill.Slot.empty, 2: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty] → [4: Chapter02.MixedTill.Slot.empty, 1: Chapter02.MixedTill.Slot.sandwich(item: DeliMenu.MenuItem.grilledCheese), 3: Chapter02.MixedTill.Slot.empty, 2: Chapter02.MixedTill.Slot.empty, 5: Chapter02.MixedTill.Slot.empty]
+     delivered kitchen.ready(1, "grilledCheese") → self
      in flight: none
 
 Replay in Swift
-  let value = try report.replay(on: MixedDeli.Machine.self)
-  let actorValue = try await report.replay(on: MixedDeli.Machine.Actor.self)
+  let value = try report.replay(on: MixedTill.Machine.self, configuration: configuration)
+  let actorValue = try await report.replay(on: MixedTill.Machine.Actor.self, configuration: configuration)

@@ -1,0 +1,3 @@
+Stock combinations: 224
+All five buzzers out: 24
+Retested after delivery: 180

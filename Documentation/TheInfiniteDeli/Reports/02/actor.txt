@@ -1,5 +1,0 @@
-Run 2
-Buzzer 1  blt
-Buzzer 2  grilledCheese
-Sandwich 1  blt
-Sandwich 2  grilledCheese
