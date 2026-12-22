@@ -175,9 +175,7 @@ extension SwiftEmitter {
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         return try fragments.declarations("""
         public static var refinementProperties: [Property] {
-            [\(program.generatedRefinements.map {
-                ".\(propertyCases[$0.id]!)"
-            }.joined(separator: ", "))]
+            [\(try program.generatedRefinements.map { ".\(try propertyCase($0.id))" }.joined(separator: ", "))]
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, \(checking)) throws -> [Property: \(failureType)] {
             \(body)

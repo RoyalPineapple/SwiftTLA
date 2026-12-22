@@ -309,7 +309,7 @@ extension SwiftEmitter {
             let bindings = api.bindings.filter(\.isPublic)
             if returnsValue(method.name) {
                 let parameters = try bindings.enumerated().map { position, binding in
-                    let type = try swiftType(program.bindingTypes[binding.binder]!)
+                    let type = try swiftType(bindingType(binding.binder))
                     let label = method.labels[position].map { "`\($0)`" } ?? "_"
                     return "\(label) _a\(position): \(type)"
                 }
