@@ -23,3 +23,18 @@ struct TotalMapGrid {
         marks.keys.allSatisfy { row in filled[row].count <= 2 && marks[row].count == 2 }
     }
 }
+
+/// Closures whose whole body is another collection that names an element of its own. Each inner collection reads the
+/// outer closure's parameter.
+@TLAModel
+struct NestedCollectionBodies {
+    private(set) var smaller: TotalMap<Int, Set<Int>> = TotalMap(keys: 1...3) { node in
+        Set((1...3).filter { peer in peer < node })
+    }
+    private(set) var rows: TotalMap<Int, TotalMap<Int, Int>> = TotalMap(keys: 1...3) { row in
+        TotalMap(keys: 5...6, repeating: row)
+    }
+    private(set) var prefixes: Set<Set<Int>> = Set((1...3).map { node in
+        Set((1...3).filter { peer in peer < node })
+    })
+}

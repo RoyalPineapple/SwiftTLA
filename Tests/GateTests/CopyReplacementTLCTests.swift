@@ -13,13 +13,15 @@ extension CheckedOutputTLCTests {
     }
 
     /// `CopyReplacementTests` expects the native checker to reach the same goals.
-    @Test func reopenedCopyStartsFreshInTheExport() throws {
-        let model = try copyReplacement("TicketHall", copies: ["clients": 1])
+    @Test(arguments: ["TicketHall", "NestedTicketStore"])
+    func reopenedCopyStartsFreshInTheExport(_ name: String) throws {
+        let model = try copyReplacement(name, copies: ["clients": 1])
         for goal in ["freshAfterEarlyReopen", "freshAfterLateReopen"] {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             defer { try? FileManager.default.removeItem(at: directory) }
-            let (_, log, _) = try runTLC(model, in: directory, reaching: goal)
+            // The nested hall's actions are large expressions: TLC needs more than the default heap to read them.
+            let (_, log, _) = try runTLC(model, in: directory, reaching: goal, heap: name == "NestedTicketStore" ? "1g" : "512m")
             #expect(log.contains("Invariant \(goal)_unreached is violated"), "\(goal): \(log)")
         }
     }

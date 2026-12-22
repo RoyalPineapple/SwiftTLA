@@ -46,8 +46,37 @@ struct ComposedGraphComparisonTests {
             Issue.record("\(report)")
             return
         }
-        // TLC's graph of the export, in Tests/Fixtures/ComposedGraphs/ScopedRequestOwner.graph, has five states.
-        #expect(graph.transitions.count == 5)
+        // TLC's graph of the export, in Tests/Fixtures/ComposedGraphs/ScopedRequestOwner.graph, has five states and
+        // four edges, besides the stutter TLC writes at the finished state.
+        #expect(graph.states.count == 5)
+        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 4)
+    }
+
+    @Test("Notes sent by nested handlers and then by the step reach the inbox in the order TLC finds")
+    func handlerRequestOrder() throws {
+        typealias M = OrderChainPanel.Machine
+        let report = try CheckRequest<M>("OrderChainPanel", checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(), failures: []) }).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // TLC finds 11 states and 13 edges for the export, and `inOrder` holds there too.
+        #expect(graph.states.count == 11)
+        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 13)
+    }
+
+    @Test("Fair copies satisfy their liveness claim natively, as TLC finds for the export")
+    func fairCopies() throws {
+        typealias M = FairShift.Machine
+        let report = try CheckRequest<M>("FairShift", checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(copies: ["workers": 2]), failures: []) }).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // TLC finds 6 distinct states for the export with two workers.
+        #expect(graph.states.count == 6)
     }
 
     @Test("The production claim review agrees with the exported protocol on every incoming edge")

@@ -629,7 +629,18 @@ package enum WiredSystemSyntax {
         let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
         let functions = kept.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
-        let hasProcess = functions.contains { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
+        let process = functions.first { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
+        let hasProcess = process != nil
+        // Swift generation writes no turn for a named step of a process beside an owned member, nor for a turn that
+        // uses that member.
+        let owned = Set(members.filter { !$0.isLinked }.map(\.handle))
+        if let process, !owned.isEmpty {
+            let steps = functions.contains { StructModelSyntax.attribute(named: "Step", in: $0.attributes) != nil }
+            if try steps || memberUsers(in: kept, handles: owned, receivers: receivers).helpers.contains(process.id) {
+                throw SourceParseDiagnostic(message: "A model that holds an @Owned member cannot yet give its own process "
+                    + "@Step turns or a turn that uses the member. Use a @Fair @Action.", source: process.name)
+            }
+        }
         guard !actions.isEmpty || !handlers.isEmpty || hasProcess else {
             if let field = kept.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
                 throw SourceParseDiagnostic(message: "'\(field.bindings.first?.pattern.trimmedDescription ?? "")' is state of "

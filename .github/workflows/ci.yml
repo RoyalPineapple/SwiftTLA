@@ -297,7 +297,7 @@ jobs:
           configuration=release
           case '${{ matrix.suite }}' in
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests') ;;
-            upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
+            upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios) selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
@@ -337,11 +337,12 @@ jobs:
           # most of a debug test build is spent inside unoptimized plugins. Optimize the build tools
           # only, keeping their assertions; the code under test stays a debug build.
           flags+=(-Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug)
-          # The product tests run in parallel, as Swift Testing does by default; a suite that needs
-          # order says so with `.serialized`. The manual upstream lanes keep running one test at a time.
-          serial=()
-          [[ '${{ matrix.suite }}' == ordinary ]] || serial=(--no-parallel)
-          "${launch[@]}" "${flags[@]}" "${serial[@]}" "${selection[@]}" \
+          # The product tests run in parallel; a suite that needs order says so with `.serialized`. By default
+          # Swift Testing starts every test at once, so an asynchronous test queues behind thousands of others and
+          # its time limit measures the queue. The manual upstream lanes keep running one test at a time.
+          order=(--experimental-maximum-parallelization-width 8)
+          [[ '${{ matrix.suite }}' == ordinary ]] || order=(--no-parallel)
+          "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
             2>&1 | tee .build/test-diagnostics/swift-test.log
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log

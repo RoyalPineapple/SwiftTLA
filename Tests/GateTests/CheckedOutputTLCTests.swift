@@ -37,7 +37,7 @@ struct CheckedOutputTLCTests {
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
     func runTLC(
         _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:],
-        linked: LinkedEncoding? = nil, comparison: Bool = false
+        linked: LinkedEncoding? = nil, comparison: Bool = false, heap: String = "512m"
     ) throws -> (status: Int32, stdout: String, events: URL) {
         let module = comparison ? try model.exportedForComparison() : try model.exported(linked: linked)
         let configuration: String
@@ -76,7 +76,7 @@ struct CheckedOutputTLCTests {
         process.currentDirectoryURL = directory
         process.standardOutput = handle
         process.standardError = handle
-        process.arguments = ["-Xmx512m", "-Dswifttla.tlc.graph.path=\(events.path)",
+        process.arguments = ["-Xmx" + heap, "-Dswifttla.tlc.graph.path=\(events.path)",
             "-Dswifttla.tlc.graph.run-id=\(UUID().uuidString)", "-Dswifttla.tlc.graph.case-id=\(name)",
             "-cp", root + "/bridge.jar:" + root + "/downloads/stock-tlc/tla2tools.jar", "tlc2.TLC",
             "-dump", "class,org.swifttla.conformance.LosslessStateWriter", "-workers", "1",
@@ -160,14 +160,18 @@ struct CheckedOutputTLCTests {
                 private(set) var ys = [10, 20]
                 private(set) var sums: [[Int]] = []
                 private(set) var found: [Bool] = []
+                private(set) var chained: [Int] = []
+                private(set) var hit = false
                 @Action mutating func fill() {
                     sums = xs.map { x in ys.map { y in x + y } }
                     found = xs.map { x in ys.contains(x * 10) }
+                    chained = xs.map { $0 + 1 }.map { $0 * 2 }
+                    hit = xs.map { $0 + 1 }.contains(3)
                 }
             }
             """)
-        let filled = "found=<<TRUE,TRUE>>,sums=<<<<11,21>>,<<12,22>>>>,xs=<<1,2>>,ys=<<10,20>>"
-        let start = "found=<<>>,sums=<<>>,xs=<<1,2>>,ys=<<10,20>>"
+        let filled = "chained=<<4,6>>,found=<<TRUE,TRUE>>,hit=TRUE,sums=<<<<11,21>>,<<12,22>>>>,xs=<<1,2>>,ys=<<10,20>>"
+        let start = "chained=<<>>,found=<<>>,hit=FALSE,sums=<<>>,xs=<<1,2>>,ys=<<10,20>>"
         #expect(try graph(model, count: 2) == [start, "\(start) -fill-> \(filled)", "\(filled) -fill-> \(filled)"])
     }
 

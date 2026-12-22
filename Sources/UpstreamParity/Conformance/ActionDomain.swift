@@ -34,14 +34,17 @@ extension Model {
     }
 }
 
-/// Only configuration expressions are inputs. State-dependent or recursive
-/// expressions cannot supply a fixed list of calls for the trace reader.
+/// Only configuration expressions are inputs. A state-dependent expression cannot
+/// supply a fixed list of calls for the trace reader.
 private struct ActionDomain {
     let model: Model
     let name: String
     var parameters: [TLAValue]
     var locals: [Int: TLAValue] = [:]
-    var helpers: Set<Int> = []
+    /// How many helper calls enclose this expression. The gate accepts only recursion that ends; the limit keeps a
+    /// long one from exhausting the stack.
+    var depth = 0
+    private static let deepestCall = 200
 
     var failure: EvidenceFormatError { .invalidField(record: name, field: "finite action domain") }
 
@@ -87,7 +90,8 @@ private struct ActionDomain {
             return bound
         case .call(let id, let arguments):
             var inner = self
-            guard inner.helpers.insert(id.index).inserted else { throw failure }
+            inner.depth += 1
+            guard inner.depth <= Self.deepestCall else { throw failure }
             inner.parameters = try arguments.map(value)
             return try inner.value(model.helpers[id.index].value)
         case .allCases:
@@ -103,9 +107,22 @@ private struct ActionDomain {
             }
             if case .set = expression.type { return .set(Set(mapped)) }
             return .tuple(mapped)
+        case .conditional(let test, let yes, let no): return try value(try holds(test) ? yes : no)
+        case .apply(.and, let parts): return .bool(try holds(parts[0]) && holds(parts[1]))
+        case .apply(.or, let parts): return .bool(try holds(parts[0]) || holds(parts[1]))
         case .apply(let operation, let parts): return try apply(operation, parts.map(value))
         default: throw failure
         }
+    }
+
+    private func holds(_ condition: Literal) throws -> Bool {
+        guard case .bool(let holds) = try value(condition) else { throw failure }
+        return holds
+    }
+
+    private func integers(_ values: [TLAValue]) throws -> (Int, Int) {
+        guard values.count == 2, case .int(let left) = values[0], case .int(let right) = values[1] else { throw failure }
+        return (left, right)
     }
 
     private func apply(_ operation: Op, _ values: [TLAValue]) throws -> TLAValue {
@@ -119,12 +136,32 @@ private struct ActionDomain {
         case .arrayCount:
             guard case .tuple(let elements) = values[0] else { throw failure }
             return .int(elements.count)
-        case .intAdd, .intSubtract, .intNegate:
-            guard case .int(let first) = values[0], case .int(let last) = values[values.count - 1] else { throw failure }
-            let lhs = operation == .intNegate ? 0 : first
-            let (result, overflow) = operation == .intAdd ? lhs.addingReportingOverflow(last) : lhs.subtractingReportingOverflow(last)
+        case .intNegate:
+            return try apply(.intSubtract, [.int(0)] + values)
+        case .intAdd, .intSubtract, .intMultiply, .intDivide, .intRemainder:
+            let (left, right) = try integers(values)
+            let (result, overflow) = switch operation {
+            case .intAdd: left.addingReportingOverflow(right)
+            case .intSubtract: left.subtractingReportingOverflow(right)
+            case .intMultiply: left.multipliedReportingOverflow(by: right)
+            case .intDivide: left.dividedReportingOverflow(by: right)
+            default: left.remainderReportingOverflow(dividingBy: right)
+            }
             guard !overflow else { throw failure }
             return .int(result)
+        case .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual:
+            let (left, right) = try integers(values)
+            return switch operation {
+            case .intLess: .bool(left < right)
+            case .intLessOrEqual: .bool(left <= right)
+            case .intGreater: .bool(left > right)
+            default: .bool(left >= right)
+            }
+        case .equal: return .bool(values[0] == values[1])
+        case .notEqual: return .bool(values[0] != values[1])
+        case .not:
+            guard case .bool(let holds) = values[0] else { throw failure }
+            return .bool(!holds)
         case .setUnion, .setSubtracting:
             guard case .set(let left) = values[0], case .set(let right) = values[1] else { throw failure }
             return .set(operation == .setUnion ? left.union(right) : left.subtracting(right))

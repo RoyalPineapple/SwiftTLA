@@ -455,17 +455,22 @@ extension StmtReader {
                 made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
             else { throw expressions.refuse(infix.rightOperand, form) }
             change = (.dictSetting, [whole, address, fresh])
-            // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
+            // A copy's process is the state a new copy must not inherit (`CopyLifetime`). An owned copy holds no
+            // linked member, so it makes no calls of its own.
             if !held.member.model.processes.isEmpty {
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
-                switch CopyLifetime.before(infix, target: target) {
+                switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
                 case .free: break
                 case .removed:
-                    throw expressions.refuse(infix, "Removing `\(target)` and making it again in one step would hand the removed "
-                        + "copy's process and calls to the new one. Make the new copy in a later step.")
+                    throw expressions.refuse(infix, "Removing a copy from `\(name)` and making one in the same step could hand the removed "
+                        + "copy's process to the new one. Make the new copy in a later step.")
+                case .helper:
+                    throw expressions.refuse(infix, "Make a copy with a process in the action, after requiring its id free: "
+                        + "`try #when(\(target) == nil)`. A helper does not show what its callers did before.")
                 case .unknown:
-                    throw expressions.refuse(infix, "Make a copy with a process or linked calls only under a free id: a live copy "
-                        + "would keep both. Require it on this path first: `try #when(\(target) == nil)`.")
+                    throw expressions.refuse(infix, "Make a copy with a process only under a free id: a live copy would keep its "
+                        + "process. Require it on this path first, with nothing assigning `\(name)` or the key in between: "
+                        + "`try #when(\(target) == nil)`.")
                 }
             }
         }
