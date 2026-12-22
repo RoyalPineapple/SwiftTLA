@@ -1921,7 +1921,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("17a5a7c667dd193b295fb9cadf924170322b3f29e0c7e50c1c1b5717f83fa720", _build, [])
+        return ("99941d9b7aafc88a27ffbde55952c7ac0667f03b086e9357d26173f9d6229866", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

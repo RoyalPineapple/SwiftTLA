@@ -797,7 +797,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("0428a83c79a6b8462ab615f989913ec8b0f3adfd86ad555e202882f32addb929", _build + ":" + GroupJudgeOutputRequests._swiftTLAOutputDigest, [])
+        return ("12ba4c55fcb38c4eda7fd36c2b4ad4ad2e35b6e4724988f03b2e63b999728d40", _build + ":" + GroupJudgeOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

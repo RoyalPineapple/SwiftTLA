@@ -1477,7 +1477,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("d3a73eb4e7ee4a63633289745d2df09b7f977a58da2bff4d4403dd12d6b497d1", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6bc2b78f3806083ad515b9790075caf301fea6c9b43027ab396281d2a33fc328", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

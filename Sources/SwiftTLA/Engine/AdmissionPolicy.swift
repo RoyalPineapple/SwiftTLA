@@ -1569,7 +1569,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("6478a85eae62a735f2c4502a709845f5aa15724874824c57bb2d3c8f950b1c01", _build, [])
+        return ("206f72408976ef2f223530e3b7f34544262208688e8e852b27bbe48a83aea9bf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

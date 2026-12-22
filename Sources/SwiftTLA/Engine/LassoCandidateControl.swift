@@ -1702,7 +1702,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("31c96287befce603229f3830cb1536dde8f4e9cfe421477ef30c30587bd970f0", _build, [])
+        return ("25fecc115e91eeae5fa1c1bef77d54c75475d9403656f3c83d2bd2d1ce5d84cf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

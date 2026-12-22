@@ -1285,7 +1285,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("264cdcbeec241a610a9589bdd731ed73d7868777cf7dfab8e69b4be576137f25", _build, [])
+        return ("f38b734ae737766b650db4911e9e294b0938e67f597a646b03181c715bf0810b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

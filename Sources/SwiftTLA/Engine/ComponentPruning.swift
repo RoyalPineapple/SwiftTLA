@@ -1561,7 +1561,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("84793e63d292cd102badd828b178de7cacce151270474d533b49fc5c662b7369", _build, [])
+        return ("a269b4bc01a09e91a1537a732fea3311bed4c5107b46f3eac8f5f924f181ed0f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

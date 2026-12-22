@@ -1174,7 +1174,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("97a96d96757737a93971e353da3deff360d389ecb43ed20ff5985df7067dd8ec", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
+        return ("754610285988bc02e7d7a54afade2e3fe4731a4ec11ee4b58bb5a216de48f510", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
