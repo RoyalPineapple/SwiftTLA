@@ -33,13 +33,13 @@ Peterson ok 42
 Deli violates lineEmpties and staffGoHome
 Deli.reach.everyoneCanGetASandwich violates everyoneCanGetASandwich_unreached
 # The counter is the deli's own process. 21 ticket pairs, and the sandwich just handed over is part of the state:
-# 10 of the pairs are reached both by a payment and by a sandwich. The native checker counts 32: see DeliTests.
+# 10 of the pairs are reached both by a payment and by a sandwich.
 CounterDeli ok 31
 CounterDeli.reach.everyoneCanGetASandwich violates everyoneCanGetASandwich_unreached
 # 150 sandwiches, and the customers keep coming: the 151st pays for nothing.
 SoldOutDeli violates everyoneWhoPaysGetsASandwich
 # Closing time: waiting from 0 to sandwiches for each stock level, 151 * 152 / 2 = 11,476 states, and whether a
-# sandwich was just handed over: 11,175 more. The native checker counts 22,652: see DeliTests.
+# sandwich was just handed over: 11,175 more.
 ClosingDeli ok 22651
 ClosingDeli.reach.everySandwichCanBeSold violates everySandwichCanBeSold_unreached
 # Whoever walks in eats; a regular who stays home owes nothing. Each is home, inside and hungry, or fed: 3^3 states.
