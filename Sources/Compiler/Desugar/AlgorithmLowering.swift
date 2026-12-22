@@ -47,6 +47,20 @@ enum AlgorithmLowerer {
         return lower(scheduled, processLocalRoots: nil, procedures: [], owner: nil, nextLabel: nil, control: nil)
     }
 
+    /// With several processes, the program counter of process `name`: the name of its position field.
+    static func counterName(ofProcess name: String) -> String { "position_" + name }
+
+    /// True when every copy of `algorithm`'s process stands at its end, read from `counter`, the algorithm's own
+    /// program counter.
+    static func finished(_ algorithm: AlgorithmModel, counter: StateExpr) -> StateExpr {
+        let done = ControlFlow(algorithm: algorithm.name, owner: .sequential(algorithm: algorithm.name)).finished
+        guard !algorithm.processes.isEmpty else { return .equal(counter, done) }
+        return algorithm.processes.map { process -> StateExpr in
+            .forAll(process.domain, processBinding.rawValue,
+                .equal(.functionApply(counter, .variable(processBinding.rawValue)), done))
+        }.reduce(.value(.bool(true)), StateExpr.and)
+    }
+
     private static func lowered(_ specification: TLASpec) -> TLASpec {
         var specification = specification
         specification.algorithmPhase = .lowered

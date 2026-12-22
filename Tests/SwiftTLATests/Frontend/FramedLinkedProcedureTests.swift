@@ -16,7 +16,7 @@ struct FramedLinkedProcedureTests {
         let client = try #require(declarations.first { $0.name.text == "FramedProcedureClient" })
         let checked = Gate.check(declaration: client)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
-        let process = try #require(checked.process, "\(checked.unresolved)")
+        let process = try #require(checked.processes.first, "\(checked.unresolved)")
         let plan = try #require(process.plan)
         try #require(plan.turns.count == 4)
         #expect(plan.turns[0].action == "begin")

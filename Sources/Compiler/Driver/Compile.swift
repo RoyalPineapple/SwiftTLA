@@ -211,8 +211,8 @@ extension TLASpec {
             incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
         var semantics = try lowerer.lower()
-        let hasAlgorithm = sourceAlgorithms.count == 1
-        if hasAlgorithm { try lowerer.requireImmutableProcessPopulations(sourceAlgorithms[0].model) }
+        let hasAlgorithm = !sourceAlgorithms.isEmpty
+        for algorithm in sourceAlgorithms { try lowerer.requireImmutableProcessPopulations(algorithm.model) }
         let compiledGenerated = try compiledGeneratedRefinements(
             lowerer: &lowerer, layout: layout, semantics: semantics)
         semantics.operators = lowerer.operators

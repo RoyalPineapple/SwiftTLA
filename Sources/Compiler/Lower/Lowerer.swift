@@ -653,7 +653,7 @@ struct Lowerer {
                     guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
                         // Default fairness uses the process population. Diagnose an invalid
                         // @In at its declaration before reporting a generated fairness rule.
-                        if let algorithm = spec.sourceAlgorithms.first {
+                        for algorithm in spec.sourceAlgorithms {
                             try requireImmutableProcessPopulations(algorithm.model)
                         }
                         throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
@@ -849,7 +849,7 @@ struct Lowerer {
                     try { () throws in
                     let matches = layout.controlLocations.filter { location in
                         location.sourceName == reference.sourceName
-                            && (reference.owner.map { $0 == location.owner } ?? true)
+                            && (reference.owner.map { $0 == location.owner || location.isTerminal && Self.isTerminal($0) } ?? true)
                     }
                     guard matches.count == 1, let location = matches.first?.id else {
                         throw CompilationDiagnostic(
@@ -2158,5 +2158,13 @@ struct Lowerer {
             actual: actual,
             nextSafeAction: "Declare or import the referenced value before this use."
         )
+    }
+}
+
+extension Lowerer {
+    /// Every process's own reference to its end names the one terminal location.
+    static func isTerminal(_ owner: ControlOwner) -> Bool {
+        guard case .generated(_, let purpose) = owner else { return false }
+        return purpose == CompilerControlSymbol.done.rawValue
     }
 }

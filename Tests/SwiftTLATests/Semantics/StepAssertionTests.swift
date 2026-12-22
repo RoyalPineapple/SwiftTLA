@@ -39,7 +39,7 @@ struct StepAssertionTests {
     ] as [(String, Int, Int, [String])])
     func sites(model: String, assertions: Int, arms: Int, copies: [String]) throws {
         let result = try checked(model)
-        let plan = try #require(result.process?.plan)
+        let plan = try #require(result.processes.first?.plan)
         #expect(plan.assertionSites.count == assertions)
         #expect(plan.turns.flatMap(\.choiceArms).count == arms)
         #expect(result.assertionMethods.map(\.name.text) == copies)
@@ -88,7 +88,7 @@ struct StepAssertionTests {
         let model = try #require(Parser.parse(source: Self.switched).statements.first?.item.as(StructDeclSyntax.self))
         let result = Gate.check(declaration: model)
         #expect(result.diagnostics.isEmpty, "\(result.diagnostics.map(\.message))")
-        let plan = try #require(result.process?.plan)
+        let plan = try #require(result.processes.first?.plan)
         #expect(plan.assertionSites.count == 2)
         #expect(plan.turns.flatMap(\.choiceArms).count == 2)
     }

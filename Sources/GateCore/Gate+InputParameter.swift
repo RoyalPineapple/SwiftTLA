@@ -73,17 +73,23 @@ extension Gate {
         var actions: [Int: ActionHeader] = [:]
         var otherParameters: [Int: [InputParameter]] = [:]
         private var steps: Set<String> = []
-        private var process: Int?
+        /// The process that awaits each step, by the step's name.
+        private var owners: [String: Int] = [:]
 
         /// A grouped step selects the process instance. Its method arguments
         /// are supplied by the process and are never external inputs.
         func participant(of name: String) -> InputParameter? {
-            if steps.contains(name), let process { return otherParameters[process]?.first }
+            if steps.contains(name), let process = owners[name] { return otherParameters[process]?.first }
             return actions.values.first { $0.name.unescapedSwift == name }?.parameters.first
         }
 
         static func key(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Int {
             method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        }
+
+        mutating func assign(steps names: Set<String>, to process: FunctionDeclSyntax, in model: StructDeclSyntax) {
+            let key = Self.key(process, in: model)
+            for name in names { owners[Name.unescaped(name)] = key }
         }
 
         mutating func record(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) throws(HeaderError) {
@@ -93,7 +99,6 @@ extension Gate {
             guard process || mark != nil || method.attributes.has(Vocabulary.temporal)
                 || method.attributes.has(Vocabulary.fairness) || method.attributes.has(Vocabulary.actionConstraint) else { return }
             let key = Self.key(method, in: model)
-            if process { self.process = key }
             var inputs: [InputParameter] = []
             for parameter in method.signature.parameterClause.parameters {
                 inputs.append(try InputParameter(parameter, process: process))

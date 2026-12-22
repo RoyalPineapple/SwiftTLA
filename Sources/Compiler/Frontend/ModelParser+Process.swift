@@ -13,7 +13,7 @@ extension ParserSession {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
         let checked = process.checked, plan = process.plan
         let name = checked.formalName
-        let turns = try checkedTurns(model, plan: plan, population: population, into: &components)
+        let turns = try checkedTurns(model, process: process, population: population, into: &components)
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
         // Preserve declaration order for position numbering. A stored procedure
         // has at least one turn of its own, all sharing the same checked frame.
