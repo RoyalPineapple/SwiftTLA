@@ -29,4 +29,6 @@ package struct EndlessDeli {
     @Invariant package var servesInOrder: Bool { nowServing >= previous.nowServing }
 
     @AlwaysEventually package var lineEmpties: Bool { waiting == 0 }
+
+    @EventuallyAlways package var staffGoHome: Bool { waiting == 0 }
 }

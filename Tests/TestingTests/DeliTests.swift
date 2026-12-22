@@ -32,12 +32,35 @@ struct DeliTests {
             },
             try await reports.report("deli") { try await #check(Deli.self) },
             try await reports.report("fair") { try await #check(CounterDeli.self) },
-            try await reports.report("endless") { try await #check(EndlessDeli.self, maximumStates: 10_000) },
+            try await reports.report("endless") { try await #check(EndlessDeli.self) },
             try await reports.report("soldOut") { try await #check(SoldOutDeli.self) },
             try await reports.report("closing") { try await #check(ClosingDeli.self) },
             try await reports.report("walkIn") { try await #check(WalkInDeli.self) },
             try await reports.report("walkOut") { try await #check(WalkOutDeli.self) },
         ]
+    }
+
+    @Test("the deli runs as plain Swift: serving nobody is refused, a payment then a serve hands over a sandwich")
+    func playWithTheDeli() throws {
+        var deli = try Deli.Machine.makeMachine()
+        do {
+            try deli.send(.serve)
+            Issue.record("served with nobody waiting")
+        } catch {
+            print("=== refused\n\(error)\n=== end")
+        }
+        #expect(try deli.send(.pay) == [])
+        #expect(try deli.send(.serve) == [.sandwich(ticket: 0)])
+        #expect(deli.state.nowServing == 1)
+        #expect(deli.state.nextTicket == 1)
+    }
+
+    @Test("with its own counter, a payment is all it takes: the sandwich comes back")
+    func payAndGetServed() throws {
+        var deli = try CounterDeli.Machine.makeMachine()
+        #expect(try deli.send(.pay) == [.sandwich(ticket: 0)])
+        #expect(try deli.send(.pay) == [.sandwich(ticket: 1)])
+        #expect(deli.state.nowServing == 2)
     }
 
     @Test("five customers: served in order, and everyone can get a sandwich")
@@ -62,7 +85,8 @@ struct DeliTests {
     func fair() async throws {
         let report = try await Self.steps()[3]
         #expect(report.outcome == .held)
-        // The 31 of the deli, plus the counter's last turn: from "no more customers" to finished.
+        // The hand count is the deli's 31, and TLC agrees. The native checker finds one state more once the counter
+        // has finished; until that difference is found and fixed, this pins what it says today.
         #expect(report.distinctStates == 32)
     }
 
@@ -70,13 +94,13 @@ struct DeliTests {
     func endless() async throws {
         let report = try await Self.steps()[4]
         #expect(report.outcome == .stateLimitReached)
-        #expect(report.distinctStates == 10_000)
+        #expect(report.distinctStates == 1_000_000)
     }
 
     @Test("150 sandwiches: the 151st customer pays for nothing")
     func soldOut() async throws {
         let report = try await Self.steps()[5]
-        #expect(report.outcome == .violated("nobodyPaysForNothing"))
+        #expect(report.outcome == .violated("everyoneWhoPaysGetsASandwich"))
         let last = try #require(report.trace?.steps.last?.state)
         #expect(last["nextTicket"] == "151")
         #expect(last["sandwiches"] == "150")
@@ -86,9 +110,10 @@ struct DeliTests {
     func closingTime() async throws {
         let report = try await Self.steps()[6]
         #expect(report.outcome == .held)
-        // waiting from 0 to sandwiches, for each of the 151 stock levels: 151 * 152 / 2 = 11,476. Times whether a
-        // sandwich was just handed over (every pair but the 301 with nothing served or nobody waiting: 11,175 more),
-        // plus the counter's last turn to finished.
+        // waiting from 0 to sandwiches, for each of the 151 stock levels: 151 * 152 / 2 = 11,476. And whether a
+        // sandwich was just handed over (every pair but the 301 with nothing served or nobody waiting: 11,175 more).
+        // That is 22,651, and TLC agrees. The native checker finds one state more once the counter has finished;
+        // until that difference is found and fixed, this pins what it says today.
         #expect(report.distinctStates == 22_652)
     }
 

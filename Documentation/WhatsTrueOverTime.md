@@ -36,7 +36,21 @@ struct Deli {
 
 We don’t take names. Your ticket says who you are, and the line is everyone between the two numbers. Money goes in through `pay()`, and a sandwich comes out.
 
-Let’s ask the checker some questions about our deli, one at a time.
+### Play with it
+
+This is a real state machine, and you can run it right now:
+
+```swift
+var deli = try Deli.Machine.makeMachine()
+
+try deli.send(.serve)   // refused: nobody is waiting
+try deli.send(.pay)     // []
+try deli.send(.serve)   // [.sandwich(ticket: 0)]
+```
+
+The counter won’t serve an empty line, and every sandwich comes out with the ticket it was for. Those are properties of the machine itself: the same machine your app would run.
+
+Now let’s ask the checker some questions about our deli, one at a time.
 
 ### What must always hold
 
@@ -55,8 +69,6 @@ Deli held: every checked claim holds.
 ...
   Distinct states: 31
 ```
-
-That is what makes the line fair: nobody is served before someone who paid earlier.
 
 ### What can happen
 
@@ -95,6 +107,14 @@ Witness: everyoneCanGetASandwich is reached
 @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
 ```
 
+**The staff go home.** From some point on, nobody is ever waiting again:
+
+```swift
+@EventuallyAlways var staffGoHome: Bool { waiting == 0 }
+```
+
+The first can be false as often as it likes, as long as it keeps coming back. The second has to come true and stay true.
+
 ```text
 Deli violated lineEmpties.
 ...
@@ -127,12 +147,18 @@ So the deli stops waiting to be told. The counter becomes the deli’s own proce
 
 A process is fair: while someone is waiting, the counter will get to them. The model doesn’t prove that. It’s a promise about how the deli is run, and the runtime that runs the process keeps it. `serve` says whether anyone is left to serve, and the counter closes after the fifth sandwich.
 
-Now `pay()` is the only way in, and a sandwich is the only way out.
+Now `pay()` is the only way in, and a sandwich is the only way out:
+
+```swift
+var deli = try Deli.Machine.makeMachine()
+
+try deli.send(.pay)     // [.sandwich(ticket: 0)]
+```
 
 ```text
 CounterDeli held: every checked claim holds.
 ...
-  Claims: everyoneCanGetASandwich reached, lineEmpties held, servesInOrder held
+  Claims: everyoneCanGetASandwich reached, lineEmpties held, servesInOrder held, staffGoHome held
 ...
   Fairness: weak serve
 ```
@@ -156,15 +182,19 @@ Oh no, the customers love our sandwiches. They tell their friends, and people ne
 
 `@Fair` is the same kind of promise, made about the world outside: whenever someone can pay, someone eventually does. The model can’t make customers come. It takes your word for it. The counter never closes, and “everyone” no longer has a number, so the check that counts to five goes.
 
-This goes on forever. The line may never empty, and the staff never get a break. It goes on forever for the checker too: every new ticket is a state it has never seen.
+This goes on forever. The line may never empty, and the staff never go home. It goes on forever for the checker too: every new ticket is a state it has never seen.
 
 ```text
-EndlessDeli did not finish: the search reached its limit of 10000 states.
+EndlessDeli did not finish: the search reached its limit of 1000000 states.
 ...
-  Claims: lineEmpties undetermined, servesInOrder undetermined
+  Claims: lineEmpties undetermined, servesInOrder undetermined, staffGoHome undetermined
+...
+  Distinct states: 1000000
+...
+  Depth: 1415
 ```
 
-The checker says it doesn’t know. It never says “held” about a search it didn’t finish.
+A million states, and runs up to 1,415 moves long: far more customers than 150 sandwiches would ever feed. The checker still says it doesn’t know. It never says “held” about a search it didn’t finish.
 
 ## 3. We run out
 
@@ -183,14 +213,14 @@ We can only make 150 sandwiches a day.
  }
 ```
 
-The tickets climb and the sandwiches run down. Nobody should pay for a sandwich we don’t have:
+The tickets climb and the sandwiches run down. Everyone who pays should get a sandwich, so there must be one for everyone waiting:
 
 ```swift
-@Invariant var nobodyPaysForNothing: Bool { waiting <= sandwiches }
+@Invariant var everyoneWhoPaysGetsASandwich: Bool { waiting <= sandwiches }
 ```
 
 ```text
-SoldOutDeli violated nobodyPaysForNothing.
+SoldOutDeli violated everyoneWhoPaysGetsASandwich.
 ...
 Trace
   0. start: nextTicket: 0, nowServing: 0, sandwiches: 150
@@ -221,18 +251,17 @@ When every sandwich left is spoken for, we stop taking payments, and the counter
 
 Now the line drains, and the day has an end:
 
-```swift
-@Reachable var everySandwichCanBeSold: Bool { sandwiches == 0 }
+```diff
++@Reachable var everySandwichCanBeSold: Bool { sandwiches == 0 }
 
-@EventuallyAlways var staffGoHome: Bool { waiting == 0 && sandwiches == 0 }
+-@EventuallyAlways var staffGoHome: Bool { waiting == 0 }
++@EventuallyAlways var staffGoHome: Bool { waiting == 0 && sandwiches == 0 }
 ```
 
 ```text
 ClosingDeli held: every checked claim holds.
 ...
-  Claims: everySandwichCanBeSold reached, lineEmpties held, nobodyPaysForNothing held, servesInOrder held, staffGoHome held
-...
-  Distinct states: 22652
+  Claims: everySandwichCanBeSold reached, everyoneWhoPaysGetsASandwich held, lineEmpties held, servesInOrder held, staffGoHome held
 ```
 
 Every sandwich gets sold, everyone who paid gets one, and the staff go home.
