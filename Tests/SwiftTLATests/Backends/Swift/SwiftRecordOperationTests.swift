@@ -135,7 +135,8 @@ struct SwiftRecordOperationTests {
             "Packet(count: 1, ready: true, extra: 2)",
             "Packet(count: 1, count: 2, ready: true)"
         ]
-        #expect(try writesSwiftAccepts(replacements.map { ("packet", $0) }) == [])
+        let accepted = try writesSwiftAccepts(replacements.map { ("packet", $0) })
+        #expect(accepted == [])
     }
 
     @Test("checked record updates and reads preserve the original nominal type")

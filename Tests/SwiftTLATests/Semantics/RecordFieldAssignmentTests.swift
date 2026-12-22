@@ -9,7 +9,8 @@ struct RecordFieldAssignmentTests {
         let writes = [
             ("packet.count", "true"), ("packet.ready", "1"), ("packet.missing", "1"), ("packet.expr.count", "1")
         ]
-        #expect(try writesSwiftAccepts(writes, mutableFields: true) == [])
+        let accepted = try writesSwiftAccepts(writes, mutableFields: true)
+        #expect(accepted == [])
     }
 
     @Test("nested record projections use declared Swift field types at the formal boundary")

@@ -34,23 +34,27 @@ func swiftRecordSource(target: String = "packet", replacement: String = "Packet(
 }
 
 /// A step body is the author's own Swift, so `swiftc` refuses a bad write in it. Compiles each write in its own
-/// copy of the record model and returns the writes with no error on their own line.
+/// copy of the record model, all in one file so the compiler checks every copy, and returns the writes with no
+/// error on their own line.
 func writesSwiftAccepts(_ writes: [(target: String, replacement: String)], mutableFields: Bool = false) throws -> [String] {
-    let files = writes.enumerated().map { index, write in
-        var source = swiftRecordSource(target: write.target, replacement: write.replacement)
+    var source = "import SwiftTLA\nimport SwiftTLAMacros\n"
+    var lines: [Int] = []
+    for (index, write) in writes.enumerated() {
+        var model = swiftRecordSource(target: write.target, replacement: write.replacement)
             .replacingOccurrences(of: "struct RecordMachine", with: "struct RecordMachine\(index)")
             .replacingOccurrences(of: "@TLAName(\"Records\")", with: "@TLAName(\"Records\(index)\")")
             .replacingOccurrences(of: "@TLAName(\"records\")", with: "@TLAName(\"records\(index)\")")
         if mutableFields {
-            source = source.replacingOccurrences(of: "let count: Int; let ready: Bool", with: "var count: Int; var ready: Bool")
+            model = model.replacingOccurrences(of: "let count: Int; let ready: Bool", with: "var count: Int; var ready: Bool")
         }
-        return (name: "Write\(index).swift", source: "import SwiftTLA\nimport SwiftTLAMacros\n" + source)
+        let before = source.split(separator: "\n", omittingEmptySubsequences: false).count - 1
+        let offset = model.split(separator: "\n", omittingEmptySubsequences: false)
+            .firstIndex { $0.contains("\(write.target) = \(write.replacement)") }
+        lines.append(offset.map { before + $0 + 1 } ?? 0)
+        source += model + "\n"
     }
-    let build = try runExternalGeneratedConsumer(files: files, run: false)
-    return zip(writes, files).compactMap { write, file in
-        let line = file.source.split(separator: "\n", omittingEmptySubsequences: false)
-            .firstIndex { $0.contains("\(write.target) = \(write.replacement)") }.map { $0 + 1 }
-        let refused = line.map { build.output.contains("\(file.name):\($0):") } ?? false
-        return build.status != 0 && refused ? nil : "\(write.target) = \(write.replacement)"
+    let build = try runExternalGeneratedConsumer(files: [("Writes.swift", source)], run: false)
+    return zip(writes, lines).compactMap { write, line in
+        build.status != 0 && build.output.contains("Writes.swift:\(line):") ? nil : "\(write.target) = \(write.replacement)"
     }
 }
