@@ -66,6 +66,11 @@ struct LinkedGraph: Sendable {
             steps = try machine.runToCompletion(maximumSteps: min(affordable, configuration.stepBound))
         } catch RunToCompletionError.stepLimitExceeded where affordable < configuration.stepBound {
             throw LinkedPlanError.budget
+        } catch let error as RunToCompletionError {
+            guard case .stepLimitExceeded = error else { throw error }
+            // Every step but a round's last examined one row.
+            let taken = configuration.stepBound
+            throw LinkedRefinementFailure(examined: taken - taken / round, reason: error)
         }
         let result = machine.state
         var classes: [Int: Int] = [:], witnesses: [Int] = []
@@ -86,6 +91,14 @@ struct LinkedGraph: Sendable {
         return LinkedRelation(mapping: mapping, starts: Set(starts.map { mapping[$0] }), rows: quotient,
                               examined: steps / round * rows.count)
     }
+}
+
+/// Refinement that examined `examined` rows and then failed for `reason`, which is not the check's limit.
+struct LinkedRefinementFailure: Error, CustomStringConvertible {
+    let examined: Int
+    let reason: any Error
+
+    var description: String { String(describing: reason) }
 }
 
 enum LinkedPlanError: Error, CustomStringConvertible {

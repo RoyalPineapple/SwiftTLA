@@ -77,6 +77,30 @@ struct RefinementBudgetTests {
         #expect(one.discoveryStates + one.refinementStates == several.discoveryStates + several.refinementStates)
     }
 
+    @Test("A member whose refinement fails after examining more than is left uses up the rest, like a member that runs out")
+    func failedRefinementIsCharged() {
+        typealias Analysis = LinkedSearch.Analysis
+        func member(refined: Int, fallback: String?) -> Analysis {
+            var result = Analysis(fallback: fallback ?? "")
+            result.fallback = fallback
+            result.partitioned = fallback == nil
+            result.refined = refined
+            return result
+        }
+        // A fits, B fails validation after examining more than A left, and C would fit on its own.
+        var results = [member(refined: 10, fallback: nil), member(refined: 50, fallback: "invalid"), member(refined: 1, fallback: nil)]
+        let ranOut = Analysis.chargeInOrder(&results, [0, 1, 2], left: 55)
+        let limitReason = "state limit reached during refinement"
+        #expect(ranOut == [1, 2])
+        #expect(results.map(\.fallback) == [nil, limitReason, limitReason])
+        #expect(results.map(\.refined) == [10, 45, 0])
+
+        // B's failure fits in what A left: B keeps its own reason and is charged, and C gets the rest.
+        results = [member(refined: 10, fallback: nil), member(refined: 40, fallback: "invalid"), member(refined: 1, fallback: nil)]
+        #expect(Analysis.chargeInOrder(&results, [0, 1, 2], left: 55).isEmpty)
+        #expect(results.map(\.fallback) == [nil, "invalid", nil])
+    }
+
     private func sharedChainNodes() throws -> [LinkedNode] {
         typealias Machine = SharedChainOwner.Machine
         let starts = try Machine.initialMachines()

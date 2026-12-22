@@ -63,21 +63,9 @@ extension LinkedSearch {
                     results[index].origin = nodes[index].path
                     payloads[index] = item.1
                 }
-                // Members of one shared discovery refine at the same time, and the result is the same as if they had
-                // refined one after another in declaration order on one budget.
                 for (indices, graph) in zip(byOwner, graphs) {
                     guard case .complete(let material)? = graph else { continue }
-                    var left = limit - material.keys.count
-                    for index in indices where results[index].partitioned || results[index].ranOut {
-                        let needed = results[index].refined ?? 0
-                        if !results[index].ranOut, needed <= left {
-                            left -= needed
-                        } else {
-                            results[index].runOut(examined: left)
-                            payloads[index] = nil
-                            left = 0
-                        }
-                    }
+                    for index in chargeInOrder(&results, indices, left: limit - material.keys.count) { payloads[index] = nil }
                 }
                 for (indices, graph) in zip(byOwner, graphs) {
                     if let first = indices.first { results[first].discovered = graph?.cost }
@@ -118,7 +106,7 @@ extension LinkedSearch {
         }
 
         /// Stay concrete because refinement needs more than the check's limit leaves, and charge all of it.
-        private mutating func runOut(examined: Int) {
+        mutating func runOut(examined: Int) {
             table = nil
             partitioned = false
             ranOut = true
@@ -183,9 +171,28 @@ extension LinkedSearch {
                 throw CancellationError()
             } catch {
                 if case LinkedPlanError.budget = error { result.ranOut = true }
+                if let failure = error as? LinkedRefinementFailure { result.refined = failure.examined }
                 result.fallback = String(describing: error)
             }
             return result
+        }
+
+        /// Members of one shared discovery refine at the same time, and the result is the same as if they had refined
+        /// one after another in declaration order on one budget. Returns the members that ran out.
+        static func chargeInOrder(_ results: inout [Self], _ indices: [Int], left budget: Int) -> [Int] {
+            var left = budget
+            var ranOut: [Int] = []
+            for index in indices where results[index].ranOut || results[index].refined != nil {
+                let needed = results[index].refined ?? 0
+                if !results[index].ranOut, needed <= left {
+                    left -= needed
+                } else {
+                    results[index].runOut(examined: left)
+                    ranOut.append(index)
+                    left = 0
+                }
+            }
+            return ranOut
         }
     }
 }

@@ -113,6 +113,8 @@ package struct LinkedSearch: Sendable {
 
     /// Intern closed leaf problems before doing any work. The queue, address and current
     /// position stay at the declaration. A composite still executes its own scheduler.
+    /// `limit` is per exploration: a shared discovery together with its members' refinement has one limit, each
+    /// composite parent's exploration has its own, and so does the root search.
     init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = defaultCheckStateLimit, storage: (any LinkedReductionStore)? = nil,
          workers: Int = LinkedPreparation.defaultWorkers, observe: (@Sendable (LinkedPreparation.Event) -> Void)? = nil) throws {
         var groups = LeafGroups()
@@ -173,9 +175,13 @@ package struct LinkedSearch: Sendable {
     static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch,
                          budget: Int) throws -> (table: Table, examined: Int) {
         let relation = try graph.partition(budget: budget)
-        guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
-        let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
-        return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
+        do {
+            guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
+            let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
+            return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
+        } catch let error as LinkedPlanError {
+            throw LinkedRefinementFailure(examined: relation.examined, reason: error)
+        }
     }
 
     static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?) throws -> Table {

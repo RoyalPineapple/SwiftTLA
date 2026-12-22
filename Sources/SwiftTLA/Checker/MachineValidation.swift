@@ -747,6 +747,14 @@ public enum MachineValidator {
             try emit(event, level, identity)
             eventTime.finish(started)
         }
+        // While a composed model's source is expanded, its edge failures wait here: a shorter stop may replace them,
+        // and then no observer hears of them.
+        var heldFailures: [(event: MachineValidationEvent<Machine>, level: Int?, identity: Identity?)]?
+        func releaseHeldFailures() throws {
+            let held = heldFailures ?? []
+            heldFailures = nil
+            for failure in held { try emitEvent(failure.event, level: failure.level, identity: failure.identity) }
+        }
 
         guard let first = initialMachines.first else {
             if let initialFailure {
@@ -819,8 +827,13 @@ public enum MachineValidator {
             invariantTime.finish(started)
             for property in failures {
                 violated.insert(property)
-                try emitEvent(.invariantFailure(property: property, snapshot: machine.snapshot,
-                                           predecessor: predecessor, action: action), level: level, identity: identity)
+                let event = MachineValidationEvent<Machine>.invariantFailure(property: property, snapshot: machine.snapshot,
+                                                                            predecessor: predecessor, action: action)
+                if heldFailures != nil {
+                    heldFailures?.append((event, level, identity))
+                } else {
+                    try emitEvent(event, level: level, identity: identity)
+                }
             }
             return !failures.isEmpty
         }
@@ -1005,13 +1018,16 @@ public enum MachineValidator {
                     expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
                     successorCalls += 1
                     if stopped {
-                        // The summary reports what the stop's trace shows, not the edge failure it replaces.
+                        // The summary and every observer report what the stop's trace shows, not the edge failure
+                        // it replaces.
                         violated.removeAll()
+                        heldFailures = nil
                         decisiveArrivalExclusion = nil
                         deadlockFound = true
                         try emitEvent(.deadlock(state: source))
                     }
                     if stopped || frontier.state.head == frontier.state.layerEnd {
+                        try releaseHeldFailures()
                         try frontier.send(.successorViolation)
                         return summary(.decisiveViolation)
                     }
@@ -1019,6 +1035,9 @@ public enum MachineValidator {
                     continue
                 }
                 capture?.begin(machine)
+                if stopOnViolation, checking.checkDeadlock, freeze == nil, Machine.self is any LinkedProvider.Type {
+                    heldFailures = []
+                }
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
                 var inspectedDestinations: [ObservedBranchDestination?] = []
@@ -1226,19 +1245,24 @@ public enum MachineValidator {
                 if let decision {
                     switch decision {
                     case .decisiveViolation:
-                        if checking.checkDeadlock, freeze == nil, Machine.self is any LinkedProvider.Type,
-                           frontier.state.head < frontier.state.layerEnd {
+                        if heldFailures != nil, frontier.state.head < frontier.state.layerEnd {
                             checkingShorterStops = true
                             try frontier.send(.finishSource)
                             continue
                         }
+                        try releaseHeldFailures()
                         try frontier.send(.successorViolation)
-                    case .decisiveReachability: try frontier.send(.successorReachability)
-                    case .evaluationFailure: try frontier.send(.successorEvaluationFailure)
+                    case .decisiveReachability:
+                        try releaseHeldFailures()
+                        try frontier.send(.successorReachability)
+                    case .evaluationFailure:
+                        try releaseHeldFailures()
+                        try frontier.send(.successorEvaluationFailure)
                     case .exhausted: throw ExplorationError.configurationMismatch
                     }
                     return summary(decision)
                 }
+                try releaseHeldFailures()
                 if try !stateEvaluationFailed && machine._isStopped(hasSuccessor: freeze == nil ? hasSuccessor : retainedMove) {
                     deadlockFound = true
                     try emitEvent(.deadlock(state: source))

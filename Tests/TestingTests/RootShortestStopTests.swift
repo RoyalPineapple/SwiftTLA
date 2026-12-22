@@ -30,6 +30,53 @@ struct ShortestStopOwner {
     @Invariant var neverFinished: Bool { job.phase != 3 }
 }
 
+/// Two debug values, one class: only the count is seen.
+@TLAModel
+struct ShortestStopChime {
+    private(set) var count = 0
+    private(set) var debug = 0
+
+    @Action mutating func ring() throws -> Int {
+        try #when(count < 2)
+        let bit = try #oneOf(0...1)
+        debug = bit
+        count += 1
+        return count
+    }
+}
+
+@Fair @TLAModel
+struct ShortestStopRinger {
+    @Linked var chime: ShortestStopChime
+    private(set) var phase = 0
+    private(set) var rung = 0
+
+    @Process private mutating func run() async throws {
+        try await choose()
+        try await finish()
+        rung = try await chime.ring()
+    }
+
+    @Step private mutating func choose() throws {
+        let branch = try #oneOf(1...2)
+        phase = branch
+    }
+
+    @Step private mutating func finish() throws {
+        try #when(phase == 1)
+        phase = 3
+    }
+}
+
+/// The shorter stop of ShortestStopOwner, beside a linked member that reduces.
+@TLAModel
+struct ReducedShortestStopOwner {
+    @Linked var chime = ShortestStopChime()
+    @Owned private(set) var job = ShortestStopRinger(chime: \Self.$chime)
+
+    @Invariant var neverFinished: Bool { job.phase != 3 }
+}
+
 struct RootShortestStopTests {
     private typealias Machine = ShortestStopOwner.Machine
 
@@ -97,5 +144,42 @@ struct RootShortestStopTests {
         #expect(summary.completion == .decisiveViolation)
         #expect(summary.deadlockFound)
         #expect(summary.violatedInvariants.isEmpty)
+    }
+
+    @Test("When the stop wins, no observer hears of the edge failure it replaces")
+    func supersededInvariantIsNotEmitted() throws {
+        let starts = try Machine.initialMachines()
+        let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
+        var failures = 0, stops = 0
+        _ = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+            checking: .init(properties: selection.checked, checkDeadlock: true), stopOnViolation: true) { event in
+            switch event {
+            case .invariantFailure: failures += 1
+            case .deadlock: stops += 1
+            default: break
+            }
+        }
+        #expect(failures == 0)
+        #expect(stops == 1)
+    }
+
+    @Test("A model reports the same stop and trace with linked classes and with concrete states")
+    func reducedAndConcreteAgree() async throws {
+        var reduced: SwiftTLATesting.CheckReport?
+        var concrete: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            reduced = try await #check(ReducedShortestStopOwner.self)
+        } matching: { $0.comments.contains { $0.rawValue.hasPrefix("ReducedShortestStopOwner stopped:") } }
+        try await withKnownIssue {
+            concrete = try await #check(ReducedShortestStopOwner.self, maximumStates: 1_000)
+        } matching: { $0.comments.contains { $0.rawValue.hasPrefix("ReducedShortestStopOwner stopped:") } }
+        let classes = try #require(reduced)
+        let states = try #require(concrete)
+        let chime = try #require(classes.linkedRoles?.first { $0.name == "chime" })
+        #expect(chime.fallback == nil && chime.classes < chime.states, "\(chime)")
+        #expect(classes.exploredKeys != nil && states.exploredKeys == nil)
+        #expect(classes.outcome == .stopped && states.outcome == .stopped)
+        #expect(classes.trace == states.trace)
+        #expect(classes.trace?.steps.count == 2)
     }
 }
