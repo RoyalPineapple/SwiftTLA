@@ -17,4 +17,18 @@ struct RefinementBudgetTests {
         #expect(role.fallback == "state limit reached during refinement")
         #expect(role.reduction == nil)
     }
+
+    @Test("A stop found on linked classes is replayed on the concrete model before it is reported")
+    func stopIsReplayed() async throws {
+        var stopped: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            stopped = try await #check(StuckAskingOwner.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("StuckAskingOwner stopped:") }
+        }
+        let report = try #require(stopped)
+        #expect(report.outcome == .stopped)
+        #expect(report.exploredKeys != nil)
+        #expect(report.replayedLinkedWitnesses == true)
+    }
 }
