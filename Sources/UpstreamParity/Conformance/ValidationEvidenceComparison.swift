@@ -510,6 +510,8 @@ package enum ValidationEvidenceComparison {
         let footerLength: UInt64 = 1 + 8 * 8 + 1 + 32
         let referenceRecord = includeSourceNames ? PortCatalog.current.referenceRecords[caseID] : nil
         let referenceTuples = includeSourceNames ? PortCatalog.current.referenceTuples[caseID] ?? [:] : [:]
+        let referenceConstants = includeSourceNames ? PortCatalog.current.referenceConstants[caseID] ?? [] : []
+        let referenceVariants = includeSourceNames ? PortCatalog.current.referenceVariants[caseID] ?? [:] : [:]
         var reader = try BinaryGraphEvidenceReader(url, checksumFooterLength: footerLength)
         defer { reader.close() }
         guard try reader.bytes(8) == Data("STLAGRF2".utf8),
@@ -612,7 +614,9 @@ package enum ValidationEvidenceComparison {
                 let key: Data
                 do {
                     try CanonicalBinaryState.validate(input)
-                    let mapped = try CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples)
+                    let mapped = try CanonicalBinaryState.mappingUpstreamValues(
+                        CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples),
+                        constants: referenceConstants, variants: referenceVariants)
                     key = try referenceRecord.map { try CanonicalBinaryState.wrappingIndexedField(in: mapped, layout: $0) } ?? mapped
                 }
                 catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }

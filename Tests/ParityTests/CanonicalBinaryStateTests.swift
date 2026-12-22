@@ -373,6 +373,57 @@ struct CanonicalBinaryStateTests {
         #expect(try mapped != CanonicalBinaryState.encode(transposed))
     }
 
+    @Test func untaggedBufferValuesBecomeThePortsCases() throws {
+        let ports = publishedPorts()
+        let tuples = try #require(ports.referenceTuples["mc-write-through-cache"])
+        let variants = try #require(ports.referenceVariants["mc-write-through-cache"])
+        let read: TLAValue = .record(["adr": .constant("a1"), "op": .string("Rd")])
+        func request(_ value: TLAValue) -> TLAValue { .record(["tag": .string("request"), "values": .tuple([value])]) }
+        func reply(_ value: TLAValue) -> TLAValue { .record(["tag": .string("reply"), "values": .tuple([value])]) }
+        let source = try state([
+            ("buf", .function([.constant("p1"): read, .constant("p2"): .constant("NoVal")])),
+            ("memInt", .tuple([.constant("p1"), read])),
+            ("memQ", .tuple([.tuple([.constant("p1"), read])]))])
+        let ported = try state([
+            ("buf", .function([.constant("p1"): request(read), .constant("p2"): reply(.constant("NoVal"))])),
+            ("memInt", .record(["message": request(read), "process": .constant("p1")])),
+            ("memQ", .tuple([.record(["process": .constant("p1"), "request": read])]))])
+        let swapped = try state([
+            ("buf", .function([.constant("p1"): request(read), .constant("p2"): reply(.constant("NoVal"))])),
+            ("memInt", .record(["message": reply(read), "process": .constant("p1")])),
+            ("memQ", .tuple([.record(["process": .constant("p1"), "request": read])]))])
+        let mapped = try CanonicalBinaryState.mappingUpstreamValues(
+            CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(source), layouts: tuples),
+            constants: [], variants: variants)
+        #expect(try mapped == CanonicalBinaryState.encode(ported))
+        #expect(try mapped != CanonicalBinaryState.encode(swapped))
+        let unclassified = try state([("buf", .function([.constant("p1"): .int(1)])), ("memInt", .tuple([.constant("p1"), read])),
+                                      ("memQ", .tuple([]))])
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(
+                CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(unclassified), layouts: tuples),
+                constants: [], variants: variants)
+        }
+    }
+
+    @Test func apalacheStringsBecomeTheSpecsConstants() throws {
+        let constants = try #require(publishedPorts().referenceConstants["ap-acp-sb"])
+        let member = TLAValue.string("p1_OF_PARTICIPANT")
+        let source = try state([("participant", .function([member: .record(["decision": .string("undecided"), "vote": .string("yes")])]))])
+        let ported = try state([("participant", .function([member: .record(["decision": .constant("undecided"), "vote": .constant("yes")])]))])
+        let mapped = try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(source), constants: constants, variants: [:])
+        #expect(try mapped == CanonicalBinaryState.encode(ported))
+        #expect(try mapped != CanonicalBinaryState.encode(source))
+        let keyed = try state([("coordinator", .function([.string("yes"): .bool(true)]))])
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(keyed), constants: constants, variants: [:])
+        }
+        let merged = try state([("votes", .set([.string("yes"), .constant("yes")]))])
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(merged), constants: constants, variants: [:])
+        }
+    }
+
     private func state(_ bindings: [(String, TLAValue)]) throws -> TLAStateProjection {
         try TLAStateProjection(validating: bindings.map { name, value in
             TLAStateProjection.Entry(token: try #require(TLAStateProjection.Token(validating: name)), value: value)

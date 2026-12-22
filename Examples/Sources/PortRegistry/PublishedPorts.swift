@@ -17,6 +17,11 @@ package func publishedPorts() -> PortCatalog {
     let hunger = PortCatalog.IndexedRecord(field: "hungry", record: "philosopher")
     let request: [String: PortCatalog.TupleRecord] = ["waiting": .init(in: [.sequence], fields: ["kind", "actor"])]
     let message: [String: PortCatalog.TupleRecord] = ["msg": .init(in: [.set], fields: ["sender", "receiver"])]
+    let interface: [String: PortCatalog.TupleRecord] = ["memInt": .init(fields: ["process", "message"])]
+    let memoryQueue = interface.merging(["memQ": .init(in: [.sequence], fields: ["process", "request"])]) { $1 }
+    let reply: [PortCatalog.UntaggedVariant.Kind: String] = [.record: "request", .modelValue: "reply"]
+    let buffers: [String: PortCatalog.UntaggedVariant] = ["buf": .init(at: [.values], cases: reply),
+                                                          "memInt": .init(at: [.field("message")], cases: reply)]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], linked: TLAStandardLibrary.linked + [Node.self, CacheState.self, Command.self],
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
@@ -26,7 +31,12 @@ package func publishedPorts() -> PortCatalog {
                           "bosco-bosco": votes, "bosco-apbosco": votes,
                           "nbacc-ray97-nbacc-ray97": raynal,
                           "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])],
-                          "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])]],
+                          "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])],
+                          "mc-internal-memory": interface, "mc-live-internal-memory": interface,
+                          "mc-write-through-cache": memoryQueue],
+        referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
+        referenceVariants: ["mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
+                            "mc-write-through-cache": buffers],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }
