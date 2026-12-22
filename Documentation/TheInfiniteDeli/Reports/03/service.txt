@@ -1,0 +1,13 @@
+Receipt 1  reuben   5   1   4
+Receipt 2  reuben   5   2   3
+Receipt 3  reuben   5   3   2
+Receipt 4  reuben   5   4   1
+Receipt 5  reuben   5   5   0
+Served  1  reuben   4   4   0
+Sold out   reuben   4   4   0
+Receipt 1  blt   4   4   0
+Served  2  reuben   3   3   0
+Served  3  reuben   2   2   0
+Served  4  reuben   1   1   0
+Served  5  reuben   0   0   0
+Served  1  blt   0   0   0

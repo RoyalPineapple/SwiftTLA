@@ -1,0 +1,167 @@
+SoldOutDeli violated enoughSandwiches.
+
+Checked
+  Claims: enoughSandwiches violated, oneTicketAtATime undetermined
+  Left out: none
+  Constraints: none
+  Fairness: weak order, weak serve
+  State limit: 1000000
+
+Reached
+  Distinct states: 11326
+  Transitions: 22277
+  Depth: 151
+
+Trace
+  0. start: lastTicket: 0, nowServing: 0, sandwiches: 150
+  1. order: lastTicket: 0 → 1
+  2. order: lastTicket: 1 → 2
+  3. order: lastTicket: 2 → 3
+  4. order: lastTicket: 3 → 4
+  5. order: lastTicket: 4 → 5
+  6. order: lastTicket: 5 → 6
+  7. order: lastTicket: 6 → 7
+  8. order: lastTicket: 7 → 8
+  9. order: lastTicket: 8 → 9
+  10. order: lastTicket: 9 → 10
+  11. order: lastTicket: 10 → 11
+  12. order: lastTicket: 11 → 12
+  13. order: lastTicket: 12 → 13
+  14. order: lastTicket: 13 → 14
+  15. order: lastTicket: 14 → 15
+  16. order: lastTicket: 15 → 16
+  17. order: lastTicket: 16 → 17
+  18. order: lastTicket: 17 → 18
+  19. order: lastTicket: 18 → 19
+  20. order: lastTicket: 19 → 20
+  21. order: lastTicket: 20 → 21
+  22. order: lastTicket: 21 → 22
+  23. order: lastTicket: 22 → 23
+  24. order: lastTicket: 23 → 24
+  25. order: lastTicket: 24 → 25
+  26. order: lastTicket: 25 → 26
+  27. order: lastTicket: 26 → 27
+  28. order: lastTicket: 27 → 28
+  29. order: lastTicket: 28 → 29
+  30. order: lastTicket: 29 → 30
+  31. order: lastTicket: 30 → 31
+  32. order: lastTicket: 31 → 32
+  33. order: lastTicket: 32 → 33
+  34. order: lastTicket: 33 → 34
+  35. order: lastTicket: 34 → 35
+  36. order: lastTicket: 35 → 36
+  37. order: lastTicket: 36 → 37
+  38. order: lastTicket: 37 → 38
+  39. order: lastTicket: 38 → 39
+  40. order: lastTicket: 39 → 40
+  41. order: lastTicket: 40 → 41
+  42. order: lastTicket: 41 → 42
+  43. order: lastTicket: 42 → 43
+  44. order: lastTicket: 43 → 44
+  45. order: lastTicket: 44 → 45
+  46. order: lastTicket: 45 → 46
+  47. order: lastTicket: 46 → 47
+  48. order: lastTicket: 47 → 48
+  49. order: lastTicket: 48 → 49
+  50. order: lastTicket: 49 → 50
+  51. order: lastTicket: 50 → 51
+  52. order: lastTicket: 51 → 52
+  53. order: lastTicket: 52 → 53
+  54. order: lastTicket: 53 → 54
+  55. order: lastTicket: 54 → 55
+  56. order: lastTicket: 55 → 56
+  57. order: lastTicket: 56 → 57
+  58. order: lastTicket: 57 → 58
+  59. order: lastTicket: 58 → 59
+  60. order: lastTicket: 59 → 60
+  61. order: lastTicket: 60 → 61
+  62. order: lastTicket: 61 → 62
+  63. order: lastTicket: 62 → 63
+  64. order: lastTicket: 63 → 64
+  65. order: lastTicket: 64 → 65
+  66. order: lastTicket: 65 → 66
+  67. order: lastTicket: 66 → 67
+  68. order: lastTicket: 67 → 68
+  69. order: lastTicket: 68 → 69
+  70. order: lastTicket: 69 → 70
+  71. order: lastTicket: 70 → 71
+  72. order: lastTicket: 71 → 72
+  73. order: lastTicket: 72 → 73
+  74. order: lastTicket: 73 → 74
+  75. order: lastTicket: 74 → 75
+  76. order: lastTicket: 75 → 76
+  77. order: lastTicket: 76 → 77
+  78. order: lastTicket: 77 → 78
+  79. order: lastTicket: 78 → 79
+  80. order: lastTicket: 79 → 80
+  81. order: lastTicket: 80 → 81
+  82. order: lastTicket: 81 → 82
+  83. order: lastTicket: 82 → 83
+  84. order: lastTicket: 83 → 84
+  85. order: lastTicket: 84 → 85
+  86. order: lastTicket: 85 → 86
+  87. order: lastTicket: 86 → 87
+  88. order: lastTicket: 87 → 88
+  89. order: lastTicket: 88 → 89
+  90. order: lastTicket: 89 → 90
+  91. order: lastTicket: 90 → 91
+  92. order: lastTicket: 91 → 92
+  93. order: lastTicket: 92 → 93
+  94. order: lastTicket: 93 → 94
+  95. order: lastTicket: 94 → 95
+  96. order: lastTicket: 95 → 96
+  97. order: lastTicket: 96 → 97
+  98. order: lastTicket: 97 → 98
+  99. order: lastTicket: 98 → 99
+  100. order: lastTicket: 99 → 100
+  101. order: lastTicket: 100 → 101
+  102. order: lastTicket: 101 → 102
+  103. order: lastTicket: 102 → 103
+  104. order: lastTicket: 103 → 104
+  105. order: lastTicket: 104 → 105
+  106. order: lastTicket: 105 → 106
+  107. order: lastTicket: 106 → 107
+  108. order: lastTicket: 107 → 108
+  109. order: lastTicket: 108 → 109
+  110. order: lastTicket: 109 → 110
+  111. order: lastTicket: 110 → 111
+  112. order: lastTicket: 111 → 112
+  113. order: lastTicket: 112 → 113
+  114. order: lastTicket: 113 → 114
+  115. order: lastTicket: 114 → 115
+  116. order: lastTicket: 115 → 116
+  117. order: lastTicket: 116 → 117
+  118. order: lastTicket: 117 → 118
+  119. order: lastTicket: 118 → 119
+  120. order: lastTicket: 119 → 120
+  121. order: lastTicket: 120 → 121
+  122. order: lastTicket: 121 → 122
+  123. order: lastTicket: 122 → 123
+  124. order: lastTicket: 123 → 124
+  125. order: lastTicket: 124 → 125
+  126. order: lastTicket: 125 → 126
+  127. order: lastTicket: 126 → 127
+  128. order: lastTicket: 127 → 128
+  129. order: lastTicket: 128 → 129
+  130. order: lastTicket: 129 → 130
+  131. order: lastTicket: 130 → 131
+  132. order: lastTicket: 131 → 132
+  133. order: lastTicket: 132 → 133
+  134. order: lastTicket: 133 → 134
+  135. order: lastTicket: 134 → 135
+  136. order: lastTicket: 135 → 136
+  137. order: lastTicket: 136 → 137
+  138. order: lastTicket: 137 → 138
+  139. order: lastTicket: 138 → 139
+  140. order: lastTicket: 139 → 140
+  141. order: lastTicket: 140 → 141
+  142. order: lastTicket: 141 → 142
+  143. order: lastTicket: 142 → 143
+  144. order: lastTicket: 143 → 144
+  145. order: lastTicket: 144 → 145
+  146. order: lastTicket: 145 → 146
+  147. order: lastTicket: 146 → 147
+  148. order: lastTicket: 147 → 148
+  149. order: lastTicket: 148 → 149
+  150. order: lastTicket: 149 → 150
+  151. order: lastTicket: 150 → 151

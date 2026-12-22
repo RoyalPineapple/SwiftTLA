@@ -1,0 +1,17 @@
+PayMovesSignDeli violated oneTicketAtATime.
+
+Checked
+  Claims: oneTicketAtATime violated
+  Left out: neverSkipsATicket
+  Constraints: none
+  Fairness: none
+  State limit: 1000000
+
+Reached
+  Distinct states: 6
+  Transitions: 5
+  Depth: 6
+
+Trace
+  0. start: lastTicket: 0, nowServing: 0
+  1. order: lastTicket: 0 → 1, nowServing: 0 → 1

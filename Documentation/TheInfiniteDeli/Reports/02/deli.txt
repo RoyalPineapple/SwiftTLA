@@ -1,0 +1,26 @@
+Deli held: every checked claim holds.
+
+Checked
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, bothWaiting reached, receipt1Clears held, receipt2Clears held, receipt3Clears held, receipt4Clears held, receipt5Clears held, rightNumber held, rightSandwich held
+  Left out: none
+  Constraints: none
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.handOver, weak kitchen.serve
+  State limit: 1000000
+
+Linked members
+  kitchen · 0 local states · 0 interactions · from self.pay · to receive · capacity 5 · concrete (selected evidence requires concrete states)
+
+Reached
+  Distinct states: 338805
+  Transitions: 925140
+  Depth: 41
+
+Witness: bothWaiting is reached
+  0. start: kitchen.inputs waiting: [], kitchen.nowServing: 5, kitchen.outputs waiting: [], kitchen.tickets: [], self.counter: [], self.lastTicket: 5, self.receipts: [:]
+     in flight: none
+  1. self.pay(item: DeliMenu.MenuItem.blt) (KitchenTests/Deli.swift:51:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.lastTicket: 5 → 1, self.receipts: [:] → [1: blt]
+     queued self.accept(1, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen
+  2. self.pay(item: DeliMenu.MenuItem.grilledCheese) (KitchenTests/Deli.swift:51:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "grilledCheese")], self.lastTicket: 1 → 2, self.receipts: [1: blt] → [1: blt, 2: grilledCheese]
+     queued self.accept(2, "grilledCheese") → kitchen
+     in flight: self.accept(1, "blt") → kitchen, self.accept(2, "grilledCheese") → kitchen

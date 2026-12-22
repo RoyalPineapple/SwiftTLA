@@ -1,0 +1,23 @@
+UnreservedDeli violated enoughReubens.
+
+Checked
+  Claims: enoughReubens violated
+  Left out: everyoneEats, neverOversell, rightSandwich
+  Constraints: none
+  Fairness: weak prepare
+  State limit: 1000000
+
+Reached
+  Distinct states: 10654
+  Transitions: 19117
+  Depth: 8
+
+Trace
+  0. start: lastNumber: 0, onHand: [blt: 5, grilledCheese: 5, hotDog: 5, reuben: 5], paid: [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 0], receipts: [], tickets: [], unclaimed: []
+  1. pay(item: reuben): lastNumber: 0 → 1, paid: [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 0] → [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 1], receipts: [] → [Receipt(number: 1, item: reuben)], tickets: [] → [Ticket(number: 1, item: reuben)]
+  2. pay(item: reuben): lastNumber: 1 → 2, paid: [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 1] → [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 2], receipts: [Receipt(number: 1, item: reuben)] → [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben)], tickets: [Ticket(number: 1, item: reuben)] → [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben)]
+  3. pay(item: reuben): lastNumber: 2 → 3, paid: [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 2] → [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 3], receipts: [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben)] → [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben)], tickets: [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben)] → [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben)]
+  4. pay(item: reuben): lastNumber: 3 → 4, paid: [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 3] → [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 4], receipts: [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben)] → [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben), Receipt(number: 4, item: reuben)], tickets: [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben)] → [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben), Ticket(number: 4, item: reuben)]
+  5. pay(item: reuben): lastNumber: 4 → 5, paid: [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 4] → [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 5], receipts: [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben), Receipt(number: 4, item: reuben)] → [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben), Receipt(number: 4, item: reuben), Receipt(number: 5, item: reuben)], tickets: [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben), Ticket(number: 4, item: reuben)] → [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben), Ticket(number: 4, item: reuben), Ticket(number: 5, item: reuben)]
+  6. prepare: onHand: [blt: 5, grilledCheese: 5, hotDog: 5, reuben: 5] → [blt: 5, grilledCheese: 5, hotDog: 5, reuben: 4], receipts: [Receipt(number: 1, item: reuben), Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben), Receipt(number: 4, item: reuben), Receipt(number: 5, item: reuben)] → [Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben), Receipt(number: 4, item: reuben), Receipt(number: 5, item: reuben)], tickets: [Ticket(number: 1, item: reuben), Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben), Ticket(number: 4, item: reuben), Ticket(number: 5, item: reuben)] → [Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben), Ticket(number: 4, item: reuben), Ticket(number: 5, item: reuben)]
+  7. pay(item: reuben): lastNumber: 5 → 1, paid: [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 5] → [blt: 0, grilledCheese: 0, hotDog: 0, reuben: 6], receipts: [Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben), Receipt(number: 4, item: reuben), Receipt(number: 5, item: reuben)] → [Receipt(number: 2, item: reuben), Receipt(number: 3, item: reuben), Receipt(number: 4, item: reuben), Receipt(number: 5, item: reuben), Receipt(number: 1, item: reuben)], tickets: [Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben), Ticket(number: 4, item: reuben), Ticket(number: 5, item: reuben)] → [Ticket(number: 2, item: reuben), Ticket(number: 3, item: reuben), Ticket(number: 4, item: reuben), Ticket(number: 5, item: reuben), Ticket(number: 1, item: reuben)]

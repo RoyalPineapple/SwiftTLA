@@ -1,0 +1,18 @@
+SkippingDeli violated oneTicketAtATime.
+
+Checked
+  Claims: oneTicketAtATime violated
+  Left out: neverSkipsATicket, signNeverGoesBack
+  Constraints: none
+  Fairness: none
+  State limit: 1000000
+
+Reached
+  Distinct states: 21
+  Transitions: 28
+  Depth: 9
+
+Trace
+  0. start: lastTicket: 0, nowServing: 0
+  1. order: lastTicket: 0 → 1
+  2. serve: nowServing: 0 → 2

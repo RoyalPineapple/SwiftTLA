@@ -1,0 +1,12 @@
+Receipt 1  reuben   5   1   1
+Receipt 2  reuben   5   2   2
+Receipt 3  reuben   5   3   3
+Receipt 4  reuben   5   4   4
+Receipt 5  reuben   5   5   5
+Served  1  reuben   4   5   4
+Receipt 1  reuben   4   6   5
+Served  2  reuben   3   6   4
+Served  3  reuben   2   6   3
+Served  4  reuben   1   6   2
+Served  5  reuben   0   6   1
+Kitchen can prepare the next ticket: false
