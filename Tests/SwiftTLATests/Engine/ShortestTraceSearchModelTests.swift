@@ -176,9 +176,9 @@ struct ShortestTraceSearchModelTests {
         let rendered = try checkedScenario(scenario(fixedGraphs[7], goal: 4), in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: true)
         let module = bundle.files.map(\.tla).joined(separator: "\n")
-        #expect(module.contains("level' = [level EXCEPT ![candidate - 1 + 1] = level[current - 1 + 1] + 1]"))
-        #expect(module.contains("parent' = [parent EXCEPT ![candidate - 1 + 1] = current]"))
-        #expect(module.contains("level' = [level EXCEPT ![candidate - 1 + 1] = 1]"))
+        #expect(module.contains("level' = [level EXCEPT ![targets[edge + 1] - 1 + 1] = level[current - 1 + 1] + 1]"))
+        #expect(module.contains("parent' = [parent EXCEPT ![targets[edge + 1] - 1 + 1] = current]"))
+        #expect(module.contains("level' = [level EXCEPT ![initial[(admitted + 1) - 1 + 1] - 1 + 1] = 1]"))
         #expect(module.contains("trace' = [trace EXCEPT ![level[walker - 1 + 1] - 1 + 1] = walker]"))
     }
 

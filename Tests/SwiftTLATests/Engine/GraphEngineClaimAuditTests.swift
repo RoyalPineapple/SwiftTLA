@@ -12,13 +12,15 @@ struct GraphEngineClaimAuditTests {
         #expect(machine.state.trace == [2, 3])
         var roots = machine.state
         roots.queue = [1, 2, 3]
-        let wrongRoots = ShortestTraceSearch.Machine._machineForRefinement(roots, configuration: config)
+        let wrongRoots = try ShortestTraceSearch.Machine._machineForRefinement(
+            roots, carrying: machine.snapshot._swiftTLACarried, configuration: config)
         #expect(try wrongRoots.violatedInvariants(checking: [.initialRootsKeepFirstOccurrence], atLevel: 1)
             == [.initialRootsKeepFirstOccurrence])
         var parent = machine.state
         parent.parent[2] = 1
         parent.parentEdge[2] = 1
-        let wrongParent = ShortestTraceSearch.Machine._machineForRefinement(parent, configuration: config)
+        let wrongParent = try ShortestTraceSearch.Machine._machineForRefinement(
+            parent, carrying: machine.snapshot._swiftTLACarried, configuration: config)
         #expect(try wrongParent.violatedInvariants(checking: [.parentsUseTheFirstOrderedEdge], atLevel: 1)
             == [.parentsUseTheFirstOrderedEdge])
     }
@@ -31,7 +33,8 @@ struct GraphEngineClaimAuditTests {
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         var reversed = machine.state
         reversed.component.swapAt(0, 1)
-        let corrupted = StronglyConnectedComponents.Machine._machineForRefinement(reversed, configuration: config)
+        let corrupted = try StronglyConnectedComponents.Machine._machineForRefinement(
+            reversed, carrying: machine.snapshot._swiftTLACarried, configuration: config)
         #expect(try corrupted.violatedInvariants(checking: [.componentsFinishInDepthFirstOrder], atLevel: 1)
             == [.componentsFinishInDepthFirstOrder])
     }
@@ -46,7 +49,8 @@ struct GraphEngineClaimAuditTests {
         var later = machine.state
         later.failing = 2
         later.condition = 2
-        let corrupted = FairComponentVerdict.Machine._machineForRefinement(later, configuration: config)
+        let corrupted = try FairComponentVerdict.Machine._machineForRefinement(
+            later, carrying: machine.snapshot._swiftTLACarried, configuration: config)
         #expect(try corrupted.violatedInvariants(checking: [.failingConditionKeepsInputOrder], atLevel: 1)
             == [.failingConditionKeepsInputOrder])
     }
@@ -61,7 +65,8 @@ struct GraphEngineClaimAuditTests {
         #expect(!machine.state.found)
         var forged = machine.state
         forged.status[0] = 2
-        let corrupted = FairCycleSearch.Machine._machineForRefinement(forged, configuration: config)
+        let corrupted = try FairCycleSearch.Machine._machineForRefinement(
+            forged, carrying: machine.snapshot._swiftTLACarried, configuration: config)
         #expect(try corrupted.violatedInvariants(checking: [.configurationsDescribeTheirWalks], atLevel: 1)
             == [.configurationsDescribeTheirWalks])
         #expect(try corrupted.violatedInvariants(checking: [.completionsMatchFairnessDefinition], atLevel: 1)

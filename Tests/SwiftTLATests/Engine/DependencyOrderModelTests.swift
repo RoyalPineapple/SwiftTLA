@@ -31,7 +31,8 @@ struct DependencyOrderModelTests {
         #expect(machine.state.cycle == [2, 3, 2])
         var wrong = machine.state
         wrong.cycle = [3, 2, 3]
-        let corrupted = DependencyOrder.Machine._machineForRefinement(wrong, configuration: configuration)
+        let corrupted = try DependencyOrder.Machine._machineForRefinement(
+            wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try corrupted.violatedInvariants(checking: [.cycleIsFirstRepeatedPathSuffix], atLevel: 1)
             == [.cycleIsFirstRepeatedPathSuffix])
     }

@@ -18,72 +18,23 @@
 ///
 /// ## How the verdict is chosen
 ///
-/// `checkStrong` visits the strong fairness conditions in caller order. If one fails, any fair walk that avoids taking its action must avoid every state where its action is enabled. The model produces `.reducible`, records the first such condition in `failing`, and puts the disabled states in `remaining`. The caller computes strongly connected components again on this smaller set.
+/// The process makes two decisions. `findFailingStrong` looks for the first strong fairness condition, in caller order, that does not hold. If there is one, any fair walk that avoids taking its action must avoid every state where its action is enabled. `reduce` then produces `.reducible`, with that condition in `failing` and the disabled states in `remaining`. The caller computes strongly connected components again on this smaller set.
 ///
-/// When no strong condition fails, `checkAll` checks fairness in caller order. A failed weak condition produces `.unfair`: its action has no internal taking edge and is enabled in every node. If everything holds, the verdict is `.fair`.
+/// When every strong condition holds, `judge` looks for the first condition that does not hold. It is weak and produces `.unfair`: its action has no internal taking edge and is enabled in every node. If every condition holds, the verdict is `.fair`.
 ///
-/// The invariants check the selected condition, the witnesses for a fair verdict, the blocking weak condition for an unfair verdict, and the precise reduced set for a reducible verdict. The reduction must shrink the component. `terminates` checks that the finite scan finishes under the model's fairness assumption.
+/// The invariants check the selected condition, the witnesses for a fair verdict, the blocking weak condition for an unfair verdict, and the precise reduced set for a reducible verdict. The reduction must shrink the component. `terminates` checks that the run finishes: the process is weakly fair, and it takes at most two steps.
 ///
 /// The steps of `LivenessChecker.fairComponents` and `isFair` (LivenessChecker.swift) for one component, and where each
 /// one is here:
 ///
 /// | Statement of `fairComponents` / `isFair`                                | Here |
 /// |-------------------------------------------------------------------------|------|
-/// | `fairness.compactMap { $0.isStrong ... isFair(...) ? nil : $0.scope }.first` | `checkStrong`: the strong conditions in order, until one does not hold |
+/// | `fairness.compactMap { $0.isStrong ... isFair(...) ? nil : $0.scope }.first` | `findFailingStrong`: `firstFailingStrong(from: 1)` |
 /// | `let reduced = component.filter { enabled[action]?[$0] != true }`        | `reduce`: `remaining` |
-/// | `fairness.contains(where: { !isFair($0, ...) })`                         | `checkAll`: every condition in order |
+/// | `fairness.contains(where: { !isFair($0, ...) })`                         | `judge`: `firstFailing(from: 1)` |
 /// | `let taken = component.contains { ... matches(edge, scope) && component.contains(edge.target) }` | `holds`: `taken` |
 /// | `condition.isStrong ? enabledStates.isEmpty : enabledStates.count < component.count` | `holds`: `enabledNowhere`, `disabledSomewhere` |
 package struct FairComponentVerdict {
-    package enum Location: String, CaseIterable, Sendable {
-        case checkStrong, reduce, checkAll
-        case done = "Done"
-
-        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
-            switch self {
-            case .checkStrong:
-                return 0
-            case .reduce:
-                return 1
-            case .checkAll:
-                return 2
-            case .done:
-                return 3
-            }
-        }
-
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(_formalSetIndex)
-        }
-
-        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(value._formalSetIndex)
-        }
-
-        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.checkStrong, .reduce, .checkAll, .done] as [Self])
-
-        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        public static var defaultValue: Self {
-            .checkStrong
-        }
-
-        public static var finiteValues: [Self] {
-            [.checkStrong, .reduce, .checkAll, .done]
-        }
-    }
-
     package enum Verdict: String, CaseIterable, Sendable {
         case undecided, fair, reducible, unfair
 
@@ -140,14 +91,14 @@ package struct FairComponentVerdict {
     package let takes: [Bool]
     package let enabled: [Bool]
 
-    /// The last condition looked at, zero before the first.
+    /// The last condition looked at, zero before the first: the failing strong one, the failing weak one of an
+    /// unfair verdict, or the last condition.
     private(set) package var condition: Int = 0
     /// The first strong condition that does not hold, zero while there is none.
     private(set) package var failing: Int = 0
     /// The nodes where the failing condition's action is not enabled.
     private(set) package var remaining: Set<Int> = []
     private(set) package var verdict: Verdict = .undecided
-    private(set) package var pc: Location = .checkStrong
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool],
          enabled: [Bool]) {
@@ -166,8 +117,8 @@ package struct FairComponentVerdict {
         let hasOrderedOffsets = hasOffsetShape && (0..<nodeCount).allSatisfy { number in
             offsets[number] <= offsets[number + 1]
         }
-        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { position in
-            targets[position] >= 1 && targets[position] <= nodeCount
+        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { target in
+            targets[target] >= 1 && targets[target] <= nodeCount
         }
         return hasValidTargets && conditionCount >= 0 && strong.count == conditionCount
             && takes.count == targets.count * conditionCount && enabled.count == nodeCount * conditionCount
@@ -190,44 +141,55 @@ package struct FairComponentVerdict {
         return taken(number) || (strong[number - 1] ? enabledNowhere : disabledSomewhere)
     }
 
-    mutating func checkStrong() throws {
-        try SwiftTLA._when(pc == .checkStrong)
-        if condition == conditionCount {
-            condition = 0
-            pc = .checkAll
-        } else if strong[condition] && !holds(condition + 1) {
-            condition += 1
-            failing = condition
-            pc = .reduce
-        } else {
-            condition += 1
-        }
+    /// The first strong condition from `number` on that does not hold, or `conditionCount + 1`.
+    func firstFailingStrong(from number: Int) -> Int {
+        number == conditionCount + 1 || (strong[number - 1] && !holds(number)) ? number
+            : firstFailingStrong(from: number + 1)
     }
 
-    mutating func reduce() throws {
-        try SwiftTLA._when(pc == .reduce)
+    /// The first condition from `number` on that does not hold, or `conditionCount + 1`.
+    func firstFailing(from number: Int) -> Int {
+        number == conditionCount + 1 || !holds(number) ? number : firstFailing(from: number + 1)
+    }
+
+    /// A failing strong condition reduces the component; otherwise the conditions decide whether it is fair.
+    private static func run() async throws {
+        if try await findFailingStrong() {
+                    try await reduce()
+                } else {
+                    try await judge()
+                }
+    }
+
+    /// Looks for the first strong condition that does not hold. Whether there is one: it is `failing`.
+    private mutating func findFailingStrong() -> Bool {
+        let first = firstFailingStrong(from: 1)
+        if first > conditionCount {
+            condition = conditionCount
+            return false
+        }
+        condition = first
+        failing = first
+        return true
+    }
+
+    /// Keeps the nodes where the failing condition's action is not enabled.
+    private mutating func reduce() {
         remaining = Set((1..<nodeCount + 1).filter { place in !enables(failing, at: place) })
         verdict = .reducible
-        pc = .done
     }
 
-    mutating func checkAll() throws {
-        try SwiftTLA._when(pc == .checkAll)
-        if condition == conditionCount {
+    /// With every strong condition holding: unfair at the first condition that does not hold, which is weak, and
+    /// fair when every condition holds.
+    private mutating func judge() {
+        let first = firstFailing(from: 1)
+        if first > conditionCount {
+            condition = conditionCount
             verdict = .fair
-            pc = .done
-        } else if !holds(condition + 1) {
-            condition += 1
-            verdict = .unfair
-            pc = .done
         } else {
-            condition += 1
+            condition = first
+            verdict = .unfair
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
     }
 
     // The conditions before the one looked at last hold, except a failing strong one, which is the first strong one
@@ -236,7 +198,7 @@ package struct FairComponentVerdict {
         condition >= 0 && condition <= conditionCount
             && (failing == 0 || (strong[failing - 1] && !holds(failing)
                 && (1..<failing).allSatisfy { number in !strong[number - 1] || holds(number) }))
-            && (pc != .checkAll || (1..<conditionCount + 1).allSatisfy { number in
+            && (position != .judge || (1..<conditionCount + 1).allSatisfy { number in
                 !strong[number - 1] || holds(number)
             })
     }
@@ -267,7 +229,7 @@ package struct FairComponentVerdict {
         let unfairWhenOnlyStrongHold = verdict == .unfair && strongHold && !allHold
         let reducedWhenAStrongOneFails = verdict == .reducible && !strongHold && failing > 0
             && remaining == Set((1..<nodeCount + 1).filter { place in !enables(failing, at: place) })
-        return pc != .done || fairWhenAllHold || unfairWhenOnlyStrongHold || reducedWhenAStrongOneFails
+        return position != .finished || fairWhenAllHold || unfairWhenOnlyStrongHold || reducedWhenAStrongOneFails
     }
 
     // Each condition of a fair component has its own concrete witness: a taken edge or the required enabledness
@@ -299,58 +261,33 @@ package struct FairComponentVerdict {
             && remaining == Set((1..<nodeCount + 1).filter { place in !enabled[(place - 1) * conditionCount + failing - 1] }))
     }
 
-    var terminates: TemporalProperty { .eventually(pc == .done) }
+    var terminates: TemporalProperty { .eventually(position == .finished) }
 
     package struct State {
         package var condition: Int = 0
         package var failing: Int = 0
         package var remaining: Set<Int> = []
         package var verdict: Verdict = .undecided
-        package var pc: Location = .checkStrong
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = FairComponentVerdict(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
         }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = FairComponentVerdict(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            return _all
-        }
 
-        public init(condition: Int = 0, failing: Int = 0, remaining: Set<Int> = [], verdict: Verdict = .undecided, pc: Location = .checkStrong) {
+        public init(condition: Int = 0, failing: Int = 0, remaining: Set<Int> = [], verdict: Verdict = .undecided) {
             self.condition = condition
             self.failing = failing
             self.remaining = remaining
             self.verdict = verdict
-            self.pc = pc
         }
 
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.condition: .init(swiftName: "condition", formalName: "condition"), \State.failing: .init(swiftName: "failing", formalName: "failing"), \State.remaining: .init(swiftName: "remaining", formalName: "remaining"), \State.verdict: .init(swiftName: "verdict", formalName: "verdict"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
+            [\State.condition: .init(swiftName: "condition", formalName: "condition"), \State.failing: .init(swiftName: "failing", formalName: "failing"), \State.remaining: .init(swiftName: "remaining", formalName: "remaining"), \State.verdict: .init(swiftName: "verdict", formalName: "verdict")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.condition: "condition", \State.failing: "failing", \State.remaining: "remaining", \State.verdict: "verdict", \State.pc: "pc"]
+            [\State.condition: "condition", \State.failing: "failing", \State.remaining: "remaining", \State.verdict: "verdict"]
         }
     }
 
@@ -391,9 +328,10 @@ package struct FairComponentVerdict {
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
-        case checkStrong = "checkStrong"
+        case findFailingStrong = "findFailingStrong"
         case reduce = "reduce"
-        case checkAll = "checkAll"
+        case judge = "judge"
+
         case Terminating = "Terminating"
     }
 
@@ -408,12 +346,43 @@ package struct FairComponentVerdict {
         }
     }
 
+    private static func findFailingStrong() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func reduce() async throws {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func judge() async throws {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    enum Position: Hashable, Sendable, CaseIterable {
+        case findFailingStrong
+        case reduce
+        case judge
+        case finished
+    }
+
+    var _swiftTLAPosition: Position = .findFailingStrong
+
+    /// Where the process stands: the step it awaits next, or `.finished`.
+    var position: Position {
+        _swiftTLAPosition
+    }
+
+    /// The step the machine takes once the process has finished: it changes nothing.
+    mutating func _swiftTLATerminating() throws {
+        try SwiftTLA._when(_swiftTLAPosition == .finished)
+    }
+
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = FairComponentVerdict.State
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
         fileprivate static var _configurationIdentity: String {
-            "b93eb617c0e04aba2d50f0b3688e85dd1cba5bec442aa3c5695bb781a335387e"
+            "4b93cd3363c01c804bccbdeb1ecf5f3e57912d626c95842646092f0d883ed863"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -474,18 +443,18 @@ package struct FairComponentVerdict {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.checkedConditionsHold: .init(file: "FairComponentVerdict.swift", line: 150, column: 5, endLine: 157, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                .failingConditionKeepsInputOrder: .init(file: "FairComponentVerdict.swift", line: 169, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                .verdictMatchesTheConditions: .init(file: "FairComponentVerdict.swift", line: 178, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                .fairHasEveryConditionWitness: .init(file: "FairComponentVerdict.swift", line: 190, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                .unfairHasBlockingWeakCondition: .init(file: "FairComponentVerdict.swift", line: 201, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                .reductionShrinksTheComponent: .init(file: "FairComponentVerdict.swift", line: 210, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
+            [.checkedConditionsHold: .init(file: "FairComponentVerdict.swift", line: 155, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .failingConditionKeepsInputOrder: .init(file: "FairComponentVerdict.swift", line: 174, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .verdictMatchesTheConditions: .init(file: "FairComponentVerdict.swift", line: 183, column: 5, endLine: 191, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .fairHasEveryConditionWitness: .init(file: "FairComponentVerdict.swift", line: 195, column: 5, endLine: 202, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .unfairHasBlockingWeakCondition: .init(file: "FairComponentVerdict.swift", line: 206, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .reductionShrinksTheComponent: .init(file: "FairComponentVerdict.swift", line: 215, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "FairComponentVerdict"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b93eb617c0e04aba2d50f0b3688e85dd1cba5bec442aa3c5695bb781a335387e"
+            "4b93cd3363c01c804bccbdeb1ecf5f3e57912d626c95842646092f0d883ed863"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -496,8 +465,7 @@ package struct FairComponentVerdict {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "condition")!, value: SwiftTLA._nativeFormalInt(state.condition)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failing")!, value: SwiftTLA._nativeFormalInt(state.failing)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "remaining")!, value: try FairComponentVerdict.Machine._nativeFormalValue2(state.remaining)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try FairComponentVerdict.Machine._nativeFormalValue3(state.verdict)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try FairComponentVerdict.Machine._nativeFormalValue4(state.pc))])
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try FairComponentVerdict.Machine._nativeFormalValue3(state.verdict))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
             try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
@@ -541,8 +509,24 @@ package struct FairComponentVerdict {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value_pc_4: _ControlLocation
+            typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+            var _swiftTLACarried: _Carried {
+                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+                switch value {
+                case .location0:
+                return "findFailingStrong"
+            case .location1:
+                return "reduce"
+            case .location2:
+                return "judge"
+            case .location3:
+                return "Done"
+                }
+            }
+                return (identity: (), stored_pc: label(_value_pc_4))
+            }
+            public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = try Machine._authoredModel(self, configuration: configuration)
             return invariant._read(_value)
             }
@@ -575,9 +559,22 @@ package struct FairComponentVerdict {
             _execution = execution
             self.configuration = configuration
         }
-        @_documentation(visibility: internal)
-        public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
-            Self(execution: Snapshot(state: state), configuration: configuration)
+        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
+            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+            switch label {
+            case "findFailingStrong":
+                return .location0
+            case "reduce":
+                return .location1
+            case "judge":
+                return .location2
+            case "Done":
+                return .location3
+            default:
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+            }
+            }
+            return Self(execution: Snapshot(state: state, _value_pc_4: try location(carried.stored_pc)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -600,22 +597,32 @@ package struct FairComponentVerdict {
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.failing)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue2(snapshot.state.remaining)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue3(snapshot.state.verdict)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Self._nativeFormalValue4(snapshot.state.pc))])
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try { () throws -> SwiftTLA.TLAValue in
+                            switch snapshot._value_pc_4 {
+                            case .location0:
+                                return SwiftTLA._nativeFormalString("findFailingStrong")
+                            case .location1:
+                                return SwiftTLA._nativeFormalString("reduce")
+                            case .location2:
+                                return SwiftTLA._nativeFormalString("judge")
+                            case .location3:
+                                return SwiftTLA._nativeFormalString("Done")
+                            }
+                        }())])
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.condition, FairComponentVerdict.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.failing, FairComponentVerdict.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.pc, FairComponentVerdict.Machine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.remaining, FairComponentVerdict.Machine._nativeFormalVisit11)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.verdict, FairComponentVerdict.Machine._nativeFormalVisit16)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.condition, FairComponentVerdict.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.failing, FairComponentVerdict.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot._value_pc_4, FairComponentVerdict.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.remaining, FairComponentVerdict.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.verdict, FairComponentVerdict.Machine._nativeFormalVisit15)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "FairComponentVerdict.swift", line: 144, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                "checkAll": .init(file: "FairComponentVerdict.swift", line: 129, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                "checkStrong": .init(file: "FairComponentVerdict.swift", line: 108, column: 5, endLine: 120, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                "reduce": .init(file: "FairComponentVerdict.swift", line: 122, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
+            ["findFailingStrong": .init(file: "FairComponentVerdict.swift", line: 123, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                "judge": .init(file: "FairComponentVerdict.swift", line: 142, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                "reduce": .init(file: "FairComponentVerdict.swift", line: 135, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -659,7 +666,7 @@ package struct FairComponentVerdict {
                     let _value_verdict_3: Verdict = Verdict.`undecided`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder3 = { (lhs: Verdict, rhs: Verdict) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return FairComponentVerdict.Machine._nativeValueRank17(lhs) < FairComponentVerdict.Machine._nativeValueRank17(rhs)
+                        return FairComponentVerdict.Machine._nativeValueRank16(lhs) < FairComponentVerdict.Machine._nativeValueRank16(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder3(_selectedInitial!.verdict, _value_verdict_3) || _initialValueOrder3(_value_verdict_3, _selectedInitial!.verdict)) else {
                         return
@@ -668,15 +675,9 @@ package struct FairComponentVerdict {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA._nativeFormalInt(_value_condition_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_failing_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try FairComponentVerdict.Machine._nativeFormalValue2(_value_remaining_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try FairComponentVerdict.Machine._nativeFormalValue3(_value_verdict_3))])
                     }
                     evaluatingInitializerOrdinal = 4
-                    let _value_pc_4: Location = Location.`checkStrong`
+                    let _value_pc_4: _ControlLocation = _ControlLocation.location0
                     evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder4 = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return FairComponentVerdict.Machine._nativeValueRank18(lhs) < FairComponentVerdict.Machine._nativeValueRank18(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder4(_selectedInitial!.pc, _value_pc_4) || _initialValueOrder4(_value_pc_4, _selectedInitial!.pc)) else {
-                        return
-                    }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(condition: _value_condition_0, failing: _value_failing_1, remaining: _value_remaining_2, verdict: _value_verdict_3, pc: _value_pc_4)))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(condition: _value_condition_0, failing: _value_failing_1, remaining: _value_remaining_2, verdict: _value_verdict_3), _value_pc_4: _value_pc_4))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -718,7 +719,10 @@ package struct FairComponentVerdict {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairComponentVerdict>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_4, _ControlLocation.location0) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -727,15 +731,20 @@ package struct FairComponentVerdict {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`checkStrong`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`findFailingStrong`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location1
+            } else {
+                _to = _ControlLocation.location2
+            }
+                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict), _value_pc_4: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -743,6 +752,9 @@ package struct FairComponentVerdict {
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairComponentVerdict>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+            guard SwiftTLA._nativeEqual(state._value_pc_4, _ControlLocation.location1) else {
+                return []
+            }
 
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
@@ -754,13 +766,14 @@ package struct FairComponentVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`reduce`())
                 }) { _next in
-
-                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
+                let _to: _ControlLocation
+            _to = _ControlLocation.location3
+                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict), _value_pc_4: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -768,6 +781,9 @@ package struct FairComponentVerdict {
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairComponentVerdict>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+            guard SwiftTLA._nativeEqual(state._value_pc_4, _ControlLocation.location2) else {
+                return []
+            }
 
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
@@ -777,15 +793,16 @@ package struct FairComponentVerdict {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`checkAll`())
+                    try SwiftTLA._authoredStep($0.`judge`())
                 }) { _next in
-
-                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
+                let _to: _ControlLocation
+            _to = _ControlLocation.location3
+                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict), _value_pc_4: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -802,10 +819,10 @@ package struct FairComponentVerdict {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`Terminating`())
+                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
+                let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict), _value_pc_4: state._value_pc_4)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -816,7 +833,19 @@ package struct FairComponentVerdict {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> FairComponentVerdict {
-            return FairComponentVerdict(_swiftTLALoading: state.state, configuration: configuration)
+            return FairComponentVerdict(_swiftTLALoading: state.state, configuration: configuration, position: Self._authoredPosition(state._value_pc_4))
+        }
+        private static func _authoredPosition(_ location: _ControlLocation) -> FairComponentVerdict.Position {
+            switch location {
+            case .location0:
+                return .`findFailingStrong`
+            case .location1:
+                return .`reduce`
+            case .location2:
+                return .`judge`
+            case .location3:
+                return .finished
+            }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -844,12 +873,12 @@ package struct FairComponentVerdict {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .checkStrong:
-                return FormalActionCall(name: "checkStrong", arguments: [])
+                case .findFailingStrong:
+                return FormalActionCall(name: "findFailingStrong", arguments: [])
             case .reduce:
                 return FormalActionCall(name: "reduce", arguments: [])
-            case .checkAll:
-                return FormalActionCall(name: "checkAll", arguments: [])
+            case .judge:
+                return FormalActionCall(name: "judge", arguments: [])
             case .Terminating:
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
@@ -876,13 +905,13 @@ package struct FairComponentVerdict {
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<FairComponentVerdict>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .checkStrong:
+                case .findFailingStrong:
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .reduce:
 
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .checkAll:
+            case .judge:
 
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
@@ -919,7 +948,7 @@ package struct FairComponentVerdict {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairComponentVerdict>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                try visit(.checkStrong)
+                try visit(.findFailingStrong)
             }
 
             do {
@@ -927,7 +956,7 @@ package struct FairComponentVerdict {
             }
 
             do {
-                try visit(.checkAll)
+                try visit(.judge)
             }
 
             do {
@@ -1032,30 +1061,38 @@ package struct FairComponentVerdict {
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
             var _model = try Self._authoredModel(_execution, configuration: configuration)
-            _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: [], verdict: _model.verdict, pc: _model.pc))
+            var _at = _execution._value_pc_4
+            _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: [], verdict: _model.verdict), _value_pc_4: _at)
             defer {
-                _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict, pc: _model.pc))
+                _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict), _value_pc_4: _at)
             }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _model.pc {
-                case .`done`:
-                    return steps
-                case .`checkAll`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "checkAll")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "checkAll") {
-                try SwiftTLA._authoredStep(_model.`checkAll`())
+                switch _at {
+                case .location0:
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "findFailingStrong")
+            var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "findFailingStrong") {
+                _turn = try SwiftTLA._authoredResult(_model.`findFailingStrong`())
             }
-                case .`checkStrong`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "checkStrong")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "checkStrong") {
-                try SwiftTLA._authoredStep(_model.`checkStrong`())
-            }
-                case .`reduce`:
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location1:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "reduce")
                     try SwiftTLA._RunToCompletion.takeInPlace(at: "reduce") {
                 try SwiftTLA._authoredStep(_model.`reduce`())
             }
+            _at = _ControlLocation.location3
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location2:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "judge")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "judge") {
+                try SwiftTLA._authoredStep(_model.`judge`())
+            }
+            _at = _ControlLocation.location3
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location3:
+                    return steps
                 }
                 steps += 1
             }
@@ -1069,13 +1106,26 @@ package struct FairComponentVerdict {
         public var _liveState: State {
             state
         }
+        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard Self._isInput(action) else {
+                return false
+            }
+            return try actionCandidates().contains(action)
+        }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            0
+            3
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
             var next = self
             try next.step(action)
             return [(machine: next, requests: [])]
@@ -1084,7 +1134,74 @@ package struct FairComponentVerdict {
         public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
-
+            case 1:
+                return try _liveTurnOutcomes({
+                        if case .findFailingStrong = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomes({
+                        if case .reduce = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomes({
+                        if case .judge = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            default:
+                return []
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
+            switch number {
+            case 1:
+                return try _liveTurnOutcomesByMember({
+                        if case .findFailingStrong = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomesByMember({
+                        if case .reduce = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomesByMember({
+                        if case .judge = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
             default:
                 return []
             }
@@ -1092,6 +1209,13 @@ package struct FairComponentVerdict {
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
+        }
+        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        @_documentation(visibility: internal)
+        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution._value_pc_4 != _ControlLocation.location3
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1195,8 +1319,17 @@ package struct FairComponentVerdict {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
-                        true
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "findFailingStrong or reduce or judge", isStrong: false, matches: { action in
+                        if case .findFailingStrong = action {
+                            return true
+                        };
+                        if case .reduce = action {
+                            return true
+                        };
+                        if case .judge = action {
+                            return true
+                        };
+                        return false
                     }, changes: nil)]
 
             return _fairness.sorted {
@@ -1216,7 +1349,7 @@ package struct FairComponentVerdict {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
             return [:]
         }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1236,66 +1369,29 @@ package struct FairComponentVerdict {
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["Terminating": "Terminating", "checkAll": "checkAll", "checkStrong": "checkStrong", "reduce": "reduce"]
+            [:]
         }
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict, pc: _model.pc)
+            State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict)
         }
 
-        @_documentation(visibility: internal)
-        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try configuration.formalParameters()
-        }
-        @_documentation(visibility: internal)
-        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 5 else {
-                return nil
-            }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.condition) else {
-                return nil
-            }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.failing) else {
-                return nil
-            }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.remaining) else {
-                return nil
-            }
-            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.verdict) else {
-                return nil
-            }
-            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.pc) else {
-                return nil
-            }
-            let _result = Self(execution: Snapshot(state: State(condition: _field0, failing: _field1, remaining: _field2, verdict: _field3, pc: _field4)), configuration: configuration)
-            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-                return nil
-            }
-            return _result
-        }
+
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try _formalCall(for: action)
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
+            return try _formalCall(for: action)
         }
         /// The model's actions, as a model holding it names them.
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
             }
-            public var checkStrong: SwiftTLA.SystemAction<Action> {
-                .init(Action.checkStrong)
-            }
-            public var reduce: SwiftTLA.SystemAction<Action> {
-                .init(Action.reduce)
-            }
-            public var checkAll: SwiftTLA.SystemAction<Action> {
-                .init(Action.checkAll)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
+
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
@@ -1306,14 +1402,49 @@ package struct FairComponentVerdict {
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             (self, [])
         }
-
+        @_documentation(visibility: internal)
+        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+            3
+        }
+        @_documentation(visibility: internal)
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            switch number {
+            case 1:
+                return try _systemTurnSteps {
+                    if case .findFailingStrong = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 2:
+                return try _systemTurnSteps {
+                    if case .reduce = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 3:
+                return try _systemTurnSteps {
+                    if case .judge = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            default:
+                return []
+            }
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> FairComponentVerdict {
             try Self._authoredModel(_execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: FairComponentVerdict) throws -> Self {
-            Self(execution: Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict, pc: _model.pc)), configuration: configuration)
+            Self(execution: Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict), _value_pc_4: _execution._value_pc_4), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FairComponentVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairComponentVerdict {
@@ -1348,59 +1479,45 @@ package struct FairComponentVerdict {
                 }
             }()
         }
-        private static func _nativeFormalValue4(_ value: Location) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`done`:
-                    return SwiftTLA._nativeFormalString("Done")
-                case .`checkAll`:
-                    return SwiftTLA._nativeFormalString("checkAll")
-                case .`checkStrong`:
-                    return SwiftTLA._nativeFormalString("checkStrong")
-                case .`reduce`:
-                    return SwiftTLA._nativeFormalString("reduce")
-                }
-            }()
-        }
-        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("checkAll"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("checkStrong"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reduce"))
-        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Location, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("findFailingStrong"))
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reduce"))
+        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("judge"))
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
-            case .`done`:
+            case .location0:
+                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral5)
+            case .location1:
                 try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral6)
-            case .`checkAll`:
+            case .location2:
                 try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral7)
-            case .`checkStrong`:
+            case .location3:
                 try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral8)
-            case .`reduce`:
-                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral9)
             }
         }
-        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.members(value, FairComponentVerdict.Machine._nativeFormalVisit5)
+        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.members(value, FairComponentVerdict.Machine._nativeFormalVisit4)
         }
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("fair"))
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reducible"))
-        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("undecided"))
-        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unfair"))
-        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Verdict, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("fair"))
+        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reducible"))
+        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("undecided"))
+        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unfair"))
+        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Verdict, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .`fair`:
+                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral11)
+            case .`reducible`:
                 try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral12)
-            case .`reducible`:
-                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral13)
             case .`undecided`:
-                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral14)
+                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral13)
             case .`unfair`:
-                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral15)
+                try out.literal(FairComponentVerdict.Machine._nativeFormalLiteral14)
             }
         }
-        private static func _nativeValueRank17(_ value: Verdict) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank16(_ value: Verdict) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`fair`:
                 return 0
@@ -1409,24 +1526,46 @@ package struct FairComponentVerdict {
             case .`undecided`:
                 return 2
             case .`unfair`:
-                return 3
-            }
-        }
-        private static func _nativeValueRank18(_ value: Location) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`done`:
-                return 0
-            case .`checkAll`:
-                return 1
-            case .`checkStrong`:
-                return 2
-            case .`reduce`:
                 return 3
             }
         }
     }
 
     public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `failingConditionKeepsInputOrder`: Self {
+            Self(.failingConditionKeepsInputOrder, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `fairHasEveryConditionWitness`: Self {
+            Self(.fairHasEveryConditionWitness, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `unfairHasBlockingWeakCondition`: Self {
+            Self(.unfairHasBlockingWeakCondition, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `reductionShrinksTheComponent`: Self {
+            Self(.reductionShrinksTheComponent, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    public struct SnapshotInvariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
         private init(_ property: Machine.Property, read: @escaping @Sendable (FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
@@ -1465,36 +1604,7 @@ package struct FairComponentVerdict {
         }
     }
 
-    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        var _all = true
-        if !Machine._readInvariant0(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant1(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant2(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant3(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant4(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant5(_value) {
-            _all = false
-        }
-        return _all
-    }
-
-    init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], condition: Int, failing: Int, remaining: Set<Int>, verdict: Verdict, pc: Location) {
+    init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], condition: Int, failing: Int, remaining: Set<Int>, verdict: Verdict) {
         self.nodeCount = nodeCount
         self.offsets = offsets
         self.targets = targets
@@ -1506,17 +1616,16 @@ package struct FairComponentVerdict {
         self.failing = failing
         self.remaining = remaining
         self.verdict = verdict
-        self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], conditionCount _field3: (()) throws -> Int, strong _field4: (()) throws -> [Bool], takes _field5: (()) throws -> [Bool], enabled _field6: (()) throws -> [Bool], condition _field7: @escaping (_Source) throws -> Int, failing _field8: @escaping (_Source) throws -> Int, remaining _field9: @escaping (_Source) throws -> Set<Int>, verdict _field10: @escaping (_Source) throws -> Verdict, pc _field11: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], conditionCount _field3: (()) throws -> Int, strong _field4: (()) throws -> [Bool], takes _field5: (()) throws -> [Bool], enabled _field6: (()) throws -> [Bool], condition _field7: @escaping (_Source) throws -> Int, failing _field8: @escaping (_Source) throws -> Int, remaining _field9: @escaping (_Source) throws -> Set<Int>, verdict _field10: @escaping (_Source) throws -> Verdict,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(nodeCount: _field0(()), offsets: _field1(()), targets: _field2(()), conditionCount: _field3(()), strong: _field4(()), takes: _field5(()), enabled: _field6(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(condition: _field7(_snapshot), failing: _field8(_snapshot), remaining: _field9(_snapshot), verdict: _field10(_snapshot), pc: _field11(_snapshot))
-            return Machine._machineForRefinement(state, configuration: _configuration)
+            let state = try State(condition: _field7(_snapshot), failing: _field8(_snapshot), remaining: _field9(_snapshot), verdict: _field10(_snapshot))
+            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -1528,7 +1637,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7ca141caac0e759cd3e463274adb5654340eb3ee5609137cad73f08e55d3659f", _build, [])
+        return ("4abfde2c7dbda97ca1256ca1d3a064f28f1895e5ae30b2cf6acac8de452a75c6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1537,7 +1646,7 @@ package struct FairComponentVerdict {
         SwiftTLA.OwnedOutputGraph(
             model: "FairComponentVerdict",
             outputs: [],
-            actions: ["checkStrong": .init(emits: [], calls: []), "reduce": .init(emits: [], calls: []), "checkAll": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            actions: [:],
             handlers: [],
             members: [:]
         )
@@ -1545,37 +1654,18 @@ package struct FairComponentVerdict {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairComponentVerdict.swift:FairComponentVerdict:68d9d6555f718033")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairComponentVerdict.swift:FairComponentVerdict:58220e4a39cea06f")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("FairComponentVerdict", "68d9d6555f718033")
-    }
-
-    func _swiftTLAChecks_checkStrong() throws {
-        try SwiftTLA._when(pc == .checkStrong)
-    }
-
-    func _swiftTLAChecks_reduce() throws {
-        try SwiftTLA._when(pc == .reduce)
-    }
-
-    func _swiftTLAChecks_checkAll() throws {
-        try SwiftTLA._when(pc == .checkAll)
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        ("FairComponentVerdict", "58220e4a39cea06f")
     }
 }
 
 extension FairComponentVerdict.Configuration {
-    /// A step limit no run reaches: each condition is looked at at most twice, and three more steps end the run.
-    package var stepBound: Int { 2 * conditionCount + 4 }
-}
-
-extension FairComponentVerdict.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+    /// A step limit no run reaches: every run takes two steps.
+    package var stepBound: Int { 3 }
 }
 
 extension FairComponentVerdict.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -1591,12 +1681,11 @@ extension FairComponentVerdict: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberM
 }
 
 extension FairComponentVerdict {
-    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`condition` = _swiftTLAState.`condition`
         self.`failing` = _swiftTLAState.`failing`
         self.`remaining` = _swiftTLAState.`remaining`
         self.`verdict` = _swiftTLAState.`verdict`
-        self.`pc` = _swiftTLAState.`pc`
         self.`nodeCount` = _swiftTLAConfiguration.`nodeCount`
         self.`offsets` = _swiftTLAConfiguration.`offsets`
         self.`targets` = _swiftTLAConfiguration.`targets`
@@ -1604,5 +1693,8 @@ extension FairComponentVerdict {
         self.`strong` = _swiftTLAConfiguration.`strong`
         self.`takes` = _swiftTLAConfiguration.`takes`
         self.`enabled` = _swiftTLAConfiguration.`enabled`
+        if let _swiftTLALoadedPosition {
+            self._swiftTLAPosition = _swiftTLALoadedPosition
+        }
     }
 }
