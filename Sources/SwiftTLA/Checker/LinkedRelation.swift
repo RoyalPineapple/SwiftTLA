@@ -58,19 +58,30 @@ struct LinkedGraph: Sendable {
         }
         let configuration = LinkedPartition.Configuration(observations: colors, offsets: offsets, labels: codes, targets: targets)
         var machine = try LinkedPartition.Machine.makeMachine(configuration: configuration)
-        // A round is one classify step per row and one finishRound step.
+        // A round is one classify step per row and one finishRound step. The machine runs one round at a time, so a
+        // failure knows how many rows were examined: every row of each finished round and `next` of the current one.
         let round = rows.count + 1
-        let affordable = max(budget, 0) / rows.count * round
-        let steps: Int
+        precondition(configuration.stepBound % round == 0, "The partition's step bound is not a whole number of rounds.")
+        let limit = min(max(budget, 0) / rows.count * round, configuration.stepBound)
+        var steps = 0
         do {
-            steps = try machine.runToCompletion(maximumSteps: min(affordable, configuration.stepBound))
-        } catch RunToCompletionError.stepLimitExceeded where affordable < configuration.stepBound {
-            throw LinkedPlanError.budget
-        } catch let error as RunToCompletionError {
-            guard case .stepLimitExceeded = error else { throw error }
-            // Every step but a round's last examined one row.
-            let taken = configuration.stepBound
-            throw LinkedRefinementFailure(examined: taken - taken / round, reason: error)
+            while true {
+                let chunk = min(round, limit - steps)
+                do {
+                    steps += try machine.runToCompletion(maximumSteps: chunk)
+                    break
+                } catch RunToCompletionError.stepLimitExceeded {
+                    steps += chunk
+                    if steps < limit { continue }
+                    if limit < configuration.stepBound { throw LinkedPlanError.budget }
+                    throw LinkedRefinementFailure(examined: steps / round * rows.count,
+                        reason: RunToCompletionError.stepLimitExceeded(limit: limit, location: machine.state.pc.rawValue))
+                }
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error where !(error is LinkedPlanError || error is LinkedRefinementFailure) {
+            throw LinkedRefinementFailure(examined: steps / round * rows.count + machine.state.next.count, reason: error)
         }
         let result = machine.state
         var classes: [Int: Int] = [:], witnesses: [Int] = []

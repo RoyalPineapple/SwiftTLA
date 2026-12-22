@@ -77,6 +77,72 @@ struct ReducedShortestStopOwner {
     @Invariant var neverFinished: Bool { job.phase != 3 }
 }
 
+/// The first branch reaches phase 4 and then phase 5; the second branch stops. The constraint excludes phase 4, so a
+/// check probes its temporal properties there.
+@TLAModel
+struct StoppingProcess {
+    private(set) var phase = 0
+
+    @Constraint var belowFour: Bool { phase != 4 }
+
+    @Process private static func run() async throws {
+        try await choose()
+        try await finish()
+    }
+
+    @Step private mutating func choose() throws {
+        let branch = try #oneOf(1...2)
+        phase = branch
+    }
+
+    @Step private mutating func finish() throws {
+        try #when(phase == 1)
+        let next = try #oneOf(4...5)
+        phase = next
+    }
+}
+
+/// Phase 4 fails a temporal property and phase 5 an invariant, and both arrive from the source that the stop replaces.
+@TLAModel
+struct TemporalShortestStopOwner {
+    @Owned private(set) var job = StoppingProcess()
+
+    @Invariant var neverFive: Bool { job.phase != 5 }
+    @Temporal var neverFour: TemporalProperty { .always(job.phase != 4) }
+}
+
+/// The first branch reaches phase 4 and then phase 5; the second branch finishes without stopping.
+@TLAModel
+struct UnstoppedProcess {
+    private(set) var phase = 0
+
+    @Process private static func run() async throws {
+        try await choose()
+        try await finish()
+    }
+
+    @Step private mutating func choose() throws {
+        let branch = try #oneOf(1...2)
+        phase = branch
+    }
+
+    @Step private mutating func finish() throws {
+        if phase == 1 {
+            let next = try #oneOf(4...5)
+            phase = next
+        } else {
+            phase = 6
+        }
+    }
+}
+
+@TLAModel
+struct UnstoppedOwner {
+    @Owned private(set) var job = UnstoppedProcess()
+
+    @Invariant var neverFive: Bool { job.phase != 5 }
+}
+
 struct RootShortestStopTests {
     private typealias Machine = ShortestStopOwner.Machine
 
@@ -181,5 +247,90 @@ struct RootShortestStopTests {
         #expect(classes.outcome == .stopped && states.outcome == .stopped)
         #expect(classes.trace == states.trace)
         #expect(classes.trace?.steps.count == 2)
+    }
+
+    @Test("When the stop wins, its trace's evidence has no temporal finding or branch of the arrival it replaces")
+    func supersededArrivalLeavesNoEvidence() throws {
+        typealias Temporal = TemporalShortestStopOwner.Machine
+        let starts = try Temporal.initialMachines()
+        let selection = try ClaimSelection<Temporal>(model: "TemporalShortestStopOwner",
+                                                     selection: ["neverFive", "neverFour"])
+        func run(deadlock: Bool) throws -> (MachineValidationSummary<Temporal.Property>, events: [String]) {
+            var events: [String] = []
+            let summary = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+                checking: ModelChecks(properties: selection.checked, checkDeadlock: deadlock).retainingGraph,
+                stopOnViolation: true) { event in
+                switch event {
+                case .temporalSafetyProbeFailure: events.append("probe")
+                case .invariantFailure: events.append("invariant")
+                case .deadlock: events.append("deadlock")
+                case .state(let id, _, _, let predecessor, _): events.append("state \(id) from \(predecessor ?? -1)")
+                default: break
+                }
+            }
+            return (summary, events)
+        }
+        // Without deadlock checking nothing is held, and the replaced source's arrivals report both findings.
+        let plain = try run(deadlock: false)
+        #expect(plain.events.filter { $0 == "probe" || $0 == "invariant" } == ["probe", "invariant"], "\(plain.events)")
+        let (summary, events) = try run(deadlock: true)
+        #expect(summary.deadlockFound && summary.violatedInvariants.isEmpty)
+        #expect(events.filter { !$0.hasPrefix("state") } == ["deadlock"], "\(events)")
+        #expect(summary.branchEvidence?.decisiveArrival == nil)
+    }
+
+    @Test("Without a shorter stop, the held edge failure is reported as it is without deadlock checking")
+    func unstoppedSiblingReleasesTheFailure() throws {
+        typealias Unstopped = UnstoppedOwner.Machine
+        let starts = try Unstopped.initialMachines()
+        let selection = try ClaimSelection<Unstopped>(model: "UnstoppedOwner", selection: ["neverFive"])
+        func run(deadlock: Bool) throws -> (MachineValidationSummary<Unstopped.Property>, failures: Int, stops: Int) {
+            var failures = 0, stops = 0
+            let summary = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+                checking: .init(properties: selection.checked, checkDeadlock: deadlock), stopOnViolation: true) { event in
+                switch event {
+                case .invariantFailure: failures += 1
+                case .deadlock: stops += 1
+                default: break
+                }
+            }
+            return (summary, failures, stops)
+        }
+        let held = try run(deadlock: true)
+        let plain = try run(deadlock: false)
+        #expect(held.0.completion == .decisiveViolation && !held.0.deadlockFound)
+        #expect(held.0.violatedInvariants == plain.0.violatedInvariants && !held.0.violatedInvariants.isEmpty)
+        #expect(held.failures == 1 && plain.failures == 1 && held.stops == 0)
+    }
+
+    @Test("A check cancelled while it looks for a shorter stop still reports the failure it held")
+    func cancelledScanReleasesTheFailure() async throws {
+        typealias Unstopped = UnstoppedOwner.Machine
+        let starts = try Unstopped.initialMachines()
+        let selection = try ClaimSelection<Unstopped>(model: "UnstoppedOwner", selection: ["neverFive"])
+        // The arrival at phase 4 is the first successor of the source whose next successor fails.
+        let task = Task.detached { () throws -> (failures: Int, cancelledAt: Int?) in
+            var failures = 0
+            var cancelledAt: Int?
+            do {
+                _ = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+                    checking: .init(properties: selection.checked, checkDeadlock: true), stopOnViolation: true) { event in
+                    switch event {
+                    case .invariantFailure: failures += 1
+                    case .state(let id, _, _, let predecessor, _) where predecessor != nil && cancelledAt == nil && id == 3:
+                        cancelledAt = id
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    default: break
+                    }
+                }
+            } catch is CancellationError {
+                return (failures, cancelledAt)
+            }
+            Issue.record("The check was not cancelled")
+            return (failures, cancelledAt)
+        }
+        let result = try await task.value
+        #expect(result.cancelledAt == 3)
+        #expect(result.failures == 1)
     }
 }

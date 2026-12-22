@@ -121,7 +121,7 @@ extension LinkedSearch {
             if found.classes == states { fallback = "no equivalent states" }
         }
 
-        private enum Discovery: Sendable {
+        enum Discovery: Sendable {
             case complete(LinkedMaterial)
             case failed(String, Int)
 
@@ -133,7 +133,7 @@ extension LinkedSearch {
             }
         }
 
-        private static func discover(_ nodes: [LinkedNode], children: LinkedSearch, limit: Int) throws -> Discovery {
+        static func discover(_ nodes: [LinkedNode], children: LinkedSearch, limit: Int) throws -> Discovery {
             guard var union = nodes.first, let machine = union.starts.first?.base else { throw LinkedPlanError.invalid }
             for node in nodes.dropFirst() {
                 union.selection.formUnion(node.selection)

@@ -802,7 +802,7 @@ struct TarjanSplitter {
                     try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, reached: _next.reached, stack: _next.stack, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_9: _effects, _value_pc_10: state._value_pc_10)
+                let candidate = Snapshot(state: State(asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, reached: _next.reached, stack: _next.stack, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_9: state._value__swiftTLA_effects_9, _value_pc_10: state._value_pc_10)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1551,7 +1551,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("dd95380c1caa56ee4cfa96713310e133b20b35331145028bd3b981016e922803", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
+        return ("ab875abb758b3dd1c370707c79b09a4c493192ae6f7b3f9173e6aa85246df7bb", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -57,7 +57,8 @@ struct PublicActionExpectationTests {
             }
         }, state: { $0.state })
         #expect(observed.verdict == .failed)
-        #expect(observed.detail.contains("noMatchingSuccessor (snapshot changed)"))
+        #expect(observed.detail.contains("observed \(GeneratedMachineError.noMatchingSuccessor)"))
+        #expect(observed.detail.hasSuffix("(snapshot changed)"))
     }
 
     private func pinnedTools() throws -> (ResolvedTLCToolchain, TLCReferencePin)? {
