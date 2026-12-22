@@ -89,8 +89,7 @@ struct CopyReplacementRefusalTests {
         #expect(found.map(\.message) == [Self.helper], "\(found)")
     }
 
-    /// An owned copy makes no linked calls: the gate makes it only as `Model()`, with no service to bind. A model sends
-    /// to a service only from a process, so a copy with linked calls always has a process too.
+    /// An owned copy makes no linked calls: the gate refuses owned copies of a model that needs a linked service.
     @Test("An owned copy with a linked service is refused before its lifetime matters")
     func ownedCopyWithLinkedCallsRefused() {
         let source = """
@@ -113,7 +112,7 @@ struct CopyReplacementRefusalTests {
             }
             """
         let found = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1]).diagnostics
-        #expect(found.contains { $0.message == "Change `callers` with `callers[id] = Caller()` or `callers[id] = nil`." }, "\(found)")
+        #expect(found.contains { $0.message == "Insert copies with each of their required @Linked arguments." }, "\(found)")
     }
 
     @Test("A copy with no process or linked calls has nothing to carry over")
