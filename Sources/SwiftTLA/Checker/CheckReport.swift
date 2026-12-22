@@ -42,9 +42,70 @@ extension GeneratedModelFields {
     @_documentation(visibility: internal)
     public var _nativeReportFieldList: [(name: String, value: String)] {
         Self.fieldIdentities.sorted { $0.value.swiftName < $1.value.swiftName }.map { key, field in
-            (name: field.sourceName, value: String(describing: self[keyPath: key]))
+            (name: field.sourceName, value: _reportValue(self[keyPath: key]))
         }
     }
+}
+
+/// A value as a report shows it: cases by their own names, a set's and a dictionary's members in one order every run.
+/// Swift prints the members of a collection by their full type names, in hash order.
+package func _reportValue(_ value: Any) -> String {
+    let mirror = Mirror(reflecting: value)
+    switch mirror.displayStyle {
+    case .optional:
+        return mirror.children.first.map { _reportValue($0.value) } ?? "nil"
+    case .collection:
+        return "[" + mirror.children.map { _reportValue($0.value) }.joined(separator: ", ") + "]"
+    case .set:
+        return "[" + mirror.children.map { _reportValue($0.value) }.sorted(by: _reportOrder).joined(separator: ", ") + "]"
+    case .dictionary:
+        let pairs = mirror.children.compactMap { child -> String? in
+            let pair = Array(Mirror(reflecting: child.value).children)
+            guard pair.count == 2 else { return nil }
+            return _reportValue(pair[0].value) + ": " + _reportValue(pair[1].value)
+        }
+        return pairs.isEmpty ? "[:]" : "[" + pairs.sorted(by: _reportOrder).joined(separator: ", ") + "]"
+    default:
+        return _reportText(String(describing: value))
+    }
+}
+
+/// Swift's own text for a value or a step, with each type name it spells out dropped: `serve(customer: bo)`, not
+/// `serve(customer: MyApp.Deli.Customer.bo)`. Text in quotes stays as it is.
+package func _reportText(_ text: String) -> String {
+    guard text.contains(".") else { return text }
+    var result = "", word = "", quoted = false, escaped = false
+    func flush() {
+        // A dotted name whose first part is a type: keep only its last part.
+        if let first = word.first, first.isUppercase, word.contains("."), !word.hasSuffix("."),
+           let last = word.split(separator: ".").last {
+            result += last
+        } else {
+            result += word
+        }
+        word = ""
+    }
+    for character in text {
+        if quoted {
+            result.append(character)
+            if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { quoted = false }
+        } else if character.isLetter || character.isNumber || character == "_" || (character == "." && !word.isEmpty) {
+            word.append(character)
+        } else {
+            flush()
+            if character == "\"" { quoted = true }
+            result.append(character)
+        }
+    }
+    flush()
+    return result
+}
+
+/// Numbers by value, so `2` comes before `10`; anything else by its text.
+private func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
+    func number(_ text: String) -> Int? { Int(text.prefix { $0 == "-" || $0.isNumber }) }
+    if let left = number(lhs), let right = number(rhs), left != right { return left < right }
+    return lhs < rhs
 }
 
 /// How a native check identifies states during search.

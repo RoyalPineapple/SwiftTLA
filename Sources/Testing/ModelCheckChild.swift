@@ -338,7 +338,7 @@ struct SearchTraces<Machine: StateMachine> {
     static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine,
                      turn: RecordedTurn? = nil) throws
         -> CheckReport.Step {
-        let call = action.map { String(describing: $0) }
+        let call = action.map { _reportText(String(describing: $0)) }
         let fields = try machine.describeFieldsForReport(state)
         return CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
                                 state: Dictionary(fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }), turn: turn)
