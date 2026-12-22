@@ -172,7 +172,7 @@ struct FairGroupSearchTests {
             properties: Set(Search.Property.allCases), checkDeadlock: false, maximumStates: 5_000)
         switch report.outcome {
         case .exhausted(let reached): #expect(reached.temporalResults[.finishes]?.status != .satisfied, "\(report)")
-        case .counterexample: break
+        case .counterexample: Issue.record("an invariant failed, not finishes: \(report)")
         case .incomplete: Issue.record("incomplete: \(report)")
         }
     }

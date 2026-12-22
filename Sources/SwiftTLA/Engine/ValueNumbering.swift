@@ -401,7 +401,7 @@ package struct ValueNumbering {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.visited: .init(swiftName: "visited", formalName: "visited"), \State.value: .init(swiftName: "value", formalName: "value"), \State.frames: .init(swiftName: "frames", formalName: "frames"), \State.cursors: .init(swiftName: "cursors", formalName: "cursors"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.classes: .init(swiftName: "classes", formalName: "classes"), \State.counts: .init(swiftName: "counts", formalName: "counts"), \State.costs: .init(swiftName: "costs", formalName: "costs"), \State.order: .init(swiftName: "order", formalName: "order"), \State.node: .init(swiftName: "node", formalName: "node"), \State.number: .init(swiftName: "number", formalName: "number"), \State.edge: .init(swiftName: "edge", formalName: "edge")]
+            [\State.visited: .init(swiftName: "visited", formalName: "visited"), \State.value: .init(swiftName: "value", formalName: "value"), \State.frames: .init(swiftName: "frames", formalName: "frames"), \State.cursors: .init(swiftName: "cursors", formalName: "cursors"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.classes: .init(swiftName: "classes", formalName: "classes"), \State.counts: .init(swiftName: "counts", formalName: "counts"), \State.costs: .init(swiftName: "costs", formalName: "costs"), \State.order: .init(swiftName: "order", formalName: "order"), \State.node: .init(swiftName: "node", formalName: "node"), \State.number: .init(swiftName: "number", formalName: "number2"), \State.edge: .init(swiftName: "edge", formalName: "edge")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -542,7 +542,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "27f4215835d5b6c94c771a73b6254d90ac537f27b93c99d93853e4f8170c8ab9"
+            "dd1ef6a0d7ac7418d61d168bd8147600d77f00ed68a16e4fdc293ba027b289e5"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -630,7 +630,7 @@ package struct ValueNumbering {
             "ValueNumbering"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "27f4215835d5b6c94c771a73b6254d90ac537f27b93c99d93853e4f8170c8ab9"
+            "dd1ef6a0d7ac7418d61d168bd8147600d77f00ed68a16e4fdc293ba027b289e5"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -648,7 +648,7 @@ package struct ValueNumbering {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "costs")!, value: try ValueNumbering.Machine._nativeFormalValue0(state.costs)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try ValueNumbering.Machine._nativeFormalValue0(state.order)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "node")!, value: SwiftTLA._nativeFormalInt(state.node)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "number")!, value: SwiftTLA._nativeFormalInt(state.number)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "number2")!, value: SwiftTLA._nativeFormalInt(state.number)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
@@ -799,7 +799,7 @@ package struct ValueNumbering {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "frames")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursors")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "classes")!, SwiftTLA._nativeFormalProjectionToken(validating: "counts")!, SwiftTLA._nativeFormalProjectionToken(validating: "costs")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "node")!, SwiftTLA._nativeFormalProjectionToken(validating: "number")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "frames")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursors")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "classes")!, SwiftTLA._nativeFormalProjectionToken(validating: "counts")!, SwiftTLA._nativeFormalProjectionToken(validating: "costs")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "node")!, SwiftTLA._nativeFormalProjectionToken(validating: "number2")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue1(snapshot.state.visited)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.value)),
@@ -1323,7 +1323,7 @@ package struct ValueNumbering {
             case .leave:
                 return FormalActionCall(name: "leave", arguments: [])
             case .numberNode:
-                return FormalActionCall(name: "number__2", arguments: [])
+                return FormalActionCall(name: "number", arguments: [])
             case .price:
                 return FormalActionCall(name: "price", arguments: [])
             case .Terminating:
@@ -1913,7 +1913,7 @@ package struct ValueNumbering {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextRoot or startWalk or descend or leave or number__2 or price", isStrong: false, matches: { action in
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextRoot or startWalk or descend or leave or number or price", isStrong: false, matches: { action in
                         if case .nextRoot = action {
                             return true
                         };
@@ -2283,7 +2283,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("1e6068d1424a05119cdd245723a1379f5de7459c7cd9dfa32ecb5fcbb1915957", _build, [])
+        return ("743acaf4a5bfe5711e3c7b5f4b7d2a969eaefed946d03ca9abfbf25e522fee0f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -6,9 +6,10 @@ import SwiftTLAMacros
 /// Out loud: split the states into groups that reach one another, judge each group, and when part of a
 /// group might still work, split that part and judge its groups before the groups still waiting.
 ///
-/// This is `LivenessChecker.fairComponents` as a composition. The splitter is Tarjan's algorithm, run as
-/// its own process; the judge decides one group in one step. The caller removes edges it does not allow
-/// before it numbers the graph.
+/// The same search as `LivenessChecker.fairComponents`, as a composition; the checker still runs its own loop
+/// until it is switched to this model. The splitter is Tarjan's algorithm, run as its own process; the judge
+/// decides one group in one step. The caller removes edges it does not allow before it numbers the graph, and
+/// numbers each state's edges in the order the checker walks them, which fixes the order of the groups.
 @TLAModel(outputs: FairGroupSearchOutput.self)
 struct FairGroupSearch {
     enum Phase: String, CaseIterable, Sendable {
@@ -58,8 +59,8 @@ struct FairGroupSearch {
 
     /// One turn of the search: split the part a retry left, else judge the next group, else answer.
     ///
-    /// SPIKE: this wants to be `@Process run() { while try await judgeNext() {} }`, but a model that holds
-    /// members cannot have a process of its own yet, so the caller drives it, and promises to (`@Fair`).
+    /// This wants to be `@Process run() { while try await judgeNext() {} }`, but a model that holds members
+    /// cannot have a process of its own yet, so the caller drives it, and promises to (`@Fair`).
     @Fair @Action mutating func judgeNext() throws {
         try #when(phase == .searching && !splitter.asked)
         if !retry.isEmpty {
@@ -117,7 +118,8 @@ struct FairGroupSearch {
     }
 
     /// Promise `promise` holds in `group`: the group takes its action, or a weak promise is off somewhere in it,
-    /// or a strong one is off everywhere in it. Written again here, apart from the judge, so the claim checks it.
+    /// or a strong one is off everywhere in it. The judge's rule, stated over the configuration so the claim reads
+    /// no output of the judge. It cannot catch a wrong rule; the comparison with today's checker does.
     func keeps(_ promise: Int, in group: Set<Int>) -> Bool {
         let taken = group.contains { state in
             (offsets[state - 1]..<offsets[state]).contains { edge in
@@ -139,6 +141,11 @@ struct FairGroupSearch {
             !group.isEmpty && connected(group)
                 && (1..<conditionCount + 1).allSatisfy { promise in keeps(promise, in: group) }
         }
+    }
+
+    /// When the search answers, every state was judged: it is in a fair group or a rejected one.
+    @Invariant var everyStateIsJudged: Bool {
+        phase != .done || states(fair + rejected).count == nodeCount
     }
 
     /// A retry splits a strictly smaller part of the group it came from.

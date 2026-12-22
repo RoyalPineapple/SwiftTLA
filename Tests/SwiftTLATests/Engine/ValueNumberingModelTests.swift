@@ -79,15 +79,14 @@ struct ValueNumberingModelTests {
         var machine = try Machine.makeMachine(configuration: .init(code: [1], children: [[]], roots: [1]))
         let expected = FormalActionCall(name: "number", arguments: [])
         #expect(try machine.formalCall(for: .numberNode) == expected)
-        #expect(try Machine._systemFormalCall(for: .numberNode) == expected)
-        // A step of the process is no input: nothing outside sends it.
+        // A step of the process is no input: nothing outside sends it, and a model holding this one cannot call it.
         #expect(Machine._inputNames["numberNode"] == nil)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try Machine._systemFormalCall(for: .numberNode) }
 
-        try machine.step(.nextRoot)
-        try machine.step(.startWalk)
-        try machine.step(.descend)
-        try machine.step(.leave)
-        try machine.step(.numberNode)
+        for step in [Machine.Action.nextRoot, .startWalk, .descend, .leave, .numberNode] {
+            #expect(try machine.enabledActions() == [step])
+            try machine.step(step)
+        }
         #expect(machine.state.number == 1)
         let projection = try machine.formalProjection(of: machine.snapshot)
         let token = try #require(TLAStateProjection.Token(validating: field))

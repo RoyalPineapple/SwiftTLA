@@ -108,20 +108,20 @@ struct TarjanSplitter {
         path.append(state)
     }
 
-    /// The states `state` reaches inside the request, by at most `rounds` edges.
-    func reach(_ seen: Set<Int>, rounds: Int) -> Set<Int> {
-        let next = Set((1..<nodeCount + 1).filter { state in
+    /// The states of the request that `seen` reaches, by at most `rounds` edges.
+    func reachable(from seen: Set<Int>, rounds: Int) -> Set<Int> {
+        let wider = Set((1..<nodeCount + 1).filter { state in
             nodes.contains(state) && (seen.contains(state) || seen.contains { source in
                 (offsets[source - 1]..<offsets[source]).contains { edge in targets[edge] == state }
             })
         })
-        return rounds == 0 ? seen : reach(next, rounds: rounds - 1)
+        return rounds == 0 ? seen : reachable(from: wider, rounds: rounds - 1)
     }
 
     /// The states of the request that reach `state` and that `state` reaches: its strongly connected component.
     func component(of state: Int) -> Set<Int> {
-        let ahead = reach(Set([state]), rounds: nodeCount)
-        return Set(ahead.filter { other in reach(Set([other]), rounds: nodeCount).contains(state) })
+        let ahead = reachable(from: Set([state]), rounds: nodeCount)
+        return Set(ahead.filter { other in reachable(from: Set([other]), rounds: nodeCount).contains(state) })
     }
 
     /// Every state on the stack has been reached and is in no finished group.

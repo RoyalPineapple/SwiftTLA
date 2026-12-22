@@ -166,7 +166,8 @@ struct MutantFairGroupSearch {
     }
 
     /// Promise `promise` holds in `group`: the group takes its action, or a weak promise is off somewhere in it,
-    /// or a strong one is off everywhere in it. Written again here, apart from the judge, so the claim checks it.
+    /// or a strong one is off everywhere in it. The judge's rule, stated over the configuration so the claim reads
+    /// no output of the judge. It cannot catch a wrong rule; the comparison with today's checker does.
     func keeps(_ promise: Int, in group: Set<Int>) -> Bool {
         let taken = group.contains { state in
             (offsets[state - 1]..<offsets[state]).contains { edge in
@@ -188,6 +189,11 @@ struct MutantFairGroupSearch {
             !group.isEmpty && connected(group)
                 && (1..<conditionCount + 1).allSatisfy { promise in keeps(promise, in: group) }
         }
+    }
+
+    /// When the search answers, every state was judged: it is in a fair group or a rejected one.
+    @Invariant var everyStateIsJudged: Bool {
+        phase != .done || states(fair + rejected).count == nodeCount
     }
 
     /// A retry splits a strictly smaller part of the group it came from.
@@ -310,7 +316,8 @@ struct UnpromisedFairGroupSearch {
     }
 
     /// Promise `promise` holds in `group`: the group takes its action, or a weak promise is off somewhere in it,
-    /// or a strong one is off everywhere in it. Written again here, apart from the judge, so the claim checks it.
+    /// or a strong one is off everywhere in it. The judge's rule, stated over the configuration so the claim reads
+    /// no output of the judge. It cannot catch a wrong rule; the comparison with today's checker does.
     func keeps(_ promise: Int, in group: Set<Int>) -> Bool {
         let taken = group.contains { state in
             (offsets[state - 1]..<offsets[state]).contains { edge in
@@ -332,6 +339,11 @@ struct UnpromisedFairGroupSearch {
             !group.isEmpty && connected(group)
                 && (1..<conditionCount + 1).allSatisfy { promise in keeps(promise, in: group) }
         }
+    }
+
+    /// When the search answers, every state was judged: it is in a fair group or a rejected one.
+    @Invariant var everyStateIsJudged: Bool {
+        phase != .done || states(fair + rejected).count == nodeCount
     }
 
     /// A retry splits a strictly smaller part of the group it came from.

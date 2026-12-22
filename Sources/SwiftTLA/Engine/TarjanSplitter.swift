@@ -107,20 +107,20 @@ struct TarjanSplitter {
         path.append(state)
     }
 
-    /// The states `state` reaches inside the request, by at most `rounds` edges.
-    func reach(_ seen: Set<Int>, rounds: Int) -> Set<Int> {
-        let next = Set((1..<nodeCount + 1).filter { state in
+    /// The states of the request that `seen` reaches, by at most `rounds` edges.
+    func reachable(from seen: Set<Int>, rounds: Int) -> Set<Int> {
+        let wider = Set((1..<nodeCount + 1).filter { state in
             nodes.contains(state) && (seen.contains(state) || seen.contains { source in
                 (offsets[source - 1]..<offsets[source]).contains { edge in targets[edge] == state }
             })
         })
-        return rounds == 0 ? seen : reach(next, rounds: rounds - 1)
+        return rounds == 0 ? seen : reachable(from: wider, rounds: rounds - 1)
     }
 
     /// The states of the request that reach `state` and that `state` reaches: its strongly connected component.
     func component(of state: Int) -> Set<Int> {
-        let ahead = reach(Set([state]), rounds: nodeCount)
-        return Set(ahead.filter { other in reach(Set([other]), rounds: nodeCount).contains(state) })
+        let ahead = reachable(from: Set([state]), rounds: nodeCount)
+        return Set(ahead.filter { other in reachable(from: Set([other]), rounds: nodeCount).contains(state) })
     }
 
     /// Every state on the stack has been reached and is in no finished group.
@@ -287,7 +287,7 @@ struct TarjanSplitter {
         public typealias Configuration = TarjanSplitter.Configuration
         public typealias Effects = TarjanSplitter.Effects
         fileprivate static var _configurationIdentity: String {
-            "e28d72bd1102aeb0c574695b4d83a0c2ae65bc709606e2524e166a3a6ba373fd"
+            "4b400b98c3c83c611aceaeb824ef67a3c702cced9ae0d88bca76599538e697e6"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -337,7 +337,7 @@ struct TarjanSplitter {
             "TarjanSplitter"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "e28d72bd1102aeb0c574695b4d83a0c2ae65bc709606e2524e166a3a6ba373fd"
+            "4b400b98c3c83c611aceaeb824ef67a3c702cced9ae0d88bca76599538e697e6"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1551,7 +1551,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("2c2181d3e28a3b37c9b41dacbf058144b1d7a721b59c568a8f380a9ee71fce67", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
+        return ("dd95380c1caa56ee4cfa96713310e133b20b35331145028bd3b981016e922803", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1568,12 +1568,12 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:16c5149674141740")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:85b9d08fa75f5199")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TarjanSplitter", "16c5149674141740")
+        ("TarjanSplitter", "85b9d08fa75f5199")
     }
 
     func _swiftTLAChecks_split(_ nodes: @autoclosure () -> Set<Int>) throws {
