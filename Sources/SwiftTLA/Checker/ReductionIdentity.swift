@@ -55,22 +55,34 @@ enum ReductionIdentity {
     #else
     /// The GNU build ID of each mapped executable file. A file replaced since it was mapped has no identity.
     private static func loadedImages() -> [String]? {
-        guard let maps = try? String(contentsOfFile: "/proc/self/maps", encoding: .utf8) else { return nil }
-        var paths = Set<String>()
-        for line in maps.split(separator: "\n") {
-            let fields = line.split(separator: " ", maxSplits: 5, omittingEmptySubsequences: true)
-            guard fields.count == 6, fields[1].contains("x") else { continue }
-            let path = fields[5].trimmingCharacters(in: .whitespaces)
-            guard path.hasPrefix("/") else { continue }
-            guard !path.hasSuffix(" (deleted)") else { return nil }
-            paths.insert(path)
-        }
+        guard let paths = executableFiles(), !paths.isEmpty else { return nil }
         var images: [String] = []
         for path in paths {
-            guard let id = buildID(path) else { return nil }
+            guard !path.hasSuffix(" (deleted)"), let id = buildID(path) else { return nil }
             images.append("image:" + id)
         }
         return images
+    }
+
+    /// The files this process has mapped as code. The kernel returns `/proc/self/maps` a page at a time, so it is
+    /// read to its end: `String(contentsOfFile:)` stops after the first page, wherever that page happens to end.
+    static func executableFiles() -> Set<String>? {
+        guard let file = FileHandle(forReadingAtPath: "/proc/self/maps") else { return nil }
+        defer { try? file.close() }
+        var maps = Data()
+        do {
+            while let page = try file.read(upToCount: 1 << 16), !page.isEmpty { maps.append(page) }
+        } catch {
+            return nil
+        }
+        var paths = Set<String>()
+        for line in String(decoding: maps, as: UTF8.self).split(separator: "\n") {
+            let fields = line.split(separator: " ", maxSplits: 5, omittingEmptySubsequences: true)
+            guard fields.count == 6, fields[1].contains("x") else { continue }
+            let path = fields[5].trimmingCharacters(in: .whitespaces)
+            if path.hasPrefix("/") { paths.insert(path) }
+        }
+        return paths
     }
 
     /// The `NT_GNU_BUILD_ID` note of the 64-bit little-endian ELF file at `path`.
