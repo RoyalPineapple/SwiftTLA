@@ -14,7 +14,7 @@ The checker explores the same generated machine your app runs, and that machine 
 
 There’s a line out the door. Does everyone who pays get a sandwich?
 
-No test can answer that: a test stops, and the question is about forever. Say it as a computed `Bool`: however busy it gets, the line empties again.
+No test can answer that: a test stops, and the question is about forever. Say it as a computed `Bool`: however busy it gets, the line empties.
 
 ```swift
 @TLAModel(outputs: Counter.self)
@@ -35,12 +35,12 @@ struct Deli {
         nowServing += 1
     }
 
-    @AlwaysEventually var nobodyWaitsForever: Bool { waiting == 0 }
+    @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
 }
 ```
 
 ```text
-Deli violated nobodyWaitsForever.
+Deli violated lineEmpties.
 
 Trace
   0. start: nextTicket: 0, nowServing: 0
@@ -49,7 +49,7 @@ Trace
   From state 1 on, nothing happens: the state stays as it is forever.
 ```
 
-One customer pays, and the deli just sits there: nothing makes anyone call `serve()`. Make the counter the deli’s own process and the promise holds. [The Infinite Deli](Documentation/WhatsTrueOverTime.md) builds the whole deli one check at a time, then lets the customers keep coming.
+One customer pays, and the deli just sits there: nothing makes anyone call `serve()`. Make the counter the deli’s own process and the line empties. [The Infinite Deli](Documentation/WhatsTrueOverTime.md) builds the whole deli one check at a time, then lets the customers keep coming.
 
 ## Two buyers, one seat
 

@@ -53,7 +53,7 @@ struct DeliTests {
     @Test("with nothing to make the counter call anyone, a customer pays and the deli sits there")
     func ignored() async throws {
         let report = try await Self.steps()[2]
-        #expect(report.outcome == .violated("nobodyWaitsForever"))
+        #expect(report.outcome == .violated("lineEmpties"))
         let last = try #require(report.trace?.steps.last?.state)
         #expect(last["nextTicket"] != last["nowServing"])
     }

@@ -30,7 +30,7 @@ Lock ok 12
 Peterson ok 42
 # The deli of "What's true over time". States counted by hand: nextTicket 0 to 5, nowServing 0 to nextTicket.
 # Nothing makes the counter call anyone: a customer pays and the deli sits there.
-Deli violates nobodyWaitsForever
+Deli violates lineEmpties
 # The counter is the deli's own process. 21 ticket pairs; the sandwich just handed over is part of the state
 # (10 more), and the counter's last turn, from "no more customers" to finished, is one more.
 CounterDeli ok 32

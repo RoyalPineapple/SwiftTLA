@@ -89,14 +89,14 @@ Witness: everyoneCanGetASandwich is reached
 
 “Can” isn’t much of a promise to someone who has paid. Temporal checks are about the whole run: they must come true along the way, whichever way the run goes.
 
-**Nobody who pays waits forever.** However busy it gets, the line empties again:
+**The line empties.** However busy it gets, sooner or later nobody is waiting:
 
 ```swift
-@AlwaysEventually var nobodyWaitsForever: Bool { waiting == 0 }
+@AlwaysEventually var lineEmpties: Bool { waiting == 0 }
 ```
 
 ```text
-Deli violated nobodyWaitsForever.
+Deli violated lineEmpties.
 ...
 Trace
   0. start: nextTicket: 0, nowServing: 0
@@ -132,7 +132,7 @@ Now `pay()` is the only way in, and a sandwich is the only way out.
 ```text
 CounterDeli held: every checked claim holds.
 ...
-  Claims: everyoneCanGetASandwich reached, nobodyWaitsForever held, servesInOrder held
+  Claims: everyoneCanGetASandwich reached, lineEmpties held, servesInOrder held
 ...
   Fairness: weak serve
 ```
@@ -156,12 +156,12 @@ Oh no, the customers love our sandwiches. They tell their friends, and people ne
 
 `@Fair` is the same kind of promise, made about the world outside: whenever someone can pay, someone eventually does. The model can’t make customers come. It takes your word for it. The counter never closes, and “everyone” no longer has a number, so the check that counts to five goes.
 
-This goes on forever, and the staff never get a break. It goes on forever for the checker too: every new ticket is a state it has never seen.
+This goes on forever. The line may never empty, and the staff never get a break. It goes on forever for the checker too: every new ticket is a state it has never seen.
 
 ```text
 EndlessDeli did not finish: the search reached its limit of 10000 states.
 ...
-  Claims: nobodyWaitsForever undetermined, servesInOrder undetermined
+  Claims: lineEmpties undetermined, servesInOrder undetermined
 ```
 
 The checker says it doesn’t know. It never says “held” about a search it didn’t finish.
@@ -230,16 +230,12 @@ Now the line drains, and the day has an end:
 ```text
 ClosingDeli held: every checked claim holds.
 ...
-  Claims: everySandwichCanBeSold reached, nobodyPaysForNothing held, nobodyWaitsForever held, servesInOrder held, staffGoHome held
+  Claims: everySandwichCanBeSold reached, lineEmpties held, nobodyPaysForNothing held, servesInOrder held, staffGoHome held
 ...
   Distinct states: 22652
 ```
 
 Every sandwich gets sold, everyone who paid gets one, and the staff go home.
-
-## One more question
-
-**How would this work without the ticket machine?** Leslie Lamport worked it out in 1974. [Visit the bakery →](https://github.com/RoyalPineapple/SwiftTLA/blob/main/Examples/Sources/UpstreamPorts/Bakery/Bakery.swift)
 
 ## The words
 
@@ -256,3 +252,7 @@ Every sandwich gets sold, everyone who paid gets one, and the staff go home.
 Each mark sits on a computed `Bool`. A move check is not asked about the start, which has no move before it.
 
 A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read them from state, such as the customers inside: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.
+
+## One more question
+
+**How would this work without the ticket machine?** Leslie Lamport worked it out in 1974. [Visit the bakery →](https://github.com/RoyalPineapple/SwiftTLA/blob/main/Examples/Sources/UpstreamPorts/Bakery/Bakery.swift)

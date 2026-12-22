@@ -34,7 +34,7 @@ package struct Deli {
 
     @Reachable package var everyoneCanGetASandwich: Bool { nowServing == 5 }
 
-    @AlwaysEventually package var nobodyWaitsForever: Bool { waiting == 0 }
+    @AlwaysEventually package var lineEmpties: Bool { waiting == 0 }
 }
 
 /// The same deli, where the counter is the deli's own process, so the runtime keeps it going.
@@ -65,7 +65,7 @@ package struct CounterDeli {
 
     @Reachable package var everyoneCanGetASandwich: Bool { nowServing == 5 }
 
-    @AlwaysEventually package var nobodyWaitsForever: Bool { waiting == 0 }
+    @AlwaysEventually package var lineEmpties: Bool { waiting == 0 }
 }
 
 /// There are 150 sandwiches, and the customers keep coming.
@@ -130,7 +130,7 @@ package struct ClosingDeli {
 
     @Reachable package var everySandwichCanBeSold: Bool { sandwiches == 0 }
 
-    @AlwaysEventually package var nobodyWaitsForever: Bool { waiting == 0 }
+    @AlwaysEventually package var lineEmpties: Bool { waiting == 0 }
 
     @EventuallyAlways package var staffGoHome: Bool { waiting == 0 && sandwiches == 0 }
 }
