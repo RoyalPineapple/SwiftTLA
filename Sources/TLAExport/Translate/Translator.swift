@@ -270,9 +270,9 @@ final class Translator {
             return try members(operands[0], scope)
         case .apply(.dictValues, let operands):
             let function = try self.expression(operands[0], scope)
-            let key = TLA.name(names.position)
+            let key = position()
             return Translated(
-                tla: .map(.apply(function.tla, [key]), names.position, in: .prefix(.domain, function.tla)), defined: function.defined)
+                tla: .map(.apply(function.tla, [.name(key)]), key, in: .prefix(.domain, function.tla)), defined: function.defined)
         case .field(let id): return plain(scope.assigned[id.index] ?? current(id.index))
         case .constant(let id): return plain(.name(names.constants[id.index]))
         case .setting(let id): return plain(.name(names.settings[id.index]))
@@ -373,21 +373,23 @@ final class Translator {
         if case .range = collection.type {
             return try range(collection, scope, as: .mapped(bound, self.expression(body, scope)))
         }
-        let source = try self.expression(collection, scope), each = try self.expression(body, scope)
+        let source = try self.expression(collection, scope)
         if case .set = collection.type {
+            let each = try self.expression(body, scope)
             return Translated(
                 tla: .map(each.tla, bound, in: source.tla),
                 defined: Defined.all([source.defined, Defined.forEach(bound, in: source.tla, each.defined)]))
         }
         // A sequence keeps its positions: the new one has the mapped element at each.
         modules.insert(.sequences)
-        let position = TLA.name(names.position)
+        let position = self.position()
+        let each = try insidePositions { () throws(ExportDefect) -> Translated in try self.expression(body, scope) }
         let positions = TLA.prefix(.domain, source.tla)
-        let element = TLA.apply(source.tla, [position])
+        let element = TLA.apply(source.tla, [.name(position)])
         return Translated(
-            tla: .function(names.position, in: positions, .letIn(bound, element, each.tla)),
+            tla: .function(position, in: positions, .letIn(bound, element, each.tla)),
             defined: Defined.all([
-                source.defined, Defined.forEach(names.position, in: positions, Defined.binding(bound, element, each.defined))
+                source.defined, Defined.forEach(position, in: positions, Defined.binding(bound, element, each.defined))
             ]))
     }
 
@@ -672,9 +674,9 @@ final class Translator {
             return Translated(tla: .set(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined)))
         }
         let sequence = try expression(collection, scope)
-        let position = TLA.name(names.position)
+        let position = self.position()
         return Translated(
-            tla: .map(.apply(sequence.tla, [position]), names.position, in: .prefix(.domain, sequence.tla)), defined: sequence.defined)
+            tla: .map(.apply(sequence.tla, [.name(position)]), position, in: .prefix(.domain, sequence.tla)), defined: sequence.defined)
     }
 
     /// A starting value can depend on an earlier initial choice. Check its
@@ -699,6 +701,17 @@ final class Translator {
     }
 
     private var made = 0
+    private var openPositions = 0
+
+    /// The variable for a loop over positions: `i`, or a fresh name inside another such loop.
+    func position() -> TLAName { openPositions == 0 ? names.position : fresh("i") }
+
+    /// Translates the body of a loop that binds a position, so a loop inside it binds another name.
+    func insidePositions<Result>(_ body: () throws(ExportDefect) -> Result) throws(ExportDefect) -> Result {
+        openPositions += 1
+        defer { openPositions -= 1 }
+        return try body()
+    }
 
     /// A name the module does not use yet, for a variable the export binds itself.
     func fresh(_ wanted: String) -> TLAName {

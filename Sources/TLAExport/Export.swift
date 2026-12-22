@@ -345,7 +345,8 @@ extension Model {
             let domain: TLA? = take.address == nil ? nil : .prefix(.domain, queue)
             let parameters = domain == nil ? [] : [names.position]
             let arguments = parameters.map { TLA.name($0) }
-            let body = try sequencer.step(take.body, .init(parameters: arguments))
+            let step = { () throws(ExportDefect) in try sequencer.step(take.body, .init(parameters: arguments)) }
+            let body = domain == nil ? try step() : try translate.insidePositions(step)
             declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names, linked)))
             if domain != nil { queue = .apply(queue, arguments) }
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
