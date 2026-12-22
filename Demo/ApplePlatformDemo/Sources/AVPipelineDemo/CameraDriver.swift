@@ -1,6 +1,8 @@
 import AVFoundation
 @preconcurrency import AVPipeline
 
+// Carries out each output of the camera's machine with AVFoundation, and sends the result back as the next action.
+
 @MainActor
 final class CameraDriver {
     typealias EventSender = @MainActor (CameraWorkflow.Action) throws -> Void

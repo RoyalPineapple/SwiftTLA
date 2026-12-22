@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Mutation checks for the ordinary pinned-TLC evidence gate."""
 import contextlib
 import io

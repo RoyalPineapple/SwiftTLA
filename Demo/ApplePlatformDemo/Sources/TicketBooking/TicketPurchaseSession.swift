@@ -1,3 +1,6 @@
+// Runs one ticket office machine for the app. Each purchase begins a hold, waits for an asynchronous payment
+// authorization, and then approves or declines it; a failed or cancelled authorization releases the hold.
+
 extension TicketOffice {
     /// Application-side ownership of an asynchronous authorization. The generated machine owns the seat and holds.
     public actor PurchaseSession {

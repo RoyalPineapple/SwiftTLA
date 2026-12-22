@@ -13,7 +13,6 @@ package struct YoYoAllGraphsModel {
 
     package enum Reply: String, CaseIterable, Sendable {
         case yes, no
-        package static var defaultValue: Self { .no }
     }
 
     /// A message tagged by its `phase`: a value sent downstream, or a reply sent upstream.
