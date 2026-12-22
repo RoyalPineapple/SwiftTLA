@@ -165,7 +165,7 @@ struct NumberedDeli {
     static let guests: Set<Int> = [1, 2, 3]
     private(set) var fed: Set<Int> = []
 
-    @Fair(.each) @Action mutating func serve(@In(\Self.guests) guest: Int) throws {
+    @Fair(.each) @Action mutating func serve(@In(1...3) guest: Int) throws {
         try #when(guest != 3 && !fed.contains(guest))
         fed.insert(guest)
     }
