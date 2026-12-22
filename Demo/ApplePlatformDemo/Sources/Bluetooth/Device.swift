@@ -2,6 +2,9 @@ import Combine
 import CoreBluetooth
 import SwiftTLA
 
+// One peripheral's adapter: turns `CBPeripheral` callbacks and user taps into actions on the device's machine,
+// and carries out its outputs.
+
 @MainActor
 public final class Device: NSObject, ObservableObject, Identifiable, @preconcurrency CBPeripheralDelegate {
     public nonisolated let id: UUID

@@ -9,7 +9,6 @@ package struct NanoBlockchainModel {
         case h1, h2, h3, h4, h5, prv1, prv2, pub1, pub2, n1, n2
         @TLAName("NoHashVal") case noHash
         @TLAName("NoBlockVal") case noBlock
-        package static var defaultValue: Self { .noHash }
     }
 
     /// A block. The tag field is the published `type` string; the other fields are the published record fields.

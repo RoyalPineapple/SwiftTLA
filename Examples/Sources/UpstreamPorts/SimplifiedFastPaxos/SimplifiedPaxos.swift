@@ -10,7 +10,6 @@ package struct SimplifiedPaxosModel {
     }
     package enum Value: CaseIterable {
         case v1, v2, v3, none, any
-        package static let defaultValue = Self.none
     }
     package enum MessageKind: String, CaseIterable {
         case prepare = "P1a", promise = "P1b", proposal = "P2a", vote = "P2b"

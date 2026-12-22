@@ -1,8 +1,29 @@
 # Contributing to SwiftTLA
 
+## Build and test
+
+SwiftTLA needs Swift 6.2 or later. CI tests with debug assertions on and
+warnings as errors; run the fast core suite the same way:
+
+```sh
+swift test -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors \
+  --filter SwiftTLATests
+```
+
+CI's ordinary run adds `SwiftTLATestingTests`, `SwiftTLAGateTests`,
+`SwiftTLAExportTests` and `SwiftTLACheckedModelTests`, plus the documentation
+check (`python3 scripts/check-documentation.py`) and SwiftLint. The
+[testing guide](Tests/TESTING.md) lists every target. On macOS,
+`scripts/local-validation.sh` runs the same commands with memory limits and
+build isolation.
+
+## Reporting a bug
+
 For a bug, start with the smallest authored model and the operation that
 diverges. Include its starting state, configuration, selected checks or
 action, compiler version, SwiftTLA revision and first unexpected result.
+
+## Making a change
 
 Follow the [repository rules](AGENTS.md) for guarded commands and the
 [testing guide](Tests/TESTING.md) for selectors. Run the smallest check that

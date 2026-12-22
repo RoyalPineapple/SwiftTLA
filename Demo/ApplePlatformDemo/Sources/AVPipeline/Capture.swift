@@ -1,5 +1,7 @@
 import AVFoundation
 
+// The AVFoundation side of the camera: an actor that owns the capture session, starts it, and takes photos.
+
 private final class CameraPhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
     weak var capture: CameraCapture?
 

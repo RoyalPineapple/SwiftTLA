@@ -12,7 +12,6 @@ package struct KeyValueStoreModel {
         case x = "X", y = "Y", z = "Z", nilValue = "NIL"
         case missing, ok, error, get, insert, update, delete
 
-        package static var defaultValue: Self { .nilValue }
         package var tlaValue: TLAValue {
             switch self {
             case .x, .y, .z, .nilValue: .constant(rawValue)
