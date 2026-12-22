@@ -1009,18 +1009,23 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let conditions = try template.fairnessConditions()
             return _memberIDPool(MemberID<Machine.SystemModel>.self).flatMap { id in
                 conditions.map { condition -> MachineFairnessCondition<SystemSnapshot, Spec.Action> in
-                    let matches = condition.matches, changes = condition.changes
+                    let matches = condition.matches
+                    // Without a projection of its own, a step makes progress when it changes any variable of the
+                    // system, as the export's WF_vars says: its queues and the other members count too.
+                    let changes = condition.changes.map { projected -> @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool in
+                        { before, after in
+                            guard let first = before.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
+                            else { return false }
+                            // An owned handler can remove its sender in the same turn.
+                            guard let last = after.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
+                            else { return true }
+                            return try projected(first.snapshot, last.snapshot)
+                        }
+                    }
                     return (name: path(id.number) + "." + condition.name, isStrong: condition.isStrong, matches: {
                         guard let (copy, turn) = memberAction($0) else { return false }
                         return copy == id && matches(turn)
-                    }, changes: { before, after in
-                        guard let first = before.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
-                        else { return false }
-                        // An owned handler can remove its sender in the same turn.
-                        guard let last = after.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
-                        else { return true }
-                        return try changes?(first.snapshot, last.snapshot) ?? (first.snapshot != last.snapshot)
-                    })
+                    }, changes: changes)
                 }
             }
         }
@@ -1216,14 +1221,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return try state.machine(as: Machine.self).fairnessConditions().map { condition -> Condition in
                 let matches = condition.matches
-                let changes: TemporalPredicate
-                if let memberChanges = condition.changes {
-                    changes = { current, next in
-                        try memberChanges(current.members[index].machine(as: Machine.self).snapshot,
+                // Without a projection of its own, a step makes progress when it changes any variable of the system,
+                // as the export's WF_vars says: an owned member or a queued output counts as well as this member.
+                let changes = condition.changes.map { projected -> TemporalPredicate in
+                    { current, next in
+                        try projected(current.members[index].machine(as: Machine.self).snapshot,
                             next.members[index].machine(as: Machine.self).snapshot)
                     }
-                } else {
-                    changes = { current, next in current.members[index] != next.members[index] }
                 }
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
                     matches: { memberStep($0).map(matches) ?? false }, changes: changes)
