@@ -30,10 +30,16 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
         /// checked values.
         public let text: String
 
-        static func output(_ request: TransitionEffectObservation, from sender: String) throws -> Self {
+        static func output(_ request: TransitionEffectObservation, from sender: String, inputs: [String: String] = [:]) throws -> Self {
             try .init(sender: sender, receiver: request.address?.caller ?? "self", effect: request.baseName,
                       arguments: request.arguments.map { try $0.formalValue }, address: request.address,
-                      text: request.swiftText)
+                      text: request.swiftText(inputs: inputs))
+        }
+
+        /// The checked values identify a message. Its text is for a reader.
+        public static func == (left: Self, right: Self) -> Bool {
+            left.sender == right.sender && left.receiver == right.receiver && left.effect == right.effect
+                && left.arguments == right.arguments && left.address == right.address
         }
     }
 
@@ -88,9 +94,15 @@ extension SystemWire {
                   case .string(let name) = try action.formalValue else { throw TransitionEffectError.invalidRequest }
             return try .init(sender: request.address?.caller ?? "self", receiver: receiverRole(in: members), effect: name,
                              arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address,
-                             text: request.swiftText)
+                             text: request.swiftText(inputs: inputs))
         }
-        return try .output(request, from: senderRole(in: members))
+
+        /// The checked values identify a message. Its text is for a reader.
+        public static func == (left: Self, right: Self) -> Bool {
+            left.sender == right.sender && left.receiver == right.receiver && left.effect == right.effect
+                && left.arguments == right.arguments && left.address == right.address
+        }
+        return try .output(request, from: senderRole(in: members), inputs: members[linkedMember].inputNames)
     }
 }
 

@@ -871,6 +871,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let role: String
     let checksDeadlock: Bool
     let hasProcess: Bool
+    /// The formal name of each of the member's actions, by the name its author wrote.
+    let inputNames: [String: String]
     /// The member's claims, as the system names them.
     let properties: [Spec.Property]
     let invariantProperties: [Spec.Property]
@@ -931,6 +933,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         self.role = role
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
+        inputNames = Machine._inputNames
         isCopies = true
         provider = Machine.self as? any LinkedProvider.Type
         // Defer the lookup until after Spec.members has finished initialization.
@@ -1157,6 +1160,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         self.role = role
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
+        inputNames = Machine._inputNames
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
         isCopies = false

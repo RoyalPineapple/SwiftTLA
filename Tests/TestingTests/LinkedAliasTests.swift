@@ -16,6 +16,8 @@ struct LinkedAliasTests {
         #expect(delivered.map(\.sender) == [caller, "inventory", caller, "inventory"])
         #expect(delivered.map(\.receiver) == ["inventory", caller, "inventory", caller])
         #expect(delivered.map(\.effect) == ["Reserve", "_return_Reserve", "Reserve", "_return_Reserve"])
+        // The report names the call as the author wrote it, not by its @TLAName.
+        #expect(delivered.map(\.text) == ["reserve", "reserve returned true", "reserve", "reserve returned false"])
         #expect(delivered.map(\.arguments) == [[], [.bool(true)], [], [.bool(false)]])
         let addresses = delivered.compactMap(\.address)
         try #require(addresses.count == 4)
