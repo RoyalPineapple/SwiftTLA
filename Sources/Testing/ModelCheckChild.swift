@@ -262,6 +262,7 @@ extension CheckReport {
                   maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
                   depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
+        if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
     }
 }
 
@@ -300,6 +301,14 @@ struct SearchTraces<Machine: StateMachine> {
         case .counterexample, .incomplete:
             return nil
         }
+    }
+
+    /// For a claim made once for each id, the id whose promise the search found broken.
+    func violatedId(_ property: Machine.Property) throws -> String? {
+        guard case .exhausted(let graph) = search.outcome, let position = graph.temporalResults[property]?.conjunct,
+              let ids = try machine.temporalPropertyIds(checking: [property])[property], ids.indices.contains(position)
+        else { return nil }
+        return ids[position]
     }
 
     /// The steps to a reached state where no step is possible.

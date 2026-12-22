@@ -76,7 +76,8 @@ ports="$ROOT/Examples/Sources/UpstreamPorts"
     "$validation/ParameterizedRefinementCounter.swift" "$validation/RefinementScenarioCounter.swift" \
     "$validation/RecordUnionValues.swift" "$validation/SymmetryConformanceModels.swift" "$validation/StringLiteralModel.swift" \
     "$ports/TeachingConcurrency/TeachingConcurrency_Simple.swift" "$ports/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift" \
-    "$ports/locks_auxiliary_vars/Lock.swift" "$ports/locks_auxiliary_vars/Peterson.swift"
+    "$ports/locks_auxiliary_vars/Lock.swift" "$ports/locks_auxiliary_vars/Peterson.swift" \
+    "$ROOT/Tests/GateRecordFixtures/InfiniteDeli.swift"
 for file in "$EXPORTED"/*.tla "$EXPORTED"/*.cfg; do
     if [ -e "$WORK/${file##*/}" ]; then
         echo "duplicate comparison input ${file##*/}" >&2

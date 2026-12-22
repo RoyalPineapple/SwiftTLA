@@ -38,7 +38,7 @@ Plant a bug: after 7, the counter calls 9.
 The order check still holds: 9 comes after 7. Ann holds 8.
 
 ```text
-SkippingDeli violated everyoneEats.
+SkippingDeli violated everyoneEats[ann].
 
 Trace
   0. start: fed: [], nextTicket: 7, nowServing: 7, tickets: [:]

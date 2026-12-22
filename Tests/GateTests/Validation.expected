@@ -28,3 +28,12 @@ Lock ok 12
 # The two program counters determine the flags. Of 72 counter and turn
 # combinations, 42 are reachable after respecting the wait at a3.
 Peterson ok 42
+# The Infinite Deli (README, What's true over time). States counted by a separate breadth-first walk of each model.
+# At closing time everyone eats, in order, and the staff get a break.
+Deli ok 38
+# After 7 the counter calls 9: the order holds, and whoever holds 8 never eats.
+SkippingDeli violates everyoneEats
+# Serving whoever shouts can feed two customers forever while the third waits.
+ShoutingInfiniteDeli violates everyoneEats
+# Serving the front of the line feeds everyone, but the line can stay full forever.
+InfiniteDeli violates staffGetABreak

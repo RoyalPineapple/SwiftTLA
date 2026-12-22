@@ -89,8 +89,6 @@ package struct ShoutingInfiniteDeli {
     @AlwaysEventually package var everyoneEats: [Customer: Bool] {
         Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, !line.contains(customer)) })
     }
-
-    @AlwaysEventually package var staffGetABreak: Bool { line.isEmpty }
 }
 
 /// The deli that never closes, where a ticket is a place in line: the counter serves the front of the line.

@@ -112,6 +112,8 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// A warning when the SwiftTLAGate build record is missing or out of date.
     public internal(set) var gateNotice: String?
     public let outcome: Outcome
+    /// For a violated claim made once for each id, the id whose promise fails: `ann` in `everyoneEats[ann]`.
+    public internal(set) var violatedId: String?
     /// Every checked claim by its Swift name, with what the search found. A member's claim is `role.name`.
     public let claims: [String: ClaimResult]
     /// The model's claims that `claims:` left out, sorted. They were not evaluated at all.

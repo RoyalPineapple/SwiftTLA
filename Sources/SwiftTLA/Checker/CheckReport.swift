@@ -49,7 +49,8 @@ extension GeneratedModelFields {
 
 /// A value as a report shows it: cases by their own names, a set's and a dictionary's members in one order every run.
 /// Swift prints the members of a collection by their full type names, in hash order.
-package func _reportValue(_ value: Any) -> String {
+@_documentation(visibility: internal)
+public func _reportValue(_ value: Any) -> String {
     let mirror = Mirror(reflecting: value)
     switch mirror.displayStyle {
     case .optional:

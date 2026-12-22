@@ -64,6 +64,8 @@ public protocol StateMachine: Sendable {
     /// A nil change predicate selects equality of the complete snapshot.
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>]
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>]
+    /// For a claim made once for each id, each id as a report shows it, in the order of the claim's conjunction.
+    func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]]
     /// `level` is the behavior length: 1 for an initial state, then one per transition.
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property]
     static var invariantProperties: [Property] { get }
@@ -136,6 +138,9 @@ public protocol StateMachine: Sendable {
 }
 
 extension StateMachine {
+    /// A machine whose claims are each made once.
+    public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] { [:] }
+
     @_documentation(visibility: internal)
     public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {}
 

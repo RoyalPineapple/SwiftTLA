@@ -64,6 +64,8 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
     public let enabledActions: [String: [State: Bool]]
     public let fairComponents: [Set<State>]
     public let rejectedComponents: [Set<State>]
+    /// For a conjunction of claims, one per id, the position of the claim this analysis is about.
+    public let conjunct: Int?
 
     public init(
         status: TemporalAnalysisStatus,
@@ -72,8 +74,10 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
         safetyPrefix: TemporalSafetyPrefix<State, Action>? = nil,
         enabledActions: [String: [State: Bool]] = [:],
         fairComponents: [Set<State>] = [],
-        rejectedComponents: [Set<State>] = []
+        rejectedComponents: [Set<State>] = [],
+        conjunct: Int? = nil
     ) {
+        self.conjunct = conjunct
         self.status = status
         self.reason = reason
         self.witness = witness
@@ -102,10 +106,16 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
             },
             enabledActions: enabledActions.mapValues(values),
             fairComponents: fairComponents.map { try Set($0.map(state)) },
-            rejectedComponents: rejectedComponents.map { try Set($0.map(state)) }
+            rejectedComponents: rejectedComponents.map { try Set($0.map(state)) },
+            conjunct: conjunct
         )
     }
 
+    /// This analysis as the result of the claim at `position` of a conjunction.
+    func at(_ position: Int) -> Self {
+        .init(status: status, reason: reason, witness: witness, safetyPrefix: safetyPrefix, enabledActions: enabledActions,
+            fairComponents: fairComponents, rejectedComponents: rejectedComponents, conjunct: position)
+    }
 }
 
 /// Bounded liveness checking over `[][Next]_vars` behaviors.
@@ -209,8 +219,8 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             case .conjunction:
                 guard case .all(let conditions) = condition else { preconditionFailure("Expected a conjunction") }
                 var pending: TemporalAnalysis<State, Action?>?
-                for condition in conditions {
-                    let result = try check(condition)
+                for (position, condition) in conditions.enumerated() {
+                    let result = try check(condition).at(position)
                     switch TemporalPolicy.select(previous: pending?.status.policyStatus ?? .none,
                         child: result.status.policyStatus, conditional: false) {
                     case .stop: return result

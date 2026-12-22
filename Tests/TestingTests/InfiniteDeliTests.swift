@@ -31,6 +31,7 @@ struct InfiniteDeliTests {
         let report = try await Self.violates("everyoneEats") {
             try await #check(SkippingDeli.self, claims: \.everyoneEats)
         }
+        #expect(report?.violatedId == "ann")
         print(report.map(String.init(describing:)) ?? "")
     }
 
@@ -39,6 +40,7 @@ struct InfiniteDeliTests {
         let report = try await Self.violates("everyoneEats") {
             try await #check(ShoutingInfiniteDeli.self, claims: \.everyoneEats)
         }
+        #expect(report?.violatedId == "ann")
         print(report.map(String.init(describing:)) ?? "")
     }
 
@@ -49,6 +51,7 @@ struct InfiniteDeliTests {
         let report = try await Self.violates("staffGetABreak") {
             try await #check(InfiniteDeli.self, claims: \.staffGetABreak)
         }
+        #expect(report?.violatedId == nil)
         print(report.map(String.init(describing:)) ?? "")
     }
 }

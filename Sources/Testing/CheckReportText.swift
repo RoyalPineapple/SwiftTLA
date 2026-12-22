@@ -73,7 +73,7 @@ enum CheckReportText {
             }
             return "\(model) held: every checked claim holds."
         case .violated(let claim):
-            return "\(model) violated \(claim)."
+            return "\(model) violated \(claim)" + (report.violatedId.map { "[\($0)]" } ?? "") + "."
         case .stopped:
             return "\(model) stopped: the search reached a state where a process has not finished and no step is possible."
         case .crashed(let crash):

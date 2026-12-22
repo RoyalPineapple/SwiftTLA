@@ -95,7 +95,7 @@ Claims: servesCustomersInOrder held
 Ann holds 8.
 
 ```text
-SkippingDeli violated everyoneEats.
+SkippingDeli violated everyoneEats[ann].
 
 Trace
   0. start: fed: [], nextTicket: 7, nowServing: 7, tickets: [:]
@@ -138,7 +138,7 @@ struct ShoutingInfiniteDeli {
 ```
 
 ```text
-ShoutingInfiniteDeli violated everyoneEats.
+ShoutingInfiniteDeli violated everyoneEats[ann].
 
 Trace
   0. start: line: []
