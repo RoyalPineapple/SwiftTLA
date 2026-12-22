@@ -9,16 +9,6 @@ extension TLASpec {
 
   func loweredSourceModel() throws -> TLASpec {
     if let diagnostic = diagnostics.first { throw diagnostic }
-    guard sourceAlgorithms.count <= 1 else {
-      throw CompilationDiagnostic(
-        code: .duplicateAlgorithm,
-        stage: .validation,
-        path: "algorithms",
-        expected: "one process definition per model",
-        actual: "\(sourceAlgorithms.count) lowered algorithm declarations",
-        nextSafeAction: "Use one @Process method on the model struct."
-      )
-    }
     try validateAlgorithmPlacements()
     // A procedure that no step calls is accepted and not compiled, the same as a definition nothing uses.
     // It is still validated as written.
@@ -67,6 +57,7 @@ extension TLASpec {
     }
 
     if algorithmPhase == .source {
+      var allFinished: StateExpr?
       for algorithm in sourceAlgorithms {
         try algorithm.requireValid()
         let enclosingStateNames = Set(variables.map(\.name))
@@ -82,6 +73,22 @@ extension TLASpec {
           let completeVariables = variables + lowered.variables
           lowered.actions = lowered.actions.map { $0.completingFrame(variables: completeVariables) }
         }
+        if sourceAlgorithms.count > 1 {
+          // Each process keeps its own counter. The model stops only once every process has finished.
+          // Claims read it by the name of the process's position field.
+          let name = AlgorithmLowerer.counterName(ofProcess: resolved.name)
+          guard let index = lowered.variables.firstIndex(where: { $0.origin == .programCounter }),
+                !(variables + lowered.variables).contains(where: { $0.name == name }) else {
+            throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "algorithms.\(resolved.name)",
+              expected: "a position for each of several processes", actual: "a process without a position of its own",
+              nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
+          }
+          lowered.variables[index] = NamedVar(name: name, initialization: lowered.variables[index].initialization,
+            origin: .programCounter)
+          lowered.actions.removeAll(where: \.isTermination)
+          let finished = AlgorithmLowerer.finished(resolved, counter: .variable(name))
+          allFinished = allFinished.map { .and($0, finished) } ?? finished
+        }
         variables += lowered.variables
         actions += lowered.actions
         invariants += lowered.invariants
@@ -91,6 +98,10 @@ extension TLASpec {
         formalOperatorDefinitions += algorithm.model.formalOperatorDefinitions
         constraints += lowered.constraints
         actionConstraints += lowered.actionConstraints
+      }
+      if let allFinished {
+        actions.append(NamedAction(name: CompilerControlSymbol.terminatingAction.rawValue, body: .guard_(allFinished),
+          isTermination: true))
       }
     }
 

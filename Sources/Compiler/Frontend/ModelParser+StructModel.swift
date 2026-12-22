@@ -74,7 +74,7 @@ private extension SwiftTLACheckedModel.Model {
             result[name] = Set(dependencies[index].map { names[$0] })
         }
         for index in names.indices { register(names[index], index) }
-        if let process = declaration.process {
+        for process in declaration.processes {
             for (turn, index) in zip(process.plan.turns, process.checked.steps) {
                 register(turn.action, index)
             }
@@ -126,7 +126,7 @@ extension ParserSession {
         }
         registerAuthoredFields(into: &components, reserving: Set(model.actions.compactMap { $0.input?.name.tla }))
         // The family validator reports an invalid parameter type at its declaration.
-        if let parameter = model.process?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
+        if let parameter = model.soleProcess?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
             sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
         }
         for (name, body) in model.derived {
@@ -147,7 +147,7 @@ extension ParserSession {
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
                     && method.signature.effectSpecifiers?.asyncSpecifier == nil
-                    && model.process?.turnsByName[method.name.text] == nil
+                    && !model.processes.contains { $0.turnsByName[method.name.text] != nil }
             }
         }
         let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))
@@ -166,7 +166,7 @@ extension ParserSession {
             components.diagnostics.append(error)
             return components
         }
-        if let process = model.process {
+        for process in model.processes {
             do {
                 try registerProcess(process, model: model, into: &components)
             } catch let error as SourceParseDiagnostic {

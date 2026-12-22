@@ -134,7 +134,7 @@ extension SwiftEmitter {
                 (.controlLocation($0.id), ".location\($0.id.ordinal)", $0.renderedName)
             }
         } else {
-            guard model.surface.authoredStruct?.process == nil,
+            guard authoredProcesses.isEmpty,
                   let field = program.layout.variables.first(where: { $0.declaration.name == "pc" }),
                   case .named(let type) = program.variableTypes[field.id],
                   let cases = program.enums.cases[type], !cases.isEmpty,
@@ -150,12 +150,12 @@ extension SwiftEmitter {
             let terminal = action.isTermination
                 || (counters.isEmpty && name == CompilerControlSymbol.terminatingAction.rawValue)
             let position: CompiledValue?
-            if model.surface.authoredStruct?.process?.plan != nil {
+            if authoredProcesses.first?.plan != nil {
                 // A checked turn already names its entry. Never infer one for
                 // an independent input from the conditions in its body.
                 if terminal {
-                    position = model.finishedLocation.map { .controlLocation($0.id) }
-                } else if let index = authoredMethod(of: action.id)?.turnIndex, let id = try? location(ofTurn: index) {
+                    position = model.finishedLocations.first.flatMap { $0 }.map { .controlLocation($0.id) }
+                } else if let turn = authoredMethod(of: action.id)?.turn, let id = try? location(ofTurn: turn) {
                     position = .controlLocation(id)
                 } else {
                     position = nil
@@ -265,11 +265,11 @@ extension SwiftEmitter {
     /// machine's state is the struct's stored properties and, for a process, where the process stands.
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
         guard let authored = model.surface.authoredStruct,
-              authored.process?.plan?.storesFrames != true,
+              authored.processes.first?.plan?.storesFrames != true,
               plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
-        return (authored.process == nil) == counterInState
+        return authored.processes.isEmpty == counterInState
             && program.layout.variables.allSatisfy { stateMemberNames[$0.id] != nil || $0.id == plan.counter }
     }
 
@@ -277,11 +277,12 @@ extension SwiftEmitter {
     /// it can refuse or throw after it writes, it makes a choice, it takes an argument, or it asks `isEnabled`.
     func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
-              let (name, labels, index) = authoredMethod(of: step.compiledAction), labels.isEmpty,
+              let (name, labels, place) = authoredMethod(of: step.compiledAction), labels.isEmpty,
               authored.inPlaceSteps.contains(name),
               !asksEnabledness(step.compiledAction) else { return nil }
-        guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
-        guard let index else { return nil }
+        // Only a model with one process has a run of this shape.
+        guard let process = authored.processes.first else { return InPlaceTurn(method: name, turn: nil) }
+        guard let index = place?.index else { return nil }
         switch process.turns[index].resultKind {
         case .unit: return InPlaceTurn(method: name, turn: (index, false))
         case .boolean: return InPlaceTurn(method: name, turn: (index, true))
@@ -343,13 +344,13 @@ extension SwiftEmitter {
                 """)
                 continue
             }
-            guard let process = authored.process, let checked = process.plan, checked.turns.indices.contains(turn.index)
+            guard let process = authored.processes.first, let checked = process.plan, checked.turns.indices.contains(turn.index)
             else { throw unsupported("an in-place process turn without a checked plan") }
             let paths = checked.turns[turn.index]
             func destination(_ statements: [Stmt]?) throws -> String {
                 guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
                       field == process.position else { throw unsupported("an in-place step without one destination") }
-                return try checkedDestination(value, process: process)
+                return try checkedDestination(value, process: 0)
             }
             // Both the in-place and ordinary step use the compiler-resolved destinations. Assigning the location cannot
             // fail after the authored step writes.

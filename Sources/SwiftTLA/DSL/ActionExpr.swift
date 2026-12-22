@@ -30,11 +30,14 @@ package enum ActionDefinition: Hashable, Sendable {
 /// One checked process turn. Its authored method and continuation publish
 /// the entire snapshot together.
 package struct AuthoredTurn: Hashable, Sendable {
+    /// The process, by its place among the model's processes, and the turn's place in its plan.
+    package let process: Int
     package let index: Int
     package let method: String
     package let identity: String
 
-    package init(index: Int, method: String, identity: String) {
+    package init(process: Int, index: Int, method: String, identity: String) {
+        self.process = process
         self.index = index
         self.method = method
         self.identity = identity

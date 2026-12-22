@@ -129,22 +129,46 @@ extension Gate {
     /// The fields to copy when resuming an existing machine. The process counter
     /// and saved values belong to the machine, outside the author's State.
     package struct NativeStorage {
-        package enum Position {
-            case single
-            case family(TypeSyntax)
+        /// Where one process stands, as the author's struct stores it. One process stores it in `_swiftTLAPosition` of
+        /// type `Position`; with several, each stores its own, `_swiftTLAPosition_coordinator` of type
+        /// `CoordinatorPosition`.
+        package struct Position {
+            /// Empty for one process; `_coordinator` for the process `coordinator` among several. Every generated name
+            /// that belongs to one process ends with it.
+            package let suffix: String
+            /// The process's position enum.
+            package let type: String
+            /// The author's spelling of a family key, including type aliases.
+            package let family: TypeSyntax?
+            /// The loading initializer's argument label and the storage's name.
+            package var label: String { "position" + suffix }
+            package var storage: String { "_swiftTLAPosition" + suffix }
+
+            package init(_ process: FunctionDeclSyntax, several: Bool) {
+                suffix = Self.suffix(of: process.name.text, several: several)
+                type = several ? ProcessReader.positionType(of: Name(process.name.text)) : "Position"
+                family = process.signature.parameterClause.parameters.first?.type
+            }
+
+            package static func suffix(of process: String, several: Bool) -> String {
+                several ? "_" + Name.unescaped(process) : ""
+            }
+
+            /// The stored type: one position, or one for each member of a family.
+            package var storedType: String {
+                family.map { "[\($0.trimmedDescription): \(type)]" } ?? type
+            }
         }
 
         package let state: [String]
         package let settings: [String]
-        package let position: Position?
+        /// The model's processes in reading order.
+        package let positions: [Position]
         package let hasMachine: Bool
 
         package init(_ declaration: StructDeclSyntax, checked: DeclarationResult) {
-            let process = checked.header?.processes.first?.function
-            // Keep the author's spelling of a family key, including type aliases.
-            position = process.map { method in
-                method.signature.parameterClause.parameters.first.map { Position.family($0.type) } ?? .single
-            }
+            let processes = checked.header?.processes.map(\.function) ?? []
+            positions = processes.map { Position($0, several: processes.count > 1) }
             if let model = checked.model {
                 let end = checked.processes.first?.position.index ?? model.fields.count
                 state = model.fields.prefix(end).compactMap { field in
@@ -163,7 +187,7 @@ extension Gate {
             let action = declaration.memberBlock.members.contains { member in
                 member.decl.as(FunctionDeclSyntax.self)?.attributes.has(Vocabulary.action) == true
             }
-            hasMachine = action || process != nil || !state.isEmpty
+            hasMachine = action || !processes.isEmpty || !state.isEmpty
                 || checked.header?.output != nil
         }
     }

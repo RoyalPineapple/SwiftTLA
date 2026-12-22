@@ -103,7 +103,7 @@ package final class ParserSession {
     var outputCases: [CompiledValueType] = []
     let sourceModelTypeName: String?
     let structActions: [Gate.ActionHeader]
-    let structProcess: StructModelSyntax.ProcessMethod?
+    let structProcesses: [StructModelSyntax.ProcessMethod]
     private let primitiveBindings: ModelPrimitiveBindings
     /// The comparison tool can observe evaluated values in a module of assumptions alone.
     var recordsEvaluations = false
@@ -466,7 +466,7 @@ package final class ParserSession {
         self.effectBinding = effectBinding
         self.configurationFields = configurationFields
         self.authoredState = authoredState
-        structProcess = structModel?.process
+        structProcesses = structModel?.processes ?? []
         structActions = structModel?.actions.compactMap(\.input) ?? []
         primitiveBindings = ModelPrimitiveBindings(model: structModel?.model)
         self.armLocation = armLocation
