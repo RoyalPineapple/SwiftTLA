@@ -16,9 +16,9 @@
 ///
 /// ## Two passes and the result
 ///
-/// The first pass, `admit`, reads the entries in plan order. `position[v - 1]` records the one-based entry that initialized variable `v`, with zero meaning uninitialized. The machine checks dependencies and repeated initializations as each entry is admitted. `cover` checks coverage of the declared variables.
+/// The first pass, `admit`, reads the entries in plan order. `initializedBy[v - 1]` records the one-based entry that initialized variable `v`, with zero meaning uninitialized. The machine checks dependencies and repeated initializations as each entry is admitted. `cover` checks coverage of the declared variables.
 ///
-/// The second pass checks declaration order. While comparing at entry `cursor`, any variable with a recorded position at or after `cursor` was still uninitialized before that entry. `certify` and `compare` use this fact to find whether an earlier declaration was ready at that point.
+/// The second pass checks declaration order. While comparing at entry `cursor`, any variable whose recorded `initializedBy` entry is at or after `cursor` was still uninitialized before that entry. `certify` and `compare` use this fact to find whether an earlier declaration was ready at that point.
 ///
 /// A finished run sets `reason` and, on failure, `offendingEntry`. The reasons are as follows.
 ///
@@ -38,7 +38,7 @@
 ///     for entry in behavior.initializations {               -> `admit`, one entry a step
 ///         guard !effect.requiresCompleteState               -> `admit`, reason 1
 ///         guard unavailable.isEmpty, !initialized.contains  -> `admit`, reason 2
-///         initialized.insert(entry.variable)                -> `admit` sets `position`
+///         initialized.insert(entry.variable)                -> `admit` sets `initializedBy`
 ///     guard initialized == Set(layout.variables.map(\.id))  -> `cover`, reason 3
 ///     for entry in behavior.initializations {               -> `certify`, one entry a step
 ///         layout.variables.prefix { $0.id != entry.variable }.first {
@@ -46,59 +46,6 @@
 ///             variables.isDisjoint(with: remaining) }       -> `compare`, one candidate a step, reason 4
 ///         remaining.remove(entry.variable)                  -> `compare` moves `cursor` on
 package struct InitializationCertificate {
-    package enum Location: String, CaseIterable, Sendable {
-        case admit, cover, certify, compare, finish
-        case done = "Done"
-
-        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
-            switch self {
-            case .admit:
-                return 0
-            case .cover:
-                return 1
-            case .certify:
-                return 2
-            case .compare:
-                return 3
-            case .finish:
-                return 4
-            case .done:
-                return 5
-            }
-        }
-
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(_formalSetIndex)
-        }
-
-        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(value._formalSetIndex)
-        }
-
-        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.admit, .cover, .certify, .compare, .finish, .done] as [Self])
-
-        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        public static var defaultValue: Self {
-            .admit
-        }
-
-        public static var finiteValues: [Self] {
-            [.admit, .cover, .certify, .compare, .finish, .done]
-        }
-    }
-
     package let count: Int
     package let declared: Int
     package let entries: [Int]
@@ -108,7 +55,7 @@ package struct InitializationCertificate {
     package let complete: [Bool]
     package let independent: [Bool]
 
-    private(set) package var position: [Int]
+    private(set) package var initializedBy: [Int]
     /// Entries admitted so far.
     private(set) package var admitted: Int = 0
     /// The entry whose tie-break is certified, or zero before that starts.
@@ -118,7 +65,6 @@ package struct InitializationCertificate {
     private(set) package var reason: Int = 0
     private(set) package var offendingEntry: Int = 0
     private(set) package var offender: Int = 0
-    private(set) package var pc: Location = .admit
 
     init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool]) {
         self.count = count
@@ -128,7 +74,7 @@ package struct InitializationCertificate {
         self.reads = reads
         self.complete = complete
         self.independent = independent
-        position = Array(repeating: 0, count: count)
+        initializedBy = Array(repeating: 0, count: count)
     }
 
     static func orderedRun(_ reads: [Int], from lower: Int, to upper: Int) -> Bool {
@@ -157,79 +103,77 @@ package struct InitializationCertificate {
             }
     }
 
-    mutating func admit() throws {
-        try SwiftTLA._when(pc == .admit)
-        if admitted == entries.count {
-            pc = .cover
-        } else if complete[admitted] {
+    /// Admits the entries in plan order, checks coverage, then certifies each entry against the earlier declarations.
+    private static func run() async throws {
+        while try await admit() {
+        }
+        if try await cover() {
+                    while try await certify() {
+                        while try await compare() {
+                        }
+                    }
+                }
+    }
+
+    /// Admits the next entry; says false once every entry is admitted or one fails.
+    private mutating func admit() -> Bool {
+        if admitted == entries.count { return false }
+        if complete[admitted] {
             offendingEntry = admitted + 1
             reason = 1
-            pc = .finish
-        } else if position[entries[admitted] - 1] > 0
+            return false
+        }
+        if initializedBy[entries[admitted] - 1] > 0
             || !(offsets[admitted]..<offsets[admitted + 1])
-                .allSatisfy({ read in position[reads[read] - 1] > 0 }) {
+                .allSatisfy({ read in initializedBy[reads[read] - 1] > 0 }) {
             offendingEntry = admitted + 1
             reason = 2
-            pc = .finish
-        } else {
-            admitted += 1
-            position[entries[admitted - 1] - 1] = admitted
-            pc = .admit
+            return false
         }
+        admitted += 1
+        initializedBy[entries[admitted - 1] - 1] = admitted
+        return true
     }
 
-    mutating func cover() throws {
-        try SwiftTLA._when(pc == .cover)
-        if entries.count == declared && (0..<declared).allSatisfy({ number in position[number] > 0 }) {
+    /// Says whether the plan initializes every declared variable once; false after a failed admission too.
+    private mutating func cover() -> Bool {
+        if reason != 0 { return false }
+        if entries.count == declared && (0..<declared).allSatisfy({ number in initializedBy[number] > 0 }) {
             cursor = 1
-            pc = .certify
-        } else {
-            reason = 3
-            pc = .finish
+            return true
         }
+        reason = 3
+        return false
     }
 
-    mutating func certify() throws {
-        try SwiftTLA._when(pc == .certify)
-        if cursor > entries.count {
-            pc = .finish
-        } else {
-            candidate = 1
-            pc = .compare
-        }
+    /// Starts the comparisons for the entry at `cursor`; says false after the last entry or an offender.
+    private mutating func certify() -> Bool {
+        if reason != 0 || cursor > entries.count { return false }
+        candidate = 1
+        return true
     }
 
-    mutating func compare() throws {
-        try SwiftTLA._when(pc == .compare)
+    /// Compares one earlier declared variable with the entry at `cursor`; says false when that entry is done.
+    private mutating func compare() -> Bool {
         if candidate == entries[cursor - 1] {
             cursor += 1
-            pc = .certify
-        } else if position[candidate - 1] >= cursor
-            && independent[position[candidate - 1] - 1]
-            && (offsets[position[candidate - 1] - 1]..<offsets[position[candidate - 1]])
-                .allSatisfy({ read in position[reads[read] - 1] < cursor }) {
+            return false
+        }
+        if initializedBy[candidate - 1] >= cursor
+            && independent[initializedBy[candidate - 1] - 1]
+            && (offsets[initializedBy[candidate - 1] - 1]..<offsets[initializedBy[candidate - 1]])
+                .allSatisfy({ read in initializedBy[reads[read] - 1] < cursor }) {
             offendingEntry = cursor
             offender = candidate
             reason = 4
-            pc = .finish
-        } else {
-            candidate += 1
-            pc = .compare
+            return false
         }
-    }
-
-    mutating func finish() throws {
-        try SwiftTLA._when(pc == .finish)
-        pc = .done
-    }
-
-    // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        candidate += 1
+        return true
     }
 
     var cursorsStayInRange: Bool {
-        position.count == count
+        initializedBy.count == count
             && admitted >= 0 && admitted <= entries.count
             && cursor >= 0 && cursor <= entries.count + 1
             && candidate >= 0 && candidate <= declared
@@ -237,14 +181,14 @@ package struct InitializationCertificate {
             && offendingEntry >= 0 && offendingEntry <= entries.count
     }
 
-    // A variable's position is the admitted entry that initialized it.
+    // A variable's initializedBy is the admitted entry that initialized it.
     var positionsAreTheAdmittedEntries: Bool {
         (0..<count).allSatisfy { number in
-            position[number] >= 0 && position[number] <= admitted
-                && (position[number] == 0 || entries[position[number] - 1] == (number + 1))
+            initializedBy[number] >= 0 && initializedBy[number] <= admitted
+                && (initializedBy[number] == 0 || entries[initializedBy[number] - 1] == (number + 1))
         }
         && (0..<admitted).allSatisfy { entry in
-            position[entries[entry] - 1] == (entry + 1)
+            initializedBy[entries[entry] - 1] == (entry + 1)
         }
     }
 
@@ -253,7 +197,7 @@ package struct InitializationCertificate {
         (0..<admitted).allSatisfy { entry in
             !complete[entry]
                 && (offsets[entry]..<offsets[(entry + 1)]).allSatisfy { read in
-                    position[reads[read] - 1] >= 1 && position[reads[read] - 1] < (entry + 1)
+                    initializedBy[reads[read] - 1] >= 1 && initializedBy[reads[read] - 1] < (entry + 1)
                 }
         }
     }
@@ -263,12 +207,12 @@ package struct InitializationCertificate {
     var certifiedEntriesFollowEarlierReadyOnes: Bool {
         cursor == 0 || (
             admitted == entries.count && entries.count == declared
-                && (0..<declared).allSatisfy { number in position[number] > 0 }
+                && (0..<declared).allSatisfy { number in initializedBy[number] > 0 }
                 && (1..<cursor).allSatisfy { entry in
                     (1..<entries[entry - 1]).allSatisfy { earlier in
-                        position[earlier - 1] < entry || !independent[position[earlier - 1] - 1]
-                            || !(offsets[position[earlier - 1] - 1]..<offsets[position[earlier - 1]])
-                                .allSatisfy { read in position[reads[read] - 1] < entry }
+                        initializedBy[earlier - 1] < entry || !independent[initializedBy[earlier - 1] - 1]
+                            || !(offsets[initializedBy[earlier - 1] - 1]..<offsets[initializedBy[earlier - 1]])
+                                .allSatisfy { read in initializedBy[reads[read] - 1] < entry }
                     }
                 }
         )
@@ -276,87 +220,65 @@ package struct InitializationCertificate {
 
     // A finished run certified every entry, or names the first offender and what it broke.
     var finishedRunCertifiesOrNamesOffender: Bool {
-        pc != .done
+        position != .finished
             || (reason == 0 && cursor == entries.count + 1)
             || (reason == 1 && offendingEntry == admitted + 1
                 && complete[offendingEntry - 1])
             || (reason == 2 && offendingEntry == admitted + 1
                 && !complete[offendingEntry - 1]
-                && (position[entries[offendingEntry - 1] - 1] > 0
+                && (initializedBy[entries[offendingEntry - 1] - 1] > 0
                     || (offsets[offendingEntry - 1]..<offsets[offendingEntry]).contains { read in
-                        position[reads[read] - 1] == 0
+                        initializedBy[reads[read] - 1] == 0
                     }))
             || (reason == 3 && cursor == 0 && admitted == entries.count
                 && (entries.count != declared
-                    || (0..<declared).contains { number in position[number] == 0 }))
+                    || (0..<declared).contains { number in initializedBy[number] == 0 }))
             || (reason == 4 && offendingEntry == cursor
                 && offender >= 1 && offender < entries[cursor - 1]
-                && position[offender - 1] >= cursor
-                && independent[position[offender - 1] - 1]
-                && (offsets[position[offender - 1] - 1]..<offsets[position[offender - 1]])
-                    .allSatisfy { read in position[reads[read] - 1] < cursor }
+                && initializedBy[offender - 1] >= cursor
+                && independent[initializedBy[offender - 1] - 1]
+                && (offsets[initializedBy[offender - 1] - 1]..<offsets[initializedBy[offender - 1]])
+                    .allSatisfy { read in initializedBy[reads[read] - 1] < cursor }
                 && (1..<offender).allSatisfy { earlier in
-                    position[earlier - 1] < cursor || !independent[position[earlier - 1] - 1]
-                        || !(offsets[position[earlier - 1] - 1]..<offsets[position[earlier - 1]])
-                            .allSatisfy { read in position[reads[read] - 1] < cursor }
+                    initializedBy[earlier - 1] < cursor || !independent[initializedBy[earlier - 1] - 1]
+                        || !(offsets[initializedBy[earlier - 1] - 1]..<offsets[initializedBy[earlier - 1]])
+                            .allSatisfy { read in initializedBy[reads[read] - 1] < cursor }
                 })
     }
 
-    var terminates: TemporalProperty { .eventually(pc == .done) }
+    var terminates: TemporalProperty { .eventually(position == .finished) }
 
     package struct State {
-        package var position: [Int]
+        package var initializedBy: [Int]
         package var admitted: Int = 0
         package var cursor: Int = 0
         package var candidate: Int = 0
         package var reason: Int = 0
         package var offendingEntry: Int = 0
         package var offender: Int = 0
-        package var pc: Location = .admit
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = InitializationCertificate(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
         }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = InitializationCertificate(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            return _all
-        }
 
-        public init(position: [Int], admitted: Int = 0, cursor: Int = 0, candidate: Int = 0, reason: Int = 0, offendingEntry: Int = 0, offender: Int = 0, pc: Location = .admit) {
-            self.position = position
+        public init(initializedBy: [Int], admitted: Int = 0, cursor: Int = 0, candidate: Int = 0, reason: Int = 0, offendingEntry: Int = 0, offender: Int = 0) {
+            self.initializedBy = initializedBy
             self.admitted = admitted
             self.cursor = cursor
             self.candidate = candidate
             self.reason = reason
             self.offendingEntry = offendingEntry
             self.offender = offender
-            self.pc = pc
         }
 
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.position: .init(swiftName: "position", formalName: "position"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.reason: .init(swiftName: "reason", formalName: "reason"), \State.offendingEntry: .init(swiftName: "offendingEntry", formalName: "offendingEntry"), \State.offender: .init(swiftName: "offender", formalName: "offender"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
+            [\State.initializedBy: .init(swiftName: "initializedBy", formalName: "initializedBy"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.reason: .init(swiftName: "reason", formalName: "reason"), \State.offendingEntry: .init(swiftName: "offendingEntry", formalName: "offendingEntry"), \State.offender: .init(swiftName: "offender", formalName: "offender")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.position: "position", \State.admitted: "admitted", \State.cursor: "cursor", \State.candidate: "candidate", \State.reason: "reason", \State.offendingEntry: "offendingEntry", \State.offender: "offender", \State.pc: "pc"]
+            [\State.initializedBy: "initializedBy", \State.admitted: "admitted", \State.cursor: "cursor", \State.candidate: "candidate", \State.reason: "reason", \State.offendingEntry: "offendingEntry", \State.offender: "offender"]
         }
     }
 
@@ -401,7 +323,7 @@ package struct InitializationCertificate {
         case cover = "cover"
         case certify = "certify"
         case compare = "compare"
-        case finish = "finish"
+
         case Terminating = "Terminating"
     }
 
@@ -416,12 +338,48 @@ package struct InitializationCertificate {
         }
     }
 
+    private static func admit() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func cover() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func certify() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func compare() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    enum Position: Hashable, Sendable, CaseIterable {
+        case admit
+        case cover
+        case certify
+        case compare
+        case finished
+    }
+
+    var _swiftTLAPosition: Position = .admit
+
+    /// Where the process stands: the step it awaits next, or `.finished`.
+    var position: Position {
+        _swiftTLAPosition
+    }
+
+    /// The step the machine takes once the process has finished: it changes nothing.
+    mutating func _swiftTLATerminating() throws {
+        try SwiftTLA._when(_swiftTLAPosition == .finished)
+    }
+
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = InitializationCertificate.State
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration
         fileprivate static var _configurationIdentity: String {
-            "be691e7f71fa4e42d7fa823fae395b1f3de86e72b9c63fc6c370435fe239db10"
+            "90ae0f3039d636409b7c80eeda728e3b1e6f6fa7dee7d488ad81cbb5374f9baa"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -478,17 +436,17 @@ package struct InitializationCertificate {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "InitializationCertificate.swift", line: 186, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                .positionsAreTheAdmittedEntries: .init(file: "InitializationCertificate.swift", line: 196, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                .eachAdmittedEntryReadsOnlyEarlierEntries: .init(file: "InitializationCertificate.swift", line: 207, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                .certifiedEntriesComeAfterEveryEarlierReadyVariable: .init(file: "InitializationCertificate.swift", line: 218, column: 5, endLine: 230, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                .finishedRunCertifiesOrNamesTheFirstOffender: .init(file: "InitializationCertificate.swift", line: 233, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
+            [.cursorsStayInRange: .init(file: "InitializationCertificate.swift", line: 175, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .positionsAreTheAdmittedEntries: .init(file: "InitializationCertificate.swift", line: 185, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .eachAdmittedEntryReadsOnlyEarlierEntries: .init(file: "InitializationCertificate.swift", line: 196, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .certifiedEntriesComeAfterEveryEarlierReadyVariable: .init(file: "InitializationCertificate.swift", line: 207, column: 5, endLine: 219, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .finishedRunCertifiesOrNamesTheFirstOffender: .init(file: "InitializationCertificate.swift", line: 222, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "InitializationCertificate"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "be691e7f71fa4e42d7fa823fae395b1f3de86e72b9c63fc6c370435fe239db10"
+            "90ae0f3039d636409b7c80eeda728e3b1e6f6fa7dee7d488ad81cbb5374f9baa"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -496,14 +454,13 @@ package struct InitializationCertificate {
             return try Self.initialOutcomes(configuration: configuration)
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: try InitializationCertificate.Machine._nativeFormalValue0(state.position)),
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initializedBy")!, value: try InitializationCertificate.Machine._nativeFormalValue0(state.initializedBy)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, value: SwiftTLA._nativeFormalInt(state.admitted)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: SwiftTLA._nativeFormalInt(state.cursor)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "reason")!, value: SwiftTLA._nativeFormalInt(state.reason)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offendingEntry")!, value: SwiftTLA._nativeFormalInt(state.offendingEntry)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offender")!, value: SwiftTLA._nativeFormalInt(state.offender)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try InitializationCertificate.Machine._nativeFormalValue2(state.pc))])
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offender")!, value: SwiftTLA._nativeFormalInt(state.offender))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
             try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
@@ -547,8 +504,26 @@ package struct InitializationCertificate {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value_pc_7: _ControlLocation
+            typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+            var _swiftTLACarried: _Carried {
+                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+                switch value {
+                case .location0:
+                return "admit"
+            case .location1:
+                return "cover"
+            case .location2:
+                return "certify"
+            case .location3:
+                return "compare"
+            case .location4:
+                return "Done"
+                }
+            }
+                return (identity: (), stored_pc: label(_value_pc_7))
+            }
+            public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = try Machine._authoredModel(self, configuration: configuration)
             return invariant._read(_value)
             }
@@ -578,9 +553,24 @@ package struct InitializationCertificate {
             _execution = execution
             self.configuration = configuration
         }
-        @_documentation(visibility: internal)
-        public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
-            Self(execution: Snapshot(state: state), configuration: configuration)
+        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
+            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+            switch label {
+            case "admit":
+                return .location0
+            case "cover":
+                return .location1
+            case "certify":
+                return .location2
+            case "compare":
+                return .location3
+            case "Done":
+                return .location4
+            default:
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+            }
+            }
+            return Self(execution: Snapshot(state: state, _value_pc_7: try location(carried.stored_pc)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -597,36 +587,47 @@ package struct InitializationCertificate {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "position")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "reason")!, SwiftTLA._nativeFormalProjectionToken(validating: "offendingEntry")!, SwiftTLA._nativeFormalProjectionToken(validating: "offender")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "initializedBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "reason")!, SwiftTLA._nativeFormalProjectionToken(validating: "offendingEntry")!, SwiftTLA._nativeFormalProjectionToken(validating: "offender")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.position)),
+            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.initializedBy)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.admitted)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(snapshot.state.cursor)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(snapshot.state.candidate)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.reason)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.offendingEntry)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(snapshot.state.offender)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try Self._nativeFormalValue2(snapshot.state.pc))])
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try { () throws -> SwiftTLA.TLAValue in
+                            switch snapshot._value_pc_7 {
+                            case .location0:
+                                return SwiftTLA._nativeFormalString("admit")
+                            case .location1:
+                                return SwiftTLA._nativeFormalString("cover")
+                            case .location2:
+                                return SwiftTLA._nativeFormalString("certify")
+                            case .location3:
+                                return SwiftTLA._nativeFormalString("compare")
+                            case .location4:
+                                return SwiftTLA._nativeFormalString("Done")
+                            }
+                        }())])
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.admitted, InitializationCertificate.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.candidate, InitializationCertificate.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.cursor, InitializationCertificate.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.offender, InitializationCertificate.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.offendingEntry, InitializationCertificate.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.pc, InitializationCertificate.Machine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.position, InitializationCertificate.Machine._nativeFormalVisit11)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.reason, InitializationCertificate.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.admitted, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.candidate, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.cursor, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.initializedBy, InitializationCertificate.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.offender, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.offendingEntry, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot._value_pc_7, InitializationCertificate.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.reason, InitializationCertificate.Machine._nativeFormalVisit2)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "InitializationCertificate.swift", line: 182, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                "admit": .init(file: "InitializationCertificate.swift", line: 115, column: 5, endLine: 134, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                "certify": .init(file: "InitializationCertificate.swift", line: 147, column: 5, endLine: 155, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                "compare": .init(file: "InitializationCertificate.swift", line: 157, column: 5, endLine: 174, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                "cover": .init(file: "InitializationCertificate.swift", line: 136, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
-                "finish": .init(file: "InitializationCertificate.swift", line: 176, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
+            ["admit": .init(file: "InitializationCertificate.swift", line: 119, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "certify": .init(file: "InitializationCertificate.swift", line: 150, column: 5, endLine: 154, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "compare": .init(file: "InitializationCertificate.swift", line: 157, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "cover": .init(file: "InitializationCertificate.swift", line: 139, column: 5, endLine: 147, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -640,26 +641,26 @@ package struct InitializationCertificate {
                         try SwiftTLA._nativeFormalProjection([])
                     }
                     evaluatingInitializerOrdinal = 0
-                    let _value_position_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_16_0_4_1_7_0_0_2_2_0_e0_7Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_16_0_4_1_7_0_0_2_2_0_e0_7() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_16_0_4_1_7_0_0_2_2_0_e0_7Value {
+                    let _value_initializedBy_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
+                            var ___binder_4_1_14_0_4_1_7_0_0_2_2_0_e0_7Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_14_0_4_1_7_0_0_2_2_0_e0_7() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_14_0_4_1_7_0_0_2_2_0_e0_7Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_16_0_4_1_7_0_0_2_2_0_e0_7Value = value
+                                ___binder_4_1_14_0_4_1_7_0_0_2_2_0_e0_7Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`count`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_16_0_4_1_7_0_0_2_2_0_e0_7())
+                                    (try ___binder_4_1_14_0_4_1_7_0_0_2_2_0_e0_7())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.position == _value_position_0 else {
+                    guard _selectedInitial == nil || _selectedInitial!.initializedBy == _value_initializedBy_0 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_position_0] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_position_0))])
+                    evaluatingInitialBindings = { [_value_initializedBy_0] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_initializedBy_0))])
                     }
                     evaluatingInitializerOrdinal = 1
                     let _value_admitted_1: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -667,8 +668,8 @@ package struct InitializationCertificate {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.admitted, _value_admitted_1) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_position_0, _value_admitted_1] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_position_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1))])
+                    evaluatingInitialBindings = { [_value_initializedBy_0, _value_admitted_1] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_initializedBy_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1))])
                     }
                     evaluatingInitializerOrdinal = 2
                     let _value_cursor_2: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -676,8 +677,8 @@ package struct InitializationCertificate {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.cursor, _value_cursor_2) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_position_0, _value_admitted_1, _value_cursor_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_position_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2))])
+                    evaluatingInitialBindings = { [_value_initializedBy_0, _value_admitted_1, _value_cursor_2] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_initializedBy_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2))])
                     }
                     evaluatingInitializerOrdinal = 3
                     let _value_candidate_3: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -685,8 +686,8 @@ package struct InitializationCertificate {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.candidate, _value_candidate_3) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_position_0, _value_admitted_1, _value_cursor_2, _value_candidate_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_position_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3))])
+                    evaluatingInitialBindings = { [_value_initializedBy_0, _value_admitted_1, _value_cursor_2, _value_candidate_3] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_initializedBy_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3))])
                     }
                     evaluatingInitializerOrdinal = 4
                     let _value_reason_4: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -694,8 +695,8 @@ package struct InitializationCertificate {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.reason, _value_reason_4) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_position_0, _value_admitted_1, _value_cursor_2, _value_candidate_3, _value_reason_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_position_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_reason_4))])
+                    evaluatingInitialBindings = { [_value_initializedBy_0, _value_admitted_1, _value_cursor_2, _value_candidate_3, _value_reason_4] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_initializedBy_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_reason_4))])
                     }
                     evaluatingInitializerOrdinal = 5
                     let _value_offendingEntry_5: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -703,8 +704,8 @@ package struct InitializationCertificate {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.offendingEntry, _value_offendingEntry_5) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_position_0, _value_admitted_1, _value_cursor_2, _value_candidate_3, _value_reason_4, _value_offendingEntry_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_position_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_reason_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_offendingEntry_5))])
+                    evaluatingInitialBindings = { [_value_initializedBy_0, _value_admitted_1, _value_cursor_2, _value_candidate_3, _value_reason_4, _value_offendingEntry_5] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_initializedBy_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_reason_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_offendingEntry_5))])
                     }
                     evaluatingInitializerOrdinal = 6
                     let _value_offender_6: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -712,19 +713,13 @@ package struct InitializationCertificate {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.offender, _value_offender_6) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_position_0, _value_admitted_1, _value_cursor_2, _value_candidate_3, _value_reason_4, _value_offendingEntry_5, _value_offender_6] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_position_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_reason_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_offendingEntry_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_offender_6))])
+                    evaluatingInitialBindings = { [_value_initializedBy_0, _value_admitted_1, _value_cursor_2, _value_candidate_3, _value_reason_4, _value_offendingEntry_5, _value_offender_6] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try InitializationCertificate.Machine._nativeFormalValue0(_value_initializedBy_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_admitted_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_candidate_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_reason_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_offendingEntry_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_offender_6))])
                     }
                     evaluatingInitializerOrdinal = 7
-                    let _value_pc_7: Location = Location.`admit`
+                    let _value_pc_7: _ControlLocation = _ControlLocation.location0
                     evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder7 = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return InitializationCertificate.Machine._nativeValueRank12(lhs) < InitializationCertificate.Machine._nativeValueRank12(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder7(_selectedInitial!.pc, _value_pc_7) || _initialValueOrder7(_value_pc_7, _selectedInitial!.pc)) else {
-                        return
-                    }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(position: _value_position_0, admitted: _value_admitted_1, cursor: _value_cursor_2, candidate: _value_candidate_3, reason: _value_reason_4, offendingEntry: _value_offendingEntry_5, offender: _value_offender_6, pc: _value_pc_7)))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(initializedBy: _value_initializedBy_0, admitted: _value_admitted_1, cursor: _value_cursor_2, candidate: _value_candidate_3, reason: _value_reason_4, offendingEntry: _value_offendingEntry_5, offender: _value_offender_6), _value_pc_7: _value_pc_7))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -766,7 +761,10 @@ package struct InitializationCertificate {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_7, _ControlLocation.location0) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -775,15 +773,20 @@ package struct InitializationCertificate {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`admit`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`admit`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location0
+            } else {
+                _to = _ControlLocation.location1
+            }
+                let candidate = Snapshot(state: State(initializedBy: _next.initializedBy, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender), _value_pc_7: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -791,7 +794,10 @@ package struct InitializationCertificate {
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_7, _ControlLocation.location1) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -800,15 +806,20 @@ package struct InitializationCertificate {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`cover`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`cover`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location4
+            }
+                let candidate = Snapshot(state: State(initializedBy: _next.initializedBy, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender), _value_pc_7: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -816,7 +827,10 @@ package struct InitializationCertificate {
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_7, _ControlLocation.location2) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -825,15 +839,20 @@ package struct InitializationCertificate {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`certify`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`certify`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location3
+            } else {
+                _to = _ControlLocation.location4
+            }
+                let candidate = Snapshot(state: State(initializedBy: _next.initializedBy, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender), _value_pc_7: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -841,7 +860,10 @@ package struct InitializationCertificate {
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_7, _ControlLocation.location3) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -850,15 +872,20 @@ package struct InitializationCertificate {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`compare`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`compare`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location3
+            } else {
+                _to = _ControlLocation.location2
+            }
+                let candidate = Snapshot(state: State(initializedBy: _next.initializedBy, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender), _value_pc_7: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -875,35 +902,10 @@ package struct InitializationCertificate {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`finish`())
+                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`Terminating`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
+                let candidate = Snapshot(state: State(initializedBy: _next.initializedBy, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender), _value_pc_7: state._value_pc_7)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -914,7 +916,21 @@ package struct InitializationCertificate {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> InitializationCertificate {
-            return InitializationCertificate(_swiftTLALoading: state.state, configuration: configuration)
+            return InitializationCertificate(_swiftTLALoading: state.state, configuration: configuration, position: Self._authoredPosition(state._value_pc_7))
+        }
+        private static func _authoredPosition(_ location: _ControlLocation) -> InitializationCertificate.Position {
+            switch location {
+            case .location0:
+                return .`admit`
+            case .location1:
+                return .`cover`
+            case .location2:
+                return .`certify`
+            case .location3:
+                return .`compare`
+            case .location4:
+                return .finished
+            }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -950,8 +966,6 @@ package struct InitializationCertificate {
                 return FormalActionCall(name: "certify", arguments: [])
             case .compare:
                 return FormalActionCall(name: "compare", arguments: [])
-            case .finish:
-                return FormalActionCall(name: "finish", arguments: [])
             case .Terminating:
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
@@ -990,12 +1004,9 @@ package struct InitializationCertificate {
             case .compare:
 
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .finish:
-
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1040,10 +1051,6 @@ package struct InitializationCertificate {
 
             do {
                 try visit(.compare)
-            }
-
-            do {
-                try visit(.finish)
             }
 
             do {
@@ -1148,40 +1155,48 @@ package struct InitializationCertificate {
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
             var _model = try Self._authoredModel(_execution, configuration: configuration)
-            _execution = Snapshot(state: State(position: [], admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc))
+            var _at = _execution._value_pc_7
+            _execution = Snapshot(state: State(initializedBy: [], admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_7: _at)
             defer {
-                _execution = Snapshot(state: State(position: _model.position, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc))
+                _execution = Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_7: _at)
             }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _model.pc {
-                case .`done`:
-                    return steps
-                case .`admit`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
-                try SwiftTLA._authoredStep(_model.`admit`())
+                switch _at {
+                case .location0:
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
+            var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
+                _turn = try SwiftTLA._authoredResult(_model.`admit`())
             }
-                case .`certify`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "certify")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "certify") {
-                try SwiftTLA._authoredStep(_model.`certify`())
-            }
-                case .`compare`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "compare")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "compare") {
-                try SwiftTLA._authoredStep(_model.`compare`())
-            }
-                case .`cover`:
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location1:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cover")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "cover") {
-                try SwiftTLA._authoredStep(_model.`cover`())
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "cover") {
+                _turn = try SwiftTLA._authoredResult(_model.`cover`())
             }
-                case .`finish`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
-                try SwiftTLA._authoredStep(_model.`finish`())
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location4
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location2:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "certify")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "certify") {
+                _turn = try SwiftTLA._authoredResult(_model.`certify`())
             }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location3:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "compare")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "compare") {
+                _turn = try SwiftTLA._authoredResult(_model.`compare`())
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location2
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location4:
+                    return steps
                 }
                 steps += 1
             }
@@ -1195,13 +1210,26 @@ package struct InitializationCertificate {
         public var _liveState: State {
             state
         }
+        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard Self._isInput(action) else {
+                return false
+            }
+            return try actionCandidates().contains(action)
+        }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            0
+            4
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
             var next = self
             try next.step(action)
             return [(machine: next, requests: [])]
@@ -1210,7 +1238,94 @@ package struct InitializationCertificate {
         public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
-
+            case 1:
+                return try _liveTurnOutcomes({
+                        if case .admit = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomes({
+                        if case .cover = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomes({
+                        if case .certify = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomes({
+                        if case .compare = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            default:
+                return []
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
+            switch number {
+            case 1:
+                return try _liveTurnOutcomesByMember({
+                        if case .admit = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomesByMember({
+                        if case .cover = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomesByMember({
+                        if case .certify = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomesByMember({
+                        if case .compare = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
             default:
                 return []
             }
@@ -1218,6 +1333,13 @@ package struct InitializationCertificate {
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
+        }
+        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        @_documentation(visibility: internal)
+        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution._value_pc_7 != _ControlLocation.location4
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1311,8 +1433,20 @@ package struct InitializationCertificate {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
-                        true
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "admit or cover or certify or compare", isStrong: false, matches: { action in
+                        if case .admit = action {
+                            return true
+                        };
+                        if case .cover = action {
+                            return true
+                        };
+                        if case .certify = action {
+                            return true
+                        };
+                        if case .compare = action {
+                            return true
+                        };
+                        return false
                     }, changes: nil)]
 
             return _fairness.sorted {
@@ -1332,7 +1466,7 @@ package struct InitializationCertificate {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
             return [:]
         }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1348,87 +1482,34 @@ package struct InitializationCertificate {
             case location2 = 2
             case location3 = 3
             case location4 = 4
-            case location5 = 5
         }
         public typealias SystemModel = InitializationCertificate
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["Terminating": "Terminating", "admit": "admit", "certify": "certify", "compare": "compare", "cover": "cover", "finish": "finish"]
+            [:]
         }
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(position: _model.position, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc)
+            State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender)
         }
 
-        @_documentation(visibility: internal)
-        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try configuration.formalParameters()
-        }
-        @_documentation(visibility: internal)
-        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 8 else {
-                return nil
-            }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.position) else {
-                return nil
-            }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.admitted) else {
-                return nil
-            }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.cursor) else {
-                return nil
-            }
-            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.candidate) else {
-                return nil
-            }
-            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.reason) else {
-                return nil
-            }
-            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.offendingEntry) else {
-                return nil
-            }
-            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.offender) else {
-                return nil
-            }
-            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.pc) else {
-                return nil
-            }
-            let _result = Self(execution: Snapshot(state: State(position: _field0, admitted: _field1, cursor: _field2, candidate: _field3, reason: _field4, offendingEntry: _field5, offender: _field6, pc: _field7)), configuration: configuration)
-            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-                return nil
-            }
-            return _result
-        }
+
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try _formalCall(for: action)
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
+            return try _formalCall(for: action)
         }
         /// The model's actions, as a model holding it names them.
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
             }
-            public var admit: SwiftTLA.SystemAction<Action> {
-                .init(Action.admit)
-            }
-            public var cover: SwiftTLA.SystemAction<Action> {
-                .init(Action.cover)
-            }
-            public var certify: SwiftTLA.SystemAction<Action> {
-                .init(Action.certify)
-            }
-            public var compare: SwiftTLA.SystemAction<Action> {
-                .init(Action.compare)
-            }
-            public var finish: SwiftTLA.SystemAction<Action> {
-                .init(Action.finish)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
+
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
@@ -1439,14 +1520,57 @@ package struct InitializationCertificate {
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             (self, [])
         }
-
+        @_documentation(visibility: internal)
+        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+            4
+        }
+        @_documentation(visibility: internal)
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            switch number {
+            case 1:
+                return try _systemTurnSteps {
+                    if case .admit = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 2:
+                return try _systemTurnSteps {
+                    if case .cover = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 3:
+                return try _systemTurnSteps {
+                    if case .certify = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 4:
+                return try _systemTurnSteps {
+                    if case .compare = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            default:
+                return []
+            }
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> InitializationCertificate {
             try Self._authoredModel(_execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: InitializationCertificate) throws -> Self {
-            Self(execution: Snapshot(state: State(position: _model.position, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc)), configuration: configuration)
+            Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_7: _execution._value_pc_7), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: InitializationCertificate, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InitializationCertificate {
@@ -1462,71 +1586,68 @@ package struct InitializationCertificate {
                     SwiftTLA.TLAValue.bool(element)
                 })
         }
-        private static func _nativeFormalValue2(_ value: Location) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`done`:
-                    return SwiftTLA._nativeFormalString("Done")
-                case .`admit`:
-                    return SwiftTLA._nativeFormalString("admit")
-                case .`certify`:
-                    return SwiftTLA._nativeFormalString("certify")
-                case .`compare`:
-                    return SwiftTLA._nativeFormalString("compare")
-                case .`cover`:
-                    return SwiftTLA._nativeFormalString("cover")
-                case .`finish`:
-                    return SwiftTLA._nativeFormalString("finish")
-                }
-            }()
-        }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admit"))
+        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, InitializationCertificate.Machine._nativeFormalVisit2)
+        }
+        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admit"))
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("cover"))
         private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("certify"))
         private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("compare"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("cover"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("finish"))
-        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Location, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
-            case .`done`:
+            case .location0:
                 try out.literal(InitializationCertificate.Machine._nativeFormalLiteral4)
-            case .`admit`:
+            case .location1:
                 try out.literal(InitializationCertificate.Machine._nativeFormalLiteral5)
-            case .`certify`:
+            case .location2:
                 try out.literal(InitializationCertificate.Machine._nativeFormalLiteral6)
-            case .`compare`:
+            case .location3:
                 try out.literal(InitializationCertificate.Machine._nativeFormalLiteral7)
-            case .`cover`:
+            case .location4:
                 try out.literal(InitializationCertificate.Machine._nativeFormalLiteral8)
-            case .`finish`:
-                try out.literal(InitializationCertificate.Machine._nativeFormalLiteral9)
-            }
-        }
-        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, InitializationCertificate.Machine._nativeFormalVisit3)
-        }
-        private static func _nativeValueRank12(_ value: Location) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`done`:
-                return 0
-            case .`admit`:
-                return 1
-            case .`certify`:
-                return 2
-            case .`compare`:
-                return 3
-            case .`cover`:
-                return 4
-            case .`finish`:
-                return 5
             }
         }
     }
 
     public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `positionsAreTheAdmittedEntries`: Self {
+            Self(.positionsAreTheAdmittedEntries, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `eachAdmittedEntryReadsOnlyEarlierEntries`: Self {
+            Self(.eachAdmittedEntryReadsOnlyEarlierEntries, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `certifiedEntriesFollowEarlierReadyOnes`: Self {
+            Self(.certifiedEntriesComeAfterEveryEarlierReadyVariable, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    public struct SnapshotInvariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType
         private init(_ property: Machine.Property, read: @escaping @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType) {
@@ -1560,33 +1681,7 @@ package struct InitializationCertificate {
         }
     }
 
-    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        var _all = true
-        if !Machine._readInvariant0(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant1(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant2(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant3(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant4(_value) {
-            _all = false
-        }
-        return _all
-    }
-
-    init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool], position: [Int], admitted: Int, cursor: Int, candidate: Int, reason: Int, offendingEntry: Int, offender: Int, pc: Location) {
+    init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool], initializedBy: [Int], admitted: Int, cursor: Int, candidate: Int, reason: Int, offendingEntry: Int, offender: Int) {
         self.count = count
         self.declared = declared
         self.entries = entries
@@ -1594,24 +1689,23 @@ package struct InitializationCertificate {
         self.reads = reads
         self.complete = complete
         self.independent = independent
-        self.position = position
+        self.initializedBy = initializedBy
         self.admitted = admitted
         self.cursor = cursor
         self.candidate = candidate
         self.reason = reason
         self.offendingEntry = offendingEntry
         self.offender = offender
-        self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, count _field0: (()) throws -> Int, declared _field1: (()) throws -> Int, entries _field2: (()) throws -> [Int], offsets _field3: (()) throws -> [Int], reads _field4: (()) throws -> [Int], complete _field5: (()) throws -> [Bool], independent _field6: (()) throws -> [Bool], position _field7: @escaping (_Source) throws -> [Int], admitted _field8: @escaping (_Source) throws -> Int, cursor _field9: @escaping (_Source) throws -> Int, candidate _field10: @escaping (_Source) throws -> Int, reason _field11: @escaping (_Source) throws -> Int, offendingEntry _field12: @escaping (_Source) throws -> Int, offender _field13: @escaping (_Source) throws -> Int, pc _field14: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, count _field0: (()) throws -> Int, declared _field1: (()) throws -> Int, entries _field2: (()) throws -> [Int], offsets _field3: (()) throws -> [Int], reads _field4: (()) throws -> [Int], complete _field5: (()) throws -> [Bool], independent _field6: (()) throws -> [Bool], initializedBy _field7: @escaping (_Source) throws -> [Int], admitted _field8: @escaping (_Source) throws -> Int, cursor _field9: @escaping (_Source) throws -> Int, candidate _field10: @escaping (_Source) throws -> Int, reason _field11: @escaping (_Source) throws -> Int, offendingEntry _field12: @escaping (_Source) throws -> Int, offender _field13: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(count: _field0(()), declared: _field1(()), entries: _field2(()), offsets: _field3(()), reads: _field4(()), complete: _field5(()), independent: _field6(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(position: _field7(_snapshot), admitted: _field8(_snapshot), cursor: _field9(_snapshot), candidate: _field10(_snapshot), reason: _field11(_snapshot), offendingEntry: _field12(_snapshot), offender: _field13(_snapshot), pc: _field14(_snapshot))
-            return Machine._machineForRefinement(state, configuration: _configuration)
+            let state = try State(initializedBy: _field7(_snapshot), admitted: _field8(_snapshot), cursor: _field9(_snapshot), candidate: _field10(_snapshot), reason: _field11(_snapshot), offendingEntry: _field12(_snapshot), offender: _field13(_snapshot))
+            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -1623,7 +1717,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("875ad630c74371e2494ca9679aef1186e85517a24910932670f4af013cc04167", _build, [])
+        return ("ac21dae431cbc4fe9b203ccdb3afd73158df19a8dc8afde3717fefb55ce2f911", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1632,7 +1726,7 @@ package struct InitializationCertificate {
         SwiftTLA.OwnedOutputGraph(
             model: "InitializationCertificate",
             outputs: [],
-            actions: ["admit": .init(emits: [], calls: []), "cover": .init(emits: [], calls: []), "certify": .init(emits: [], calls: []), "compare": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            actions: [:],
             handlers: [],
             members: [:]
         )
@@ -1640,36 +1734,12 @@ package struct InitializationCertificate {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate.swift:InitializationCertificate:e5e4e98608bce60b")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate.swift:InitializationCertificate:e128767bf2eb4c2c")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("InitializationCertificate", "e5e4e98608bce60b")
-    }
-
-    func _swiftTLAChecks_admit() throws {
-        try SwiftTLA._when(pc == .admit)
-    }
-
-    func _swiftTLAChecks_cover() throws {
-        try SwiftTLA._when(pc == .cover)
-    }
-
-    func _swiftTLAChecks_certify() throws {
-        try SwiftTLA._when(pc == .certify)
-    }
-
-    func _swiftTLAChecks_compare() throws {
-        try SwiftTLA._when(pc == .compare)
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(pc == .finish)
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        ("InitializationCertificate", "e128767bf2eb4c2c")
     }
 }
 
@@ -1690,9 +1760,6 @@ extension InitializationCertificate.Configuration {
     package var stepBound: Int { (entries.count + 2) * (declared + 3) + 8 }
 }
 
-extension InitializationCertificate.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
-}
-
 extension InitializationCertificate.State: SwiftTLA._AuthoredModelState {
 }
 
@@ -1703,15 +1770,14 @@ extension InitializationCertificate: SwiftTLA.ModelDefinition, SwiftTLA.SystemMe
 }
 
 extension InitializationCertificate {
-    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`position` = _swiftTLAState.`position`
+    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
+        self.`initializedBy` = _swiftTLAState.`initializedBy`
         self.`admitted` = _swiftTLAState.`admitted`
         self.`cursor` = _swiftTLAState.`cursor`
         self.`candidate` = _swiftTLAState.`candidate`
         self.`reason` = _swiftTLAState.`reason`
         self.`offendingEntry` = _swiftTLAState.`offendingEntry`
         self.`offender` = _swiftTLAState.`offender`
-        self.`pc` = _swiftTLAState.`pc`
         self.`count` = _swiftTLAConfiguration.`count`
         self.`declared` = _swiftTLAConfiguration.`declared`
         self.`entries` = _swiftTLAConfiguration.`entries`
@@ -1719,5 +1785,8 @@ extension InitializationCertificate {
         self.`reads` = _swiftTLAConfiguration.`reads`
         self.`complete` = _swiftTLAConfiguration.`complete`
         self.`independent` = _swiftTLAConfiguration.`independent`
+        if let _swiftTLALoadedPosition {
+            self._swiftTLAPosition = _swiftTLALoadedPosition
+        }
     }
 }
