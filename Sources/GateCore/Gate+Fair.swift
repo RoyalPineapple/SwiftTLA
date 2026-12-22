@@ -49,32 +49,38 @@ extension Gate {
         package var awaited: Set<String> = []
     }
 
-    /// The methods of this model that `function` awaits, directly or through the procedures it awaits.
-    static func awaitedNames(_ function: FunctionDeclSyntax, in model: StructDeclSyntax) -> Set<String> {
-        let procedures = Dictionary(model.memberBlock.members.compactMap { member -> (String, FunctionDeclSyntax)? in
+    /// The methods of this model that `function` awaits, directly or through the procedures it awaits, each with the
+    /// first `await` of it in reading order.
+    static func awaitedCalls(_ function: FunctionDeclSyntax, in model: StructDeclSyntax) -> [String: Syntax] {
+        var calls: [String: Syntax] = [:]
+        var pending = [function]
+        while let next = pending.popLast() {
+            for (name, node) in AwaitedNames.in(next) where calls[name] == nil {
+                calls[name] = node
+                if let procedure = procedures(in: model)[name] { pending.append(procedure) }
+            }
+        }
+        return calls
+    }
+
+    /// The `async` methods of the model that are not processes: its procedures, by name.
+    static func procedures(in model: StructDeclSyntax) -> [String: FunctionDeclSyntax] {
+        Dictionary(model.memberBlock.members.compactMap { member -> (String, FunctionDeclSyntax)? in
             guard let method = member.decl.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
                   !method.attributes.has(Vocabulary.process) else { return nil }
             return (method.name.text, method)
         }, uniquingKeysWith: { first, _ in first })
-        var names: Set<String> = []
-        var pending = [function]
-        while let next = pending.popLast() {
-            for call in AwaitedNames.in(next) where names.insert(call).inserted {
-                if let procedure = procedures[call] { pending.append(procedure) }
-            }
-        }
-        return names
     }
 
     private final class AwaitedNames: SyntaxVisitor {
-        var names: [String] = []
-        static func `in`(_ function: FunctionDeclSyntax) -> [String] {
+        var calls: [(String, Syntax)] = []
+        static func `in`(_ function: FunctionDeclSyntax) -> [(String, Syntax)] {
             let visitor = AwaitedNames(viewMode: .sourceAccurate)
             if let body = function.body { visitor.walk(body) }
-            return visitor.names
+            return visitor.calls
         }
         override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
-            if let call = AwaitedCall(ExprSyntax(node)), call.receiver == nil { names.append(call.name) }
+            if let call = AwaitedCall(ExprSyntax(node)), call.receiver == nil { calls.append((call.name, Syntax(node))) }
             return .visitChildren
         }
     }
@@ -117,17 +123,58 @@ extension Gate {
             try inputs.record(method, in: model)
             guard attributes.has(Vocabulary.process) else { continue }
             var process = try processHeader(method)
-            process.awaited = awaitedNames(method, in: model)
+            let calls = awaitedCalls(method, in: model)
+            process.awaited = Set(calls.keys)
+            let name = method.name.text
             for other in headers {
-                guard let shared = other.awaited.intersection(process.awaited).sorted().first else { continue }
-                throw HeaderError(message: "`\(shared)` is awaited by the processes `\(other.function.name.text)` and "
-                    + "`\(method.name.text)`. A step or procedure belongs to one process; give each process its own.",
-                    source: method.name)
+                let first = other.function.name.text
+                if first == name {
+                    throw HeaderError(message: "Two processes are named `\(name)`. Give each its own name: claims read "
+                        + "`position.\(name)`.", source: method.name)
+                }
+                // Name what this process awaits first, in reading order: a shared procedure rather than a step inside it.
+                guard let (shared, node) = other.awaited.intersection(process.awaited).compactMap({ name in calls[name].map { (name, $0) } })
+                    .min(by: { $0.1.positionAfterSkippingLeadingTrivia < $1.1.positionAfterSkippingLeadingTrivia }) else { continue }
+                let message = procedures(in: model)[shared] == nil
+                    ? "`\(shared)` is awaited by both `\(first)` and `\(name)`. A step belongs to one process: declare a "
+                        + "separate step for `\(name)`, and share the code through a private helper."
+                    : "The procedure `\(shared)` is awaited by both `\(first)` and `\(name)`. A procedure belongs to one "
+                        + "process: give `\(name)` its own procedure, and share the code through a private helper."
+                throw HeaderError(message: message, source: node)
             }
             inputs.assign(steps: process.awaited, to: method, in: model)
             headers.append(process)
         }
+        if headers.count > 1 { try checkPositionTypes(headers, in: model) }
         return headers
+    }
+
+    /// With several processes each has a generated position type named after it, and `position` is a generated
+    /// `Positions`. Neither may meet another process's type or a type of the author's.
+    private static func checkPositionTypes(_ headers: [ProcessHeader], in model: StructDeclSyntax) throws(HeaderError) {
+        var owners: [String: String] = [:]
+        for header in headers {
+            let name = header.function.name.text
+            let type = ProcessReader.positionType(of: Name(name))
+            if let other = owners[type] {
+                throw HeaderError(message: "`\(other)` and `\(name)` would both have a position type named `\(type)`. "
+                    + "Rename one of the processes.", source: header.function.name)
+            }
+            owners[type] = name
+        }
+        for member in model.memberBlock.members {
+            guard let declared = member.decl.asProtocol(NamedDeclSyntax.self), !member.decl.is(FunctionDeclSyntax.self),
+                  !member.decl.is(VariableDeclSyntax.self) else { continue }
+            let type = declared.name.text
+            if type == "Positions" {
+                throw HeaderError(message: "`Positions` is the type of `position` in a model with several processes. "
+                    + "Rename this type.", source: declared.name)
+            }
+            if let process = owners[type] {
+                throw HeaderError(message: "`\(type)` is the type of `position.\(process)`. Rename this type.",
+                    source: declared.name)
+            }
+        }
     }
 
     private static func processHeader(_ method: FunctionDeclSyntax) throws(HeaderError) -> ProcessHeader {
