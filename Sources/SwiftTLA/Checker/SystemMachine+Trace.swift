@@ -26,14 +26,14 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
         public let effect: String
         public let arguments: [TLAValue]
         public internal(set) var address: LinkedReturnAddress?
+        /// The message as Swift writes it: `call(number: 2, item: blt)`. A report prints this; `arguments` holds the
+        /// checked values.
+        public let text: String
 
         static func output(_ request: TransitionEffectObservation, from sender: String) throws -> Self {
             try .init(sender: sender, receiver: request.address?.caller ?? "self", effect: request.baseName,
-                      arguments: request.arguments.map { try $0.formalValue }, address: request.address)
-        }
-
-        package var label: String {
-            arguments.isEmpty ? effect : effect + "(" + arguments.map(\.description).joined(separator: ", ") + ")"
+                      arguments: request.arguments.map { try $0.formalValue }, address: request.address,
+                      text: request.swiftText)
         }
     }
 
@@ -47,7 +47,7 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
             func path(_ name: String) -> String { name == "self" ? role : role + "." + name }
             func nested(_ message: Message) -> Message {
                 .init(sender: path(message.sender), receiver: path(message.receiver),
-                      effect: message.effect, arguments: message.arguments, address: message.address)
+                      effect: message.effect, arguments: message.arguments, address: message.address, text: message.text)
             }
             return Self(moves: moves.map {
                 .init(kind: $0.kind == .parent ? .member : $0.kind, path: path($0.path),
@@ -87,7 +87,8 @@ extension SystemWire {
             guard let action = request.arguments.first, action.label == "action",
                   case .string(let name) = try action.formalValue else { throw TransitionEffectError.invalidRequest }
             return try .init(sender: request.address?.caller ?? "self", receiver: receiverRole(in: members), effect: name,
-                             arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address)
+                             arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address,
+                             text: request.swiftText)
         }
         return try .output(request, from: senderRole(in: members))
     }
