@@ -43,7 +43,7 @@ import Testing
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, claims: (Model) -> Any..., failing: (Model) -> Any..., view: ((Model) -> Any)? = nil,
-    fairness: ((Model) -> Any)? = nil, maximumStates: Int = 1_000_000
+    fairness: ((Model) -> Any)? = nil, maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model that holds copies of a member, `@Owned private(set) var devices: [MemberID<Device>: Device]`.
@@ -53,7 +53,7 @@ public macro check<Model: CheckableModel>(
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, copies: [PartialKeyPath<Model>: Int], claims: (Model) -> Any..., failing: (Model) -> Any...,
-    maximumStates: Int = 1_000_000
+    maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
@@ -61,7 +61,7 @@ public macro check<Model: CheckableModel>(
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
     _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
-    view: ((Model) -> Any)? = nil, fairness: ((Model) -> Any)? = nil, maximumStates: Int = 1_000_000
+    view: ((Model) -> Any)? = nil, fairness: ((Model) -> Any)? = nil, maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with members (`@Owned` or `@Linked`) with one configuration: its `let` fields without a value, from which its
@@ -69,7 +69,7 @@ public macro check<Model: ModelDefinition>(
 @discardableResult @freestanding(expression)
 public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
     _ model: Model.Type, configuration: Spec.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
-    maximumStates: Int = 1_000_000
+    maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
     where Model.Machine == SystemMachine<Spec>
 
