@@ -2724,7 +2724,7 @@
         "sources": [
           "Sources/GateCore/Gate+ProcessControl.swift#sequence",
           "Sources/GateCore/ProcessReader.swift#region",
-          "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethod",
+          "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethods",
           "Sources/Compiler/Frontend/ModelParser+Process.swift#registerProcess"
         ],
         "relatedConstructs": [
@@ -2758,7 +2758,7 @@
         "entryDisposition": "supported",
         "entryRule": "Population has a finite typed domain; each turn receives that same authored ID as its first argument. Storage is indexed by the process's ID where necessary.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethod",
+          "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethods",
           "Sources/GateCore/ProcessReader.swift#A process family needs a fixed population"
         ],
         "relatedConstructs": [
