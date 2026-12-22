@@ -11,23 +11,23 @@ import Testing
     var sample: [Counter] = []
     for run in 1...100 {
         let log = Mutex([Counter]())
-        let till = try await PileTill.Machine.Actor(configuration: .init(buzzerCount: 5, menu: [.blt, .grilledCheese])) {
+        let till = try await PileTill.Machine.Actor(configuration: .init(menu: [.blt, .grilledCheese])) {
             output, _, _ in log.withLock { $0.append(output) }
         }
         try await till.send(.order(item: .blt))
         try await till.send(.order(item: .grilledCheese))
         try await till.settle()
         let orders = log.withLock { $0 }
-        let calls = orders.compactMap { event -> Int? in
+        let calls = orders.compactMap { event -> Buzzer? in
             if case .ready(let number) = event { return number }
             return nil
         }
-        try #require(orders.count == 4 && calls.sorted() == [1, 2])
-        if orders[1] == .buzzer(number: 2) { overlap += 1 }
-        if calls != [1, 2] { reversed += 1 }
+        try #require(orders.count == 4 && calls.count == 2 && Set(calls) == [.one, .two])
+        if orders[1] == .buzzer(number: .two) { overlap += 1 }
+        if calls != [.one, .two] { reversed += 1 }
 
-        try await till.send(.pickup(number: 2))
-        try await till.send(.pickup(number: 1))
+        try await till.send(.pickup(number: .two))
+        try await till.send(.pickup(number: .one))
         try await till.settle()
         let events = log.withLock { $0 }
         if Array(events.suffix(2)) != [.sandwich(item: .grilledCheese), .sandwich(item: .blt)] {

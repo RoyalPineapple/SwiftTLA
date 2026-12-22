@@ -6,7 +6,7 @@ import Testing
 
 @Test func allTwenty() async throws {
     let events = Mutex([Counter]())
-    let till = try await Till.Machine.Actor(configuration: .init(buzzerCount: 5, menu: Set(MenuItem.allCases), portions: 5)) {
+    let till = try await Till.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases), portions: 5)) {
         output, _, _ in events.withLock { $0.append(output) }
     }
     let menu = MenuItem.allCases
@@ -15,14 +15,14 @@ import Testing
         try await till.settle()
         let before = try await till.model
         for item in menu { #expect(before.onHand(item) == 5 - round) }
-        let pickups = [3, 2, 4, 1]
+        let pickups: [Buzzer] = [.three, .two, .four, .one]
         for number in pickups { try await till.send(.pickup(number: number)) }
         try await till.settle()
         let after = try await till.model
         #expect(before.made == after.made)
-        #expect(after.rack == [1, 2, 3, 4, 5])
+        #expect(after.rack == Buzzer.allCases)
         let served = events.withLock { Array($0.suffix(4)) }
-        #expect(served == pickups.map { .sandwich(item: menu[$0 - 1]) })
+        #expect(served == pickups.map { .sandwich(item: menu[$0.rawValue - 1]) })
     }
     for item in menu { try await till.send(.order(item: item)) }
     try await till.settle()
@@ -32,10 +32,10 @@ import Testing
     try await till.send(.delivery)
     try await till.send(.order(item: .reuben))
     try await till.settle()
-    try await till.send(.pickup(number: 1))
+    try await till.send(.pickup(number: .one))
     try await till.settle()
     let next = events.withLock { Array($0.dropFirst(64)) }
-    #expect(next == [.buzzer(number: 1), .ready(number: 1), .sandwich(item: .reuben)])
+    #expect(next == [.buzzer(number: .one), .ready(number: .one), .sandwich(item: .reuben)])
     print("BEGIN menu")
     for item in menu {
         let count = trace.filter { $0 == .sandwich(item: item) }.count
@@ -49,8 +49,8 @@ import Testing
 }
 
 @Test func sixthCustomer() throws {
-    var till = try Till.Machine.makeMachine(configuration: .init(buzzerCount: 5, menu: Set(MenuItem.allCases), portions: 5))
-    for _ in 1...5 { try till.step(.order(item: .reuben)) }
+    var till = try Till.Machine.makeMachine(configuration: .init(menu: Set(MenuItem.allCases), portions: 5))
+    for _ in Buzzer.allCases { try till.step(.order(item: .reuben)) }
     #expect(try !till.isEnabled(.order(item: .blt)))
     // Deliver one ticket. The only other turns before pickup are prepare, call and receive.
     try till.step(.deliver_self__send_kitchen)
@@ -59,19 +59,19 @@ import Testing
         try #require(turns.count == 1)
         till = try #require(turns.first).machine
     }
-    try till.step(.pickup(number: 1))
+    try till.step(.pickup(number: .one))
     var instead = till
     var restocked = till
     let refused = try till.send(.order(item: .reuben))
     let blt = try instead.send(.order(item: .blt))
     try restocked.step(.delivery)
     let accepted = try restocked.send(.order(item: .reuben))
-    let calls = (2...5).map { Counter.ready(number: $0) }
+    let calls = Buzzer.allCases.dropFirst().map { Counter.ready(number: $0) }
     #expect(refused == [.soldOut(item: .reuben)] + calls)
-    #expect(blt == [.buzzer(number: 1)] + calls + [.ready(number: 1)])
+    #expect(blt == [.buzzer(number: .one)] + calls + [.ready(number: .one)])
     #expect(accepted == blt)
-    #expect(try instead.send(.pickup(number: 1)) == [.sandwich(item: .blt)])
-    #expect(try restocked.send(.pickup(number: 1)) == [.sandwich(item: .reuben)])
+    #expect(try instead.send(.pickup(number: .one)) == [.sandwich(item: .blt)])
+    #expect(try restocked.send(.pickup(number: .one)) == [.sandwich(item: .reuben)])
     print("BEGIN service")
     print("Reuben", refused)
     print("BLT", blt)

@@ -5,7 +5,7 @@ import SwiftTLAMacros
 @TLAModel(outputs: Call.self)
 struct MixedKitchen {
     struct Ticket: Hashable, Sendable, FormalCollectionElement {
-        let number: Int
+        let number: Buzzer
         let item: MenuItem
     }
 
@@ -17,7 +17,7 @@ struct MixedKitchen {
     private(set) var tickets: [Ticket] = []
     private(set) var grill: Grill = .empty
 
-    @Action mutating func accept(@In(1...5) number: Int, item: MenuItem) {
+    @Action mutating func accept(number: Buzzer, item: MenuItem) {
         tickets.append(Ticket(number: number, item: item))
     }
 
@@ -53,24 +53,22 @@ struct MixedKitchen {
 struct MixedTill {
     @Linked(capacity: 5) var kitchen = MixedKitchen()
 
-    let buzzerCount: Int
     let menu: Set<MenuItem>
 
-    enum Slot: Hashable, Sendable {
+    enum Order: Hashable, Sendable {
         case empty
         case sandwich(item: MenuItem)
     }
 
-    private(set) var promises: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
-    private(set) var ready: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
+    private(set) var promises: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
+    private(set) var ready: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
 
-    init(buzzerCount: Int, menu: Set<MenuItem>) {
+    init(menu: Set<MenuItem>) {
         self.menu = menu
-        self.buzzerCount = buzzerCount
     }
 
-    var rack: [Int] {
-        (1...buzzerCount).filter { number in promises[number] == .empty }
+    var rack: [Buzzer] {
+        Buzzer.allCases.filter { promises[$0] == .empty }
     }
 
     @Action mutating func order(@In(\Self.menu) _ item: MenuItem) throws {
@@ -90,7 +88,7 @@ struct MixedTill {
         }
     }
 
-    @Fair(.each) @Action mutating func pickup(@In(1...5) _ number: Int) throws {
+    @Fair(.each) @Action mutating func pickup(_ number: Buzzer) throws {
         try #when(ready[number] != .empty)
         switch ready[number] {
         case .sandwich(let item):
@@ -102,6 +100,6 @@ struct MixedTill {
     }
 
     @Invariant var rightSandwich: Bool {
-        (1...5).allSatisfy { number in ready[number] == .empty || ready[number] == promises[number] }
+        Buzzer.allCases.allSatisfy { ready[$0] == .empty || ready[$0] == promises[$0] }
     }
 }

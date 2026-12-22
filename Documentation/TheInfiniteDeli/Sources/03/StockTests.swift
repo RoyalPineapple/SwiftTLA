@@ -12,18 +12,18 @@ import Testing
     for item in MenuItem.allCases {
         let order = Till.Machine.Action.order(item: item)
         for made in 0...5 {
-            var counter = try Till.Machine.makeMachine(configuration: .init(buzzerCount: 5, menu: Set(MenuItem.allCases), portions: 5))
+            var counter = try Till.Machine.makeMachine(configuration: .init(menu: Set(MenuItem.allCases), portions: 5))
             for _ in 0..<made { try counter.send(order) }
             for collected in 0...made {
                 if collected > 0 {
-                    #expect(try counter.send(.pickup(number: collected)) == [.sandwich(item: item)])
+                    #expect(try counter.send(.pickup(number: Buzzer.allCases[collected - 1])) == [.sandwich(item: item)])
                 }
                 let ready = made - collected
                 for outstanding in 0...(5 - made) {
                     var till = counter
                     for _ in 0..<outstanding { try till.step(order) }
                     rows += 1
-                    if ready + outstanding == 5 {
+                    if ready + outstanding == Buzzer.allCases.count {
                         #expect(try !till.isEnabled(order))
                         fullRackInUse += 1
                         continue

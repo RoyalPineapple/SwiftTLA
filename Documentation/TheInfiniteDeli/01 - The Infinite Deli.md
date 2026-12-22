@@ -509,13 +509,13 @@ The clerk unplugs the sign. On the counter is a charging rack with five buzzers.
 
 All three chapters are test targets in [one Swift package](Package.swift). The package builds the [shared menu](Sources/DeliMenu/Menu.swift) and its [compiler plugin](Sources/MenuPlugin/Plugin.swift) for you.
 
-I ran the examples on an M2 Max with a debug build. Timings are for the Swift tests, including the checker process, after the build finished. From the repository root, run one combined check per chapter with these commands.
+I ran the examples on an M2 Max. The first combined check uses a debug build. The two larger models use release builds. Timings are for the Swift tests, including the checker process, after the build finished. From the repository root, run one combined check per chapter with these commands.
 
 ```sh
 cd Documentation/TheInfiniteDeli
 ../../scripts/local-validation.sh swiftpm-test checkClosingTime 4
-../../scripts/local-validation.sh swiftpm-test checkAllBuzzers 4
-../../scripts/local-validation.sh swiftpm-test checkAllOrders 4
+../../scripts/local-validation.sh swiftpm-test checkAllBuzzers 4 --release
+../../scripts/local-validation.sh swiftpm-test checkAllOrders 4 --release
 ```
 
 Replace the test name with `reversePickup` to try the two actors or `oversell` to see the till sell a sixth Reuben. Scheduling can change the order of events in the live runs.

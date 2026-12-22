@@ -1,9 +1,11 @@
+import DeliMenu
 import Testing
 
 // An upper bound from the shape of the model, independent of the checker.
 // Count the buzzers already on the shelf as an unordered set. The other
 // outstanding orders retain their relative order all the way to the shelf.
-private func count(buzzers: Int, fillings: Int) -> Int {
+private func count(fillings: Int) -> Int {
+    let buzzers = Buzzer.allCases.count
     func choose(_ n: Int, _ k: Int) -> Int {
         if k == 0 || k == n { return 1 }
         return choose(n - 1, k - 1) + choose(n - 1, k)
@@ -31,11 +33,10 @@ private func count(buzzers: Int, fillings: Int) -> Int {
 }
 
 @Test func countPossibilities() {
-    #expect(count(buzzers: 3, fillings: 4) == 11_789)
-    #expect(count(buzzers: 5, fillings: 2) == 374_283)
+    #expect(count(fillings: 2) == 374_283)
     print("BEGIN counts")
-    for (buzzers, fillings) in [(3, 4), (5, 2), (5, 4)] {
-        print("\(buzzers) buzzers, \(fillings) fillings, \(count(buzzers: buzzers, fillings: fillings)) combinations")
+    for fillings in [2, MenuItem.allCases.count] {
+        print("\(Buzzer.allCases.count) buzzers, \(fillings) fillings, \(count(fillings: fillings)) combinations")
     }
     print("END counts")
 }

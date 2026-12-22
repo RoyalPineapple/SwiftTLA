@@ -1,3 +1,2 @@
-3 buzzers, 4 fillings, 11789 combinations
 5 buzzers, 2 fillings, 374283 combinations
 5 buzzers, 4 fillings, 10212805 combinations

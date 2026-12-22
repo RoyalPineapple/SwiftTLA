@@ -6,24 +6,22 @@ import SwiftTLAMacros
 struct PatientTill {
     @Linked(capacity: 5) var kitchen = Kitchen()
 
-    let buzzerCount: Int
     let menu: Set<MenuItem>
 
-    enum Slot: Hashable, Sendable {
+    enum Order: Hashable, Sendable {
         case empty
         case sandwich(item: MenuItem)
     }
 
-    private(set) var promises: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
-    private(set) var ready: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
+    private(set) var promises: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
+    private(set) var ready: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
 
-    init(buzzerCount: Int, menu: Set<MenuItem>) {
+    init(menu: Set<MenuItem>) {
         self.menu = menu
-        self.buzzerCount = buzzerCount
     }
 
-    var rack: [Int] {
-        (1...buzzerCount).filter { number in promises[number] == .empty }
+    var rack: [Buzzer] {
+        Buzzer.allCases.filter { promises[$0] == .empty }
     }
 
     @Action mutating func order(@In(\Self.menu) _ item: MenuItem) throws {
@@ -43,7 +41,7 @@ struct PatientTill {
         }
     }
 
-    @Action mutating func pickup(@In(1...5) _ number: Int) throws {
+    @Action mutating func pickup(_ number: Buzzer) throws {
         try #when(ready[number] != .empty)
         switch ready[number] {
         case .sandwich(let item):
@@ -55,17 +53,17 @@ struct PatientTill {
     }
 
     @Invariant var rightSandwich: Bool {
-        (1...5).allSatisfy { number in ready[number] == .empty || ready[number] == promises[number] }
+        Buzzer.allCases.allSatisfy { ready[$0] == .empty || ready[$0] == promises[$0] }
     }
 
     @Reachable var allBusy: Bool { rack.isEmpty }
 
     @Reachable var bothReady: Bool {
-        ready[1] == .sandwich(item: .blt) && ready[2] == .sandwich(item: .grilledCheese)
+        ready[.one] == .sandwich(item: .blt) && ready[.two] == .sandwich(item: .grilledCheese)
     }
 
-    var holdingOne: Bool { promises[1] != .empty }
+    var holdingOne: Bool { promises[.one] != .empty }
 
-    @LeadsTo(from: \Self.holdingOne) var lunchReady: Bool { ready[1] != .empty }
-    @LeadsTo(from: \Self.holdingOne) var buzzer1Returns: Bool { promises[1] == .empty }
+    @LeadsTo(from: \Self.holdingOne) var lunchReady: Bool { ready[.one] != .empty }
+    @AlwaysEventually var buzzerOneReturns: Bool { promises[.one] == .empty }
 }

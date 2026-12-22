@@ -4,5 +4,5 @@ import SwiftSyntaxMacros
 import SwiftTLA
 import SwiftTLAModelExpansion
 
-@main @TLAModelPlugin(MenuItem.self)
+@main @TLAModelPlugin(MenuItem.self, Buzzer.self)
 struct MenuPlugin {}

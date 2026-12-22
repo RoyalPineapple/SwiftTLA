@@ -1,7 +1,7 @@
-PatientTill violated buzzer1Returns.
+PatientTill violated buzzerOneReturns.
 
 Checked
-  Claims: buzzer1Returns violated
+  Claims: buzzerOneReturns violated
   Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, kitchen.firstInFirstOut, lunchReady, rightSandwich
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak kitchen.prepare or call
@@ -11,25 +11,25 @@ Linked members
   kitchen · 0 local states · 0 interactions · from self.order · to receive · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 260
-  Transitions: 607
-  Depth: 26
+  Distinct states: 15952
+  Transitions: 49031
+  Depth: 46
 
 Trace
-  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [5: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty], self.ready: [2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty]
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [DeliMenu.Buzzer.one: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.three: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.five: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.two: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.four: Chapter02.PatientTill.Order.empty], self.ready: [DeliMenu.Buzzer.two: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.one: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.three: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.five: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.four: Chapter02.PatientTill.Order.empty]
      in flight: none
-  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PatientTill.swift:29:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [5: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty] → [5: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 2: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty]
+  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PatientTill.swift:27:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [DeliMenu.Buzzer.one: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.three: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.five: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.two: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.four: Chapter02.PatientTill.Order.empty] → [DeliMenu.Buzzer.one: Chapter02.PatientTill.Order.sandwich(item: DeliMenu.MenuItem.blt), DeliMenu.Buzzer.three: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.five: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.two: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.four: Chapter02.PatientTill.Order.empty]
      queued self.accept(1, "blt") → kitchen
      in flight: self.accept(1, "blt") → kitchen
-  2. deliver to kitchen.accept (Chapter02/Till.swift:25:5): kitchen.inputs waiting: [accept(1, "blt")] → [], kitchen.tickets: [] → [Ticket(number: 1, item: blt)]
+  2. deliver to kitchen.accept (Chapter02/Till.swift:25:5): kitchen.inputs waiting: [accept(1, "blt")] → [], kitchen.tickets: [] → [Ticket(number: one, item: blt)]
      delivered self.accept(1, "blt") → kitchen
      in flight: none
-  3. kitchen.prepare (Chapter02/Till.swift:36:5): kitchen.grill: empty → cooking(ticket: Ticket(number: 1, item: blt))
+  3. kitchen.prepare (Chapter02/Till.swift:36:5): kitchen.grill: empty → cooking(ticket: Ticket(number: one, item: blt))
      in flight: none
-  4. kitchen.call (Chapter02/Till.swift:41:5): kitchen.grill: cooking(ticket: Ticket(number: 1, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(1, "blt")], kitchen.tickets: [Ticket(number: 1, item: blt)] → []
+  4. kitchen.call (Chapter02/Till.swift:41:5): kitchen.grill: cooking(ticket: Ticket(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(1, "blt")], kitchen.tickets: [Ticket(number: one, item: blt)] → []
      queued kitchen.ready(1, "blt") → self
      in flight: kitchen.ready(1, "blt") → self
-  5. handle self.receive (Chapter02/PatientTill.swift:37:5) for kitchen.ready(1, "blt") → self: kitchen.outputs waiting: [ready(1, "blt")] → [], self.ready: [2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty] → [2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty]  ← the cycle starts here
+  5. handle self.receive (Chapter02/PatientTill.swift:35:5) for kitchen.ready(1, "blt") → self: kitchen.outputs waiting: [ready(1, "blt")] → [], self.ready: [DeliMenu.Buzzer.two: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.one: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.three: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.five: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.four: Chapter02.PatientTill.Order.empty] → [DeliMenu.Buzzer.two: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.one: Chapter02.PatientTill.Order.sandwich(item: DeliMenu.MenuItem.blt), DeliMenu.Buzzer.three: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.five: Chapter02.PatientTill.Order.empty, DeliMenu.Buzzer.four: Chapter02.PatientTill.Order.empty]  ← the cycle starts here
      delivered kitchen.ready(1, "blt") → self
      in flight: none
   6. the state stays: no field changed

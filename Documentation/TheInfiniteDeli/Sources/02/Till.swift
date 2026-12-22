@@ -4,13 +4,13 @@ import SwiftTLAMacros
 
 @Outputs
 enum Call: Hashable, Sendable {
-    case ready(number: Int, item: MenuItem)
+    case ready(number: Buzzer, item: MenuItem)
 }
 
 @TLAModel(outputs: Call.self)
 struct Kitchen {
     struct Ticket: Hashable, Sendable, FormalCollectionElement {
-        let number: Int
+        let number: Buzzer
         let item: MenuItem
     }
 
@@ -22,7 +22,7 @@ struct Kitchen {
     private(set) var tickets: [Ticket] = []
     private(set) var grill: Grill = .empty
 
-    @Action mutating func accept(@In(1...5) number: Int, item: MenuItem) {
+    @Action mutating func accept(number: Buzzer, item: MenuItem) {
         tickets.append(Ticket(number: number, item: item))
     }
 
@@ -55,8 +55,8 @@ struct Kitchen {
 
 @Outputs
 enum Counter: Hashable, Sendable {
-    case buzzer(number: Int)
-    case ready(number: Int)
+    case buzzer(number: Buzzer)
+    case ready(number: Buzzer)
     case sandwich(item: MenuItem)
 }
 
@@ -64,24 +64,22 @@ enum Counter: Hashable, Sendable {
 struct Till {
     @Linked(capacity: 5) var kitchen = Kitchen()
 
-    let buzzerCount: Int
     let menu: Set<MenuItem>
 
-    enum Slot: Hashable, Sendable {
+    enum Order: Hashable, Sendable {
         case empty
         case sandwich(item: MenuItem)
     }
 
-    private(set) var promises: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
-    private(set) var ready: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
+    private(set) var promises: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
+    private(set) var ready: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
 
-    init(buzzerCount: Int, menu: Set<MenuItem>) {
+    init(menu: Set<MenuItem>) {
         self.menu = menu
-        self.buzzerCount = buzzerCount
     }
 
-    var rack: [Int] {
-        (1...buzzerCount).filter { number in promises[number] == .empty }
+    var rack: [Buzzer] {
+        Buzzer.allCases.filter { promises[$0] == .empty }
     }
 
     @Action mutating func order(@In(\Self.menu) _ item: MenuItem) throws {
@@ -101,7 +99,7 @@ struct Till {
         }
     }
 
-    @Fair(.each) @Action mutating func pickup(@In(1...5) _ number: Int) throws {
+    @Fair(.each) @Action mutating func pickup(_ number: Buzzer) throws {
         try #when(ready[number] != .empty)
         switch ready[number] {
         case .sandwich(let item):
@@ -113,18 +111,16 @@ struct Till {
     }
 
     @Invariant var rightSandwich: Bool {
-        (1...5).allSatisfy { number in ready[number] == .empty || ready[number] == promises[number] }
+        Buzzer.allCases.allSatisfy { ready[$0] == .empty || ready[$0] == promises[$0] }
     }
 
     @Reachable var allBusy: Bool { rack.isEmpty }
 
     @Reachable var bothReady: Bool {
-        ready[1] == .sandwich(item: .blt) && ready[2] == .sandwich(item: .grilledCheese)
+        ready[.one] == .sandwich(item: .blt) && ready[.two] == .sandwich(item: .grilledCheese)
     }
 
-    @AlwaysEventually var buzzer1Returns: Bool { promises[1] == .empty }
-    @AlwaysEventually var buzzer2Returns: Bool { promises[2] == .empty }
-    @AlwaysEventually var buzzer3Returns: Bool { promises[3] == .empty }
-    @AlwaysEventually var buzzer4Returns: Bool { promises[4] == .empty }
-    @AlwaysEventually var buzzer5Returns: Bool { promises[5] == .empty }
+    @Temporal func buzzerReturns(_ number: Buzzer) -> TemporalProperty {
+        .alwaysEventually(promises[number] == .empty)
+    }
 }

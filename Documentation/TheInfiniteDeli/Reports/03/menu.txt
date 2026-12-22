@@ -7,6 +7,6 @@ soldOut(item: DeliMenu.MenuItem.grilledCheese)
 soldOut(item: DeliMenu.MenuItem.reuben)
 soldOut(item: DeliMenu.MenuItem.hotDog)
 After delivery
-buzzer(number: 1)
-ready(number: 1)
+buzzer(number: DeliMenu.Buzzer.one)
+ready(number: DeliMenu.Buzzer.one)
 sandwich(item: DeliMenu.MenuItem.reuben)

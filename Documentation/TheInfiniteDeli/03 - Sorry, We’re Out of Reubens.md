@@ -69,7 +69,7 @@ The first portion is in your sandwich. The other four are spoken for. We already
 
 ```swift
 func reserved(_ item: MenuItem) -> Int {
-    (1...buzzerCount).filter { number in
+    Buzzer.allCases.filter { number in
         promises[number] == .sandwich(item: item) && ready[number] == .empty
     }.count
 }
@@ -83,10 +83,10 @@ We should always have enough corned beef to cover those reservations.
 @Invariant var enoughReubens: Bool { reserved(.reuben) <= onHand(.reuben) }
 ```
 
-Give [the checker](Sources/03/Checks.swift) all five buzzers, the full menu and five portions of each filling.
+Give [the checker](Sources/03/VerifyCounterexamples.swift) all five buzzers, the full menu and five portions of each filling.
 
 ```swift
-let report = try await #check(UnreservedTill.self, configuration: .init(buzzerCount: 5, menu: Set(MenuItem.allCases), portions: 5),
+let report = try await #check(UnreservedTill.self, configuration: .init(menu: Set(MenuItem.allCases), portions: 5),
                               claims: \.enoughReubens, failing: \.enoughReubens)
 ```
 
@@ -167,7 +167,7 @@ Let’s [make the cook do it](Sources/03/HotDogTill.swift).
 +            outputs.ready(number: ticket.number, item: .hotDog)
 ```
 
-Run [yesterday’s rule](Sources/03/Checks.swift) again.
+Run [yesterday’s rule](Sources/03/VerifyCounterexamples.swift) again.
 
 ```text
 HotDogTill violated rightSandwich.
@@ -194,10 +194,12 @@ Put the BLT back. The rule we wrote for Reubens works for the rest of the menu t
 
 There are two kinds of *every* here. `allSatisfy` checks every sandwich on the menu in the state we’re looking at. `@Invariant` checks that expression in every state the deli can reach.
 
-We’ve kept the promise to each person holding a buzzer. Here’s number 1 again alongside the promise about the van.
+We’ve kept the promise to each person holding a buzzer. The van makes one more promise. Sooner or later, every bin will be full at the same time.
 
 ```swift
-@AlwaysEventually var buzzer1Returns: Bool { promises[1] == .empty }
+@Temporal func buzzerReturns(_ number: Buzzer) -> TemporalProperty {
+    .alwaysEventually(promises[number] == .empty)
+}
 
 @AlwaysEventually var restocked: Bool {
     menu.allSatisfy { item in made[item] == 0 }
@@ -229,7 +231,7 @@ Here’s the [report for the till that refuses every order](Reports/03/refused.t
 RefusingTill held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, buzzer1Returns held, buzzer2Returns held, buzzer3Returns held, buzzer4Returns held, buzzer5Returns held, kitchen.firstInFirstOut held, neverOversell held, restocked held, rightSandwich held, soldEverything not reached
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, kitchen.firstInFirstOut held, neverOversell held, restocked held, rightSandwich held, self.buzzerReturns held, soldEverything not reached
 ...
 Reached
   Distinct states: 1
@@ -255,8 +257,8 @@ soldOut(item: DeliMenu.MenuItem.grilledCheese)
 soldOut(item: DeliMenu.MenuItem.reuben)
 soldOut(item: DeliMenu.MenuItem.hotDog)
 After delivery
-buzzer(number: 1)
-ready(number: 1)
+buzzer(number: DeliMenu.Buzzer.one)
+ready(number: DeliMenu.Buzzer.one)
 sandwich(item: DeliMenu.MenuItem.reuben)
 ```
 
@@ -270,10 +272,10 @@ Retested after delivery: 180
 
 In those [224 cases](Reports/03/stock.txt) we chose when to order and when to collect. The checker has to consider every order of events. Even with nobody in the shop, the stock book alone can show six different balances for each of four fillings. That’s 1,296 ways to have an empty shop.
 
-For [the combined check](Sources/03/CheckAllOrders.swift) we’ll use three buzzers and **one portion of each filling per delivery**. We keep both actors, all four sandwiches and as many deliveries as we need.
+For [the combined check](Sources/03/VerifyInventory.swift) we’ll keep both actors and all five buzzers. The van brings us enough for **one BLT and one Reuben** at a time. It can come back as often as we need.
 
 ```swift
-let report = try await #check(Till.self, configuration: .init(buzzerCount: 3, menu: Set(MenuItem.allCases), portions: 1))
+let report = try await #check(Till.self, configuration: .init(menu: [.blt, .reuben], portions: 1))
 #expect(report.outcome == .held)
 #expect(!report.claims.values.contains(.notReached))
 ```
@@ -282,23 +284,23 @@ let report = try await #check(Till.self, configuration: .init(buzzerCount: 3, me
 Till held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, buzzer1Returns held, buzzer2Returns held, buzzer3Returns held, buzzer4Returns held, buzzer5Returns held, kitchen.firstInFirstOut held, neverOversell held, restocked held, rightSandwich held, soldEverything reached
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, kitchen.firstInFirstOut held, neverOversell held, restocked held, rightSandwich held, self.buzzerReturns held, soldEverything reached
   Left out: none
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.delivery, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak self.pickup(4), weak self.pickup(5), weak kitchen.prepare or call
   State limit: 1000000
 ...
 Reached
-  Distinct states: 29008
-  Transitions: 118683
-  Depth: 41
+  Distinct states: 17170
+  Transitions: 91285
+  Depth: 43
 ```
 
-`soldEverything reached` gives us one way to sell out. The [full report](Reports/03/combined.txt) says we never sell a portion twice and every ready sandwich matches the order. On every fair run the stock gets replenished and each buzzer comes back. The Swift test took 82 seconds on an M2 Max in a debug build. Those results cover the smaller shop. The model still declares five buzzer checks. Numbers 4 and 5 pass trivially because we never issue them in this run.
+`soldEverything reached` gives us one way to sell out. The [full report](Reports/03/combined.txt) says we never sell a portion twice and every ready sandwich matches the order. On every fair run the stock gets replenished and each buzzer comes back. The Swift test took 22.0 seconds on an M2 Max in a release build. That result covers the two-sandwich menu with one portion apiece. We tested the full delivery of twenty sandwiches on the schedules above.
 
 ## The infinite deli
 
-Back in the shop with all five buzzers, we’ve made five Reubens. All five are waiting on the shelf. The van pulls up and tops us up to five portions again.
+Back in the shop with five portions of each filling, we’ve made five Reubens. All five are waiting on the shelf. The van pulls up and tops us up to five portions again.
 
 Take a snapshot.
 

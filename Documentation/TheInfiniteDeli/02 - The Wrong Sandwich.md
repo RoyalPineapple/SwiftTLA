@@ -20,12 +20,12 @@ Let’s see if we can catch the cook making mine first. We’ll give the till an
 The cook always takes the newest ticket. We [ordered our two sandwiches a hundred times](Sources/02/TryThePile.swift), listened for the buzzers and picked up my grilled cheese before your BLT. Here’s [the tally](Reports/02/trials.txt).
 
 ```text
-Both buzzers before the first call: 19 of 100
+Both buzzers before the first call: 18 of 100
 Called out of order: 0 of 100
 Wrong sandwich at pickup: 0 of 100
 ```
 
-We broke the kitchen and got a hundred perfectly good lunches. In nineteen of them we were both holding buzzers before either one went off. [Another hundred lunches](Reports/02/trials-repeat.txt) gave us twelve like that. Still no failures.
+We broke the kitchen and got a hundred perfectly good lunches. In 18 of them we were both holding buzzers before either one went off. [Another hundred lunches](Reports/02/trials-repeat.txt) gave us 21 like that. Still no failures.
 
 Here’s the rule we wanted to test. As long as the cook is making a sandwich, the ticket on the grill has to be the oldest ticket in the queue.
 
@@ -35,10 +35,10 @@ Here’s the rule we wanted to test. As long as the cook is making a sandwich, t
 }
 ```
 
-Run [the checker](Sources/02/Counterexamples.swift) on the model behind those actors, with the same two choices for lunch.
+Run [the checker](Sources/02/VerifyCounterexamples.swift) on the model behind those actors, with the same two choices for lunch.
 
 ```swift
-try await #check(PileTill.self, configuration: .init(buzzerCount: 5, menu: [.blt, .grilledCheese]))
+try await #check(PileTill.self, configuration: .init(menu: [.blt, .grilledCheese]))
 ```
 
 ```text
@@ -53,9 +53,9 @@ Reached
 Here are the last two steps of [the trace](Reports/02/number.txt). Watch the ticket numbers.
 
 ```text
-  4. deliver to kitchen.accept ... kitchen.tickets: [Ticket(number: 1, item: blt)] → [Ticket(number: 1, item: blt), Ticket(number: 2, item: blt)]
+  4. deliver to kitchen.accept ... kitchen.tickets: [Ticket(number: one, item: blt)] → [Ticket(number: one, item: blt), Ticket(number: two, item: blt)]
 ...
-  5. kitchen.prepare (Chapter02/PileTill.swift:31:5): kitchen.grill: empty → cooking(ticket: Ticket(number: 2, item: blt))
+  5. kitchen.prepare (Chapter02/PileTill.swift:31:5): kitchen.grill: empty → cooking(ticket: Ticket(number: two, item: blt))
 ```
 
 We both ordered BLTs. The cook took my ticket while yours was still at the front of the queue. If we only checked the filling, we’d never catch me cutting in line.
@@ -82,30 +82,39 @@ With one ticket in the queue, both ends look the same. Seeing two buzzers in our
 
 Yesterday, calling your number and handing you your sandwich happened in one step. Then you stepped outside to take that phone call.
 
+The cashier can give you any of [five buzzers](Sources/DeliMenu/Menu.swift). There’s no buzzer 6.
+
+```swift
+@TLAShared
+public enum Buzzer: Int, CaseIterable, Hashable, Sendable, FormalCollectionElement {
+    case one = 1, two, three, four, five
+}
+```
+
 You can place an order and you can pick it up. In between, the deli has something to tell you. Two actions, three outputs.
 
 ```swift
 @Outputs
 enum Counter: Hashable, Sendable {
-    case buzzer(number: Int)
-    case ready(number: Int)
+    case buzzer(number: Buzzer)
+    case ready(number: Buzzer)
     case sandwich(item: MenuItem)
 }
 ```
 
-The cashier has five buzzers and five spaces on a shelf. Under each number the [till](Sources/02/Till.swift) keeps track of what we promised and what’s ready for pickup.
+There’s a space on the shelf for each buzzer. Under each number the [till](Sources/02/Till.swift) keeps track of what we promised and what’s ready for pickup.
 
 ```swift
-enum Slot: Hashable, Sendable {
+enum Order: Hashable, Sendable {
     case empty
     case sandwich(item: MenuItem)
 }
 
-private(set) var promises: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
-private(set) var ready: TotalMap<Int, Slot> = TotalMap(keys: 1...5, repeating: .empty)
+private(set) var promises: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
+private(set) var ready: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
 ```
 
-A `TotalMap` has an entry for every key. An empty space is a perfectly ordinary value. Here’s what the cashier sees while you’re on the phone.
+A `TotalMap` has an entry for every key. Our keys are the five cases of `Buzzer`. Before we open, both columns are empty. Here’s what the cashier sees while you’re on the phone.
 
 | Buzzer | Promised | Ready |
 |---|---|---|
@@ -116,8 +125,8 @@ A `TotalMap` has an entry for every key. An empty space is a perfectly ordinary 
 We can read the rack straight off the Promised column. A buzzer is free when the promise beside it is empty. We’ll take the first free one. The cook never has to know how we picked it.
 
 ```swift
-var rack: [Int] {
-    (1...buzzerCount).filter { number in promises[number] == .empty }
+var rack: [Buzzer] {
+    Buzzer.allCases.filter { promises[$0] == .empty }
 }
 ```
 
@@ -139,10 +148,10 @@ The bakery van has been bringing us fresh rolls all morning. We can keep taking 
 
 `@In` tells the checker which [menu items](Sources/DeliMenu/Menu.swift) we can order. `@Linked` gives the kitchen its own turns to work and room for five messages in each direction. The cashier can give you your buzzer as soon as the order is in the inbox.
 
-Here’s the kitchen’s end of that exchange. This is the only place in the deli where we keep a line.
+Here’s the kitchen’s end of that exchange. We don’t need an `@In` for the number. `Buzzer` already tells SwiftTLA which five values it can take. The kitchen keeps the only queue of tickets in the deli.
 
 ```swift
-@Action mutating func accept(@In(1...5) number: Int, item: MenuItem) {
+@Action mutating func accept(number: Buzzer, item: MenuItem) {
     tickets.append(Ticket(number: number, item: item))
 }
 
@@ -177,7 +186,7 @@ The ticket stays at the front until the cook finishes it. More orders can come i
 
 SwiftTLA accepts a subset of Swift. Here we read `tickets[0]` and later call `remove(at: 0)`. We need the ticket to stay in the queue while we cook. Even if we wanted to take it in one step, the model compiler doesn’t yet accept `let ticket = tickets.removeFirst()`.
 
-The two actors share [one menu](Sources/DeliMenu/Menu.swift). Sharing that enum takes a [compiler plugin](Sources/MenuPlugin/Plugin.swift) and a [macro declaration](Sources/02/MenuModel.swift) in the target that uses it. The [example package](Package.swift) wires them together.
+The two actors share [`MenuItem` and `Buzzer`](Sources/DeliMenu/Menu.swift). Sharing those types takes a [compiler plugin](Sources/MenuPlugin/Plugin.swift) and a [macro declaration](Sources/02/MenuModel.swift) in the target that uses it. The [example package](Package.swift) wires them together.
 
 ## Ready
 
@@ -210,14 +219,14 @@ Look back at the cashier’s two columns. Every occupied space on the shelf shou
 
 ```swift
 @Invariant var rightSandwich: Bool {
-    (1...5).allSatisfy { number in ready[number] == .empty || ready[number] == promises[number] }
+    Buzzer.allCases.allSatisfy { ready[$0] == .empty || ready[$0] == promises[$0] }
 }
 ```
 
 `claims:` picks the rule. `failing:` tells Swift Testing we expect the checker to break it.
 
 ```swift
-let bad = try await #check(MixedTill.self, configuration: .init(buzzerCount: 5, menu: [.blt, .grilledCheese]),
+let bad = try await #check(MixedTill.self, configuration: .init(menu: [.blt, .grilledCheese]),
                            claims: \.rightSandwich, failing: \.rightSandwich)
 ```
 
@@ -249,7 +258,7 @@ sequenceDiagram
 The trace ends with the sandwich on the shelf.
 
 ```text
-  7. handle self.receive ... self.ready: [...1: Chapter02.MixedTill.Slot.empty...] → [...1: Chapter02.MixedTill.Slot.sandwich(item: DeliMenu.MenuItem.grilledCheese)...]
+  7. handle self.receive ... self.ready: [...DeliMenu.Buzzer.one: Chapter02.MixedTill.Order.empty...] → [...DeliMenu.Buzzer.one: Chapter02.MixedTill.Order.sandwich(item: DeliMenu.MenuItem.grilledCheese)...]
 ```
 
 There’s our opening lunch with one change. Buzzer 1 goes off, and the sandwich in space 1 is a grilled cheese. You ordered a BLT.
@@ -265,7 +274,7 @@ outputs.ready(number: ticket.number, item: ticket.item)
 You’re still on the phone. I pick up my sandwich by handing over number 2. The cashier looks in space 2. There’s no reason to touch space 1.
 
 ```swift
-@Fair(.each) @Action mutating func pickup(@In(1...5) _ number: Int) throws {
+@Fair(.each) @Action mutating func pickup(_ number: Buzzer) throws {
     try #when(ready[number] != .empty)
     switch ready[number] {
     case .sandwich(let item):
@@ -285,7 +294,7 @@ let before = till.snapshot
 ```
 
 ```swift
-try till.send(.pickup(number: 1))
+try till.send(.pickup(number: .one))
 ```
 
 ```text
@@ -306,20 +315,20 @@ Now [run the two actors](Sources/02/Service.swift) through our opening lunch.
 try await till.send(.order(item: .blt))
 try await till.send(.order(item: .grilledCheese))
 try await till.settle()
-try await till.send(.pickup(number: 2))
+try await till.send(.pickup(number: .two))
 let counter = try await till.model
-#expect(counter.ready[1] == .sandwich(item: .blt))
-#expect(counter.rack == [2, 3, 4, 5])
-try await till.send(.pickup(number: 1))
+#expect(counter.ready[.one] == .sandwich(item: .blt))
+#expect(counter.rack == [.two, .three, .four, .five])
+try await till.send(.pickup(number: .one))
 ```
 
 `settle()` waits for the actors to finish the work they can do on their own. We still have to walk up to the counter. Each actor `send` returns `Void`. [The output handler](Reports/02/reverse.txt) heard this.
 
 ```text
-buzzer(number: 1)
-ready(number: 1)
-buzzer(number: 2)
-ready(number: 2)
+buzzer(number: DeliMenu.Buzzer.one)
+buzzer(number: DeliMenu.Buzzer.two)
+ready(number: DeliMenu.Buzzer.one)
+ready(number: DeliMenu.Buzzer.two)
 sandwich(item: DeliMenu.MenuItem.grilledCheese)
 sandwich(item: DeliMenu.MenuItem.blt)
 ```
@@ -333,15 +342,17 @@ In a download manager the cook works through a serial job queue. The buzzers are
 Yesterday we waited for the whole line to empty. Now we can follow your buzzer. In [this version](Sources/02/PatientTill.swift) we’ve taken the `@Fair(.each)` off `pickup`. You can stay on that phone as long as you like.
 
 ```swift
-var holdingOne: Bool { promises[1] != .empty }
+var holdingOne: Bool { promises[.one] != .empty }
 
-@LeadsTo(from: \Self.holdingOne) var lunchReady: Bool { ready[1] != .empty }
-@LeadsTo(from: \Self.holdingOne) var buzzer1Returns: Bool { promises[1] == .empty }
+@LeadsTo(from: \Self.holdingOne) var lunchReady: Bool { ready[.one] != .empty }
+@AlwaysEventually var buzzerOneReturns: Bool { promises[.one] == .empty }
 ```
 
-Read `@LeadsTo` as “whenever this is true, that must be true now or later.” Start the clock the moment the cashier hands you number 1. The first claim says your sandwich will be ready. The second says you’ll collect it. Only `pickup` can clear that promise.
+Read `@LeadsTo` as “whenever this is true, that must be true now or later.” Start the clock the moment the cashier hands you number 1. Will your BLT ever be ready?
 
-When you hand back number 1 and the cashier gives it to me, both questions come up again, this time about my lunch. Let’s [check them separately](Sources/02/Counterexamples.swift). We’ll keep three buzzers and have everyone order BLTs. We already know how to catch a wrong filling. This time we want to know who has to do what for you to eat.
+The second claim takes us back to `@AlwaysEventually`. Pick any moment. Either number 1 is on the rack already or somebody has to bring it back. Pick the moment just after you order and that somebody is you. Only `pickup` clears the promise beside your number.
+
+Let’s [check them separately](Sources/02/VerifyCounterexamples.swift). Everybody orders BLTs.
 
 ```text
 PatientTill held: every checked claim holds.
@@ -351,7 +362,7 @@ Checked
 ```
 
 ```text
-PatientTill violated buzzer1Returns.
+PatientTill violated buzzerOneReturns.
 ...
      delivered kitchen.ready(1, "blt") → self
      in flight: none
@@ -364,27 +375,29 @@ There’s [your BLT](Reports/02/prepared.txt), ready for pickup. [You never came
 
 Now put `@Fair(.each)` back on `pickup`. We’re assuming that once a customer’s sandwich is ready and stays ready, that customer eventually comes back for it. The word `each` earns its keep. Watching other people come and go tells us nothing about you.
 
-For the check on all five buzzers we can write the second claim more briefly.
+When you hand back number 1 and the cashier gives it to me, the same promise applies to my lunch. We can write it once in [the till](Sources/02/Till.swift) and let SwiftTLA check it for each buzzer.
 
 ```swift
-@AlwaysEventually var buzzer1Returns: Bool { promises[1] == .empty }
+@Temporal func buzzerReturns(_ number: Buzzer) -> TemporalProperty {
+    .alwaysEventually(promises[number] == .empty)
+}
 ```
 
-Pick any moment. Either number 1 is free already or someone is holding it. In the second case we’ve got exactly the promise we wrote with `@LeadsTo`. The [full model](Sources/02/Till.swift) spells it out for each number. SwiftTLA currently requires separate properties for a model with a linked kitchen.
+Each buzzer has to come back. They never have to be on the rack at the same time.
 
 ## Five buzzers, four fillings
 
-We’ll [check the whole deli](Sources/02/Check.swift) twice. First we’ll keep all five buzzers and let everyone choose between your BLT and my grilled cheese. Then we’ll put two buzzers on the charger and offer all four sandwiches. Each check explores every way to take orders, make sandwiches and collect them within those limits.
+We’ll [check the whole deli](Sources/02/VerifyBuzzers.swift) with all five buzzers. Everyone can choose between your BLT and my grilled cheese.
 
 ```swift
-let report = try await #check(Till.self, configuration: .init(buzzerCount: 5, menu: [.blt, .grilledCheese]))
+let report = try await #check(Till.self, configuration: .init(menu: [.blt, .grilledCheese]))
 ```
 
 ```text
 Till held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, allBusy reached, bothReady reached, buzzer1Returns held, buzzer2Returns held, buzzer3Returns held, buzzer4Returns held, buzzer5Returns held, kitchen.firstInFirstOut held, rightSandwich held
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, allBusy reached, bothReady reached, kitchen.firstInFirstOut held, rightSandwich held, self.buzzerReturns held
   Left out: none
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak self.pickup(4), weak self.pickup(5), weak kitchen.prepare or call
@@ -398,33 +411,29 @@ Reached
 
 In the [five-buzzer run](Reports/02/five.txt), `allBusy reached` gives us a moment when every buzzer is out. `bothReady reached` gives us one where our two sandwiches are waiting together. On every fair run each buzzer comes back, and every sandwich on the shelf matches its promise.
 
-That Swift test took 14 minutes 36 seconds on an M2 Max in a debug build. With [all four fillings and three buzzers](Reports/02/deli.txt) we get this.
+That Swift test took 3 minutes 57 seconds on an M2 Max in a release build.
+
+Now put the Reuben and the hot dog back on the menu. Five people can order 1,024 different combinations of sandwiches. We [tried them all](Reports/02/deli.txt). Each time we took all five orders, made all five sandwiches and let everyone pick up in reverse order.
 
 ```text
-Till held: every checked claim holds.
-...
-Reached
-  Distinct states: 11789
-  Transitions: 30544
-  Depth: 26
+Five orders, four fillings: 1024 combinations
 ```
 
-The smaller test took 24 seconds on the same machine.
+That test covers every choice of lunch. Only the two-filling check covers every interleaving.
 
 <details>
 <summary>Why split the check?</summary>
 
-With five buzzers out, four choices apiece give us 1,024 possible orders for the group. Pick one. We still have to decide whose sandwiches are on the shelf. For the others we need the order the tickets came in, how many messages are in each inbox and whether the cook has started on the oldest ticket.
+Pick one of those 1,024 combinations. We still have to decide whose sandwiches are on the shelf. For the others we need the order the tickets came in, how many messages are in each inbox and whether the cook has started on the oldest ticket.
 
 [Count those combinations](Sources/02/Count.swift) without running the checker and we get these [upper bounds](Reports/02/counts.txt).
 
 ```text
-3 buzzers, 4 fillings, 11789 combinations
 5 buzzers, 2 fillings, 374283 combinations
 5 buzzers, 4 fillings, 10212805 combinations
 ```
 
-The first two match the checker’s counts exactly. The last line exceeds the checker’s default limit of a million states. We counted the combinations in Swift and left that exhaustive check out.
+The first line matches the checker’s count exactly. The second is over ten times the default limit of a million states. We haven’t checked that whole graph.
 
 </details>
 

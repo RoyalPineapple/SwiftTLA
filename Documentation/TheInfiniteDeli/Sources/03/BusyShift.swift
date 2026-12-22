@@ -4,12 +4,12 @@ import SwiftTLATesting
 import Testing
 
 private func readyCount(_ till: Till.Machine) throws -> Int {
-    try (1...5).filter { try till.isEnabled(.pickup(number: $0)) }.count
+    try Buzzer.allCases.filter { try till.isEnabled(.pickup(number: $0)) }.count
 }
 
 @Test func busyShift() throws {
-    var till = try Till.Machine.makeMachine(configuration: .init(buzzerCount: 5, menu: Set(MenuItem.allCases), portions: 5))
-    for number in 1...5 {
+    var till = try Till.Machine.makeMachine(configuration: .init(menu: Set(MenuItem.allCases), portions: 5))
+    for number in Buzzer.allCases {
         let events = try till.send(.order(item: .reuben))
         #expect(events == [.buzzer(number: number), .ready(number: number)])
     }
@@ -17,7 +17,7 @@ private func readyCount(_ till: Till.Machine) throws -> Int {
     let busy = till.snapshot
     print("BEGIN busy")
     print("Pickup   Ready before   After pickup   After new order   After delivery")
-    for number in [2, 5, 3, 1, 4] {
+    for number in [Buzzer.two, .five, .three, .one, .four] {
         let before = try readyCount(till)
         let lunch = try till.send(.pickup(number: number))
         #expect(lunch == [.sandwich(item: .reuben)])
@@ -28,7 +28,7 @@ private func readyCount(_ till: Till.Machine) throws -> Int {
         try till.send(.delivery)
         let restocked = try readyCount(till)
         #expect([before, after, again, restocked] == [5, 4, 5, 5])
-        print("\(number)        \(before)              \(after)              \(again)                 \(restocked)")
+        print("\(number.rawValue)        \(before)              \(after)              \(again)                 \(restocked)")
     }
     print("END busy")
     #expect(till.snapshot == busy)
