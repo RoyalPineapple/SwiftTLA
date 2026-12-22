@@ -187,7 +187,7 @@ struct TurnReadingTests {
          @Step private mutating func serve() { count = 3 }
          """, ["decide", "afterDecide", "bill", "pay", "serve"])
     ])
-    func unnamedStepNames(body: String, steps: String, expected: Set<String>) throws {
+    func unnamedStepNames(body: String, steps: String, expected: [String]) throws {
         let checked = Gate.check(source: """
             @TLAModel struct M {
                 private(set) var count = 0
@@ -197,6 +197,6 @@ struct TurnReadingTests {
             """, file: "M.swift")
         #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let plan = try #require(checked.models.first?.processes.first?.plan)
-        #expect(Set(plan.turns.map(\.name)) == expected)
+        #expect(Set(plan.turns.map(\.name)) == Set(expected))
     }
 }
