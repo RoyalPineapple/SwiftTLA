@@ -2222,14 +2222,16 @@ extension SwiftEmitter {
         }
         """)
         var temporalProperties: [String] = []
+        var temporalIds: [String] = []
         let captures = machineCaptures.joined(separator: ", ")
         let captureList = captures.isEmpty ? "" : "[\(captures)] "
         for property in program.behavior.temporalProperties {
             // The machine checks the author's own property.
-            let (declaration, check) = try authoredTemporalProperty(property,
+            let (declaration, check, ids) = try authoredTemporalProperty(property,
                 configurationParameters: configurationParameters, arguments: arguments)
             declarations += try fragments.declarations(declaration)
             temporalProperties.append(check)
+            if let ids { temporalIds.append(ids) }
         }
         let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
         let propertyBody = temporalProperties.isEmpty ? "return [:]" :
@@ -2239,6 +2241,15 @@ extension SwiftEmitter {
             \(propertyBody)
         }
         """)
+        if !temporalIds.isEmpty {
+            declarations += try fragments.declarations("""
+            public func temporalPropertyIds(\(checking)) throws -> [Property: [\(nativeStringType)]] {
+                var result: [Property: [\(nativeStringType)]] = [:]
+                \(temporalIds.joined(separator: "\n"))
+                return result
+            }
+            """)
+        }
         declarations += try fairnessDeclarations(program.behavior.fairness,
             methodName: "fairnessConditions", suffix: "Default",
             configurationParameters: configurationParameters, arguments: arguments,

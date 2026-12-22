@@ -25,7 +25,7 @@ Inside a step, `try #when(condition)` refuses the step when the condition is
 false, and `let value = try #oneOf(values)` tries each value. `#anyOf(values)`
 on a stored property gives its starting values, and `#choose(from:) { test }`
 picks one fixed member. Outputs are the cases of an `@Outputs` enum. Claims are
-computed properties: `@Invariant`, `@Reachable`, `@Temporal` and the others,
+computed properties: `@Invariant`, `@Reachable`, `@Eventually`, `@Temporal` and the others,
 each named by its property. `@TLAName` gives a declaration another TLA+ name.
 
 ```swift
@@ -93,6 +93,10 @@ Check a model in a Swift Testing test with `#check` from `SwiftTLATesting`.
 
 - ``Invariant()``
 - ``Reachable()``
+- ``Eventually()``
+- ``AlwaysEventually()``
+- ``EventuallyAlways()``
+- ``LeadsTo(from:)``
 - ``Temporal()``
 - ``Assumption()``
 - ``Constraint()``

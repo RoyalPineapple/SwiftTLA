@@ -378,6 +378,10 @@ extension SwiftBackend {
                     + "swiftName: \(String(reflecting: claim.name))) { Self._readInvariant\(index)($0) }"
             case .reachable: kind = "reachable"
             case .temporal: kind = "temporal"
+            case .marked(let word, let source):
+                let start = source.map { "$0.\(name($0)), " } ?? ""
+                return ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name))) "
+                    + "{ .\(word)(\(start)$0.\(name(claim.name))) }"
             case .refinement(let target, let behavior, let roles, let formalName):
                 let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"

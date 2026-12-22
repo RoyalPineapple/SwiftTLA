@@ -600,10 +600,16 @@ struct ModelReader {
                     throw expressions.refuse(node, error.description)
                 }
                 for (id, claim) in member.model.claims.enumerated() {
+                    // A member's own steps are not the holder's: `[][P]_vars` over the holder's variables would fail on
+                    // a step that leaves the member as it is.
+                    guard claim.role != .step else {
+                        throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads `previous`; a member's check "
+                            + "about moves is not exported to TLA+ yet.")
+                    }
                     guard outputs.map({ !claim.condition.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
-                    let transition = claim.role == .actionConstraint
+                    let transition = claim.role.readsMove
                     var condition = held.carried(claim.condition, next: transition, &scope)
                     if let copies = held.copies {
                         do {
@@ -1045,6 +1051,85 @@ struct ModelReader {
         }
         var symmetries: [Model.Symmetry] = []
         var groups: [(CodeBlockItemListSyntax, Gate.CheckingDeclaration)] = []
+        /// An `@Invariant` that reads `previous`: a claim about every move, read like an action constraint, with the
+        /// state before the move as fields and the state after it as parameters.
+        func moveClaim(_ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name) throws(Refusal) -> Model.Claim {
+            let held = declaration.memberBlock.members.contains { member in
+                guard let attributes = member.decl.as(VariableDeclSyntax.self)?.attributes else { return false }
+                return attributes.has(Vocabulary.owned) || attributes.has(Vocabulary.linked)
+            }
+            if held {
+                throw expressions.refuse(variable, "A model with members cannot read `previous` yet. Check the move in the "
+                    + "member that makes it.")
+            }
+            var reader = expressions
+            reader.readsPrevious = true
+            scope.parameters = []
+            let read = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
+            // A helper or computed property reads the state it is called in, which a claim about moves leaves unclear.
+            func asksElsewhere(_ expression: Expr) -> Bool {
+                if case .call = expression.kind { return true }
+                if case .enabled = expression.kind { return true }
+                return expression.children.contains(where: asksElsewhere)
+            }
+            if asksElsewhere(read) {
+                throw expressions.refuse(variable, "A check that reads `previous` reads stored properties only, for now: "
+                    + "write the computed property or helper out in the check.")
+            }
+            let types = fields.map(\.type)
+            let swapped = read.moved(Move(
+                field: { id, at in .parameter(ParameterID(id.index), types[id.index], at: at) },
+                constant: { id, at in .constant(id, constants[id.index].type, at: at) },
+                setting: { id, at in .setting(id, settings[id.index].type, at: at) },
+                parameter: { id, at in .field(FieldID(id.index), types[id.index], at: at) },
+                local: { $0 }, helper: { $0 }))
+            claimIndices[checks[variable.id]!.member] = claims.count
+            return .init(name: label, role: .step, condition: swapped, span: expressions.span(variable))
+        }
+        /// A claim made once for each of a fixed set of ids: the set is the claim's one parameter, and the Bool the
+        /// dictionary gives each id is the condition about it.
+        /// A claim per id: one parameter for the ids, the Bool for one id, and, when the ids are read from state,
+        /// whether that id is present.
+        func perId(
+            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name, key: TypeSyntax,
+            reader: ExprReader, comesAndGoes: Bool
+        ) throws(Refusal) -> (parameters: [Model.Parameter], condition: Expr, present: Expr?) {
+            let keyType = try types.read(key)
+            let read = try LocalFunctions.value(
+                of: body, at: variable, name: label, result: .dictionary(keyType, .bool), reader: reader, scope: &scope)
+            guard case .dictionaryFrom(let id, let ids, let value) = read.kind else {
+                throw expressions.refuse(body, Gate.PerIdClaim.form)
+            }
+            let span = expressions.span(variable)
+            let isFixed = fixed(ids)
+            guard isFixed || comesAndGoes else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
+            let domain: Model.Domain
+            if isFixed {
+                domain = .members(ids)
+            } else if keyType == .bool {
+                domain = .wholeType
+            } else if case .enumeration(let declared) = keyType, expressions.enums[declared.name]?.isCaseIterable == true {
+                domain = .wholeType
+            } else {
+                throw expressions.refuse(key, Gate.PerIdClaim.finiteKeys)
+            }
+            let parameter = Model.Parameter(name: scope.locals[id.index].name, type: keyType, domain: domain, span: span)
+            let types = fields.map(\.type)
+            let move = Move(
+                field: { field, at in .field(field, types[field.index], at: at) },
+                constant: { constant, at in .constant(constant, constants[constant.index].type, at: at) },
+                setting: { setting, at in .setting(setting, settings[setting.index].type, at: at) },
+                parameter: { parameter, at in .parameter(parameter, keyType, at: at) },
+                local: { $0 }, helper: { $0 },
+                localValue: { local, at in local == id ? .parameter(ParameterID(0), keyType, at: at) : nil })
+            let condition = value.moved(move)
+            guard !isFixed else { return ([parameter], condition, nil) }
+            let present = try built(span) { () throws(Expr.Malformed) in
+                let held = Expr.parameter(ParameterID(0), keyType, at: span)
+                return try Expr.apply(.setContains, [ids, held], at: span)
+            }
+            return ([parameter], condition, present)
+        }
         func readClaim(_ variable: VariableDeclSyntax) throws(Refusal) {
             let check = checks[variable.id]
             let allowed = [check?.role.rawValue ?? Vocabulary.refinement, Vocabulary.rename]
@@ -1073,9 +1158,53 @@ struct ModelReader {
             case .temporal:
                 temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
                 return
+            case .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo:
+                // The same Bool a leaf of `@Temporal` reads: no arrival, since a run has no single step into a state.
+                var reader = expressions
+                reader.selectedActions = steps
+                scope.pendingDeliveryQueues = pendingFields
+                defer { scope.pendingDeliveryQueues = nil }
+                var parameters: [Model.Parameter] = []
+                var condition: Expr
+                var present: Expr?
+                if let type = variable.bindings.first?.typeAnnotation?.type, let key = Gate.PerIdClaim.key(of: type) {
+                    (parameters, condition, present) = try perId(
+                        body, variable, label, key: key, reader: reader, comesAndGoes: check.role == .eventually)
+                } else {
+                    condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
+                }
+                let shape: Model.Temporal.Shape
+                switch check.role {
+                case .alwaysEventually: shape = .alwaysEventually(condition)
+                case .eventuallyAlways: shape = .eventuallyAlways(condition)
+                case .leadsTo:
+                    // The key path's own name, read where the author wrote it.
+                    guard let source = check.source else { throw expressions.refuse(variable, check.role.propertyForm) }
+                    let start = try reader.read(ExprSyntax(source), &scope, expecting: .bool)
+                    guard start.type == .bool else {
+                        throw expressions.refuse(source, "`\(source.baseName.text)` is \(start.type), not a Bool.")
+                    }
+                    shape = .leadsTo(start, condition)
+                default:
+                    if let present {
+                        // Once the id shows up, it is at some point present with its Bool true.
+                        condition = try built(condition.span) { () throws(Expr.Malformed) in
+                            try Expr.apply(.and, [present, condition], at: condition.span)
+                        }
+                        shape = .eventuallyIfEver(present, condition)
+                    } else {
+                        shape = .eventually(condition)
+                    }
+                }
+                temporals.append(.init(name: label, parameters: parameters, shape: shape, span: expressions.span(variable)))
+                return
             default: break
             }
             guard let role = check.role.claimRole else { throw expressions.refuse(variable, check.role.propertyForm) }
+            if role == .invariant, Gate.readsPrevious(body) {
+                claims.append(try moveClaim(body, variable, label))
+                return
+            }
             var claim = expressions
             claim.readsArrival = true
             claim.recordsEvaluations = role == .assumption && fields.isEmpty && steps.isEmpty && processFunctions.isEmpty

@@ -13,7 +13,7 @@
 ///
 /// ## Inputs and search plans
 ///
-/// The formula `kind` distinguishes an always predicate, eventuality, always-eventually, eventually-always, leads-to, conjunction or conditional.
+/// The formula `kind` distinguishes an always predicate, eventuality, always-eventually, eventually-always, leads-to, eventually-if-ever, conjunction or conditional.
 /// `safetyPrefixes` says whether the check can use a finite safety prefix, and `fairnessAvailable` says whether the required fairness observations are available.
 /// `graphFailure` gives priority to incomplete exploration, then missing or invalid initial states, then bad topology and unknown actions.
 /// `route` chooses a finite safety-prefix search, a fair transition analysis, a lasso search, a conjunction or a conditional. It can also report unavailable evidence.
@@ -25,6 +25,7 @@
 /// - An always-eventually failure stays negative on the cycle, so the predicate never becomes true again after a finite prefix.
 /// - An eventually-always failure has to visit a negative state in the repeating cycle.
 /// - A leads-to failure starts after a matching trigger with no response and stays negative thereafter.
+/// - An eventually-if-ever failure stays negative throughout, like an eventually failure, and visits a trigger on the way.
 ///
 /// `LivenessChecker` also requests a fairness shape for a condition that an abstract behavior should satisfy. Weak fairness needs a cycle of enabled states with no matching action.
 /// A strong-fairness violation can visit an enabled state in a larger cycle. The action must stay untaken in both cases.
@@ -48,7 +49,7 @@
 /// The model decides the search shape and the interpretation of its observations. The separate search engines establish the validity of actual witnesses across the graph.
 package struct TemporalPolicy {
     package enum Kind: String, CaseIterable, Sendable {
-        case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, conjunction, conditional
+        case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver, conjunction, conditional
 
         private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
@@ -62,10 +63,12 @@ package struct TemporalPolicy {
                 return 3
             case .leadsTo:
                 return 4
-            case .conjunction:
+            case .eventuallyIfEver:
                 return 5
-            case .conditional:
+            case .conjunction:
                 return 6
+            case .conditional:
+                return 7
             }
         }
 
@@ -86,7 +89,7 @@ package struct TemporalPolicy {
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .conjunction, .conditional] as [Self])
+            SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .conjunction, .conditional] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -97,7 +100,7 @@ package struct TemporalPolicy {
         }
 
         public static var finiteValues: [Self] {
-            [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .conjunction, .conditional]
+            [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .conjunction, .conditional]
         }
     }
 
@@ -297,7 +300,7 @@ package struct TemporalPolicy {
         }
     }
     package enum LassoShape: String, CaseIterable, Sendable {
-        case none, negativeThroughout, negativeCycle, visitsNegative, afterTrigger
+        case none, negativeThroughout, negativeCycle, visitsNegative, afterTrigger, triggeredThroughout
 
         private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
@@ -311,6 +314,8 @@ package struct TemporalPolicy {
                 return 3
             case .afterTrigger:
                 return 4
+            case .triggeredThroughout:
+                return 5
             }
         }
 
@@ -331,7 +336,7 @@ package struct TemporalPolicy {
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.none, .negativeThroughout, .negativeCycle, .visitsNegative, .afterTrigger] as [Self])
+            SwiftTLA._FormalHash.inputs(of: [.none, .negativeThroughout, .negativeCycle, .visitsNegative, .afterTrigger, .triggeredThroughout] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -342,7 +347,7 @@ package struct TemporalPolicy {
         }
 
         public static var finiteValues: [Self] {
-            [.none, .negativeThroughout, .negativeCycle, .visitsNegative, .afterTrigger]
+            [.none, .negativeThroughout, .negativeCycle, .visitsNegative, .afterTrigger, .triggeredThroughout]
         }
     }
 
@@ -435,7 +440,8 @@ package struct TemporalPolicy {
     package static func lassoShape(_ kind: Kind) -> LassoShape {
         kind == .eventually ? .negativeThroughout
             : (kind == .alwaysEventually ? .negativeCycle
-                : (kind == .eventuallyAlways ? .visitsNegative : (kind == .leadsTo ? .afterTrigger : .none)))
+                : (kind == .eventuallyAlways ? .visitsNegative
+                    : (kind == .leadsTo ? .afterTrigger : (kind == .eventuallyIfEver ? .triggeredThroughout : .none))))
     }
 
     package static func fairnessShape(isStrong: Bool) -> LassoShape {
@@ -514,7 +520,8 @@ package struct TemporalPolicy {
         !finished || ((shape == .negativeThroughout) == (kind == .eventually)
             && (shape == .negativeCycle) == (kind == .alwaysEventually)
             && (shape == .visitsNegative) == (kind == .eventuallyAlways)
-            && (shape == .afterTrigger) == (kind == .leadsTo))
+            && (shape == .afterTrigger) == (kind == .leadsTo)
+            && (shape == .triggeredThroughout) == (kind == .eventuallyIfEver))
     }
 
     var concreteWitnessIsDecisive: Bool {
@@ -674,7 +681,7 @@ package struct TemporalPolicy {
         public typealias Action = TemporalPolicy.Action
         public typealias Configuration = TemporalPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "3444b259eac13f74d1af59ad8c6d742bd97e06c7b35f55cb6cb219800d4e670c"
+            "59473409da9d20a756c397bbeec28323c2095e8101e30268fce690d788bbd86a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`kind`: .init(swiftName: "kind", formalName: "kind"),
@@ -759,21 +766,21 @@ package struct TemporalPolicy {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.completionAndFairnessShapes: .init(file: "TemporalPolicy.swift", line: 132, column: 5, endLine: 142, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .routeHonorsFormula: .init(file: "TemporalPolicy.swift", line: 171, column: 5, endLine: 177, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .graphFailuresHaveFirstCause: .init(file: "TemporalPolicy.swift", line: 179, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .violativeChildStops: .init(file: "TemporalPolicy.swift", line: 187, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .replacementPreservesChildPriority: .init(file: "TemporalPolicy.swift", line: 191, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .shapeMatchesFormula: .init(file: "TemporalPolicy.swift", line: 196, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .concreteWitnessIsDecisive: .init(file: "TemporalPolicy.swift", line: 203, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .nonviolationNeedsFairBehavior: .init(file: "TemporalPolicy.swift", line: 209, column: 5, endLine: 213, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                .behaviorRequestHonorsRoots: .init(file: "TemporalPolicy.swift", line: 215, column: 5, endLine: 219, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift")]
+            [.completionAndFairnessShapes: .init(file: "TemporalPolicy.swift", line: 134, column: 5, endLine: 144, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .routeHonorsFormula: .init(file: "TemporalPolicy.swift", line: 173, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .graphFailuresHaveFirstCause: .init(file: "TemporalPolicy.swift", line: 181, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .violativeChildStops: .init(file: "TemporalPolicy.swift", line: 189, column: 5, endLine: 191, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .replacementPreservesChildPriority: .init(file: "TemporalPolicy.swift", line: 193, column: 5, endLine: 196, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .shapeMatchesFormula: .init(file: "TemporalPolicy.swift", line: 198, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .concreteWitnessIsDecisive: .init(file: "TemporalPolicy.swift", line: 206, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .nonviolationNeedsFairBehavior: .init(file: "TemporalPolicy.swift", line: 212, column: 5, endLine: 216, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                .behaviorRequestHonorsRoots: .init(file: "TemporalPolicy.swift", line: 218, column: 5, endLine: 222, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "TemporalPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3444b259eac13f74d1af59ad8c6d742bd97e06c7b35f55cb6cb219800d4e670c"
+            "59473409da9d20a756c397bbeec28323c2095e8101e30268fce690d788bbd86a"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -914,12 +921,12 @@ package struct TemporalPolicy {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.plan, TemporalPolicy.Machine._nativeFormalVisit28)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.result, TemporalPolicy.Machine._nativeFormalVisit22)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.selection, TemporalPolicy.Machine._nativeFormalVisit32)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.shape, TemporalPolicy.Machine._nativeFormalVisit37)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.shape, TemporalPolicy.Machine._nativeFormalVisit38)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "TemporalPolicy.swift", line: 169, column: 5, endLine: 169, endColumn: 71, fileID: "SwiftTLA/TemporalPolicy.swift"),
-                "decide": .init(file: "TemporalPolicy.swift", line: 156, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift")]
+            ["Terminating": .init(file: "TemporalPolicy.swift", line: 171, column: 5, endLine: 171, endColumn: 71, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                "decide": .init(file: "TemporalPolicy.swift", line: 158, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -936,7 +943,7 @@ package struct TemporalPolicy {
                     let _value_plan_0: Plan = Plan.`unavailable`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder0 = { (lhs: Plan, rhs: Plan) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return TemporalPolicy.Machine._nativeValueRank38(lhs) < TemporalPolicy.Machine._nativeValueRank38(rhs)
+                        return TemporalPolicy.Machine._nativeValueRank39(lhs) < TemporalPolicy.Machine._nativeValueRank39(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.plan, _value_plan_0) || _initialValueOrder0(_value_plan_0, _selectedInitial!.plan)) else {
                         return
@@ -948,7 +955,7 @@ package struct TemporalPolicy {
                     let _value_failure_1: GraphFailure = GraphFailure.`none`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder1 = { (lhs: GraphFailure, rhs: GraphFailure) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return TemporalPolicy.Machine._nativeValueRank39(lhs) < TemporalPolicy.Machine._nativeValueRank39(rhs)
+                        return TemporalPolicy.Machine._nativeValueRank40(lhs) < TemporalPolicy.Machine._nativeValueRank40(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder1(_selectedInitial!.failure, _value_failure_1) || _initialValueOrder1(_value_failure_1, _selectedInitial!.failure)) else {
                         return
@@ -960,7 +967,7 @@ package struct TemporalPolicy {
                     let _value_selection_2: Selection = Selection.`keep`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder2 = { (lhs: Selection, rhs: Selection) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return TemporalPolicy.Machine._nativeValueRank40(lhs) < TemporalPolicy.Machine._nativeValueRank40(rhs)
+                        return TemporalPolicy.Machine._nativeValueRank41(lhs) < TemporalPolicy.Machine._nativeValueRank41(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder2(_selectedInitial!.selection, _value_selection_2) || _initialValueOrder2(_value_selection_2, _selectedInitial!.selection)) else {
                         return
@@ -972,7 +979,7 @@ package struct TemporalPolicy {
                     let _value_shape_3: LassoShape = LassoShape.`none`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder3 = { (lhs: LassoShape, rhs: LassoShape) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return TemporalPolicy.Machine._nativeValueRank41(lhs) < TemporalPolicy.Machine._nativeValueRank41(rhs)
+                        return TemporalPolicy.Machine._nativeValueRank42(lhs) < TemporalPolicy.Machine._nativeValueRank42(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder3(_selectedInitial!.shape, _value_shape_3) || _initialValueOrder3(_value_shape_3, _selectedInitial!.shape)) else {
                         return
@@ -984,7 +991,7 @@ package struct TemporalPolicy {
                     let _value_nonviolating_4: Status = Status.`none`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder4 = { (lhs: Status, rhs: Status) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return TemporalPolicy.Machine._nativeValueRank42(lhs) < TemporalPolicy.Machine._nativeValueRank42(rhs)
+                        return TemporalPolicy.Machine._nativeValueRank43(lhs) < TemporalPolicy.Machine._nativeValueRank43(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder4(_selectedInitial!.nonviolating, _value_nonviolating_4) || _initialValueOrder4(_value_nonviolating_4, _selectedInitial!.nonviolating)) else {
                         return
@@ -996,7 +1003,7 @@ package struct TemporalPolicy {
                     let _value_result_5: Status = Status.`none`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder5 = { (lhs: Status, rhs: Status) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return TemporalPolicy.Machine._nativeValueRank42(lhs) < TemporalPolicy.Machine._nativeValueRank42(rhs)
+                        return TemporalPolicy.Machine._nativeValueRank43(lhs) < TemporalPolicy.Machine._nativeValueRank43(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder5(_selectedInitial!.result, _value_result_5) || _initialValueOrder5(_value_result_5, _selectedInitial!.result)) else {
                         return
@@ -1008,7 +1015,7 @@ package struct TemporalPolicy {
                     let _value_behaviorRequest_6: BehaviorRequest = BehaviorRequest.`absent`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder6 = { (lhs: BehaviorRequest, rhs: BehaviorRequest) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return TemporalPolicy.Machine._nativeValueRank43(lhs) < TemporalPolicy.Machine._nativeValueRank43(rhs)
+                        return TemporalPolicy.Machine._nativeValueRank44(lhs) < TemporalPolicy.Machine._nativeValueRank44(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder6(_selectedInitial!.behaviorRequest, _value_behaviorRequest_6) || _initialValueOrder6(_value_behaviorRequest_6, _selectedInitial!.behaviorRequest)) else {
                         return
@@ -1597,6 +1604,8 @@ package struct TemporalPolicy {
                     return SwiftTLA._nativeFormalString("eventually")
                 case .`eventuallyAlways`:
                     return SwiftTLA._nativeFormalString("eventuallyAlways")
+                case .`eventuallyIfEver`:
+                    return SwiftTLA._nativeFormalString("eventuallyIfEver")
                 case .`leadsTo`:
                     return SwiftTLA._nativeFormalString("leadsTo")
                 }
@@ -1675,6 +1684,8 @@ package struct TemporalPolicy {
                     return SwiftTLA._nativeFormalString("negativeThroughout")
                 case .`none`:
                     return SwiftTLA._nativeFormalString("none")
+                case .`triggeredThroughout`:
+                    return SwiftTLA._nativeFormalString("triggeredThroughout")
                 case .`visitsNegative`:
                     return SwiftTLA._nativeFormalString("visitsNegative")
                 }
@@ -1782,8 +1793,9 @@ package struct TemporalPolicy {
         private static let _nativeFormalLiteral33: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("afterTrigger"))
         private static let _nativeFormalLiteral34: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("negativeCycle"))
         private static let _nativeFormalLiteral35: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("negativeThroughout"))
-        private static let _nativeFormalLiteral36: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("visitsNegative"))
-        private static func _nativeFormalVisit37<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: LassoShape, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral36: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("triggeredThroughout"))
+        private static let _nativeFormalLiteral37: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("visitsNegative"))
+        private static func _nativeFormalVisit38<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: LassoShape, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .`afterTrigger`:
                 try out.literal(TemporalPolicy.Machine._nativeFormalLiteral33)
@@ -1793,11 +1805,13 @@ package struct TemporalPolicy {
                 try out.literal(TemporalPolicy.Machine._nativeFormalLiteral35)
             case .`none`:
                 try out.literal(TemporalPolicy.Machine._nativeFormalLiteral14)
-            case .`visitsNegative`:
+            case .`triggeredThroughout`:
                 try out.literal(TemporalPolicy.Machine._nativeFormalLiteral36)
+            case .`visitsNegative`:
+                try out.literal(TemporalPolicy.Machine._nativeFormalLiteral37)
             }
         }
-        private static func _nativeValueRank38(_ value: Plan) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank39(_ value: Plan) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`conditional`:
                 return 0
@@ -1813,7 +1827,7 @@ package struct TemporalPolicy {
                 return 5
             }
         }
-        private static func _nativeValueRank39(_ value: GraphFailure) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank40(_ value: GraphFailure) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`actions`:
                 return 0
@@ -1827,7 +1841,7 @@ package struct TemporalPolicy {
                 return 4
             }
         }
-        private static func _nativeValueRank40(_ value: Selection) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank41(_ value: Selection) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`keep`:
                 return 0
@@ -1837,7 +1851,7 @@ package struct TemporalPolicy {
                 return 2
             }
         }
-        private static func _nativeValueRank41(_ value: LassoShape) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank42(_ value: LassoShape) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`afterTrigger`:
                 return 0
@@ -1847,11 +1861,13 @@ package struct TemporalPolicy {
                 return 2
             case .`none`:
                 return 3
-            case .`visitsNegative`:
+            case .`triggeredThroughout`:
                 return 4
+            case .`visitsNegative`:
+                return 5
             }
         }
-        private static func _nativeValueRank42(_ value: Status) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank43(_ value: Status) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`none`:
                 return 0
@@ -1865,7 +1881,7 @@ package struct TemporalPolicy {
                 return 4
             }
         }
-        private static func _nativeValueRank43(_ value: BehaviorRequest) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank44(_ value: BehaviorRequest) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`absent`:
                 return 0
@@ -1988,7 +2004,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("1c49a43a8a5099e575c7824abf32a77857bf8e909e06bd7db95d1ec2f6be2980", _build, [])
+        return ("2129fd7884b559e49e805f031c0161e4825ad0beb21dbec593d032f002e57591", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2005,12 +2021,12 @@ package struct TemporalPolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy.swift:TemporalPolicy:518902c283b8a6cc")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy.swift:TemporalPolicy:692471881b2a95e5")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TemporalPolicy", "518902c283b8a6cc")
+        ("TemporalPolicy", "692471881b2a95e5")
     }
 
     func _swiftTLAChecks_decide() throws {

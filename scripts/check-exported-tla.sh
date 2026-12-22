@@ -76,7 +76,8 @@ ports="$ROOT/Examples/Sources/UpstreamPorts"
     "$validation/ParameterizedRefinementCounter.swift" "$validation/RefinementScenarioCounter.swift" \
     "$validation/RecordUnionValues.swift" "$validation/SymmetryConformanceModels.swift" "$validation/StringLiteralModel.swift" \
     "$ports/TeachingConcurrency/TeachingConcurrency_Simple.swift" "$ports/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift" \
-    "$ports/locks_auxiliary_vars/Lock.swift" "$ports/locks_auxiliary_vars/Peterson.swift"
+    "$ports/locks_auxiliary_vars/Lock.swift" "$ports/locks_auxiliary_vars/Peterson.swift" \
+    "$ROOT/Tests/GateRecordFixtures/Deli.swift" "$ROOT/Tests/GateRecordFixtures/WalkInDeli.swift"
 for file in "$EXPORTED"/*.tla "$EXPORTED"/*.cfg; do
     if [ -e "$WORK/${file##*/}" ]; then
         echo "duplicate comparison input ${file##*/}" >&2
@@ -97,6 +98,9 @@ while read -r name verdict detail; do
         actual="ok $(sed -n 's/.* \([0-9][0-9]*\) distinct states found.*/\1/p' "$log" | tail -1)"
     elif grep -q "Invariant .* is violated" "$log"; then
         actual="violates $(sed -n 's/.*Invariant \([A-Za-z0-9_]*\) is violated.*/\1/p' "$log" | head -1)"
+    elif grep -q "Temporal properties .* were violated" "$log"; then
+        # Several properties broken by one behavior: TLC names them all, "a, b and c".
+        actual="violates $(sed -n 's/.*Temporal properties \(.*\) were violated.*/\1/p' "$log" | head -1)"
     elif grep -q "Temporal property .* was violated" "$log"; then
         actual="violates $(sed -n 's/.*Temporal property \([A-Za-z0-9_]*\) was violated.*/\1/p' "$log" | head -1)"
     elif grep -q "Action property .* is violated" "$log"; then
@@ -119,6 +123,7 @@ while read -r name verdict detail; do
         echo "$name: $actual"
     else
         echo "$name: expected '$expected', TLC says '$actual'" >&2
+        grep -E "Error|violated" "$log" >&2 || true
         tail -20 "$log" >&2
         failed=1
     fi

@@ -42,9 +42,57 @@ extension GeneratedModelFields {
     @_documentation(visibility: internal)
     public var _nativeReportFieldList: [(name: String, value: String)] {
         Self.fieldIdentities.sorted { $0.value.swiftName < $1.value.swiftName }.map { key, field in
-            (name: field.sourceName, value: String(describing: self[keyPath: key]))
+            (name: field.sourceName, value: _reportValue(self[keyPath: key]))
         }
     }
+}
+
+/// A value as a report shows it: cases by their own names, a set's and a dictionary's members in one order every run,
+/// strings in quotes. Swift prints the members of a collection by their full type names, in hash order. A type that
+/// describes itself keeps its own description.
+@_documentation(visibility: internal)
+public func _reportValue(_ value: Any) -> String {
+    if let text = value as? String { return String(reflecting: text) }
+    let mirror = Mirror(reflecting: value)
+    func fields(_ children: Mirror.Children) -> String {
+        children.map { child in
+            let shown = _reportValue(child.value)
+            guard let label = child.label, !label.hasPrefix(".") else { return shown }
+            return label + ": " + shown
+        }.joined(separator: ", ")
+    }
+    switch mirror.displayStyle {
+    case .optional:
+        return mirror.children.first.map { _reportValue($0.value) } ?? "nil"
+    case .collection:
+        return "[" + mirror.children.map { _reportValue($0.value) }.joined(separator: ", ") + "]"
+    case .set:
+        return "[" + mirror.children.map { _reportValue($0.value) }.sorted(by: _reportOrder).joined(separator: ", ") + "]"
+    case .dictionary:
+        let pairs = mirror.children.compactMap { child -> String? in
+            let pair = Array(Mirror(reflecting: child.value).children)
+            guard pair.count == 2 else { return nil }
+            return _reportValue(pair[0].value) + ": " + _reportValue(pair[1].value)
+        }
+        return pairs.isEmpty ? "[:]" : "[" + pairs.sorted(by: _reportOrder).joined(separator: ", ") + "]"
+    case .tuple:
+        return "(" + fields(mirror.children) + ")"
+    case .enum where !(value is CustomStringConvertible):
+        guard let payload = mirror.children.first, let name = payload.label else { return String(describing: value) }
+        let inner = Mirror(reflecting: payload.value)
+        return name + (inner.displayStyle == .tuple ? "(" + fields(inner.children) + ")" : "(" + _reportValue(payload.value) + ")")
+    case .struct where !(value is CustomStringConvertible):
+        return "\(type(of: value))(" + fields(mirror.children) + ")"
+    default:
+        return String(describing: value)
+    }
+}
+
+/// Numbers by value, so `2` comes before `10`; anything else by its text.
+private func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
+    func number(_ text: String) -> Int? { Int(text.prefix { $0 == "-" || $0.isNumber }) }
+    if let left = number(lhs), let right = number(rhs), left != right { return left < right }
+    return lhs < rhs
 }
 
 /// How a native check identifies states during search.
