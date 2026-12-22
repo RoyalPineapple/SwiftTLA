@@ -1743,21 +1743,9 @@ package struct StronglyConnectedComponents {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .nextRoot = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .nextRoot)
             case 2:
-                return try _systemTurnSteps {
-                    if case .walk = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .walk)
             default:
                 return []
             }
@@ -1985,7 +1973,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("ce6199bd3c18bf2eadfa1e9a7ba521b23591872cb25012fe5d23aee47981e6c5", _build, [])
+        return ("71c100e67817e805673a9dec815a6755fcc4792db731bfae95f60020c3a06bc4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
