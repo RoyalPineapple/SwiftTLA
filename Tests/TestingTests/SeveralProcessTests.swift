@@ -40,6 +40,12 @@ struct SeveralProcessTests {
         #expect(model.position.coordinator == .finished)
         #expect(model.position.participant == [0: .finished, 1: .finished])
         #expect(model.decided && model.prepared == [0, 1])
+        // The formal state names the end of every process `Done`, as the exported TLA+ does.
+        let formal = try machine.formalProjection(of: machine.snapshot)
+        let coordinator = try #require(TLAStateProjection.Token(validating: "position_coordinator"))
+        let participant = try #require(TLAStateProjection.Token(validating: "position_participant"))
+        #expect(formal.value(for: coordinator) == .string("Done"))
+        #expect(formal.value(for: participant) == .function([.int(0): .string("Done"), .int(1): .string("Done")]))
     }
 
     @Test("Two single processes and an input: the reader keeps what it read until its next step")

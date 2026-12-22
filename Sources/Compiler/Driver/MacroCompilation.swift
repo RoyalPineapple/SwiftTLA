@@ -218,12 +218,9 @@ package final class MacroCompilation: Sendable {
         let authored = surface.authoredStruct
         let processes = authored?.processes ?? []
         let locations = program.layout.controlLocations
-        finishedLocations = processes.map { process in
-            locations.first { location in
-                guard location.isTerminal, case .generated(let algorithm, _) = location.owner else { return false }
-                return algorithm == process.formalName
-            }
-        }
+        // The processes share the one terminal location.
+        let end = locations.first(where: \.isTerminal)
+        finishedLocations = processes.map { _ in end }
         let positions = Dictionary(grouping: locations.filter { !$0.isTerminal }, by: \.renderedName)
         turnLocations = processes.map { process in
             process.turns.map { turn in
