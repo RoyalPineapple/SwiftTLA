@@ -65,7 +65,7 @@ extension StateExpr {
             case .integerRange(let lower, let upper), .tupleDynamicAccess(let lower, let upper):
                 schedule([lower, upper], bound: bound)
             case .except(let function, let key, let value), .tupleReplacing(let function, let key, let value),
-                 .tupleSwapping(let function, let key, let value):
+                 .tupleInserting(let function, let key, let value), .tupleSwapping(let function, let key, let value):
                 schedule([function, key, value], bound: bound)
             case .tupleAccess(let value, _):
                 pending.append((value, bound))
