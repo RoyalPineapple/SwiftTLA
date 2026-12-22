@@ -159,11 +159,15 @@ package struct BarriersModel {
             && (secondGatePermits <= 0 || secondGatePermits == secondChamber.count)
     }
 
-    /// Barrier's position for each process: waiting from a1 to a10, and arriving at a0 or while the second gate is open.
+    /// Between a1 and a10 a process waits at Barrier's b1.
+    func isWaitingAtBarrier(_ id: Int) -> Bool {
+        isInFirstChamber(id) && position[id] != .startBarrierRound || isEnteringSecondChamber(id)
+    }
+
+    /// Barrier's position for each process: b1 while waiting, b0 at a0 or while the second gate is open.
     var barrierLocations: TotalMap<Int, String> {
         TotalMap(keys: processes) { id in
-            let waiting = isInFirstChamber(id) && position[id] != .startBarrierRound || isEnteringSecondChamber(id)
-            return waiting ? "b1" : (position[id] == .startBarrierRound || secondGatePermits > 0 ? "b0" : "b1")
+            isWaitingAtBarrier(id) ? "b1" : (position[id] == .startBarrierRound || secondGatePermits > 0 ? "b0" : "b1")
         }
     }
 
