@@ -96,7 +96,8 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 - `upstream-examples` runs the parity and published port tests in Debug. It
   includes the fair Graph 7 Live counterexample replay and the local counting
   checks.
-- `upstream` runs UpstreamParityTests in Release.
+- `upstream` runs UpstreamParityTests in Release. This suite and the next leave
+  `SwiftTLATests` out of the build, which optimized needs more memory than the runner has.
 - `scenarios` runs every registered scenario in Release. EWD840 Animation
   follows its simulation selection and must replay the AnimInv violation.
   The two GraphDH diagnostics and four-node Sailfish require 10,000 states,
@@ -178,7 +179,7 @@ to find the broken result and refused message in the mutated services.
     `ConfiguredWireActionDomainTests` extend `ExecutableFieldIdentityTests`.
     Select the enclosing suite to include all three.
   - Declaration identity and CASE evaluation: `ActionDeclarationBindingTests`
-    and `StructuredCaseSemanticsTests`.
+    and `StructuredCaseSemanticsTests`. `AssertionPathTests` compares a `break` that ends a case.
   - Process populations: `BakeryPopulationBoundaryTests` compares zero and
     one process against generated TLC. It requires the upstream ports build
     (`SWIFTTLA_UPSTREAM_EXAMPLES=1`), which includes `PortIntegration`.

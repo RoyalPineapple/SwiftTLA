@@ -30,7 +30,7 @@ extension ExportedModule {
         let translate = try Translator(model, names)
         func literal(_ expression: Expr) throws -> TLA {
             func fits(_ value: Expr) -> Bool {
-                if case .int(let n) = value.kind { return n.magnitude <= Int32.max }
+                if case .int(let n) = value.kind { return n.fitsTLCLiteral }
                 return value.children.allSatisfy(fits)
             }
             guard translate.words != nil || fits(expression) else { throw ActionProbeError.unsupportedLiteral }

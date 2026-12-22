@@ -345,7 +345,7 @@ func visitMember<M: SystemMemberMachine>(
 }
 
 /// The state limit `#check` uses when none is given. Linked classes stand in for concrete states only under it.
-package let defaultCheckStateLimit = 1_000_000
+public let defaultCheckStateLimit = 1_000_000
 
 extension CheckRequest {
     /// Why this check searches concrete states instead of linked classes, or nil when classes may stand in for

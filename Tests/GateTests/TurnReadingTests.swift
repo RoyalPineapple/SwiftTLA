@@ -1,0 +1,171 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+import SwiftTLAGateCore
+import Testing
+
+/// How the gate reads a process's turns: the helpers a turn runs as statements, where `break` is accepted, the
+/// continuation after a procedure that never returns, and the names of the machine's copies.
+struct TurnReadingTests {
+    private func check(_ members: String) -> Gate.Result {
+        Gate.check(source: """
+            @TLAModel struct M {
+                enum Phase: String, CaseIterable { case idle, busy }
+                private(set) var count = 0
+                private(set) var flag = false
+                private(set) var phase: Phase = .idle
+            \(members)
+            }
+            """, file: "M.swift")
+    }
+
+    @Test("A throwing helper that asserts is a statement helper, called from a step")
+    func throwingHelperFromAStep() throws {
+        let result = check("""
+            @Process private static func run() async throws { try await a() }
+            @Step private mutating func a() throws { try bump() }
+            private mutating func bump() throws {
+                assert(count < 3)
+                count += 1
+            }
+            """)
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let turn = try #require(result.models.first?.processes.first?.plan?.turns.first)
+        #expect(turn.assertions.count == 1)
+    }
+
+    @Test("A throwing helper that asserts is a statement helper, called from an inferred region")
+    func throwingHelperFromARegion() throws {
+        let result = check("""
+            @Process private static func run() async throws {
+                try await a()
+                try bump()
+            }
+            @Step private mutating func a() { flag = true }
+            private mutating func bump() throws {
+                assert(count < 3)
+                count += 1
+            }
+            """)
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let turns = try #require(result.models.first?.processes.first?.plan?.turns)
+        #expect(turns.map(\.assertions.count) == [0, 1])
+    }
+
+    @Test("A helper with a typed throws is refused with its reason")
+    func typedThrowsHelper() {
+        let found = check("""
+            @Process private static func run() async throws { try await a() }
+            @Step private mutating func a() throws { try bump() }
+            private mutating func bump() throws(Never) { count += 1 }
+            """).diagnostics.map(\.message)
+        #expect(found.contains("A helper says no with `try #when`: write `throws` without an error type."), "\(found)")
+    }
+
+    @Test("`break` with statements after it on its path is refused where it is written")
+    func earlyBreak() throws {
+        let source = """
+            @Process private static func run() async throws { try await a() }
+            @Step private mutating func a() {
+                switch phase {
+                case .idle:
+                    if flag { break }
+                    count += 1
+                default:
+                    break
+                }
+            }
+            """
+        let diagnostics = check(source).diagnostics
+        let refusal = try #require(diagnostics.first { $0.message.contains("`break`") }, "\(diagnostics)")
+        #expect(refusal.message
+            == "`break` here skips the rest of its case. Write the rest under `if`/`else`; `break` ends a case only where nothing follows it.")
+        #expect(refusal.span.utf8.count == "break".utf8.count)
+    }
+
+    @Test("A switch with `default: break` in a process body is an inferred region")
+    func switchInAProcessBody() {
+        let result = check("""
+            @Process private static func run() async throws {
+                try await a()
+                switch phase {
+                case .idle: count = 1
+                default: break
+                }
+            }
+            @Step private mutating func a() { flag = true }
+            """)
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+    }
+
+    #if os(macOS) || os(Linux)
+    @Test("A procedure that never returns still has its continuation read")
+    func continuationAfterAnEndlessProcedure() async {
+        await #expect(processExitsWith: .success) {
+            let result = Gate.check(source: """
+                @TLAModel struct M {
+                    private(set) var count = 0
+                    @Process private static func run() async throws {
+                        try await start()
+                        try await work()
+                        count += 1
+                    }
+                    @Step private mutating func start() { count = 1 }
+                    private mutating func work() async {
+                        while true { await tick() }
+                    }
+                    @Step private mutating func tick() { count = (count + 1) % 3 }
+                }
+                """, file: "M.swift")
+            precondition(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        }
+    }
+    #endif
+
+    @Test("A step that asserts, itself or through a helper, never runs in place")
+    func assertingStepsRunOnACopy() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var log: [Int] = []
+                @Process private static func run() async throws {
+                    try await write()
+                    try await check()
+                    try await plain()
+                }
+                @Step private mutating func write() {
+                    log.append(1)
+                    assert(log.isEmpty)
+                }
+                @Step private mutating func check() {
+                    log.append(2)
+                    verify()
+                }
+                @Step private mutating func plain() { log.append(3) }
+                private func verify() { assert(log.count < 9) }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.inPlaceSteps == ["plain"])
+    }
+
+    @Test("The copy of a step with a raw identifier keeps its backticks")
+    func rawIdentifierCopy() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                @Process private static func run() async throws { try await `my step`() }
+                @Step private mutating func `my step`() {
+                    count = 1
+                    assert(count == 1)
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        let copy = try #require(checked.assertionMethods.first, "\(checked.diagnostics)")
+        #expect(copy.name.text == "`_swiftTLAAsserting_my step`")
+        #expect(!Parser.parse(source: "struct S {\n\(copy.description)\n}").hasError)
+    }
+}

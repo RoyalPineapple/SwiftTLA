@@ -230,9 +230,9 @@ extension SwiftEmitter {
         ///
         /// Throws `SwiftTLA.RunToCompletionError` when more than one step is possible, when no step is
         /// possible before the end, or when `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task, or the preparation lane running it, is cancelled; the
-        /// method reads that flag once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps,
-        /// starting with the first.
+        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+        /// the first.
         /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
         ///
         /// After an error the machine holds the state after its last completed step. No step is half applied.
@@ -346,6 +346,8 @@ extension SwiftEmitter {
             }
             guard let process = authored.process, let checked = process.plan, checked.turns.indices.contains(turn.index)
             else { throw unsupported("an in-place process turn without a checked plan") }
+            // A turn that asserts has its call written by `authoredTurnCall`, which asks the copy first.
+            guard !turnAsserts(turn.index) else { throw unsupported("an in-place process turn that asserts") }
             let paths = checked.turns[turn.index]
             func destination(_ statements: [Stmt]?) throws -> String {
                 guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],

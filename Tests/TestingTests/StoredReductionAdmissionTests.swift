@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 @testable import SwiftTLA
 @testable import SwiftTLATesting
 import Testing
@@ -7,6 +12,16 @@ import Testing
 /// does: the same observations, the same refusals and the same edges.
 struct StoredReductionAdmissionTests {
     private typealias Machine = TripleScopeStore.Machine
+
+    #if os(Linux)
+    /// The system library and the loader are mapped above everything else, so they are the last lines of the
+    /// kernel's list. A reader that stops after the first page misses them, and two runs of one build then differ.
+    @Test func `The running code includes the last file mapped`() throws {
+        let files = try #require(ReductionIdentity.executableFiles())
+        #expect(files.contains { $0.hasSuffix("/libc.so.6") })
+        #expect(files.contains { $0.contains("/ld-linux") })
+    }
+    #endif
 
     /// Every entry the store reads is first changed by `edit`, as if another build or a damaged writer had written it.
     private struct Rewritten: LinkedReductionStore {
@@ -101,6 +116,47 @@ struct StoredReductionAdmissionTests {
             #expect(!read.loaded, "\(String(describing: read.handle)) used a relation with merged classes")
             #expect(read.built == built.built && read.classes == built.classes)
         }
+    }
+
+    /// Cancels the reading task in the middle of reading the store, and records what the checker's reading did.
+    private final class CancellingStore: LinkedReductionStore, Sendable {
+        let storage: ReductionStorage
+        #if canImport(os)
+        private let left = OSAllocatedUnfairLock(initialState: false)
+        #else
+        private let left = Mutex(false)
+        #endif
+        var cancellationLeftReading: Bool { left.withLock { $0 } }
+
+        init(_ storage: ReductionStorage) { self.storage = storage }
+
+        func digest(_ behavior: Data) -> String { storage.digest(behavior) }
+
+        func resolveBatch(keys: [Data?], accept: ([(Int, Data)]) throws -> Set<Int>, build: ([Int]) throws -> [Int: Data]) throws
+            -> [(handle: String?, loaded: Bool, bytes: Int)] {
+            try storage.resolveBatch(keys: keys, accept: { entries in
+                withUnsafeCurrentTask { $0?.cancel() }
+                do {
+                    return try accept(entries)
+                } catch is CancellationError {
+                    left.withLock { $0 = true }
+                    throw CancellationError()
+                }
+            }, build: build)
+        }
+    }
+
+    @Test("Cancellation while a stored entry is restored leaves the restore")
+    func cancelledRestore() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = ReductionStorage(root: directory)
+        let nodes = try nodes()
+        _ = try LinkedSearch(nodes, storage: storage)
+        let store = CancellingStore(storage)
+        let task = Task { try LinkedSearch(nodes, storage: store) }
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+        #expect(store.cancellationLeftReading)
     }
 
     @Test("The running code has one identity in a process")

@@ -57,25 +57,37 @@ private func linkedReport<Machine: StateMachine>(
 ) throws -> CheckReport {
     guard let first = initial.first else { throw ExplorationError.noInitialStates }
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
+    let storage = ReductionStorage.local
     let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
-                                        storage: recovering ? nil : ReductionStorage.local)
+                                        storage: recovering ? nil : storage)
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
-    let capture = recovering ? nil : LinkedCapture.prepare(request, initial: initial, maximumStates: maximumStates, plan: plan)
     var exhausted = false
-    func run(_ plan: LinkedSearch, limit: Int, recording: LinkedCapture<Machine>? = nil) throws -> CheckReport {
-        let search = try request.checkReport(initial: initial, maximumStates: limit, plan: plan, capture: recording)
+    func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
+        let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
         if case .exhausted = search.outcome, recording != nil { exhausted = true }
-        report.reductionUnavailable = recording == nil ? "unsupported local scope" : "search did not exhaust"
+        report.reductionUnavailable = recording == nil ? unavailable : "search did not exhaust"
         return report
+    }
+    // The first child stopped in discovery, so this one searches the concrete model alone.
+    if recovering { return try run(plan).recovered(because: .discoveryStopped) }
+    let capture: LinkedCapture<Machine>?
+    let unavailable: String?
+    switch LinkedCapture.prepare(request, initial: initial, maximumStates: maximumStates, plan: plan) {
+    case .capture(let prepared): (capture, unavailable) = (prepared, nil)
+    case .unavailable(let reason): (capture, unavailable) = (nil, reason)
     }
     // A reduced run can still fail witness replay. Publish only after that check succeeds.
     func publish(_ result: CheckReport) throws -> CheckReport {
         guard exhausted, let capture else { return result }
         var report = result
+        guard let storage else {
+            report.reductionUnavailable = "no .build directory to keep it in"
+            return report
+        }
         do {
-            report.reduction = try capture.publish(storage: ReductionStorage.local)
+            report.reduction = try capture.publish(storage: storage)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -84,35 +96,31 @@ private func linkedReport<Machine: StateMachine>(
         report.reductionUnavailable = report.reduction == nil ? "incomplete local evidence or unavailable storage" : nil
         return report
     }
-    func recover(spent: Int, because reason: CheckReport.Recovery.Reason) throws -> CheckReport {
-        let remaining = maximumStates - spent - plan.discoveryStates - plan.refinementStates
-        guard remaining > 0 else { throw ExplorationError.stateLimitExceeded(maximumStates) }
-        let report = try run(request.linkedSearch(initial: initial, maximumStates: remaining, recovery: true), limit: remaining)
-        return report.recovered(within: maximumStates, budget: remaining, because: reason)
+    // The concrete search gets the whole limit: a model that fits it never fails because reduction came first.
+    func recover(because reason: CheckReport.Recovery.Reason) throws -> CheckReport {
+        try run(request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: true)).recovered(because: reason)
     }
     var report: CheckReport
     do {
-        report = try run(plan, limit: maximumStates, recording: capture)
-    } catch let failure as LinkedProjectionFailure {
-        return try recover(spent: failure.admitted, because: .projectionFailed)
+        report = try run(plan, recording: capture, unavailable: unavailable)
+    } catch is LinkedProjectionFailure {
+        return try recover(because: .projectionFailed)
     }
     guard plan.reduced else { return try publish(report) }
     report.exploredKeys = report.distinctStates
     report.distinctStates = nil
-    var replayed = 0
     // A nil property is a trace that ends in a stop.
     func verify(_ trace: CheckReport.Trace, property: Machine.Property?) throws {
         try Task.checkCancellation()
         let turns = trace.steps.compactMap(\.turn)
         guard !turns.isEmpty, turns.count == trace.steps.count else { throw CheckReportUnavailable(model: request.name) }
-        replayed += turns.count
         do {
             try request.verifyLinkedWitness(on: first, property: property, turns: turns)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             // The classes that led here are wrong for this code. No later check may use them.
-            try? ReductionStorage.local.evict(Set(plan.roles.compactMap { $0.reduction?.handle }))
+            try? storage?.evict(Set(plan.roles.compactMap { $0.reduction?.handle }))
             throw error
         }
     }
@@ -141,7 +149,7 @@ private func linkedReport<Machine: StateMachine>(
     } catch is CancellationError {
         throw CancellationError()
     } catch {
-        return try recover(spent: (report.exploredKeys ?? maximumStates) + replayed, because: .replayFailed)
+        return try recover(because: .replayFailed)
     }
 }
 

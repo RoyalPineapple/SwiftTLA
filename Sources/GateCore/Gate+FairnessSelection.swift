@@ -128,7 +128,12 @@ extension Gate {
 
         private static func requireProjection(_ call: FunctionCallExprSyntax, name: String, strong: Bool) throws(HeaderError) {
             var options = strong ? [".strong"] : []
-            if let projection = call.arguments.dropFirst().first?.expression {
+            if var projection = call.arguments.dropFirst().first?.expression {
+                // `self.count` is `count`. A projection beyond one property, such as `counter.value`, has no mark.
+                if let access = projection.as(MemberAccessExprSyntax.self), access.declName.argumentNames == nil,
+                   access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                    projection = ExprSyntax(DeclReferenceExprSyntax(baseName: access.declName.baseName))
+                }
                 guard let property = projection.as(DeclReferenceExprSyntax.self), property.argumentNames == nil else { return }
                 options.append("on: \\Self.\(property.baseName.text)")
             }

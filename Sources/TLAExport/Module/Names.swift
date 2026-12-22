@@ -64,7 +64,7 @@ struct Names {
         return TLAName(known: text)
     }
 
-    /// The position variable in `{xs[i] : i \in DOMAIN xs}`.
+    /// The position variable in `{xs[i] : i \in DOMAIN xs}`, and the id a copy's take receives.
     let position: TLAName
     /// Every name the module uses, so a name made later is new.
     let taken: Set<String>

@@ -30,7 +30,7 @@ extension LinkedSearch {
             var results = nodes.map(Self.init)
             let scopes = try team.map(nodes) { node -> LinkedScope? in
                 guard storage != nil, let machine = node.starts.first?.base else { return nil }
-                return try? LinkedScope(node: node, machine: machine, children: children, limit: limit)
+                return try unlessFailed { try LinkedScope(node: node, machine: machine, children: children, limit: limit) }
             }
             func build(_ missing: [Int]) throws -> [Int: Data] {
                 var byOwner = Array(repeating: [Int](), count: batches.count)
@@ -71,7 +71,9 @@ extension LinkedSearch {
                 let receipts = try storage.resolveBatch(keys: scopes.map { $0?.key }, accept: { entries in
                     let restored = try team.map(entries) { entry -> Table? in
                         let (index, payload) = entry
-                        return try? scopes[index]?.restore(payload, node: nodes[index], children: children, captured: captured)
+                        return try unlessFailed {
+                            try scopes[index]?.restore(payload, node: nodes[index], children: children, captured: captured)
+                        }
                     }
                     var accepted: Set<Int> = []
                     for ((index, _), table) in zip(entries, restored) {
@@ -207,5 +209,16 @@ extension LinkedGraph {
         let targets = outgoing.map { row in row.map { $0.target + 1 } }
         let search = try ShortestTraceSearch.run(.init(successors: targets, initial: starts.sorted().map { $0 + 1 }))
         return search.queue.map { $0 - 1 }
+    }
+}
+
+/// The value of `body`, or nil when it fails for any reason but cancellation, which it passes on.
+private func unlessFailed<Value>(_ body: () throws -> Value?) throws -> Value? {
+    do {
+        return try body()
+    } catch is CancellationError {
+        throw CancellationError()
+    } catch {
+        return nil
     }
 }
