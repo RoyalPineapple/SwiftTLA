@@ -327,7 +327,7 @@ final class Translator {
         let value = try self.expression(base, scope)
         let item = family.cases[index]
         if family.isUnion {
-            let matches = unionTest(value.tla, family, selecting: index)
+            let matches = try unionTest(value.tla, family, selecting: index)
             if case .caseField = expression.kind {
                 return Translated(tla: value.tla, defined: Defined.all([value.defined, matches]))
             }
@@ -666,7 +666,7 @@ final class Translator {
         }
         if case .allCases = collection.kind {
             guard let element = collection.type.element else { throw ExportDefect("allCases of a type with no element type") }
-            return Translated(tla: values(of: element), defined: nil)
+            return Translated(tla: try values(of: element), defined: nil)
         }
         if case .arrayLiteral(let elements) = collection.kind {
             var parts: [Translated] = []
@@ -724,9 +724,10 @@ final class Translator {
     private var predicates: [ModelType.Enumeration: TLAName] = [:]
     private(set) var typeDeclarations: [TLADeclaration] = []
 
-    private func tagged(_ value: TLA, _ declared: ModelType.Enumeration) -> TLA {
+    private func tagged(_ value: TLA, _ declared: ModelType.Enumeration) throws(ExportDefect) -> TLA {
         // Only project a case after checking its domain. Cases can have unrelated field types.
-        declared.cases.indices.reversed().reduce(TLA.bool(false)) { other, index in
+        var other = TLA.bool(false)
+        for index in declared.cases.indices.reversed() {
             let item = declared.cases[index]
             let matches = Self.hasTag(value, item, in: declared)
             if let tag = declared.tagField {
@@ -736,25 +737,27 @@ final class Translator {
                 var checks = [keys]
                 if item.tuplePayload {
                     let tuple = TLA.field(value, TLAName(known: "values"))
-                    checks += tupleChecks(tuple, fields: fields)
+                    checks += try tupleChecks(tuple, fields: fields)
                 } else {
-                    for field in fields { checks.append(belongs(.reading(value, field.name), to: field.type)) }
+                    for field in fields { checks.append(try belongs(.reading(value, field.name), to: field.type)) }
                 }
                 let valid = checks.dropFirst().reduce(keys) { TLA.infix(.and, $0, $1) }
-                return .ifThenElse(matches, valid, other)
+                other = .ifThenElse(matches, valid, other)
+                continue
             }
             let payload = TLA.reading(value, item.text)
-            let valid = item.fields.isEmpty ? TLA.infix(.equal, payload, .tuple([]))
+            let valid = try item.fields.isEmpty ? TLA.infix(.equal, payload, .tuple([]))
                 : belongs(payload, to: .record(.init(name: item.name, fields: declared.payload(index))))
-            return .ifThenElse(matches, valid, other)
+            other = .ifThenElse(matches, valid, other)
         }
+        return other
     }
 
-    private func tupleChecks(_ tuple: TLA, fields: [ModelType.Record.Field]) -> [TLA] {
+    private func tupleChecks(_ tuple: TLA, fields: [ModelType.Record.Field]) throws(ExportDefect) -> [TLA] {
         modules.insert(.sequences)
         var checks = [TLA.infix(.equal, .call(TLAName(known: "Len"), [tuple]), .int(fields.count))]
         for (offset, field) in fields.enumerated() {
-            checks.append(belongs(.apply(tuple, [.int(offset + 1)]), to: field.type))
+            checks.append(try belongs(.apply(tuple, [.int(offset + 1)]), to: field.type))
         }
         return checks
     }
@@ -762,47 +765,51 @@ final class Translator {
     /// Whether `value` is a value of the type, for `TypeOK`. A type whose values form a set TLC
     /// can test membership in is written `value \in S`; a dictionary may have any of its keys,
     /// so it is tested key by key.
-    func belongs(_ value: TLA, to type: ModelType) -> TLA {
+    func belongs(_ value: TLA, to type: ModelType) throws(ExportDefect) -> TLA {
         if let words, type == .int { return .call(TLAName(known: words.inRange), [value]) }
         let holdsWords = words != nil && (type == .set(.int) || type == .array(.int))
-        guard type.needsStructuralCheck || holdsWords else { return .infix(.isIn, value, values(of: type)) }
+        guard type.needsStructuralCheck || holdsWords else { return .infix(.isIn, value, try values(of: type)) }
         switch type {
         case .range:
             let lower = Op.lowerBound.rule.tla([value]), upper = Op.upperBound.rule.tla([value])
-            let record = TLA.infix(.isIn, value, values(of: type))
+            let record = TLA.infix(.isIn, value, try values(of: type))
             return .infix(.and, record, .infix(.lessOrEqual, lower, upper))
-        case .bool, .int, .string, .identifier, .key: return .infix(.isIn, value, values(of: type))
+        case .bool, .int, .string, .identifier, .key: return .infix(.isIn, value, try values(of: type))
         case .enumeration(let declared):
-            if declared.isUnion { return unionTest(value, declared) }
-            guard declared.recursive else { return tagged(value, declared) }
+            if declared.isUnion { return try unionTest(value, declared) }
+            guard declared.recursive else { return try tagged(value, declared) }
             if let predicate = predicates[declared] { return .call(predicate, [value]) }
             let predicate = fresh("IsRecursiveValue")
             let parameter = fresh("item")
             predicates[declared] = predicate
-            let body = tagged(.name(parameter), declared)
+            let body = try tagged(.name(parameter), declared)
             typeDeclarations.append(.recursive(predicate, arity: 1))
             typeDeclarations.append(.define(predicate, parameters: [parameter], as: body))
             return .call(predicate, [value])
         case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
         case .optional(let wrapped):
-            return .infix(.or, .infix(.equal, value, nilValue(for: type)), belongs(value, to: wrapped))
+            return .infix(.or, .infix(.equal, value, nilValue(for: type)), try belongs(value, to: wrapped))
         case .set(let element):
             let each = fresh("member")
-            return .quantified(.forAll, each, in: value, belongs(.name(each), to: element))
+            return .quantified(.forAll, each, in: value, try belongs(.name(each), to: element))
         case .array(let element):
             let each = fresh("position")
             modules.formUnion([.integers, .sequences])
             let domain = TLA.prefix(.domain, value)
             let indices = TLA.infix(.range, .int(1), .call(TLAName(known: "Len"), [value]))
-            let elements = TLA.quantified(.forAll, each, in: domain, belongs(.apply(value, [.name(each)]), to: element))
+            let elements = TLA.quantified(.forAll, each, in: domain, try belongs(.apply(value, [.name(each)]), to: element))
             return .infix(.and, .infix(.equal, domain, indices), elements)
         case .dictionary(let key, let held), .totalMap(let key, let held):
             let each = fresh("key")
-            let both = TLA.infix(.and, belongs(.name(each), to: key), belongs(.apply(value, [.name(each)]), to: held))
+            let both = TLA.infix(.and, try belongs(.name(each), to: key), try belongs(.apply(value, [.name(each)]), to: held))
             return .quantified(.forAll, each, in: .prefix(.domain, value), both)
         case .record(let declared):
-            let parts = declared.isTuple ? tupleChecks(value, fields: declared.fields)
-                : declared.fields.map { belongs(.reading(value, $0.name), to: $0.type) }
+            var parts: [TLA] = []
+            if declared.isTuple {
+                parts = try tupleChecks(value, fields: declared.fields)
+            } else {
+                for field in declared.fields { parts.append(try belongs(.reading(value, field.name), to: field.type)) }
+            }
             let fields = parts.dropFirst().reduce(parts[0]) { TLA.infix(.and, $0, $1) }
             guard !declared.isTuple, declared.fieldNamesForSet == nil else { return fields }
             let keys = TLA.set(declared.fields.map { .string(Name.unescaped($0.name)) })
@@ -811,10 +818,10 @@ final class Translator {
     }
 
     /// The set of all values of a type. Only for a type that holds no dictionary.
-    func values(of type: ModelType) -> TLA {
+    func values(of type: ModelType) throws(ExportDefect) -> TLA {
         switch type {
         case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
-        case .range: return .recordSet([(TLAName(known: "lowerBound"), values(of: .int)), (TLAName(known: "upperBound"), values(of: .int))])
+        case .range: return .recordSet([(TLAName(known: "lowerBound"), try values(of: .int)), (TLAName(known: "upperBound"), try values(of: .int))])
         case .bool: return .name(TLAName(known: "BOOLEAN"))
         case .int:
             modules.insert(.integers)
@@ -827,23 +834,27 @@ final class Translator {
             }
             return .name(names.keys[index])
         case .identifier(let model):
-            // Names checks the pool for each stored id type.
-            return .name(names.pools[names.poolDefinitions.firstIndex { $0.model == model }!])
+            guard let index = names.poolDefinitions.firstIndex(where: { $0.model == model }) else {
+                throw ExportDefect("Missing pool for MemberID<\(model)>")
+            }
+            return .name(names.pools[index])
         case .enumeration(let declared): return .set(declared.cases.map { caseValue($0, of: declared) })
         case .dictionary(let key, let value), .totalMap(let key, let value):
             // Not every dictionary: only those with every key. `belongs` does not come here.
-            return .functionSet(values(of: key), values(of: value))
+            return .functionSet(try values(of: key), try values(of: value))
         case .record(let declared):
             // Only the structural membership test sees a record with contextual keys.
             // `belongs` checks a record with a TLA+ word for a field by its fields, so a set of such records is never written.
             guard let labels = declared.fieldNamesForSet else { preconditionFailure("The set of records with a TLA+ word for a field") }
-            return .recordSet(zip(labels, declared.fields).map { ($0, values(of: $1.type)) })
+            var fields: [(TLAName, TLA)] = []
+            for (label, field) in zip(labels, declared.fields) { fields.append((label, try values(of: field.type))) }
+            return .recordSet(fields)
         case .optional(let wrapped):
-            return .infix(.union, values(of: wrapped), .set([nilValue(for: type)]))
-        case .set(let element): return .prefix(.powerSet, values(of: element))
+            return .infix(.union, try values(of: wrapped), .set([nilValue(for: type)]))
+        case .set(let element): return .prefix(.powerSet, try values(of: element))
         case .array(let element):
             modules.insert(.sequences)
-            return .call(TLAName(known: "Seq"), [values(of: element)])
+            return .call(TLAName(known: "Seq"), [try values(of: element)])
         }
     }
 }

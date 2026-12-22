@@ -226,7 +226,7 @@ extension Model {
             for (position, parameter) in action.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
-                case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
+                case .wholeType: domain = .init(tla: try translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
@@ -367,7 +367,7 @@ extension Model {
             for (position, parameter) in temporal.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
-                case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
+                case .wholeType: domain = .init(tla: try translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
@@ -407,7 +407,7 @@ extension Model {
                 let translated = try translate.expression(value, .init())
                 substitutions.append((name, translated.tla))
                 defined.append(translated.defined)
-                if value.type != destination { defined.append(translate.belongs(translated.tla, to: destination)) }
+                if value.type != destination { defined.append(try translate.belongs(translated.tla, to: destination)) }
             }
             for (text, token) in targetNames.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
                 guard let local = names.modelValueSymbols[text] else { throw ExportDefect("Missing model value \(text)") }
@@ -442,9 +442,8 @@ extension Model {
             }
             declarations.append(.define(names.refinements[index], as: property))
         }
-        let typed = fields.enumerated().map { index, field in
-            translate.belongs(translate.current(index), to: field.type)
-        }
+        var typed: [TLA] = []
+        for (index, field) in fields.enumerated() { typed.append(try translate.belongs(translate.current(index), to: field.type)) }
         declarations += translate.typeDeclarations
         if !checks.assumptionsOnly { declarations.append(.define(names.typeInvariant, as: .conjunction(typed))) }
 
