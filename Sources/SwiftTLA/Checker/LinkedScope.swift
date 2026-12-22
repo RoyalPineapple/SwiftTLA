@@ -10,8 +10,12 @@ package protocol LinkedReductionStore: Sendable {
 public struct LinkedReductionSummary: Codable, Equatable, Sendable {
     public let handle: String?
     public let behavior: String?
+    /// The classes came from the store.
     public let loaded: Bool
+    /// This scope ran the discovery its classes came from. Scopes that share one discovery count it once: the first
+    /// is built and its siblings are only partitioned.
     public internal(set) var built: Bool
+    /// This scope partitioned its classes in this check, from its own discovery or a sibling's.
     public internal(set) var partitioned: Bool
     public let bytes: Int
     /// The local graph before and after this reduction. Its children can already be reduced.
