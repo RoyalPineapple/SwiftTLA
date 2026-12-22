@@ -233,6 +233,8 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 struct Refusal: Error {
     let message: String
     let span: SourceSpan
+    /// The refusal holds whatever the model's siblings declare, so the attached macro reports it too.
+    var definite = false
 }
 
 extension Gate {

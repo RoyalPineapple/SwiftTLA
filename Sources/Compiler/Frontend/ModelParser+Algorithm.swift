@@ -245,13 +245,16 @@ extension ParserSession {
                 block.parsed.append(effect.append)
                 continue
             }
-            if let name = Self.instanceMethodName(call.calledExpression), let methods = helpers.methods[name] {
+            // A helper that only reads cannot stand in for `assert` or `#when`: the primitive check below refuses the name.
+            let primitive = ModelPrimitive.when.call(in: call.calledExpression) ?? ModelPrimitive.assert.call(in: call.calledExpression)
+            if let name = Self.instanceMethodName(call.calledExpression), let methods = helpers.methods[name],
+               primitive == nil || methods.contains(where: { $0.modifiers.contains { $0.name.tokenKind == .keyword(.mutating) } }) {
                 if call.calledExpression.is(DeclReferenceExprSyntax.self), block.scope.containsBinding(named: name) {
                     rejectActionStatement(call, "The local '\(name)' shadows this model's helper. Qualify the call with self.")
                     return fail(block)
                 }
                 if block.helperName == name || parents.contains(where: { $0.helperName == name }) {
-                    rejectActionStatement(call, "The mutating helper '\(name)' recurses. A step helper cannot call itself directly or indirectly.")
+                    rejectActionStatement(call, "The helper '\(name)' recurses. A step helper cannot call itself directly or indirectly.")
                     return fail(block)
                 }
                 guard let helper = planStructHelperCall(call, named: name, methods: methods,

@@ -74,6 +74,20 @@ struct InventoryComparisonTests {
         }
     }
 
+    @Test("A native field outside the schema may be dropped only while each schema row keeps one class")
+    func droppedFieldsKeepRowsAFunction() throws {
+        let (_, model) = try inventoryModel("ReducedInventoryStore")
+        func record(secret: Int) -> TLARecord {
+            TLARecord([.init("available", .bool(true)), .init("debug", .int(0)), .init("secret", .int(secret))])
+        }
+        let row = LinkedEncoding.Row(values: [.bool(true), .int(0)], block: 1)
+        #expect(try LinkedEncoding.comparisonRows([("inventory", [(record(secret: 0), 1), (record(secret: 1), 1)])], of: model)
+            == ["inventory": [row, row]])
+        #expect(throws: EvidenceFormatError.invalidField(record: "ReducedInventoryStore", field: "$inventory")) {
+            try LinkedEncoding.comparisonRows([("inventory", [(record(secret: 0), 1), (record(secret: 1), 2)])], of: model)
+        }
+    }
+
     @Test("Changing only the service declaration invalidates the native table before export")
     func staleService() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ReducedInventoryFixtures.swift")

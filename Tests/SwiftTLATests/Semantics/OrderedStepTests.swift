@@ -157,8 +157,8 @@ import SwiftSyntax
         #expect(graph.transitions.count == 2)
     }
 
-    @Test("The checker finds a false assertion at the state its turn starts from, before Swift's assert stops the program")
-    func assertionFailsOnOneChoice() throws {
+    @Test("A turn's assertion is an invariant of the state the turn starts from, and a false one leaves the turn no successor")
+    func assertionInvariantGuardsItsTurn() throws {
         var machine = try #require(try ChosenAssertionModel.Machine.initialMachines().first)
         let assertions: Set<ChosenAssertionModel.Machine.Property> = [.__pcal_assert_0, .__pcal_assert_1]
         #expect(Set(ChosenAssertionModel.Machine.invariantProperties) == assertions)
@@ -166,14 +166,28 @@ import SwiftSyntax
         try machine.step(.write)
         #expect(machine.state.value == 1)
         #expect(try machine.violatedInvariants(checking: assertions, atLevel: 2) == [.__pcal_assert_1])
+        #expect(try machine.successors(for: .choose).isEmpty)
     }
 
     #if os(macOS) || os(Linux)
-    @Test("A Swift assert that fails in the author's turn stops the process")
-    func failingAssertionStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            _ = try? ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
+    // Each check runs in a child: a machine that ran the author's step into a false Swift assert would stop it.
+    @Test("A false assertion in the first turn is reported, and the author's step never runs into it")
+    func failingAssertionIsReported() async {
+        await #expect(processExitsWith: .success) {
+            let result = try ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
+            guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
+            precondition(witness.violations == [.invariant(.__pcal_assert_0)])
+            precondition(witness.trace.count == 1)
+        }
+    }
+
+    @Test("A full check reports the assertion that one choice of a later turn breaks")
+    func chosenAssertionIsReported() async {
+        await #expect(processExitsWith: .success) {
+            let result = try ReachabilityGraph.check(initialMachines: ChosenAssertionModel.Machine.initialMachines(), maximumStates: 8)
+            guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
+            precondition(witness.violations == [.invariant(.__pcal_assert_1)])
+            precondition(witness.trace.map(\.action) == [nil, .write])
         }
     }
     #endif
