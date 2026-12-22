@@ -112,6 +112,12 @@ enum CopyLifetime {
             root(of: $0.leftOperand) == collection && unwrapped($0.rightOperand).is(NilLiteralExprSyntax.self)
         }) { return true }
         return writes.calls.contains { call in
+            if callsCopy(call, in: collection) {
+                return handlers(of: collection, around: node).contains { handler in
+                    guard let body = handler.body, !following.contains(handler.id) else { return false }
+                    return removes(Syntax(body), from: collection, following: following.union([handler.id]))
+                }
+            }
             guard let name = method(calledBy: call) else { return false }
             return methods(named: name, around: node).contains { method in
                 guard let body = method.body, !following.contains(method.id) else { return false }
@@ -122,14 +128,37 @@ enum CopyLifetime {
 
     /// The methods called `name` that are declared in the model around `node`.
     private static func methods(named name: String, around node: Syntax) -> [FunctionDeclSyntax] {
+        functions(around: node).filter { $0.name.text == name }
+    }
+
+    /// The `@Outputs(of: \Self.collection)` handlers of the model around `node`. A copy's output reaches its handler
+    /// in the step of the call that said it.
+    private static func handlers(of collection: String, around node: Syntax) -> [FunctionDeclSyntax] {
+        functions(around: node).filter { function in
+            function.attributes.contains { element in
+                guard let attribute = element.as(AttributeSyntax.self),
+                      attribute.attributeName.trimmedDescription == Vocabulary.outputs,
+                      case let .argumentList(arguments) = attribute.arguments else { return false }
+                return arguments.contains { squeezed($0.expression.trimmedDescription) == "\\Self.\(collection)" }
+            }
+        }
+    }
+
+    private static func functions(around node: Syntax) -> [FunctionDeclSyntax] {
         var current = node
         while let parent = current.parent {
             if let members = parent.as(MemberBlockItemListSyntax.self) {
-                return members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { $0.name.text == name }
+                return members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             }
             current = parent
         }
         return []
+    }
+
+    /// Whether `call` runs an action of a copy in `collection`: `workers[id]?.stop()`.
+    private static func callsCopy(_ call: FunctionCallExprSyntax, in collection: String) -> Bool {
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base else { return false }
+        return root(of: base) == collection
     }
 
     /// The method of the model `call` runs: `clear` in `clear(id)` or `self.clear(id)`.
