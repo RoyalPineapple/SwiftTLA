@@ -1412,29 +1412,11 @@ package struct FairComponentVerdict {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .findFailingStrong = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .findFailingStrong)
             case 2:
-                return try _systemTurnSteps {
-                    if case .reduce = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .reduce)
             case 3:
-                return try _systemTurnSteps {
-                    if case .judge = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .judge)
             default:
                 return []
             }
@@ -1638,7 +1620,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4abfde2c7dbda97ca1256ca1d3a064f28f1895e5ae30b2cf6acac8de452a75c6", _build, [])
+        return ("14d3617aaf647b7d2ca9a0d629f1af766b446fb69ce23913722311565069fd8d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

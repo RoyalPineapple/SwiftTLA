@@ -2196,45 +2196,15 @@ package struct FairCycleSearch {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .start = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .start)
             case 2:
-                return try _systemTurnSteps {
-                    if case .take = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .take)
             case 3:
-                return try _systemTurnSteps {
-                    if case .scan = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .scan)
             case 4:
-                return try _systemTurnSteps {
-                    if case .startCycle = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .startCycle)
             case 5:
-                return try _systemTurnSteps {
-                    if case .extendCycle = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .extendCycle)
             default:
                 return []
             }
@@ -2495,7 +2465,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("315ce43f0290ce1ae0704fa69dc65f01b7c00d9caad8a3786dcac2e6c0b33c95", _build, [])
+        return ("8258ba125944b16dde86fcb2ad6bdcec371e0b72ebfb7a3af865d663da33f116", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
