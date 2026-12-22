@@ -2,6 +2,30 @@
 
 Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
 
+## Quick start
+
+Generate the workspace with [Tuist](https://tuist.dev) and run a scheme from the table below. This is the route CI
+builds. [Run the examples as apps](#run-the-examples-as-apps) has the details.
+
+```sh
+cd Apps
+mise install    # gets the pinned Tuist version; skip it if Tuist is installed
+tuist generate
+```
+
+Each app is also an executable product of `Package.swift`. Choose it as the scheme after opening `Package.swift` in
+Xcode, or start it with `swift run <executable>` from this folder. Either way it runs as a bare executable, not as an app
+bundle.
+
+| App | Tuist scheme (`Apps/`) | SwiftPM executable (`Package.swift`) | Hardware | Section |
+| --- | --- | --- | --- | --- |
+| Ticket Office | `TicketOffice` | `ticket-office-demo` | None | [Ticket Office](#ticket-office) |
+| Accessory Reset | `AccessoryResetDemo` | `accessory-reset-demo` | None | [Accessory Reset](#accessory-reset) |
+| Bluetooth Browser | `BluetoothBrowser` | `bluetooth-demo` (window), `bluetooth-cli` (Terminal) | Bluetooth and a nearby peripheral | [Browse a peripheral](#browse-a-peripheral) |
+| Camera | `Camera` | `av-pipeline-demo` | Camera | [Capture a clip](#capture-a-clip) |
+| Sorted Merge | `SortedMerge` | `sorted-merge-demo` | None | [Merge two sorted lists](#merge-two-sorted-lists) |
+| Sort Visualizer | `SortVisualizer` | `sort-visualizer` | None | [Watch four sorts run](#watch-four-sorts-run) |
+
 ## Run the examples as apps
 
 Each windowed example is its own small [Tuist](https://tuist.dev) project under `Apps/`, in one workspace:
@@ -30,7 +54,6 @@ executables, not as app bundles.
 
 ## Ticket Office
 
-Run the **TicketOffice** scheme or the **ticket-office-demo** package executable.
 Alice and Bob want seat A1. No payment service or hardware is involved.
 
 [Try the same model in a standalone Swift package](../../Documentation/TicketOfficeWalkthrough.md) to check and replay it with `swift test`.
@@ -67,7 +90,6 @@ A sale is an expected terminal state, so this check leaves deadlock detection of
 
 ## Accessory Reset
 
-Run the `AccessoryResetDemo` scheme in the workspace or `accessory-reset-demo` in the package.
 The [model](Sources/AccessoryReset/AccessoryResetPair.swift) holds a hub and an accessory as members and wires them.
 No Bluetooth hardware is involved.
 
@@ -85,7 +107,7 @@ and show whether the policy accepts the current state.
 
 ## Browse a peripheral
 
-Run **bluetooth-demo**. Scan, pick a nearby peripheral, connect, and discover its services. Each row has its own lifecycle. You can stop scanning and keep browsing a connected device. If discovery fails, the row offers Discover Services again. If the device disconnects, the row clears the service list and offers Connect.
+Scan, pick a nearby peripheral, connect, and discover its services. Each row has its own lifecycle. You can stop scanning and keep browsing a connected device. If discovery fails, the row offers Discover Services again. If the device disconnects, the row clears the service list and offers Connect.
 
 Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the model `Device`. One declaration describes when service discovery can start and what changes when it does:
 
@@ -131,7 +153,7 @@ The last four lines of `--exercise` run `BluetoothLink` as one machine: `central
 
 ## Capture a clip
 
-Run **av-pipeline-demo**. Take a photo, record a clip, then select the clip in the filmstrip to play it. Stop and Save keeps the clip in `~/Pictures/SwiftTLA/camera`, alongside your photos. Discard Recording releases the camera without adding a clip. Reopen the app to see your saved roll.
+Take a photo, record a clip, then select the clip in the filmstrip to play it. Stop and Save keeps the clip in `~/Pictures/SwiftTLA/camera`, alongside your photos. Discard Recording releases the camera without adding a clip. Reopen the app to see your saved roll.
 
 [CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineDemo/AVPipelineDemoApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineDemo/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](Sources/AVPipelineDemo/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
@@ -139,7 +161,7 @@ The [camera check](Tests/ApplePlatformDemoTests/CameraWorkflowChecks.swift) chec
 
 ## Merge two sorted lists
 
-Run **sorted-merge-demo**. Type two lists of integers in ascending order. **Run** builds a machine from the lists and runs it to its end off the main actor. The window shows the merged list and the number of steps. **Cancel** stops a long run; the window then shows the reason and the state the machine kept. **Step** takes one step and lists each step with the control location and state after it. Both buttons drive the same generated machine. **Random Lists** fills in inputs of up to 200,000 values each.
+Type two lists of integers in ascending order. **Run** builds a machine from the lists and runs it to its end off the main actor. The window shows the merged list and the number of steps. **Cancel** stops a long run; the window then shows the reason and the state the machine kept. **Step** takes one step and lists each step with the control location and state after it. Both buttons drive the same generated machine. **Random Lists** fills in inputs of up to 200,000 values each.
 
 [SortedMerge.swift](Sources/MergeAlgorithm/SortedMerge.swift) is the model. Its configuration supplies both inputs
 as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances. The process has three turns.
@@ -187,7 +209,7 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 
 ## Watch four sorts run
 
-Run **sort-visualizer**. The window draws an array as bars and sorts it with bubble sort, insertion sort, selection sort or merge sort. **Step** makes one move. **Play** makes moves on a timer. **Run to End** runs the machine to its end. **Shuffle** makes a new input of 8 to 96 values.
+The window draws an array as bars and sorts it with bubble sort, insertion sort, selection sort or merge sort. **Step** makes one move. **Play** makes moves on a timer. **Run to End** runs the machine to its end. **Shuffle** makes a new input of 8 to 96 values.
 
 Every move is a step of a generated machine. [SortModels.swift](Sources/SortAlgorithms/SortModels.swift) holds one SwiftTLA model for each algorithm. A [run](Sources/SortAlgorithms/SortRuns.swift) owns the machine generated from one model and changes the array only with `send`. It holds no array of its own. After a move it builds a [frame](Sources/SortAlgorithms/SortFrame.swift) from the machine's state and the actions it sent: the array, the positions compared and written, the settled positions, and for merge sort the two runs and the row of merged values. The [window](Sources/SortVisualizer/SortVisualizerApp.swift) draws the frame.
 

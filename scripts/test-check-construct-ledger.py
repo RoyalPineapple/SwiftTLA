@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Regression cases for the construct ledger checker."""
 
 import json

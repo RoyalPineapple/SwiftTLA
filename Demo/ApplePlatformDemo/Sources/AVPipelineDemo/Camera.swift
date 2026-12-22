@@ -3,6 +3,9 @@ import AVFoundation
 import Observation
 import SwiftTLA
 
+// Connects the app to the camera's machine. `Camera` holds the session and passes each output to `CameraDriver`;
+// `CameraMedia` keeps the photos and clips on disk.
+
 @MainActor
 final class Camera {
     let media: CameraMedia

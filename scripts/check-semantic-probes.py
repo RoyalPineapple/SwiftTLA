@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """List the mandatory ordinary-CI reference probes and verify their actual receipts."""
 
 import argparse
