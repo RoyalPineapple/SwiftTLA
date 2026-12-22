@@ -404,8 +404,12 @@ enum CanonicalBinaryState {
     /// the model value of that name, and each untagged union position becomes the port's tagged case. Applies
     /// after `mappingUpstreamTuples`, so a variant's path names the port's record fields.
     static func mappingUpstreamValues(_ data: Data, constants: Set<String>,
-                                      variants: [String: PortCatalog.UntaggedVariant]) throws -> Data {
-        guard !constants.isEmpty || !variants.isEmpty else { return data }
+                                      variants: [String: PortCatalog.UntaggedVariant],
+                                      values: [String: [TLAValue: TLAValue]] = [:]) throws -> Data {
+        guard !constants.isEmpty || !variants.isEmpty || !values.isEmpty else { return data }
+        for replacements in values.values {
+            guard Set(replacements.values).count == replacements.count else { throw CodingError.malformed }
+        }
         var cursor = Cursor(data: data)
         guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
         let count = try cursor.count()
@@ -416,6 +420,7 @@ enum CanonicalBinaryState {
         for _ in 0..<count {
             let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
             var value = try naming(constants, in: cursor.formalValue())
+            if let replacement = values[name]?[value] { value = replacement }
             if let variant = variants[name] {
                 value = try tagging(value, as: variant, at: variant.path[...])
                 used += 1

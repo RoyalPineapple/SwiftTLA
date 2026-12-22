@@ -37,6 +37,8 @@ package func publishedPorts() -> PortCatalog {
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
         referenceVariants: ["mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
                             "mc-write-through-cache": buffers],
+        // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
+        referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]]],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }

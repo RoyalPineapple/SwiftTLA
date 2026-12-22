@@ -424,6 +424,19 @@ struct CanonicalBinaryStateTests {
         }
     }
 
+    @Test func stutteringTopTakesThePortsTag() throws {
+        let values = try #require(publishedPorts().referenceValues["auxiliary-lockhs"])
+        let top = try state([("s", .record(["top": .string("top")]))])
+        let idle = try state([("s", .record(["id": .string("top")]))])
+        let acquiring = try state([("s", .record(["id": .string("l1"), "ctxt": .int(1), "val": .int(1)]))])
+        let mapped = try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(top), constants: [],
+                                                                    variants: [:], values: values)
+        #expect(try mapped == CanonicalBinaryState.encode(idle))
+        let unchanged = try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(acquiring), constants: [],
+                                                                       variants: [:], values: values)
+        #expect(try unchanged == CanonicalBinaryState.encode(acquiring))
+    }
+
     private func state(_ bindings: [(String, TLAValue)]) throws -> TLAStateProjection {
         try TLAStateProjection(validating: bindings.map { name, value in
             TLAStateProjection.Entry(token: try #require(TLAStateProjection.Token(validating: name)), value: value)

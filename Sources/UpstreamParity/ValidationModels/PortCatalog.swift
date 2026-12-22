@@ -133,6 +133,9 @@ public struct PortCatalog: Sendable {
     /// keeps as the model values of the same names.
     package let referenceConstants: [String: Set<String>]
     package let referenceVariants: [String: [String: UntaggedVariant]]
+    /// Whole values of one variable that upstream spells another way, each replaced by the port's spelling.
+    /// The replacement must be one-to-one.
+    package let referenceValues: [String: [String: [TLAValue: TLAValue]]]
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
@@ -143,6 +146,7 @@ public struct PortCatalog: Sendable {
                 refinements: [String: String] = [:], linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
+                referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
                 unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
@@ -153,6 +157,7 @@ public struct PortCatalog: Sendable {
         self.referenceTuples = referenceTuples
         self.referenceConstants = referenceConstants
         self.referenceVariants = referenceVariants
+        self.referenceValues = referenceValues
         self.unnamedReferenceActions = unnamedReferenceActions
     }
 }
