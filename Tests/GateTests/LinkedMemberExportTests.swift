@@ -116,6 +116,19 @@ extension CheckedOutputTLCTests {
     /// Render named record fields in canonical order. The linked house holds
     /// nested records and at most one message in each nested queue. Sequences
     /// keep the original message values and order, including in the roomy model.
+    /// A member's request argument read after an `if` that writes it: the request leaves from each arm of the
+    /// carried turn, so it reads the argument bound in that arm. TLC's graph is held in
+    /// Tests/Fixtures/ComposedGraphs; the Swift checker's state count in `ComposedGraphComparisonTests`.
+    @Test func aCarriedRequestReadsTheArgumentBoundInItsArm() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Semantics/ScopedRequestFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "ScopedRequestOwner" })
+        let found = try graph(model, count: 5, projecting: Self.linkedState)
+        #expect(try found == composed("ScopedRequestOwner", found))
+    }
+
     private static func linkedState(_ state: Event.State) throws -> String {
         func normalizeRecord(_ value: String) throws -> String {
             guard value.hasPrefix("[") else { return value }
