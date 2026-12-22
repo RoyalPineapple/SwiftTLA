@@ -75,9 +75,10 @@ extension Gate {
         reader.declarationOnly = true
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
-        // A field whose type a sibling declares may be out of scope here, so a name the model declares stays unresolved.
+        // A step body is not lowered, so nothing after the macro reads its names. A field whose type a sibling declares
+        // may be out of scope here, so a name the model declares stays unresolved.
         let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
-            refusal.definite && !declaresMember(issue.node.trimmedDescription, in: declaration)
+            refusal.definite && inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
         }.map(\.1)
         return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             process: reader.resolvedProcess, receivers: receivers, procedureNames: reader.procedureNames,
@@ -86,8 +87,19 @@ extension Gate {
             diagnostics: definite, unresolved: unresolved)
     }
 
-    private static func declaresMember(_ name: String, in declaration: StructDeclSyntax) -> Bool {
-        declaration.memberBlock.members.contains { member in
+    private static func inStep(_ node: Syntax) -> Bool {
+        var parent = node.parent
+        while let current = parent {
+            if let function = current.as(FunctionDeclSyntax.self) { return function.attributes.has(Vocabulary.step) }
+            parent = current.parent
+        }
+        return false
+    }
+
+    /// `$name` is the projection of the member `name`.
+    private static func declaresMember(_ written: String, in declaration: StructDeclSyntax) -> Bool {
+        let name = written.hasPrefix("$") ? String(written.dropFirst()) : written
+        return declaration.memberBlock.members.contains { member in
             let decl = member.decl
             if let variable = decl.as(VariableDeclSyntax.self) {
                 return variable.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name }

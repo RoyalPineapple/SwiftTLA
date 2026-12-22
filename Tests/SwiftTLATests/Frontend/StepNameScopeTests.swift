@@ -29,13 +29,16 @@ struct StepNameScopeTests {
         return context.diagnostics.map(\.message)
     }
 
-    @Test("A step and an action that read a global are refused with the same message by the macro and the driver",
-          arguments: ["@Step private mutating func advance() { value = probeGlobal }",
-                      "@Action mutating func read() { value = probeGlobal }"])
-    func globalRead(member: String) throws {
-        var source = Self.model(member)
-        if member.contains("@Step") { source = source.replacingOccurrences(of: "@Step private mutating func advance() { value = 1 }\n", with: "") }
-        let message = "`probeGlobal` is not a property, parameter or `let` of this model."
+    private static func step(_ body: String) -> String {
+        model("").replacingOccurrences(of: "value = 1", with: body)
+    }
+
+    @Test("A step that reads a global var or a global let gets the gate's refusal from the macro and the driver",
+          arguments: ["value = probeGlobal", "value = limit"])
+    func bareGlobal(body: String) throws {
+        let source = Self.step(body)
+        let name = body.replacingOccurrences(of: "value = ", with: "")
+        let message = "`\(name)` is not a property, parameter or `let` of this model."
         #expect(try Self.macroDiagnostics(source).contains(message))
         do {
             _ = try CompiledModel(source: source, declarationNamed: "M")
@@ -43,6 +46,23 @@ struct StepNameScopeTests {
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message == message)
         }
+        let module = Gate.check(source: "var probeGlobal = 0\nlet limit = 3\n" + source, file: "M.swift")
+        #expect(module.diagnostics.map(\.message).contains(message))
+    }
+
+    @Test("An action that reads a global is refused by the macro")
+    func actionGlobal() throws {
+        let source = Self.model("@Action mutating func read() { value = probeGlobal }")
+        #expect(try !Self.macroDiagnostics(source).isEmpty)
+    }
+
+    @Test("A step that calls a free function is left to the module check, which refuses it")
+    func freeFunction() throws {
+        let source = Self.step("value = clamp(value)")
+        #expect(try Self.macroDiagnostics(source).isEmpty)
+        let module = Gate.check(source: "func clamp(_ x: Int) -> Int { x }\n" + source, file: "M.swift")
+        #expect(!module.diagnostics.isEmpty)
+        #expect(module.models.isEmpty)
     }
 
     @Test("Another type's static var in a step body is left to the module check, which refuses it")
