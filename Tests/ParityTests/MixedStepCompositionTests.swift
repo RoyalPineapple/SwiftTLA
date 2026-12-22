@@ -34,7 +34,7 @@ struct MixedStepCompositionTests {
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 4)
         #expect(graph.deadlockedStates == [completed.snapshot])
         let rendered = try renderCorpusValidation(scenario)
-        let projection = try #require(rendered.positionProjection)
+        let projection = try #require(rendered.positionProjection?.processes.first)
         #expect(try projection.position("advance") == "advance")
         #expect(throws: EvidenceFormatError.self) { try projection.position("reset") }
         #expect(rendered.tlaBundle.root.name == "MixedStepComposition")

@@ -10,13 +10,13 @@ extension CheckedGraphSpecification {
         func state(_ projection: TLAStateProjection) throws -> [TLAName: Literal] {
             var values = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
             var required = Set(exported.identifiers.variables.keys.map(\.text))
-            if let position {
-                if let native = position.native, values[native] == nil {
+            for process in position?.processes ?? [] {
+                if let native = process.native, values[native] == nil {
                     // A public State omits the private program counter. Init still
                     // chooses its real start and the action controls its successor.
-                    required.remove(position.exported)
+                    required.remove(process.exported)
                 } else {
-                    try position.restore(in: &values)
+                    try process.restore(in: &values)
                 }
             }
             guard Set(values.keys) == required else {
@@ -27,7 +27,7 @@ extension CheckedGraphSpecification {
                 guard let field = model.fields.first(where: { $0.name.swift == swift }), let value = values[name.text] else {
                     throw EvidenceFormatError.invalidField(record: model.name.swift, field: name.text)
                 }
-                result[name] = try value.literal(of: field.type, at: field.span, missing: position?.slots[name.text]?.missing)
+                result[name] = try value.literal(of: field.type, at: field.span, missing: position?.slot(named: name.text)?.missing)
             }
             return result
         }
