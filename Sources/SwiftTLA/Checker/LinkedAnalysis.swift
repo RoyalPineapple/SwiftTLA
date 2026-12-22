@@ -7,6 +7,7 @@ extension LinkedSearch {
         var table: Table?
         var discovered: Int?
         var refined: Int?
+        var ranOut = false
         var partitioned = false
         var states = 0
         var edges = 0
@@ -50,7 +51,7 @@ extension LinkedSearch {
                     case .complete(let material):
                         team.observe?(.partition(node.path, true))
                         defer { team.observe?(.partition(node.path, false)) }
-                        // Discovery spent one unit per admitted key. Refinement may spend the rest.
+                        // Discovery spent one unit per admitted key. Each member may refine with all that is left.
                         let result = try reduce(material, to: node, children: children, budget: limit - material.keys.count)
                         guard let scope = scopes[index], let archive = result.table?.evidence?.archive else { return (result, nil) }
                         return (result, try? scope.encode(archive))
@@ -61,6 +62,22 @@ extension LinkedSearch {
                     results[index] = item.0
                     results[index].origin = nodes[index].path
                     payloads[index] = item.1
+                }
+                // Members of one shared discovery refine at the same time, and the result is the same as if they had
+                // refined one after another in declaration order on one budget.
+                for (indices, graph) in zip(byOwner, graphs) {
+                    guard case .complete(let material)? = graph else { continue }
+                    var left = limit - material.keys.count
+                    for index in indices where results[index].partitioned || results[index].ranOut {
+                        let needed = results[index].refined ?? 0
+                        if !results[index].ranOut, needed <= left {
+                            left -= needed
+                        } else {
+                            results[index].runOut(examined: left)
+                            payloads[index] = nil
+                            left = 0
+                        }
+                    }
                 }
                 for (indices, graph) in zip(byOwner, graphs) {
                     if let first = indices.first { results[first].discovered = graph?.cost }
@@ -98,6 +115,15 @@ extension LinkedSearch {
             }
             try LaneCancellation.check()
             return results
+        }
+
+        /// Stay concrete because refinement needs more than the check's limit leaves, and charge all of it.
+        private mutating func runOut(examined: Int) {
+            table = nil
+            partitioned = false
+            ranOut = true
+            refined = examined
+            fallback = String(describing: LinkedPlanError.budget)
         }
 
         private mutating func install(_ found: Table) {
@@ -156,6 +182,7 @@ extension LinkedSearch {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
+                if case LinkedPlanError.budget = error { result.ranOut = true }
                 result.fallback = String(describing: error)
             }
             return result

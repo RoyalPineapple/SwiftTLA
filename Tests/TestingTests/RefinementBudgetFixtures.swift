@@ -69,3 +69,46 @@ struct StuckAskingOwner {
     @Linked var service = OnceService()
     @Owned private(set) var client = StuckAskingClient(service: \Self.$service)
 }
+
+/// A chain that a client can advance or only read.
+@TLAModel
+struct ReadableChain {
+    private(set) var x = 0
+
+    @Action mutating func inc() throws -> Int {
+        try #when(x < 300)
+        x += 1
+        return x
+    }
+
+    @Action mutating func peek() -> Int { return x }
+}
+
+@Fair @TLAModel
+struct AdvancingClient {
+    @Linked var chain: ReadableChain
+    private(set) var count = 0
+
+    @Process private mutating func run() async throws {
+        count = try await chain.inc()
+    }
+}
+
+@Fair @TLAModel
+struct PeekingClient {
+    @Linked var chain: ReadableChain
+    private(set) var seen = 0
+
+    @Process private mutating func run() async throws {
+        seen = try await chain.peek()
+    }
+}
+
+/// Two chains with the same start, one advanced and one only read: one discovery, two refinements.
+@TLAModel
+struct SharedChainOwner {
+    @Linked var advanced = ReadableChain()
+    @Linked var watched = ReadableChain()
+    @Owned private(set) var advancer = AdvancingClient(chain: \Self.$advanced)
+    @Owned private(set) var peeker = PeekingClient(chain: \Self.$watched)
+}

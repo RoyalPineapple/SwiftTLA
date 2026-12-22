@@ -22,6 +22,66 @@ struct RefinementBudgetTests {
         let role = try #require(plan.roles.first)
         #expect(role.fallback == "state limit reached during refinement")
         #expect(role.reduction == nil)
+        // A refinement that runs out is charged all that was left, and no more.
+        #expect(role.refinementStates == measured.refinementStates - 1)
+        #expect(plan.discoveryStates + plan.refinementStates == covering - 1)
+    }
+
+    @Test("Members that share one discovery pay for it once and split what it leaves, in the order they run")
+    func sharedDiscoveryIsChargedOnce() throws {
+        typealias Machine = SharedChainOwner.Machine
+        let starts = try Machine.initialMachines()
+        let root = try #require(starts.first)
+        let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
+        let measured = try LinkedSearch(nodes)
+        #expect(measured.roles.map(\.name) == ["advanced", "watched"])
+        #expect(measured.analyses == 1 && measured.refinementStates > 0)
+        let covering = measured.discoveryStates + measured.refinementStates
+        let exact = try LinkedSearch(nodes, limit: covering)
+        #expect(exact.roles.allSatisfy { $0.fallback != "state limit reached during refinement" }, "\(exact.roles)")
+        #expect(exact.refinementStates == measured.refinementStates)
+
+        let short = try LinkedSearch(nodes, limit: covering - 1)
+        #expect(short.roles.map(\.fallback) == [measured.roles[0].fallback, "state limit reached during refinement"],
+                "\(short.roles)")
+        #expect(short.discoveryStates + short.refinementStates == covering - 1)
+    }
+
+    @Test("A first member that needs more than is left uses it up, so a later member that would fit on its own stays concrete")
+    func laterMemberGetsNothing() throws {
+        let nodes = try sharedChainNodes()
+        let measured = try LinkedSearch(nodes)
+        let advanced = try #require(measured.roles.first?.refinementStates)
+        let watched = try #require(measured.roles.last?.refinementStates)
+        #expect(watched < advanced)
+        let limit = measured.discoveryStates + watched
+        let plan = try LinkedSearch(nodes, limit: limit)
+        let limitReason = "state limit reached during refinement"
+        #expect(plan.roles.map(\.fallback) == [limitReason, limitReason], "\(plan.roles)")
+        #expect(plan.roles.map(\.refinementStates) == [watched, 0])
+        #expect(plan.discoveryStates + plan.refinementStates == limit)
+        #expect(!plan.reduced)
+    }
+
+    @Test("One worker and several workers give the same roles, reasons and refinement counts", arguments: [0, -1, 1])
+    func workersAgree(offset: Int) throws {
+        let nodes = try sharedChainNodes()
+        let measured = try LinkedSearch(nodes)
+        let limit = measured.discoveryStates + measured.refinementStates + offset
+        func summary(_ plan: LinkedSearch) -> [String] {
+            plan.roles.map { "\($0.name) \($0.fallback ?? "reduced") \($0.classes) \($0.refinementStates ?? -1)" }
+        }
+        let one = try LinkedSearch(nodes, limit: limit, workers: 1)
+        let several = try LinkedSearch(nodes, limit: limit, workers: 4)
+        #expect(summary(one) == summary(several))
+        #expect(one.discoveryStates + one.refinementStates == several.discoveryStates + several.refinementStates)
+    }
+
+    private func sharedChainNodes() throws -> [LinkedNode] {
+        typealias Machine = SharedChainOwner.Machine
+        let starts = try Machine.initialMachines()
+        let root = try #require(starts.first)
+        return try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
     }
 
     @Test("A stop found on linked classes is replayed on the concrete model before it is reported")
