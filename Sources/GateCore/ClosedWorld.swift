@@ -148,6 +148,7 @@ struct ClosedWorld {
                 refuse(function.name, "A function named `\(name)` hides the standard one the subset reads.")
             }
         } else if let extended = node.as(ExtensionDeclSyntax.self) {
+            marks(in: extended.memberBlock.members)
             let name = extended.extendedType.trimmedDescription
             let named = extended.extendedType.is(IdentifierTypeSyntax.self) || extended.extendedType.is(MemberTypeSyntax.self)
             if let reached = standard(extended.extendedType) {
@@ -170,6 +171,21 @@ struct ClosedWorld {
                 refuse(item, "A `@TLALibrary` enum has no cases.")
             }
             members(of: type.memberBlock, owner: type.name.text)
+        }
+    }
+
+    /// The model marks on an extension's members. Nothing reads them there.
+    private mutating func marks(in list: MemberBlockItemListSyntax) {
+        for member in list {
+            if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
+                for clause in conditional.clauses {
+                    if case .decls(let inner)? = clause.elements { marks(in: inner) }
+                }
+                continue
+            }
+            for case let .attribute(attribute) in member.decl.asProtocol(WithAttributesSyntax.self)?.attributes ?? [] {
+                if let message = Gate.markOutsideModel(attribute) { refuse(attribute, message) }
+            }
         }
     }
 
@@ -199,6 +215,21 @@ struct ClosedWorld {
 }
 
 extension Gate {
+    /// The marks SwiftTLA reads only in a model struct's own body. An `@Outputs` enum is a type of its own and is read
+    /// wherever it is declared.
+    private static let modelMarks: Set<String> = [
+        Vocabulary.action, Vocabulary.step, Vocabulary.process, Vocabulary.outputs, Vocabulary.fair, Vocabulary.unfair,
+        Vocabulary.refinement, "Invariant", "Reachable", "Temporal", "Constraint", "ActionConstraint", "Assumption", "Fairness",
+        "Symmetry", "StateView"
+    ]
+
+    /// The refusal for `attribute` on a member of an extension, when it is a model mark.
+    package static func markOutsideModel(_ attribute: AttributeSyntax) -> String? {
+        guard let name = attributeName(attribute), modelMarks.contains(name),
+              name != Vocabulary.outputs || attribute.arguments != nil else { return nil }
+        return "SwiftTLA reads @\(name) only in the @TLAModel struct's own body, not in an extension. Move this into the struct."
+    }
+
     /// Named types can be aliases or generic parameters, including qualified
     /// spellings. Rule out only signatures that cannot witness Hashable or Equatable.
     package static func mayDefineIdentity(_ function: FunctionDeclSyntax) -> Bool {
