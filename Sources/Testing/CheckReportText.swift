@@ -24,7 +24,8 @@ enum CheckReportText {
                 if let handler = role.handler { scope += " · to " + handler }
                 scope += " · capacity \(role.capacity)"
                 if let reason = role.fallback { return "\(scope) · concrete (\(reason))" }
-                return "\(scope) · \(role.classes) validated classes"
+                let cached = role.reduction?.loaded == true ? ", loaded from cache" : ""
+                return "\(scope) · \(role.classes) validated classes\(cached)"
             }
             sections.append(lines("Linked members", descriptions))
         }
