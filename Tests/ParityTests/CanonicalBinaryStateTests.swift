@@ -1,5 +1,6 @@
 import UpstreamPorts
 import PortRegistry
+import PortTestScope
 import Foundation
 import SwiftTLA
 import Testing
@@ -358,6 +359,85 @@ struct CanonicalBinaryStateTests {
         let mapped = try CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(source), layouts: layout)
         #expect(try mapped == CanonicalBinaryState.encode(forward))
         #expect(try mapped != CanonicalBinaryState.encode(reverse))
+    }
+
+    @Test("upstream's one pc splits into the backup transaction manager's three positions")
+    func programCounterSplitsByProcess() throws {
+        let scenario = BackupTransactionManagerChecks.threeManagers.request
+        let projection = try #require(try withPublishedPorts { try renderCorpusValidation(scenario).positionProjection })
+        #expect(projection.processes.map(\.name) == ["RManager", "TManager", "BTManager"])
+        #expect(projection.processes.map(\.native) == ["position_RManager", "position_TManager", "position_BTManager"])
+        let counter = try #require(publishedPorts().referenceCounters["two-phase-btm"])
+        let split = try projection.splitting(counter)
+        let machine = try #require(try scenario.initialMachines().first)
+        let native = try CanonicalBinaryState.encode(machine.formalProjection(of: machine.snapshot))
+
+        let managers: [TLAValue] = [.constant("rm1"), .constant("rm2"), .constant("rm3")]
+        func upstream(_ pc: [TLAValue: TLAValue]) throws -> Data {
+            try CanonicalBinaryState.encode(state([
+                ("rmState", .function(Dictionary(uniqueKeysWithValues: managers.map { ($0, .string("working")) }))),
+                ("tmState", .string("init")),
+                ("pc", .function(pc)),
+            ]))
+        }
+        var start = Dictionary(uniqueKeysWithValues: managers.map { ($0, TLAValue.string("RS")) })
+        start[0] = "TS"
+        start[10] = "BTS"
+        #expect(try CanonicalBinaryState.splittingCounter(upstream(start), split) == native)
+
+        var swapped = start
+        swapped[0] = "BTS"
+        swapped[10] = "TS"
+        #expect(try CanonicalBinaryState.splittingCounter(upstream(swapped), split) != native)
+        var unclaimed = start
+        unclaimed[20] = "TS"
+        var missing = start
+        missing[10] = nil
+        for pc in [unclaimed, missing] {
+            #expect(throws: ValidationEvidenceComparisonError.self) {
+                try CanonicalBinaryState.splittingCounter(upstream(pc), split)
+            }
+        }
+        let wrong = try projection.splitting(.init(ids: ["TManager": 1, "BTManager": 10]))
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("upstream pc: no id 1 for TManager")) {
+            try CanonicalBinaryState.splittingCounter(upstream(start), wrong)
+        }
+        let unmapped: [[String: TLAValue]] = [
+            ["TManager": 0],
+            ["TManager": 0, "BTManager": 10, "RManager": 1],
+            ["TManager": 0, "BTManager": 10, "Backup": 11],
+        ]
+        for ids in unmapped {
+            #expect(throws: EvidenceFormatError.self) { try projection.splitting(.init(ids: ids)) }
+        }
+    }
+
+    @Test("Slush's pc splits into two families and the client process at its string id")
+    func programCounterSplitsFamilies() throws {
+        let scenario = try SlushChecks.slushSmall.request
+        let projection = try #require(try withPublishedPorts { try renderCorpusValidation(scenario).positionProjection })
+        let split = try projection.splitting(try #require(publishedPorts().referenceCounters["slush-small"]))
+        let machine = try #require(try scenario.initialMachines().first)
+        let start = try machine.formalProjection(of: machine.snapshot)
+        let native = try CanonicalBinaryState.encode(start)
+
+        var pc: [TLAValue: TLAValue] = ["ClientRequest": "ClientRequestLoop"]
+        for index in 1...3 {
+            pc[.constant("q\(index)")] = "QueryReplyLoop"
+            pc[.constant("l\(index)")] = "RequireColorAssignment"
+        }
+        let shared = start.entries.filter { !$0.token.description.hasPrefix("position_") }
+        func upstream(_ pc: [TLAValue: TLAValue]) throws -> Data {
+            try CanonicalBinaryState.encode(state(shared.map { ($0.token.description, $0.value) } + [("pc", .function(pc))]))
+        }
+        #expect(try CanonicalBinaryState.splittingCounter(upstream(pc), split) == native)
+        var moved = pc
+        moved[.constant("l1")] = "QueryReplyLoop"
+        moved[.constant("q1")] = "RequireColorAssignment"
+        #expect(try CanonicalBinaryState.splittingCounter(upstream(moved), split) != native)
+        #expect(throws: EvidenceFormatError.self) {
+            try projection.splitting(.init(ids: ["ClientRequest": "ClientRequest", "SlushLoop": "l1"]))
+        }
     }
 
     private func state(_ bindings: [(String, TLAValue)]) throws -> TLAStateProjection {

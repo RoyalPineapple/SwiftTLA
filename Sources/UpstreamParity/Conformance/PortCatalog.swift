@@ -117,8 +117,21 @@ public struct PortCatalog: Sendable {
         }
     }
 
+    /// Upstream PlusCal keeps every process's position in one function over `ProcSet`; a port has one position per
+    /// process. A family's position is that function restricted to the family's members. Each other process is keyed
+    /// here by its formal name, with its `ProcSet` id.
+    public struct ProcessCounter: Sendable {
+        package let field: String
+        package let ids: [String: TLAValue]
+        public init(field: String = "pc", ids: [String: TLAValue]) {
+            self.field = field
+            self.ids = ids
+        }
+    }
+
     package let referenceTuples: [String: [String: TupleRecord]]
     package let referenceRecords: [String: IndexedRecord]
+    package let referenceCounters: [String: ProcessCounter]
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
@@ -141,7 +154,7 @@ public struct PortCatalog: Sendable {
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
                 refinements: [String: String] = [:],
                 sources: Sources? = nil, referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
-                unnamedReferenceActions: Set<String> = []) {
+                referenceCounters: [String: ProcessCounter] = [:], unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
@@ -149,6 +162,7 @@ public struct PortCatalog: Sendable {
         self.sources = sources
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
+        self.referenceCounters = referenceCounters
         self.unnamedReferenceActions = unnamedReferenceActions
     }
 }

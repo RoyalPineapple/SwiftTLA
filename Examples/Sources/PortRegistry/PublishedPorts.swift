@@ -15,6 +15,7 @@ package func publishedPorts() -> PortCatalog {
     let hunger = PortCatalog.IndexedRecord(field: "hungry", record: "philosopher")
     let request: [String: PortCatalog.TupleRecord] = ["waiting": .init(in: [.sequence], fields: ["kind", "actor"])]
     let message: [String: PortCatalog.TupleRecord] = ["msg": .init(in: [.set], fields: ["sender", "receiver"])]
+    let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -27,6 +28,8 @@ package func publishedPorts() -> PortCatalog {
                           "bosco-bosco": votes, "bosco-apbosco": votes,
                           "nbacc-ray97-nbacc-ray97": raynal,
                           "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]],
+        referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
+                            "slush-small": slush, "slush-medium": slush, "slush-large": slush],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }

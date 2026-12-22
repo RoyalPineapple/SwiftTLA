@@ -88,7 +88,7 @@ struct PositionProjectionTests {
     @Test func anOmittedConstantPositionMustStillHaveTheOnlyLegalValue() throws {
         let scenario = try #require(ConstantStateClaims.scenarios().first)
         let projection = try #require(try renderCorpusValidation(scenario).positionProjection)
-        #expect(projection.native == nil)
+        #expect(!projection.storesPosition)
         let machine = try #require(try scenario.initialMachines().first)
         let graphState = try CanonicalState(machine.formalProjection(of: machine.snapshot))
         let trace = Data(#"{"vars":["position","value"],"counterexample":{"state":[[1,{"position":"stay","value":0}]],"action":[]}}"#.utf8)

@@ -47,9 +47,20 @@ package enum ValidationEvidenceComparison {
         return try body()
     }
 
+    /// The split of upstream's one program counter that the port catalog configures for this case.
+    private static func referenceCounter(_ caseID: String, position: PositionProjection?) throws -> CanonicalBinaryState.CounterSplit? {
+        guard let counter = PortCatalog.current.referenceCounters[caseID] else { return nil }
+        guard let position else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("upstream \(counter.field) split without the port's process positions")
+        }
+        return try position.splitting(counter)
+    }
+
     /// Compare an executable port against an independently captured complete upstream graph.
-    package static func compareNativeReferenceGraph(caseID: String, native: URL, reference: URL,
-        actions: [RenderedAction], in directory: URL) throws -> String? {
+    package static func compareNativeReferenceGraph(
+        caseID: String, native: URL, reference: URL, actions: [RenderedAction], position: PositionProjection? = nil,
+        in directory: URL
+    ) throws -> String? {
         let fm = FileManager.default
         let swiftRoot = directory.appendingPathComponent("native-spool")
         let tlcRoot = directory.appendingPathComponent("reference-spool")
@@ -61,7 +72,7 @@ package enum ValidationEvidenceComparison {
         let swift = try readNative(native.appendingPathComponent("machine.bin.gz"), caseID: caseID,
             expectedComplete: true, actions: actions, unnamedActions: unnamed, in: swiftRoot)
         let tlc = try readTLC(reference, caseID: caseID, actions: actions, includeSourceNames: true,
-            unnamedActions: unnamed, in: tlcRoot)
+            unnamedActions: unnamed, counter: referenceCounter(caseID, position: position), in: tlcRoot)
         guard swift.stateCount > 0, swift.stateCount == tlc.stateCount else { return "complete state set" }
         return try compareGraph(swiftGraph: swift, tlcGraph: tlc, swiftRoot: swiftRoot, tlcRoot: tlcRoot)
     }
@@ -156,7 +167,7 @@ package enum ValidationEvidenceComparison {
         try requireGeneratedStateBudget(generatedGraph, maximumStates: maximumGeneratedStates)
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
-                in: referenceRoot, executable: spoolExecutable, kind: referenceSpoolKind)
+                in: referenceRoot, executable: spoolExecutable, kind: referenceSpoolKind, position: position)
         }
         var generatedRanks = [UInt32](repeating: .max, count: generatedGraph.stateCount)
         var referenceRanks = [UInt32](repeating: .max, count: referenceGraph.stateCount)
@@ -450,9 +461,10 @@ package enum ValidationEvidenceComparison {
     ) throws {
         let unnamed = kind.hasSuffix(unnamedKindSuffix)
         let baseKind = unnamed ? String(kind.dropLast(unnamedKindSuffix.count)) : kind
+        let reference = baseKind == "reference"
         let spool = try readTLC(input, caseID: caseID, actions: actions,
-            includeSourceNames: baseKind == "reference", unnamedActions: unnamed,
-            position: baseKind == "reference" ? nil : position, in: directory)
+            includeSourceNames: reference, unnamedActions: unnamed, position: reference ? nil : position,
+            counter: reference ? referenceCounter(caseID, position: position) : nil, in: directory)
         try writeManifest(spool, in: directory)
     }
 
@@ -497,7 +509,8 @@ package enum ValidationEvidenceComparison {
 
     private static func readBinary(
         _ url: URL, caseID: String, actions: [RenderedAction], producer: UInt8, expectedComplete: Bool,
-        includeSourceNames: Bool = false, unnamedActions: Bool = false, position: PositionProjection? = nil, in directory: URL
+        includeSourceNames: Bool = false, unnamedActions: Bool = false, position: PositionProjection? = nil,
+        counter: CanonicalBinaryState.CounterSplit? = nil, in directory: URL
     ) throws -> Spool {
         let states = stateBucketURLs(in: directory)
         let initial = directory.appendingPathComponent("initial.raw")
@@ -613,16 +626,19 @@ package enum ValidationEvidenceComparison {
                 }
                 let input = try reader.bytes(Int(reader.uint32()))
                 let key: Data
+                var mapped: Data
                 do {
                     try CanonicalBinaryState.validate(input)
-                    let mapped = try CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples)
+                    mapped = try CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples)
+                } catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
+                if let counter { mapped = try CanonicalBinaryState.splittingCounter(mapped, counter) }
+                do {
                     if let position {
                         key = try CanonicalBinaryState.mappingPosition(mapped, position)
                     } else {
                         key = try referenceRecord.map { try CanonicalBinaryState.wrappingIndexedField(in: mapped, layout: $0) } ?? mapped
                     }
-                }
-                catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
+                } catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
                 pendingRepresentative = CanonicalBinaryState.isView(key) ? identity : nil
                 let digest = Crypto.SHA256.hash(data: key)
                 let bucket = digest.withUnsafeBytes { Int($0[0]) & (stateBucketCount - 1) }
@@ -864,14 +880,15 @@ package enum ValidationEvidenceComparison {
 
     private static func readTLC(
         _ url: URL, caseID: String, actions: [RenderedAction],
-        includeSourceNames: Bool, unnamedActions: Bool = false, position: PositionProjection? = nil, in directory: URL
+        includeSourceNames: Bool, unnamedActions: Bool = false, position: PositionProjection? = nil,
+        counter: CanonicalBinaryState.CounterSplit? = nil, in directory: URL
     ) throws -> Spool {
         guard url.pathExtension == "bin" || url.lastPathComponent.hasSuffix(".bin.gz") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("TLC binary evidence required")
         }
         return try readBinary(url, caseID: caseID, actions: actions,
             producer: 1, expectedComplete: true, includeSourceNames: includeSourceNames,
-            unnamedActions: unnamedActions, position: position, in: directory)
+            unnamedActions: unnamedActions, position: position, counter: counter, in: directory)
     }
     private static func resolvedAction(name: String, location: String,
         declared: [String: Set<String>]) throws -> String {
