@@ -4,8 +4,8 @@ import SwiftTLATesting
 import Testing
 
 struct LinkedCopiesCheckTests {
-    @Test("The two addressed deliveries replay with the check's id bound")
-    func deliveryReplay() async throws {
+    @Test("The trace names both addressed deliveries with the check's id bound")
+    func addressedDeliveries() async throws {
         var finding: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             finding = try await #check(LinkedCopiesRoom.self, copies: [\.$lamps: 2])
@@ -15,7 +15,5 @@ struct LinkedCopiesCheckTests {
         #expect(report.trace?.steps.count == 4)
         #expect(report.description.contains("lamps[CopiesLamp1]"), "\(report)")
         #expect(report.description.contains("lampSaid"))
-        let machine = try report.replay(on: LinkedCopiesRoom.Machine.self)
-        #expect(try machine._systemModel().answered)
     }
 }

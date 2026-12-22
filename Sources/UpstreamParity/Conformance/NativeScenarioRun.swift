@@ -69,7 +69,14 @@ package struct NativeScenarioRun: Sendable {
                 guard let start = initial.first(where: { $0.snapshot == result.trace.first?.state }) else {
                     throw ExplorationError.replayMismatch(step: 0)
                 }
-                _ = try start.replay(result)
+                // VIEW merges states, so each reported step must still be a real successor of the complete state.
+                var current = start
+                for step in result.transitions {
+                    guard let action = step.action, let next = try current.successor(for: action, matching: step.after) else {
+                        throw ExplorationError.replayMismatch(step: step.id)
+                    }
+                    current = next
+                }
             }
             native = .counterexample(try NativeCounterexampleRun(result, initialMachines: initial,
                 rendered: rendered, maximumStates: maximumStates))

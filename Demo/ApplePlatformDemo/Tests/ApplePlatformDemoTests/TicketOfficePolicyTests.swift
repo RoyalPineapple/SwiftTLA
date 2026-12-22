@@ -22,11 +22,8 @@ struct TicketOfficePolicyTests {
             #expect(transitions.count == 4)
             #expect(transitions.initialSnapshot == start.snapshot)
             let final = try #require(transitions.last?.after)
-            let replay = try witness.replay(from: start)
-            #expect(replay.dispatch == .publicSend)
-            #expect(replay.machine.snapshot == final)
-            #expect(replay.machine.state.booked == [1, 2])
-            #expect(replay.machine.state.pending.isEmpty)
+            #expect(final.state.booked == [1, 2])
+            #expect(final.state.pending.isEmpty)
 
             let office = try await TicketOffice.Machine.Actor(configuration: configuration)
             for step in transitions {

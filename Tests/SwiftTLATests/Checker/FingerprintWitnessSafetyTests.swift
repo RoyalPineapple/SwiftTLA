@@ -37,7 +37,7 @@ struct FingerprintWitnessSafetyTests {
         }
         #expect(violation.trace.map(\.state.complete.state.value) == [0, 1, 2])
         #expect(violation.violations == [.invariant(.BeforeTerminal)])
-        #expect(try start.replay(violation).snapshot.complete.state.value == 2)
+        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.state.value == 2)
     }
 
     @Test("A violation at the actual collided arrival retains its real transition")
@@ -51,7 +51,17 @@ struct FingerprintWitnessSafetyTests {
         }
         #expect(violation.trace.map(\.state.complete.state.value) == [0, 1])
         #expect(violation.violations == [.invariant(.BeforeMiddle)])
-        #expect(try start.replay(violation).snapshot.complete.state.value == 1)
+        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.state.value == 1)
+    }
+
+    /// Follows each reported step through a real successor with the same action and complete snapshot.
+    private func concreteEnd<Machine: StateMachine>(of witness: SafetyCounterexample<Machine>, from start: Machine) throws -> Machine {
+        var current = start
+        for step in witness.transitions {
+            let action = try #require(step.action)
+            current = try #require(try current.successor(for: action, matching: step.after))
+        }
+        return current
     }
 }
 

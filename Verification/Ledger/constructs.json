@@ -3282,7 +3282,6 @@
         "testLeads": [
           "Tests/SwiftTLATests/Checker/SearchAgreementTests.swift",
           "Tests/SwiftTLATests/Checker/SimulationRunOutcomeTests.swift",
-          "Tests/SwiftTLATests/Checker/CounterexampleReplayTests.swift",
           "Tests/SwiftTLATests/Checker/ExactExplorationEvidenceTests.swift",
           "Tests/SwiftTLATests/Checker/FingerprintWitnessSafetyTests.swift"
         ],
@@ -3405,7 +3404,7 @@
       {
         "id": "L06",
         "family": "Linkage",
-        "placement": "Models held as members of one model (wiring) and public replay",
+        "placement": "Models held as members of one model (wiring)",
         "entryDisposition": "supported",
         "entryRule": "A model with members runs each member's own machine; a wire queues an effect of one member for an action of another, and a step that would overfill a wire is no step.",
         "sources": [
@@ -3415,7 +3414,6 @@
         "relatedConstructs": [],
         "testLeads": [
           "Tests/SwiftTLATests/Checker/CheckingMachinesTogetherTests.swift",
-          "Tests/SwiftTLATests/Checker/CounterexampleReplayTests.swift",
           "Tests/SwiftTLATests/Semantics/WireCapacityTests.swift"
         ],
         "remaining": "TLA+ export of a model with members, and independent formal transition matches."

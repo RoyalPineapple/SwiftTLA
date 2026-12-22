@@ -91,7 +91,7 @@ invocation: one transition, nothing more. It returns `Void`. Read
 `machine.state` after success and save any fields you need before stepping.
 `try machine.send(action)` accepts a public `@Action` input and then runs the
 machine until it is idle. Use `step(_:)` to commit a particular internal turn
-when inspecting or replaying execution. Sending an internal turn throws
+when inspecting execution. Sending an internal turn throws
 `GeneratedMachineError.noMatchingSuccessor`. See [Use the machine in an app](#use-the-machine-in-an-app).
 Use `try await actor.send(action)` for an actor-owned machine.
 
