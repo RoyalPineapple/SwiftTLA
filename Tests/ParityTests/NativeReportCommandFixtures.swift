@@ -23,6 +23,8 @@ let nativeReportCommandCatalog = withPublishedPorts {
     return PortCatalog(modelDirectory: ports.modelDirectory, models: ports.models + diagnosticModels,
         assumptions: ports.assumptions, refinements: ports.refinements, sources: ports.sources,
         referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples,
+        referenceConstants: ports.referenceConstants, referenceVariants: ports.referenceVariants,
+        referenceValues: ports.referenceValues,
         unnamedReferenceActions: ports.unnamedReferenceActions)
 }
 

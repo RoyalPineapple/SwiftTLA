@@ -111,13 +111,14 @@ package struct MultiPaxosSMRModel {
     // Writes and Reads are singletons in Small, so their conditional permutation sets are empty.
     @Symmetry var replicaSymmetry: Set<Atom> { replicas }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("MultiPaxos") @Process
     private static func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
         try await rloop(replica)
     }
 
     @TLAName("rloop")
-    @Step private mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
+    @Unfair @Step private mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
         if terminated {
             return .completed()
         } else {

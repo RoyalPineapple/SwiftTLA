@@ -22,13 +22,14 @@ package struct FindHighestModel {
     @Assumption var nonnegativeBounds: Bool { maxLength >= 0 && maxNat >= 0 }
     @Constraint var boundedLength: Bool { values.count <= maxLength }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("Highest") @Process
     private static func findHighest() async throws {
         while try await scanNextValue() {}
     }
 
     @TLAName("lb")
-    @Step private mutating func scanNextValue() -> Bool {
+    @Unfair @Step private mutating func scanNextValue() -> Bool {
         if nextIndex <= values.count {
             let current = values[nextIndex - 1]
             highest = highest >= current ? highest : current

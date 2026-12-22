@@ -15,6 +15,15 @@ package func publishedPorts() -> PortCatalog {
     let hunger = PortCatalog.IndexedRecord(field: "hungry", record: "philosopher")
     let request: [String: PortCatalog.TupleRecord] = ["waiting": .init(in: [.sequence], fields: ["kind", "actor"])]
     let message: [String: PortCatalog.TupleRecord] = ["msg": .init(in: [.set], fields: ["sender", "receiver"])]
+    let interface: [String: PortCatalog.TupleRecord] = ["memInt": .init(fields: ["process", "message"])]
+    let memoryQueue = interface.merging(["memQ": .init(in: [.sequence], fields: ["process", "request"])]) { $1 }
+    let reply: [PortCatalog.UntaggedVariant.Kind: String] = [.record: "request", .modelValue: "reply"]
+    let buffers: [String: PortCatalog.UntaggedVariant] = ["buf": .init(at: [.values], cases: reply),
+                                                          "memInt": .init(at: [.field("message")], cases: reply)]
+    let finished: [String: [TLAValue: TLAValue]] = ["pc": [.string("done"): .string("Done")]]
+    let nanoView: [String: PortCatalog.TupleRecord] = ["View": .init(fields: ["ledgers", "received"])]
+    let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
+        "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -26,7 +35,20 @@ package func publishedPorts() -> PortCatalog {
                           "bcastfolklore": broadcasts, "ap-bcastfolklore": broadcasts,
                           "bosco-bosco": votes, "bosco-apbosco": votes,
                           "nbacc-ray97-nbacc-ray97": raynal,
-                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]],
+                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])],
+                          "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])],
+                          "mc-internal-memory": interface, "mc-live-internal-memory": interface,
+                          "mc-write-through-cache": memoryQueue,
+                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
+        referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
+        referenceVariants: ["mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
+                            "mc-write-through-cache": buffers,
+                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
+        // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
+        // The counter specs move a finished thread to "done"; a finished process is at PlusCal's "Done".
+        referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]],
+                          "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
+                          "specification-refinement-good": finished],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }

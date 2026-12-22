@@ -6,10 +6,16 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct GlowingCleanModel {
+    package enum Tee: String, CaseIterable, Hashable, Sendable {
+        case warm = "Warm"
+        case hot = "Hot"
+        case tooHot = "TooHot"
+    }
+
     @TLAName("DNA") package let initialDNA: Int
     @TLAName("PRIMER") package let initialPrimer: Int
 
-    private(set) package var tee: String = "Hot"
+    private(set) package var tee: Tee = .hot
     private(set) package var primer: Int
     private(set) package var dna: Int
     private(set) package var template: Int = 0
@@ -25,8 +31,8 @@ package struct GlowingCleanModel {
     var total: Int { template + primer + 2 * (dna + hybrid) }
 
     @Action mutating func heat() throws {
-        try #when(tee == "Hot")
-        tee = "TooHot"
+        try #when(tee == .hot)
+        tee = .tooHot
         primer += hybrid
         template += hybrid + 2 * dna
         dna = 0
@@ -34,32 +40,31 @@ package struct GlowingCleanModel {
     }
 
     @Action mutating func cool() throws {
-        try #when(tee == "TooHot")
-        tee = "Hot"
+        try #when(tee == .tooHot)
+        tee = .hot
     }
 
     @Action mutating func anneal() throws {
-        try #when(tee == "Hot")
+        try #when(tee == .hot)
         // `1..natMin(primer, template)` is empty in TLA+ when the minimum is 0; a Swift range would stop the process there.
         let limit = primer < template ? primer : template
         try #when(limit >= 1)
         let k = try #oneOf(1...limit)
-        tee = "Warm"
+        tee = .warm
         primer -= k
         template -= k
         hybrid += k
     }
 
     @Action mutating func extend() throws {
-        try #when(tee == "Warm")
-        tee = "Hot"
+        try #when(tee == .warm)
+        tee = .hot
         dna += hybrid
         hybrid = 0
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
-            && primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0
+        primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0
     }
 
     @Invariant var primerPositive: Bool { primer >= 0 }

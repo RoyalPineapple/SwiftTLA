@@ -6,19 +6,11 @@ import SwiftTLAMacros
 
 @TLAName("Peterson") @TLAModel(refinementTarget: true)
 package struct PetersonModel {
-    package enum Process: Int, CaseIterable {
-        case one = 1
-        case two = 2
-    }
+    @TLAName("c") private(set) package var interested: TotalMap<Int, Bool> = TotalMap(keys: 1...2, repeating: false)
+    private(set) package var turn = 1
 
-    @TLAName("c") private(set) package var interested: TotalMap<Process, Bool> = TotalMap(repeating: false)
-    private(set) package var turn: Process = .one
-
-    static func process(_ id: Int) -> Process { id == 1 ? Process.one : Process.two }
-
-    static func number(_ process: Process) -> Int { process == .one ? 1 : 2 }
-
-    static func otherProcess(_ process: Process) -> Process { process == .one ? Process.two : Process.one }
+    /// Upstream's `Other`: the process that is not `id`.
+    static func other(_ id: Int) -> Int { 3 - id }
 
     // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("proc") @Process
@@ -36,26 +28,25 @@ package struct PetersonModel {
     @TLAName("a0") @Unfair @Step private func noncriticalSection(_ id: Int) {}
 
     @TLAName("a1") @Unfair @Step private mutating func raiseInterestFlag(_ id: Int) {
-        interested[Self.process(id)] = true
+        interested[id] = true
     }
 
     @TLAName("a2") @Unfair @Step private mutating func giveOtherProcessPriority(_ id: Int) {
-        turn = Self.otherProcess(Self.process(id))
+        turn = Self.other(id)
     }
 
     @TLAName("a3") @Unfair @Step private mutating func awaitPermissionToEnter(_ id: Int) throws {
-        let process = Self.process(id)
-        try #when(!interested[Self.otherProcess(process)] || turn == process)
+        try #when(!interested[Self.other(id)] || turn == id)
     }
 
     @TLAName("cs") @Unfair @Step private func criticalSection(_ id: Int) {}
 
     @TLAName("a4") @Unfair @Step private mutating func clearInterestFlag(_ id: Int) {
-        interested[Self.process(id)] = false
+        interested[id] = false
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(interested.keys) == Set(Process.allCases)
+        Set(interested.keys) == Set(1...2) && (1...2).contains(turn)
     }
 
     var holders: Set<Int> {
@@ -72,11 +63,9 @@ package struct PetersonModel {
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
-        holders.count <= 1 && Process.allCases.allSatisfy { process in
-            let id = Self.number(process)
-            let other = Self.number(Self.otherProcess(process))
-            return interested[process] == flagShouldBeRaised(id)
-                && (!holders.contains(id) || turn == process || !hasGivenPriority(other))
+        holders.count <= 1 && (1...2).allSatisfy { id in
+            interested[id] == flagShouldBeRaised(id)
+                && (!holders.contains(id) || turn == id || !hasGivenPriority(Self.other(id)))
         }
     }
 

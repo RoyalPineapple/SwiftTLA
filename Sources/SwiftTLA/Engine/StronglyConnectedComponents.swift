@@ -1344,8 +1344,9 @@ package struct StronglyConnectedComponents {
         ///
         /// Throws `SwiftTLA.RunToCompletionError` when more than one step is possible, when no step is
         /// possible before the end, or when `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task is cancelled; the method reads the task's flag once
-        /// in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with the first.
+        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+        /// the first.
         /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
         ///
         /// After an error the machine holds the state after its last completed step. No step is half applied.
