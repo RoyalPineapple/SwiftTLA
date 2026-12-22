@@ -863,6 +863,9 @@ struct ModelReader {
                     if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
                 checkedShape = shape
+                if let action = steps.first(where: { ($0.name.tla ?? $0.name.swift) == Model.Process.finished }) {
+                    throw expressions.refuse(action.method.name, Model.Process.finishedNameTaken(by: "action"))
+                }
             } catch { refusals.append(error) }
         } else if let procedure = procedureFunctions.values.min(by: {
             $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia
