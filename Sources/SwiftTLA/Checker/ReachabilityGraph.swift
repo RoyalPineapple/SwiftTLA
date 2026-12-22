@@ -1106,7 +1106,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots)
             switch decision {
             case .retainBoundary: continue
-            case .retainResult: temporalResults[property] = result
+            // Only the claim as written has members in the order of its ids; its safety part alone does not.
+            case .retainResult: temporalResults[property] = requested == .safetyOnly ? result.at(nil) : result
             case .viewOmitted, .fingerprintOmitted:
                 temporalResults[property] = .init(status: .unavailable,
                     reason: decision == .viewOmitted ? .viewOmittedSnapshots : .fingerprintOmittedSnapshots,

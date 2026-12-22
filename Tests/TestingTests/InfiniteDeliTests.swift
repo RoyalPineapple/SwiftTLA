@@ -1,57 +1,93 @@
+import Foundation
 import GateRecordFixtures
 import SwiftTLATesting
 import Testing
 
 /// The deli of the README and the guide's "What's true over time". Each expectation is worked out by hand from the
-/// model, and the guide quotes the reports these tests print.
+/// model; the state counts agree with a separate breadth-first walk of each model. The last test checks that every
+/// report the docs quote is what the checker prints.
 @Suite("The Infinite Deli")
 struct InfiniteDeliTests {
-    private static func violates(_ name: String, check: () async throws -> CheckReport) async throws -> CheckReport? {
+    private static func violates(_ name: String, check: () async throws -> CheckReport) async throws -> CheckReport {
         var report: CheckReport?
         try await withKnownIssue {
             report = try await check()
         } matching: { issue in
             issue.comments.contains { $0.rawValue.contains("violated \(name)") }
         }
-        #expect(report?.outcome == .violated(name))
-        return report
+        let found = try #require(report)
+        #expect(found.outcome == .violated(name))
+        return found
+    }
+
+    private static func closingTime() async throws -> CheckReport { try await #check(Deli.self) }
+    private static func skippedOrder() async throws -> CheckReport {
+        try await #check(SkippingDeli.self, claims: \.servesCustomersInOrder)
+    }
+    private static func skipped() async throws -> CheckReport {
+        try await violates("everyoneEats") { try await #check(SkippingDeli.self, claims: \.everyoneEats) }
+    }
+    private static func shouting() async throws -> CheckReport {
+        try await violates("everyoneEats") { try await #check(ShoutingInfiniteDeli.self, claims: \.everyoneEats) }
+    }
+    private static func lineEats() async throws -> CheckReport { try await #check(InfiniteDeli.self, claims: \.everyoneEats) }
+    private static func neverABreak() async throws -> CheckReport {
+        try await violates("staffGetABreak") { try await #check(InfiniteDeli.self, claims: \.staffGetABreak) }
     }
 
     @Test("at closing time everyone eats, in order, and the staff get a break")
-    func closingTime() async throws {
-        let report = try await #check(Deli.self)
-        print(report)
+    func closingTimeHolds() async throws {
+        let report = try await Self.closingTime()
         #expect(report.outcome == .held)
+        #expect(report.distinctStates == 38)
     }
 
-    @Test("a counter that skips a number keeps the order and leaves one customer hungry")
+    @Test("a counter that skips a number keeps the order and leaves the customer holding 8 hungry")
     func skippedNumber() async throws {
-        let order = try await #check(SkippingDeli.self, claims: \.servesCustomersInOrder)
-        #expect(order.outcome == .held)
-        let report = try await Self.violates("everyoneEats") {
-            try await #check(SkippingDeli.self, claims: \.everyoneEats)
-        }
-        #expect(report?.violatedId == "ann")
-        print(report.map(String.init(describing:)) ?? "")
+        #expect(try await Self.skippedOrder().outcome == .held)
+        let report = try await Self.skipped()
+        #expect(report.distinctStates == 34)
+        // The failing id is whoever holds 8 when the counter has moved past it.
+        let id = try #require(report.violatedId)
+        let last = try #require(report.trace?.steps.last?.state["tickets"])
+        #expect(last.contains("\(id): 8"), "\(last)")
     }
 
     @Test("in the deli that never closes, serving whoever shouts starves someone")
-    func shouting() async throws {
-        let report = try await Self.violates("everyoneEats") {
-            try await #check(ShoutingInfiniteDeli.self, claims: \.everyoneEats)
+    func shoutingStarves() async throws {
+        let report = try await Self.shouting()
+        // The failing id stands in line in every state of the cycle.
+        let id = try #require(report.violatedId)
+        let trace = try #require(report.trace)
+        let start = try #require(trace.cycleStart)
+        for step in trace.steps[start...] {
+            #expect(step.state["line"]?.contains(id) == true, "\(step.state)")
         }
-        #expect(report?.violatedId == "ann")
-        print(report.map(String.init(describing:)) ?? "")
     }
 
     @Test("in the deli that never closes, the line feeds everyone, and the line never empties")
-    func takeANumber() async throws {
-        let eats = try await #check(InfiniteDeli.self, claims: \.everyoneEats)
-        #expect(eats.outcome == .held)
-        let report = try await Self.violates("staffGetABreak") {
-            try await #check(InfiniteDeli.self, claims: \.staffGetABreak)
+    func lineFeedsEveryone() async throws {
+        #expect(try await Self.lineEats().outcome == .held)
+        let report = try await Self.neverABreak()
+        #expect(report.violatedId == nil)
+        let trace = try #require(report.trace)
+        let start = try #require(trace.cycleStart)
+        for step in trace.steps[start...] { #expect(step.state["line"] != "[]") }
+    }
+
+    @Test("every report the docs quote is what the checker prints")
+    func docsQuoteTheChecker() async throws {
+        let printed = try await [Self.closingTime(), Self.skippedOrder(), Self.skipped(), Self.shouting(), Self.lineEats(),
+            Self.neverABreak()].map { Set($0.description.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }) }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for file in ["README.md", "Documentation/WhatsTrueOverTime.md"] {
+            let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+            // Each ```text block that quotes a deli report: every line of it is a line of one printed report.
+            let blocks = text.components(separatedBy: "```text\n").dropFirst().map { $0.components(separatedBy: "```")[0] }
+            for block in blocks where block.contains("Deli") || block.contains("Claims:") {
+                let lines = block.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                #expect(printed.contains { report in lines.allSatisfy(report.contains) }, "\(file):\n\(block)")
+            }
         }
-        #expect(report?.violatedId == nil)
-        print(report.map(String.init(describing:)) ?? "")
     }
 }

@@ -163,3 +163,18 @@ struct FairDeli {
         Dictionary(uniqueKeysWithValues: Regular.allCases.map { customer in (customer, !hungry.contains(customer)) })
     }
 }
+
+/// Adds one at a time up to two; `look` changes nothing. Every move that changes the count adds exactly one.
+@TLAModel
+struct AddingTally {
+    private(set) var count = 0
+
+    @Action mutating func add() throws {
+        try #when(count < 2)
+        count += 1
+    }
+
+    @Action mutating func look() {}
+
+    @Invariant var addsOne: Bool { count == previous.count + 1 }
+}

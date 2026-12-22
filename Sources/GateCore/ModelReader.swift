@@ -593,6 +593,12 @@ struct ModelReader {
                     throw expressions.refuse(node, error.description)
                 }
                 for (id, claim) in member.model.claims.enumerated() {
+                    // A member's own steps are not the holder's: `[][P]_vars` over the holder's variables would fail on
+                    // a step that leaves the member as it is.
+                    guard claim.role != .step else {
+                        throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads `previous`; a member's check "
+                            + "about moves is not exported to TLA+ yet.")
+                    }
                     guard outputs.map({ !claim.condition.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }

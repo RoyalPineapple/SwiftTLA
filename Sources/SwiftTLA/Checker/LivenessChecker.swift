@@ -111,8 +111,8 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
         )
     }
 
-    /// This analysis as the result of the claim at `position` of a conjunction.
-    func at(_ position: Int) -> Self {
+    /// This analysis as the result of the claim at `position` of a conjunction, or of the whole claim for `nil`.
+    package func at(_ position: Int?) -> Self {
         .init(status: status, reason: reason, witness: witness, safetyPrefix: safetyPrefix, enabledActions: enabledActions,
             fairComponents: fairComponents, rejectedComponents: rejectedComponents, conjunct: position)
     }

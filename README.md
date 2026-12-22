@@ -14,7 +14,7 @@ The checker explores the same generated machine your app runs, and that machine 
 
 A deli that never closes, with a line out the door. Does everyone eat?
 
-No test can answer that: a test stops, and the question is about forever. Say it as a computed `Bool`, one per customer:
+No test can answer that: a test stops, and the question is about forever. Start at closing time, with three customers and a roll of tickets. Say what should happen as a computed `Bool`, one per customer:
 
 ```swift
 @Eventually var everyoneEats: [Customer: Bool] {
@@ -51,7 +51,7 @@ Trace
   From state 5 on, nothing happens: the state stays as it is forever.
 ```
 
-[What’s true over time](Documentation/WhatsTrueOverTime.md): the whole deli, the one that never closes, and every word for time.
+Then keep the deli open forever. [What’s true over time](Documentation/WhatsTrueOverTime.md) has the whole deli, the one that never closes, and every word for time.
 
 ## Two buyers, one seat
 

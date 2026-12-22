@@ -195,11 +195,13 @@ Trace
 | Mark | True when |
 | --- | --- |
 | `@Invariant` | in every state |
-| `@Invariant` that reads `previous` | on every move |
+| `@Invariant` that reads `previous` | on every move that changes the state |
 | `@Reachable` | in some state of some run |
 | `@Eventually` | at some point of every run |
 | `@AlwaysEventually` | again and again, in every run |
 | `@EventuallyAlways` | from some point on, for good, in every run |
 | `@LeadsTo(from: \Self.waiting)` | after each state where `waiting` is true, then or later |
 
-Each mark sits on a computed `Bool`. A temporal mark on `[Id: Bool]` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones.
+Each mark sits on a computed `Bool`. A move check is not asked about the start, which has no move before it.
+
+A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. When a promise fails, the report names the id: `everyoneEats[ann]`.

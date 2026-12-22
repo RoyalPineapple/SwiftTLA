@@ -47,11 +47,20 @@ extension GeneratedModelFields {
     }
 }
 
-/// A value as a report shows it: cases by their own names, a set's and a dictionary's members in one order every run.
-/// Swift prints the members of a collection by their full type names, in hash order.
+/// A value as a report shows it: cases by their own names, a set's and a dictionary's members in one order every run,
+/// strings in quotes. Swift prints the members of a collection by their full type names, in hash order. A type that
+/// describes itself keeps its own description.
 @_documentation(visibility: internal)
 public func _reportValue(_ value: Any) -> String {
+    if let text = value as? String { return String(reflecting: text) }
     let mirror = Mirror(reflecting: value)
+    func fields(_ children: Mirror.Children) -> String {
+        children.map { child in
+            let shown = _reportValue(child.value)
+            guard let label = child.label, !label.hasPrefix(".") else { return shown }
+            return label + ": " + shown
+        }.joined(separator: ", ")
+    }
     switch mirror.displayStyle {
     case .optional:
         return mirror.children.first.map { _reportValue($0.value) } ?? "nil"
@@ -66,40 +75,17 @@ public func _reportValue(_ value: Any) -> String {
             return _reportValue(pair[0].value) + ": " + _reportValue(pair[1].value)
         }
         return pairs.isEmpty ? "[:]" : "[" + pairs.sorted(by: _reportOrder).joined(separator: ", ") + "]"
+    case .tuple:
+        return "(" + fields(mirror.children) + ")"
+    case .enum where !(value is CustomStringConvertible):
+        guard let payload = mirror.children.first, let name = payload.label else { return String(describing: value) }
+        let inner = Mirror(reflecting: payload.value)
+        return name + (inner.displayStyle == .tuple ? "(" + fields(inner.children) + ")" : "(" + _reportValue(payload.value) + ")")
+    case .struct where !(value is CustomStringConvertible):
+        return "\(type(of: value))(" + fields(mirror.children) + ")"
     default:
-        return _reportText(String(describing: value))
+        return String(describing: value)
     }
-}
-
-/// Swift's own text for a value or a step, with each type name it spells out dropped: `serve(customer: bo)`, not
-/// `serve(customer: MyApp.Deli.Customer.bo)`. Text in quotes stays as it is.
-package func _reportText(_ text: String) -> String {
-    guard text.contains(".") else { return text }
-    var result = "", word = "", quoted = false, escaped = false
-    func flush() {
-        // A dotted name whose first part is a type: keep only its last part.
-        if let first = word.first, first.isUppercase, word.contains("."), !word.hasSuffix("."),
-           let last = word.split(separator: ".").last {
-            result += last
-        } else {
-            result += word
-        }
-        word = ""
-    }
-    for character in text {
-        if quoted {
-            result.append(character)
-            if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { quoted = false }
-        } else if character.isLetter || character.isNumber || character == "_" || (character == "." && !word.isEmpty) {
-            word.append(character)
-        } else {
-            flush()
-            if character == "\"" { quoted = true }
-            result.append(character)
-        }
-    }
-    flush()
-    return result
 }
 
 /// Numbers by value, so `2` comes before `10`; anything else by its text.

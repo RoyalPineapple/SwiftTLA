@@ -63,4 +63,48 @@ struct MoveClaimGateTests {
         let result = Gate.check(source: Self.source(claim + "\n" + action, extra: extra), file: "Ticket.swift")
         #expect(result.diagnostics.map(\.message).contains(message), "\(result.diagnostics.map(\.message))")
     }
+
+    @Test func aValueNamedPreviousInACheckIsRefused() {
+        let result = Gate.check(source: Self.source(
+            "@Invariant var small: Bool { [1, 2].allSatisfy { previous in previous < 4 } }"), file: "Ticket.swift")
+        #expect(result.diagnostics.map(\.message).contains(
+            "`previous` is the model one move ago. Give this value another name."), "\(result.diagnostics.map(\.message))")
+    }
+
+    @Test func aFieldNamedPreviousStaysWhenNoCheckReadsIt() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Log {
+                private(set) var previous: [Int] = []
+                @Action mutating func record() throws {
+                    try #when(previous.count < 2)
+                    previous.append(1)
+                }
+                @Invariant var short: Bool { true }
+            }
+            """, file: "Log.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        #expect(try #require(result.models.first).claims.first?.role == .invariant)
+    }
+
+    @Test func aMembersCheckAboutMovesIsNotExportedYet() {
+        let result = Gate.check(source: """
+            @TLAModel struct Tally {
+                private(set) var count = 0
+                @Action mutating func add() throws {
+                    try #when(count < 2)
+                    count += 1
+                }
+                @Invariant var addsOne: Bool { count == previous.count + 1 }
+            }
+            @TLAModel struct Shop {
+                @Owned private(set) var tally = Tally()
+                private(set) var open = false
+                @Action mutating func openUp() { open = true }
+                @Action mutating func add() throws { try tally.add() }
+            }
+            """, file: "Shop.swift")
+        #expect(result.diagnostics.map(\.message).contains(
+            "`addsOne` of `tally` reads `previous`; a member's check about moves is not exported to TLA+ yet."),
+            "\(result.diagnostics.map(\.message))")
+    }
 }

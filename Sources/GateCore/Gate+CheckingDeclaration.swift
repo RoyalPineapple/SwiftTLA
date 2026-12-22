@@ -32,7 +32,6 @@ extension Gate {
             }
         }
 
-        /// A claim about whole runs that is written as a Bool property: the mark is its temporal word.
         /// The temporal word of a claim written as a Bool property, as `TemporalCondition` spells it: `eventually`,
         /// `alwaysEventually`, `eventuallyAlways` or `leadsTo`. `nil` for every other role.
         package var temporalWord: String? {
@@ -99,7 +98,7 @@ extension Gate {
         var pending: [(Int, FunctionDeclSyntax, AttributeSyntax)] = []
         var refinements: [Int: RefinementDeclaration] = [:]
         var result: [Int: CheckingDeclaration] = [:]
-        let readsPrevious = readsPrevious(model.memberBlock)
+        let readsPrevious = try checksReadPrevious(model.memberBlock)
         for (index, member) in model.memberBlock.members.enumerated() {
             if readsPrevious { try refusePreviousMember(member.decl) }
             guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
@@ -129,7 +128,6 @@ extension Gate {
                 guard let checking = CheckingRole(rawValue: kind) else { continue }
                 guard role == nil else { throw HeaderError(message: "Give each checking property only one role.", source: mark) }
                 if checking == .leadsTo {
-                    guard role == nil else { throw HeaderError(message: "Give each checking property only one role.", source: mark) }
                     guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first,
                           only.label?.text == "from", modelPropertyName(in: only.expression, model: model.name.text) != nil,
                           let name = only.expression.as(KeyPathExprSyntax.self)?.components.first?.component

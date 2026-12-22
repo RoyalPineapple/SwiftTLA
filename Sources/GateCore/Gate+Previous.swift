@@ -16,6 +16,26 @@ extension Gate {
         }
     }
 
+    /// Whether a check of the model reads `previous`. A check may not give its own value that name: a claim about
+    /// moves is told from a claim about states by that word alone.
+    static func checksReadPrevious(_ members: MemberBlockSyntax) throws(HeaderError) -> Bool {
+        var reads = false
+        for member in members.members {
+            guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes,
+                  attributes.contains(where: { $0.as(AttributeSyntax.self).flatMap(attributeName).flatMap(CheckingRole.init) != nil })
+            else { continue }
+            for token in member.decl.tokens(viewMode: .sourceAccurate) where token.text == previous {
+                if let parent = token.parent, parent.is(ClosureShorthandParameterSyntax.self) || parent.is(ClosureParameterSyntax.self)
+                    || parent.is(IdentifierPatternSyntax.self) {
+                    throw HeaderError(message: "`previous` is the model one move ago. Give this value another name.",
+                        source: token)
+                }
+            }
+            reads = reads || readsPrevious(member.decl)
+        }
+        return reads
+    }
+
     /// In a model whose checks read `previous`, a member of that name would hide the model one move ago.
     static func refusePreviousMember(_ declaration: DeclSyntax) throws(HeaderError) {
         let names: [TokenSyntax]
