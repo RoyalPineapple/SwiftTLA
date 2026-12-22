@@ -15,7 +15,8 @@ enum CheckReportText {
             "Constraints: " + list(report.constraintsApplied),
             "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
             "State limit: \(report.maximumStates)"
-        ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])))
+        ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])
+          + (report.recovery.map { ["Recovered: \($0.reason.rawValue); the concrete search had \($0.budget) states left"] } ?? [])))
         if let roles = report.linkedRoles {
             let descriptions = roles.map { role in
                 var scope = "\(role.name) · \(role.states) local states · \(role.edges) interactions"

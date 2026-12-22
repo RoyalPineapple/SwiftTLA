@@ -7,34 +7,46 @@ import SwiftTLACheckedModel
 struct TurnSites {
     private let expressions: ExprReader
     private let helpers: [String: FunctionDeclSyntax]
+    private let methods: [String: FunctionDeclSyntax]
     private(set) var assertions: Set<SourceSpan> = []
     private(set) var arms: [SourceSpan] = []
+    /// The first assertion the turn reaches that the machine could not check before running the author's step.
+    private(set) var refused: (node: Syntax, message: String)?
     private var expanding: Set<String> = []
 
-    init(helpers: [String: FunctionDeclSyntax], expressions: ExprReader) {
+    init(helpers: [String: FunctionDeclSyntax], methods: [String: FunctionDeclSyntax] = [:], expressions: ExprReader) {
         self.helpers = helpers
+        self.methods = methods
         self.expressions = expressions
+    }
+
+    /// The first assertion `step` can reach that the machine cannot check first. It needs only the model's own
+    /// declaration, so the attached macro refuses it even when a sibling the body names is out of view.
+    static func refusal(in step: FunctionDeclSyntax, of model: StructDeclSyntax) -> (node: Syntax, message: String)? {
+        guard let body = step.body else { return nil }
+        var sites = TurnSites(helpers: helpers(of: model), methods: methods(of: model), expressions: ExprReader(file: ""))
+        sites.read(body.statements)
+        return sites.refused
+    }
+
+    /// Every instance method of the model, by name.
+    static func methods(of declaration: StructDeclSyntax) -> [String: FunctionDeclSyntax] {
+        let methods = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
+            !method.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
+        }
+        return Dictionary(methods.map { ($0.name.text, $0) }) { first, _ in first }
     }
 
     /// The private methods a step can call as a statement.
     static func helpers(of declaration: StructDeclSyntax) -> [String: FunctionDeclSyntax] {
-        let methods = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
-            method.signature.returnClause == nil && method.signature.effectSpecifiers?.asyncSpecifier == nil && method.attributes.isEmpty
-                && !method.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
-        }
+        let methods = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter(Gate.runsAsStatement)
         return Dictionary(methods.map { ($0.name.text, $0) }) { first, _ in first }
     }
 
     /// `assert(test)` or `Swift.assert(test)`, unless a method of the model takes the plain name.
     static func assertion(_ expression: ExprSyntax, helpers: [String: FunctionDeclSyntax]) -> ExprSyntax? {
-        guard let call = expression.as(FunctionCallExprSyntax.self), call.arguments.count == 1, let test = call.arguments.first,
-              test.label == nil, call.trailingClosure == nil else { return nil }
-        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert" {
-            return helpers["assert"] == nil ? test.expression : nil
-        }
-        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "assert",
-              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Swift" else { return nil }
-        return test.expression
+        guard case .site(let test)? = Gate.Assertion(expression, modelNamesAssert: helpers["assert"] != nil) else { return nil }
+        return test
     }
 
     static func call(_ expression: ExprSyntax, helpers: [String: FunctionDeclSyntax]) -> (name: TokenSyntax, method: FunctionDeclSyntax)? {
@@ -77,9 +89,20 @@ struct TurnSites {
     }
 
     private mutating func read(_ expression: ExprSyntax, item: CodeBlockItemSyntax, chosen: Set<String>) {
-        if Self.assertion(expression, helpers: helpers) != nil {
+        switch Gate.Assertion(expression, modelNamesAssert: methods["assert"] != nil || helpers["assert"] != nil) {
+        case .site?:
             assertions.insert(expressions.span(item))
-        } else if let (name, method) = Self.call(expression, helpers: helpers), let call = expression.as(FunctionCallExprSyntax.self) {
+            return
+        case .malformed?:
+            refuse(expression, Gate.Assertion.malformedMessage)
+            return
+        case .shadowed? where helpers["assert"] == nil:
+            refuse(expression, Gate.Assertion.shadowedMessage)
+            return
+        case .shadowed?, nil: break
+        }
+        checkEscapes(in: item)
+        if let (name, method) = Self.call(expression, helpers: helpers), let call = expression.as(FunctionCallExprSyntax.self) {
             guard let body = method.body, expanding.insert(name.text).inserted else { return }
             defer { expanding.remove(name.text) }
             let parameters = zip(method.signature.parameterClause.parameters, call.arguments).compactMap { parameter, argument in
@@ -89,8 +112,59 @@ struct TurnSites {
         } else if let branch = expression.as(IfExprSyntax.self) {
             read(branch, chosen: chosen, followsChoice: false)
         } else if let choice = expression.as(SwitchExprSyntax.self) {
-            for case .switchCase(let entry) in choice.cases { read(entry.statements, chosen: chosen) }
+            let observes = observesChoice(choice.subject, chosen)
+            for case .switchCase(let entry) in choice.cases {
+                if observes, let keyword = entry.label.firstToken(viewMode: .sourceAccurate) { arm(from: keyword, through: entry.label) }
+                read(entry.statements, chosen: chosen)
+            }
         }
+    }
+
+    private mutating func refuse(_ node: some SyntaxProtocol, _ message: String) {
+        if refused == nil { refused = (Syntax(node), message) }
+    }
+
+    /// A method that is no statement helper runs inside an expression, so its assertions cannot be checked first.
+    private mutating func checkEscapes(in item: CodeBlockItemSyntax) {
+        for call in Calls.in(item) {
+            guard let name = Self.calleeName(call), helpers[name] == nil, let method = methods[name] else { continue }
+            var visited: Set<String> = []
+            if asserts(method, visited: &visited) {
+                refuse(call, "`\(name)` asserts, so it is a private helper with no result or attributes, called on its own line.")
+            }
+        }
+    }
+
+    private func asserts(_ method: FunctionDeclSyntax, visited: inout Set<String>) -> Bool {
+        guard visited.insert(method.name.text).inserted, let body = method.body else { return false }
+        let namesAssert = methods["assert"] != nil
+        for call in Calls.in(body) {
+            if Gate.Assertion(ExprSyntax(call), modelNamesAssert: namesAssert) != nil { return true }
+            if let name = Self.calleeName(call), let callee = methods[name], asserts(callee, visited: &visited) { return true }
+        }
+        return false
+    }
+
+    private final class Calls: SyntaxVisitor {
+        private var found: [FunctionCallExprSyntax] = []
+
+        static func `in`(_ node: some SyntaxProtocol) -> [FunctionCallExprSyntax] {
+            let visitor = Calls(viewMode: .sourceAccurate)
+            visitor.walk(node)
+            return visitor.found
+        }
+
+        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            found.append(node)
+            return .visitChildren
+        }
+    }
+
+    private static func calleeName(_ call: FunctionCallExprSyntax) -> String? {
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return nil }
+        return member.declName.baseName.text
     }
 
     private mutating func read(_ branch: IfExprSyntax, chosen: Set<String>, followsChoice: Bool) {
@@ -209,6 +283,39 @@ extension Gate {
                 return throwing(ExprSyntax(call))
             }
             return super.visit(node)
+        }
+    }
+}
+
+extension Gate {
+    /// How a call asserts. The turn's sites and the statement reader both ask this, so they find the same assertions.
+    enum Assertion {
+        /// `assert(test)` or `Swift.assert(test)`.
+        case site(ExprSyntax)
+        /// An `assert` call with other arguments, which the checker cannot read.
+        case malformed
+        /// A plain `assert` where the model declares a method of that name.
+        case shadowed
+
+        static let malformedMessage = "Write `assert(condition)` with a Boolean condition."
+        static let shadowedMessage = "Write `Swift.assert(...)` to name the model primitive."
+
+        /// `nil` when `expression` calls no `assert`.
+        init?(_ expression: ExprSyntax, modelNamesAssert: Bool) {
+            guard let call = expression.as(FunctionCallExprSyntax.self) else { return nil }
+            let plain = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert"
+            let member = call.calledExpression.as(MemberAccessExprSyntax.self)
+            let qualified = member?.declName.baseName.text == "assert"
+                && member?.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Swift"
+            guard plain || qualified else { return nil }
+            if plain && modelNamesAssert {
+                self = .shadowed
+            } else if call.arguments.count == 1, let test = call.arguments.first, test.label == nil,
+                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
+                self = .site(test.expression)
+            } else {
+                self = .malformed
+            }
         }
     }
 }

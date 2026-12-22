@@ -37,6 +37,9 @@ extension Gate {
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
         package let unresolved: [SwiftDiagnostics.Diagnostic]
+        /// Names a step body reads that no file can supply. They are among `diagnostics` too; the source driver,
+        /// which leaves the authoring rules to the macro, stops at these.
+        package var undeclared: [SwiftDiagnostics.Diagnostic] = []
 
         /// The own view omits member declarations and system claims. Preserve the
         /// process resolved against the complete host, but use the view's own
@@ -46,7 +49,7 @@ extension Gate {
             return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], process: process, receivers: receivers,
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
-                diagnostics: diagnostics, unresolved: unresolved)
+                diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
         }
     }
 
@@ -74,29 +77,58 @@ extension Gate {
         var reader = ModelReader(file: declaration.name.text)
         reader.declarationOnly = true
         let result = readNested(folded, header: header, into: &reader)
-        let unresolved = reader.refusals.map { refusal in
-            let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
-            let position = AbsolutePosition(utf8Offset: start)
-            // The token may be just the base of a subscript or call. Retain
-            // the entire offending expression when it exists in the source.
-            let end = start + refusal.span.utf8.count
-            let token = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
-            var node = token
-            while node.endPositionBeforeTrailingTrivia.utf8Offset < end, let parent = node.parent,
-                  parent.positionAfterSkippingLeadingTrivia == position,
-                  parent.endPositionBeforeTrailingTrivia.utf8Offset <= end {
-                node = parent
-            }
-            // A labeled attribute argument starts with its label. Only an
-            // expression should grow the highlight beyond the first token.
-            if !node.is(ExprSyntax.self) { node = token }
-            return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
-        }
+        let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
+        // A step body is not lowered, so nothing after the macro reads its names. A field whose type a sibling declares
+        // may be out of scope here, so a name the model declares stays unresolved.
+        let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
+            refusal.definite && inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
+        }.map(\.1)
         return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             process: reader.resolvedProcess, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
-            diagnostics: [], unresolved: unresolved)
+            diagnostics: definite, unresolved: unresolved, undeclared: definite)
+    }
+
+    private static func inStep(_ node: Syntax) -> Bool {
+        var parent = node.parent
+        while let current = parent {
+            if let function = current.as(FunctionDeclSyntax.self) { return function.attributes.has(Vocabulary.step) }
+            parent = current.parent
+        }
+        return false
+    }
+
+    /// `$name` is the projection of the member `name`.
+    private static func declaresMember(_ written: String, in declaration: StructDeclSyntax) -> Bool {
+        let name = written.hasPrefix("$") ? String(written.dropFirst()) : written
+        return declaration.memberBlock.members.contains { member in
+            let decl = member.decl
+            if let variable = decl.as(VariableDeclSyntax.self) {
+                return variable.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name }
+            }
+            return decl.as(FunctionDeclSyntax.self)?.name.text == name
+                || decl.asProtocol(NamedDeclSyntax.self)?.name.text == name
+        }
+    }
+
+    private static func diagnostic(_ refusal: Refusal, in declaration: StructDeclSyntax) -> SwiftDiagnostics.Diagnostic {
+        let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
+        let position = AbsolutePosition(utf8Offset: start)
+        // The token may be just the base of a subscript or call. Retain
+        // the entire offending expression when it exists in the source.
+        let end = start + refusal.span.utf8.count
+        let token = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
+        var node = token
+        while node.endPositionBeforeTrailingTrivia.utf8Offset < end, let parent = node.parent,
+              parent.positionAfterSkippingLeadingTrivia == position,
+              parent.endPositionBeforeTrailingTrivia.utf8Offset <= end {
+            node = parent
+        }
+        // A labeled attribute argument starts with its label. Only an
+        // expression should grow the highlight beyond the first token.
+        if !node.is(ExprSyntax.self) { node = token }
+        return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
     }
 
     /// The macro sees nested model declarations even when siblings in the

@@ -88,9 +88,7 @@ package final class LinkedCapture<Machine: StateMachine> {
     }
 
     package static func prepare(_ request: CheckRequest<Machine>, initial: [Machine], maximumStates: Int, plan: LinkedSearch) -> LinkedCapture? {
-        guard maximumStates == LinkedSearch.defaultMaximumStates, request.enumeratesAllInitialStates, !request.usesView, request.globalFreeze == nil,
-              request.fairnessGroup == nil, request.selectedSymmetry == nil,
-              Set(request.expectations.keys).isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties)),
+        guard request.concreteReason(maximumStates: maximumStates) == nil, request.enumeratesAllInitialStates,
               let first = initial.first as? any SystemMemberMachine else { return nil }
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { request.expectations[$0.element] == nil ? nil : $0.offset })
         return try? LinkedCapture(first, initial: initial, selection: selection, plan: plan, limit: maximumStates)

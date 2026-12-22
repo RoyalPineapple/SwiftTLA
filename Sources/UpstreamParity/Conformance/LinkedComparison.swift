@@ -40,19 +40,19 @@ private let defaultCheckStateLimit = 1_000_000
 extension LinkedEncoding {
     /// The rows of each linked role's table, in the checked schema of the role's field. A role without a checked record
     /// field, or a projection that does not convert to it, is an error: the export would not describe the native graph.
+    /// The conversion drops native fields outside the schema, which is sound only while each schema row keeps one class.
     package static func comparisonRows(
         _ tables: [(role: String, values: [(TLARecord, Int)])], of model: Model
     ) throws -> [String: [Row]] {
         var rows: [String: [Row]] = [:]
         for (role, values) in tables {
+            let refusal = EvidenceFormatError.invalidField(record: model.name.swift, field: "$" + role)
             guard let field = model.fields.first(where: { $0.name.swift == "$" + role }),
-                  case .record(let record) = field.type else {
-                throw EvidenceFormatError.invalidField(record: model.name.swift, field: "$" + role)
-            }
+                  case .record(let record) = field.type else { throw refusal }
+            var classes: [[Scalar]: Int] = [:]
             for (projection, block) in values {
-                guard case .record(let parts) = Scalar(.record(projection), as: .record(record)) else {
-                    throw EvidenceFormatError.invalidField(record: model.name.swift, field: "$" + role)
-                }
+                guard case .record(let parts) = Scalar(.record(projection), as: .record(record)),
+                      classes.updateValue(block, forKey: parts).map({ $0 == block }) ?? true else { throw refusal }
                 rows[role, default: []].append(.init(values: parts, block: block))
             }
         }

@@ -16,10 +16,6 @@ public struct LinkedCheckScope: Codable, Equatable, Sendable {
 }
 
 package struct LinkedSearch: Sendable {
-    /// A nondefault request needs a count of concrete states. The ordinary
-    /// checker passes its actual state budget through to each open graph.
-    static let defaultMaximumStates = 1_000_000
-
     struct Table: Sendable {
         let ordered: [SystemMemberState]
         let mapping: [Int]
@@ -112,7 +108,7 @@ package struct LinkedSearch: Sendable {
 
     /// Intern closed leaf problems before doing any work. The queue, address and current
     /// position stay at the declaration. A composite still executes its own scheduler.
-    init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = LinkedSearch.defaultMaximumStates, storage: (any LinkedReductionStore)? = nil,
+    init(_ nodes: [LinkedNode] = [], reason: String? = nil, limit: Int = defaultCheckStateLimit, storage: (any LinkedReductionStore)? = nil,
          workers: Int = LinkedPreparation.defaultWorkers, observe: (@Sendable (LinkedPreparation.Event) -> Void)? = nil) throws {
         var groups = LeafGroups()
         if reason == nil { try groups.collect(nodes) }
@@ -343,7 +339,22 @@ func visitMember<M: SystemMemberMachine>(
     }
 }
 
+/// The state limit `#check` uses when none is given. Linked classes stand in for concrete states only under it.
+package let defaultCheckStateLimit = 1_000_000
+
 extension CheckRequest {
+    /// Why this check searches concrete states instead of linked classes, or nil when classes may stand in for
+    /// them. Discovery and capture both read it here.
+    package func concreteReason(maximumStates: Int) -> String? {
+        if maximumStates != defaultCheckStateLimit { return "concrete state limit" }
+        let safety = Set(Machine.invariantProperties + Machine.reachabilityProperties)
+        if usesView || selectedSymmetry != nil || fairnessGroup != nil || globalFreeze != nil
+            || !Set(expectations.keys).isSubset(of: safety) {
+            return "selected evidence requires concrete states"
+        }
+        return nil
+    }
+
     package func verifyLinkedWitness(on machine: Machine, property: Machine.Property, turns: [RecordedTurn]) throws {
         guard let provider = machine as? any LinkedProvider,
               let position = Array(Machine.Property.allCases).firstIndex(of: property) else { throw LinkedPlanError.replay }
@@ -354,18 +365,7 @@ extension CheckRequest {
                               storage: (any LinkedReductionStore)? = nil, workers: Int = LinkedPreparation.defaultWorkers,
                               observe: (@Sendable (LinkedPreparation.Event) -> Void)? = nil) throws -> LinkedSearch {
         guard let provider = initial.first as? any LinkedProvider else { return try LinkedSearch() }
-        let safety = Set(Machine.invariantProperties + Machine.reachabilityProperties)
-        let reason: String?
-        if recovery {
-            reason = "concrete recovery"
-        } else if maximumStates != LinkedSearch.defaultMaximumStates {
-            reason = "concrete state limit"
-        } else if usesView || selectedSymmetry != nil || fairnessGroup != nil || globalFreeze != nil ||
-                    !Set(expectations.keys).isSubset(of: safety) {
-            reason = "selected evidence requires concrete states"
-        } else {
-            reason = nil
-        }
+        let reason = recovery ? "concrete recovery" : concreteReason(maximumStates: maximumStates)
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { expectations[$0.element] == nil ? nil : $0.offset })
         let snapshots = initial.compactMap { $0.snapshot as? SystemSnapshot }
         guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }

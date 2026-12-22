@@ -725,12 +725,9 @@ struct ModelReader {
                 throw expressions.refuse(mark,
                     "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
             }
-            // A method with no result runs as a statement, like a helper that writes state.
+            // A mutating method that is not a statement helper gets the helper's own refusal.
             // An empty one can still shadow a standard word.
-            let statement = function.signature.returnClause == nil && function.signature.effectSpecifiers == nil
-                && function.genericParameterClause == nil && function.body != nil
-                && !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
-                && !function.signature.parameterClause.parameters.contains(where: { $0.type.is(FunctionTypeSyntax.self) })
+            let statement = Gate.runsAsStatement(function)
             let empty = function.signature.returnClause == nil && function.body?.statements.isEmpty == true
             if empty || statement || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
                 let name = function.name.text
