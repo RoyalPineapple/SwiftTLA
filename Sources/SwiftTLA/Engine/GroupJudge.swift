@@ -871,7 +871,7 @@ struct GroupJudge {
     }
 
     private func _swiftTLADomain_judge_0(contains _swiftTLAValue: Set<Int>) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self.everySet).contains(_swiftTLAValue)
+        _swiftTLAValue.isSubset(of: 1 ..< nodeCount + 1)
     }
 
     @_documentation(visibility: internal)
@@ -882,7 +882,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("1d1641d9803457c72a49b3dddc19275f3576fbe02fce24e13f3d9ea58b9b0f4c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("61dfd28d26b183fd857c1181ba52b7c66d5f85ad11f58d4af70aa687df844ba5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

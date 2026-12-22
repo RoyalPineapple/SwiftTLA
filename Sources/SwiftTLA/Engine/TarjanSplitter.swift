@@ -1495,37 +1495,13 @@ struct TarjanSplitter {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .takeRequest = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .takeRequest)
             case 2:
-                return try _systemTurnSteps {
-                    if case .startWalk = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .startWalk)
             case 3:
-                return try _systemTurnSteps {
-                    if case .walk = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .walk)
             case 4:
-                return try _systemTurnSteps {
-                    if case .answer = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .answer)
             default:
                 return []
             }
@@ -1683,7 +1659,7 @@ struct TarjanSplitter {
     }
 
     private func _swiftTLADomain_split_0(contains _swiftTLAValue: Set<Int>) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self.everySet).contains(_swiftTLAValue)
+        _swiftTLAValue.isSubset(of: 1 ..< nodeCount + 1)
     }
 
     @_documentation(visibility: internal)
@@ -1694,7 +1670,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("151e29197f0722f64af6b07691dd78c1daa0007383e7af4971c6e9e48eec99ea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ce629e3bbe14b658ac71a0f203d096cdf08f72bc4caf49f6bc0107a4839e4d4b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
