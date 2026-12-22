@@ -519,6 +519,39 @@ struct CanonicalBinaryStateTests {
         }
     }
 
+    @Test("Disruptor's shared Advance and Access become each process's own next step")
+    func programCounterLabelsBecomeEachProcessesSteps() throws {
+        let scenario = DisruptorSPMCChecks.upstream.request
+        let projection = try #require(try withPublishedPorts { try renderCorpusValidation(scenario).positionProjection })
+        let split = try projection.splitting(try #require(publishedPorts().referenceCounters["disruptor-spmc"]))
+        let machine = try #require(try scenario.initialMachines().first)
+        let start = try machine.formalProjection(of: machine.snapshot)
+        let native = try CanonicalBinaryState.encode(start)
+        let shared = start.entries.filter { !$0.token.description.hasPrefix("position_") }
+        func upstream(_ pc: [TLAValue: TLAValue]) throws -> Data {
+            try CanonicalBinaryState.encode(state(shared.map { ($0.token.description, $0.value) } + [("pc", .function(pc))]))
+        }
+        var pc: [TLAValue: TLAValue] = [.constant("w"): "Advance"]
+        for reader in ["r1", "r2", "r3"] { pc[.constant(reader)] = "Advance" }
+        #expect(try CanonicalBinaryState.splittingCounter(upstream(pc), split) == native)
+        var writing = pc
+        writing[.constant("w")] = "Access"
+        #expect(try CanonicalBinaryState.splittingCounter(upstream(writing), split) != native)
+        var unknown = pc
+        unknown[.constant("r1")] = "BeginRead"
+        #expect(throws: ValidationEvidenceComparisonError.self) {
+            try CanonicalBinaryState.splittingCounter(upstream(unknown), split)
+        }
+        let misnamed: [[String: [String: String]]] = [
+            ["Writer": ["Advance": "BeginRead"]],
+            ["Writer": ["Advance": "BeginWrite", "Access": "BeginWrite"]],
+            ["Copier": ["Advance": "BeginWrite"]],
+        ]
+        for labels in misnamed {
+            #expect(throws: EvidenceFormatError.self) { try projection.splitting(.init(labels: labels)) }
+        }
+    }
+
     @Test("Slush's pc splits into two families and the client process at its string id")
     func programCounterSplitsFamilies() throws {
         let scenario = try SlushChecks.slushSmall.request

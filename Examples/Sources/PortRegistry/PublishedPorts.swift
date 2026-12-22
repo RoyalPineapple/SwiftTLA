@@ -25,6 +25,9 @@ package func publishedPorts() -> PortCatalog {
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
     let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
+    // Upstream's writers and readers share the labels Advance and Access; the port waits at its next step's name.
+    let disruptor = PortCatalog.ProcessCounter(labels: ["Writer": ["Advance": "BeginWrite", "Access": "EndWrite"],
+                                                        "Reader": ["Advance": "BeginRead", "Access": "EndRead"]])
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -51,7 +54,8 @@ package func publishedPorts() -> PortCatalog {
                           "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
                           "specification-refinement-good": finished],
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
-                            "slush-small": slush, "slush-medium": slush, "slush-large": slush],
+                            "slush-small": slush, "slush-medium": slush, "slush-large": slush,
+                            "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }

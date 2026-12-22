@@ -381,6 +381,17 @@ enum CanonicalBinaryState {
             let process: String
             let native: String
             let members: Members
+            /// Upstream's label to the port's position. Empty when the process holds upstream's labels as they are;
+            /// otherwise every label the process holds must be here.
+            var labels: [TLAValue: TLAValue] = [:]
+
+            func position(_ label: TLAValue) throws -> TLAValue {
+                guard !labels.isEmpty else { return label }
+                guard let position = labels[label] else {
+                    throw ValidationEvidenceComparisonError.invalidEvidence("upstream label \(label) for \(process)")
+                }
+                return position
+            }
         }
         let field: String
         let targets: [Target]
@@ -415,14 +426,14 @@ enum CanonicalBinaryState {
             switch target.members {
             case .single(let id):
                 guard let label = entries.removeValue(forKey: id) else { throw failure("no id \(id) for \(target.process)") }
-                value = label
+                value = try target.position(label)
             case .family(let members):
                 var restricted: [TLAValue: TLAValue] = [:]
                 for member in members {
                     guard let label = entries.removeValue(forKey: member) else {
                         throw failure("no id \(member) for \(target.process)")
                     }
-                    restricted[member] = label
+                    restricted[member] = try target.position(label)
                 }
                 value = .function(restricted)
             }

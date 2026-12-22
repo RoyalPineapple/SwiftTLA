@@ -135,13 +135,16 @@ public struct PortCatalog: Sendable {
 
     /// Upstream PlusCal keeps every process's position in one function over `ProcSet`; a port has one position per
     /// process. A family's position is that function restricted to the family's members. Each other process is keyed
-    /// here by its formal name, with its `ProcSet` id.
+    /// here by its formal name, with its `ProcSet` id. Where upstream names one position for steps of several
+    /// processes, `labels` gives, per process, the port's step for each upstream label that process holds.
     public struct ProcessCounter: Sendable {
         package let field: String
         package let ids: [String: TLAValue]
-        public init(field: String = "pc", ids: [String: TLAValue]) {
+        package let labels: [String: [String: String]]
+        public init(field: String = "pc", ids: [String: TLAValue] = [:], labels: [String: [String: String]] = [:]) {
             self.field = field
             self.ids = ids
+            self.labels = labels
         }
     }
 
