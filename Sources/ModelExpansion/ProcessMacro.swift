@@ -23,6 +23,7 @@ extension ProcessWitnessExpansion {
         let body: CodeBlockSyntax
         if let function = declaration.as(FunctionDeclSyntax.self),
            !function.modifiers.contains(where: { $0.name.text == "static" }) {
+            GeneratedProcessWords.diagnose(original, outside: context.lexicalContext, in: context)
             body = GeneratedProcessWords(viewMode: .sourceAccurate).visit(original)
         } else {
             body = original

@@ -53,6 +53,27 @@ struct InventoryComparisonTests {
         #expect(Set(actual.reachability.keys) == ["checkoutWins", "warehouseWins"])
     }
 
+    @Test("A native projection that does not convert to its role's checked schema stops the comparison")
+    func comparisonRowsMatchTheSchema() throws {
+        let (_, model) = try inventoryModel("ReducedInventoryStore")
+        func record(_ fields: KeyValuePairs<String, TLAValue>) -> TLARecord {
+            TLARecord(fields.map { TLARecord.Field($0.key, $0.value) })
+        }
+        let exact = record(["available": .bool(true), "debug": .int(0)])
+        #expect(try LinkedEncoding.comparisonRows([("inventory", [(exact, 1)])], of: model)
+            == ["inventory": [LinkedEncoding.Row(values: [.bool(true), .int(0)], block: 1)]])
+        let refused: [(role: String, projection: TLARecord)] = [
+            ("inventory", record(["available": .bool(true)])),
+            ("inventory", record(["available": .int(1), "debug": .int(0)])),
+            ("spare", exact)
+        ]
+        for (role, projection) in refused {
+            #expect(throws: EvidenceFormatError.self, "\(role): \(projection)") {
+                try LinkedEncoding.comparisonRows([(role, [(projection, 0)])], of: model)
+            }
+        }
+    }
+
     @Test("Changing only the service declaration invalidates the native table before export")
     func staleService() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ReducedInventoryFixtures.swift")
