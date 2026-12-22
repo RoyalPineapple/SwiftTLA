@@ -587,7 +587,8 @@ extension ModelExpansion {
                     + (system.own == nil ? [] : ["_state _swiftTLAState: State"])
                     + system.members.enumerated().map { index, member in
                         let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
-                        let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : member.typeName
+                        let owned = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
+                        let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : owned
                         return "\(member.handle) _swiftTLAMember\(index): \(stored)"
                     }
                 let state = system.own.map { Gate.NativeStorage($0.view, checked: Gate.check(declaration: $0.view)).state } ?? []
@@ -600,13 +601,10 @@ extension ModelExpansion {
                 ]))
             }
             if let system, let own = system.own {
-                // Process turns load their settings and position through the ordinary machine loader.
-                // Other configured systems load from the whole set of members.
-                let loading = system.loadsWholeSystem
-                    ? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) { "
-                        + "fatalError(\"A configured model is loaded with its configuration.\") }"
-                    : loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
-                                         members: system.members)
+                // The own machine loads its state and settings for its turns and its input domains. The members it
+                // does not hold keep stand-ins until the system loads the whole model.
+                let loading = loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
+                                                 members: system.members)
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions
