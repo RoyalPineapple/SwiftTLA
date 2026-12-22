@@ -38,7 +38,7 @@ func expectCompleteConfiguredTLCMatch<Scenario: ModelValidationScenario>(scenari
         return "\(name): Swift=\(swift?.rawValue ?? "missing"), TLC=\(tlc?.rawValue ?? "missing")"
     }
     let detail = ([comparison.difference ?? "no difference recorded"] + differingProperties).joined(separator: "; ")
-    try #require(comparison.result == "exact", "\(caseID): \(detail)")
+    try #require(comparison.result == .exact, "\(caseID): \(detail)")
     #expect(Set(comparison.properties.keys) == rendered.checkNames)
     #expect(comparison.properties.count == scenario.checking.properties.count)
     for (name, verdict) in comparison.properties {

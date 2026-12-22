@@ -168,4 +168,35 @@ struct TurnReadingTests {
         #expect(copy.name.text == "`_swiftTLAAsserting_my step`")
         #expect(!Parser.parse(source: "struct S {\n\(copy.description)\n}").hasError)
     }
+
+    /// Reports and the generated Swift both show these names, so each must be an identifier.
+    @Test("An unnamed step is named for where it is, and testing an awaited value is not a step", arguments: [
+        ("while true { count += 1; try await serve() }",
+         "@Step private mutating func serve() { count = 0 }", ["startRun", "serve"]),
+        ("try await `my step`(); count = 2",
+         "@Step private mutating func `my step`() { count = 1 }", ["my step", "afterMyStep"]),
+        ("let ok = try await decide(); guard ok else { return }; try await serve()",
+         "@Step private func decide() -> Bool { count == 0 }; @Step private mutating func serve() { count = 1 }",
+         ["decide", "serve"]),
+        ("let ok = try await decide(); guard ok else { count = 9; return }; try await charge(); try await serve()",
+         """
+         @Step private func decide() -> Bool { count == 0 }
+         private mutating func charge() async throws { try await bill(); try await pay() }
+         @Step private mutating func bill() { count = 1 }
+         @Step private mutating func pay() { count = 2 }
+         @Step private mutating func serve() { count = 3 }
+         """, ["decide", "afterDecide", "bill", "pay", "serve"])
+    ])
+    func unnamedStepNames(body: String, steps: String, expected: [String]) throws {
+        let checked = Gate.check(source: """
+            @TLAModel struct M {
+                private(set) var count = 0
+                @Process private mutating func run() async throws { \(body) }
+                \(steps)
+            }
+            """, file: "M.swift")
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let plan = try #require(checked.models.first?.processes.first?.plan)
+        #expect(Set(plan.turns.map(\.name)) == Set(expected))
+    }
 }

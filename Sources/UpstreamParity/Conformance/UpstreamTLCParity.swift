@@ -4,7 +4,7 @@ import SwiftTLA
 package struct UpstreamTLCParityReport: Codable, Sendable {
     package let schema: String
     package let caseID: String
-    package let result: String
+    package let result: ComparisonResult
     package let graphCompared: Bool
     package let difference: String?
     package let generatedProperties: [String: ValidationVerdict]
@@ -100,7 +100,7 @@ package enum UpstreamTLCParity {
         let previous = try JSONDecoder().decode(UpstreamTLCParityReport.self,
             from: Data(contentsOf: directory.appendingPathComponent("comparison.json")))
         guard previous.schema == "swifttla.upstream-tlc-parity", previous.caseID == id,
-              previous.result == "exact", !previous.graphCompared,
+              previous.result == .exact, !previous.graphCompared,
               !previous.deadlockSelected, previous.generatedDeadlock == nil,
               previous.referenceDeadlock == nil else {
             throw UpstreamTLCParityError.invalidOutcome("cached sampled comparison: \(id)")
@@ -169,7 +169,7 @@ package enum UpstreamTLCParity {
             ? nil : "sampled counterexample absent or verdict differs"
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: id,
-            result: difference == nil ? "exact" : "different", graphCompared: false,
+            result: ComparisonResult(difference: difference), graphCompared: false,
             difference: difference,
             generatedProperties: [name: generatedVerdict],
             referenceProperties: [name: referenceVerdict],
@@ -333,10 +333,10 @@ package enum UpstreamTLCParity {
                     supplementalJar: referenceSupplement, referenceCache: .readThrough)
                 if generatedOutcome == .deadlock { generatedDeadlock = .violated }
                 else { generatedResults[name] = try GeneratedTLCOracle.verdict(
-                    for: name, outcome: generatedOutcome, rendered: rendered, retained: generatedOutput) }
+                    for: .property(name), outcome: generatedOutcome, rendered: rendered, retained: generatedOutput) }
                 if referenceOutcome == .deadlock { referenceDeadlock = .violated }
                 else { referenceResults[name] = try GeneratedTLCOracle.verdict(
-                    for: name, outcome: referenceOutcome, rendered: rendered, retained: referenceOutput) }
+                    for: .property(name), outcome: referenceOutcome, rendered: rendered, retained: referenceOutput) }
             } else {
                 for name in names.sorted() {
                     let generatedBundles = try rendered.temporalObligationBundles(checking: name)
@@ -366,7 +366,7 @@ package enum UpstreamTLCParity {
             }
             let report = UpstreamTLCParityReport(
                 schema: "swifttla.upstream-tlc-parity", caseID: id,
-                result: difference == nil ? "exact" : "different",
+                result: ComparisonResult(difference: difference),
                 graphCompared: false, difference: difference,
                 generatedProperties: generatedResults, referenceProperties: referenceResults,
                 generatedDeadlock: generatedDeadlock, referenceDeadlock: referenceDeadlock,
@@ -497,7 +497,7 @@ package enum UpstreamTLCParity {
         }
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: id,
-            result: difference == nil ? "exact" : "different",
+            result: ComparisonResult(difference: difference),
             graphCompared: graphCompared, difference: difference,
             generatedProperties: generatedResults, referenceProperties: referenceResults,
             generatedDeadlock: generatedDeadlock, referenceDeadlock: referenceDeadlock,
@@ -517,7 +517,7 @@ package enum UpstreamTLCParity {
             || previous.generatedProperties.values.contains(.reached)
             || previous.generatedDeadlock == .violated
         guard previous.schema == "swifttla.upstream-tlc-parity", previous.caseID == id,
-              previous.result == "exact", previous.difference == nil,
+              previous.result == .exact, previous.difference == nil,
               previous.graphCompared != decisive,
               previous.generatedProperties == previous.referenceProperties,
               previous.generatedDeadlock == previous.referenceDeadlock,
@@ -531,7 +531,7 @@ package enum UpstreamTLCParity {
         func report(_ difference: String?) -> UpstreamTLCParityReport {
             UpstreamTLCParityReport(
                 schema: previous.schema, caseID: id,
-                result: difference == nil ? "exact" : "different",
+                result: ComparisonResult(difference: difference),
                 graphCompared: true, difference: difference,
                 generatedProperties: previous.generatedProperties,
                 referenceProperties: previous.referenceProperties,
@@ -734,7 +734,7 @@ package enum UpstreamTLCParity {
                 tools: tools, pin: pin, workRoot: work, retained: retained,
                 invocation: .propertyCheck, renderedActions: rendered.actions, process: process,
                 supplementalJar: supplementalJar, referenceCache: referenceCache)
-            verdicts.append(try GeneratedTLCOracle.verdict(for: name, outcome: outcome,
+            verdicts.append(try GeneratedTLCOracle.verdict(for: .property(name), outcome: outcome,
                 rendered: rendered, retained: retained))
         }
         if rendered.reachabilityNames.contains(name) {

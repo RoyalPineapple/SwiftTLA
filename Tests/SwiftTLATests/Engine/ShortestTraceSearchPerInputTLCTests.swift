@@ -71,7 +71,7 @@ struct ShortestTraceSearchPerInputTLCTests {
             #expect(crossedReport.properties == swiftReport.properties)
             let rejected = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: id,
                 native: crossedNative, oracle: oracle, rendered: rendered, to: directory.appendingPathComponent("crossed"))
-            #expect(rejected.graphCompared && rejected.result == "different")
+            #expect(rejected.graphCompared && rejected.result == .different)
             #expect(rejected.difference == "complete state set")
         }
     }

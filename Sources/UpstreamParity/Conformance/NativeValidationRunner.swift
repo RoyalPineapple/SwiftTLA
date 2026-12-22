@@ -334,6 +334,7 @@ package enum NativeValidationRunner {
         let schema: String
         let caseID: String
         let kind: Kind
+        /// The invariant the trace violates, or the claim a temporal violation fails; empty for any other kind.
         let property: String
         let seed: UInt64
         let traces: Int
@@ -421,7 +422,7 @@ package enum NativeValidationRunner {
                 property = witness.violations.compactMap { violation -> String? in
                     if case .invariant(let selected) = violation { return names[selected] }
                     return nil
-                }.sorted().first ?? (kind == .deadlock ? "deadlock" : "")
+                }.sorted().first ?? ""
                 trace = witness.trace
             case .temporalCounterexample(let selected, _, let sampledTrace):
                 kind = .temporalViolation
