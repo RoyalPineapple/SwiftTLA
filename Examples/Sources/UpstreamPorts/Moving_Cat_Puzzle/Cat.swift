@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/Moving_Cat_Puzzle/Cat.tla and APCat.tla.
 @TLAName("Cat") @TLAModel
 package struct CatModel {
     package enum Direction: String, CaseIterable {

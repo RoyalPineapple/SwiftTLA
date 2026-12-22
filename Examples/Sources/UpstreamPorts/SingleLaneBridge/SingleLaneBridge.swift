@@ -1,10 +1,10 @@
 // Vehicles enter, cross, and leave a bridge where opposing traffic shares one lane.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SingleLaneBridge/SingleLaneBridge.tla
+// The published configuration is MC.tla with MC.cfg.
 
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/SingleLaneBridge/SingleLaneBridge.tla, MC.tla, MC.cfg.
 @TLAName("SingleLaneBridge") @TLAModel
 package struct SingleLaneBridgeModel {
     package enum Car: String, CaseIterable {

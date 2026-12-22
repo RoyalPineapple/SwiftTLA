@@ -54,8 +54,10 @@ package struct BoulangerModel {
 
     @TLAName("e1")
     @Step private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
-        if retry {
+        // Upstream writes the flag non-atomically: `either { flag[self] := ~flag[self]; goto e1 }` lets a reader see
+        // the flag flicker any number of times before the write settles.
+        let flickers = try #oneOf([false, true])
+        if flickers {
             choosing[id] = !choosing[id]
             return .pending
         } else {
@@ -82,8 +84,9 @@ package struct BoulangerModel {
 
     @TLAName("e3")
     @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
-        if retry {
+        // The write to num is non-atomic in the same way: a reader may see any number before it settles.
+        let flickers = try #oneOf([false, true])
+        if flickers {
             let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending
@@ -95,8 +98,8 @@ package struct BoulangerModel {
 
     @TLAName("e4")
     @Step private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
-        if retry {
+        let flickers = try #oneOf([false, true])
+        if flickers {
             choosing[id] = !choosing[id]
             return .pending
         } else {
@@ -115,7 +118,7 @@ package struct BoulangerModel {
             nextMembers[id] = other
             try #when(!choosing[other])
             previous[id] = -1
-            return nextMembers[id]
+            return other
         }
     }
 
@@ -138,8 +141,8 @@ package struct BoulangerModel {
 
     @TLAName("exit")
     @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
-        if retry {
+        let flickers = try #oneOf([false, true])
+        if flickers {
             let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending
