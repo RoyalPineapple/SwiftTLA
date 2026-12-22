@@ -158,9 +158,11 @@ extension SwiftEmitter {
     /// program. The state then has no successor through this turn, and the assertion's invariant reports it.
     func assertionGuards(turn index: Int, binding: BinderID?, configurationArguments: String) throws -> String {
         guard let plan = model.surface.authoredStruct?.process?.plan else { return "" }
+        // A check that asks enabledness ends in a trailing closure, which a guard condition takes only in parentheses.
+        let enclosed = asksEnabledness(model.processTurnActions[index].compiledAction)
         return try plan.turnAssertions.filter { $0.turn == index }.map { _, site in
-            "guard \(try assertionHolds(turn: index, site: site, binding: binding, configurationArguments: configurationArguments)) "
-                + "else { return [] }"
+            let holds = try assertionHolds(turn: index, site: site, binding: binding, configurationArguments: configurationArguments)
+            return "guard \(enclosed ? "(\(holds))" : holds) else { return [] }"
         }.joined(separator: "\n")
     }
 

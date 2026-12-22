@@ -254,7 +254,7 @@ extension ParserSession {
                     return fail(block)
                 }
                 if block.helperName == name || parents.contains(where: { $0.helperName == name }) {
-                    rejectActionStatement(call, "The mutating helper '\(name)' recurses. A step helper cannot call itself directly or indirectly.")
+                    rejectActionStatement(call, "The helper '\(name)' recurses. A step helper cannot call itself directly or indirectly.")
                     return fail(block)
                 }
                 guard let helper = planStructHelperCall(call, named: name, methods: methods,

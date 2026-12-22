@@ -81,7 +81,7 @@ extension StmtReader {
         guard let method = mutations[name] else { return nil }
         var reader = self
         guard reader.expanding.insert(name).inserted else {
-            throw expressions.refuse(call, "The mutating helper `\(name)` calls itself, directly or through another helper.")
+            throw expressions.refuse(call, "The helper `\(name)` calls itself, directly or through another helper.")
         }
         guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               call.arguments.map({ $0.label?.text }) == method.parameters.map(\.label) else {
