@@ -77,8 +77,7 @@ extension TLASpec {
           resolved,
           processNames: resolved.exportedProcessNames(enclosingVariables: variables),
           enclosingStateNames: enclosingStateNames,
-          formalOperatorDefinitions: formalOperatorDefinitions,
-          enumerateInitialControl: !initialInvariantSelections.isEmpty
+          formalOperatorDefinitions: formalOperatorDefinitions
         )
         if !variables.isEmpty, algorithm.model.processes.isEmpty, algorithm.model.procedures.isEmpty {
           let completeVariables = variables + lowered.variables
@@ -122,23 +121,16 @@ extension TLASpec {
       imports: imports,
       importConfigurations: importConfigurations,
       moduleInstances: moduleInstances,
-      refinements: refinements,
       symmetrySets: symmetrySets,
       sourceAlgorithms: sourceAlgorithms
     )
     lowered.checkedActionInputs = checkedActionInputs
     lowered.actionConstraints = actionConstraints
     lowered.parameters = parameters
-    lowered.checkingRegisters = checkingRegisters
-    lowered.publicActionDeclarations = publicActionDeclarations
     lowered.stateViews = stateViews
-    lowered.validationScenarios = validationScenarios
-    lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements
     lowered.fairnessProfiles = fairnessProfiles
-    lowered.initialInvariantSelections = initialInvariantSelections
     lowered.algorithmPhase = .lowered
-    lowered.preferredStart = preferredStart
     return lowered
   }
 

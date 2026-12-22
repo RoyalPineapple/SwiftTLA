@@ -95,7 +95,7 @@ struct CallSlot {
             "CallSlot"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "8435206308cd3192dbbf6897b2b67a8c1ee44ad8dd7d6a3864beb06e077f6c92"
+            "a30e91e07828f8240d811c81425491f94e1e664dfd621779114554019cd1b5a7"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -117,7 +117,6 @@ struct CallSlot {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -139,7 +138,6 @@ struct CallSlot {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -626,7 +624,6 @@ struct CallSlot {
             return []
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             return [:]
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
@@ -643,7 +640,6 @@ struct CallSlot {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -844,7 +840,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("2a64502d834989015798423f7a0d0d3ff1abc40f51a932ac0534b3059c6cf802", _build, [])
+        return ("d284764d51941e478583f04cad9690c8df848683a81cdd887b532501e31acb67", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -8,10 +8,9 @@ import SwiftTLACompilerSupport
 /// and a returned expression. A closure parameter is an operator parameter. A helper may call itself, directly or
 /// through other helpers, as a TLA+ `RECURSIVE` operator may, but not through a closure.
 package struct ModelHelperFunctions {
-    /// One called helper and the helpers its body calls outside its own cycle of recursion.
+    /// One called helper.
     package struct Helper {
         package let declaration: FunctionDeclSyntax
-        package let callees: [String]
         package var name: String { declaration.name.sourceIdentifierName }
     }
 
@@ -110,11 +109,7 @@ package struct ModelHelperFunctions {
             for callee in callees[number] { visit(callee) }
             open.removeLast()
             done.insert(number)
-            // The helpers of its own cycle are declared with it on the module's RECURSIVE line, not before it.
-            let cycleMembers = Set(cycles.cycle(through: number))
-            ordered.append(Helper(declaration: called[number],
-                                  callees: callees[number].filter { !cycleMembers.contains($0) }
-                                      .map { called[$0].name.sourceIdentifierName }))
+            ordered.append(Helper(declaration: called[number]))
         }
         for number in called.indices { visit(number) }
         return Self(helpers: ordered)

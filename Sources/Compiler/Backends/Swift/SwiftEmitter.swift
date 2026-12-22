@@ -168,8 +168,6 @@ struct SwiftEmitter {
     private var hasDepthScope = false
     private var enclosingSharedOperator: ResolvedFunctionID?
     private var nextMembershipPredicate = 0
-    var checkingContextName: String?
-    var checkingLevelName: String?
     var printTOutputName: String?
     var sourceNominalPrefix: String?
 
@@ -931,8 +929,7 @@ struct SwiftEmitter {
                     bound.insert(fold.member)
                     bound.insert(fold.accumulator)
                 case .variantSwitch(let selection): bound.formUnion(selection.boundBinders)
-                case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
-                     .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
+                case .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
                     inputs.contextDependent = true
                 default: break
                 }
@@ -1282,7 +1279,7 @@ struct SwiftEmitter {
                 bound.insert(fold.member)
                 bound.insert(fold.accumulator)
             case .variantSwitch(let selection): bound.formUnion(selection.boundBinders)
-            case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
+            case .stateVariable,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
                  .checkedCall, .operatorReference, .operatorApplication, .letIn,
                  .integerSet, .stringSet, .typeParameterValues:
@@ -1299,8 +1296,8 @@ struct SwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         switch id.operation {
-        case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .typeParameterValues, .checkingLevel,
-             .checkingDiameter, .stutteringStep, .printT, .printReturning, .nextState:
+        case .integerSet, .stringSet, .typeParameterValues,
+             .stutteringStep, .printT, .printReturning, .nextState:
             return try contextExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate:
             return try arithmeticExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
@@ -1357,32 +1354,9 @@ struct SwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         switch id.operation {
-        case .checkingRegister(let register), .setCheckingRegister(let register):
-            guard let context = checkingContextName else {
-                return "(try { () throws -> \(try swiftType(id.resultType)) in throw NativeMachineEvaluationError.checkingContextRequired }())"
-            }
-            let names = GeneratedMachineAPI.generatedIdentifiers(program.layout.checkingRegisters.map { $0.reference.name }, fallback: "register")
-            let storage = "\(context)!.registers.\(names[register.ordinal])"
-            let body: String
-            if case .setCheckingRegister = id.operation {
-                let value = try expression(id.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                let field = names[register.ordinal]
-                body = "let value = \(value)\n\(context)!._assignCheckingRegister(value, at: \\.\(field))\nreturn true"
-            } else {
-                body = "return \(storage)"
-            }
-            return "(try { () throws -> \(try swiftType(id.resultType)) in\nguard \(context) != nil else { throw NativeMachineEvaluationError.checkingContextRequired }\n\(body)\n}())"
         case .integerSet: return "(try SwiftTLA._nativeIntegerSet())"
         case .stringSet: return "(try SwiftTLA._nativeStringSet())"
         case .typeParameterValues(let name): return "(try SwiftTLA._nativeTypeParameterValues(of: \(name).self))"
-        case .checkingLevel:
-            if let checkingLevelName { return checkingLevelName }
-            guard let context = checkingContextName else {
-                return "(try { () throws -> \(nativeIntType) in throw NativeMachineEvaluationError.checkingContextRequired }())"
-            }
-            return "(try { () throws -> \(nativeIntType) in guard let level = \(context)?.level else { throw NativeMachineEvaluationError.checkingContextRequired }; return level }())"
-        case .checkingDiameter:
-            throw unsupported("checking diameter")
         case .stutteringStep:
             guard state != "nextState." else { throw unsupported("nested successor-state read") }
             let before = try expression(id.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
@@ -1686,9 +1660,8 @@ struct SwiftEmitter {
             guard !state.isEmpty else { throw unsupported("enabledness without a state") }
             let snapshot = state.hasSuffix(".") ? String(state.dropLast()) : state
             let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
-            let checking = checkingContextName.map { ", checking: &\($0)" } ?? ""
             let selected = node.children.isEmpty ? "" : ", for: \(try emit(0))"
-            return "(try Self._isEnabled\(id.ordinal)(in: \(snapshot)\(selected)\(arguments)\(checking)))"
+            return "(try Self._isEnabled\(id.ordinal)(in: \(snapshot)\(selected)\(arguments)))"
         case .equal:
             if let match = try dictionaryDomainEquality(0) ?? dictionaryDomainEquality(1) { return match }
             if let structural = try nominalEquality(negated: false) { return structural }

@@ -1,13 +1,3 @@
-/// A validation can select an exploration property or one public action.
-public enum ValidationCheckReference: Sendable {
-    case property(PropertyReference)
-    case publicAction(PropertyReference)
-}
-
-public protocol ValidationCheck: Sendable {
-    var validationCheckReference: ValidationCheckReference { get }
-}
-
 public struct PublicActionResult: Codable, Sendable {
     public enum Verdict: String, Codable, Sendable { case passed, failed, invalidStart }
     public let name: String
@@ -21,29 +11,8 @@ public struct PublicActionCheckFailure: Error, Sendable, CustomStringConvertible
     public var description: String { "\(result.name): \(result.detail)" }
 }
 
-public protocol PublicActionDeclaration: ValidationCheck {
-    var reference: PropertyReference { get }
-}
-
-extension PublicActionDeclaration {
-    public var validationCheckReference: ValidationCheckReference { .publicAction(reference) }
-}
-
-/// An `Expect` as the syntax parser read it: its name and the source text of its arguments.
-/// The generated machine constructs the expectation from that text.
-package struct ParsedPublicAction: PublicActionDeclaration, SpecComponent {
-    package let reference: PropertyReference
-    /// The labelled arguments exactly as authored, for example
-    /// `sending: .advance, from: .init(value: 0), toProduce: .init(value: 1)`.
-    package let arguments: String
-    package init(name: String, arguments: String) {
-        reference = PropertyReference(name: name)
-        self.arguments = arguments
-    }
-}
-
 /// The generated model supplies its own State and Action as the generic arguments.
-public struct PublicActionExpectation<State: Sendable, Action: Sendable>: PublicActionDeclaration, SpecComponent {
+public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendable {
     private enum Outcome: Sendable {
         case state(State)
         case rejection(GeneratedMachineError)
@@ -172,13 +141,6 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Public
                 matches: matches, unchanged: unchanged)
         }
     }
-}
-
-extension TLASpec {
-    package mutating func register(publicAction: any PublicActionDeclaration) {
-        publicActionDeclarations.append((publicAction.reference, publicAction))
-    }
-
 }
 
 /// A request for exactly one public dispatch, with a successful target or a failure expectation.

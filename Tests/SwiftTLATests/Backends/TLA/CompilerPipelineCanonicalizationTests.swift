@@ -485,8 +485,8 @@ struct CompilerPipelineCanonicalizationTests {
         let source = try loweredSourceSpecification(algorithm)
         #expect(source.actions.map(\.isTermination) == [false, true])
         let compilation = try source.compile()
-        #expect(compilation.description.procedures.isEmpty)
-        #expect(compilation.description.controlLocations.map(\.sourceName) == ["start", "Done"])
+        #expect(compilation.layout.procedures.isEmpty)
+        #expect(compilation.layout.controlLocations.map(\.sourceName) == ["start", "Done"])
         #expect(compilation.layout.procedureStackID() == nil)
         let uncalledExport = try checkedModel(source: """
             @TLAModel struct ControlLayout {
@@ -518,17 +518,13 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
         let calledCompilation = try loweredSourceSpecification(called).compile()
-        let description = calledCompilation.description
-        #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
-            "ControlLayout.first",
-            "ControlLayout.second"
-        ])
-        #expect(description.controlLocations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
-        #expect(description.controlLocations.map(\.renderedName)
+        let locations = calledCompilation.layout.controlLocations
+        #expect(locations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
+        #expect(locations.map(\.renderedName)
             == ["start", "changed", "procedure.first.start", "procedure.second.start", "Done"])
-        #expect(description.controlLocations.map(\.owner) == [
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
+        #expect(locations.map(\.owner) == [
+            .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode"),
+            .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode"),
             .procedure(algorithm: "ControlLayout", name: "first"),
             .procedure(algorithm: "ControlLayout", name: "second"),
             .generated(algorithm: "ControlLayout", purpose: "Done")
@@ -976,8 +972,8 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(firstIdentity != secondIdentity)
     }
 
-    @Test("compiled descriptions preserve declaration order without exposing runtime slots")
-    func compiledDescriptionPreservesDeclaredOrder() throws {
+    @Test("a lowered module keeps variables and actions in declaration order")
+    func loweredModulePreservesDeclaredOrder() throws {
         let compilation = try TLASpec(
             name: "Description",
             variables: [
@@ -988,10 +984,8 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         ).compile()
 
-        #expect(compilation.description.identity == compilation.identity)
-        #expect(compilation.description.variables.map(\.name) == ["count", "limit"])
-        #expect(compilation.description.actions.map(\.name) == ["advance"])
-        #expect(compilation.description.imports.isEmpty)
+        #expect(compilation.layout.variables.map(\.declaration.name) == ["count", "limit"])
+        #expect(compilation.semantics.behavior.actions.map(\.declaration.name) == ["advance"])
     }
 
     @Test("a process model reaches generated execution through one identity")
@@ -1081,7 +1075,7 @@ struct CompilerPipelineCanonicalizationTests {
         }
         let expectedSum = (0...64).map(String.init).joined(separator: " + ")
         let compilation = try spec.compile()
-        #expect(compilation.description.invariants == ["PositiveSum"])
+        #expect(compilation.layout.stateProperties.map(\.declaration.name) == ["PositiveSum"])
         #expect(alphaKey(sum) == expectedKey)
         let source = """
             @TLAModel struct DeepExpression {
@@ -1344,8 +1338,6 @@ struct CompilerPipelineCanonicalizationTests {
         try #require(reorderedInitials.map(\.variable) != source.initializations.map(\.variable))
         let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
             parameterDomains: source.parameterDomains,
-            checkingRegisterInitializations: source.checkingRegisterInitializations,
-            validationScenarios: source.validationScenarios,
             initializations: reorderedInitials,
             actions: source.actions,
             enabledActionIndices: source.enabledActionIndices,
@@ -1355,14 +1347,12 @@ struct CompilerPipelineCanonicalizationTests {
             fairnessProfiles: source.fairnessProfiles, constraints: source.constraints,
             actionConstraints: source.actionConstraints, assumptions: source.assumptions)
         return IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
-            moduleImports: program.moduleImports,
             formalModuleReplacements: program.formalModuleReplacements,
-            requiredStandardModules: program.requiredStandardModules, layout: program.layout,
-            behavior: reordered, refinements: program.refinements,
-            generatedRefinements: program.generatedRefinements, enums: program.enums,
+            layout: program.layout,
+            behavior: reordered, generatedRefinements: program.generatedRefinements, enums: program.enums,
             projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
             variableTypes: program.variableTypes,
-            checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
+            bindingTypes: program.bindingTypes,
             binderNames: program.binderNames, functions: program.functions)
     }
 
@@ -2257,11 +2247,11 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         ).compile()
 
-        #expect(compilation.description.actions.map(\.renderedName) == [
+        #expect(compilation.semantics.behavior.actions.map(\.renderedName) == [
             "procedure_work_enter",
             "procedure_work_enter__2"
         ])
-        let names = compilation.description.actions.map(\.renderedName)
+        let names = compilation.semantics.behavior.actions.map(\.renderedName)
         try #require(names.count == 2)
         let source = try checkedModel(source: """
             @TLAModel struct DirectActionNames {
@@ -2392,7 +2382,7 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         ).compile()
 
-        #expect(compilation.description.actions[0].name == "IF")
-        #expect(compilation.description.actions[0].renderedName == "_IF")
+        #expect(compilation.semantics.behavior.actions[0].declaration.name == "IF")
+        #expect(compilation.semantics.behavior.actions[0].renderedName == "_IF")
     }
 }

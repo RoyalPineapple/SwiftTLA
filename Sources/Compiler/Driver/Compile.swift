@@ -49,8 +49,6 @@ extension TLASpec {
             (recursiveFuncs.map(\.name), "recursive operator", "recursiveFunctions"),
             (formalOperatorDefinitions.map(\.name), "formal operator", "formalOperators"),
             (moduleInstances.map(\.name), "module instance", "moduleInstances"),
-            (refinements.map(\.name), "refinement", "refinements"),
-            (generatedModelInstances.map(\.name), "generated model instance", "generatedModelInstances"),
             (generatedRefinements.map(\.name), "generated refinement", "generatedRefinements")
         ]
 
@@ -128,8 +126,7 @@ extension TLASpec {
             unavailable.formUnion(compiled.metadata.symmetrySets.map { "Symm\($0.variableName)" })
             unavailable.formUnion(compiled.semantics.formalModuleReplacements.map(\.definitionName))
             unavailable.formUnion(compiled.semantics.behavior.fairnessProfiles.map(\.operatorName))
-            unavailable.formUnion(compiled.generatedRefinements.map(\.instanceName))
-            for view in compiled.semantics.behavior.validationViews { unavailable.insert("__SwiftTLAView\(view.index)") }
+            for index in compiled.semantics.behavior.namedViews.indices { unavailable.insert("__SwiftTLAView\(index)") }
         }
         var instanceReservations = unavailable.union(tlaPredefinedIdentifierNames)
             .union(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
@@ -160,69 +157,8 @@ extension TLASpec {
             exportedOperators[compiled.metadata.name] = compiled.bindings.sourceOperators.mapValues { names[$0]! }
         }
         let module = compiledModules.removeLast()
-        let imports = compiledModules
-        let layout = module.layout
-        let semantics = module.semantics
         let identity = folding(module.foldedInitializations).compilationIdentity
-        let provenance = TLAModuleBundle.Provenance.compiled(
-            identity: identity,
-            ownership: closure.entries.map {
-                .init(moduleName: $0.module.name, owningRoot: $0.owningRoot, structuralPath: $0.structuralPath)
-            },
-            dependencies: closure.edges.map {
-                .init(importingModule: $0.fromModule, importedModule: $0.toModule, structuralPath: $0.structuralPath)
-            }
-        )
-        let description = CompilationDescription(
-            name: name,
-            identity: identity,
-            parameters: layout.parameters.map {
-                .init(name: $0.reference.name, displayName: $0.reference.displayLabel ?? $0.reference.name)
-            },
-            variables: layout.variables.map {
-                .init(name: $0.declaration.name, displayName: $0.displayLabel ?? $0.declaration.name,
-                    sourceOffset: $0.declaration.sourceOffset)
-            },
-            actions: semantics.behavior.actions.map {
-                .init(
-                    name: $0.declaration.name,
-                    renderedName: $0.renderedName,
-                    sourceOffset: $0.declaration.sourceOffset
-                )
-            },
-            algorithms: sourceAlgorithms.map {
-                .init(name: $0.model.name, displayName: $0.model.displayLabel ?? $0.model.name)
-            },
-            invariants: layout.stateProperties.filter { $0.declaration.kind == .invariant }.map(\.declaration.name),
-            reachabilityProperties: layout.stateProperties.filter { $0.declaration.kind == .reachability }.map(\.declaration.name),
-            temporalProperties: layout.temporalProperties.map(\.declaration.name),
-            refinements: (layout.refinementProperties + layout.generatedRefinementProperties).map(\.declaration.name),
-            stateConstraint: semantics.behavior.constraints.isEmpty ? nil : "StateConstraint",
-            actionConstraint: semantics.behavior.actionConstraints.isEmpty ? nil : "ActionConstraint",
-            procedures: layout.procedures.map {
-                .init(
-                    algorithm: $0.algorithm,
-                    name: $0.name,
-                    sourceOffset: $0.sourceOffset
-                )
-            },
-            controlLocations: layout.controlLocations.map {
-                .init(
-                    owner: $0.owner.description,
-                    sourceName: $0.sourceName,
-                    renderedName: $0.renderedName,
-                    sourceOffset: nil
-                )
-            },
-            imports: closure.entries.filter { $0.id != closure.root.id }.map {
-                .init(
-                    name: $0.module.name,
-                    owningRoot: $0.owningRoot,
-                    structuralPath: $0.structuralPath
-                )
-            }
-        )
-        return LoweredModule(description: description, module: module, imports: imports, provenance: provenance)
+        return LoweredModule(identity: identity, module: module)
     }
 
     private func importedOperatorNames(in closure: ModuleLinker,
@@ -254,9 +190,8 @@ extension TLASpec {
         try validateUnique((invariants + reachabilityProperties).map(\.name) + temporalProperties.map(\.name),
             code: .duplicateInvariant, path: "properties")
         try validateSymmetryDeclarations()
-        try validateRefinements()
         try validateGeneratedRefinements()
-        let definitionOrder = try orderedDirectDefinitions()
+        try validateUnique(formalOperatorDefinitions.map(\.name), code: .duplicateRenderedModuleDefinition, path: "definitions")
         var layout = DeclTable(source: self)
         var formalControlNames: Set<String> = []
         if let duplicate = layout.controlLocations.map(\.formalName).first(where: {
@@ -276,14 +211,8 @@ extension TLASpec {
             incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
         var semantics = try lowerer.lower()
-        if let preferredStart {
-            try layout.bindPreferredStart(preferredStart) { expression, path in
-                CompiledValue(formal: try lowerer.closedValue(expression, at: path))
-            }
-        }
         let hasAlgorithm = sourceAlgorithms.count == 1
         if hasAlgorithm { try lowerer.requireImmutableProcessPopulations(sourceAlgorithms[0].model) }
-        let refinements = try compiledRefinements(lowerer: &lowerer, layout: layout, semantics: semantics)
         let compiledGenerated = try compiledGeneratedRefinements(
             lowerer: &lowerer, layout: layout, semantics: semantics)
         semantics.operators = lowerer.operators
@@ -294,7 +223,6 @@ extension TLASpec {
         var operatorReservations = Set(constants.map(\.name))
         operatorReservations.formUnion(formalParameters.map(\.name))
         operatorReservations.formUnion(moduleInstances.map(\.name))
-        operatorReservations.formUnion(generatedModelInstances.map(\.name))
         operatorReservations.formUnion(symmetrySets.map { "Symm\($0.variableName)" })
         operatorReservations.formUnion(incomingModuleParameters.map(\.operatorName))
         operatorReservations.formUnion(semantics.behavior.fairnessProfiles.map(\.operatorName))
@@ -303,7 +231,7 @@ extension TLASpec {
         if hasAlgorithm { operatorReservations.insert("Terminating") }
         if !semantics.behavior.constraints.isEmpty { operatorReservations.insert("StateConstraint") }
         if !semantics.behavior.actionConstraints.isEmpty { operatorReservations.insert("ActionConstraint") }
-        for view in semantics.behavior.validationViews { operatorReservations.insert("__SwiftTLAView\(view.index)") }
+        for index in semantics.behavior.namedViews.indices { operatorReservations.insert("__SwiftTLAView\(index)") }
         operatorReservations.formUnion(knownModelValues)
         // A requested parameter name owns the TLA symbol. The model value keeps
         // its name in data and gets a separate declaration for use in expressions.
@@ -320,9 +248,8 @@ extension TLASpec {
             .union(bindings.operatorNames.values)
             .union(symmetrySets.map { "Symm\($0.variableName)" })
             .union(incomingModuleParameters.map(\.operatorName))
-            .union(generatedModelInstances.map(\.name))
             .union(semantics.behavior.fairnessProfiles.map(\.operatorName))
-        for view in semantics.behavior.validationViews { occupied.insert("__SwiftTLAView\(view.index)") }
+        for index in semantics.behavior.namedViews.indices { occupied.insert("__SwiftTLAView\(index)") }
         if !semantics.behavior.constraints.isEmpty { occupied.insert("StateConstraint") }
         if !semantics.behavior.actionConstraints.isEmpty { occupied.insert("ActionConstraint") }
         var propertyReservations = occupied
@@ -332,13 +259,9 @@ extension TLASpec {
         occupied.insert(layout.specificationName)
         let propertyNames = Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) })
         semantics.behavior.resolvePropertyNames(propertyNames)
-        let resolvedRefinements = refinements.map {
-            $0.named(propertyNames[$0.id]!)
-        }
         let resolvedGenerated = compiledGenerated.map {
-            CompiledGeneratedModelRefinement(id: $0.id, name: propertyNames[$0.id]!, instanceName: $0.instanceName,
-                targetModelType: $0.targetModelType, destination: $0.destination,
-                behavior: $0.behavior, parameters: $0.parameters, state: $0.state)
+            CompiledGeneratedModelRefinement(id: $0.id, name: propertyNames[$0.id]!,
+                target: $0.target, behavior: $0.behavior, state: $0.state)
         }
         occupied.formUnion(propertyNames.values)
         var variableReservations = occupied
@@ -387,53 +310,12 @@ extension TLASpec {
             .union(hasAlgorithm ? ["Terminating"] : [])
         return CompiledModule(
             metadata: .init(source: self, modelValueNames: lowerer.modelValueNames,
-                reserving: constantReservations, aliasingModelValues: aliasedModelValues),
+                reserving: constantReservations),
             layout: layout, bindings: resolvedBindings, semantics: semantics,
-            refinements: resolvedRefinements, generatedRefinements: resolvedGenerated,
+            generatedRefinements: resolvedGenerated,
             requiredStandardModules: lowerer.requiredStandardModules,
-            definitionsBeforeInstances: definitionOrder.beforeInstances,
-            definitionsAfterInstances: definitionOrder.afterInstances,
             foldedInitializations: lowerer.foldedInitializations
         )
-    }
-
-    /// Resolve declaration order before a renderer consumes the compiled module.
-    private func orderedDirectDefinitions() throws -> (beforeInstances: [Int], afterInstances: [Int]) {
-        let definitions = formalOperatorDefinitions
-        try validateUnique(definitions.map(\.name), code: .duplicateRenderedModuleDefinition, path: "definitions")
-        let instanceNames = Set(moduleInstances.map(\.name))
-        let declaredNames = instanceNames.union(definitions.map(\.name))
-        for definition in definitions {
-            for dependency in definition.dependencies where !declaredNames.contains(dependency) {
-                throw CompilationDiagnostic(
-                    code: .unresolvedDirectModuleDependency,
-                    stage: .linking,
-                    path: "definitions.\(definition.name).dependencies.\(dependency)",
-                    expected: "a definition or INSTANCE declared by this module",
-                    actual: "no declaration named '\(dependency)'",
-                    nextSafeAction: "Declare the dependency or remove it from dependsOn, then compile again."
-                )
-            }
-        }
-        // Definitions are numbered from one in declaration order. A dependency on an instance is met once the
-        // instances are declared, so it only moves the definition to the second group.
-        let numbers = Dictionary(uniqueKeysWithValues: definitions.enumerated().map { ($1.name, $0 + 1) })
-        let order = try ExportGraph.definitionOrder(
-            dependencies: definitions.map { definition in
-                definition.dependencies.filter { !instanceNames.contains($0) }.compactMap { numbers[$0] }
-            },
-            readsInstance: definitions.map { !instanceNames.isDisjoint(with: $0.dependencies) })
-        guard order.unplaced.isEmpty else {
-            throw CompilationDiagnostic(
-                code: .cyclicDirectModuleDependency,
-                stage: .linking,
-                path: "definitions",
-                expected: "an acyclic declaration dependency graph",
-                actual: order.unplaced.map { definitions[$0 - 1].name }.joined(separator: ", "),
-                nextSafeAction: "Break the declaration cycle, then compile again."
-            )
-        }
-        return (order.beforeInstances.map { $0 - 1 }, order.afterInstances.map { $0 - 1 })
     }
 
     private func validateUnique(
@@ -454,170 +336,20 @@ extension TLASpec {
         }
     }
 
-    private func validateRefinements() throws {
-        try validateUnique(refinements.map(\.name), code: .duplicateRefinement, path: "refinements")
-        var linkedInstances: Set<String> = []
-        let declarationNames = Set(formalOperatorDefinitions.map(\.name))
-            .union(invariants.map(\.name))
-            .union(reachabilityProperties.map(\.name))
-            .union(temporalProperties.map(\.name))
-            .union(recursiveFuncs.map(\.name))
-        for refinement in refinements {
-            guard linkedInstances.insert(refinement.instance.namespace).inserted else {
-                throw CompilationDiagnostic(
-                    code: .duplicateRefinement,
-                    stage: .linking,
-                    path: "refinements.\(refinement.name).instance",
-                    expected: "one refinement declaration for each module instance",
-                    actual: "a second refinement for \(refinement.instance.namespace)",
-                    nextSafeAction: "Keep one refinement mapping for that instance."
-                )
-            }
-            guard !refinement.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw CompilationDiagnostic(
-                    code: .invalidRefinementName,
-                    stage: .validation,
-                    path: "refinements",
-                    expected: "a non-empty refinement name",
-                    actual: "an empty name",
-                    nextSafeAction: "Name the refinement, then compile again."
-                )
-            }
-            guard !declarationNames.contains(refinement.name) else {
-                throw CompilationDiagnostic(
-                    code: .duplicateRefinement,
-                    stage: .validation,
-                    path: "refinements.\(refinement.name)",
-                    expected: "a refinement name distinct from other module declarations",
-                    actual: "a duplicate declaration named \(refinement.name)",
-                    nextSafeAction: "Rename the refinement or the conflicting declaration, then compile again."
-                )
-            }
-            guard let instance = moduleInstances.first(where: refinement.instance.resolves) else {
-                throw CompilationDiagnostic(
-                    code: .unresolvedRefinementInstance,
-                    stage: .linking,
-                    path: "refinements.\(refinement.name).instance",
-                    expected: "a directly declared module instance",
-                    actual: "no matching instance",
-                    nextSafeAction: "Declare the referenced Instance in this specification, then compile again."
-                )
-            }
-            let target: String
-            switch refinement.operator {
-            case .spec: target = "Spec"
-            case .liveSpec, .liveSpecEquals:
-                throw CompilationDiagnostic(
-                    code: .unsupportedRefinementTarget,
-                    stage: .validation,
-                    path: "refinements.\(refinement.name).target",
-                    expected: "a locally checked refinement target",
-                    actual: "\(refinement.operator) requires temporal refinement checking",
-                    nextSafeAction: "Use a .spec refinement."
-                )
-            }
-            let targetModel = try instance.module.loweredSourceModel()
-            let targetClosure = try ModuleLinker.resolve(root: targetModel)
-            let exportsTarget: Bool
-            switch refinement.operator {
-            case .spec:
-                exportsTarget = !targetModel.variables.isEmpty || !targetModel.actions.isEmpty
-                    || targetClosure.linkedOperators.formalOperatorDefinitions.contains(where: { $0.name == target })
-            case .liveSpec, .liveSpecEquals:
-                exportsTarget = false
-            }
-            guard exportsTarget else {
-                throw CompilationDiagnostic(
-                    code: .unresolvedRefinementTarget,
-                    stage: .linking,
-                    path: "refinements.\(refinement.name).target",
-                    expected: "the instance module to export \(target)",
-                    actual: "\(instance.module.name) does not export \(target)",
-                    nextSafeAction: "Declare a typed Spec target in \(instance.module.name), then compile again."
-                )
-            }
-            let targets = targetModel.formalParameters.map(\.name) + targetModel.variables.map(\.name)
-            let mapped = refinement.mappings.map(\.target)
-            var seenMappings: Set<String> = []
-            if let duplicate = mapped.first(where: { !seenMappings.insert($0).inserted }) {
-                throw CompilationDiagnostic(
-                    code: .duplicateRefinementMapping,
-                    stage: .validation,
-                    path: "refinements.\(refinement.name).mappings.\(duplicate)",
-                    expected: "one mapping for each abstract declaration",
-                    actual: "multiple mappings for \(duplicate)",
-                    nextSafeAction: "Keep one mapping for that abstract declaration, then compile again."
-                )
-            }
-            if let unknown = mapped.first(where: { !targets.contains($0) }) {
-                throw CompilationDiagnostic(
-                    code: .unknownRefinementMappingTarget,
-                    stage: .binding,
-                    path: "refinements.\(refinement.name).mappings.\(unknown)",
-                    expected: "a variable or parameter declared by \(targetModel.name)",
-                    actual: "an undeclared refinement target",
-                    nextSafeAction: "Map a declaration exported by the abstract module, then compile again."
-                )
-            }
-            if Set(mapped) != Set(targets) {
-                let missing = targets.filter { !mapped.contains($0) }
-                throw CompilationDiagnostic(
-                    code: .incompleteRefinementMapping,
-                    stage: .binding,
-                    path: "refinements.\(refinement.name).mappings",
-                    expected: "mappings for \(targets.joined(separator: ", "))",
-                    actual: missing.isEmpty ? "a non-total mapping" : "missing \(missing.joined(separator: ", "))",
-                    nextSafeAction: "Map every abstract variable and formal parameter, then compile again."
-                )
-            }
-            guard instance.arguments.isEmpty else {
-                throw CompilationDiagnostic(
-                    code: .invalidRefinementParameterMapping,
-                    stage: .linking,
-                    path: "refinements.\(refinement.name).instance",
-                    expected: "an Instance without substitutions",
-                    actual: "INSTANCE substitutions duplicate the refinement mapping",
-                    nextSafeAction: "Move every substitution into Refinement."
-                )
-            }
-        }
-    }
-
     private func validateGeneratedRefinements() throws {
-        try validateUnique(generatedModelInstances.map(\.name), code: .duplicateRefinement,
-            path: "generatedModelInstances")
         try validateUnique(generatedRefinements.map(\.name), code: .duplicateRefinement,
             path: "generatedRefinements")
         let occupied = Set(variables.map(\.name) + actions.map(\.name) + invariants.map(\.name)
             + reachabilityProperties.map(\.name) + temporalProperties.map(\.name)
             + formalOperatorDefinitions.map(\.name) + recursiveFuncs.map(\.name)
-            + moduleInstances.map(\.name) + refinements.map(\.name))
-        for instance in generatedModelInstances {
-            guard !occupied.contains(instance.name), !instance.targetModelType.isEmpty else {
-                throw CompilationDiagnostic(code: .duplicateRefinement, stage: .validation,
-                    path: "generatedModelInstances.\(instance.name)",
-                    expected: "a distinct bound generated-model type and instance",
-                    actual: instance.targetModelType,
-                    nextSafeAction: "Use a distinct let-bound generated model instance.")
-            }
-            try validateUnique(instance.fieldBindings.map(\.fieldName),
-                code: .duplicateRefinementMapping, path: "generatedModelInstances.\(instance.name).bindings")
-        }
-        let instanceNames = Set(generatedModelInstances.map(\.name))
+            + moduleInstances.map(\.name))
         for refinement in generatedRefinements {
-            guard !occupied.contains(refinement.name), !instanceNames.contains(refinement.name) else {
+            guard !occupied.contains(refinement.name) else {
                 throw CompilationDiagnostic(code: .duplicateRefinement, stage: .validation,
                     path: "generatedRefinements.\(refinement.name)",
                     expected: "a property identity distinct from other declarations",
                     actual: refinement.name,
                     nextSafeAction: "Use a distinct let binding for the refinement.")
-            }
-            guard instanceNames.contains(refinement.instanceName) else {
-                throw CompilationDiagnostic(code: .unresolvedRefinementInstance, stage: .linking,
-                    path: "generatedRefinements.\(refinement.name).instance",
-                    expected: "a registered generated-model Instance",
-                    actual: refinement.instanceName,
-                    nextSafeAction: "Register the bound Instance before its Refinement.")
             }
             try validateUnique(refinement.fieldMappings.map(\.fieldName),
                 code: .duplicateRefinementMapping, path: "generatedRefinements.\(refinement.name).mappings")
@@ -630,28 +362,6 @@ extension TLASpec {
         semantics: CompiledSemantics
     ) throws -> [CompiledGeneratedModelRefinement] {
         try zip(generatedRefinements, layout.generatedRefinementProperties).map { refinement, property in
-            guard let instance = generatedModelInstances.first(where: { $0.name == refinement.instanceName }) else {
-                throw CompilationDiagnostic(code: .unresolvedRefinementInstance, stage: .linking,
-                    path: "generatedRefinements.\(refinement.name).instance",
-                    expected: "a registered generated-model Instance", actual: refinement.instanceName,
-                    nextSafeAction: "Register the bound Instance before its Refinement.")
-            }
-            let parameters = try instance.fieldBindings.map { binding in
-                let expression = try lowerer.refinementExpression(binding.source,
-                    at: "generatedModelInstances.\(instance.name).bindings.\(binding.fieldName)")
-                let requirements = expression.stateRequirements(operators: lowerer.operators)
-                guard requirements.variables.isEmpty && !requirements.requiresCompleteState else {
-                    throw CompilationDiagnostic(code: .stateDependentRefinementParameter, stage: .binding,
-                        path: "generatedModelInstances.\(instance.name).bindings.\(binding.fieldName)",
-                        expected: "a state-independent abstract configuration value",
-                        actual: "an expression that reads concrete model state",
-                        nextSafeAction: "Bind the abstract parameter from concrete configuration only.")
-                }
-                return CompiledGeneratedModelBinding(fieldName: binding.fieldName,
-                    value: .init(expression: expression, operators: lowerer.operators,
-                        actionDependencies: semantics.behavior.enabledActionDependencies), projected: binding.projected,
-                    expectedType: binding.valueType)
-            }
             let state = try refinement.fieldMappings.map { mapping in
                 let expression = try lowerer.refinementExpression(mapping.source,
                     at: "generatedRefinements.\(refinement.name).mappings.\(mapping.fieldName)")
@@ -661,119 +371,7 @@ extension TLASpec {
                     projected: mapping.projected, expectedType: mapping.valueType)
             }
             return .init(id: property.id, name: refinement.name,
-                instanceName: instance.name, targetModelType: instance.targetModelType,
-                destination: refinement.destination, behavior: refinement.behavior,
-                parameters: parameters, state: state)
-        }
-    }
-
-    private func compiledRefinements(
-        lowerer: inout Lowerer,
-        layout: DeclTable,
-        semantics: CompiledSemantics
-    ) throws -> [CompiledRefinement] {
-        return try zip(refinements, layout.refinementProperties).map { refinement, property in
-            guard let instanceOffset = moduleInstances.firstIndex(where: refinement.instance.resolves) else {
-                throw CompilationDiagnostic(
-                    code: .unresolvedRefinementInstance,
-                    stage: .linking,
-                    path: "refinements.\(refinement.name).instance",
-                    expected: "a directly declared module instance",
-                    actual: "no matching instance",
-                    nextSafeAction: "Declare the referenced Instance in this specification, then compile again."
-                )
-            }
-            let instance = moduleInstances[instanceOffset]
-            guard let instanceID = layout.moduleInstanceID(named: instance.name) else {
-                throw CompilationDiagnostic(
-                    code: .unresolvedRefinementInstance,
-                    stage: .linking,
-                    path: "refinements.\(refinement.name).instance",
-                    expected: "the compiled instance identity",
-                    actual: "no compiled instance identity",
-                    nextSafeAction: "Compile the source model again."
-                )
-            }
-            let abstractModule = try instance.module.loweredSourceModel()
-            let mappings = Dictionary(uniqueKeysWithValues: refinement.mappings.map { ($0.target, $0.source) })
-            let modelParametersByBinder = Dictionary(uniqueKeysWithValues: layout.parameters.map {
-                ($0.binder, $0.reference)
-            })
-            var modelParameterDependencies: Set<ParameterReference> = []
-            let parameters = Dictionary(uniqueKeysWithValues: try abstractModule.formalParameters.map { parameter in
-                guard let source = mappings[parameter.name] else {
-                    throw CompilationDiagnostic(
-                        code: .incompleteRefinementMapping,
-                        stage: .binding,
-                        path: "refinements.\(refinement.name).mappings.\(parameter.name)",
-                        expected: "an explicit mapping",
-                        actual: "no mapping",
-                        nextSafeAction: "Map every abstract declaration, then compile again."
-                    )
-                }
-                let compiled = try lowerer.refinementExpression(
-                    source,
-                    at: "refinements.\(refinement.name).mappings.\(parameter.name)"
-                )
-                var pending = [compiled]
-                while let expression = pending.popLast() {
-                    if case .boundValue(let binder) = expression.operation,
-                       let reference = modelParametersByBinder[binder] {
-                        modelParameterDependencies.insert(reference)
-                    }
-                    pending.append(contentsOf: expression.children)
-                }
-                let dependencies = compiled.stateRequirements(operators: lowerer.operators)
-                guard dependencies.variables.isEmpty && dependencies.requiresCompleteState == false else {
-                    throw CompilationDiagnostic(
-                        code: .stateDependentRefinementParameter,
-                        stage: .binding,
-                        path: "refinements.\(refinement.name).mappings.\(parameter.name)",
-                        expected: "a state-independent module parameter",
-                        actual: "a mapping that reads concrete state",
-                        nextSafeAction: "Use a constant mapping for the abstract module parameter."
-                    )
-                }
-                return (parameter.name, source)
-            })
-            var specialized = abstractModule.specializing(parameters: parameters)
-            let parameterDependencies = parameters.values.reduce(into: Set<String>()) {
-                $0.formUnion($1.freeVariableNames)
-            }
-            specialized.formalParameters += formalParameters.filter {
-                parameterDependencies.contains($0.name)
-                    && !specialized.formalParameters.contains($0)
-            }
-            specialized.parameters += self.parameters.filter { modelParameterDependencies.contains($0.reference) }
-            // A TLC exploration constraint is configuration, not part of C!Spec.
-            specialized.constraints = []
-            specialized.actionConstraints = []
-            return try CompiledRefinement(
-                id: property.id,
-                name: refinement.name,
-                instance: instanceID,
-                operator: refinement.operator,
-                abstract: specialized.compile(),
-                bind: { target in
-                    let variable = target.declaration
-                    guard let source = mappings[variable.name] else {
-                        throw CompilationDiagnostic(
-                            code: .incompleteRefinementMapping,
-                            stage: .binding,
-                            path: "refinements.\(refinement.name).mappings.\(variable.name)",
-                            expected: "an explicit mapping",
-                            actual: "no mapping",
-                            nextSafeAction: "Map every abstract declaration, then compile again."
-                        )
-                    }
-                    let expression = try lowerer.refinementExpression(
-                        source,
-                        at: "refinements.\(refinement.name).mappings.\(variable.name)"
-                    )
-                    return .init(expression: expression, operators: lowerer.operators,
-                        actionDependencies: semantics.behavior.enabledActionDependencies)
-                }
-            )
+                target: refinement.target, behavior: refinement.behavior, state: state)
         }
     }
 

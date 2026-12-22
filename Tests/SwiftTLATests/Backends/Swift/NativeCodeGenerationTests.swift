@@ -37,34 +37,6 @@ struct NativeCodeGenerationTests {
         #expect(client.output.trimmingCharacters(in: .whitespacesAndNewlines) == "1")
     }
 
-    @Test("Paired compiler output retains the host's parameterless refinement entry")
-    func pairedParameterlessRefinementEntry() throws {
-        let state = ConfiguredWideIntegerSuccessModel.State(small: 3, maximum: 7, committed: false)
-        let mapped = ConfiguredWideIntegerSuccessModel.Machine.RefinementState(small: 3, maximum: 7, committed: false)
-        let machine = try ConfiguredWideIntegerSuccessModel.Machine._machineForRefinement(mapped, configuration: .init())
-        #expect(machine.state == state)
-
-        let fixture = testSourceFile("ConfiguredWideIntegerOutcomeFixtures.swift")
-        let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
-        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let swiftMembers = try SwiftBackend.members(for: model)
-        let module = try checkedModel(source: file.description, declaration: declaration.name.text, file: fixture.path).exported()
-        let machineDeclaration = try #require(swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "Machine" })
-        let entries = machineDeclaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
-            $0.name.text == "_machineForRefinement" &&
-                $0.signature.parameterClause.parameters.map(\.firstName.text) == ["_", "configuration"]
-        }
-        try #require(entries.count == 1, "The paired Swift product lost the macro's refinement entry")
-        let swift = swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
-        Attachment.record(Array(swift.utf8), named: "PairedParameterlessMembers.swift")
-        Attachment.record(Array(module.tla.utf8), named: "PairedParameterless.tla")
-        let cfg = module.configuration
-        Attachment.record(Array(cfg.utf8), named: "PairedParameterless.cfg")
-    }
-
     @Test("finite union ordering emits linear rank switches instead of a Cartesian case table")
     func boundsFiniteUnionOrderingSize() throws {
         // Ordering needs no state; a model with no state and no steps needs no authored struct.

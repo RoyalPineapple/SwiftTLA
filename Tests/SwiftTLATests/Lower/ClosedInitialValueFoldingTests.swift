@@ -11,17 +11,6 @@ private func closedStart(_ expression: StateExpr) -> TLASpec {
         variables: [NamedVar(name: "count", initialization: .closed(expression), origin: .source)], actions: [], invariants: [])
 }
 
-private let defaultStartModel = """
-    @TLAModel
-    struct DividedStart {
-        var count: Int = #anyOf(1...3)
-
-        static var initial: State { .init(count: DIVIDED) }
-
-        @Action mutating func stay() throws { try #when(true) }
-    }
-    """
-
 /// A closed initial value reaches the compiler unevaluated. The compiler folds it to a literal in the one compile.
 struct ClosedInitialValueFoldingTests {
     @Test("a closed initial value compiles, renders and identifies as the literal it folds to")
@@ -55,22 +44,6 @@ struct ClosedInitialValueFoldingTests {
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .invalidClosedValue)
             #expect(diagnostic.path == "variables.count.initialization")
-        }
-    }
-
-    @Test("the default start folds in the compile; one without a value is the compiler's diagnostic at the field")
-    func unevaluableDefaultStartIsACompilerDiagnostic() throws {
-        let model = try CompiledModel(fixtureSource: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 2"),
-            declarationNamed: "DividedStart")
-        let field = try #require(model.program.layout.variables.first { $0.declaration.name == "count" })
-        #expect(field.preferredValue == .integer(3))
-        do {
-            _ = try CompiledModel(fixtureSource: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 0"),
-                declarationNamed: "DividedStart")
-            Issue.record("A division by zero has no value")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .invalidClosedValue)
-            #expect(diagnostic.path == "variables.count.preferredStart")
         }
     }
 }

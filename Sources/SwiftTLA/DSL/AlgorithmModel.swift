@@ -168,13 +168,11 @@ package struct AlgorithmModel: Sendable {
 
 package enum InvalidAlgorithmComponent: String, Sendable {
     case genericFairness
-    case nestedCheckSelection
     case assumption
     case parameterizedStep
 
     package var expectedPlacement: String {
         switch self {
-        case .nestedCheckSelection: "a check selected at model or algorithm scope"
         case .genericFairness:
             "Algorithm(..., fairness:) for sequential fairness or Each(..., fairness:) for process fairness"
         case .assumption:
@@ -186,7 +184,6 @@ package enum InvalidAlgorithmComponent: String, Sendable {
 
     package var actualPlacement: String {
         switch self {
-        case .nestedCheckSelection: "a check selected inside a process or procedure"
         case .genericFairness: "generic fairness declaration inside Algorithm"
         case .assumption: "Assume declaration inside Algorithm"
         case .parameterizedStep: "parameterized Do inside Algorithm"
@@ -195,7 +192,6 @@ package enum InvalidAlgorithmComponent: String, Sendable {
 
     package var nextSafeAction: String {
         switch self {
-        case .nestedCheckSelection: "Move this check selection to the enclosing Algorithm."
         case .genericFairness: "Move the fairness requirement to Algorithm or Each."
         case .assumption: "Move the assumption outside Algorithm."
         case .parameterizedStep: "Declare independent actions outside Algorithm, or use Each for processes and With for local choices."

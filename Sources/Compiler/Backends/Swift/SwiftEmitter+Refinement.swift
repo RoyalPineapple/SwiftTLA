@@ -4,74 +4,12 @@ import SwiftTLA
 extension SwiftEmitter {
     func parameterlessRefinementTarget() throws -> [DeclSyntax] {
         let hidden = program.layout.variables.filter { !$0.exposesPublicState }
-        if model.authoredHeader != nil, hidden.isEmpty {
-            return try authoredParameterlessRefinementTarget()
-        }
         if hidden.isEmpty {
-            return try nativeDeclarations("""
-            public typealias Configuration = SwiftTLA.EmptyModelConfiguration
-            public static func _machineForRefinement(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-                _machineForRefinement(state)
-            }
-            """)
+            return try nativeDeclarations("public typealias Configuration = SwiftTLA.EmptyModelConfiguration")
         }
         guard hidden.count == 1, let pc = hidden.first, pc.declaration.origin == .programCounter,
               case .dictionary(let processType, .controlLocation) = program.variableTypes[pc.id] else {
             throw unsupported("refinement target requires a mapping for every hidden variable")
-        }
-
-        // The application State omits control. RefinementState must supply the whole snapshot.
-        let pcField = try GeneratedMachineAPI.Variable(formalName: pc.formalName, id: pc.id)
-        let fields = model.api.variables + [pcField]
-        var declarations: [String] = []
-        var parameters: [String] = []
-        var identities: [String] = []
-        var assignments: [String] = []
-        var conversions: [String] = []
-        var stateArguments: [String] = []
-        for field in fields {
-            let slot = program.layout.variables[field.id.ordinal]
-            let type = program.variableTypes[field.id]!
-            let name = field.swiftIdentifier
-            let local = "_field\(field.id.ordinal)"
-            let input: String
-            if field.id == pc.id {
-                // Every process has a location, so the control field is a total map.
-                input = "SwiftTLA.TotalMap<\(try swiftType(processType)), Swift.String>"
-            } else if case .dictionary(let key, let value) = type, containsSourceNominal(key) {
-                input = "[\(try swiftType(key)): \(try swiftType(value))]"
-            } else {
-                input = try swiftType(type)
-            }
-            declarations.append("public let \(name): \(input)")
-            parameters.append("\(name) \(local): \(input)")
-            assignments.append("self.\(name) = \(local)")
-            identities.append("\\Self.\(name): .init(swiftName: \(String(reflecting: name)), formalName: \(String(reflecting: slot.formalName)))")
-
-            let storage = try swiftType(type)
-            if field.id == pc.id || input != storage {
-                let value = field.id == pc.id ? "try _location(entry.value)" : "entry.value"
-                let entries = field.id == pc.id
-                    ? "try SwiftTLA._nativeCheckedProjection(mapped.\(name)) as [\(try swiftType(processType)): Swift.String]"
-                    : "mapped.\(name)"
-                conversions.append("""
-                var \(local): \(try swiftType(type)) = [:]
-                for entry in \(entries) {
-                    guard \(local).updateValue(\(value), forKey: entry.key) == nil else {
-                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: slot.formalName)))
-                    }
-                }
-                """)
-                if field.id != pc.id {
-                    // An authored field stored as another Swift type converts through its formal value.
-                    let argument = needsStateProjection(field.id)
-                        ? "try SwiftTLA._nativeCheckedProjection(\(local))" : local
-                    stateArguments.append("\(field.argumentLabel): \(argument)")
-                }
-            } else {
-                stateArguments.append("\(field.argumentLabel): " + (needsStateProjection(field.id)
-                    ? "try SwiftTLA._nativeCheckedProjection(mapped.\(name))" : "mapped.\(name)"))
-            }
         }
         let locations = program.layout.controlLocations.map {
             "case \(String(reflecting: $0.formalName)): return .location\($0.id.ordinal)"
@@ -82,13 +20,6 @@ extension SwiftEmitter {
         let finished = done.map { "if $0 == .finished { return _ControlLocation.location\($0.id.ordinal) }" } ?? ""
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
-        public struct RefinementState: SwiftTLA.GeneratedModelFields {
-            \(declarations.joined(separator: "\n"))
-            public init(\(parameters.joined(separator: ", "))) { \(assignments.joined(separator: "\n")) }
-            public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-                [\(identities.joined(separator: ",\n"))]
-            }
-        }
         private static func _location(_ label: \(nativeStringType)) throws -> _ControlLocation {
             switch label {
             \(locations.joined(separator: "\n"))
@@ -102,52 +33,7 @@ extension SwiftEmitter {
             }
             return Self(execution: Snapshot(state: state, \(variable(pc.id)): places))
         }
-        public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-            \(conversions.joined(separator: "\n"))
-            return Self(execution: Snapshot(state: State(\(stateArguments.joined(separator: ", "))), \(variable(pc.id)): _field\(pc.id.ordinal)))
-        }
         """)
-    }
-
-    private func authoredParameterlessRefinementTarget() throws -> [DeclSyntax] {
-        let fields = try model.api.variables.map { field in
-            let layout = program.layout.variables[field.id.ordinal]
-            let type = try layout.generatedSwiftType ?? swiftType(program.variableTypes[field.id]!)
-            return (name: field.swiftIdentifier, label: field.argumentLabel, type: type,
-                    formal: layout.formalName, local: "_field\(field.id.ordinal)")
-        }
-        let declarations = fields.map { "public let \($0.name): \($0.type)" }.joined(separator: "\n")
-        let parameters = fields.map { "\($0.label) \($0.local): \($0.type)" }.joined(separator: ", ")
-        let assignments = fields.map { "self.\($0.name) = \($0.local)" }.joined(separator: "\n")
-        let identities = fields.map { field in
-            "\\Self.\(field.name): .init(swiftName: \(String(reflecting: field.name)), formalName: \(String(reflecting: field.formal)))"
-        }.joined(separator: ",\n")
-        let arguments = fields.map { "\($0.label): mapped.\($0.name)" }.joined(separator: ", ")
-        return try nativeDeclarations("""
-        public typealias Configuration = SwiftTLA.EmptyModelConfiguration
-        public struct RefinementState: SwiftTLA.GeneratedModelFields {
-            \(declarations)
-            public init(\(parameters)) {
-                \(assignments)
-            }
-            public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-                [\(identities.isEmpty ? ":" : identities)]
-            }
-        }
-        public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-            return _machineForRefinement(State(\(arguments)))
-        }
-        """)
-    }
-
-    mutating func generatedRefinementParameters(_ refinement: CompiledGeneratedModelRefinement) throws -> String {
-        try refinement.parameters.map { binding in
-            try generatedRefinementArgument(binding, state: "")
-        }.joined(separator: ", ")
-    }
-
-    private mutating func generatedRefinementArgument(_ binding: CompiledGeneratedModelBinding, state: String) throws -> String {
-        "\(binding.fieldName): " + (try generatedRefinementValue(binding, state: state))
     }
 
     private mutating func generatedRefinementValue(_ binding: CompiledGeneratedModelBinding, state: String) throws -> String {
@@ -259,83 +145,43 @@ extension SwiftEmitter {
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
-        var declarations: [DeclSyntax] = []
         var checks: [String] = []
-        // A refinement of a builder module has no machine for its abstract side.
-        let unsupported = program.refinements.map { refinement in
-            "if checking.contains(.\(propertyCases[refinement.id]!)) { throw ExplorationError.unsupportedRefinement(\(String(reflecting: propertyCases[refinement.id]!))) }"
-        }
-        for (index, refinement) in program.generatedRefinements.enumerated() {
-            let target = refinement.targetModelType
+        for refinement in program.generatedRefinements {
             let property = propertyCases[refinement.id]!
-            if refinement.destination == .model {
-                let owner = String(target.dropLast(".Machine".count))
-                let inputs = try refinement.state.map { binding in
-                    let value = try generatedRefinementValue(binding, state: "state.")
-                    return "\(binding.fieldName): { state in \(value) }"
-                }.joined(separator: ", ")
-                let arguments = inputs.isEmpty ? "" : ", " + inputs
-                let storage = model.carriesStorage ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
-                // A trailing closure can bind to an omitted field. Keep the checker inside the
-                // argument list so Swift diagnoses the missing field by its label.
-                checks.append("""
-                if checking.contains(.\(property)) {
-                    let failure = try \(owner)._swiftTLAProject(\(storage)\(arguments), { initial, mapping in
-                        try graph._checkRefinement(.\(property), initialMachines: initial,
-                            abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
-                    })
-                    if let failure { failures[.\(property)] = failure }
-                }
-                """)
-                continue
-            }
-            let parameters = try generatedRefinementParameters(refinement)
-            let (projections, arguments) = try projectingStateOnce { emitter in
-                try refinement.state.map { binding in
-                    try emitter.generatedRefinementArgument(binding, state: "state.")
-                }
-            }
-            let state = arguments.joined(separator: ", ")
-            let mapping = "_mapRefinement\(index)"
-            // A target with explicit process control receives the full execution state.
-            let attempt = parameters.isEmpty ? "try " : ""
-            declarations += try fragments.declarations("""
-            private func \(mapping)(_ state: Snapshot, configuration abstractConfiguration: \(target).Configuration) throws -> \(target) {
-                \(projections.map { $0 + "\n" }.joined())let abstractState = \(target).RefinementState(\(state))
-                return \(attempt)\(target)._machineForRefinement(abstractState, configuration: abstractConfiguration)
-            }
-            """)
+            let inputs = try refinement.state.map { binding in
+                let value = try generatedRefinementValue(binding, state: "state.")
+                return "\(binding.fieldName): { state in \(value) }"
+            }.joined(separator: ", ")
+            let arguments = inputs.isEmpty ? "" : ", " + inputs
+            let storage = model.carriesStorage ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
+            // A trailing closure can bind to an omitted field. Keep the checker inside the
+            // argument list so Swift diagnoses the missing field by its label.
             checks.append("""
             if checking.contains(.\(property)) {
-                func check(_ configuration: \(target).Configuration) throws -> RefinementFailure<Snapshot, Action>? {
-                    try graph._checkRefinement(.\(property),
-                        initialMachines: \(target).initialMachines(configuration: configuration),
-                        abstractBehavior: .\(refinement.behavior.rawValue)
-                    ) { try \(mapping)($0, configuration: configuration) }
-                }
-                if let failure = try check(\(target).Configuration(\(parameters))) {
-                    failures[.\(property)] = failure
-                }
+                let failure = try \(refinement.target)._swiftTLAProject(\(storage)\(arguments), { initial, mapping in
+                    try graph._checkRefinement(.\(property), initialMachines: initial,
+                        abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
+                })
+                if let failure { failures[.\(property)] = failure }
             }
             """)
         }
         let failureType = "RefinementFailure<Snapshot, Action>"
         let body = checks.isEmpty
-            ? unsupported.joined(separator: "\n") + "\nreturn [:]"
+            ? "return [:]"
             : "var failures: [Property: \(failureType)] = [:]\n"
-                + (checks + unsupported).joined(separator: "\n") + "\nreturn failures"
+                + checks.joined(separator: "\n") + "\nreturn failures"
         let set = swiftCollectionName("Set")
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
-        declarations += try fragments.declarations("""
+        return try fragments.declarations("""
         public static var refinementProperties: [Property] {
-            [\((program.refinements.map(\.id) + program.generatedRefinements.map(\.id)).map {
-                ".\(propertyCases[$0]!)"
+            [\(program.generatedRefinements.map {
+                ".\(propertyCases[$0.id]!)"
             }.joined(separator: ", "))]
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, \(checking)) throws -> [Property: \(failureType)] {
             \(body)
         }
         """)
-        return declarations
     }
 }

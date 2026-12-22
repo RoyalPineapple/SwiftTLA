@@ -52,12 +52,6 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
         }
     }
 
-    /// A Swift `Dictionary` whose keys or values compare by Swift equality that the formal identity does not share.
-    package var isSwiftDictionaryOfFormalValues: Bool {
-        if case .swiftDictionary = self { return !usesNativeScalarStorage }
-        return false
-    }
-
     package var isCollection: Bool {
         switch self {
         case .swiftDictionary, .formalDictionary, .totalMap, .zeroBasedSequence: true

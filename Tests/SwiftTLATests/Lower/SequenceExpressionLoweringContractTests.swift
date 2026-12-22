@@ -56,8 +56,8 @@ struct SequenceExpressionLoweringContractTests {
     func acceptedConstructors() {
         let sequence = StateExpr.variable("sequence")
         let argument = StateExpr.variable("argument")
-        let left = IRExpr(operation: .checkingLevel, children: [])
-        let right = IRExpr(operation: .checkingDiameter, children: [])
+        let left = IRExpr(operation: .stringSet, children: [])
+        let right = IRExpr(operation: .typeParameterValues("Key"), children: [])
         let operands = [left, right]
         let cases: [(StateExpr, CompiledOperation)] = [
             (.tupleAppend(sequence, argument), .tupleAppend),

@@ -45,10 +45,8 @@ extension SwiftEmitter {
                 ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[$0.id]!)
             return "let \(variable($0.id)): \(type)"
         }.joined(separator: "\n")
-        let registers = program.layout.checkingRegisters
         let arrivalEvaluation = if checksArrivalEvaluation {
             """
-            \(registers.isEmpty ? "" : "public static var _recordsArrivalCheckingRegisters: \(nativeBoolType) { true }")
             public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
                 var probe: CheckingContext<CheckingRegisters>? = context
                 defer { context = probe! }
@@ -56,13 +54,6 @@ extension SwiftEmitter {
             }
             """
         } else { "" }
-        let registerNames = GeneratedMachineAPI.generatedIdentifiers(registers.map { $0.reference.name }, fallback: "register")
-        let registerFields = try zip(registers, registerNames).map { register, name in
-            "public var \(name): \(try swiftType(program.checkingRegisterTypes[register.id]!))"
-        }.joined(separator: "\n")
-        let registerInitializers = try zip(registers, registerNames).map { register, name in
-            "\(name): \(try expression(program.behavior.checkingRegisterInitializations[register.id]!))"
-        }.joined(separator: ", ")
         let configurationComparison: String
         if program.layout.parameters.isEmpty {
             configurationComparison = "true"
@@ -77,10 +68,9 @@ extension SwiftEmitter {
         }
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
-            \(registerFields)
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
-            return CheckingRegisters(\(registerInitializers))
+            return CheckingRegisters()
         }
         public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
@@ -815,19 +805,12 @@ extension SwiftEmitter {
         var storedTypes: Set<CompiledValueType> = []
         var stored: [CompiledValueType] = []
         var pending: [CompiledValueType] = []
-        var programs = [program]
-        var visitedPrograms: Set<CompilationIdentity> = []
-        while let source = programs.popLast() {
-            guard visitedPrograms.insert(source.identity).inserted else { continue }
-            let api = try GeneratedMachineAPI(layout: source.layout, actions: source.behavior.actions)
-            pending += api.variables.compactMap { source.variableTypes[$0.id] }
-            pending += source.layout.parameters.compactMap { source.bindingTypes[$0.binder] }
-            pending += source.checkingRegisterTypes.values
-            stored += source.variableTypes.values
-            for action in api.actions {
-                pending += action.bindings.compactMap { $0.isPublic ? source.bindingTypes[$0.binder] : nil }
-            }
-            programs += source.refinements.map(\.abstract)
+        let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
+        pending += api.variables.compactMap { program.variableTypes[$0.id] }
+        pending += program.layout.parameters.compactMap { program.bindingTypes[$0.binder] }
+        stored += program.variableTypes.values
+        for action in api.actions {
+            pending += action.bindings.compactMap { $0.isPublic ? program.bindingTypes[$0.binder] : nil }
         }
         while let type = pending.popLast() {
             guard publicTypes.insert(type).inserted else { continue }
@@ -1213,18 +1196,8 @@ extension SwiftEmitter {
             statements
         }
         let makeDefault: String
-        let preferredFields = try model.api.variables.compactMap { field -> String? in
-            guard let value = program.layout.variables[field.id.ordinal].preferredValue else { return nil }
-            guard let type = program.variableTypes[field.id] else {
-                throw unsupported("preferred initial state field " + field.argumentLabel)
-            }
-            let valueSource = try literal(value, as: type)
-            let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)
-            let native = needsType ? "(\(valueSource) as \(try swiftType(type)))" : valueSource
-            return field.argumentLabel + ": " + authoredStateValue(field.id, from: native)
-        }
-        if !preferredFields.isEmpty || program.layout.hasEmptyPreferredStart {
-            makeDefault = "return try Self.makeMachine(State(" + preferredFields.joined(separator: ", ") + ")" + appendedArguments + ")"
+        if model.surface.authoredStruct?.hasPreferredStart == true {
+            makeDefault = "return try Self.makeMachine(\(model.surface.typeName).initial\(appendedArguments))"
         } else {
             makeDefault = """
             let execution = try SwiftTLA._singleNativeOutcome(
@@ -2226,13 +2199,9 @@ extension SwiftEmitter {
             declarations += try fragments.declarations(declaration)
             temporalProperties.append(check)
         }
-        let unsupportedRefinements = program.refinements.map {
-            "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[$0.id]!)) { "
-                + "throw ExplorationError.unsupportedRefinement(\(String(reflecting: $0.name))) }"
-        }.joined(separator: "\n")
         let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
-        let propertyBody = unsupportedRefinements + "\n" + (temporalProperties.isEmpty ? "return [:]" :
-            "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result")
+        let propertyBody = temporalProperties.isEmpty ? "return [:]" :
+            "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result"
         declarations += try fragments.declarations("""
         public func temporalProperties(\(checking)) throws -> [Property: \(conditionType)] {
             \(propertyBody)

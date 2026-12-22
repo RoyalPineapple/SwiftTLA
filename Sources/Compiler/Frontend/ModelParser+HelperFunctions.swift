@@ -62,16 +62,13 @@ extension ParserSession {
 
     func helperDefinitions(_ helpers: ModelHelperFunctions, modelScope: TypedFacadeScope)
         throws(SourceParseDiagnostic) -> [FormalOperatorDefinition] {
-        let previousLibraryDependencies = helperLibraryDependencies
-        defer { helperLibraryDependencies = previousLibraryDependencies }
-        var libraryDependenciesByHelper: [String: Set<String>] = [:]
+        let wasDecodingHelper = isDecodingHelper
+        defer { isDecodingHelper = wasDecodingHelper }
+        isDecodingHelper = true
         var definitions: [FormalOperatorDefinition] = []
         for helper in helpers.helpers {
             guard let signature = helperSignatures[helper.name] else { continue }
-            // A helper that uses a post-instance definition also needs to follow the instance.
-            helperLibraryDependencies = Set(helper.callees.flatMap { libraryDependenciesByHelper[$0] ?? [] })
             definitions.append(try helperDefinition(helper, signature: signature, modelScope: modelScope))
-            libraryDependenciesByHelper[helper.name] = helperLibraryDependencies
         }
         return definitions
     }
@@ -192,12 +189,9 @@ extension ParserSession {
         } else {
             result = try decodeHelperBody(body.statements, scope: scope, helper: name, expectedType: resultType)
         }
-        // The helper must follow its local callees and the instances it invokes.
-        let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }
-            + (helperLibraryDependencies ?? []).sorted()
         return FormalOperatorDefinition(name: name,
             parameters: parameters,
-            body: result, dependencies: dependencies,
+            body: result,
             declaredResultType: resultType.flatMap { $0.resolved ? $0 : nil }, evaluatesArgumentsEagerly: true)
     }
 
@@ -308,7 +302,6 @@ extension ParserSession {
                 let signature = try helperSignature(function)
                 guard let expression = decodeHelperApplication(call, signature: signature,
                     referenceName: "\(library)!\(signature.name)", scope: scope) else { return nil }
-                helperLibraryDependencies?.insert(library)
                 if reachedLibraryFunctions[library]?[signature.name] == nil {
                     reachedLibraryFunctions[library, default: [:]][signature.name] = call
                 }

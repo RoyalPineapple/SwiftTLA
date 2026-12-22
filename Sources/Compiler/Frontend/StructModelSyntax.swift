@@ -51,6 +51,17 @@ package struct StructModelSyntax {
     let state: [Gate.StoredProperty]
     let settings: [Gate.StoredProperty]
     var stateFields: [MemberBlockItemSyntax] { state.map(\.member) }
+    /// `static var initial: State`, as written. `filter` on a syntax collection moves every offset, so the members are
+    /// filtered as an array and keep their authored positions.
+    var preferredStart: [MemberBlockItemSyntax] {
+        Array(model.memberBlock.members).filter { member in
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                  variable.modifiers.contains(where: { $0.name.text == "static" }),
+                  let binding = variable.bindings.first else { return false }
+            return binding.pattern.trimmedDescription == "initial"
+                && binding.typeAnnotation?.type.trimmedDescription == Self.stateTypeName
+        }
+    }
     var configurationFields: [MemberBlockItemSyntax] { settings.map(\.member) }
     let constants: [VariableDeclSyntax]
     /// Computed instance properties: values derived from the configuration, constants or state, read by name.
@@ -111,6 +122,7 @@ package struct StructModelSyntax {
         facts.turnIdentity = turnIdentity
         facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.linkedOperations = process?.linkedOperations ?? [:]
+        facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
         facts.needsReplyContext = checkedModel == nil && actions.contains { $0.input?.result != nil }

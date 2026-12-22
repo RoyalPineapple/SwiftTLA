@@ -1791,7 +1791,7 @@
         "entryDisposition": "supported",
         "entryRule": "Preferred State selects the default execution start without reducing legal starts. Hidden control fields are excluded from this feature.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#preferredStart",
+          "Sources/Compiler/Frontend/StructModelSyntax.swift#preferredStart",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [
@@ -3362,8 +3362,7 @@
         "entryDisposition": "supported",
         "entryRule": "Target fields resolve by declaration, optional configuration accompanies State, and formalProjection is the structural conversion boundary.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#parseStructRefinements",
-          "Sources/Compiler/Frontend/ModelParser+GeneratedComposition.swift#refinement"
+          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#refinementMapping"
         ],
         "relatedConstructs": [
           "I5b",

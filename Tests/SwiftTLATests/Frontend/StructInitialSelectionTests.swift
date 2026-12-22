@@ -5,7 +5,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct StructInitialSelectionTests {
-    @Test("Preferred values follow same-type fields across formal renaming and reordered input rows")
+    @Test("Preferred values follow same-type fields across formal renaming")
     func preferredValuesFollowFields() throws {
         typealias Model = PreferredSelectionFields
         let preferred = try Model.Machine.makeMachine()
@@ -26,57 +26,40 @@ struct StructInitialSelectionTests {
             .init(right: 1, left: 0), .init(right: 1, left: 1)
         ])
 
-        let compiled = try compiledFixture(Model.self, in: "StructInitialSelectionFixtures.swift")
-        var authored = compiled.parsedSpecification
-        authored.preferredStart?.reverse()
-        let reordered = try authored.compile()
-        let renamed = try #require(reordered.layout.variables.first { $0.formalName == "RightFormal" })
-        #expect(renamed.declaration.name == "right" && renamed.preferredValue == .integer(1))
-        let left = try #require(reordered.layout.variables.first { $0.declaration.name == "left" })
-        #expect(left.preferredValue == .integer(0))
-
-        // The machine calls the author's struct: the reordered program keeps the surface read from its source.
         let fixture = testSourceFile("StructInitialSelectionFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "PreferredSelectionFields" })
-        let surface = try ModelSourceCompiler.parseForExpansion(declaration).model.surface
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: reordered))
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
+        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
         let start = try #require(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "makeMachine" && $0.signature.parameterClause.parameters.isEmpty })
         let selected = start.body?.statements.first?.item.as(ReturnStmtSyntax.self)?.expression
-        #expect(selected?.trimmedDescription == "try Self.makeMachine(State(right: 1, left: 0))")
+        #expect(selected?.trimmedDescription == "try Self.makeMachine(PreferredSelectionFields.initial)")
     }
 
-    @Test("The compiler rejects preferred starts with missing, foreign, or duplicate fields",
-          arguments: ["missing", "foreign", "formalAlias", "duplicate"])
-    func rejectsMalformedPreferredFieldBinding(change: String) throws {
-        let compiled = try compiledFixture(PreferredSelectionFields.self, in: "StructInitialSelectionFixtures.swift")
-        var authored = compiled.parsedSpecification
-        var rows = try #require(authored.preferredStart)
-        let field: String
-        switch change {
-        case "missing":
-            field = rows.removeLast().field
-        case "foreign":
-            field = "foreign"
-            rows[0].field = field
-        case "formalAlias":
-            field = "RightFormal"
-            rows[0].field = field
-        default:
-            field = rows[0].field
-            rows.append(rows[0])
+    @Test("The compiler rejects preferred starts with missing, foreign, or duplicate fields", arguments: [
+        ("right: 1", "Initialize every required State field and use only its stored field names."),
+        ("right: 1, left: 0, foreign: 0", "Initialize every required State field and use only its stored field names."),
+        ("RightFormal: 1, left: 0", "Initialize every required State field and use only its stored field names."),
+        ("right: 1, left: 0, left: 1", "Name each initial State field once.")
+    ])
+    func rejectsMalformedPreferredFieldBinding(arguments: String, message: String) throws {
+        let source = """
+        @TLAModel struct Selection {
+            @TLAName("RightFormal") private(set) var right: Int
+            private(set) var left: Int
+            init() { right = #anyOf(0...1); left = #anyOf(0...1) }
+            static var initial: State { .init(\(arguments)) }
+            @Action mutating func stay() throws { try #when(true) }
         }
-        authored.preferredStart = rows
+        """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
-            _ = try authored.compile()
+            _ = try ModelSourceCompiler.parseForExpansion(declaration)
             Issue.record("Accepted a malformed preferred start")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .invalidFormalDeclaration)
-            #expect(diagnostic.path == "variables.\(field).preferredStart")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message == message)
         }
     }
 }
