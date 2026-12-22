@@ -41,13 +41,17 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     }
 
     /// A refinement can carry the whole door to a differently named role.
+    /// Only a model's own door is assigned or marked: `$x` is read-only, so a door from `LinkedCopies[id]` is never
+    /// stored, and a door these rebuild has no copy number to lose.
     @_documentation(visibility: internal)
     public func _assigned(to role: String) -> Self {
-        instance.map { Self($0, role: role, sender: sender) } ?? Self(_requiring: role, sender: sender)
+        precondition(copyNumber == nil, "A door of a linked copy is not stored")
+        return instance.map { Self($0, role: role, sender: sender) } ?? Self(_requiring: role, sender: sender)
     }
 
     @_documentation(visibility: internal)
     public func _requesting(_ mark: Int, sender: Int) -> Self {
+        precondition(copyNumber == nil, "A door of a linked copy is not stored")
         guard let instance else { return Self(_requiring: role, sender: sender) }
         return Self(Member.Machine._systemRequesting(instance, as: mark), role: role, sender: sender)
     }
@@ -77,6 +81,8 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     var models: [MemberID<Member>: Member]
     let role: String
     var sender = 1
+    /// The ids this step removed. A copy inserted again under one of them starts fresh.
+    private(set) var removed: Set<MemberID<Member>> = []
 
     @_documentation(visibility: internal)
     public init(_ models: [MemberID<Member>: Member], role: String) {
@@ -88,6 +94,7 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     public func _assigned(to role: String) -> Self {
         var copies = Self(models, role: role)
         copies.sender = sender
+        copies.removed = removed
         return copies
     }
 
@@ -106,8 +113,10 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
         if models[id] == nil { models[id] = member }
     }
 
+    /// Removing a copy retires its outstanding calls, and a copy inserted again starts fresh (GateCore's `CopyLifetime`).
     public mutating func removeValue(forKey id: MemberID<Member>) {
         guard models.removeValue(forKey: id) != nil else { return }
+        removed.insert(id)
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
         reset.copyNumber = id.number

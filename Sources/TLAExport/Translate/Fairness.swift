@@ -122,7 +122,7 @@ extension Translator {
 
     private func population(_ parameter: Model.Parameter, _ arguments: [TLA]) throws(ExportDefect) -> Translated {
         switch parameter.domain {
-        case .wholeType: .init(tla: values(of: parameter.type), defined: nil)
+        case .wholeType: .init(tla: try values(of: parameter.type), defined: nil)
         case .members(let collection): try members(collection, .init(parameters: arguments))
         }
     }

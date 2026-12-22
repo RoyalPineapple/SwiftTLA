@@ -11,7 +11,7 @@ extension Translator {
               names.declared.isDisjoint(with: ["TLCGet", "TLCSet"]) else {
             throw ExportDefect("Global freeze requires distinct fields and the standard TLCGet and TLCSet operators")
         }
-        guard words != nil || Int32(exactly: selection.goal) != nil else {
+        guard words != nil || selection.goal.fitsTLCLiteral else {
             throw ExportDefect("The freeze goal does not fit the model's integer encoding")
         }
         let goal = try expression(.int(selection.goal, at: model.span), .init()).tla
