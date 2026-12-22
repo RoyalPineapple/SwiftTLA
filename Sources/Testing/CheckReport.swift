@@ -34,6 +34,20 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         case undetermined(String)
     }
 
+    /// Why a check left its search over linked classes and searched the concrete model, and with how many states.
+    public struct Recovery: Sendable, Equatable, Codable {
+        public enum Reason: String, Sendable, Equatable, Codable {
+            /// The search reached a state that no linked class holds.
+            case projectionFailed = "a reached state has no linked class"
+            /// A trace found with linked classes did not replay on the concrete model.
+            case replayFailed = "a witness did not replay on the concrete model"
+        }
+
+        public let reason: Reason
+        /// The states of `maximumStates` left for the concrete search.
+        public let budget: Int
+    }
+
     /// What a checked claim's search found.
     public enum ClaimResult: String, Sendable, Equatable, Codable {
         /// The claim holds in every state or behavior the search reached.
@@ -121,8 +135,11 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// The fairness the search assumed, as the report writes it: `weak advance`, `strong serve`. Nil when the check
     /// crashed before the fairness was known.
     public let fairnessAssumed: [String]?
-    /// The state limit the search ran with.
-    public let maximumStates: Int
+    /// The state limit of the check, as `#check` was given it. A recovered check spent part of it before the
+    /// concrete search: `recovery` says how much that search had.
+    public internal(set) var maximumStates: Int
+    /// Set when the search over linked classes could not stand and the check searched the concrete model instead.
+    public internal(set) var recovery: Recovery?
     /// The distinct states the search reached. Nil when the check crashed: the search did not finish counting.
     public internal(set) var distinctStates: Int?
     /// Validated local evidence for this model. The reusable table stays in checker storage.
@@ -220,6 +237,15 @@ enum ReportOutput {
 }
 
 extension CheckReport {
+    /// This report, from a concrete search with `budget` states, as the check of `maximumStates` states it recovers.
+    func recovered(within maximumStates: Int, budget: Int, because reason: Recovery.Reason) -> Self {
+        var report = self
+        report.maximumStates = maximumStates
+        report.recovery = Recovery(reason: reason, budget: budget)
+        report.reductionUnavailable = "concrete recovery: " + reason.rawValue
+        return report
+    }
+
     /// What the check found that the test did not expect, as the first lines of its issue, or nil when the check went as
     /// expected: every claim held, except that each claim of `failing` failed (violated, or not reached).
     func surprise(failing: Set<String>) -> String? {
