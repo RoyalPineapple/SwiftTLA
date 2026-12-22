@@ -422,7 +422,7 @@ enum CanonicalBinaryState {
         for _ in 0..<count {
             let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
             var value = try naming(constants, in: cursor.formalValue())
-            if let replacement = values[name]?[value] { value = replacement }
+            if let replacements = values[name] { value = try replacing(replacements, in: value) }
             if let variant = variants[name] {
                 value = try tagging(value, as: variant, at: variant.path[...])
                 used += 1
@@ -432,6 +432,26 @@ enum CanonicalBinaryState {
         }
         guard used == variants.count, cursor.atEnd else { throw CodingError.malformed }
         return Data(out.bytes)
+    }
+
+    /// Every listed value, wherever it sits in the variable, becomes the port's spelling of it.
+    private static func replacing(_ replacements: [TLAValue: TLAValue], in value: TLAValue) throws -> TLAValue {
+        if let replacement = replacements[value] { return replacement }
+        switch value {
+        case .int, .bool, .string, .constant:
+            return value
+        case .set(let elements):
+            let replaced = Set(try elements.map { try replacing(replacements, in: $0) })
+            guard replaced.count == elements.count else { throw CodingError.malformed }
+            return .set(replaced)
+        case .tuple(let elements):
+            return .tuple(try elements.map { try replacing(replacements, in: $0) })
+        case .record(let record):
+            return .record(TLARecord(try record.fields.map { .init($0.name, try replacing(replacements, in: $0.value)) }))
+        case .function(let mapping):
+            return .function(try Dictionary(mapping.map { (try replacing(replacements, in: $0.key), try replacing(replacements, in: $0.value)) },
+                                            uniquingKeysWith: { _, _ in throw CodingError.malformed }))
+        }
     }
 
     /// A string-keyed function shares the record encoding, so a listed name as a field would change the value's

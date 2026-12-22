@@ -134,8 +134,8 @@ public struct PortCatalog: Sendable {
     /// keeps as the model values of the same names.
     package let referenceConstants: [String: Set<String>]
     package let referenceVariants: [String: [String: UntaggedVariant]]
-    /// Whole values of one variable that upstream spells another way, each replaced by the port's spelling.
-    /// The replacement must be one-to-one.
+    /// Values in one variable that upstream spells another way, each replaced wherever it occurs by the port's
+    /// spelling. The replacement must be one-to-one.
     package let referenceValues: [String: [String: [TLAValue: TLAValue]]]
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.

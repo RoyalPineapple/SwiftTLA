@@ -26,7 +26,7 @@ package struct SplitCounter {
 
     /// Reading is invisible in the atomic machine: a thread that has read is still at its start there.
     var atomicPosition: TotalMap<Int, String> {
-        TotalMap(keys: 1...2) { id in position[id] == .finished ? "Done" : "start" }
+        TotalMap(keys: 1...2) { id in position[id] == .finished ? "finished" : "start" }
     }
 
     // Writing must perform the increment.

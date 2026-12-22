@@ -10,12 +10,13 @@ struct CounterRefinementTests {
     @Test("Two outstanding reads allow a lost increment")
     func lostUpdate() throws {
         var machine = try #require(SplitCounterChecks.upstream.request.initialMachines().first)
-        try machine.send(.read(process: 1))
-        try machine.send(.read(process: 2))
-        try machine.send(.write(process: 1))
-        try machine.send(.write(process: 2))
+        try machine.step(.read(process: 1))
+        try machine.step(.read(process: 2))
+        try machine.step(.write(process: 1))
+        try machine.step(.write(process: 2))
         #expect(machine.state.counter == 1)
-        #expect(try machine.successors().isEmpty)
+        // Both threads are done; only the Terminating stutter remains.
+        #expect(try machine.successors().map { $0.0 } == [.Terminating])
 
         let split = try NativeScenarioRun(SplitCounterChecks.upstream.request, maximumStates: 100)
         try split.validateExpectations()
@@ -29,14 +30,15 @@ struct CounterRefinementTests {
     @MainActor
     func lockedIncrement() throws {
         var machine = try #require(LockedCounterChecks.upstream.request.initialMachines().first)
-        try machine.send(.read(process: 1))
+        try machine.step(.read(process: 1))
         #expect(try machine.successors().map { $0.0 } == [.write(process: 1)])
-        try machine.send(.write(process: 1))
-        try machine.send(.read(process: 2))
-        try machine.send(.write(process: 2))
+        try machine.step(.write(process: 1))
+        try machine.step(.read(process: 2))
+        try machine.step(.write(process: 2))
         #expect(machine.state.counter == 2)
         #expect(machine.state.lockOwner == 0)
-        #expect(try machine.successors().isEmpty)
+        // Both threads are done; only the Terminating stutter remains.
+        #expect(try machine.successors().map { $0.0 } == [.Terminating])
 
         let locked = try NativeScenarioRun(LockedCounterChecks.upstream.request, maximumStates: 100)
         #expect(Set(locked.native.checks.properties.keys) == ["Refinement", "RefinesBad"])
