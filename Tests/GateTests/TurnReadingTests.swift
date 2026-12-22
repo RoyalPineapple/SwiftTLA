@@ -83,6 +83,21 @@ struct TurnReadingTests {
         #expect(refusal.span.utf8.count == "break".utf8.count)
     }
 
+    @Test("A switch with `default: break` in a process body is an inferred region")
+    func switchInAProcessBody() {
+        let result = check("""
+            @Process private static func run() async throws {
+                try await a()
+                switch phase {
+                case .idle: count = 1
+                default: break
+                }
+            }
+            @Step private mutating func a() { flag = true }
+            """)
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+    }
+
     #if os(macOS) || os(Linux)
     @Test("A procedure that never returns still has its continuation read")
     func continuationAfterAnEndlessProcedure() async {
@@ -106,6 +121,34 @@ struct TurnReadingTests {
         }
     }
     #endif
+
+    @Test("A step that asserts, itself or through a helper, never runs in place")
+    func assertingStepsRunOnACopy() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var log: [Int] = []
+                @Process private static func run() async throws {
+                    try await write()
+                    try await check()
+                    try await plain()
+                }
+                @Step private mutating func write() {
+                    log.append(1)
+                    assert(log.isEmpty)
+                }
+                @Step private mutating func check() {
+                    log.append(2)
+                    verify()
+                }
+                @Step private mutating func plain() { log.append(3) }
+                private func verify() { assert(log.count < 9) }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.inPlaceSteps == ["plain"])
+    }
 
     @Test("The copy of a step with a raw identifier keeps its backticks")
     func rawIdentifierCopy() throws {

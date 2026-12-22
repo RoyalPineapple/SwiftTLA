@@ -63,7 +63,7 @@ struct StmtReader {
         return lateWhen(body, &assigned)
     }
 
-    /// An in-place run has no copy to roll back to and cannot fork a choice.
+    /// An in-place run has no copy to roll back to, cannot fork a choice and cannot ask an assertion first.
     /// Use the same write ordering as carried calls, including inlined helpers.
     static func canRunInPlace(_ body: [Stmt]) -> Bool {
         var assigned = false
@@ -100,7 +100,10 @@ struct StmtReader {
                 }) { continue }
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign, .send: assigned = true
-            case .local, .assertion: break
+            case .local: break
+            case .assertion(_, let at):
+                // The machine asks a copy of the step before it runs an asserting one, and a run in place has none.
+                if inPlace { return Refusal(message: "An assertion requires a copy of the step.", span: at) }
             case .branch(let test, let then, let otherwise, _):
                 var inThen = assigned
                 var inElse = assigned
