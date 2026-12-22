@@ -157,7 +157,7 @@ to find the broken result and refused message in the mutated services.
     `ConfiguredWireActionDomainTests` extend `ExecutableFieldIdentityTests`.
     Select the enclosing suite to include all three.
   - Declaration identity and CASE evaluation: `ActionDeclarationBindingTests`
-    and `StructuredCaseSemanticsTests`.
+    and `StructuredCaseSemanticsTests`. `AssertionPathTests` compares a `break` that ends a case.
   - Process populations: `BakeryPopulationBoundaryTests` compares zero and
     one process against generated TLC. It requires the upstream ports build
     (`SWIFTTLA_UPSTREAM_EXAMPLES=1`), which includes `PortIntegration`.
