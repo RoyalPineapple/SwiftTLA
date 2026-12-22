@@ -1,0 +1,122 @@
+import Foundation
+import GateRecordFixtures
+import SwiftTLATesting
+import Testing
+
+/// The deli of "What's true over time" and the README, one report for each step of the walk. Each expectation is
+/// worked out by hand from the model. The last test checks that every report the docs quote is what the checker prints.
+@Suite("The deli, step by step", .serialized)
+struct DeliTests {
+    /// The steps of the walk, each run once and kept, in the order the chapter tells them.
+    private actor Reports {
+        static let shared = Reports()
+        private var done: [String: CheckReport] = [:]
+
+        func report(_ step: String, _ run: () async throws -> CheckReport) async throws -> CheckReport {
+            if let report = done[step] { return report }
+            var report: CheckReport?
+            try await withKnownIssue(isIntermittent: true) { report = try await run() }
+            let found = try #require(report)
+            done[step] = found
+            print("=== \(step)\n\(found.description)\n=== end")
+            return found
+        }
+    }
+
+    private static func steps() async throws -> [CheckReport] {
+        let reports = Reports.shared
+        return [
+            try await reports.report("invariants") {
+                try await #check(Deli.self, claims: \.nobodyIsServedBeforePaying, \.servesInOrder)
+            },
+            try await reports.report("reachable") {
+                try await #check(Deli.self, claims: \.nobodyIsServedBeforePaying, \.servesInOrder, \.everyoneCanGetASandwich)
+            },
+            try await reports.report("eventually") {
+                try await #check(Deli.self, claims: \.nobodyIsServedBeforePaying, \.servesInOrder,
+                    \.everyoneCanGetASandwich, \.everyoneGetsASandwich)
+            },
+            try await reports.report("deli") { try await #check(Deli.self) },
+            try await reports.report("skipping") { try await #check(SkippingDeli.self) },
+            try await reports.report("endless") { try await #check(EndlessDeli.self, maximumStates: 10_000) },
+            try await reports.report("soldOut") { try await #check(SoldOutDeli.self) },
+            try await reports.report("closing") { try await #check(ClosingDeli.self) },
+            try await reports.report("walkIn") { try await #check(WalkInDeli.self) },
+            try await reports.report("walkOut") { try await #check(WalkOutDeli.self) },
+        ]
+    }
+
+    @Test("five customers pay, wait and get a sandwich: every check holds")
+    func fiveCustomers() async throws {
+        let steps = try await Self.steps()
+        for report in steps[0...3] { #expect(report.outcome == .held) }
+        // nextTicket from 0 to 5 and nowServing from 0 to nextTicket: 1 + 2 + ... + 6 = 21 states.
+        #expect(steps[3].distinctStates == 21)
+    }
+
+    @Test("a counter that skips a number serves a ticket nobody has paid for yet")
+    func skippedNumber() async throws {
+        let report = try await Self.steps()[4]
+        #expect(report.outcome == .violated("nobodyIsServedBeforePaying"))
+        let last = try #require(report.trace?.steps.last?.state)
+        #expect(last["nowServing"] == "4")
+        #expect(last["nextTicket"] == "3")
+    }
+
+    @Test("when new customers keep coming, the tickets climb forever and the check cannot finish")
+    func endless() async throws {
+        let report = try await Self.steps()[5]
+        #expect(report.outcome == .stateLimitReached)
+        #expect(report.distinctStates == 10_000)
+    }
+
+    @Test("150 sandwiches: the 151st customer pays for nothing")
+    func soldOut() async throws {
+        let report = try await Self.steps()[6]
+        #expect(report.outcome == .violated("nobodyPaysForNothing"))
+        let last = try #require(report.trace?.steps.last?.state)
+        #expect(last["nextTicket"] == "151")
+        #expect(last["sandwiches"] == "150")
+    }
+
+    @Test("closing time: declining the payment keeps every promise, and the staff go home")
+    func closingTime() async throws {
+        let report = try await Self.steps()[7]
+        #expect(report.outcome == .held)
+        // waiting from 0 to sandwiches, for each of the 151 stock levels: 151 * 152 / 2 = 11,476 states.
+        #expect(report.distinctStates == 11_476)
+    }
+
+    @Test("whoever walks in eats, and whoever stays home owes nothing; walking out hungry breaks the promise")
+    func walkIns() async throws {
+        let steps = try await Self.steps()
+        #expect(steps[8].outcome == .held)
+        #expect(steps[8].distinctStates == 27)
+        let report = steps[9]
+        #expect(report.outcome == .violated("everyoneWhoWalksInEats"))
+        #expect(report.distinctStates == 27)
+        let id = try #require(report.violatedId)
+        let trace = try #require(report.trace)
+        #expect(trace.steps.contains { $0.state["inside"]?.contains(id) == true })
+        #expect(trace.steps.allSatisfy { $0.state["fed"]?.contains(id) == false })
+    }
+
+    @Test("every report the docs quote is what the checker prints")
+    func docsQuoteTheChecker() async throws {
+        let printed = try await Self.steps().map {
+            Set($0.description.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
+        }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for file in ["README.md", "Documentation/WhatsTrueOverTime.md"] {
+            let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+            // Each ```text block that quotes a deli report: every line of it is a line of one printed report. A line
+            // of three dots stands for steps left out of a long trace.
+            let blocks = text.components(separatedBy: "```text\n").dropFirst().map { $0.components(separatedBy: "```")[0] }
+            for block in blocks where block.contains("Deli") || block.contains("Claims:") {
+                let lines = block.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty && $0 != "..." }
+                #expect(printed.contains { report in lines.allSatisfy(report.contains) }, "\(file):\n\(block)")
+            }
+        }
+    }
+}
