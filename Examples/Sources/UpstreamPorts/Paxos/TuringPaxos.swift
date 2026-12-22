@@ -10,7 +10,6 @@ package struct TuringPaxosModel {
     package enum Atom: CaseIterable {
         case a1, a2, a3, v1, v2
         @TLAName("None") case none
-        package static var defaultValue: Self { .none }
     }
     /// The four message kinds. Each exports as the upstream record, whose `type` field is the case's name.
     @TLATag("type")

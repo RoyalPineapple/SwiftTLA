@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Offline pin and source-integrity regressions for the remote client rehearsal."""
 
 import contextlib
