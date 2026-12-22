@@ -26,7 +26,7 @@ let nativeReportCommandCatalog = withPublishedPorts {
         referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples,
         referenceConstants: ports.referenceConstants, referenceVariants: ports.referenceVariants,
         referenceValues: ports.referenceValues,
-        unnamedReferenceActions: ports.unnamedReferenceActions, referenceWithoutTerminating: ports.referenceWithoutTerminating)
+        unnamedReferenceActions: ports.unnamedReferenceActions)
 }
 
 @TLAModel

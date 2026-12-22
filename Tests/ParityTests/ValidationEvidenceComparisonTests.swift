@@ -585,23 +585,36 @@ struct ValidationEvidenceComparisonTests {
         }
     }
 
-    @Test("a reference without Terminating leaves the port's Terminating stutter out of the edges")
-    func terminatingStutterIsNotAnEdgeOfAReferenceWithoutIt() throws {
+    @Test("a Terminating stutter matches only a state where the reference stops")
+    func terminatingStutterMatchesOnlyWhereTheReferenceStops() throws {
         let root = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let generated = root.appendingPathComponent("generated.bin")
         let reference = root.appendingPathComponent("reference.bin")
-        try tlcGraph(edgeCount: 1, terminatingStutter: true).write(to: generated)
-        try tlcGraph(edgeCount: 1).write(to: reference)
         let terminating = RenderedAction(sourceName: "Terminating", arguments: [], renderedName: "Terminating")
-        func compare(without cases: Set<String>) throws -> String? {
-            try PortCatalog.$current.withValue(PortCatalog(referenceWithoutTerminating: cases)) {
-                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture", generated: generated,
-                    reference: reference, actions: actions + [terminating], in: root, maximumGeneratedStates: 2)
-            }
+        func compare(_ port: Data, _ upstream: Data) throws -> String? {
+            try port.write(to: generated)
+            try upstream.write(to: reference)
+            return try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture", generated: generated,
+                reference: reference, actions: actions + [terminating], in: root, maximumGeneratedStates: 2)
         }
-        #expect(try compare(without: ["fixture"]) == nil)
-        #expect(try compare(without: []) == "complete labeled edge set")
+        // The final state stutters in the port and stops in the reference: the same behavior.
+        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true), tlcGraph(edgeCount: 1)) == nil)
+        // A reference written in PlusCal has the stutter too.
+        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true),
+            tlcGraph(edgeCount: 1, terminatingStutter: true)) == nil)
+        // The reference can still step from that state, so the port's Terminating is not the end of a behavior.
+        #expect(try compare(tlcGraph(edgeCount: 1, reverseEdge: true, terminatingStutter: true),
+            tlcGraph(edgeCount: 1, reverseEdge: true)) == "complete labeled edge set")
+        // A Terminating that changes the state is a step the reference lacks.
+        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101),
+            tlcGraph(edgeCount: 1)) == "complete labeled edge set")
+        // Only Terminating ends a behavior: the reference's stop does not excuse the port's own extra stutter.
+        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingName: "advance"),
+            tlcGraph(edgeCount: 1)) == "complete labeled edge set")
+        // The reference's stop is not missing from the port.
+        #expect(try compare(tlcGraph(edgeCount: 1), tlcGraph(edgeCount: 1, terminatingStutter: true))
+            == "complete labeled edge set")
     }
 
     @Test("substituted TLC actions retain the selected outer label")
@@ -1078,7 +1091,8 @@ struct ValidationEvidenceComparisonTests {
         actionName: String = "advance", actionLocation: String = "", reverseEdge: Bool = false,
         stateCount: Int = 2, lastEdgeTarget: Int? = nil, reverseStates: Bool = false,
         viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil,
-        terminatingStutter: Bool = false) -> Data {
+        terminatingStutter: Bool = false, terminatingTarget: UInt64? = nil,
+        terminatingName: String = "Terminating") -> Data {
         var body = Data("STLAGRF2".utf8)
         body.append(1)
         append("fixture", to: &body)
@@ -1124,12 +1138,12 @@ struct ValidationEvidenceComparisonTests {
         if terminatingStutter {
             body.append(1)
             append(UInt32(1), to: &body)
-            append("Terminating", to: &body)
+            append(terminatingName, to: &body)
             append("", to: &body)
             body.append(3)
             append(target, to: &body)
             append(UInt32(1), to: &body)
-            append(target, to: &body)
+            append(terminatingTarget ?? target, to: &body)
         }
         if reverseEdge {
             body.append(3)

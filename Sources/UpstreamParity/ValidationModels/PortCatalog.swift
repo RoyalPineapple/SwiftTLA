@@ -140,9 +140,6 @@ public struct PortCatalog: Sendable {
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
-    /// Cases whose reference spec has no Terminating step, so the port's Terminating stutter is left out of the
-    /// compared edges.
-    package let referenceWithoutTerminating: Set<String>
     /// The declarations the ports' model plugin links, so the corpus compiles each port as its plugin does.
     package let linked: [any TLALinked.Type]
 
@@ -151,7 +148,7 @@ public struct PortCatalog: Sendable {
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
                 referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
-                unnamedReferenceActions: Set<String> = [], referenceWithoutTerminating: Set<String> = []) {
+                unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
@@ -163,6 +160,5 @@ public struct PortCatalog: Sendable {
         self.referenceVariants = referenceVariants
         self.referenceValues = referenceValues
         self.unnamedReferenceActions = unnamedReferenceActions
-        self.referenceWithoutTerminating = referenceWithoutTerminating
     }
 }
