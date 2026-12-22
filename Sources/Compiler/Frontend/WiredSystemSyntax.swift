@@ -82,8 +82,10 @@ package enum WiredSystemSyntax {
             /// The struct with its members, its @Outputs methods and its claims blanked out. Every source offset is the
             /// author's, so a diagnostic of the own part points at the authored code.
             package let view: StructDeclSyntax
-            /// The process runs on its own machine, so it needs the enclosing settings on every turn.
+            /// The own machine reads the enclosing settings on every turn and in every input domain.
             package let carriesConfiguration: Bool
+            /// The own part has a `@Process`: its machine's actions include the process turns.
+            package let hasProcess: Bool
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
             package let actions: [String]
             /// The argument label of each parameter of each action in `actions`, `nil` for `_`.
@@ -105,7 +107,7 @@ package enum WiredSystemSyntax {
         package let passthroughs: [Passthrough]
         package let claims: [Claim]
         package let own: Own?
-        package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.carriesConfiguration != true }
+        package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.hasProcess != true }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
     }
@@ -642,11 +644,10 @@ package enum WiredSystemSyntax {
         let labels = actions.map { action in
             action.signature.parameterClause.parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }
         }
-        let omitted = hasProcess ? removed.subtracting(settings) : removed
-        let view = try blanked(system, removing: omitted.union(users.helpers), emptying: users.actions)
+        let view = try blanked(system, removing: removed.subtracting(settings).union(users.helpers), emptying: users.actions)
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
         if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
-        return System.Own(view: view, carriesConfiguration: hasProcess && !settings.isEmpty,
+        return System.Own(view: view, carriesConfiguration: !settings.isEmpty, hasProcess: hasProcess,
                           actions: names, actionLabels: labels, outputs: requests.found)
     }
 
