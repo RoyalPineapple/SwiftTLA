@@ -1,7 +1,5 @@
-import Foundation
 import SwiftTLA
 import SwiftTLAMacros
-import UpstreamParity
 
 @TLAModel
 struct TraceReplayCounter {
@@ -9,7 +7,9 @@ struct TraceReplayCounter {
 
     @Action mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
     @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
+}
 
+extension TraceReplayCounter {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("infinite", label: "Infinite", checking: [], expectingViolations: [.BelowThree])]
     }
@@ -21,7 +21,9 @@ struct TraceReplayInitialFailure {
 
     @Action mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
     @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
+}
 
+extension TraceReplayInitialFailure {
     static func scenarios() -> [CheckRequest<Machine>] {
         [
             .init("initialFailure", label: "Initial failure", checking: [], expectingViolations: [.BelowThree]),
@@ -60,7 +62,9 @@ struct TraceReplayDeadlock {
         try #when(x < 0)
         x += 1
     }
+}
 
+extension TraceReplayDeadlock {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("deadlock", label: "Deadlock", checking: [], deadlock: .violated)]
     }
@@ -75,14 +79,10 @@ struct TraceReplayQueries {
     @TLAName("Started") @Reachable var started: Bool { x == 0 }
     @TLAName("ReachedTwo") @Reachable var reachedTwo: Bool { x == 2 }
     @TLAName("Later") @Reachable var later: Bool { x == 4 }
+}
 
+extension TraceReplayQueries {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("mixedQueries", label: "Mixed queries", checking: [.Started, .ReachedTwo, .Later], expectingViolations: [.BelowThree])]
     }
-}
-
-func decisiveTraceData() throws -> Data {
-    try Data(contentsOf: URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Fixtures/FiniteGraph/TLCTrace/violation-counterexample.json"))
 }

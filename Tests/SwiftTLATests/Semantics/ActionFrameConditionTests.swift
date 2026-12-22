@@ -40,13 +40,17 @@ struct ActionFrameConditionTests {
         }
         #expect(left != right)
 
-        let renderer = TLAEmitter(moduleName: spec.name, reservedNames: [],
-            layout: compiled.layout, bindings: compiled.bindings,
-            operators: compiled.semantics.operators,
-            actions: compiled.semantics.behavior.actions, functions: [])
-        let rendered = try renderer.action(action.body)
-        #expect(rendered.contains("UNCHANGED left"))
-        #expect(rendered.contains("UNCHANGED right"))
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Selection {
+                private(set) var left = 0
+                private(set) var right = 0
+                @Action mutating func stay() throws {
+                    let selected = try #oneOf(Set([0]))
+                    try #when(selected == 0)
+                }
+            }
+            """, declaration: "Selection")
+        #expect(try turn.definition("stay") == #"\E selected \in {0} : selected = 0 /\ UNCHANGED <<left, right>>"#)
     }
 
     @Test("every enabled branch must account for every model variable")
@@ -75,6 +79,21 @@ struct ActionFrameConditionTests {
             at: "actions.step.body")
     }
 
+    @Test("A checked turn supplies the whole frame and cannot be nested behind a disabled guard")
+    func authoredTurnRequiresWholeAction() throws {
+        let variables = [NamedVar(name: "value", initial: .int(0))]
+        let turn = ActionExpr.authoredTurn(.init(index: 1, method: "advance", identity: "counter"))
+        let complete = ActionNormalization.complete(turn, variables: variables)
+        #expect(complete == turn)
+        try ActionNormalization.verifyComplete(complete, variables: variables, at: "actions.advance.body")
+
+        let nested = ActionExpr.and(.guard_(.value(.bool(false))), turn)
+        let normalized = ActionNormalization.complete(nested, variables: variables)
+        #expect(throws: CompilationDiagnostic.self) {
+            try ActionNormalization.verifyComplete(normalized, variables: variables, at: "actions.advance.body")
+        }
+    }
+
     @Test("Terminal normalization retains the hidden program-counter frame")
     func terminalRequiresHiddenControlFrame() throws {
         let variables = [
@@ -96,9 +115,7 @@ struct ActionFrameConditionTests {
     @Test("Frame completion preserves shared effects and short-circuited continuations")
     func completionKeepsEffectOrder() {
         let variables = [NamedVar(name: "value", initial: .int(0))]
-        let register = CheckingRegisterReference(name: "visits")
-        let write = ActionExpr.guard_(.setCheckingRegister(register,
-            .add(.checkingRegister(register), .int(1))))
+        let write = ActionExpr.guard_(.printT(.variable("value")))
         let assignment = ActionExpr.assign(.named("value"), .int(1))
         let disabled = ActionExpr.guard_(.bool(false))
         let action = ActionExpr.and(write, .or(assignment, disabled))

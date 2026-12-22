@@ -1,126 +1,107 @@
+import SwiftTLAExport
 import Testing
 import TLAPlusSyntax
-@testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct TypedIRExprRenderingTests {
-    @Test("Quantifiers, comprehensions and ordered CASE remain structured under a tuple")
+    @Test("Quantifiers, comprehensions and ordered branches remain structured under a tuple")
     func nestedOperands() throws {
-        let compiled = try TLASpec(name: "Operands", variables: [], actions: [], invariants: []).compile()
-        let item = BinderID(ordinal: 0)
-        let renderer = TLAEmitter(moduleName: "Operands", reservedNames: [], layout: compiled.layout,
-            bindings: .init(binders: [item: "item"]), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
-        let one = IRExpr.value(.integer(1))
-        let two = IRExpr.value(.integer(2))
-        let three = IRExpr.value(.integer(3))
-        let yes = IRExpr.value(.boolean(true))
-        let domain = IRExpr(operation: .setLiteral, children: [two, one])
-        let matches = IRExpr(operation: .equal, children: [.boundValue(item), two])
-        let filter = IRExpr.setFilter(domain, item, matches)
-        let map = IRExpr.setMap(.boundValue(item), item, domain)
-        let all = IRExpr(operation: .forAll(item), children: [filter, matches])
-        let ordered = IRExpr.caseExpr(.init(condition: yes, value: one), [.init(condition: yes, value: two)], otherwise: three)
-        let expression = IRExpr(operation: .tupleLiteral, children: [map, all, ordered])
-
-        let syntax = try renderer.stateSource(expression).expression
+        let item = TLAName("item")!, member = TLAName("member")!
+        let domain = TLA.set([.int(1), .int(2)])
+        let matches = TLA.infix(.equal, .name(item), .int(2))
+        let filter = TLA.filter(item, in: domain, matches)
+        let map = TLA.map(.name(item), item, in: domain)
+        let all = TLA.quantified(.forAll, member, in: filter, .infix(.equal, .name(member), .int(2)))
+        let ordered = TLA.ifThenElse(.bool(true), .int(1), .ifThenElse(.bool(true), .int(2), .int(3)))
+        let syntax = TLA.tuple([map, all, ordered]).syntax
         #expect(syntax.is(TupleExprSyntax.self))
         #expect(syntax.operands[0].is(SetOfAllExprSyntax.self))
-        #expect(syntax.operands[1].is(ParenExprSyntax.self) && syntax.operands[2].is(ParenExprSyntax.self))
-        #expect(syntax.operands[1].operands.first?.is(BoundQuantifierExprSyntax.self) == true)
-        let conditional = try #require(syntax.operands[2].operands.first)
-        #expect(conditional.is(IfExprSyntax.self))
-        #expect(conditional.operands.last?.is(CaseExprSyntax.self) == true)
+        #expect(syntax.operands[1].is(BoundQuantifierExprSyntax.self))
+        #expect(syntax.operands[2].is(IfExprSyntax.self))
+        #expect(syntax.operands[2].operands.last?.is(IfExprSyntax.self) == true)
         #expect(syntax.description ==
-            #"<<{item : item \in {1, 2}}, (\A item \in {item \in {1, 2} : (item = 2)} : (item = 2)), (IF TRUE THEN 1 ELSE CASE TRUE -> 2 [] OTHER -> 3)>>"#)
+            #"<<{item : item \in {1, 2}}, \A member \in {item \in {1, 2} : item = 2} : member = 2, IF TRUE THEN 1 ELSE IF TRUE THEN 2 ELSE 3>>"#)
     }
 
     @Test("Configured words stay typed through the arithmetic call and ordered set operands")
     func configuredWords() throws {
-        let compiled = try TLASpec(name: "Wire", variables: [], actions: [], invariants: []).compile()
-        var renderer = TLAEmitter(moduleName: "Wire", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
-        renderer.configuredInt64 = .init(prefix: "Wire")
-        let ten = IRExpr.value(.integer(10))
-        let two = IRExpr.value(.integer(2))
-        let negative = IRExpr.value(.integer(-1))
-        let sum = IRExpr(operation: .add, children: [ten, negative])
-        let syntax = try renderer.stateSource(sum).expression
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Wire {
+                private(set) var maximum = 9_223_372_036_854_775_807
+                private(set) var sum = 10 + -1
+                private(set) var set: Set<Int> = [2, 10, -1]
+            }
+            """, declaration: "Wire")
+        let initial = try turn.expression("Init")
+        let syntax = try #require(initial.operands.first { $0.operands.first?.trimmedDescription == "sum" }?.operands.last)
         let tag = "\"__SwiftTLA_UTF8_V1__INT64\""
         let minusOne = "<<\(tag), -1, 65535, 65535, 65535>>"
         let positiveTen = "<<\(tag), 0, 0, 0, 10>>"
         let positiveTwo = "<<\(tag), 0, 0, 0, 2>>"
         #expect(syntax.is(OperatorApplicationExprSyntax.self))
-        #expect(syntax.operands.dropFirst().allSatisfy { $0.is(TupleExprSyntax.self) })
-        #expect(syntax.description == "WireAdd(\(positiveTen), \(minusOne))")
+        #expect(syntax.operands.suffix(2).allSatisfy { $0.is(TupleExprSyntax.self) })
+        #expect(syntax.trimmedDescription == "__SwiftIntAdd(\(positiveTen), \(minusOne))")
 
-        let set = IRExpr(operation: .setLiteral, children: [two, ten, negative])
-        let written = try renderer.stateSource(set).expression
+        let written = try #require(initial.operands.first { $0.operands.first?.trimmedDescription == "set" }?.operands.last)
         #expect(written.is(SetEnumerationExprSyntax.self))
         #expect(written.operands.count == 3 && written.operands.allSatisfy { $0.is(TupleExprSyntax.self) })
-        #expect(written.description == "{\(minusOne), \(positiveTen), \(positiveTwo)}")
+        #expect(written.trimmedDescription == "{\(positiveTwo), \(positiveTen), \(minusOne)}")
     }
 
     @Test("An emitted assignment and its temporal action frame keep the typed variable operand")
-    func actionAndTemporalFrame() throws {
-        let compiled = try TLASpec(name: "Frame", variables: [.init(name: "flag", initial: .bool(false))],
-            actions: [], invariants: []).compile()
-        let id = try #require(compiled.layout.variables.first?.id)
-        let renderer = TLAEmitter(moduleName: "Frame", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
-        let assignment = try renderer.actionSource(.assign(id, .value(.boolean(true)))).expression
+    func generatedAssignmentAndFrame() throws {
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Flag {
+                private(set) var flag = false
+                @Action mutating func set() { flag = true }
+            }
+            """, declaration: "Flag")
+        let assignment = try turn.expression("set")
         #expect(assignment.operatorText == "=")
         #expect(assignment.operands.first?.operatorText == "'")
-        #expect(assignment.description == "flag' = TRUE")
-
-        let step = IRExpr(operation: .stutteringStep, children: [.stateVariable(id), .value(.boolean(true))])
-        let predicate = CompiledStateQuery(expression: step, enabledActions: [])
-        let temporal = try renderer.temporalSource(.always(predicate)).expression
+        #expect(assignment.trimmedDescription == "flag' = TRUE")
+        let temporal = try #require(try turn.expression("Spec").operands.last)
         #expect(temporal.operatorText == "[]" && temporal.operands.first?.is(ActionExprSyntax.self) == true)
-        #expect(temporal.operands.first?.operands.allSatisfy { $0.is(ParenExprSyntax.self) } == true)
-        #expect(temporal.description == "[][(IF (flag = (flag)') THEN TRUE ELSE TRUE)]_(flag)")
+        #expect(temporal.operands.first?.operands.map(\.trimmedDescription) == ["Next", "flag"])
+        #expect(temporal.trimmedDescription == "[][Next]_flag")
     }
 
     @Test("An existential action retains its LET, conditional and conjunction as nested operands")
     func compoundAction() throws {
-        let compiled = try TLASpec(name: "Compound", variables: [.init(name: "flag", initial: .bool(false))],
-            actions: [], invariants: []).compile()
-        let flag = try #require(compiled.layout.variables.first?.id)
-        let choice = BinderID(ordinal: 0)
-        let saved = BinderID(ordinal: 1)
-        let renderer = TLAEmitter(moduleName: "Compound", reservedNames: [], layout: compiled.layout,
-            bindings: .init(binders: [choice: "choice", saved: "saved"]),
-            operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
-        let yes = IRExpr.value(.boolean(true))
-        let domain = IRExpr.value(.set([.boolean(false), .boolean(true)]))
-        let action: IRAction = .existsAction(choice, domain,
-            .define(.local(saved), .boundValue(choice),
-                .ifElse(yes, .and(.assign(flag, .boundValue(saved)), .guard_(yes)), .unchanged(flag))))
-        let syntax = try renderer.actionSource(action).expression
-        let existential = try #require(syntax.operands.first)
-        let definition = try #require(existential.operands.last?.operands.first)
-        let conditional = try #require(definition.operands.last?.operands.first)
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Compound {
+                private(set) var flag = false
+                @Action mutating func advance() throws {
+                    let choice = try #oneOf([false, true])
+                    let saved = choice
+                    if true { flag = saved; try #when(true) }
+                }
+            }
+            """, declaration: "Compound")
+        let existential = try turn.expression("advance")
+        let definition = try #require(existential.operands.last)
+        let conditional = try #require(definition.operands.last)
         #expect(existential.is(BoundQuantifierExprSyntax.self))
         #expect(definition.is(LetExprSyntax.self))
         #expect(conditional.is(IfExprSyntax.self))
-        #expect(conditional.operands[1].operands.first?.operands.first?.operatorText == "/\\")
-        #expect(syntax.description ==
-            #"(\E choice \in {FALSE, TRUE}: (LET saved == choice IN (IF TRUE THEN ((flag' = saved /\ TRUE)) ELSE (UNCHANGED flag))))"#)
+        #expect(conditional.operands[1].operatorText == "/\\")
+        #expect(existential.trimmedDescription ==
+            #"\E choice \in {FALSE, TRUE} : LET saved == choice IN IF TRUE THEN TRUE /\ flag' = saved ELSE UNCHANGED flag"#)
     }
 
     @Test("A fallible child keeps the compound action layout in the syntax tree")
     func compoundWithCheckedOperand() throws {
-        let compiled = try TLASpec(name: "Checked", variables: [.init(name: "count", initial: .int(0))],
-            actions: [], invariants: []).compile()
-        let count = try #require(compiled.layout.variables.first?.id)
-        let renderer = TLAEmitter(moduleName: "Checked", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
-        let zero = IRExpr.value(.integer(0))
-        let division = IRExpr(operation: .integerDivide, resultType: .int, children: [.value(.integer(1)), zero])
-        let assignment = IRAction.assign(count, division)
-        let action = IRAction.and(.unchanged(count), assignment)
-        let result = try renderer.actionSource(action)
-        #expect(result.expression.is(ParenExprSyntax.self))
-        #expect(result.description == "(UNCHANGED count /\\ \(try renderer.action(assignment)))")
-        #expect(result.description.contains(" ELSE FALSE)"))
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct Checked {
+                private(set) var count = 0
+                private(set) var stable = false
+                @Action mutating func divide() { count = 1 / 0 }
+            }
+            """, declaration: "Checked")
+        let action = try turn.expression("divide")
+        #expect(action.is(IfExprSyntax.self))
+        #expect(action.operands[1].operatorText == "/\\")
+        #expect(action.operands[1].operands.map(\.trimmedDescription) == ["count' = SwiftDiv(1, 0)", "UNCHANGED stable"])
+        #expect(action.operands[2].trimmedDescription == "FALSE")
+        #expect(try turn.definition(turn.safety("divide")) == "0 /= 0")
     }
 }

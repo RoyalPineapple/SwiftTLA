@@ -1,13 +1,12 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 
 /// Replays a TLC counterexample against the generated machine only at the
 /// comparison boundary; neither evidence producer reads the other engine.
 package enum TLCWitnessVerification {
     package static func verifySampled<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, caseID: String,
-        oracle: URL, rendered: RenderedSpecification
+        oracle: URL, rendered: any GraphSpecification
     ) throws {
         guard case .simulation(_, let maximumDepth) = scenario.checkingMode,
               !report.graphComplete, report.caseID == caseID,
@@ -26,14 +25,15 @@ package enum TLCWitnessVerification {
             throw ValidationEvidenceComparisonError.invalidEvidence("sampled TLC process outcome")
         }
         let trace = try Data(contentsOf: root.appendingPathComponent("counterexample.json"))
-        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replaySampledCounterexample(
+        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64,
+                position: rendered.positionProjection).replaySampledCounterexample(
             trace, initialMachines: scenario.initialMachines(), renderedActions: rendered.actions,
             maximumDepth: maximumDepth, checkingDeadlock: false)
         let stdout = try String(contentsOf: root.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
         guard stdout.split(whereSeparator: \.isNewline).contains(where: {
-            $0 == "Error: Invariant \(name) is violated."
+            $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
                 || (replay.trace.steps.count == 1
-                    && $0 == "Error: Invariant \(name) is violated by the initial state:")
+                    && $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
         }), try replay.final.violatedInvariants(checking: [property],
             atLevel: replay.trace.steps.count).contains(property) else {
             throw ValidationEvidenceComparisonError.invalidEvidence("false sampled TLC invariant witness")
@@ -43,7 +43,7 @@ package enum TLCWitnessVerification {
     @discardableResult
     package static func verifyPartial<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, exitStatus: Int,
-        oracle: URL, rendered: RenderedSpecification
+        oracle: URL, rendered: any GraphSpecification
     ) throws -> Int {
         guard !report.graphComplete else {
             throw ValidationEvidenceComparisonError.invalidEvidence("partial witness selection")
@@ -54,7 +54,7 @@ package enum TLCWitnessVerification {
 
     package static func verifyChecked<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, caseID: String,
-        oracle: URL, rendered: RenderedSpecification
+        oracle: URL, rendered: any GraphSpecification
     ) throws {
         guard report.graphComplete else {
             throw ValidationEvidenceComparisonError.invalidEvidence("checked witness selection")
@@ -92,7 +92,7 @@ package enum TLCWitnessVerification {
 
     private static func verify<Scenario: ModelValidationScenario>(
         scenario: Scenario, report: GeneratedTLCOracleReport, exitStatus: Int,
-        root: URL, rendered: RenderedSpecification
+        root: URL, rendered: any GraphSpecification
     ) throws -> Int {
         let names = scenario.formalPropertyNames
         guard report.scenario == scenario.name,
@@ -105,7 +105,8 @@ package enum TLCWitnessVerification {
         guard let trace = try? Data(contentsOf: traceURL), !trace.isEmpty else {
             throw ValidationEvidenceComparisonError.invalidEvidence("missing TLC counterexample")
         }
-        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replayCounterexample(
+        let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64,
+                position: rendered.positionProjection).replayCounterexample(
             trace, initialMachines: scenario.initialMachines(), renderedActions: rendered.actions,
             maximumStates: report.maximumStates, checkingDeadlock: exitStatus == 11, globalFreeze: scenario.checking.globalFreeze)
 
@@ -121,9 +122,9 @@ package enum TLCWitnessVerification {
         let stdout = try String(contentsOf: root.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
         let reported = rendered.invariantNames.union(rendered.reachabilityNames).filter { name in
             stdout.split(whereSeparator: \.isNewline).contains {
-                $0 == "Error: Invariant \(name) is violated."
+                $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
                     || (replay.trace.steps.count == 1
-                        && $0 == "Error: Invariant \(name) is violated by the initial state:")
+                        && $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
             }
         }
         guard reported.count == 1, let name = reported.first,

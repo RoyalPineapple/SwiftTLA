@@ -24,34 +24,73 @@ import UpstreamParity
         #expect(entry.snapshot == snapshot)
     }
 
+    @Test("A rejected divisor never runs and both valid alternatives remain available")
+    func choiceSafetyIsLocalToEachAlternative() throws {
+        let start = try GuardedDivisionChoices.Machine.makeMachine()
+        let next = try start.successors(for: .divide)
+        #expect(next.map(\.state.result).sorted() == [3, 6])
+        #expect(start.state.result == 0)
+        let turn = try CheckedTurn(machine: GuardedDivisionChoices.Machine.self, in: fixture)
+        let action = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("divide == ") })
+        #expect(action.contains(#"\E divisor \in 0..2"#))
+        #expect(action.contains("IF divisor /= 0 THEN"))
+        #expect(action.contains("ELSE FALSE"))
+        #expect(turn.bundle.cfg.contains("INVARIANT divide_defined"))
+    }
+
+    @Test("The nested choice keeps the failing route and its ordered writes")
+    func checkedNestedChoice() throws {
+        let turn = try CheckedTurn(machine: Model.Machine.self, in: fixture)
+        #expect(!TLAPlusParser.Parser.parse(source: turn.bundle.tla).hasError)
+        let failures = try turn.choiceFailures("nested")
+        let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failures) == ") })
+        #expect(report.contains("UNION"))
+        #expect(report.contains("choices |-> <<route>>"))
+        #expect(report.contains("branch |-> <<0, 0>>"))
+        #expect(report.contains("divisionByZero"))
+        let action = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("nested == ") })
+        #expect(action.contains("THEN"))
+        #expect(action.contains("ELSE FALSE"))
+        #expect(action.contains("result' = 23"))
+        #expect(!action.contains("IF nested_safe"))
+    }
+
     @Test("Configured TLC checks reached history, skipped arms and the unchanged sibling relation",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredReachedWriteHistory() throws {
-        let model = try compiledFixture(Model.self, in: fixture)
-        let bundle = try model.render().tlaBundle
+        let turn = try CheckedTurn(machine: Model.Machine.self, in: fixture)
+        let bundle = turn.bundle
+        let failures = try turn.choiceFailures("nested")
+        func reports(_ action: String, argument: String = "") throws -> String {
+            try [turn.sites(action), turn.failure(action), turn.before(action)]
+                .map { $0 + argument }.joined(separator: ", ")
+        }
         let root = bundle.root.tla
         let probe = "ScheduledWriteHistoryProbe"
         let body = #"""
             ---- MODULE \#(probe) ----
             EXTENDS \#(bundle.root.name), Sequences, FiniteSets, TLC
-            Correct(rows, ordinal, arm, targets, values) ==
-                IF Len(rows) # 1 THEN FALSE ELSE
-                LET event == rows[1]
-                    prefix == event.before
+            Correct(event, payload, written, ordinal, arm, choices, targets, values) ==
+                LET prefix == event.before
                 IN /\ event.action = ordinal /\ event.branch = arm /\ event.target = 3
-                   /\ event.payload = <<"divisionByZero">>
+                   /\ event.choices = choices
+                   /\ payload = <<"divisionByZero", <<0>>>>
                    /\ [i \in 1..Len(prefix) |-> prefix[i].target] = targets
-                   /\ [i \in 1..Len(prefix) |-> prefix[i].value] = values
+                   /\ written = values
                    /\ Cardinality({prefix[i].binding : i \in 1..Len(prefix)} \cup {event.site}) = Len(prefix) + 1
             ExpectedHistory ==
-                /\ Correct(__SwiftTLAActionFailureHistory0, 0, 0, <<0, 2, 1>>, <<7, TRUE, 7>>)
-                /\ Correct(__SwiftTLAActionFailureHistory1(7), 1, 0, <<0, 2, 1>>, <<7, TRUE, 7>>)
-                /\ Correct(__SwiftTLAActionFailureHistory2, 2, 0, <<0, 0, 2, 1>>, <<5, 7, TRUE, 7>>)
-                /\ Correct(__SwiftTLAActionFailureHistory3(7), 3, 0, <<0, 0, 2, 1>>, <<5, 7, TRUE, 7>>)
-                /\ __SwiftTLAActionFailureHistory1(8) = <<>>
-                /\ __SwiftTLAActionFailureHistory3(8) = <<>>
-                /\ IF unread THEN __SwiftTLAActionFailureHistory4 = <<>>
-                   ELSE Correct(__SwiftTLAActionFailureHistory4, 4, 2, <<0, 2, 1>>, <<4, TRUE, 1>>)
+                /\ ~\#(try turn.safety("literalUnique")) /\ ~\#(try turn.safety("literalRepeated"))
+                /\ ~\#(try turn.safety("parameterUnique"))(7) /\ ~\#(try turn.safety("parameterRepeated"))(7)
+                /\ Correct(\#(try reports("literalUnique")), 0, <<>>, <<>>, <<0, 2, 1>>, <<7, TRUE, 7>>)
+                /\ Correct(\#(try reports("parameterUnique", argument: "(7)")), 1, <<>>, <<>>, <<0, 2, 1>>, <<7, TRUE, 7>>)
+                /\ Correct(\#(try reports("literalRepeated")), 2, <<>>, <<>>, <<0, 0, 2, 1>>, <<5, 7, TRUE, 7>>)
+                /\ Correct(\#(try reports("parameterRepeated", argument: "(7)")), 3, <<>>, <<>>, <<0, 0, 2, 1>>, <<5, 7, TRUE, 7>>)
+                /\ \#(try turn.safety("parameterUnique"))(8)
+                /\ \#(try turn.safety("parameterRepeated"))(8)
+                /\ IF unread THEN \#(failures) = {}
+                   ELSE Cardinality(\#(failures)) = 1 /\
+                       (\A event \in \#(failures) : Correct(event.sites, event.payload, event.values,
+                           4, <<0, 0>>, <<0>>, <<0, 2, 1>>, <<4, TRUE, 1>>))
             Sibling == x' = 4 /\ y' = 2 /\ unread' /\ result' = 23
             ExpectedRelation ==
                 /\ ~ENABLED literalUnique /\ ~ENABLED literalRepeated
@@ -73,18 +112,18 @@ import UpstreamParity
         let baseline = try runner.runProbe(bundle: bundle, root: root, name: probe, probe: body, cfg: config,
             id: "scheduled-write-history")
         try #require(baseline.outcome == .completed, "\(baseline.output)")
-        let reordered = try reversingFormalPrefix(in: root)
+        let reordered = try reversingFormalPrefix(in: root, sites: turn.sites("literalUnique"))
         let mutant = try runner.runProbe(bundle: bundle, root: reordered, name: probe, probe: body, cfg: config,
             id: "scheduled-write-history-reordered")
         #expect(mutant.outcome == .safetyViolation, "\(mutant.output)")
         #expect(mutant.output.contains("Invariant ExpectedHistory is violated"), "\(mutant.output)")
     }
 
-    private func reversingFormalPrefix(in source: String) throws -> String {
+    private func reversingFormalPrefix(in source: String, sites: String) throws -> String {
         let parsed = TLAPlusParser.Parser.parse(source: source)
         try #require(!parsed.hasError)
         let history = try #require(parsed.module.units.compactMap { $0.as(TLAPlusSyntax.OperatorDeclSyntax.self) }
-            .first { $0.definedName == "__SwiftTLAActionFailureHistory0" })
+            .first { $0.definedName == sites })
         let visitor = DivisionByZeroHistoryPrefix(viewMode: .sourceAccurate)
         visitor.walk(history)
         try #require(visitor.tuples.count == 1)
@@ -105,11 +144,11 @@ private final class DivisionByZeroHistoryPrefix: TLAPlusSyntax.SyntaxVisitor {
     var tuples: [TLAPlusSyntax.TupleExprSyntax] = []
 
     override func visit(_ node: TLAPlusSyntax.RecordConstructorExprSyntax) -> TLAPlusSyntax.SyntaxVisitorContinueKind {
-        guard node.fields.first(where: { $0.name.text == "payload" })?.value.trimmedDescription == #"<<"divisionByZero">>"#,
+        guard node.fields.first(where: { $0.name.text == "target" })?.value.trimmedDescription == "3",
               let tuple = node.fields.first(where: { $0.name.text == "before" })?.value.as(TLAPlusSyntax.TupleExprSyntax.self),
               tuple.elements.allSatisfy({ element in
                   let record = element.expression.as(TLAPlusSyntax.RecordConstructorExprSyntax.self)
-                  return record?.fields.map(\.name.text) == ["binding", "target", "value"]
+                  return record?.fields.map(\.name.text) == ["binding", "target"]
               }) else { return .visitChildren }
         tuples.append(tuple)
         return .skipChildren

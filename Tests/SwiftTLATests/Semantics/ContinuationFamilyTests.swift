@@ -28,8 +28,8 @@ struct ContinuationFamilyTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredContinuations() throws {
         for input in ContinuationFamilyFixtures.cases {
-            let model = try CompiledModel(source: input.source, declarationNamed: input.modelName)
-            let result = try ContinuationFamilyProbe.configured(input, rendered: model.render())
+            let turn = try CheckedTurn(source: input.source, declaration: input.modelName)
+            let result = try ContinuationFamilyProbe.configured(input, turn: turn)
             try #require(result.outcome == .completed, "\(input.id): \(result.output)")
         }
         let seed = String(ContinuationFamilyFixtures.seed, radix: 16)
@@ -73,9 +73,9 @@ enum ContinuationFamilyProbe {
     }
 
     static func configured(
-        _ input: Case, rendered: RenderedSpecification, rootText: String? = nil, id: String? = nil
+        _ input: Case, turn: CheckedTurn, rootText: String? = nil, id: String? = nil
     ) throws -> (outcome: TLCExecutionOutcome, output: String) {
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let bundle = turn.bundle
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             throw ProbeError.missingCompilationProvenance
         }
@@ -85,7 +85,8 @@ enum ContinuationFamilyProbe {
         }
         func state(_ snapshot: Expected.Snapshot, prime: String = "") -> String {
             let fields: [(String, String)] = [
-                ("pc", String(reflecting: snapshot.position)), ("count", integer(snapshot.count)),
+                ("position", String(reflecting: snapshot.position)),
+                (input.variant == .plain ? "captured" : "handoff", snapshot.position == "collect" ? "None" : integer(snapshot.saved)), ("count", integer(snapshot.count)),
                 ("receipt", integer(snapshot.receipt)), ("finished", snapshot.finished ? "TRUE" : "FALSE"),
                 ("saved", integer(snapshot.saved))
             ]
@@ -94,8 +95,7 @@ enum ContinuationFamilyProbe {
         let sources = outcome.states.map { state($0) }
         let targets = outcome.states.map { state($0, prime: "'") }
         let actions = try Set(outcome.edges.map(\.action)).sorted().map { label in
-            let action = try #require(rendered.actions.first { $0.sourceName == label && $0.arguments.isEmpty })
-            return (label, action.emittedInvocationName)
+            (label, try turn.action(label))
         }
         let allowed = outcome.edges.map { "(\(sources[$0.source]) /\\ \(targets[$0.target]))" }
         var obligations = ["(Init <=> \(sources[0]))", "(" + sources.joined(separator: " \\/ ") + ")",
@@ -120,6 +120,7 @@ enum ContinuationFamilyProbe {
             ====
             """
         let cfg = """
+            CONSTANT None = None
             INIT Init
             NEXT Next
             CHECK_DEADLOCK FALSE

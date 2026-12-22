@@ -65,9 +65,20 @@ extension LinkedCopiesTests {
         try machine.step(.light(id: first))
         #expect(machine.snapshot.queues.map(\.count) == [1, 2])
         #expect(try machine._liveState.waiting)
+        #expect(try machine._liveState.$lamps[second]?.member.lit == true)
         #expect(try machine.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 0) == [.NoUnacceptedMessage])
         try machine.step(.replace(id: second))
         #expect(machine.snapshot.queues.map(\.count) == [1, 0])
         #expect(try !machine.refusesAFront())
+    }
+
+    @Test("A dictionary of doors carried to another role keeps the sender its owner marked")
+    func reassignedSender() throws {
+        let id = MemberID<HubLight>(number: 1)
+        var copies = LinkedCopies([id: HubLight()], role: "lights")
+        copies._mark(3)
+        let door = try #require(copies._assigned(to: "lamps")[id])
+        #expect(door.role == "lamps")
+        #expect(door.sender == 3)
     }
 }

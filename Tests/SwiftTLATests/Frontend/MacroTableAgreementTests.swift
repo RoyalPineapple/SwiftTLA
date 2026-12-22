@@ -92,6 +92,7 @@ struct MacroTableAgreementTests {
         case "memberAttribute": type is any MemberAttributeMacro.Type
         case "extension": type is any ExtensionMacro.Type
         case "peer": type is any PeerMacro.Type
+        case "body": type is any BodyMacro.Type
         case "accessor": type is any AccessorMacro.Type
         case "expression": type is any ExpressionMacro.Type
         case "declaration": type is any DeclarationMacro.Type
@@ -163,6 +164,8 @@ struct MacroTableAgreementTests {
         #expect(entries["TLAShared"]?.plugin == Self.declarationPlugin)
         #expect(entries["spec"] == nil)
         #expect(entries["TLAModel"]?.plugin == Self.modelPlugin)
+        #expect(entries["_TLAProcessWitness"]?.plugin == Self.modelPlugin)
+        #expect(entries["_TLAProcessWitness"]?.roles == ["body"])
     }
 
     @Test("a declaration that adds a conformance the host's table lacks is reported")

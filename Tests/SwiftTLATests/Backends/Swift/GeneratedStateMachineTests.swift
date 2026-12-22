@@ -1,11 +1,7 @@
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 import Foundation
+import SwiftTLACheckedModel
 import Testing
 @testable import SwiftTLA
-import SwiftTLAMacros
-import SwiftParser
-import SwiftSyntax
 
 struct GeneratedStateMachineTests {
     @Test("A process executes in an external consumer")
@@ -16,12 +12,13 @@ struct GeneratedStateMachineTests {
         #expect(build.output.split(whereSeparator: \.isNewline).contains("Primitive shadowing passed"))
     }
 
-    @Test("@TLAName on the process names the algorithm in the compiled description")
+    @Test("@TLAName on the external consumer's process retains the formal and display names")
     func processNameNamesTheAlgorithm() throws {
         let source = testSourceFile("../Fixtures/ExternalConsumerContracts/Sources/ProcessConsumer/main.swift")
-        let description = try CompiledModel(contentsOf: source, declarationNamed: "Counter").specification.description
-        #expect(description.algorithms.map(\.name) == ["counterAlgorithm"])
-        #expect(description.algorithms.map(\.displayName) == ["counterAlgorithm"])
+        let model = try checkedModel(source: String(contentsOf: source, encoding: .utf8), declaration: "Counter", file: source.path)
+        #expect(model.processes.map(\.name.swift) == ["count"])
+        #expect(model.processes.map(\.formalName) == ["counterAlgorithm"])
+        #expect(model.processes.map { $0.name.displayLabel ?? $0.formalName } == ["counterAlgorithm"])
     }
 
     @Test("@TLAModel generates a parameterized action")
@@ -36,9 +33,9 @@ struct GeneratedStateMachineTests {
         var enabled = try ThreeParameterActionMachine.Machine.makeMachine()
         try enabled.step(.transfer(source: 2, destination: 20, amount: 200))
         #expect(enabled.state.value == 1)
-        // A struct model's action is still an atomic step when parsed; it becomes a formal action only when lowered.
-        #expect(try syntaxSource(ThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
-            .sourceAtomicSteps[0].bindings.map(\.name) == ["source", "destination", "amount"])
+        let turn = try CheckedTurn(machine: ThreeParameterActionMachine.Machine.self, in: "GeneratedStateMachineFixtures.swift")
+        let action = try #require(turn.checked.actions.first { $0.name.swift == "transfer" })
+        #expect(action.parameters.map(\.name.swift) == ["source", "destination", "amount"])
 
         var invalidMiddleParameter = try ThreeParameterActionMachine.Machine.makeMachine()
         let before = invalidMiddleParameter.state
@@ -57,7 +54,7 @@ struct GeneratedStateMachineTests {
             [.int(2), .int(10), .int(100)], [.int(2), .int(10), .int(200)],
             [.int(2), .int(20), .int(100)], [.int(2), .int(20), .int(200)]
         ]
-        let compilation = try syntaxSpecification(EndToEndThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
+        let turn = try CheckedTurn(machine: EndToEndThreeParameterActionMachine.Machine.self, in: "GeneratedStateMachineFixtures.swift")
         let machine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
         let initialTransitions = try #require(graph.transitions[machine.snapshot])
@@ -74,13 +71,11 @@ struct GeneratedStateMachineTests {
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 30, amount: 200)) == false)
 
-        let renderedCalls = try compilation.productExport().actions
-        #expect(renderedCalls.map(\.sourceName) == Array(repeating: "transfer", count: 8))
-        #expect(renderedCalls.map(\.arguments) == expectedArguments)
-        #expect(renderedCalls.map(\.renderedName) == [
-            "transfer__0_0_0", "transfer__0_0_1", "transfer__0_1_0", "transfer__0_1_1",
-            "transfer__1_0_0", "transfer__1_0_1", "transfer__1_1_0", "transfer__1_1_1"
-        ])
+        let exportedName = try turn.action("transfer")
+        #expect(try initialActions.map { try machine.formalCall(for: $0).name } == Array(repeating: exportedName, count: 8))
+        #expect(try turn.definition("Next") ==
+            #"\E source \in {1, 2} : \E destination \in {10, 20} : \E amount \in {100, 200} : transfer(source, destination, amount)"#)
+        #expect(try turn.definition(exportedName) == "value' = source + destination + amount")
 
         var generatedMachine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let before = generatedMachine.state

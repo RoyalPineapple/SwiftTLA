@@ -17,11 +17,11 @@ tick ==
 ring ==
     /\ position = "ring"
     /\ rung' = TRUE
-    /\ position' = "finished"
+    /\ position' = "Done"
     /\ UNCHANGED left
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -29,7 +29,7 @@ Next ==
     \/ ring
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(tick) /\ WF_vars(ring)
+Spec == Init /\ [][Next]_vars /\ WF_vars(tick \/ ring)
 
 ringsOnlyAtZero == ~rung \/ left = 0
 
@@ -38,5 +38,5 @@ ringsAtLast == <>rung
 TypeOK ==
     /\ left \in Int
     /\ rung \in BOOLEAN
-    /\ position \in {"tick", "ring", "finished"}
+    /\ position \in {"tick", "ring", "Done"}
 ====

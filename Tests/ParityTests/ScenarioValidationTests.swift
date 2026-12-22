@@ -62,11 +62,11 @@ private struct SafetyBudget {
 
 private let safetySearches: [String: SafetyBudget] = [
     "nano-small": .init(maximumStates: 10_000, starts: 1,
-        properties: ["TypeInvariant", "SafetyInvariant"], expected: (3_003, 6_082), view: "__SwiftTLAView0"),
+        properties: ["TypeInvariant", "SafetyInvariant"], expected: (3_003, 6_082), view: "ledgerAndMessages"),
     "nano-medium": .init(maximumStates: 1_000_000, starts: 1,
-        properties: ["TypeInvariant", "SafetyInvariant"], expected: (529_243, 1_117_390), view: "__SwiftTLAView0"),
+        properties: ["TypeInvariant", "SafetyInvariant"], expected: (529_243, 1_117_390), view: "ledgerAndMessages"),
     "nano-large": .init(maximumStates: 120_130_844, starts: 1,
-        properties: ["TypeInvariant", "SafetyInvariant"], expected: nil, view: "__SwiftTLAView0"),
+        properties: ["TypeInvariant", "SafetyInvariant"], expected: nil, view: "ledgerAndMessages"),
     "dijkstra-mutex-0": .init(maximumStates: 40_000_000, starts: 4,
         properties: ["MutualExclusion"], expected: (33_288_512, 146_157_712)),
     "elevator-safety-medium": .init(maximumStates: 25_000_000, starts: 19_683,
@@ -97,12 +97,14 @@ private func exhaustSafety<Scenario: ModelValidationScenario>(
     let cfg = try #require(rendered.tlaBundle.root.cfg)
     if id == "boulanger" {
         let constraints = cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTRAINT ") }
-        try #require(constraints == ["CONSTRAINT StateConstraint"])
+        try #require(constraints == ["CONSTRAINT withinTicketBound"])
     }
     let views = cfg.split(separator: "\n").filter { $0.hasPrefix("VIEW ") }.map(String.init)
-    let expectedViews = budget.view.map { ["VIEW " + $0] } ?? []
+    let expectedViews = budget.view.map { ["VIEW \($0)"] } ?? []
     try #require(views == expectedViews)
-    if let view = budget.view {
+    if budget.view != nil {
+        let view = try #require(scenario.selectedViewName)
+        try #require(view == "ledgerAndMessages")
         // NanoBlockchain projects the ledger and messages. The name alone cannot identify that projection.
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("\(view) == ") }
         try #require(definitions.map(String.init) == ["\(view) == [ledgers |-> distributedLedger, received |-> received]"])

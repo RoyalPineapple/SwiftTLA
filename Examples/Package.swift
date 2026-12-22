@@ -22,7 +22,8 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Plugins/UpstreamModelPlugin", swiftSettings: settings),
         .target(name: "UpstreamPorts", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAMacros", package: "SwiftTLA"), "GermanProtocolTypes", "UpstreamModelPlugin"],
-            path: "Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings),
+            path: "Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings,
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]),
         .target(name: "PortRegistry", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), "UpstreamPorts", "GermanProtocolTypes",
             .product(name: "SwiftTLAStandardLibraries", package: "SwiftTLA"),
             .product(name: "SwiftTLAPortChecker", package: "SwiftTLA")]),

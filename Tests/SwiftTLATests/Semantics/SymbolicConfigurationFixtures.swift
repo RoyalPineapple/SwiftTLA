@@ -31,7 +31,9 @@ struct SymbolicConfigurationModel {
     @TLAName("InputElements") @Assumption var inputElements: Bool { Array.all(of: members).contains(input) }
 
     @TLAName("Elements") @Invariant var elements: Bool { Array.all(of: members).contains(sequence) }
+}
 
+extension SymbolicConfigurationModel {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [.init("example", label: "Example", configuration: try .init(members: [1, 2], input: [1, 2], limit: 1_000_000_000),
               checking: Set(Machine.Property.allCases))]

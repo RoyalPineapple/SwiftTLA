@@ -50,3 +50,52 @@ struct CollectionImages {
         sums = Set(sums.flatMap { value in [value, value + 1] })
     }
 }
+
+@TLAModel
+struct FilteredOffsets {
+    private(set) var chosen = 0
+
+    @Action mutating func select() {
+        let offsets = (3..<9).filter { index in index % 2 == 0 }
+        chosen = offsets[0] * 10 + offsets[2]
+    }
+}
+
+@TLAModel
+struct FilteredSetImages {
+    private(set) var image: Set<Int> = []
+
+    static func singletonImage(_ value: Int) -> Set<Int> {
+        Set([0, value, value + 1])
+    }
+
+    static func filteredImage() -> Set<Int> {
+        let candidates = (3..<9).filter { $0 % 2 == 0 }
+        return Set(candidates.flatMap { value in singletonImage(value) })
+    }
+
+    @Action mutating func collect() {
+        image = Self.filteredImage()
+    }
+}
+
+
+@TLAModel
+struct GenericPermutationImage {
+    let members: Set<Int>
+    private(set) var orderings: Set<[Int]> = []
+
+    private static func permutations<Element: Hashable>(_ members: Set<Element>) -> Set<[Element]> {
+        func permutationsOf(_ remaining: Set<Element>) -> Set<[Element]> {
+            guard !remaining.isEmpty else { return Set([[]]) }
+            return Set(remaining.flatMap { last in
+                permutationsOf(remaining.subtracting([last])).map { ordering in ordering + [last] }
+            })
+        }
+        return permutationsOf(members)
+    }
+
+    @Action mutating func collect() {
+        orderings = Self.permutations(members)
+    }
+}

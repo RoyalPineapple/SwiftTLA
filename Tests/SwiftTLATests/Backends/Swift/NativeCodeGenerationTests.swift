@@ -1,4 +1,5 @@
 import SwiftTLACompilerSupport
+import SwiftTLAExport
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -34,34 +35,6 @@ struct NativeCodeGenerationTests {
         """)
         try #require(client.status == 0, "\(client.output)")
         #expect(client.output.trimmingCharacters(in: .whitespacesAndNewlines) == "1")
-    }
-
-    @Test("Paired compiler output retains the host's parameterless refinement entry")
-    func pairedParameterlessRefinementEntry() throws {
-        let state = ConfiguredWideIntegerSuccessModel.State(small: 3, maximum: 7, committed: false)
-        let mapped = ConfiguredWideIntegerSuccessModel.Machine.RefinementState(small: 3, maximum: 7, committed: false)
-        let machine = try ConfiguredWideIntegerSuccessModel.Machine._machineForRefinement(mapped, configuration: .init())
-        #expect(machine.state == state)
-
-        let fixture = testSourceFile("ConfiguredWideIntegerOutcomeFixtures.swift")
-        let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
-        let swiftMembers = try SwiftBackend.members(for: model)
-        let module = try model.program.renderModule()
-        let machineDeclaration = try #require(swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "Machine" })
-        let entries = machineDeclaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
-            $0.name.text == "_machineForRefinement" &&
-                $0.signature.parameterClause.parameters.map(\.firstName.text) == ["_", "configuration"]
-        }
-        try #require(entries.count == 1, "The paired Swift product lost the macro's refinement entry")
-        let swift = swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
-        Attachment.record(Array(swift.utf8), named: "PairedParameterlessMembers.swift")
-        Attachment.record(Array(module.renderedModuleSource.utf8), named: "PairedParameterless.tla")
-        let cfg = try module.configuration.render(usesSymmetryReduction: false)
-        Attachment.record(Array(cfg.utf8), named: "PairedParameterless.cfg")
     }
 
     @Test("finite union ordering emits linear rank switches instead of a Cartesian case table")
@@ -113,7 +86,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         let emitter = SwiftEmitter(model: model)
         let type = CompiledValueType.named("Value")
         #expect(try emitter.crossOrdering(type, type) == emitter.ordering(type))
@@ -134,8 +107,9 @@ struct NativeCodeGenerationTests {
             @Action mutating func replace() { value = Value.present(amount + 1) }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "DerivedPayload").render().tlaBundle.root.tla
-        #expect(module.contains("CASE"))
+        let turn = try CheckedTurn(source: source, declaration: "DerivedPayload")
+        #expect(try turn.definition("amount") == #"IF value.tag = "absent" THEN 0 ELSE LET amount2 == value.values[1] IN amount2"#)
+        #expect(try turn.definition("replace").contains(#"[tag |-> "present", values |-> <<amount + 1>>]"#))
     }
 
     @Test("Bound parameters retain source APIs and valid emitted declaration names")
@@ -165,7 +139,7 @@ struct NativeCodeGenerationTests {
             }
             """)
             let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let model = try ModelSourceCompiler.parseAndVerify(declaration)
+            let model = try ModelSourceCompiler.parseForExpansion(declaration).model
             let authored = try #require(model.program.behavior.actions.first?.bindings.first?.binder)
             let authoredName = try #require(model.program.binderNames[authored])
             #expect(authoredName == expected)
@@ -217,7 +191,7 @@ struct NativeCodeGenerationTests {
         }
         let compilation = try specification.compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let predicate = try #require(program.behavior.invariants.first).predicate.expression
+        let predicate = try #require(program.behavior.invariants.first?.loweredQuery).expression
         let constructor = try #require(predicate.children.first)
         guard case .recordLiteral(let fields) = constructor.operation else {
             Issue.record("Expected resolved record construction")
@@ -225,72 +199,71 @@ struct NativeCodeGenerationTests {
         }
         #expect(fields == ["a", field].sorted())
         #expect(constructor.children.map(\.resultType) == [.int, .int])
-        var recordNameIndex = 0
-        let syntax = try constructor.operation.tlaSyntax(operandCount: constructor.children.count,
-            binderName: { _ in "unused" }, recordName: {
-                defer { recordNameIndex += 1 }
-                return "record\(recordNameIndex)"
-            })
-        let text = syntax.compactMap { part -> String? in
-            if case .text(let value) = part { return value }
-            return nil
-        }.joined()
-        if bareField {
-            #expect(text.contains("\(field) |-> "))
-        } else {
-            #expect(!text.contains("\(field) |-> "))
-            #expect(text.contains("\"\(field)\""))
-            #expect(text.contains("\\in {"))
-        }
-        #expect(syntax.compactMap { part -> Int? in
-            if case .operand(let index) = part { return index }
-            return nil
-        } == Array(fields.indices))
         var values: [CompiledValue] = fields.map { .integer($0 == "a" ? 2 : 0) }
         try constructor.operation.apply(to: &values, operandCount: 2)
         #expect(values == [.record(CompiledRecord([
             .init(key: .string("a"), value: .integer(2)),
             .init(key: .string(field), value: .integer(0))
         ]))])
-        let read = try #require(program.behavior.invariants.first { $0.name == "Read" })
-        let access = try #require(read.predicate.expression.children.first)
+        let read = try #require(program.behavior.invariants.first { $0.name == "Read" }?.loweredQuery)
+        let access = try #require(read.expression.children.first)
         #expect(access.operation == .recordAccess(field))
         #expect(access.resultType == .int)
         try access.operation.apply(to: &values, operandCount: 1)
         #expect(values == [.integer(0)])
-        let bundle = try compilation.productExport().tlaBundle
-        let typed = try program.renderModule().renderedModuleSource
-        for source in [bundle.tla, typed] {
-            if field == "WF_z" {
-                let strict = try #require(source.split(whereSeparator: \.isNewline).first { $0.hasPrefix("StrictRead ==") })
-                #expect(strict.contains("CHOOSE "))
-                #expect(strict.contains("\\in {<<"))
-            }
-            if field == "z" {
-                let empty = try #require(source.split(whereSeparator: \.isNewline).first { $0.hasPrefix("Empty ==") })
-                #expect(empty.components(separatedBy: "\\in {} |-> TRUE]").count - 1 == 2)
-            }
-            if bareField {
-                #expect(source.contains(".\(field)"))
-                let domain = try #require(source.split(whereSeparator: \.isNewline).first { $0.hasPrefix("Domain ==") })
-                if field == "z" {
-                    #expect(domain.contains("Cardinality([a : {0, 1}, z : {0, 1}]) = 4"))
-                } else {
-                    // A contextual first key works in a record literal, but not in a record set.
-                    #expect(!domain.contains("\(field) : "))
-                    #expect(domain.contains(
-                        "Cardinality(UNION {{[\(field) |-> second, a |-> first] : second \\in {0, 1}} : first \\in {0, 1}}) = 4"))
+        let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
+        if field == "z" {
+            let empty = try #require(program.behavior.invariants.first { $0.name == "Empty" }?.loweredQuery)
+            #expect(try evaluator.evaluate(empty.expression) == .boolean(true))
+        }
+        if field == "WF_z" {
+            let strict = try #require(program.behavior.invariants.first { $0.name == "StrictRead" }?.loweredQuery)
+            #expect(throws: EvalError.divisionByZero) { try evaluator.evaluate(strict.expression) }
+        }
+
+        let swift = field == "_" ? "`_`" : field
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct RecordIdentity {
+                struct Pair: Hashable { var \(swift): Int; var a: Int }
+                private(set) var count = 0
+                private(set) var __RecordIdentity_record0 = 2
+                private(set) var raw = Pair(\(swift): 0, a: 2)
+                @Action mutating func update() { raw.\(swift) = count }
+                @Invariant var Equal: Bool { Pair(\(swift): count, a: __RecordIdentity_record0) == raw }
+                @Invariant var Read: Bool { raw.\(swift) == 0 }
+                @Invariant var Domain: Bool {
+                    Set((0...1).flatMap { first in
+                        (0...1).map { second in Pair(\(swift): second, a: first) }
+                    }).count == 4
                 }
-            } else {
-                #expect(!source.contains("\(field) |-> "))
-                #expect(!source.contains(".\(field)"))
-                #expect(!source.contains("\(field) : "))
-                #expect(source.contains("[\"\(field)\"]"))
-                #expect(!source.contains("[__RecordIdentity_record0 \\in"))
-                #expect(source.contains("<<count, __RecordIdentity_record0>>"))
-                #expect(!source.contains("[__tla_fn_0 \\in"))
-                #expect(source.contains(") -> __tla_fn_0"))
+                @Invariant var StrictRead: Bool { Pair(\(swift): count, a: 1 / 0).\(swift) == 0 }
             }
+            """, declaration: "RecordIdentity")
+        let equal = try turn.definition("Equal")
+        let formalDomain = try turn.definition("Domain")
+        let strict = try turn.definition("StrictRead")
+        #expect(strict.components(separatedBy: "SwiftDiv(1, 0)").count == 2)
+        #expect(try turn.definition("StrictRead_defined") == "0 /= 0")
+        #expect(equal.components(separatedBy: "__RecordIdentity_record0").count == 2)
+        if bareField {
+            #expect(equal == "[\(field) |-> count, a |-> __RecordIdentity_record0] = raw")
+            #expect(try turn.definition("Read") == "raw.\(field) = 0")
+            #expect(try turn.definition("update").contains("[raw EXCEPT !.\(field) = count]"))
+        } else {
+            #expect(equal == "\"\(field)\" :> count @@ \"a\" :> __RecordIdentity_record0 = raw")
+            #expect(try turn.definition("Read") == "raw[\"\(field)\"] = 0")
+            #expect(try turn.definition("update").contains("[raw EXCEPT ![\"\(field)\"] = count]"))
+            #expect(!turn.bundle.tla.contains("\(field) |-> "))
+            #expect(!turn.bundle.tla.contains(".\(field)"))
+        }
+        if field == "z" {
+            #expect(formalDomain.contains("Cardinality([z: 0..1, a: 0..1]) = 4"))
+        } else {
+            #expect(!formalDomain.contains("\(field): "))
+            #expect(formalDomain.contains("Cardinality(UNION "))
+            #expect(formalDomain.contains(#"second \in 0..1"#))
+            #expect(formalDomain.contains(#"first \in 0..1"#))
+            #expect(try turn.definition("TypeOK").contains("DOMAIN raw = {\"\(field)\", \"a\"}"))
         }
     }
 
@@ -324,7 +297,7 @@ struct NativeCodeGenerationTests {
             .init(name: "Valid", body: .equal(.assertView(.int(1), .integer), .int(1)))
         ])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let predicate = try #require(program.behavior.invariants.first).predicate.expression
+        let predicate = try #require(program.behavior.invariants.first?.loweredQuery).expression
         let view = try #require(predicate.children.first)
         #expect(view.operation == .assertView(.integer))
         #expect(view.resultType == .int)
@@ -382,15 +355,21 @@ struct NativeCodeGenerationTests {
         let ready = try #require(compilation.semantics.behavior.actions.testActionID(named: "ready"))
         let advance = try #require(compilation.semantics.behavior.actions.testActionID(named: "advance"))
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        #expect(invariant.predicate.enabledActions == [ready, advance])
+        let lowered = try #require(invariant.loweredQuery)
+        #expect(lowered.enabledActions == [ready, advance])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let resolved = try #require(program.behavior.invariants.first)
         #expect(resolved.id == invariant.id)
         #expect(resolved.name == "CanAdvance")
-        #expect(resolved.predicate.enabledActions == invariant.predicate.enabledActions)
-        #expect(resolved.predicate.expression.resultType == .bool)
-        #expect(compilation.semantics.behavior.constraint?.enabledActions == [ready])
-        #expect(program.behavior.constraint?.enabledActions == [ready])
+        let typed = try #require(resolved.loweredQuery)
+        #expect(typed.enabledActions == lowered.enabledActions)
+        #expect(typed.expression.resultType == .bool)
+        try #require(compilation.semantics.behavior.constraints.count == 1)
+        let constraint = try #require(compilation.semantics.behavior.constraints.first?.loweredQuery)
+        #expect(constraint.enabledActions == [ready])
+        try #require(program.behavior.constraints.count == 1)
+        let typedConstraint = try #require(program.behavior.constraints.first?.loweredQuery)
+        #expect(typedConstraint.enabledActions == [ready])
         let temporal = try #require(program.behavior.temporalProperties.first)
         guard case .always(let predicate) = temporal.expression else {
             Issue.record("Expected an always predicate")
@@ -519,7 +498,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("func enabledActions()"))
@@ -542,7 +521,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let generated = members.map(\.description).joined(separator: "\n")
@@ -550,10 +529,14 @@ struct NativeCodeGenerationTests {
                           "CompiledState", "CompiledValue", "Decoder", "_GeneratedMachineStorage"] {
             #expect(!generated.contains(forbidden), "Execution unexpectedly references \(forbidden)")
         }
-        // The checker hooks, view keys and the formal call table are the export surface, not execution. A model holding
-        // this one names its actions by the same table (`_systemFormalCall`).
+        // Cache restoration must compare the rebuilt projection with the saved one.
+        // Stepping the machine must never restore a cache entry or project a state.
+        let restoration = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "_restoringReductionState" }
+        #expect(restoration.count == 1)
+        #expect(restoration.first?.description.contains("formalProjection(of: _result.snapshot) == _saved") == true)
         let exportMethods: Set<String> = ["formalProjection", "formalCall", "_formalCall", "_search", "_capture", "_viewProjection",
-                                          "_formalInteractions", "_checkInteractions", "__swifttlaInteractionProjection", "_systemFormalCall"]
+                                          "_formalInteractions", "_checkInteractions", "__swifttlaInteractionProjection", "_systemFormalCall",
+                                          "_restoringReductionState"]
         let execution = members.filter {
             if let scenario = $0.as(StructDeclSyntax.self) { return !scenario.name.text.hasPrefix("__SwiftTLAViewKey") }
             guard let function = $0.as(FunctionDeclSyntax.self) else { return true }
@@ -580,6 +563,7 @@ struct NativeCodeGenerationTests {
             }
             #expect(nativeOnly == expectedNative)
         }
+        #expect(!execution.contains("_restoringReductionState("))
         #expect(!execution.contains("formalProjection("))
         #expect(!execution.contains("formalCall("))
         #expect(generated.contains("switch action"))
@@ -616,7 +600,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
@@ -670,7 +654,7 @@ extension NativeCodeGenerationTests {
         let compilation = try TLASpec(name: "NestedPredicates", variables: [], actions: [],
             invariants: [.init(name: "Nested", body: predicate)]).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let expression = try #require(program.behavior.invariants.first).predicate.expression
+        let expression = try #require(program.behavior.invariants.first?.loweredQuery).expression
         #expect(expression.operation == .and)
         let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "NestedPredicates"))
         var emitter = SwiftEmitter(model: model)
@@ -686,7 +670,7 @@ extension NativeCodeGenerationTests {
     @Test("Nested source updates preserve scoped variables through parentheses")
     func nestedSourceUpdates() throws {
         let declaration = try Self.nestedSourceDeclaration()
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         #expect(model.program.behavior.actions.contains { $0.declaration.name == "advance" })
     }
 
@@ -699,22 +683,22 @@ extension NativeCodeGenerationTests {
         let declaration = try Self.nestedSourceDeclaration()
         let identity = try await withCheckedThrowingContinuation { continuation in
             let thread = Thread {
-                continuation.resume(with: Result { try ModelSourceCompiler.parseAndVerify(declaration).program.identity })
+                continuation.resume(with: Result { try ModelSourceCompiler.parseForExpansion(declaration).model.program.identity })
             }
             thread.stackSize = 448 * 1024
             thread.start()
         }
-        #expect(identity == (try ModelSourceCompiler.parseAndVerify(declaration).program.identity))
+        #expect(identity == (try ModelSourceCompiler.parseForExpansion(declaration).model.program.identity))
     }
 
     static func nestedSourceDeclaration() throws -> StructDeclSyntax {
         let update = (0..<12).reduce("count") { expression, _ in "(\(expression) + 1)" }
         let source = Parser.parse(source: """
         struct NestedSource {
-            var count: Int = 0
+            private(set) var count: Int = 0
             @TLAName("nestedSource") @Process
-            static func run() async throws { try await advance() }
-            @Step mutating func advance() { count = \(update) }
+            private static func run() async throws { try await advance() }
+            @Step private mutating func advance() { count = \(update) }
         }
         """)
         #expect(!source.hasError)

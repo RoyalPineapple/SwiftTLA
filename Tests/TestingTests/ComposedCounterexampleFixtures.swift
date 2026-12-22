@@ -40,12 +40,15 @@ struct BrokenDoorbell {
     @Invariant var oneChimePerRing: Bool { confirmed <= bell.presses }
 }
 
-@TLAModel
+@Outputs enum LeaseReply { case accepted }
+
+@TLAModel(outputs: LeaseReply.self)
 struct LeasePeer {
     private(set) var ownsLease = false
 
     @Action mutating func grant() throws {
         ownsLease = true
+        outputs.accepted()
     }
 }
 
@@ -54,6 +57,8 @@ struct SplitLease {
     private(set) var granted = false
     @Linked var left = LeasePeer()
     @Linked var right = LeasePeer()
+    private(set) var leftAccepted = false
+    private(set) var rightAccepted = false
 
     @Action mutating func issue() throws {
         try #when(!granted)
@@ -62,7 +67,22 @@ struct SplitLease {
         try $right.send(.grant) // Both peers get the same exclusive lease.
     }
 
-    @Invariant var exclusive: Bool { !look($left.ownsLease) || !look($right.ownsLease) }
+    @Outputs(of: \Self.$left)
+    private mutating func leftSaid(_ reply: LeaseReply) {
+        switch reply {
+        case .accepted: leftAccepted = true
+        }
+    }
+
+    @Outputs(of: \Self.$right)
+    private mutating func rightSaid(_ reply: LeaseReply) {
+        switch reply {
+        case .accepted: rightAccepted = true
+        }
+    }
+
+    /// The issuer must not receive two acceptances for this single non-revocable lease.
+    @Invariant var exclusive: Bool { !leftAccepted || !rightAccepted }
 }
 
 @Outputs enum RetryRequest { case ping }
@@ -70,6 +90,7 @@ struct SplitLease {
 
 @TLAModel(outputs: RetryRequest.self)
 struct RetryingClient {
+    @Temporal var finishes: TemporalProperty { .leadsTo(waiting, !waiting) }
     private(set) var waiting = false
 
     @Action mutating func begin() throws {
@@ -118,8 +139,6 @@ struct EndlessRetry {
         case .pong: try $client.send(.acknowledge)
         }
     }
-
-    @Temporal var finishes: TemporalProperty { .leadsTo(look($client.waiting), !look($client.waiting)) }
 }
 
 @TLAModel
@@ -147,6 +166,7 @@ struct PacketSource {
 
 @TLAModel
 struct PacketReceiver {
+    @Invariant var empty: Bool { last == 0 }
     private(set) var last = 0
 
     @Action mutating func record(@In(1...2) value: Int) {
@@ -175,8 +195,6 @@ struct ConfiguredLink {
         case .packet(let value): try $sink.send(.record(value: value))
         }
     }
-
-    @Invariant var empty: Bool { look($sink.last) == 0 }
 }
 
 @TLAModel(outputs: RetryRequest.self)
@@ -214,6 +232,7 @@ struct EchoLink {
 
 @TLAModel
 struct UnreliableChime {
+    @Invariant var once: Bool { heard <= 1 }
     private(set) var heard = 0
 
     @Action mutating func hear() throws {
@@ -237,8 +256,6 @@ struct UnreliableDoorbell {
         case .ring: try $chime.send(.hear)
         }
     }
-
-    @Invariant var once: Bool { look($chime.heard) <= 1 }
 }
 
 @TLAModel
@@ -260,7 +277,7 @@ struct InterruptedVisit {
         }
     }
 
-    @Invariant var noVisitors: Bool { look($visit.visits) == 0 }
+    @Invariant var noVisitors: Bool { pendingDeliveries.isEmpty && chime.heard == 0 }
 }
 
 @TLAModel
@@ -290,9 +307,10 @@ struct OwnedCascade {
     @Invariant var oneConfirmation: Bool { confirmed <= 1 }
 }
 
-/// Only the members hold state. A linked reply still has to reach the parent before it can send.
+/// A linked reply still has to reach the parent before it can send.
 @TLAModel
 struct VisitRelay {
+    private(set) var accepted = false
     @Linked var visit = FinishingVisit()
     @Linked var peer = LeasePeer()
 
@@ -303,7 +321,14 @@ struct VisitRelay {
         }
     }
 
-    @Invariant var noLease: Bool { !look($peer.ownsLease) }
+    @Outputs(of: \Self.$peer)
+    private mutating func peerSaid(_ reply: LeaseReply) {
+        switch reply {
+        case .accepted: accepted = true
+        }
+    }
+
+    @Invariant var noLease: Bool { !accepted }
 }
 
 @TLAModel

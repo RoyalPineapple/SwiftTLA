@@ -2,6 +2,7 @@ import SwiftOperators
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLACompilerStack
 
 /// Checks all model declarations in a target before export.
 ///
@@ -10,7 +11,11 @@ import SwiftTLACheckedModel
 /// declaration checks, while the build plugin also sees sibling files and library sources.
 public enum Gate {
     public struct Result: Sendable {
-        public let models: [Model]
+        public var models: [Model] { declarations.map(\.model) }
+        package let declarations: [(model: Model, record: Record)]
+        /// Includes checked clients with open requirements. They participate in a
+        /// composed export even though they have no standalone exported model.
+        package let memberRecords: [Record]
         public let diagnostics: [Diagnostic]
     }
 
@@ -26,21 +31,45 @@ public enum Gate {
         sources: [(file: String, source: String)], values: [String: String] = [:],
         copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:]
     ) -> Result {
+        CompilerStack.run {
+            read(sources: sources, values: values, copies: copies, libraries: libraries)
+        }
+    }
+
+    static func parse(_ source: String) -> SourceFileSyntax {
+        CompilerStack.run(required: CompilerStack.parserStack) {
+            var parser = Parser(source, maximumNestingLevel: CompilerStack.maximumNestingLevel)
+            return SourceFileSyntax.parse(from: &parser)
+        }
+    }
+
+    private static func read(
+        sources: [(file: String, source: String)], values: [String: String],
+        copies: [String: Int], libraries: [String: [(file: String, source: String)]]
+    ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
         var files: [SyntaxIdentifier: String] = [:]
+        for library in LibraryReader.standard {
+            let path = "SwiftTLAStandardLibraries/" + library.name.text + ".swift"
+            files[library.root.id] = path
+            locations[path] = SourceLocationConverter(fileName: path, tree: library.root)
+        }
         var shared: [EnumDeclSyntax] = []
         var plain: [StructDeclSyntax] = []
         var diagnostics: [Diagnostic] = []
-        // Only a dependency made entirely of @TLALibrary enums supplies model words.
+        // A dependency can supply @TLALibrary functions and @TLAShared enums and records.
         // An import cannot make a replacement for a standard operation visible to the gate.
-        var external: [String: [EnumDeclSyntax]] = [:]
+        var external: [String: (libraries: [EnumDeclSyntax], types: SharedTypes)] = [:]
+        var macros = ModelMacros()
         for (module, inputs) in libraries.sorted(by: { $0.key < $1.key }) {
             var declarations: [EnumDeclSyntax] = []
+            var types: [DeclSyntax] = []
             var valid = true
             for (file, source) in inputs {
-                let parsed = Parser.parse(source: source)
+                let parsed = parse(source)
                 let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+                macros.registerPlugins(in: tree, module: module)
                 locations[file] = SourceLocationConverter(fileName: file, tree: tree)
                 files[tree.id] = file
                 var world = ClosedWorld(file: file, hasModel: true)
@@ -48,61 +77,85 @@ public enum Gate {
                 if !world.refusals.isEmpty || tree.hasError { valid = false }
                 for statement in tree.statements {
                     if statement.item.is(ImportDeclSyntax.self) { continue }
-                    guard let library = statement.item.as(EnumDeclSyntax.self), library.attributes.has(Vocabulary.library) else {
-                        valid = false
-                        continue
-                    }
-                    declarations.append(library)
+                    if let item = statement.item.as(StructDeclSyntax.self), item.attributes.has(Vocabulary.shared),
+                        item.attributes.unknown(besides: [Vocabulary.shared]).isEmpty,
+                        item.memberBlock.members.allSatisfy({ $0.decl.as(VariableDeclSyntax.self)?.attributes.isEmpty == true }) {
+                        types.append(DeclSyntax(item))
+                    } else if let item = statement.item.as(EnumDeclSyntax.self) {
+                        if item.attributes.has(Vocabulary.shared) && !item.attributes.has(Vocabulary.library) {
+                            types.append(DeclSyntax(item))
+                        } else if item.attributes.has(Vocabulary.library) && !item.attributes.has(Vocabulary.shared) {
+                            declarations.append(item)
+                        } else { valid = false }
+                    } else { valid = false }
                 }
             }
-            if valid && !declarations.isEmpty { external[module] = declarations }
+            // Check every shared type, even if the model never mentions it.
+            if valid, !declarations.isEmpty || !types.isEmpty, let checked = SharedTypes(module: module, declarations: types) {
+                external[module] = (declarations, checked)
+            }
         }
-        var imported: [String: [EnumDeclSyntax]] = [:]
+        var imported: [String: [String]] = [:]
         for (file, source) in sources {
-            let parsed = Parser.parse(source: source)
+            let parsed = parse(source)
             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
             let tree = folded.as(SourceFileSyntax.self) ?? parsed
             let converter = SourceLocationConverter(fileName: file, tree: tree)
             trees.append((file, tree))
             locations[file] = converter
             files[tree.id] = file
-            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            plain += structs.filter { modelAttribute(in: $0) == nil }
-            var world = ClosedWorld(file: file, hasModel: structs.contains { modelAttribute(in: $0) != nil })
-            let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
-            world.libraries = imports.intersection(external.keys)
-            imported[file] = world.libraries.sorted().flatMap { external[$0] ?? [] }
-            world.scan(tree)
-            diagnostics += world.refusals.map { Diagnostic($0, converter) }
+            macros.registerMacros(in: tree)
         }
-        guard diagnostics.isEmpty else { return Result(models: [], diagnostics: diagnostics) }
         // A model is read after the models it holds, so it can carry their reading in. Models
         // are reported in the order written.
-        var waiting: [(file: String, declaration: StructDeclSyntax)] = []
+        var waiting: [(file: String, declaration: StructDeclSyntax, record: Record)] = []
         // The unqualified names in a nested model are visible only inside its owner.
         var owners: [SyntaxIdentifier: SyntaxIdentifier] = [:]
         var scopes: [SyntaxIdentifier?: [String: SyntaxIdentifier]] = [:]
-        func collect(_ declaration: StructDeclSyntax, file: String) {
-            waiting.append((file, declaration))
-            scopes[owners[declaration.id], default: [:]][declaration.name.text] = declaration.id
-            for item in declaration.memberBlock.members {
-                guard let child = item.decl.as(StructDeclSyntax.self), modelAttribute(in: child) != nil else { continue }
-                owners[child.id] = declaration.id
-                collect(child, file: file)
+        var modelIDs: Set<SyntaxIdentifier> = []
+        func collect(_ item: DeclSyntax, file: String, enclosing: [String] = [], owner: SyntaxIdentifier? = nil) {
+            let name: String
+            let members: MemberBlockItemListSyntax
+            if let declaration = item.as(StructDeclSyntax.self), modelAttribute(in: declaration, names: macros.names) != nil {
+                modelIDs.insert(item.id)
+                waiting.append((file, declaration, Record(declaration, file: file, enclosing: enclosing)))
+                name = declaration.name.text
+                members = declaration.memberBlock.members
+            } else if let space = item.as(EnumDeclSyntax.self), space.attributes.isEmpty,
+                space.genericParameterClause == nil, space.inheritanceClause == nil,
+                space.memberBlock.members.allSatisfy({ $0.decl.is(EnumDeclSyntax.self) || $0.decl.is(StructDeclSyntax.self) }) {
+                // A namespace only qualifies names. It is not a model that can write a child's fields.
+                name = space.name.text
+                members = space.memberBlock.members
+            } else { return }
+            owners[item.id] = owner
+            scopes[owner, default: [:]][name] = item.id
+            for child in members {
+                collect(child.decl, file: file, enclosing: enclosing + [name], owner: item.id)
             }
         }
         for (file, tree) in trees {
+            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            let start = waiting.count
             for item in tree.statements {
-                guard let declaration = item.item.as(StructDeclSyntax.self), modelAttribute(in: declaration) != nil else { continue }
-                collect(declaration, file: file)
+                if let declaration = item.item.as(DeclSyntax.self) { collect(declaration, file: file) }
             }
+            var world = ClosedWorld(file: file, hasModel: waiting.count > start)
+            world.modelNames = macros.names
+            let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
+            world.libraries = imports.intersection(external.keys)
+            imported[file] = world.libraries.sorted()
+            world.scan(tree, models: modelIDs)
+            diagnostics += world.refusals.map { Diagnostic($0, locations[file]) }
         }
-        let order = waiting.map(\.declaration.id)
+        guard diagnostics.isEmpty else { return Result(declarations: [], memberRecords: [], diagnostics: diagnostics) }
+        let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
-        for (_, declaration) in waiting {
+        for (_, declaration, _) in waiting {
             for name in heldTypes(declaration) {
                 let path = name.split(separator: ".").map(String.init)
                 guard let first = path.first else { continue }
@@ -118,8 +171,11 @@ public enum Gate {
             // A cycle has no ready model. Read the remaining declarations to diagnose each unresolved reference.
             var ready = waiting.filter { pending.isDisjoint(with: dependencies[$0.declaration.id, default: [:]].values) }
             if ready.isEmpty { ready = waiting }
-            for (file, declaration) in ready {
-                var reader = ModelReader(file: file, shared: shared + (imported[file] ?? []), sharedStructs: plain)
+            for (file, declaration, _) in ready {
+                let visible = (imported[file] ?? []).compactMap { external[$0] }
+                var reader = ModelReader(file: file, shared: shared + visible.flatMap(\.libraries), sharedStructs: plain)
+                reader.imports = visible.map(\.types)
+                reader.modelNames = macros.names
                 reader.declarationFiles = files
                 reader.values = values
                 reader.copies = copies
@@ -127,22 +183,30 @@ public enum Gate {
                     reader.members[name] = members[id]
                     reader.targets[name] = read[id]
                 }
-                let issues = authoringDiagnostics(in: declaration, nestedInModel: owners[declaration.id] != nil)
+                let header: ModelHeader
+                do { header = try modelHeader(declaration, names: macros.names) } catch {
+                    let refusal = ExprReader(file: file).refuse(error.source, error.message)
+                    diagnostics.append(Diagnostic(refusal, locations[file]))
+                    continue
+                }
+                let nested = owners[declaration.id].map(modelIDs.contains) ?? false
+                let issues = authoringDiagnostics(in: declaration, nestedInModel: nested, modelNames: macros.names)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
-                    diagnostics.append(Diagnostic(refusal, locations[file]!))
+                    diagnostics.append(Diagnostic(refusal, locations[file]))
                 }
-                if issues.isEmpty, let result = reader.read(declaration) {
-                    read[declaration.id] = result.model
+                if issues.isEmpty, let result = reader.read(declaration, header: header) {
+                    if result.member.requirements.isEmpty { read[declaration.id] = result.model }
                     members[declaration.id] = result.member
                 }
-                diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]!) }
+                diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]) }
             }
             let finished = Set(ready.map(\.declaration.id))
             waiting.removeAll { finished.contains($0.declaration.id) }
         }
-        let models = order.compactMap { read[$0] }
-        return Result(models: models, diagnostics: diagnostics)
+        let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
+        let records = order.compactMap { id, record in members[id].map { _ in record } }
+        return Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics)
     }
 }
 
@@ -153,12 +217,13 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
     public let line: Int
     public let column: Int
 
-    init(_ refusal: Refusal, _ locations: SourceLocationConverter) {
+    /// Line and column are 0 when the gate holds no converter for the refusal's file.
+    init(_ refusal: Refusal, _ locations: SourceLocationConverter?) {
         message = refusal.message
         span = refusal.span
-        let location = locations.location(for: AbsolutePosition(utf8Offset: refusal.span.utf8.lowerBound))
-        line = location.line
-        column = location.column
+        let location = locations?.location(for: AbsolutePosition(utf8Offset: refusal.span.utf8.lowerBound))
+        line = location?.line ?? 0
+        column = location?.column ?? 0
     }
 
     public var description: String { "\(span.file):\(line):\(column): error: \(message)" }
@@ -168,9 +233,34 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 struct Refusal: Error {
     let message: String
     let span: SourceSpan
+    /// The refusal holds whatever the model's siblings declare, so the attached macro reports it too.
+    var definite = false
 }
 
 extension Gate {
+    /// Identify a replaced source file without resolving its sibling declarations.
+    package static func declares(_ name: String, in source: String) -> Bool {
+        parse(source).statements.contains { item in
+            item.item.as(StructDeclSyntax.self)?.name.text == name
+        }
+    }
+
+    /// A client loading one declaration at a time can ask for its sibling sources
+    /// before checking those files together. The gate resolves the names in context.
+    package static func dependencies(in source: String) -> Set<String> {
+        var names: Set<String> = []
+        func collect(_ declaration: StructDeclSyntax) {
+            names.formUnion(heldTypes(declaration))
+            for member in declaration.memberBlock.members {
+                if let child = member.decl.as(StructDeclSyntax.self) { collect(child) }
+            }
+        }
+        for item in parse(source).statements {
+            if let declaration = item.item.as(StructDeclSyntax.self) { collect(declaration) }
+        }
+        return names
+    }
+
     /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name
     /// them, and of the models its refinements return.
     private static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {
@@ -186,6 +276,10 @@ extension Gate {
                 let binding = variable.bindings.first else { continue }
             if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
                 result.insert(dictionary.value.trimmedDescription)
+                continue
+            }
+            if let annotation = binding.typeAnnotation?.type, binding.initializer == nil {
+                result.insert(annotation.trimmedDescription)
                 continue
             }
             guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),

@@ -1,6 +1,5 @@
 import PortTestScope
 import PortRegistry
-import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
@@ -16,7 +15,7 @@ struct StonesSourceContractTests {
         #expect(result.evaluatedValues == [
             .tuple([.int(1), .int(3), .int(9), .int(27)])
         ])
-        let rendered = try compiledFixture(StonesModel.self, in: "../../Examples/Sources/UpstreamPorts/Stones/Stones.swift").render(validation: scenario)
+        let rendered = try renderCorpusAssumptions(caseID: "stones-0", validation: scenario.name)
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("W = 40"))

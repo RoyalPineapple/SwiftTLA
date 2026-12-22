@@ -14,7 +14,7 @@ The plugin also links `AdmissionPolicy`, an authored `@TLALibrary` in
 The test checks the four Boolean inputs with native `send` and follows the
 exported assignment through its named TLA+ instance to the library definition.
 
-Run the five tests from an assembled checkout. On macOS, use the guarded
+Run the tests from an assembled checkout. On macOS, use the guarded
 package test route from the fixture directory.
 
 ```sh

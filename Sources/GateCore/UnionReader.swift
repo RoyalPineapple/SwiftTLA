@@ -11,7 +11,7 @@ extension TypeReader {
         var sentinels: Set<String> = []
         for shape in union.alternatives {
             switch shape {
-            case .record(let record):
+            case .record(let record) where !record.isTuple:
                 guard records.allSatisfy({ Self.disjoint(record, $0) }) else {
                     throw expressions.refuse(node, "Two records in this `OneOf` can have the same formal value.")
                 }
@@ -47,7 +47,12 @@ extension ExprReader {
         var reader = self
         reader.readsInitialChoices = true
         let choices: Expr
-        if let arrays = try reader.unboundedArrays(node, &scope, initial: true, element: element) {
+        if let access = node.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "all",
+            access.declName.argumentNames == nil, let owner = access.base?.as(DeclReferenceExprSyntax.self),
+            owner.baseName.text == "Int", scope.reference("Int", at: span(node)) == nil,
+            modelName != "Int", enums["Int"] == nil, records["Int"] == nil, aliases["Int"] == nil {
+            choices = try apply(.integerDomain, [], node, span(node))
+        } else if let arrays = try reader.unboundedArrays(node, &scope, initial: true, element: element) {
             choices = arrays
         } else {
             choices = try reader.read(node, &scope, expecting: element.map(ModelType.set))

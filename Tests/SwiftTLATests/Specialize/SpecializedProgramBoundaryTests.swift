@@ -1,3 +1,4 @@
+import SwiftTLAExport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -10,8 +11,15 @@ struct SpecializedProgramBoundaryTests {
             invariants: [.init(name: "ReadsCount", body: .equal(.variable("count"), .int(2)))])
         var storage = try specialized(try model.compile())
         let original = try IRProgram(sealing: storage)
-        #expect(try original.renderModule().renderedModuleSource.contains("ReadsCount == (count = 2)"))
-        let expression = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let checked = try CheckedTurn(source: """
+            @TLAModel struct SealedRead {
+                private(set) var count = 2
+                @Invariant var ReadsCount: Bool { count == 2 }
+            }
+            """, declaration: "SealedRead")
+        #expect(try checked.definition("ReadsCount") == "count = 2")
+        #expect(original.behavior.invariants.first?.name == "ReadsCount")
+        let expression = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         let read = try #require(expression.children.first)
         guard case .stateVariable(let valid) = read.operation else {
             Issue.record("Expected the emitted predicate to have a checked state read")
@@ -47,7 +55,7 @@ struct SpecializedProgramBoundaryTests {
             actions: [], invariants: [.init(name: "Ordered", body: written)])
         let storage = try specialized(try model.compile())
         let original = try IRProgram(sealing: storage)
-        let lower = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let lower = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         let upper = try #require(lower.children.last)
         let call = try #require(upper.children.last)
         guard case .letValue = lower.operation, case .letValue = upper.operation, case .call(let id) = call.operation else {
@@ -58,7 +66,21 @@ struct SpecializedProgramBoundaryTests {
         #expect(arguments.formals.count == 1)
         #expect(arguments.lexicalCaptures.count == 2)
         #expect(arguments.callbackCaptures.isEmpty)
-        #expect(try original.renderModule().renderedModuleSource.contains("Between(7, lower, upper)"))
+        func exported(_ parameters: String) throws -> CheckedTurn {
+            try CheckedTurn(source: """
+                @TLAModel struct SealedCapture {
+                    private(set) var count = 0
+                    func ordered(\(parameters)) -> Bool {
+                        func Between(_ n: Int) -> Bool { lower < n && n < upper }
+                        return Between(7)
+                    }
+                    @Invariant var Ordered: Bool { ordered(3, 9) }
+                }
+                """, declaration: "SealedCapture")
+        }
+        let baseline = try exported("_ lower: Int, _ upper: Int")
+        #expect(try baseline.definition("ordered") == "ordered_Between(7, lower, upper)")
+        #expect(try baseline.definition("ordered_Between") == "lower < n /\\ n < upper")
         let evaluator = IREvaluator(variableValues: [:], operators: .init(), functions: original.functions)
         #expect(try evaluator.evaluate(lower) == .boolean(true))
 
@@ -75,9 +97,14 @@ struct SpecializedProgramBoundaryTests {
 
         let reversed = replacingArguments(Array(arguments.formals) + Array(arguments.lexicalCaptures.reversed()))
         let changed = try IRProgram(sealing: reversed)
-        let changedRoot = try #require(reversed.behavior.invariants.first?.predicate.expression)
+        let changedRoot = try #require(reversed.behavior.invariants.first?.loweredQuery).expression
         #expect(try evaluator.evaluate(changedRoot) == .boolean(false))
-        #expect(try changed.renderModule().renderedModuleSource.contains("Between(7, upper, lower)"))
+        let changedCall = try #require(changedRoot.children.last?.children.last)
+        let changedArguments = try changed[id].signature.arguments(changedCall.children, for: id)
+        #expect(Array(changedArguments.lexicalCaptures) == Array(arguments.lexicalCaptures.reversed()))
+        let mutant = try exported("_ upper: Int, _ lower: Int")
+        #expect(try mutant.definition("ordered") == "ordered_Between(7, upper, lower)")
+        #expect(try mutant.definition("ordered_Between") == baseline.definition("ordered_Between"))
 
         do {
             _ = try IRProgram(sealing: replacingArguments(Array(call.children.dropLast())))
@@ -100,10 +127,20 @@ struct SpecializedProgramBoundaryTests {
         ], moduleInstances: [imports])
         let program = try Pipeline.typedIR(model.compile(), types: SourceTypeResolver())
         #expect(Set(program.functions.map(\.resultType)) == [.int, .bool])
-        let module = try program.renderModule()
-        #expect(module.imports.map(\.name) == ["BoundaryLibrary"])
-        #expect(module.renderedModuleSource.contains("Library!Identity(3)"))
-        #expect(module.renderedModuleSource.contains("Library!Identity(TRUE)"))
+        #expect(program.layout.moduleInstances.map(\.moduleName) == ["BoundaryLibrary"])
+        let module = try checkedModel(source: """
+            @TLALibrary enum BoundaryLibrary {
+                static func Identity<T>(_ value: T) -> T { value }
+            }
+            @TLAModel struct BoundaryClient {
+                @Invariant var IntegerUse: Bool { BoundaryLibrary.Identity(3) == 3 }
+                @Invariant var BooleanUse: Bool { BoundaryLibrary.Identity(true) == true }
+            }
+            """, declaration: "BoundaryClient").exported()
+        #expect(module.tla.contains("IntegerUse == BoundaryLibrary_Identity(3) = 3"))
+        #expect(module.tla.contains("BooleanUse == BoundaryLibrary_Identity_2(TRUE) = TRUE"))
+        #expect(module.tla.contains("BoundaryLibrary_Identity(value) == value"))
+        #expect(module.tla.contains("BoundaryLibrary_Identity_2(value) == value"))
     }
 
     private func specialized(_ lowered: LoweredModule) throws -> IRProgram.Storage {

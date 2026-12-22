@@ -1,5 +1,6 @@
 import Foundation
 import UpstreamParity
+import SwiftTLAExport
 import Testing
 import SwiftParser
 import SwiftSyntax
@@ -13,35 +14,63 @@ import SwiftTLAMacros
 struct OrderedAssignmentLoweringTests {
     @Test("A dependent initializer preserves the scheduled write in a separate action")
     func otherIntInitializerRetainsActionCheck() throws {
-        let model = try CompiledModel(fixtureSource: """
+        let source = """
             @TLAModel
             struct OtherIntInitializer {
-                var first: Int
-                var second: Int
+                private(set) var first: Int
+                private(set) var second: Int
 
                 init() {
                     first = 1
                     second = first * 2
                 }
 
-                @TLAName("algorithm") @Process static func run() async throws {
+                @TLAName("algorithm") @Process private static func run() async throws {
                     try await step()
                 }
 
-                @Step mutating func step() { first = second }
+                @Step private mutating func step() { first = second }
             }
-            """, declarationNamed: "OtherIntInitializer")
-        let program = model.program
-        let action = try #require(program.behavior.actions.first)
-        let first = try #require(program.layout.variables.first { $0.declaration.name == "first" })
-        let second = try #require(program.layout.variables.first { $0.declaration.name == "second" })
-        guard case .and(.guard_, .define(.write(_, let target, _), let value, _)) = action.body else {
-            Issue.record("The sequential action lost its evaluated write")
+            """
+        let checked = try checkedModel(source: source, declaration: "OtherIntInitializer")
+        let first = try #require(checked.fields.firstIndex { $0.name.swift == "first" })
+        let second = try #require(checked.fields.firstIndex { $0.name.swift == "second" })
+        guard case .value(let firstStart) = checked.fields[first].start,
+              case .value(let secondStart) = checked.fields[second].start,
+              case .apply(.intMultiply, let operands) = secondStart.kind else {
+            Issue.record("Expected the two dependent initializers")
             return
         }
-        #expect(target == first.id && value.operation == .stateVariable(second.id))
-        let rendered = try model.render()
-        #expect(!rendered.tlaBundle.cfg.contains("CHECK_DEADLOCK FALSE"))
+        #expect(firstStart.kind == .int(1))
+        #expect(operands.map(\.kind) == [.field(.init(first)), .int(2)])
+
+        try #require(checked.processes.count == 1)
+        let process = try #require(checked.processes.first)
+        #expect(process.positions.cases.map(\.text) == ["step", "Done"])
+        guard case .value(let initialPosition) = checked.fields[process.position.index].start else {
+            Issue.record("Expected an initial process position")
+            return
+        }
+        #expect(initialPosition.kind == .enumCase(0, []))
+        try #require(process.steps.count == 1)
+        let actionIndex = try #require(process.steps.first)
+        try #require(checked.actions.indices.contains(actionIndex))
+        let action = checked.actions[actionIndex]
+        #expect(action.name.swift == "step")
+        try #require(action.body.count == 3)
+        guard case .when(let condition, _) = action.body[0],
+              case .apply(.equal, let entry) = condition.kind,
+              case .assign(let target, let value, _) = action.body[1],
+              case .assign(let position, let next, _) = action.body[2] else {
+            Issue.record("Expected the process guard, scheduled write, and terminal position update in order")
+            return
+        }
+        #expect(entry.map(\.kind) == [.field(process.position), .enumCase(0, [])])
+        #expect(target.index == first && value.kind == .field(.init(second)))
+        #expect(position == process.position && next.kind == .enumCase(1, []))
+        let rendered = try checked.exported()
+        #expect(rendered.configuration.contains("CHECK_DEADLOCK TRUE"))
+        #expect(rendered.tla.contains("first' = second"))
     }
 
     /// Every model build used to run this witness inside the compiler. It now runs in tests, on the engine and
@@ -113,12 +142,12 @@ struct OrderedAssignmentLoweringTests {
         struct ProcessOrderControl {
             let input: [Int]
             let otherInput: [Int]
-            var items: [Int]
-            var copied: [Int]
-            var marker: [Int] = [7, 9]
-            var limit: Int
-            var cursor = 1
-            var result = 0
+            private(set) var items: [Int]
+            private(set) var copied: [Int]
+            private(set) var marker: [Int] = [7, 9]
+            private(set) var limit: Int
+            private(set) var cursor = 1
+            private(set) var result = 0
 
             init(input: [Int], otherInput: [Int]) {
                 self.input = input
@@ -128,12 +157,12 @@ struct OrderedAssignmentLoweringTests {
                 limit = input.count
             }
 
-            @TLAName("Order") @Process static func run() async throws {
+            @TLAName("Order") @Process private static func run() async throws {
                 while try await readNext() { try await exchange() }
                 try await finish()
             }
 
-            @TLAName("Read") @Step mutating func readNext() -> Progress<Bool> {
+            @TLAName("Read") @Step private mutating func readNext() -> Progress<Bool> {
                 if limit > 1 {
                     cursor = limit - 1
                     limit -= 1
@@ -143,7 +172,7 @@ struct OrderedAssignmentLoweringTests {
                 }
             }
 
-            @TLAName("Exchange") @Step mutating func exchange() {
+            @TLAName("Exchange") @Step private mutating func exchange() {
                 let left = items[cursor - 1]
                 let right = items[cursor]
                 items.swapAt(cursor - 1, cursor)
@@ -151,10 +180,10 @@ struct OrderedAssignmentLoweringTests {
                 result = right * 2
             }
 
-            @Step func finish() {}
+            @Step private func finish() {}
         }
         """
-        let parsed = try CompiledModel(source: authored, declarationNamed: "ProcessOrderControl").parsedSpecification
+        let checked = try checkedModel(source: authored, declaration: "ProcessOrderControl")
         try OrderedIntSourceWitness.verify(source: authored, declarationNamed: "ProcessOrderControl")
         let mutations = [
             ("self.input = input", "self.input = otherInput", "variables.authoredInputs"),
@@ -177,7 +206,7 @@ struct OrderedAssignmentLoweringTests {
             try #require(changed != authored)
             let syntax = try #require(Parser.parse(source: changed).statements.first?.item.as(StructDeclSyntax.self))
             do {
-                try OrderedIntSourceWitness.verifyStruct(syntax, parsed: parsed)
+                try OrderedIntSourceWitness.verifyProcessStruct(syntax, checked: checked)
                 Issue.record("The process witness accepted \(before) changed to \(after)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path == path)
@@ -311,8 +340,17 @@ struct OrderedAssignmentLoweringTests {
         return writes
     }
 
-    private func renderedResult(_ declaration: String, roots: [String]) throws -> [String: Symbol] {
-        let pattern = try NSRegularExpression(pattern: #"\s+|==|/\\|[()]|=|[A-Za-z_][A-Za-z0-9_]*'?|-?[0-9]+"#)
+    private func definition(_ name: String, in module: String) throws -> String {
+        let header = name + " =="
+        let definitions = module.components(separatedBy: "\n\n").filter { $0.hasPrefix(header) }
+        try #require(definitions.count == 1)
+        return String(definitions[0].dropFirst(header.count))
+    }
+
+    /// Interpret the checked writer's closed fragment for these tests. Every character
+    /// must belong to a binding, a guard, a write or an explicit unchanged field.
+    private func renderedResult(_ declaration: String, roots: [String], from position: String? = nil) throws -> [String: Symbol] {
+        let pattern = try NSRegularExpression(pattern: #"\s+|==|/\\|<<|>>|,|=|[A-Za-z_][A-Za-z0-9_]*'?|-?[0-9]+|"[A-Za-z]+""#)
         let text = declaration as NSString
         var tokens: [String] = []
         var offset = 0
@@ -323,73 +361,67 @@ struct OrderedAssignmentLoweringTests {
             if !token.first!.isWhitespace { tokens.append(token) }
             offset = match.range.upperBound
         }
-
         let original = initial(roots)
-        var position = 0
-        func take(_ expected: String) throws {
-            guard tokens.indices.contains(position), tokens[position] == expected else { throw InvalidShape.rendered }
-            position += 1
+        var bindings: [String: Symbol] = [:]
+        var writes: [String: Symbol] = [:]
+        var remaining = tokens[...]
+        func next() throws -> String {
+            guard let token = remaining.popFirst() else { throw InvalidShape.rendered }
+            return token
         }
-        func atom(_ bindings: [String: Symbol]) throws -> Symbol {
-            guard tokens.indices.contains(position) else { throw InvalidShape.rendered }
-            let token = tokens[position]
-            position += 1
+        func take(_ expected: String) throws {
+            guard try next() == expected else { throw InvalidShape.rendered }
+        }
+        func atom() throws -> Symbol {
+            let token = try next()
             if let number = Int(token) { return .literal(.int(number)) }
             if token == "TRUE" { return .literal(.bool(true)) }
             if token == "FALSE" { return .literal(.bool(false)) }
-            if let bound = bindings[token] { return bound }
-            guard let value = original[token] else { throw InvalidShape.rendered }
+            if token.first == "\"" { return .literal(.string(String(token.dropFirst().dropLast()))) }
+            guard let value = bindings[token] ?? original[token] else { throw InvalidShape.rendered }
             return value
         }
-        func action(_ bindings: [String: Symbol]) throws -> [String: Symbol] {
-            if tokens.indices.contains(position), tokens[position] == "(" {
-                try take("(")
-                if tokens.indices.contains(position), tokens[position] == "LET" {
-                    try take("LET")
-                    guard tokens.indices.contains(position) else { throw InvalidShape.rendered }
-                    let name = tokens[position]
-                    position += 1
-                    guard name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil,
-                          original[name] == nil, bindings[name] == nil else { throw InvalidShape.rendered }
-                    try take("==")
-                    let value = try atom(bindings)
-                    try take("IN")
-                    var nested = bindings
-                    nested[name] = value
-                    let writes = try action(nested)
-                    try take(")")
-                    return writes
-                }
-                let left = try action(bindings)
-                try take("/\\")
-                let right = try action(bindings)
-                try take(")")
-                return try left.merging(right) { _, _ in throw InvalidShape.rendered }
-            }
-            guard tokens.indices.contains(position) else { throw InvalidShape.rendered }
-            if tokens[position] == "TRUE" {
-                position += 1
-                return [:]
-            }
-            if tokens[position] == "UNCHANGED" {
-                position += 1
-                guard tokens.indices.contains(position), let previous = original[tokens[position]] else {
-                    throw InvalidShape.rendered
-                }
-                let root = tokens[position]
-                position += 1
-                return [root: previous]
-            }
-            let target = tokens[position]
-            position += 1
-            guard target.hasSuffix("'"), original[String(target.dropLast())] != nil else {
-                throw InvalidShape.rendered
-            }
-            try take("=")
-            return [String(target.dropLast()): try atom(bindings)]
+        func write(_ name: String, _ symbol: Symbol) throws {
+            guard original[name] != nil, writes.updateValue(symbol, forKey: name) == nil else { throw InvalidShape.rendered }
         }
-        let writes = try action([:])
-        guard position == tokens.count, writes.count == original.count else { throw InvalidShape.rendered }
+        if remaining.first == "/\\" { try take("/\\") }
+        if let position {
+            try take("position")
+            try take("=")
+            try take("\"\(position)\"")
+            try take("/\\")
+        }
+        while remaining.first == "LET" {
+            try take("LET")
+            let name = try next()
+            guard name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil,
+                  original[name] == nil, bindings[name] == nil else { throw InvalidShape.rendered }
+            try take("==")
+            let value = try atom()
+            bindings[name] = value
+            try take("IN")
+        }
+        repeat {
+            let target = try next()
+            if target == "UNCHANGED" {
+                let tuple = remaining.first == "<<"
+                if tuple { try take("<<") }
+                while true {
+                    let name = try next()
+                    try write(name, .initial(name))
+                    guard tuple, remaining.first == "," else { break }
+                    try take(",")
+                }
+                if tuple { try take(">>") }
+            } else {
+                guard target.hasSuffix("'") else { throw InvalidShape.rendered }
+                try take("=")
+                try write(String(target.dropLast()), atom())
+            }
+            if remaining.isEmpty { break }
+            try take("/\\")
+        } while true
+        guard writes.count == original.count else { throw InvalidShape.rendered }
         return writes
     }
 
@@ -416,11 +448,19 @@ struct OrderedAssignmentLoweringTests {
             let compiled = try #require(program.behavior.actions.first)
             #expect(try compiledResult(compiled.body, program: program) == expected)
 
-            let module = try program.renderModule().renderedModuleSource
-            let header = "advance == "
-            let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
-            let declaration = try #require(declarations.count == 1 ? declarations[0].dropFirst(header.count) : nil)
-            #expect(try renderedResult(String(declaration), roots: roots) == expected)
+            let statements = ["x = y", "y = x", "x = 3", "z = x"].prefix(prefix)
+            let model = try checkedModel(source: """
+                @TLAModel struct OrderedAssignmentPrefix {
+                    private(set) var x = 0
+                    private(set) var y = 0
+                    private(set) var z = 0
+                    @Action mutating func advance() {
+                        \(statements.joined(separator: "\n"))
+                    }
+                }
+                """, declaration: "OrderedAssignmentPrefix")
+            let declaration = try definition("advance", in: model.exportedForComparison().tla)
+            #expect(try renderedResult(declaration, roots: roots) == expected)
         }
     }
 
@@ -437,12 +477,18 @@ struct OrderedAssignmentLoweringTests {
         specification.sourceAtomicSteps = [AtomicStep(model: .init(
             label: .init(name: "advance"), statements: statements))]
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let module = try program.renderModule().renderedModuleSource
-        let header = "advance == "
-        let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
-        let declaration = try #require(declarations.count == 1 ? declarations[0].dropFirst(header.count) : nil)
-        #expect(try renderedResult(String(declaration), roots: roots)
-            == sourceResult(statements, roots: roots))
+        let action = try #require(program.behavior.actions.first)
+        let expected = try sourceResult(statements, roots: roots)
+        #expect(try compiledResult(action.body, program: program) == expected)
+        let checked = try checkedModel(source: """
+            @TLAModel struct OrderedBooleanAssignments {
+                private(set) var flag = false
+                private(set) var copy = false
+                @Action mutating func advance() { flag = true; copy = flag }
+            }
+            """, declaration: "OrderedBooleanAssignments")
+        let declaration = try definition("advance", in: checked.exportedForComparison().tla)
+        #expect(try renderedResult(declaration, roots: roots) == expected)
     }
 
     @Test("A standalone write keeps untouched roots and unused action parameters out of its capture names")
@@ -464,21 +510,39 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("A control-free process loop preserves ordered source writes through both emitters")
     func authoredLoopPreservesOrderedWrites() throws {
-        let specification = try syntaxSource(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
-        let sourceStep = try #require(specification.sourceAlgorithms.first?.model.sequentialSteps.first)
+        let compiled = try compiledFixture(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let roots = ["first", "second"]
-        let expected = try sourceResult(sourceStep.statements, roots: roots)
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let action = try #require(program.behavior.actions.first)
-        #expect(try compiledResult(action.body, program: program) == expected)
+        // Both writes in the authored copy turn read the entry value of second.
+        let expected: [String: Symbol] = ["first": .initial("second"), "second": .initial("second")]
+        let file = testSourceFile("OrderedStepFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let checked = try checkedModel(source: source, declaration: "OrderedAlgorithmCopyProofModel", file: file.path)
+        let first = try #require(checked.fields.firstIndex { $0.name.swift == "first" })
+        let second = try #require(checked.fields.firstIndex { $0.name.swift == "second" })
+        let process = try #require(checked.processes.first)
+        let step = try #require(process.steps.first)
+        let action = checked.actions[step]
+        #expect(action.name.swift == "copy")
+        try #require(action.body.count == 4)
+        guard case .when(let condition, _) = action.body[0],
+              case .apply(.equal, let positionCheck) = condition.kind,
+              case .assign(let firstWrite, let firstValue, _) = action.body[1],
+              case .assign(let secondWrite, let secondValue, _) = action.body[2],
+              case .assign(let position, let repeatPosition, _) = action.body[3] else {
+            Issue.record("Expected the two ordered writes between process position checks")
+            return
+        }
+        #expect(positionCheck.map(\.kind) == [.field(process.position), .enumCase(0, [])])
+        #expect(firstWrite.index == first && firstValue.kind == .field(.init(second)))
+        #expect(secondWrite.index == second && secondValue.kind == .field(.init(first)))
+        #expect(position == process.position && repeatPosition.kind == .enumCase(0, []))
 
-        let module = try program.renderModule().renderedModuleSource
-        let header = "copy == "
-        let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
-        let declaration = try #require(declarations.count == 1 ? declarations[0].dropFirst(header.count) : nil)
-        #expect(try renderedResult(String(declaration), roots: roots) == expected)
+        let turn = try CheckedTurn(machine: OrderedAlgorithmCopyProofModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let declaration = try definition(turn.action("copy"), in: turn.bundle.tla)
+        let written = try renderedResult(declaration, roots: roots + ["position"], from: "copy")
+        #expect(written == expected.merging(["position": .literal(.string("copy"))]) { _, new in new })
         // The machine the macro generates from the authored struct calls its `copy` step.
-        _ = try compiledFixture(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift").nativeMembers()
+        _ = try compiled.nativeMembers()
 
         let machine = try OrderedAlgorithmCopyProofModel.Machine.makeMachine()
         #expect(machine.state.first == 1 && machine.state.second == 2)
@@ -490,14 +554,10 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("A sequential process step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
-        let specification = try syntaxSource(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let module = try program.renderModule()
-        let copy = try #require(module.renderedActions.first { $0.sourceName == "copy" })
-        let rendered = try #require(module.renderedModuleSource.split(separator: "\n").first {
-            $0.hasPrefix("\(copy.renderedName) == ")
-        })
-        #expect(rendered.contains(#"pc' = "finish""#))
+        let turn = try CheckedTurn(machine: SequentialCopyProofModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let copy = try definition(turn.action("copy"), in: turn.bundle.tla)
+        let written = try renderedResult(copy, roots: ["first", "second", "position"], from: "copy")
+        #expect(written == ["first": .initial("second"), "second": .initial("second"), "position": .literal(.string("finish"))])
 
         let machine = try SequentialCopyProofModel.Machine.makeMachine()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -523,40 +583,35 @@ struct OrderedAssignmentLoweringTests {
     @Test("Generated ordered Int validation retains initial failures and selected checks")
     func orderedIntValidationKeepsInitialOutcomes() throws {
         // The checks are selected on the rendered output, so the model needs no in-model validation.
-        let model = try CompiledModel(fixtureSource: """
+        // A wide zero preserves the start and makes the action's overflow check observable.
+        let model = try checkedModel(source: """
             @TLAModel
             struct OrderedIntValidationOutput {
-                var value = 0
+                private(set) var value = 9_223_372_036_854_775_807 - 9_223_372_036_854_775_807
 
-                @TLAName("algorithm") @Process static func run() async throws {
+                @TLAName("algorithm") @Process private static func run() async throws {
                     try await step()
                 }
 
-                @Step mutating func step() { value += 1 }
+                @Step private mutating func step() { value += 1 }
 
                 @Invariant var selected: Bool { true }
                 @Invariant var omitted: Bool { false }
             }
-            """, declarationNamed: "OrderedIntValidationOutput")
-        let rendered = try model.render()
-        let cfg = rendered.tlaBundle.cfg
-        #expect(cfg.contains("INVARIANT selected\n"))
-        #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
-
-        let selectedOutput = try rendered.selectingChecks(
-            ModelChecks<String>(properties: ["selected"], checkDeadlock: false),
-            formalPropertyNames: ["selected": "selected"])
-        #expect(selectedOutput.invariantNames == ["selected"])
-        #expect(selectedOutput.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
-        #expect(!selectedOutput.checksDeadlock)
-        let emptyOutput = try rendered.selectingChecks(
-            ModelChecks<String>(properties: [], checkDeadlock: false), formalPropertyNames: [:])
-        #expect(emptyOutput.invariantNames.isEmpty)
-        #expect(emptyOutput.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
-        #expect(!emptyOutput.checksDeadlock)
-        let selectedCFG = selectedOutput.tlaBundle.cfg
-        #expect(selectedCFG.contains("INVARIANT selected\n"))
-        #expect(selectedCFG.contains("CHECK_DEADLOCK FALSE\n"))
+            """, declaration: "OrderedIntValidationOutput")
+        let rendered = try model.exportedForComparison()
+        #expect(rendered.configuration.contains("INVARIANT selected\n"))
+        #expect(rendered.configuration.contains("INVARIANT omitted\n"))
+        #expect(rendered.tla.contains("__SwiftIntCanAdd(value,"))
+        let selected = try #require(TLAName("selected"))
+        for selection: Set<TLAName> in [[selected], []] {
+            let config = try rendered.checks.selecting(selection, checkDeadlock: false)
+            #expect(config.contains("INVARIANT selected\n") == !selection.isEmpty)
+            #expect(!config.contains("INVARIANT omitted\n"))
+            #expect(config.contains("INVARIANT step_defined\n"))
+            #expect(config.contains("INVARIANT TypeOK\n"))
+            #expect(config.contains("CHECK_DEADLOCK FALSE\n"))
+        }
     }
 
     @Test("Bound action values retain ordered reads through source lowering")
@@ -587,7 +642,25 @@ struct OrderedAssignmentLoweringTests {
             let variedProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
             try #require(variedProgram.behavior.actions.first?.bindings.first?.literalMembers?.count == 2)
             do {
-                _ = try variedProgram.renderModule()
+                let values = members.map(String.init).joined(separator: ", ")
+                let checked = try checkedModel(source: """
+                    @TLAModel struct BoundOrderedAssignments {
+                        private(set) var value = 0
+                        private(set) var copied = 0
+                        @Action mutating func select(@In(Set([\(values)])) member: Int) {
+                            value = member
+                            copied = value
+                        }
+                    }
+                    """, declaration: "BoundOrderedAssignments")
+                let module = try checked.exportedForComparison()
+                #expect(module.tla.contains("select(member) =="))
+                #expect(module.tla.contains(#"Next == \E member \in {"#))
+                #expect(module.tla.contains("} : select(member)"))
+                let body = try definition("select(member)", in: module.tla)
+                let copies = body.matches(of: #/LET (__write\d*) == (\w+) IN/#)
+                try #require(copies.count == 2)
+                #expect(copies[0].2 == "member" && copies[1].2 == copies[0].1)
             } catch {
                 Issue.record("Valid expanded Int members \(members) failed their output check: \(error)")
             }
@@ -597,15 +670,15 @@ struct OrderedAssignmentLoweringTests {
     @Test("The emitted TLA assignment action has the source's complete symbolic result")
     func renderedCopyKeepsOrderedReadsAndTargets() throws {
         let roots = ["first", "second"]
-        let step = try #require(try syntaxSource(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").sourceAtomicSteps.first)
-        let expected = try sourceResult(step.model.statements, roots: roots)
-        let module = try compiledFixture(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
-        let name = step.model.label.name
-        let header = "\(name) == "
-        let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
-        let declaration = try #require(declarations.count == 1 ? declarations[0].dropFirst(header.count) : nil)
-        #expect(module.contains("\nNext == \(name)\n"))
-        #expect(try renderedResult(String(declaration), roots: roots) == expected)
+        let expected: [String: Symbol] = ["first": .initial("second"), "second": .initial("second")]
+        let turn = try CheckedTurn(machine: GeneratedAtomicCopyProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
+        let name = try turn.action("copy")
+        let declaration = try definition(name, in: turn.bundle.tla)
+        #expect(turn.bundle.tla.contains("\nNext == \(name)\n"))
+        #expect(try renderedResult(declaration, roots: roots) == expected)
+        let wrong = declaration.replacingOccurrences(of: "second' =", with: "first' =")
+        try #require(wrong != declaration)
+        #expect(throws: InvalidShape.self) { try renderedResult(wrong, roots: roots) }
         #expect(throws: InvalidShape.self) { try renderedResult("TRUE", roots: roots) }
     }
 }

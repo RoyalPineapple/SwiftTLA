@@ -1,6 +1,5 @@
 import PortTestScope
 import PortRegistry
-import UpstreamPorts
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -14,7 +13,7 @@ struct SumsEvenSourceContractTests {
         let evaluation = try scenario.evaluateAssumptions()
         #expect(evaluation.satisfied)
         #expect(evaluation.evaluatedValues.isEmpty)
-        let rendered = try compiledFixture(SumsEvenModel.self, in: "../../Examples/Sources/UpstreamPorts/sums_even/SumsEven.swift").render(validation: scenario)
+        let rendered = try renderCorpusAssumptions(caseID: "sums-even-0", validation: scenario.name)
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg == "CONSTANT MaxNat = 1000000\n")

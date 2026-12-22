@@ -1,3 +1,4 @@
+import SwiftTLAGateCore
 import Foundation
 import Testing
 import SwiftTLA
@@ -74,8 +75,10 @@ struct DictionaryKeyIdentityTests {
     // A struct model's `Action` is generated, so the fixture can no longer hold a sibling `Action.Key` with its own
     // witness; the test keeps its name because the seed table refers to it.
     @Test func sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes() throws {
-        let model = try CompiledModel(fixtureSource: dictionarySnapshotSource(), declarationNamed: "DictionarySnapshotIdentityModel")
-        _ = try model.render()
+        let source = try dictionarySnapshotSource()
+        _ = try CompiledModel(fixtureSource: source, declarationNamed: "DictionarySnapshotIdentityModel")
+        let turn = try CheckedTurn(source: source, declaration: "DictionarySnapshotIdentityModel")
+        #expect(try turn.action("stay") == "stay")
     }
 
     @Test(arguments: [
@@ -88,6 +91,8 @@ struct DictionaryKeyIdentityTests {
         let source = try dictionarySnapshotSource()
         try #require(source.components(separatedBy: anchor).count == 2)
         let changed = source.replacingOccurrences(of: anchor, with: witness)
+        let result = Gate.check(source: changed, file: "DictionaryKeyIdentityFixtures.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("`Key` keeps the") })
         do {
             _ = try CompiledModel(fixtureSource: changed, declarationNamed: "DictionarySnapshotIdentityModel")
             Issue.record("Expected the dictionary key's custom identity witness to be rejected")

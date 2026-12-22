@@ -2,11 +2,11 @@ import SwiftDiagnostics
 import SwiftParser
 import SwiftSyntax
 import Testing
-import enum SwiftTLAGateCore.Gate
+@testable import SwiftTLAGateCore
 
 @Suite("The @TLAModel macro rejects a model the shipped machine could run differently from the checked one")
 struct AuthoringRestrictionTests {
-    private func diagnostics(_ source: String, nestedInModel: Bool = false) throws -> [Diagnostic] {
+    private func diagnostics(_ source: String, nestedInModel: Bool = false) throws -> [SwiftDiagnostics.Diagnostic] {
         let file = Parser.parse(source: source)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
         return Gate.authoringDiagnostics(in: model, nestedInModel: nestedInModel)
@@ -190,27 +190,31 @@ struct AuthoringRestrictionTests {
             private mutating func settle(_ id: Int) async { await finish(id) }
 
             @Unfair @Step private mutating func take(_ id: Int) throws { try #when(!inbox.isEmpty); current = inbox.removeFirst() }
-            @TLAName("Done") @Step private mutating func finish(_ id: Int) { current = nil }
+            @TLAName("done") @Step private mutating func finish(_ id: Int) { current = nil }
         }
         """
 
     @Test("A step carries @Step, beside @TLAName and @Unfair, and is awaited only by the process or a procedure")
     func acceptsMarkedSteps() throws {
         #expect(try diagnostics(Self.worker).isEmpty)
+        let file = Parser.parse(source: Self.worker)
+        let model = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let signatures = Gate.authoring(in: model, nestedInModel: false).awaited
+        #expect(signatures == ["run": ["take", "settle"], "settle": ["finish"]])
     }
 
     @Test("A method the process or a procedure awaits is a step, so it carries @Step")
     func unmarkedStep() throws {
         let source = Self.worker
             .replacingOccurrences(of: "@Unfair @Step private mutating func take", with: "@Unfair private mutating func take")
-            .replacingOccurrences(of: "@TLAName(\"Done\") @Step private", with: "@TLAName(\"Done\") private")
+            .replacingOccurrences(of: "@TLAName(\"done\") @Step private", with: "@TLAName(\"done\") private")
         let found = try diagnostics(source)
         #expect(found.map { ($0.diagMessage as? Gate.AuthoringMessage)?.rule.rawValue } == ["unmarked-step", "unmarked-step"])
         #expect(found.first?.message == "`take` is awaited by the process, so it is a step. Mark it `@Step`.")
         #expect(found.last?.message == "`finish` is awaited by the process, so it is a step. Mark it `@Step`.")
         let result = try fixed(source)
         #expect(result.contains("@Unfair @Step private mutating func take"))
-        #expect(result.contains("@TLAName(\"Done\") @Step private mutating func finish"))
+        #expect(result.contains("@TLAName(\"done\") @Step private mutating func finish"))
         #expect(try rules(result).isEmpty)
     }
 
@@ -245,6 +249,23 @@ struct AuthoringRestrictionTests {
         #expect(calls.allSatisfy {
             $0.message == "A step can only be awaited by the process. To share code, make this a plain func."
         })
+    }
+
+    @Test("Awaiting a step does not authorize an unawaited step in its argument")
+    func stepInArgument() throws {
+        let source = """
+            @TLAModel struct Worker {
+                private(set) var value = 0
+                @Process private static func run() async throws {
+                    try await consume(read())
+                }
+                @Step private func read() -> Int { value }
+                @Step private mutating func consume(_ n: Int) { value = n }
+            }
+            """
+        let found = try diagnostics(source)
+        #expect(found.compactMap { ($0.diagMessage as? Gate.AuthoringMessage)?.rule } == [.stepCall, .unawaitedStep])
+        #expect(found.map(\.node.trimmedDescription) == ["read()", "@Step"])
     }
 
     @Test("@Step marks a synchronous instance method that the model's process awaits", arguments: [
@@ -297,6 +318,29 @@ struct AuthoringRestrictionTests {
             }
             """
         #expect(try rules(accepted).isEmpty)
+    }
+
+    @Test("a local value function can share an action’s name without hiding calls to the action")
+    func localFunctionAndAction() throws {
+        func model(_ extra: String, inside: String = "") -> String {
+            """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @Action mutating func advance() {
+                    func advance(by x: Int) -> Int {
+                        \(inside)
+                        return x + 1
+                    }
+                    n = advance(by: n)
+                    \(extra)
+                }
+            }
+            """
+        }
+        #expect(try rules(model("")).isEmpty)
+        #expect(try rules(model("self.advance()")) == ["action-calls-action"])
+        #expect(try rules(model("advance()")) == ["action-calls-action"])
+        #expect(try rules(model("", inside: "self.advance()")) == ["action-calls-action"])
     }
 
     @Test("An own action may call a member's action, but not an action of the model itself")

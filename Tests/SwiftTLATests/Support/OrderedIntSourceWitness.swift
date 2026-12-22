@@ -2,13 +2,15 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import SwiftTLACheckedModel
+import SwiftTLAGateCore
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 /// An independent reading of Int initializers and ordered writes in authored models.
 ///
-/// Tests compare the syntax parser's specification with this hand-written reading. It is a witness, not part of
-/// the compiler: no product build runs it.
+/// Tests compare this hand-written reading with the checked process or the atomic source specification.
+/// No product build runs the witness.
 enum OrderedIntSourceWitness {
     private typealias Component = OrderedIntSourceComponent
 
@@ -19,83 +21,45 @@ enum OrderedIntSourceWitness {
             .first(where: { $0.name.text == name }) else {
             throw SourceParseDiagnostic(message: "No struct model named \(name).", source: file)
         }
-        let parsed = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
-        try verifyStruct(model, parsed: parsed)
+        let processes = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .filter { structAttribute("Process", in: $0.attributes) != nil }
+        if processes.isEmpty {
+            let parsed = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
+            try verifyStruct(model, parsed: parsed)
+        } else {
+            let result = Gate.check(declaration: model)
+            guard let checked = result.model else { throw structMismatch("algorithms.authoredProcess") }
+            try verifyProcessStruct(model, checked: checked)
+        }
     }
 
     /// Reads the struct's Int initializers, turns and branch layout directly from Swift syntax.
     /// Guards and fields other than Int and the process's Int arrays are outside the comparison.
     static func verifyStruct(_ model: StructDeclSyntax, parsed: TLASpec) throws {
         let members = model.memberBlock.members.map(\.decl)
-        let fields = members.compactMap { member -> (name: String, state: Bool, type: String?, initial: ExprSyntax?)? in
-            guard let property = member.as(VariableDeclSyntax.self),
-                  !property.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }),
-                  property.bindings.count == 1, let binding = property.bindings.first, binding.accessorBlock == nil,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { return nil }
-            let initial = binding.initializer?.value
-            let type = binding.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-                ?? (initial.flatMap(integer) == nil ? nil : "Int")
-            return (name, property.bindingSpecifier.text == "var", type, initial)
-        }
+        let fields = authoredFields(members)
         let state = fields.filter { $0.state }
         let inputs = fields.filter { !$0.state }
         let variables = parsed.variables.filter { $0.origin == .source }
         guard state.map({ $0.name }) == variables.map(\.name) else { throw structMismatch("variables.authoredFields") }
         let methods = members.compactMap { $0.as(FunctionDeclSyntax.self) }
-        let processes = methods.filter { structAttribute("Process", in: $0.attributes) != nil }
-        guard processes.count <= 1, !processes.isEmpty || parsed.sourceAlgorithms.isEmpty else {
+        guard methods.allSatisfy({ structAttribute("Process", in: $0.attributes) == nil }), parsed.sourceAlgorithms.isEmpty else {
             throw structMismatch("algorithms.authoredProcess")
         }
-        var parameters: [String: ParameterReference] = [:]
-        if !processes.isEmpty {
-            let references = parsed.parameters.map(\.reference)
-            let inputNames = inputs.map { $0.name }
-            guard Set(inputNames).count == inputNames.count, inputNames == references.map(\.name) else {
-                throw structMismatch("variables.authoredInputs")
-            }
-            parameters = Dictionary(uniqueKeysWithValues: zip(inputNames, references))
-        }
-        let explicitInitializer = processes.isEmpty ? nil : try readStructInitializers(members)
-        if let explicitInitializer {
-            for input in inputs {
-                guard explicitInitializer[input.name]?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == input.name else {
-                    throw structMismatch("variables.authoredInputs")
-                }
-            }
-        }
-        let initializerWrites = explicitInitializer ?? [:]
-        let scalarTypes = ["Int", "Swift.Int"]
-        let arrayTypes = ["[Int]", "[Swift.Int]"]
+        let scalarTypes = ["Int", "Swift.Int"], arrayTypes = ["[Int]", "[Swift.Int]"]
         var initialScope = StructScope()
-        initialScope.parameters = parameters
         initialScope.ints = Set(inputs.filter { scalarTypes.contains($0.type ?? "") }.map { $0.name })
-        if !processes.isEmpty {
-            initialScope.arrays = Set(inputs.filter { arrayTypes.contains($0.type ?? "") }.map { $0.name })
-        }
-        for (field, variable) in zip(state, variables) {
-            let scalar = scalarTypes.contains(field.type ?? "")
-            let array = !processes.isEmpty && arrayTypes.contains(field.type ?? "")
-            guard scalar || array else { continue }
-            let initializerWrite = initializerWrites[field.name]
-            guard field.initial == nil || initializerWrite == nil,
-                  let initial = field.initial ?? initializerWrite,
-                  let expected = scalar ? initialScope.read(initial) : initialScope.readArray(initial) else {
+        for (field, variable) in zip(state, variables) where scalarTypes.contains(field.type ?? "") {
+            guard let initial = field.initial, let expected = initialScope.read(initial) else {
                 throw structMismatch("variables.\(field.name).authoredInitializer")
             }
-            let path = scalar ? "variables.authoredIntInitializers" : "variables.authoredArrayInitializers"
             try verifyInitializers([.variable(root: field.name, initialization: expressionInitializer(expected))],
-                actual: [(variable.name, variable.initialization)], path: path)
-            if scalar { initialScope.ints.insert(field.name) }
-            if array { initialScope.arrays.insert(field.name) }
+                actual: [(variable.name, variable.initialization)], path: "variables.authoredIntInitializers")
+            initialScope.ints.insert(field.name)
         }
-
-        let scope = StructScope(
-            fields: Set(state.map { $0.name }),
+        let scope = StructScope(fields: Set(state.map { $0.name }),
             ints: Set(fields.filter { scalarTypes.contains($0.type ?? "") }.map { $0.name }),
-            arrays: Set(fields.filter { arrayTypes.contains($0.type ?? "") }.map { $0.name }), parameters: parameters)
-        if let process = processes.first {
-            try verifyProcess(process, methods: methods, parsed: parsed, scope: scope)
-        }
+            arrays: Set(fields.filter { arrayTypes.contains($0.type ?? "") }.map { $0.name }))
         let actions = try members.compactMap { member -> (String, CodeBlockItemListSyntax)? in
             guard let method = member.as(FunctionDeclSyntax.self), structAttribute("Action", in: method.attributes) != nil
             else { return nil }
@@ -122,6 +86,168 @@ enum OrderedIntSourceWitness {
         }
     }
 
+    /// Compare the independent syntax witness with the original checked process.
+    /// Mutating the syntax must leave the checked IDs and continuations fixed.
+    static func verifyProcessStruct(_ model: StructDeclSyntax, checked: Model) throws {
+        let members = model.memberBlock.members.map(\.decl)
+        let fields = authoredFields(members)
+        let state = fields.filter { $0.state }
+        let inputs = fields.filter { !$0.state }
+        let variables = checked.fields.filter { $0.storage == .state }
+        guard state.map({ $0.name }) == variables.map(\.name.swift) else {
+            throw structMismatch("variables.authoredFields")
+        }
+        let methods = members.compactMap { $0.as(FunctionDeclSyntax.self) }
+        let processes = methods.filter { structAttribute("Process", in: $0.attributes) != nil }
+        guard processes.count == 1, let declaration = processes.first,
+              checked.processes.count == 1, let process = checked.processes.first else {
+            throw structMismatch("algorithms.authoredProcess")
+        }
+        let inputNames = inputs.map { $0.name }
+        guard Set(inputNames).count == inputNames.count, inputNames == checked.settings.map(\.name.swift) else {
+            throw structMismatch("variables.authoredInputs")
+        }
+        let parameters = Dictionary(uniqueKeysWithValues: inputNames.map { ($0, ParameterReference(name: $0)) })
+        let initializer = try readStructInitializers(members)
+        if let initializer {
+            for input in inputs {
+                guard initializer[input.name]?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == input.name else {
+                    throw structMismatch("variables.authoredInputs")
+                }
+            }
+        }
+        let scalarTypes = ["Int", "Swift.Int"], arrayTypes = ["[Int]", "[Swift.Int]"]
+        var initialScope = StructScope()
+        initialScope.parameters = parameters
+        initialScope.ints = Set(inputs.filter { scalarTypes.contains($0.type ?? "") }.map { $0.name })
+        initialScope.arrays = Set(inputs.filter { arrayTypes.contains($0.type ?? "") }.map { $0.name })
+        for (field, variable) in zip(state, variables) {
+            let scalar = scalarTypes.contains(field.type ?? ""), array = arrayTypes.contains(field.type ?? "")
+            guard scalar || array else { continue }
+            let write = initializer?[field.name]
+            let path = scalar ? "variables.authoredIntInitializers" : "variables.authoredArrayInitializers"
+            guard field.initial == nil || write == nil, let initial = field.initial ?? write,
+                  let expected = scalar ? initialScope.read(initial) : initialScope.readArray(initial),
+                  case .value(let actual) = variable.start,
+                  variable.type == (scalar ? .int : .array(.int)),
+                  checkedValue(actual, model: checked, scope: initialScope) == expected else {
+                throw structMismatch(path)
+            }
+            if scalar { initialScope.ints.insert(field.name) }
+            else { initialScope.arrays.insert(field.name) }
+        }
+        let scope = StructScope(fields: Set(state.map { $0.name }),
+            ints: Set(fields.filter { scalarTypes.contains($0.type ?? "") }.map { $0.name }),
+            arrays: Set(fields.filter { arrayTypes.contains($0.type ?? "") }.map { $0.name }), parameters: parameters)
+        try verifyCheckedProcess(declaration, methods: methods, model: checked, process: process, scope: scope)
+    }
+
+    private static func localSymbol(_ id: LocalID) -> String { "__checked_local_\(id.index)" }
+
+    private static func oneBased(_ offset: StateExpr) -> StateExpr? {
+        if case .value(.int(let value)) = offset { return value < Int.max ? .int(value + 1) : nil }
+        return .add(offset, .int(1))
+    }
+
+    // Express the checked expressions in the witness's symbolic value vocabulary.
+    // References are recovered by their typed declaration IDs, not source text.
+    private static func checkedValue(_ expr: SwiftTLACheckedModel.Expr, model: Model, scope: StructScope) -> StateExpr? {
+        switch expr.kind {
+        case .int(let value): return .int(value)
+        case .bool(let value): return .value(.bool(value))
+        case .field(let field):
+            guard model.fields.indices.contains(field.index) else { return nil }
+            let declaration = model.fields[field.index]
+            guard declaration.type == expr.type else { return nil }
+            return .variable(declaration.name.swift)
+        case .setting(let setting):
+            guard model.settings.indices.contains(setting.index),
+                  let parameter = scope.parameters[model.settings[setting.index].name.swift] else { return nil }
+            return .parameter(parameter)
+        case .local(let local):
+            let name = localSymbol(local)
+            guard model.locals.indices.contains(local.index), model.locals[local.index].type == expr.type,
+                  scope.localInts.values.contains(name) else { return nil }
+            return .variable(name)
+        case .arrayLiteral(let items):
+            let values = items.compactMap { checkedValue($0, model: model, scope: scope) }
+            guard values.count == items.count else { return nil }
+            let literals = values.compactMap { value -> TLAValue? in
+                if case .value(let literal) = value { return literal }
+                return nil
+            }
+            if literals.count == values.count { return .value(.tuple(literals)) }
+            return .tupleLiteral(values)
+        case .apply(let operation, let operands):
+            let values = operands.compactMap { checkedValue($0, model: model, scope: scope) }
+            guard values.count == operands.count else { return nil }
+            if operation == .arrayCount, values.count == 1 { return .tupleLength(values[0]) }
+            guard values.count == 2 else { return nil }
+            let lhs = values[0], rhs = values[1]
+            switch operation {
+            case .intAdd: return .add(lhs, rhs)
+            case .intSubtract: return .subtract(lhs, rhs)
+            case .intMultiply: return .multiply(lhs, rhs)
+            case .equal: return .equal(lhs, rhs)
+            case .notEqual: return .notEqual(lhs, rhs)
+            case .intLess: return .lessThan(lhs, rhs)
+            case .intLessOrEqual: return .lessOrEqual(lhs, rhs)
+            case .intGreater: return .greaterThan(lhs, rhs)
+            case .intGreaterOrEqual: return .greaterOrEqual(lhs, rhs)
+            case .arraySubscript: return oneBased(rhs).map { .tupleDynamicAccess(lhs, $0) }
+            case .arrayAppending: return .tupleAppend(lhs, rhs)
+            case .arrayRemovingAt: return oneBased(rhs).map { .tupleRemoving(lhs, $0) }
+            default: return nil
+            }
+        default: return nil
+        }
+    }
+
+    // The two checked swap operands are bound once in source order. Both
+    // element reads name the original array; the second write uses the first.
+    private static func checkedSwap(_ value: SwiftTLACheckedModel.Expr, field: FieldID, model: Model, scope: StructScope) -> StateExpr? {
+        guard case .binding(let left, let i, let nested) = value.kind,
+              case .binding(let right, let j, let body) = nested.kind, left != right,
+              case .apply(.arraySetting, let final) = body.kind, final.count == 3,
+              case .apply(.arraySetting, let first) = final[0].kind, first.count == 3,
+              first[0].kind == .field(field), first[1].kind == .local(right), final[1].kind == .local(left),
+              case .apply(.arraySubscript, let leftRead) = first[2].kind, leftRead.count == 2,
+              leftRead[0].kind == .field(field), leftRead[1].kind == .local(left),
+              case .apply(.arraySubscript, let rightRead) = final[2].kind, rightRead.count == 2,
+              rightRead[0].kind == .field(field), rightRead[1].kind == .local(right),
+              let x = checkedValue(i, model: model, scope: scope).flatMap(oneBased),
+              let y = checkedValue(j, model: model, scope: scope).flatMap(oneBased) else { return nil }
+        return .tupleSwapping(.variable(model.fields[field.index].name.swift), x, y)
+    }
+
+    private static func matchCheckedWrite(_ source: ExprSyntax, _ statement: Stmt, model: Model, scope: StructScope) -> Bool {
+        guard case .assign(let field, let rhs, _) = statement, model.fields.indices.contains(field.index) else { return false }
+        let name = model.fields[field.index].name.swift
+        if case .apply(.arraySetting, let terms) = rhs.kind, terms.count == 3, terms[0].kind == .field(field),
+           let position = checkedValue(terms[1], model: model, scope: scope).flatMap(oneBased),
+           let value = checkedValue(terms[2], model: model, scope: scope) {
+            return matchWrittenValue(source, root: name, index: position, value: value, scope: scope, checksArrays: true)
+        }
+        guard let value = checkedSwap(rhs, field: field, model: model, scope: scope)
+            ?? checkedValue(rhs, model: model, scope: scope) else { return false }
+        return matchWrittenValue(source, root: name, index: nil, value: value, scope: scope, checksArrays: true)
+    }
+
+    private typealias AuthoredField = (name: String, state: Bool, type: String?, initial: ExprSyntax?)
+
+    private static func authoredFields(_ members: [DeclSyntax]) -> [AuthoredField] {
+        members.compactMap { member -> AuthoredField? in
+            guard let property = member.as(VariableDeclSyntax.self),
+                  !property.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }),
+                  property.bindings.count == 1, let binding = property.bindings.first, binding.accessorBlock == nil,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { return nil }
+            let initial = binding.initializer?.value
+            let type = binding.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).map(\.text).joined()
+                ?? (initial.flatMap(integer) == nil ? nil : "Int")
+            return (name, property.bindingSpecifier.text == "var", type, initial)
+        }
+    }
+
     private static func readStructInitializers(_ members: [DeclSyntax]) throws -> [String: ExprSyntax]? {
         let initializers = members.compactMap { $0.as(InitializerDeclSyntax.self) }
         guard initializers.count <= 1 else { throw structMismatch("variables.authoredInitializer") }
@@ -138,10 +264,10 @@ enum OrderedIntSourceWitness {
         return result
     }
 
-    private static func verifyProcess(
+    private static func verifyCheckedProcess(
         _ declaration: FunctionDeclSyntax,
         methods: [FunctionDeclSyntax],
-        parsed: TLASpec,
+        model: Model, process: Model.Process,
         scope: StructScope
     ) throws {
         guard let marker = structAttribute("Process", in: declaration.attributes), let body = declaration.body,
@@ -180,33 +306,119 @@ enum OrderedIntSourceWitness {
             }
             return (name, turn)
         }
-        guard parsed.sourceAlgorithms.count == 1, let actual = parsed.sourceAlgorithms.first?.model, actual.name == name,
-              actual.processes.isEmpty, actual.procedures.isEmpty, parsed.sourceAtomicSteps.isEmpty,
-              actual.sequentialSteps.map(\.label.name) == turns.map({ $0.label }) else {
+        guard (process.name.tla ?? process.name.swift) == name, process.family == nil,
+              let plan = process.plan, process.steps.count == turns.count, plan.turns.count == turns.count,
+              plan.turns.map(\.sourceLabel) == turns.map({ $0.label }) else {
             throw structMismatch("\(location).authoredLabels")
         }
-        for ((label, turn), step) in zip(turns, actual.sequentialSteps) {
-            guard let source = turn.body?.statements, step.loopCondition == nil else {
-                throw structMismatch("actions.\(label).authoredSyntax")
-            }
-            let statements = step.statements[...]
-            let resultType = turn.signature.returnClause?.type.trimmedDescription ?? "Void"
+        for (index, authored) in turns.enumerated() {
+            let label = authored.label, turn = plan.turns[index]
+            let action = model.actions[process.steps[index]]
+            let path = "actions.\(label).authoredSyntax"
+            guard let source = authored.declaration.body?.statements,
+                  case .when(let condition, _)? = action.body.first,
+                  case .apply(.equal, let operands) = condition.kind,
+                  operands.map(\.kind) == [.field(process.position), .enumCase(index, [])] else { throw structMismatch(path) }
+            let statements = Array(action.body.dropFirst())
+            let resultType = authored.declaration.signature.returnClause?.type.trimmedDescription ?? "Void"
             let matches: Bool
             if ["Void", "()"].contains(resultType) {
-                matches = statements.last.map(isProcessContinuation) == true
-                    && matchStructBody(Array(source)[...], statements.dropLast(), scope: scope, processLabel: label)
+                matches = matchCheckedBody(Array(source), statements, model: model, turn: turn, scope: scope)
             } else if ["Bool", "Bool?", "Progress<Bool>", "Progress<Void>"].contains(resultType) {
-                if source.count == 1, let item = source.first, let value = expression(in: item), !value.is(IfExprSyntax.self),
-                   statements.count == 1, let statement = statements.first {
-                    matches = matchProcessReturn(value, statement, scope: scope, label: label)
+                if source.count == 1, let item = source.first, let value = expression(in: item), !value.is(IfExprSyntax.self) {
+                    matches = matchCheckedReturn(value, statements, turn: turn, model: model, scope: scope)
                 } else {
-                    matches = matchStructBody(Array(source)[...], statements, scope: scope, processLabel: label)
+                    matches = matchCheckedBody(Array(source), statements, model: model, turn: turn, scope: scope)
                 }
             } else {
                 matches = false
             }
-            guard matches else { throw structMismatch("actions.\(label).authoredSyntax") }
+            guard matches else { throw structMismatch(path) }
         }
+    }
+
+    private static func matchCheckedBody(
+        _ source: [CodeBlockItemSyntax], _ actual: [Stmt], model: Model,
+        turn: Model.Process.Plan.Turn, scope initialScope: StructScope, endsTurn: Bool = true
+    ) -> Bool {
+        var remaining = actual[...]
+        var scope = initialScope
+        for index in source.indices {
+            let item = source[index]
+            if let returned = item.item.as(ReturnStmtSyntax.self) {
+                guard let value = returned.expression else { return Array(remaining) == turn.completed }
+                return matchCheckedReturn(value, Array(remaining), turn: turn, model: model, scope: scope)
+            }
+            guard let statement = remaining.popFirst() else { return false }
+            if let local = item.item.as(VariableDeclSyntax.self), local.bindingSpecifier.text == "let",
+               local.bindings.count == 1, let binding = local.bindings.first,
+               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+               let initializer = binding.initializer?.value, let expected = scope.read(initializer),
+               case .local(let id, let rhs, _) = statement {
+                let symbol = localSymbol(id)
+                guard model.locals.indices.contains(id.index), model.locals[id.index].type == .int,
+                      !scope.localInts.values.contains(symbol), checkedValue(rhs, model: model, scope: scope) == expected else { return false }
+                scope.localInts[name] = symbol
+                continue
+            }
+            guard let expression = expression(in: item) else { return false }
+            if let branch = expression.as(IfExprSyntax.self) {
+                if branch.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
+                    let continuation = Array(source.dropFirst(index + 1))
+                    return remaining.isEmpty && matchCheckedBranch(branch, statement, continuation: continuation,
+                        model: model, turn: turn, scope: scope, endsTurn: endsTurn)
+                }
+                guard matchCheckedBranch(branch, statement, continuation: [], model: model, turn: turn, scope: scope,
+                    endsTurn: false) else { return false }
+            } else if expression.as(MacroExpansionExprSyntax.self)?.macroName.text == "when" {
+                guard case .when = statement else { return false }
+            } else {
+                guard matchCheckedWrite(expression, statement, model: model, scope: scope) else { return false }
+            }
+        }
+        return Array(remaining) == (endsTurn ? turn.completed : [])
+    }
+
+    private static func matchCheckedBranch(
+        _ branch: IfExprSyntax, _ statement: Stmt, continuation: [CodeBlockItemSyntax],
+        model: Model, turn: Model.Process.Plan.Turn, scope: StructScope, endsTurn: Bool
+    ) -> Bool {
+        guard case .branch(_, let yes, let no, _) = statement,
+              matchCheckedBody(Array(branch.body.statements) + continuation, yes, model: model, turn: turn, scope: scope, endsTurn: endsTurn) else { return false }
+        switch branch.elseBody {
+        case .codeBlock(let fallback)?:
+            return matchCheckedBody(Array(fallback.statements) + continuation, no, model: model, turn: turn, scope: scope, endsTurn: endsTurn)
+        case .ifExpr(let next)?:
+            return no.count == 1 && matchCheckedBranch(next, no[0], continuation: continuation, model: model, turn: turn, scope: scope, endsTurn: endsTurn)
+        case nil:
+            return matchCheckedBody(continuation, no, model: model, turn: turn, scope: scope, endsTurn: endsTurn)
+        }
+    }
+
+    private static func matchCheckedReturn(
+        _ source: ExprSyntax, _ actual: [Stmt], turn: Model.Process.Plan.Turn, model: Model, scope: StructScope
+    ) -> Bool {
+        if source.is(NilLiteralExprSyntax.self) { return actual == (turn.absent ?? turn.otherwise ?? turn.completed) }
+        if let member = source.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil {
+            if member.declName.baseName.text == "none" { return actual == (turn.absent ?? turn.otherwise ?? turn.completed) }
+            if member.declName.baseName.text == "pending" { return actual.isEmpty }
+        }
+        let result: ExprSyntax
+        if let call = source.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.base == nil, member.declName.argumentNames == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+           ["completed", "some"].contains(member.declName.baseName.text) {
+            if call.arguments.isEmpty && member.declName.baseName.text == "completed" { return actual == turn.completed }
+            guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil else { return false }
+            result = argument.expression
+        } else {
+            result = source
+        }
+        guard let predicate = readProcessBoolean(result, scope: scope), let otherwise = turn.otherwise else { return false }
+        if actual.count == 1, case .branch(let condition, let yes, let no, _) = actual[0] {
+            return checkedValue(condition, model: model, scope: scope) == predicate && yes == turn.completed && no == otherwise
+        }
+        if case .value(.bool(let known)) = predicate { return actual == (known ? turn.completed : otherwise) }
+        return false
     }
 
     private static func structAttribute(_ name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {
@@ -278,7 +490,7 @@ enum OrderedIntSourceWitness {
             }
             if let empty = syntax.as(FunctionCallExprSyntax.self), empty.arguments.isEmpty, empty.trailingClosure == nil,
                ["[Int]", "[Swift.Int]"].contains(empty.calledExpression.tokens(viewMode: .sourceAccurate).map(\.text).joined()) {
-                return .tupleLiteral([])
+                return .value(.tuple([]))
             }
             return nil
         }
@@ -305,8 +517,7 @@ enum OrderedIntSourceWitness {
     private static func matchStructBody(
         _ source: ArraySlice<CodeBlockItemSyntax>,
         _ actual: ArraySlice<AlgorithmStatementModel>,
-        scope: StructScope,
-        processLabel: String? = nil
+        scope: StructScope
     ) -> Bool {
         var actual = actual
         for index in source.indices {
@@ -322,19 +533,15 @@ enum OrderedIntSourceWitness {
                 var nested = scope
                 nested.localInts[name] = binder
                 return matchStructBody(source.suffix(from: source.index(after: index)),
-                    body[...], scope: nested, processLabel: processLabel) && actual.isEmpty
-            }
-            if let processLabel, let returned = item.item.as(ReturnStmtSyntax.self), let value = returned.expression {
-                return index == source.indices.last && actual.isEmpty
-                    && matchProcessReturn(value, statement, scope: scope, label: processLabel)
+                    body[...], scope: nested) && actual.isEmpty
             }
             guard let expression = expression(in: item) else { return false }
             if let branch = expression.as(IfExprSyntax.self) {
-                guard matchStructBranch(branch, statement, scope: scope, processLabel: processLabel) else { return false }
+                guard matchStructBranch(branch, statement, scope: scope) else { return false }
             } else if expression.as(MacroExpansionExprSyntax.self)?.macroName.text == "when" {
                 guard case .when = statement else { return false }
             } else {
-                guard matchStructWrite(expression, statement, scope: scope, checksArrays: processLabel != nil) else { return false }
+                guard matchStructWrite(expression, statement, scope: scope, checksArrays: false) else { return false }
             }
         }
         return actual.isEmpty
@@ -343,46 +550,17 @@ enum OrderedIntSourceWitness {
     private static func matchStructBranch(
         _ branch: IfExprSyntax,
         _ actual: AlgorithmStatementModel,
-        scope: StructScope,
-        processLabel: String?
+        scope: StructScope
     ) -> Bool {
         guard case .ifElse(_, let yes, let no) = actual,
-              matchStructBody(Array(branch.body.statements)[...], yes[...], scope: scope, processLabel: processLabel) else { return false }
+              matchStructBody(Array(branch.body.statements)[...], yes[...], scope: scope) else { return false }
         switch branch.elseBody {
         case .codeBlock(let fallback)?:
-            return matchStructBody(Array(fallback.statements)[...], no[...], scope: scope, processLabel: processLabel)
+            return matchStructBody(Array(fallback.statements)[...], no[...], scope: scope)
         case .ifExpr(let next)?:
-            return no.count == 1 && matchStructBranch(next, no[0], scope: scope, processLabel: processLabel)
+            return no.count == 1 && matchStructBranch(next, no[0], scope: scope)
         case nil: return no.isEmpty
         }
-    }
-
-    private static func isProcessContinuation(_ statement: AlgorithmStatementModel) -> Bool {
-        switch statement {
-        case .goto, .stop: true
-        default: false
-        }
-    }
-
-    private static func matchProcessReturn(_ source: ExprSyntax, _ actual: AlgorithmStatementModel, scope: StructScope, label: String) -> Bool {
-        if source.is(NilLiteralExprSyntax.self) { return isProcessContinuation(actual) }
-        if let member = source.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil {
-            if member.declName.baseName.text == "none" { return isProcessContinuation(actual) }
-            if member.declName.baseName.text == "pending", case .goto(let target) = actual { return target.name == label }
-        }
-        let result: ExprSyntax
-        if let call = source.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           member.base == nil, member.declName.argumentNames == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-           ["completed", "some"].contains(member.declName.baseName.text) {
-            if call.arguments.isEmpty && member.declName.baseName.text == "completed" { return isProcessContinuation(actual) }
-            guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil else { return false }
-            result = argument.expression
-        } else {
-            result = source
-        }
-        guard let predicate = readProcessBoolean(result, scope: scope), case .ifElse(let condition, let yes, let no) = actual,
-              yes.count == 1, no.count == 1, isProcessContinuation(yes[0]), isProcessContinuation(no[0]) else { return false }
-        return predicate == condition
     }
 
     private static func readProcessBoolean(_ syntax: ExprSyntax, scope: StructScope) -> StateExpr? {
@@ -410,13 +588,27 @@ enum OrderedIntSourceWitness {
     private static func matchStructWrite(
         _ source: ExprSyntax, _ actual: AlgorithmStatementModel, scope: StructScope, checksArrays: Bool
     ) -> Bool {
-        guard case .set(let target, let value) = actual, scope.fields.contains(target.root) else { return false }
-        if checksArrays, case .element(.root(let root), let position) = target,
-           let assignment = structAssignment(source), assignment.operation == "=",
-           let subscriptCall = assignment.left.as(SubscriptCallExprSyntax.self), scope.arrayName(subscriptCall.calledExpression) == root {
+        guard case .set(let target, let value) = actual else { return false }
+        switch target {
+        case .element(.root(let root), let position):
+            return matchWrittenValue(source, root: root, index: position, value: value, scope: scope, checksArrays: checksArrays)
+        case .root(let root):
+            return matchWrittenValue(source, root: root, index: nil, value: value, scope: scope, checksArrays: checksArrays)
+        default: return false
+        }
+    }
+
+    private static func matchWrittenValue(
+        _ source: ExprSyntax, root target: String, index: StateExpr?, value: StateExpr,
+        scope: StructScope, checksArrays: Bool
+    ) -> Bool {
+        guard scope.fields.contains(target) else { return false }
+        if let position = index {
+            guard checksArrays, let assignment = structAssignment(source), assignment.operation == "=",
+                  let subscriptCall = assignment.left.as(SubscriptCallExprSyntax.self),
+                  scope.arrayName(subscriptCall.calledExpression) == target else { return false }
             return scope.position(subscriptCall.arguments) == position && scope.read(assignment.right) == value
         }
-        guard case .root(let target) = target else { return false }
         if let call = source.as(FunctionCallExprSyntax.self),
            let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base,
            scope.arrayName(base) == target {

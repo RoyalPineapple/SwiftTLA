@@ -75,10 +75,10 @@ struct GeneratedAlgorithmMachineTests {
 
     @Test("the finished process keeps whole-model weak fairness over the control variable in the export")
     func implicitTerminalHasSameFormalExport() throws {
-        let implicit = try compiledFixture(ImplicitTerminationCounter.self, in: "ImplicitTerminationFixtures.swift")
-            .render().tlaBundle
-        #expect(implicit.tla.contains("WF_<<value, pc>>(Next)"))
-        #expect(implicit.tla.contains("WF_<<value, pc>>((advance))"))
+        let implicit = try CheckedTurn(machine: ImplicitTerminationCounter.Machine.self, in: "ImplicitTerminationFixtures.swift").bundle
+        #expect(implicit.tla.contains("vars == <<value, position>>"))
+        #expect(implicit.tla.contains("WF_vars(Next)"))
+        #expect(implicit.tla.contains("WF_vars(advance)"))
     }
 
     @Test("generated actions accept a case named toInvocation")

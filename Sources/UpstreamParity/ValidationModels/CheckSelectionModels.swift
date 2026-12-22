@@ -2,8 +2,8 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAName("SelectedChecks") @TLAModel
-struct SelectedChecksModel {
-    private(set) var value: Int = #anyOf(Set([0, 1]))
+package struct SelectedChecksModel {
+    private(set) package var value: Int = #anyOf(Set([0, 1]))
 
     @TLAName("Advance") @Process private static func loop() async throws {
         while true { try await advance() }
@@ -21,7 +21,7 @@ struct SelectedChecksModel {
 }
 
 extension SelectedChecksModel {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Machine>] {
         [
             .init("All", checking: Set(Machine.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
             .init("Selected", checking: [.Safe, .Reached], deadlock: nil, interactions: .init([
@@ -34,11 +34,11 @@ extension SelectedChecksModel {
 }
 
 @TLAName("UnselectedPredicate") @TLAModel
-struct UnselectedPredicateModel {
-    enum Location: String, CaseIterable { case wait; case done = "Done" }
+package struct UnselectedPredicateModel {
+    package enum Location: String, CaseIterable { case wait; case done = "Done" }
 
-    private(set) var divisor = 0
-    private(set) var pc: Location = .wait
+    private(set) package var divisor = 0
+    private(set) package var pc: Location = .wait
 
     @Action mutating func wait() throws {
         try #when(pc == .wait && divisor < 0)
@@ -54,7 +54,7 @@ struct UnselectedPredicateModel {
 }
 
 extension UnselectedPredicateModel {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Machine>] {
         [.init("graphOnly", label: "Graph only", checking: [], deadlock: nil)]
     }
 }

@@ -100,7 +100,7 @@ struct ConfiguredMemberTests {
                 print(limit)
                 ticker = TickSource(limit: limit)
             }
-            """, "does nothing else")
+            """, "A line of `init` is `property = value` in the subset.")
     }
 
     @Test("A member is built in one place")

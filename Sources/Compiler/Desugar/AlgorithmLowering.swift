@@ -11,6 +11,11 @@ enum AlgorithmLowerer {
         let algorithm: String
         let owner: ControlOwner
 
+        var finished: StateExpr {
+            let name = CompilerControlSymbol.done.rawValue
+            return .controlLocation(.init(owner: .generated(algorithm: algorithm, purpose: name), sourceName: name))
+        }
+
         func location(_ sourceName: String) -> StateExpr {
             .controlLocation(.init(owner: owner, sourceName: sourceName))
         }
@@ -52,8 +57,7 @@ enum AlgorithmLowerer {
         _ algorithm: AlgorithmModel,
         processNames: [String],
         enclosingStateNames: Set<String> = [],
-        formalOperatorDefinitions: [FormalOperatorDefinition] = [],
-        enumerateInitialControl: Bool = false
+        formalOperatorDefinitions: [FormalOperatorDefinition] = []
     ) -> TLASpec {
         let resolvedFormalOperators = formalOperatorDefinitions + algorithm.formalOperatorDefinitions
         let processes = algorithm.processes
@@ -61,8 +65,7 @@ enum AlgorithmLowerer {
             return lowerSequential(
                 algorithm,
                 enclosingStateNames: enclosingStateNames,
-                formalOperatorDefinitions: resolvedFormalOperators,
-                enumerateInitialControl: enumerateInitialControl
+                formalOperatorDefinitions: resolvedFormalOperators
             )
         }
         let requiresProgramCounter = requiresProgramCounter(for: algorithm)
@@ -92,15 +95,9 @@ enum AlgorithmLowerer {
             let processDomain = process.domain
             return process.components.compactMap { component -> NamedStatePredicate? in
                 guard case .invariant(let invariant) = component else { return nil }
-                return NamedStatePredicate(
-                    name: invariant.name,
-                    body: .forAll(
-                        processDomain,
-                        processBinding.rawValue,
-                        rewrite(invariant.body, localRoots: localRoots)
-                    ),
-                    reference: invariant.reference
-                )
+                return invariant.mapExpression {
+                    .forAll(processDomain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
         let declaredReachability = algorithm.components.compactMap { component -> NamedStatePredicate? in
@@ -114,10 +111,9 @@ enum AlgorithmLowerer {
             })
             return process.components.compactMap { component -> NamedStatePredicate? in
                 guard case .reachable(let predicate) = component else { return nil }
-                return NamedStatePredicate(name: predicate.name,
-                    body: .forAll(process.domain, processBinding.rawValue,
-                        rewrite(predicate.body, localRoots: localRoots)),
-                    reference: predicate.reference)
+                return predicate.mapExpression {
+                    .forAll(process.domain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
         let declaredTemporal = algorithm.components.compactMap { component -> NamedTemporal? in
@@ -152,9 +148,9 @@ enum AlgorithmLowerer {
             })
             return process.components.compactMap { component -> ModelPredicateClause? in
                 guard case .stateConstraint(let constraint) = component else { return nil }
-                return .init(.forAll(process.domain, processBinding.rawValue,
-                    rewrite(constraint.expression, localRoots: localRoots)),
-                    sourceOffset: constraint.sourceOffset)
+                return constraint.mapExpression {
+                    .forAll(process.domain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
         let processActionConstraints = processes.flatMap { process -> [ModelPredicateClause] in
@@ -164,9 +160,9 @@ enum AlgorithmLowerer {
             })
             return process.components.compactMap { component -> ModelPredicateClause? in
                 guard case .actionConstraint(let constraint) = component else { return nil }
-                return .init(.forAll(process.domain, processBinding.rawValue,
-                    rewrite(constraint.expression, localRoots: localRoots)),
-                    sourceOffset: constraint.sourceOffset)
+                return constraint.mapExpression {
+                    .forAll(process.domain, processBinding.rawValue, rewrite($0, localRoots: localRoots))
+                }
             }
         }
 
@@ -227,7 +223,7 @@ enum AlgorithmLowerer {
                     .union(partial, domain)
                 }
             let controlCases = processes.enumerated().flatMap { processIndex, process -> [StateExpr] in
-                guard let first = process.steps.first else { return [] }
+                guard let first = process.steps.first(where: { $0.method?.entry == true }) ?? process.steps.first else { return [] }
                 let control = ControlFlow(
                     algorithm: algorithm.name,
                     owner: .process(algorithm: algorithm.name, ordinal: processIndex, typeName: process.typeName)
@@ -237,34 +233,11 @@ enum AlgorithmLowerer {
                         .variable(controlBinding),
                         process.domain
                     ),
-                    control.location(first.label.name)
+                    algorithm.startsFinished ? control.finished : control.location(first.label.name)
                 ]
             }
-            let initialControl: VariableInitialization
-            if enumerateInitialControl {
-                let locationsByProcess = processes.enumerated().map { index, process in
-                    let control = ControlFlow(algorithm: algorithm.name,
-                        owner: .process(algorithm: algorithm.name, ordinal: index, typeName: process.typeName))
-                    return process.steps.map { control.location($0.label.name) }
-                }
-                let space = StateExpr.functionSet(controlDomain,
-                    .setLiteral(locationsByProcess.flatMap { $0 }))
-                if processes.count > 1 {
-                    let candidate = "__pcal_initial_control"
-                    let restrictions = zip(processes, locationsByProcess).map { process, locations in
-                        StateExpr.forAll(process.domain, controlBinding,
-                            .in(.functionApply(.variable(candidate), .variable(controlBinding)),
-                                .setLiteral(locations)))
-                    }
-                    initialControl = .memberOf(.setFilter(space, candidate,
-                        restrictions.dropFirst().reduce(restrictions[0], StateExpr.and)))
-                } else {
-                    initialControl = .memberOf(space)
-                }
-            } else {
-                initialControl = .expression(.functionLiteral(controlDomain, controlBinding,
-                    .caseExpr(controlCases, nil)))
-            }
+            let initialControl = VariableInitialization.expression(.functionLiteral(controlDomain, controlBinding,
+                .caseExpr(controlCases, nil)))
             variables.insert(NamedVar(
                 name: StateExpr.freshBoundName(CompilerControlSymbol.programCounter.rawValue,
                     avoiding: enclosingStateNames.union(variables.map(\.name) + procedureSlots(procedures).map(\.root))),
@@ -300,6 +273,9 @@ enum AlgorithmLowerer {
                     value: .tupleLiteral([]),
                     localRoots: []
                 )),
+                resolvedValueType: processes.first?.resolvedElementType.flatMap { key in
+                    methodStack(procedures).map { .dictionary(key, $0) }
+                },
                 origin: .procedureStack
             ))
         }
@@ -309,7 +285,16 @@ enum AlgorithmLowerer {
         var generatedAssertionInvariants: [NamedStatePredicate] = []
         var fairness: [FairnessCondition] = []
         var actions = processes.enumerated().flatMap { processIndex, process in
-            process.steps.enumerated().map { index, atomic in
+            process.steps.enumerated().map { index, atomic -> NamedAction in
+                let bindings: [ActionBinding]
+                switch process.population {
+                case .fixed: bindings = []
+                case .family(let domain):
+                    bindings = [ActionBinding(name: processBinding.rawValue, domain: domain, generatedSwiftType: process.typeName)]
+                }
+                if let method = atomic.method {
+                    return NamedAction(name: atomic.label.name, body: .authoredTurn(method.turn), bindings: bindings)
+                }
                 let controlOwner = ControlOwner.process(
                     algorithm: algorithm.name,
                     ordinal: processIndex,
@@ -318,10 +303,7 @@ enum AlgorithmLowerer {
                 let control = ControlFlow(algorithm: algorithm.name, owner: controlOwner)
                 let nextLabel = process.steps.indices.contains(index + 1)
                     ? control.location(process.steps[index + 1].label.name)
-                    : .controlLocation(.init(
-                        owner: .generated(algorithm: algorithm.name, purpose: CompilerControlSymbol.done.rawValue),
-                        sourceName: CompilerControlSymbol.done.rawValue
-                    ))
+                    : control.finished
                 let continuation = atomic.loopCondition == nil ? nextLabel : control.location(atomic.label.name)
                 let loweredStatements = lower(
                     atomic.statements,
@@ -347,17 +329,9 @@ enum AlgorithmLowerer {
                         .functionApply(.programCounter, .variable(processBinding.rawValue)),
                         control.location(atomic.label.name))), body)
                     : body
-                let bindings: [ActionBinding]
-                let action: ActionExpr
-                switch process.population {
-                case .fixed(let id):
-                    bindings = []
-                    action = guarded.substitutingVariable(processBinding.rawValue, with: id)
-                case .family(let domain):
-                    bindings = [ActionBinding(name: processBinding.rawValue, domain: domain,
-                        generatedSwiftType: process.typeName)]
-                    action = guarded
-                }
+                let action = process.population.fixedID.map {
+                    guarded.substitutingVariable(processBinding.rawValue, with: $0)
+                } ?? guarded
                 let generatedAction = NamedAction(
                     name: requiresProgramCounter ? atomic.label.name : processNames[processIndex],
                     body: ActionNormalization.complete(action, variables: variables),
@@ -387,18 +361,20 @@ enum AlgorithmLowerer {
         }
 
         let procedureActions = procedures.flatMap { procedure in
-            procedure.steps.enumerated().map { index, atomic in
+            procedure.steps.enumerated().map { index, atomic -> NamedAction in
                 let control = ControlFlow(
                     algorithm: algorithm.name,
                     owner: .procedure(algorithm: algorithm.name, name: procedure.name)
                 )
                 let label = emittedLabel(atomic.label.name, owner: procedure)
+                let bindings = [ActionBinding(name: processBinding.rawValue, domain: controlDomain(processes),
+                    generatedSwiftType: procedureProcessType)]
+                if let method = atomic.method {
+                    return NamedAction(name: label, body: .authoredTurn(method.turn), bindings: bindings)
+                }
                 let nextLabel = procedure.steps.indices.contains(index + 1)
                     ? control.location(procedure.steps[index + 1].label.name)
-                    : .controlLocation(.init(
-                        owner: .generated(algorithm: algorithm.name, purpose: CompilerControlSymbol.done.rawValue),
-                        sourceName: CompilerControlSymbol.done.rawValue
-                    ))
+                    : control.finished
                 let entry = control.location(atomic.label.name)
                 let guardExpression = StateExpr.equal(
                     .functionApply(.programCounter, .variable(processBinding.rawValue)),
@@ -424,11 +400,7 @@ enum AlgorithmLowerer {
                 return NamedAction(
                     name: label,
                     body: ActionNormalization.complete(.and(.guard_(guardExpression), body), variables: variables),
-                    bindings: [ActionBinding(
-                        name: processBinding.rawValue,
-                        domain: controlDomain(processes),
-                        generatedSwiftType: procedureProcessType
-                    )]
+                    bindings: bindings
                 )
             }
         }
@@ -536,6 +508,7 @@ enum AlgorithmLowerer {
     }
 
     private static func isControlFreeLoop(_ steps: [AlgorithmStepModel]) -> Bool {
+        if steps.count == 1, let method = steps[0].method { return method.omitsPosition }
         guard steps.count == 1, let condition = steps[0].loopCondition,
               case .value(.bool(true)) = condition else { return false }
         return !containsControlTransfer(steps[0].statements)
@@ -565,8 +538,7 @@ enum AlgorithmLowerer {
     private static func lowerSequential(
         _ algorithm: AlgorithmModel,
         enclosingStateNames: Set<String>,
-        formalOperatorDefinitions: [FormalOperatorDefinition],
-        enumerateInitialControl: Bool
+        formalOperatorDefinitions: [FormalOperatorDefinition]
     ) -> TLASpec {
         let steps = algorithm.sequentialSteps
         let procedures = algorithm.procedures
@@ -612,6 +584,7 @@ enum AlgorithmLowerer {
                     name: parameter.root,
                     initialization: .expression(parameter.initial),
                     generatedSwiftType: parameter.swiftTypeName,
+                    resolvedValueType: parameter.resolvedValueType,
                     origin: .compiler
                 ))
             }
@@ -629,7 +602,7 @@ enum AlgorithmLowerer {
                 ))
             }
         }
-        guard let first = steps.first else {
+        guard let first = steps.first(where: { $0.method?.entry == true }) ?? steps.first else {
             var result = TLASpec(
                 name: algorithm.name,
                 variables: sharedVariables + procedureVariables,
@@ -655,9 +628,7 @@ enum AlgorithmLowerer {
         var variables = (needsProgramCounter ? [NamedVar(
             name: StateExpr.freshBoundName(CompilerControlSymbol.programCounter.rawValue,
                 avoiding: enclosingStateNames.union((sharedVariables + procedureVariables).map(\.name))),
-            initialization: enumerateInitialControl
-                ? .memberOf(.setLiteral(steps.map { sequentialControl.location($0.label.name) }))
-                : .expression(sequentialControl.location(first.label.name)),
+            initialization: .expression(algorithm.startsFinished ? sequentialControl.finished : sequentialControl.location(first.label.name)),
             origin: .programCounter
         )] : [])
             + sharedVariables
@@ -665,6 +636,7 @@ enum AlgorithmLowerer {
             variables.append(NamedVar(
                 name: CompilerControlSymbol.stack.rawValue,
                 initialization: .value(.tuple([])),
+                resolvedValueType: methodStack(procedures),
                 origin: .procedureStack
             ))
         }
@@ -689,6 +661,10 @@ enum AlgorithmLowerer {
                     sourceName: CompilerControlSymbol.done.rawValue
                 ))
             let label = emittedLabel(atomic.label.name, owner: owner)
+            if let method = atomic.method {
+                actions.append(NamedAction(name: label, body: .authoredTurn(method.turn)))
+                continue
+            }
             let continuation = atomic.loopCondition == nil ? nextLabel : control.location(atomic.label.name)
             let statements = lower(
                 atomic.statements,
@@ -912,11 +888,26 @@ enum AlgorithmLowerer {
         )
     }
 
+    /// The empty initial stack has no element to infer from. A checked turn
+    /// restores each caller slot from the typed frame rather than a lowered call.
+    private static func methodStack(_ procedures: [AlgorithmProcedureModel]) -> CompiledValueType? {
+        guard procedures.first?.steps.first?.method != nil else { return nil }
+        var fields: [CompiledFieldType] = [
+            .init(name: CompilerControlSymbol.procedure.rawValue, type: .string),
+            .init(name: CompilerControlSymbol.programCounter.rawValue, type: .controlLocation)
+        ]
+        for slot in procedureSlots(procedures) {
+            guard let type = slot.resolvedValueType else { return nil }
+            fields.append(.init(name: slot.root, type: type))
+        }
+        return .array(.record(fields.sorted { $0.name < $1.name }))
+    }
+
     private static func procedureSlots(
         _ procedures: [AlgorithmProcedureModel]
     ) -> [(root: String, initial: StateExpr, displayLabel: String?, swiftTypeName: String?, resolvedValueType: CompiledValueType?)] {
         procedures.flatMap { procedure in
-            procedure.parameters.map { ($0.root, $0.initial, nil as String?, $0.swiftTypeName, nil as CompiledValueType?) }
+            procedure.parameters.map { ($0.root, $0.initial, nil as String?, $0.swiftTypeName, $0.resolvedValueType) }
                 + procedure.locals.map {
                     ($0.root, deterministicInitialization(
                         $0.initialization,
@@ -1114,10 +1105,8 @@ enum AlgorithmLowerer {
         func rewritten(_ expression: StateExpr, localRoots: Set<String>) -> StateExpr {
             switch expression {
             case .typeParameterValues, .typedEmptySet: return expression
-            case .sourceIssue, .value, .integerSet, .stringSet, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .programCounter, .procedureStack, .controlLocation:
+            case .sourceIssue, .value, .integerSet, .stringSet, .parameter, .programCounter, .procedureStack, .controlLocation:
                 return expression
-            case .setCheckingRegister(let reference, let value):
-                return .setCheckingRegister(reference, rewritten(value, localRoots: localRoots))
             case .currentProcess:
                 return .variable(processBinding.rawValue)
             case .variable(let name):

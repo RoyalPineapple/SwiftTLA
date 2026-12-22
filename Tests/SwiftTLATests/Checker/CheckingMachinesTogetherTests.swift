@@ -12,7 +12,7 @@ struct CheckingMachinesTogetherTests {
     @Test("a claim over both members and the built-in queue check hold on the model that holds them")
     func ruleOverBothMembersHolds() throws {
         let report = try LendingCounter.Interleaving.makeMachine().checkReport(
-            properties: [.heldBookNeedsOpenDesk, .NoQueueOverfill, .NoUnacceptedMessage, .borrower(.canHold),
+            properties: [.heldBookNeedsLoan, .NoQueueOverfill, .NoUnacceptedMessage, .borrower(.canHold),
                          .desk(.canOpen)],
             checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted = report.outcome else {
@@ -26,7 +26,7 @@ struct CheckingMachinesTogetherTests {
                 continue
             }
         }
-        #expect(report.description.contains("heldBookNeedsOpenDesk"))
+        #expect(report.description.contains("heldBookNeedsLoan"))
         #expect(report.description.contains("NoQueueOverfill"))
         #expect(report.description.contains("NoUnacceptedMessage"))
     }
@@ -48,7 +48,7 @@ struct CheckingMachinesTogetherTests {
         let borrower = try LendingBorrower.Machine.makeMachine().checkReport(
             properties: Set(LendingBorrower.Machine.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
         let together = try ForgetfulLendingCounter.Interleaving.makeMachine().checkReport(
-            properties: [.heldBookNeedsOpenDesk], checkDeadlock: false, maximumStates: 10_000)
+            properties: [.heldBookNeedsLoan], checkDeadlock: false, maximumStates: 10_000)
 
         guard case .exhausted = desk.outcome, case .exhausted = borrower.outcome else {
             Issue.record("\(desk)\n\(borrower)")
@@ -60,7 +60,7 @@ struct CheckingMachinesTogetherTests {
             .open, .ask, .deliver_self__send_desk, .close, .deliver_self__send_desk, .deliver_desk_outputs,
             .deliver_self__send_desk, .deliver_desk_outputs,
         ])
-        #expect(together.description.contains("heldBookNeedsOpenDesk"))
+        #expect(together.description.contains("heldBookNeedsLoan"))
     }
 
     @Test("a waiting delivery does happen: a recall always arrives, because every wire is weakly fair")

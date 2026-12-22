@@ -54,7 +54,9 @@ struct LaterTraceSafetySimulationModel {
     }
 
     @TLAName("NonNegative") @Invariant var nonNegative: Bool { value >= 0 }
+}
 
+extension LaterTraceSafetySimulationModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("sampled", checking: [.NonNegative], deadlock: nil, checkingMode: .simulation(traces: 2, maximumDepth: 2))]
     }
@@ -80,7 +82,9 @@ struct SampledTemporalViolationModel {
     }
 
     @TLAName("EventuallyThree") @Temporal var eventuallyThree: TemporalProperty { .eventually(value == 3) }
+}
 
+extension SampledTemporalViolationModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("sampled", checking: [.EventuallyThree], expectingViolations: [.EventuallyThree], deadlock: nil,
               checkingMode: .simulation(traces: 1, maximumDepth: 2))]
@@ -97,7 +101,9 @@ struct SampledTemporalNonproofModel {
     }
 
     @TLAName("EventuallyZero") @Temporal var eventuallyZero: TemporalProperty { .eventually(value == 0) }
+}
 
+extension SampledTemporalNonproofModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("sampled", checking: [.EventuallyZero], deadlock: nil, checkingMode: .simulation(traces: 1, maximumDepth: 1))]
     }
@@ -119,7 +125,9 @@ struct SampledFairTemporalModel {
 
     @Constraint var atZero: Bool { value == 0 }
     @TLAName("EventuallyOne") @Temporal var eventuallyOne: TemporalProperty { .eventually(value == 1) }
+}
 
+extension SampledFairTemporalModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("sampled", checking: [.EventuallyOne], deadlock: nil, checkingMode: .simulation(traces: 1, maximumDepth: 1))]
     }
@@ -135,7 +143,9 @@ struct SampledFairTemporalViolationModel {
     }
 
     @TLAName("EventuallyTwo") @Temporal var eventuallyTwo: TemporalProperty { .eventually(value == 2) }
+}
 
+extension SampledFairTemporalViolationModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("sampled", checking: [.EventuallyTwo], expectingViolations: [.EventuallyTwo], deadlock: nil,
               checkingMode: .simulation(traces: 1, maximumDepth: 1))]

@@ -1,5 +1,6 @@
 import Testing
 import SwiftSyntax
+import SwiftTLAExport
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -138,29 +139,19 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("an insertion exports as a function over the domain with the key; a removal over the domain without it")
     func exportedFunctions() throws {
-        let bundle = try compiledFixture(GrowingDictionary.self, in: fixtures).render()
-            .tlaBundle(checking: ["CountsKeys", "ValuesAreBits"], checkDeadlock: false)
-        let module = bundle.root.tla
-        let insertion = #"""
-        [__typedPartialFunctionOverrideEntry \in (DOMAIN entries \cup {key}) |-> (IF (__typedPartialFunctionOverrideEntry = key) THEN value ELSE entries[__typedPartialFunctionOverrideEntry])]
-        """#
-        let removal = #"""
-        [__typedFunctionRemovalEntry \in (DOMAIN entries \ {key}) |-> entries[__typedFunctionRemovalEntry]]
-        """#
-        let replace = try #require(module.split(separator: "\n").first { $0.hasPrefix("replace(key, value) ==") })
-        #expect(replace.contains(insertion))
-        let dropAbsent = try #require(module.split(separator: "\n").first { $0.hasPrefix("dropAbsent(key) ==") })
-        #expect(dropAbsent.contains(removal))
-        #expect(module.contains("CountsKeys == (Cardinality(DOMAIN entries) = count)"))
+        let turn = try CheckedTurn(machine: GrowingDictionary.Machine.self, in: fixtures)
+        #expect(try turn.definition("replace").contains("entries' = key :> value @@ entries"))
+        #expect(try turn.definition("dropAbsent").contains("entries' = SwiftRemovingKey(entries, key)"))
+        #expect(try turn.definition("SwiftRemovingKey") == #"[x \in DOMAIN d \ {k} |-> d[x]]"#)
+        #expect(try turn.definition("CountsKeys") == "Cardinality(DOMAIN entries) = count")
     }
 
     @Test("direct dictionary subscript writes export domain growth while arrays and records keep EXCEPT")
     func exportsDictionarySubscriptUpdates() throws {
-        let rendered = try compiledFixture(DictionarySubscriptUpdates.self, in: fixtures).render().tlaBundle.tla
-        let insertion = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("insert ==") })
-        #expect(insertion.contains("DOMAIN (box).entries"))
-        #expect(insertion.contains("DOMAIN table"))
-        #expect(insertion.contains("[box EXCEPT"))
+        let turn = try CheckedTurn(machine: DictionarySubscriptUpdates.Machine.self, in: fixtures)
+        let insertion = try turn.definition("insert")
+        #expect(insertion.contains("[box EXCEPT !.entries = <<1>> :> 20 @@ box.entries]"))
+        #expect(insertion.contains("table' = 1 :> 20 @@ table"))
         #expect(insertion.contains("[row EXCEPT"))
         #expect(!insertion.contains("[table EXCEPT"))
         var machine = try DictionarySubscriptUpdates.Machine.makeMachine()
@@ -176,18 +167,22 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("a removal and an insertion in one expression export with different bound names")
     func chainedChangesBindDistinctNames() throws {
-        let bundle = try compiledFixture(DictionaryKeySteps.self, in: fixtures).render()
-            .tlaBundle(checking: [], checkDeadlock: false)
-        let lines = bundle.root.tla.split(separator: "\n")
-        // TLA+ rejects a bound name that is declared again inside its own scope.
-        let shift = try #require(lines.first { $0.hasPrefix("shift ==") })
-        #expect(shift.contains(#"""
-        LET __atomic_1 == [__typedFunctionRemovalEntry \in (DOMAIN table \ {cursor}) |-> table[__typedFunctionRemovalEntry]] IN (LET __atomic_2 == [__typedPartialFunctionOverrideEntry \in (DOMAIN __atomic_1 \cup {(cursor + 1)}) |->
-        """#))
-        let pair = try #require(lines.first { $0.hasPrefix("pair ==") })
-        #expect(pair.contains(#"""
-        LET __atomic_0 == [__typedPartialFunctionOverrideEntry \in (DOMAIN table \cup {cursor}) |-> (IF (__typedPartialFunctionOverrideEntry = cursor) THEN 0 ELSE table[__typedPartialFunctionOverrideEntry])] IN (LET __atomic_1 == [__typedPartialFunctionOverrideEntry \in (DOMAIN __atomic_0 \cup {(cursor + 1)}) |-> (IF (__typedPartialFunctionOverrideEntry = (cursor + 1)) THEN 1 ELSE __atomic_0[__typedPartialFunctionOverrideEntry])]
-        """#))
+        let turn = try CheckedTurn(machine: DictionaryKeySteps.Machine.self, in: fixtures)
+        let source = try turn.checked.exported().tla
+        #expect(source.contains("LET value == table[cursor] IN table' = cursor + 1 :> value @@ SwiftRemovingKey(table, cursor)"))
+        #expect(source.contains("table' = cursor + 1 :> 1 @@ (cursor :> 0 @@ table)"))
+
+        // Comparison keeps both writes so it can report the state before a failure.
+        let cases = [("shift", "SwiftRemovingKey(table, cursor)", "value"), ("pair", "cursor :> 0 @@ table", "1")]
+        for (action, first, inserted) in cases {
+            let body = try turn.definition(action)
+            let names = body.matches(of: #/LET (__write[0-9]*) ==/#).map { $0.1 }
+            try #require(names.count == 2)
+            #expect(names[0] != names[1])
+            let prefix = action == "shift" ? "LET value == table[cursor] IN " : ""
+            let second = "cursor + 1 :> \(inserted) @@ \(names[0])"
+            #expect(body.contains(prefix + "LET \(names[0]) == \(first) IN LET \(names[1]) == \(second) IN table' = \(names[1])"))
+        }
     }
 
     @Test("the syntax front end reads the functional key-change spellings")

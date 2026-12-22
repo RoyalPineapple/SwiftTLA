@@ -44,7 +44,7 @@ package struct FiniteDomainOperations {
     package enum Sampling: String, CaseIterable, Sendable {
         case empty, enumerate, draw
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .empty:
                 return 0
@@ -55,26 +55,26 @@ package struct FiniteDomainOperations {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.empty, .enumerate, .draw] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -88,11 +88,53 @@ package struct FiniteDomainOperations {
     }
     package enum RangeDisposition: String, CaseIterable, Sendable {
         case empty, finite, overflow
+
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
+            switch self {
+            case .empty:
+                return 0
+            case .finite:
+                return 1
+            case .overflow:
+                return 2
+            }
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            hasher.combine(_formalSetIndex)
+        }
+
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.empty, .finite, .overflow] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        public static var defaultValue: Self {
+            .empty
+        }
+
+        public static var finiteValues: [Self] {
+            [.empty, .finite, .overflow]
+        }
     }
     package enum Phase: String, CaseIterable, Sendable {
         case start, enumerating, sampling, done
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .start:
                 return 0
@@ -105,26 +147,26 @@ package struct FiniteDomainOperations {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.start, .enumerating, .sampling, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -268,6 +310,33 @@ package struct FiniteDomainOperations {
         var rank: Int = 0
         var points: Set<[Int]> = []
         var picked: Set<Int> = []
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FiniteDomainOperations(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FiniteDomainOperations(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .start, rank: Int = 0, points: Set<[Int]> = [], picked: Set<Int> = []) {
             self.phase = phase
@@ -279,7 +348,7 @@ package struct FiniteDomainOperations {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank__2"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -353,7 +422,7 @@ package struct FiniteDomainOperations {
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
         fileprivate static var _configurationIdentity: String {
-            "49b4d0f7c95f7466a51ae5fda2609ffa93be55aff22ac7feee3ebff888958da0"
+            "a095bfed1e0faa5822338f69a9654f52998909df12beab010e20875015898e64"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`dimensions`: .init(swiftName: "dimensions", formalName: "dimensions"),
@@ -421,7 +490,7 @@ package struct FiniteDomainOperations {
             "FiniteDomainOperations"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "49b4d0f7c95f7466a51ae5fda2609ffa93be55aff22ac7feee3ebff888958da0"
+            "a095bfed1e0faa5822338f69a9654f52998909df12beab010e20875015898e64"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -430,7 +499,7 @@ package struct FiniteDomainOperations {
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try FiniteDomainOperations.Machine._nativeFormalValue0(state.phase)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank__2")!, value: SwiftTLA._nativeFormalInt(state.rank)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, value: SwiftTLA._nativeFormalInt(state.rank)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "points")!, value: try FiniteDomainOperations.Machine._nativeFormalValue2(state.points)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "picked")!, value: try FiniteDomainOperations.Machine._nativeFormalValue3(state.picked))])
         }
@@ -444,7 +513,6 @@ package struct FiniteDomainOperations {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -466,7 +534,6 @@ package struct FiniteDomainOperations {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -479,6 +546,33 @@ package struct FiniteDomainOperations {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -504,7 +598,7 @@ package struct FiniteDomainOperations {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "rank__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "points")!, SwiftTLA._nativeFormalProjectionToken(validating: "picked")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, SwiftTLA._nativeFormalProjectionToken(validating: "points")!, SwiftTLA._nativeFormalProjectionToken(validating: "picked")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.phase)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.rank)),
@@ -618,7 +712,6 @@ package struct FiniteDomainOperations {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -644,7 +737,6 @@ package struct FiniteDomainOperations {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -670,7 +762,6 @@ package struct FiniteDomainOperations {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -696,7 +787,6 @@ package struct FiniteDomainOperations {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -722,7 +812,6 @@ package struct FiniteDomainOperations {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -748,7 +837,6 @@ package struct FiniteDomainOperations {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1038,29 +1126,47 @@ package struct FiniteDomainOperations {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`enumerationHasNoDuplicates`
+        }
         private static func _invariant0(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`enumerationHasNoDuplicates`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyPointInDomain`
         }
         private static func _invariant1(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyPointInDomain`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`ranksAndPointsAgree`
         }
         private static func _invariant2(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`ranksAndPointsAgree`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completedEnumerationHasEveryPoint`
         }
         private static func _invariant3(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completedEnumerationHasEveryPoint`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`sampleContainsDistinctRanks`
         }
         private static func _invariant4(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`sampleContainsDistinctRanks`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`sampleHasRequestedCardinality`
         }
         private static func _invariant5(in state: Snapshot, model _model: FiniteDomainOperations,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`sampleHasRequestedCardinality`
+            return Self._readInvariant5(_model)
         }
         public static var invariantProperties: [Property] {
             [.enumerationHasNoDuplicates, .everyPointInDomain, .ranksAndPointsAgree, .completedEnumerationHasEveryPoint, .sampleContainsDistinctRanks, .sampleHasRequestedCardinality]
@@ -1103,7 +1209,6 @@ package struct FiniteDomainOperations {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1132,8 +1237,15 @@ package struct FiniteDomainOperations {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1147,6 +1259,44 @@ package struct FiniteDomainOperations {
         }
         public typealias SystemModel = FiniteDomainOperations
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "begin": "begin", "draw": "draw", "enumerate": "enumerate", "finishEnumeration": "finishEnumeration", "finishSample": "finishSample"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(phase: _model.phase, rank: _model.rank, points: _model.points, picked: _model.picked)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 4 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.rank) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.points) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.picked) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(phase: _field0, rank: _field1, points: _field2, picked: _field3)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1286,6 +1436,74 @@ package struct FiniteDomainOperations {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `enumerationHasNoDuplicates`: Self {
+            Self(.enumerationHasNoDuplicates, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `everyPointInDomain`: Self {
+            Self(.everyPointInDomain, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `ranksAndPointsAgree`: Self {
+            Self(.ranksAndPointsAgree, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `completedEnumerationHasEveryPoint`: Self {
+            Self(.completedEnumerationHasEveryPoint, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `sampleContainsDistinctRanks`: Self {
+            Self(.sampleContainsDistinctRanks, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `sampleHasRequestedCardinality`: Self {
+            Self(.sampleHasRequestedCardinality, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, dimensions _field0: (()) throws -> Int, radix _field1: (()) throws -> Int, bound _field2: (()) throws -> Int, requested _field3: (()) throws -> Int, sample _field4: (()) throws -> Bool, phase _field5: @escaping (_Source) throws -> Phase, rank _field6: @escaping (_Source) throws -> Int, points _field7: @escaping (_Source) throws -> Set<[Int]>, picked _field8: @escaping (_Source) throws -> Set<Int>,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1305,6 +1523,17 @@ package struct FiniteDomainOperations {
         (self.availableRanks).contains(_swiftTLAValue)
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("98b624b904169c2ba5b2c27d4f2f7429ade15f3d9d3f1562896fbbe567002144", _build, [])
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1319,7 +1548,12 @@ package struct FiniteDomainOperations {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations.swift:FiniteDomainOperations:f40c18b0bf3c9bca")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("FiniteDomainOperations", "f40c18b0bf3c9bca")
     }
 
     func _swiftTLAChecks_begin() throws {
@@ -1350,6 +1584,9 @@ package struct FiniteDomainOperations {
 }
 
 extension FiniteDomainOperations.Sampling: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension FiniteDomainOperations.RangeDisposition: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension FiniteDomainOperations.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

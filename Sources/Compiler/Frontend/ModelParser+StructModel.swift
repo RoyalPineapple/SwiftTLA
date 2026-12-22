@@ -1,6 +1,8 @@
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension ModelParser {
     /// Reads state and configuration from the authored struct. Its `@Action` methods declare independent steps and
@@ -13,8 +15,8 @@ extension ModelParser {
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
-                configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
-                modelDeclaration: model.model,
+                configurationFields: configurationFields, authoredState: authoredState,
+                structModel: model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
         }
         let authoredState: ParserSession.AuthoredStateBinding
@@ -25,33 +27,63 @@ extension ModelParser {
         }
         let parser = session(authoredState)
         let helpers = try model.namedHelpers()
-        try parser.registerHelperSignatures(helpers, forStructModel: true)
+        try parser.registerHelperSignatures(helpers, in: model)
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
-        specification.preferredStart = authoredState.preferredStart
         specification.outputCases = input.effectBinding == nil ? nil : parser.outputCases
         if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.extremumDiagnostic ?? parser.enablednessDiagnostic
             ?? parser.linkedLibraryDiagnostic
             ?? specification.diagnostics.first { throw diagnostic }
         specification.moduleInstances += try parser.linkedLibraryInstances()
-        return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
+        return ParsedSource(specification: specification,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues,
-            processProcedureCalls: parser.processProcedureCalls, processDestinations: parser.processDestinations)
+            declarationLocations: parser.declarationLocations,
+            reachedLibrarySources: reachedLibrarySources(of: specification, from: input.linkedLibrarySources))
+    }
+
+    /// The implicit instances contain precisely the Swift libraries reached by the parser, including nested calls.
+    private static func reachedLibrarySources(of specification: TLASpec, from sources: [String: LinkedDeclarations.LibrarySource])
+        -> [String: String]? {
+        let builtInImports: Set<String> = [FunctionsModule.module.name, ZSequences.module.name]
+        var reached: [String: String] = [:]
+        var pending = [specification]
+        while let module = pending.popLast() {
+            guard module.imports.allSatisfy({ builtInImports.contains($0.name) }) else { return nil }
+            for instance in module.moduleInstances {
+                guard instance.name == instance.module.name, instance.arguments.isEmpty,
+                      case .declaration(let source, formalModule: nil) = sources[instance.name] else { return nil }
+                reached[instance.name] = source
+                pending.append(instance.module)
+            }
+        }
+        return reached
+    }
+}
+
+private extension SwiftTLACheckedModel.Model {
+    /// Explicit inputs precede deliveries and internal turns. Queries resolve
+    /// only against those inputs, even when a procedure reuses a step method.
+    func nativeActionInputs(of declaration: StructModelSyntax) -> [String: Set<String>] {
+        let names = actions.prefix(declaration.actions.compactMap(\.input).count).map {
+            $0.name.tla ?? $0.name.unescapedSwift
+        }
+        let dependencies = Self.actionQueries(actions, queries: Self.helperQueries(helpers))
+        var result: [String: Set<String>] = [:]
+        func register(_ name: String, _ index: Int) {
+            result[name] = Set(dependencies[index].map { names[$0] })
+        }
+        for index in names.indices { register(names[index], index) }
+        if let process = declaration.process {
+            for (turn, index) in zip(process.plan.turns, process.checked.steps) {
+                register(turn.action, index)
+            }
+        }
+        return result
     }
 }
 
 extension ParserSession {
-    func preferredStart(_ fields: [AuthoredStateField]) throws -> [(field: String, value: StateExpr)] {
-        try fields.map { field in
-            guard let syntax = field.preferredInitial,
-                  let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type) else {
-                throw SourceParseDiagnostic(message: "The default start must supply a closed value for each field.", source: field.identifier)
-            }
-            return (field.name, expression)
-        }
-    }
 
     /// The struct's stored `var`s as State fields. Each starts at its written value, or at every member of `s` when
     /// written `#anyOf(s)`.
@@ -59,19 +91,8 @@ extension ParserSession {
         var binding = AuthoredStateBinding()
         binding.namesFieldsBare = true
         binding.typeName = StructModelSyntax.stateTypeName
-        // `filter` on a syntax collection rebuilds the tree without the other members, which moves every offset, so
-        // the members are filtered as an array and keep their authored positions.
-        let preference = Array(model.model.memberBlock.members).filter { member in
-            guard let variable = member.decl.as(VariableDeclSyntax.self),
-                  variable.modifiers.contains(where: { $0.name.text == "static" }),
-                  let binding = variable.bindings.first else { return false }
-            return binding.pattern.trimmedDescription == "initial" && binding.typeAnnotation?.type.trimmedDescription == "State"
-        }
-        let fields = try AuthoredStateField.read(members: model.stateFields + preference, ownerName: model.typeName,
-            source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName)
-        if !preference.isEmpty {
-            binding.preferredStart = try preferredStart(fields)
-        }
+        let fields = try AuthoredStateField.read(members: model.stateFields + model.preferredStart, ownerName: model.typeName,
+            source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName, model: model)
         binding.fields = try fields.map { field in
             let set = model.initialValues[field.name]
             if set != nil, field.initial != nil {
@@ -96,7 +117,6 @@ extension ParserSession {
         var components = TLASpec(name: name, variables: [], actions: [], invariants: [])
         declarationLocations.state = [:]
         declarationLocations.actions = [:]
-        authoredActionNames = [:]
         declarationLocations.properties = [:]
         declarationLocations.symmetries = []
         sourceScope = .empty
@@ -104,7 +124,7 @@ extension ParserSession {
         for constant in model.constants {
             parseLocalDeclaration(constant, into: &components)
         }
-        registerAuthoredFields(into: &components)
+        registerAuthoredFields(into: &components, reserving: Set(model.actions.compactMap { $0.input?.name.tla }))
         // The family validator reports an invalid parameter type at its declaration.
         if let parameter = model.process?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
             sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
@@ -119,32 +139,36 @@ extension ParserSession {
             sourceScope = sourceScope.extending(binding: name.sourceIdentifierName, to: value,
                 shape: typedFacadeValueType(expression, scope: sourceScope))
         }
-        let procedureTurnNames = Set(model.procedures.flatMap { $0.turns.map(\.swiftName) })
         let methods = Dictionary(grouping: model.model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }) {
             $0.name.sourceIdentifierName
         }.filter { _, overloads in
             overloads.contains { method in
-                method.modifiers.contains { $0.name.text == "mutating" }
+                StructModelSyntax.runsAsStatement(method)
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
-                    && !StructModelSyntax.isProcedure(method)
-                    && model.process?.names.contains(method.name.sourceIdentifierName) != true
-                    && !procedureTurnNames.contains(method.name.sourceIdentifierName)
+                    && method.signature.effectSpecifiers?.asyncSpecifier == nil
+                    && model.process?.turnsByName[method.name.text] == nil
             }
         }
         let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))
-        let captures: StructHelperCaptures
+        if let checked = model.checkedModel {
+            components.checkedActionInputs = checked.nativeActionInputs(of: model)
+        }
+        let captures: StructHelperCaptures?
         do {
             let definitions = try helperDefinitions(namedHelpers, modelScope: sourceScope)
             try components.addHelperDefinitions(definitions, declarations: namedHelpers)
-            captures = StructHelperCaptures(definitions, stateRoots: Set(components.variables.map(\.name)))
+            let needsAssertions = model.checkedModel?.actions.contains { action in
+                action.body.contains { !$0.assertionSites.isEmpty }
+            } ?? true
+            captures = needsAssertions ? StructHelperCaptures(definitions, stateRoots: Set(components.variables.map(\.name))) : nil
         } catch {
             components.diagnostics.append(error)
             return components
         }
         if let process = model.process {
             do {
-                try registerProcess(process, model: model, helpers: helpers, captures: captures, into: &components)
+                try registerProcess(process, model: model, into: &components)
             } catch let error as SourceParseDiagnostic {
                 components.diagnostics.append(error)
             } catch {
@@ -153,32 +177,27 @@ extension ParserSession {
         }
         for action in model.actions where !action.isProcessTurn {
             guard let step = parseActionMethod(action, model: model.typeName, helpers: helpers, into: &components) else { continue }
-            if let field = conflictingProcessResult(in: step.model.statements) {
-                components.diagnostics.append(.init(message: "This action can change the saved process result in '\(field)' "
-                    + "before the next step reads it. Return a field that the action leaves unchanged.", source: action.function))
-                continue
-            }
-            if let conflict = captures.reorderedRead(in: step.model.statements) {
+            if let conflict = captures?.reorderedAssertionRead(in: step.model.statements) {
                 components.diagnostics.append(.init(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after "
                     + "this action may have written it. Pass the current field as a helper argument.", source: action.function))
                 continue
             }
             components.sourceAtomicSteps.append(step)
+            guard let input = action.input else { continue }
             let name = step.model.label.name
-            let condition: FairnessCondition? = switch action.fairness {
-            case "weak"?: .weakFairness(name)
-            case "strong"?: .strongFairness(name)
-            case "weakForEach"?: .weakFairnessEachAction(name)
-            case "strongForEach"?: .strongFairnessEachAction(name)
-            default: nil
+            let condition: FairnessCondition? = switch input.fairness {
+            case .none: nil
+            case .weak: .weakFairness(name)
+            case .strong: .strongFairness(name)
+            case .weakEach: .weakFairnessEachAction(name)
+            case .strongEach: .strongFairnessEachAction(name)
             }
             guard var condition else { continue }
-            if let written = action.fairnessProjection {
-                guard let property = Self.modelPropertyName(in: written, model: model.typeName),
-                      let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: property)),
-                          scope: sourceScope) else {
+            if let projection = input.projection {
+                guard let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: projection.property)),
+                    scope: sourceScope) else {
                     components.diagnostics.append(.init(message: "Name the value fairness looks at with a key path to a "
-                        + "model property, as in `on: \\Self.op`.", source: written))
+                        + "model property, as in `on: \\Self.op`.", source: projection.path))
                     continue
                 }
                 condition = .projected(condition, value)
@@ -198,7 +217,18 @@ extension ParserSession {
                 components.diagnostics.append(error)
             }
         }
-        parseStructRefinements(model, into: &components)
+        registerTurnAssertions(model, into: &components)
+        for binding in model.refinements {
+            do {
+                let refinement = try refinementMapping(binding)
+                components.generatedRefinements.append(refinement.mapping)
+                for (path, offset) in refinement.locations {
+                    declarationLocations.properties[path, default: []].append(offset)
+                }
+            } catch {
+                components.diagnostics.append(error)
+            }
+        }
         registerBoundedZSequences(into: &components)
         if requiresFunctionsModule { components.imports.append(FunctionsModule.module) }
         components.extendsModules = canonicalStandardModules(components.extendsModules)
@@ -211,6 +241,35 @@ extension ParserSession {
     ) throws(SourceParseDiagnostic) {
         let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
         let name = property.name
+        func predicateBody() throws(SourceParseDiagnostic) -> PredicateBody<StateExpr> {
+            if property.claimIndex != nil, model.checkedModel != nil, model.hasMachine || property.role != .assumption {
+                let swift = property.check.name.unescapedSwift
+                let identity = GeneratedSwiftDigest.hash(type: swift, declaration: property.body, members: [], dependencies: [:])
+                return .getter(swift: swift, formal: name, identity: identity)
+            }
+            // The declaration may still need a sibling. A stateless assumption
+            // also needs its expression to capture printed values in order.
+            recordsEvaluations = property.role == .assumption && !model.hasMachine
+            defer { recordsEvaluations = false }
+            guard property.role == .actionConstraint else {
+                return .expression(try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
+                    source: Syntax(property.declaration)))
+            }
+            var scope = sourceScope
+            for field in authoredStateFields {
+                let reference = DeclReferenceExprSyntax(baseName: .identifier(field.field.name))
+                guard let value = sourceScope.value(for: reference) else { continue }
+                scope = scope.extending(binding: NextStateReads.boundName(field.field.name), to: .nextState(value), shape: field.type)
+            }
+            let reads = NextStateReads(fields: Set(authoredStateFields.map(\.field.name)))
+            let body = reads.rewrite(property.body).cast(CodeBlockItemListSyntax.self)
+            if let leftover = NextStateReads.otherUse(in: body) {
+                throw SourceParseDiagnostic(message: "In an @ActionConstraint, read the state after the step only through "
+                    + "its stored properties, as `next.name`.", source: leftover)
+            }
+            return .expression(try parsePredicateBody(body, named: name, kind: property.role.rawValue,
+                source: Syntax(property.declaration), scope: scope))
+        }
         switch property.role {
         case .stateView:
             guard let type = try? sourceTypeResolver.resolve(property.resultType),
@@ -245,11 +304,12 @@ extension ParserSession {
             components.symmetrySets.append(SymmetrySetDecl(name, domain: domain).resolved())
             declarationLocations.symmetries.append(offset)
         case .fairness:
-            if let profile = try fairnessProfile(property, model: model) {
+            switch try readFairness(property, model: model) {
+            case .profile(let profile):
                 components.fairnessProfiles.append(profile)
                 declarationLocations.properties["fairnessProfiles.\(name)", default: []].append(offset)
-            } else {
-                components.fairness += try fairnessConditions(property, model: model)
+            case .conditions(let conditions):
+                components.fairness.append(contentsOf: conditions)
             }
         case .temporal:
             var scope = sourceScope
@@ -278,39 +338,19 @@ extension ParserSession {
             components.temporalProperties.append(.init(name: name, expr: condition, bindings: bindings, reference: reference))
             declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .actionConstraint:
-            // `self.x` and `x` read the state before the step, `next.x` the state after it: `x` and `x'` in TLA+.
-            // Each `next.x` reads through a local bound to `x'`, so every place that reads a local reads it.
-            var scope = sourceScope
-            for field in authoredStateFields {
-                let reference = DeclReferenceExprSyntax(baseName: .identifier(field.field.name))
-                guard let value = sourceScope.value(for: reference) else { continue }
-                scope = scope.extending(binding: NextStateReads.boundName(field.field.name), to: .nextState(value), shape: field.type)
-            }
-            let reads = NextStateReads(fields: Set(authoredStateFields.map(\.field.name)))
-            let body = reads.rewrite(property.body).cast(CodeBlockItemListSyntax.self)
-            if let leftover = NextStateReads.otherUse(in: body) {
-                throw SourceParseDiagnostic(message: "In an @ActionConstraint, read the state after the step only through "
-                    + "its stored properties, as `next.name`.", source: leftover)
-            }
-            let predicate = try parsePredicateBody(body, named: name, kind: property.role.rawValue,
-                source: Syntax(property.declaration), scope: scope)
-            components.actionConstraints.append(.init(predicate, sourceOffset: offset))
-        case .invariant, .reachable, .assumption, .constraint:
-            recordsEvaluations = property.role == .assumption && !model.hasMachine
-            defer { recordsEvaluations = false }
-            let body = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
-                source: Syntax(property.declaration))
-            if property.role == .assumption {
-                components.assumptions.append(.init(body, sourceOffset: offset))
-            } else if property.role == .constraint {
-                components.constraints.append(.init(body, sourceOffset: offset))
-            } else if property.role == .reachable {
-                let reference = PropertyReference(name: name, displayLabel: property.displayLabel)
-                components.reachabilityProperties.append(.init(name: name, body: body, reference: reference))
+            components.actionConstraints.append(.init(body: try predicateBody(), sourceOffset: offset))
+        case .assumption:
+            components.assumptions.append(.init(body: try predicateBody(), sourceOffset: offset))
+        case .constraint:
+            components.constraints.append(.init(body: try predicateBody(), sourceOffset: offset))
+        case .invariant, .reachable:
+            let predicate = NamedStatePredicate(name: name, body: try predicateBody(),
+                reference: PropertyReference(name: name, displayLabel: property.displayLabel))
+            if property.role == .reachable {
+                components.reachabilityProperties.append(predicate)
                 declarationLocations.properties["reachabilityProperties.\(name)", default: []].append(offset)
             } else {
-                let reference = PropertyReference(name: name, displayLabel: property.displayLabel)
-                components.invariants.append(.init(name: name, body: body, reference: reference))
+                components.invariants.append(predicate)
                 invariantLocations[name] = invariantLocation?(Syntax(property.declaration))
                 declarationLocations.properties["invariants.\(name)", default: []].append(offset)
             }
@@ -322,7 +362,7 @@ extension ParserSession {
         throws(SourceParseDiagnostic) -> (domain: StateExpr, element: CompiledValueType) {
         let type = try? sourceTypeResolver.resolve(parameter.type)
         if let written = parameter.domain {
-            let syntax = Self.modelPropertyName(in: written, model: model).map {
+            let syntax = Gate.modelPropertyName(in: written, model: model).map {
                 ExprSyntax(DeclReferenceExprSyntax(baseName: $0))
             } ?? written
             guard let choice = choiceDomain(syntax, scope: sourceScope), choice.element == type else {
@@ -358,10 +398,14 @@ extension ParserSession {
                 components.diagnostics.append(error)
                 return nil
             }
-            bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
-            bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
+            // Keep the authored argument label, but resolve a shadowed state field and its parameter separately.
+            let name = (parameter.syntax.secondName ?? parameter.syntax.firstName).sourceIdentifierName
+            let binder = components.variables.contains { $0.name == name }
+                ? structuralBinderName(.statement, of: parameter.syntax) : name
+            bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
+            bodyScope = bodyScope.extending(binding: name, to: .variable(binder), shape: element)
         }
-        guard let statements = parseAlgorithmStatements(action.body, scope: bodyScope,
+        guard let statements = parseAlgorithmStatements(action.updates, scope: bodyScope,
             helpers: helpers) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
                 message: algorithmParseFailure ?? "The action's body is not a supported atomic step.", source: action.function))
@@ -374,18 +418,9 @@ extension ParserSession {
             components.diagnostics.append(.init(message: String(describing: error), source: action.function))
             return nil
         }
-        authoredActionNames[action.formalName] = action.swiftName
         declarationLocations.actions[action.formalName, default: []].append(
             action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
         return step
-    }
-
-    /// The property a key path `\Self.name` or `\Model.name` names.
-    static func modelPropertyName(in expression: ExprSyntax, model: String) -> TokenSyntax? {
-        guard let path = expression.as(KeyPathExprSyntax.self), path.components.count == 1,
-              let root = path.root?.as(IdentifierTypeSyntax.self), ["Self", model].contains(root.name.text),
-              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
-        return property.declName.baseName.trimmed
     }
 }
 

@@ -43,7 +43,7 @@ package struct LassoCandidateControl {
     package enum Phase: String, CaseIterable, Sendable {
         case advanceRoot, cycle, directPrefix, prefixToRequired, continuation, advancePrefix, done
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .advanceRoot:
                 return 0
@@ -62,26 +62,26 @@ package struct LassoCandidateControl {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.advanceRoot, .cycle, .directPrefix, .prefixToRequired, .continuation, .advancePrefix, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -281,6 +281,33 @@ package struct LassoCandidateControl {
         package var continuationFound: Bool = false
         package var continuationAnswered: Bool = false
         package var successfulAnswers: Int = 0
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = LassoCandidateControl(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = LassoCandidateControl(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .advanceRoot, component: Int = 0, root: Int = 0, initial: Int = 0, required: Int = 0, cyclesAnswered: Int = 0, prefixesAnswered: Int = 0, producedCandidate: Bool = false, candidateCount: Int = 0, cycleFound: Bool = false, prefixFound: Bool = false, continuationFound: Bool = false, continuationAnswered: Bool = false, successfulAnswers: Int = 0) {
             self.phase = phase
@@ -374,7 +401,7 @@ package struct LassoCandidateControl {
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "ab5341c02a2060da46a789cd48950646c52f789a0e01608401f464d0ed6195f7"
+            "d742eb681e6ca9a47a27f3d1c0ed93ecfee87f9ac8c53f8db0635dad03cd7a65"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`componentSizes`: .init(swiftName: "componentSizes", formalName: "componentSizes"),
@@ -440,7 +467,7 @@ package struct LassoCandidateControl {
             "LassoCandidateControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "ab5341c02a2060da46a789cd48950646c52f789a0e01608401f464d0ed6195f7"
+            "d742eb681e6ca9a47a27f3d1c0ed93ecfee87f9ac8c53f8db0635dad03cd7a65"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -473,7 +500,6 @@ package struct LassoCandidateControl {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -495,7 +521,6 @@ package struct LassoCandidateControl {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -508,6 +533,33 @@ package struct LassoCandidateControl {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -757,7 +809,6 @@ package struct LassoCandidateControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -783,7 +834,6 @@ package struct LassoCandidateControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -809,7 +859,6 @@ package struct LassoCandidateControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -835,7 +884,6 @@ package struct LassoCandidateControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -861,7 +909,6 @@ package struct LassoCandidateControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -887,7 +934,6 @@ package struct LassoCandidateControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1184,29 +1230,47 @@ package struct LassoCandidateControl {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`rootRequestsAreInOrder`
+        }
         private static func _invariant0(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`rootRequestsAreInOrder`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`prefixRequestsAreInOrder`
         }
         private static func _invariant1(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`prefixRequestsAreInOrder`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`candidatesMatchSearchAnswers`
         }
         private static func _invariant2(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`candidatesMatchSearchAnswers`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyCandidateHasAPrefix`
         }
         private static func _invariant3(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyCandidateHasAPrefix`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`eligibilityHonorsRequirements`
         }
         private static func _invariant4(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`eligibilityHonorsRequirements`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedAnsweredEveryRoot`
         }
         private static func _invariant5(in state: Snapshot, model _model: LassoCandidateControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedAnsweredEveryRoot`
+            return Self._readInvariant5(_model)
         }
         public static var invariantProperties: [Property] {
             [.rootRequestsAreInOrder, .prefixRequestsAreInOrder, .candidatesMatchSearchAnswers, .everyCandidateHasAPrefix, .eligibilityHonorsRequirements, .finishedAnsweredEveryRoot]
@@ -1249,7 +1313,6 @@ package struct LassoCandidateControl {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1278,8 +1341,15 @@ package struct LassoCandidateControl {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1293,6 +1363,74 @@ package struct LassoCandidateControl {
         }
         public typealias SystemModel = LassoCandidateControl
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "advancePrefix": "advancePrefix", "advanceRoot": "advanceRoot", "answerContinuation": "answerContinuation", "answerCycle": "answerCycle", "answerPrefix": "answerPrefix"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(phase: _model.phase, component: _model.component, root: _model.root, initial: _model.initial, required: _model.required, cyclesAnswered: _model.cyclesAnswered, prefixesAnswered: _model.prefixesAnswered, producedCandidate: _model.producedCandidate, candidateCount: _model.candidateCount, cycleFound: _model.cycleFound, prefixFound: _model.prefixFound, continuationFound: _model.continuationFound, continuationAnswered: _model.continuationAnswered, successfulAnswers: _model.successfulAnswers)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 14 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.component) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.root) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.initial) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.required) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.cyclesAnswered) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.prefixesAnswered) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.producedCandidate) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.candidateCount) else {
+                return nil
+            }
+            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.cycleFound) else {
+                return nil
+            }
+            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.prefixFound) else {
+                return nil
+            }
+            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.continuationFound) else {
+                return nil
+            }
+            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.continuationAnswered) else {
+                return nil
+            }
+            guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: _execution.state.successfulAnswers) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(phase: _field0, component: _field1, root: _field2, initial: _field3, required: _field4, cyclesAnswered: _field5, prefixesAnswered: _field6, producedCandidate: _field7, candidateCount: _field8, cycleFound: _field9, prefixFound: _field10, continuationFound: _field11, continuationAnswered: _field12, successfulAnswers: _field13)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1477,6 +1615,74 @@ package struct LassoCandidateControl {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `rootRequestsAreInOrder`: Self {
+            Self(.rootRequestsAreInOrder, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `prefixRequestsAreInOrder`: Self {
+            Self(.prefixRequestsAreInOrder, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `candidatesMatchSearchAnswers`: Self {
+            Self(.candidatesMatchSearchAnswers, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `everyCandidateHasAPrefix`: Self {
+            Self(.everyCandidateHasAPrefix, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `eligibilityHonorsRequirements`: Self {
+            Self(.eligibilityHonorsRequirements, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `finishedAnsweredEveryRoot`: Self {
+            Self(.finishedAnsweredEveryRoot, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, componentSizes _field0: (()) throws -> [Int], initialCount _field1: (()) throws -> Int, requiresPrefix _field2: (()) throws -> Bool, requiredPrefixCount _field3: (()) throws -> Int, phase _field4: @escaping (_Source) throws -> Phase, component _field5: @escaping (_Source) throws -> Int, root _field6: @escaping (_Source) throws -> Int, initial _field7: @escaping (_Source) throws -> Int, required _field8: @escaping (_Source) throws -> Int, cyclesAnswered _field9: @escaping (_Source) throws -> Int, prefixesAnswered _field10: @escaping (_Source) throws -> Int, producedCandidate _field11: @escaping (_Source) throws -> Bool, candidateCount _field12: @escaping (_Source) throws -> Int, cycleFound _field13: @escaping (_Source) throws -> Bool, prefixFound _field14: @escaping (_Source) throws -> Bool, continuationFound _field15: @escaping (_Source) throws -> Bool, continuationAnswered _field16: @escaping (_Source) throws -> Bool, successfulAnswers _field17: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1486,6 +1692,17 @@ package struct LassoCandidateControl {
             let state = try State(phase: _field4(_snapshot), component: _field5(_snapshot), root: _field6(_snapshot), initial: _field7(_snapshot), required: _field8(_snapshot), cyclesAnswered: _field9(_snapshot), prefixesAnswered: _field10(_snapshot), producedCandidate: _field11(_snapshot), candidateCount: _field12(_snapshot), cycleFound: _field13(_snapshot), prefixFound: _field14(_snapshot), continuationFound: _field15(_snapshot), continuationAnswered: _field16(_snapshot), successfulAnswers: _field17(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("31c96287befce603229f3830cb1536dde8f4e9cfe421477ef30c30587bd970f0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1502,7 +1719,12 @@ package struct LassoCandidateControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl.swift:LassoCandidateControl:4e3b872ebf616bca")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("LassoCandidateControl", "4e3b872ebf616bca")
     }
 
     func _swiftTLAChecks_advanceRoot() throws {

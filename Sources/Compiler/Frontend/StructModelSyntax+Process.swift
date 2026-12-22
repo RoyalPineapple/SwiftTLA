@@ -1,114 +1,125 @@
-import SwiftParser
 import SwiftSyntax
+import SwiftSyntaxBuilder
 import SwiftTLA
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 extension StructModelSyntax {
     struct ProcessMethod {
         let function: FunctionDeclSyntax
-        let name: String
         let parameter: Parameter?
-        let names: Set<String>
-        /// A process advances while enabled. A strong mark also covers repeated opportunities.
-        var stronglyFair = false
+        let procedures: Set<String>
+        let turnsByName: [String: SwiftTLACheckedModel.Model.Process.Plan.Turn]
+        let stepResults: [String: Gate.StepResult]
+        let implicitSteps: [String: FunctionDeclSyntax]
+        let assertionMethods: [FunctionDeclSyntax]
+        let linkedCalls: [String: Gate.LinkedAwaitSyntax]
+        let checked: SwiftTLACheckedModel.Model.Process
+        let plan: SwiftTLACheckedModel.Model.Process.Plan
+
+        func implicitMethods() throws -> [FunctionDeclSyntax] {
+            try plan.turns.filter(\.isImplicit).map { turn in
+                guard let method = implicitSteps[turn.method.swift], method.body != nil else {
+                    throw SourceParseDiagnostic(message: "Missing the checked region '\(turn.name)'.", source: function)
+                }
+                return method
+            }
+        }
+
+        var linkedReturns: [String: String] {
+            linkedCalls.mapValues { $0.returnTypeSyntax.trimmedDescription }
+        }
+
+        var linkedOperations: [String: String] {
+            linkedCalls.mapValues { call in
+                "\(call.serviceType.trimmedDescription).Machine._LinkedOperation_\(call.invocation.name)"
+            }
+        }
+
+        /// Preserve the source prefix and append the resolved call's request in
+        /// its lexical scope, so a candidate evaluates its inputs once, after
+        /// the prefix's own writes. The ordinary authored-step runner collects it.
+        func executableImplicitMethods() throws -> [FunctionDeclSyntax] {
+            try plan.turns.enumerated().compactMap { index, turn in
+                guard turn.isImplicit else { return nil }
+                guard var method = implicitSteps[turn.method.swift], var body = method.body else {
+                    throw SourceParseDiagnostic(message: "Missing the checked region '\(turn.name)'.", source: function)
+                }
+                guard let call = turn.call else { return method }
+                guard let linked = linkedCalls[turn.method.swift] else {
+                    throw SourceParseDiagnostic(message: "Missing the checked request for '\(turn.name)'.", source: function)
+                }
+                let invocation = linked.invocation
+                let factory: ExprSyntax = "\(linked.serviceType.trimmed).Machine._LinkedRequest_\(raw: invocation.name)"
+                let action = ExprSyntax(invocation.call.with(\.calledExpression, factory))
+                let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
+                let request: ExprSyntax = """
+                    try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed).Machine.self, \(action.trimmed),
+                        service: \(literal: call.role), process: \(literal: checked.formalName), site: \(literal: index), family: \(family))
+                    """
+                let record: ExprSyntax = "_ = SwiftTLA._recordAuthoredEffect(\(request), requester: 0, arriving: nil)"
+                var statements = Array(body.statements)
+                let requestItem = CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline)
+                if !turn.captures.isEmpty, statements.last?.item.is(ReturnStmtSyntax.self) == true {
+                    statements.insert(requestItem, at: statements.count - 1)
+                } else {
+                    statements.append(requestItem)
+                }
+                body.statements = CodeBlockItemListSyntax(statements)
+                method.body = body
+                return method
+            }
+        }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
-            let parameters = try StructModelSyntax.parameters(of: method)
-            guard method.signature.effectSpecifiers?.throwsClause == nil, method.genericParameterClause == nil,
-                  method.signature.effectSpecifiers?.asyncSpecifier == nil,
-                  method.genericWhereClause == nil, method.body != nil, parameters.allSatisfy({ $0.domain == nil }),
-                  !method.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) else {
-                throw SourceParseDiagnostic(message: "An awaited step must be a synchronous instance method. "
-                    + "Give its inputs at the call site.", source: method.signature)
+            guard let result = stepResults[method.name.text], let turn = turnsByName[method.name.text] else {
+                throw SourceParseDiagnostic(message: "Missing the checked step '\(method.name.text)'.", source: method.name)
             }
-            // `Position.finished` is where the process stands after its function returns.
-            guard method.name.sourceIdentifierName != "finished" else {
-                throw SourceParseDiagnostic(message: "Give this step another name: `position == .finished` means the process "
-                    + "function has returned. `@TLAName(\"finished\")` keeps a formal label.", source: method.name)
+            if let written = method.signature.returnClause?.type, result.kind.mayPend {
+                try primitives.validate(.init(primitive: .progress, qualified: result.qualified), at: written)
             }
-            if let parameter, parameter.type.trimmedDescription != parameters.first?.type.trimmedDescription {
-                throw SourceParseDiagnostic(message: "The first step parameter must be the process identifier.", source: method.signature)
-            }
-            return ActionMethod(function: method, formalName: try ParserSession.structHelperName(method),
+            return ActionMethod(function: method, formalName: turn.sourceLabel,
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
-                fairness: nil, fairnessProjection: nil, isProcessTurn: true,
-                turnResult: try ProcessTurnResult.read(method.signature.returnClause?.type, primitives: primitives))
+                input: nil, processTurn: turn,
+                turnResult: result)
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
-            _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
+            _ turns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
             mapsPosition: Bool
         ) -> String {
             var source = "\n"
-            // A procedure is an instance method that awaits steps. Swift type-checks it as written, so each step gets an async
-            // instance overload. The machine never runs these: the process function calls the static twins below.
-            if !procedures.isEmpty {
-                for turn in turns + procedureTurns {
-                    let function = turn.function
-                    let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
-                    let effects = throwing.contains(function.name.text) ? " async throws" : " async"
-                    let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
-                    source += """
-                    private func \(head)\(effects)\(result) {
-                        SwiftTLA._unavailableProcessCall()
-                    }
-
-                    """
-                }
-                // The static process function type-checks against the static overload of each procedure. The overload
-                // retains the procedure body so its awaited steps are type-checked too.
-                for function in procedures {
-                    let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
-                    let result = function.signature.returnClause?.trimmedDescription ?? ""
-                    let body = function.body.map { AwaitsWithTry().rewrite($0.statements).trimmedDescription } ?? ""
-                    source += """
-                    private static func \(head) async throws \(result) {
-                        \(body)
-                    }
-
-                    """
-                }
-            }
-            // The static async overloads let Swift type-check each await in the process. The generated machine runs
-            // the author's synchronous methods and takes the compiler-resolved continuations of their results.
-            // A value handed to the next turn waits in the state; the compiler checks the carrier's type and lifetime.
-            // The static overload uses a token and a generic parameter for that value to avoid requiring one twice.
-            let immediate = StructModelSyntax.immediateBooleanResultSteps(process: function, procedures: procedures)
-            for (index, turn) in (turns + procedureTurns).enumerated() {
-                let function = turn.function
-                let inProcedure = index >= turns.count
-                let returned: String? = switch turn.resultKind {
-                case .value, .progressValue: "SwiftTLA._Handed"
-                case .optional where !immediate.contains(turn.swiftName): "SwiftTLA._Handed?"
-                default: turn.payloadType?.trimmedDescription
-                }
-                let result = returned.map { " -> " + $0 } ?? ""
-                let inputs = Array(function.signature.parameterClause.parameters)
-                let handedInputs = inProcedure ? [] : Array(inputs.indices.dropFirst(parameter == nil ? 0 : 1))
-                let parameters = inputs.enumerated().map { position, input in
-                    let type = handedInputs.contains(position) ? "Handed\(position)" : input.type.trimmedDescription
-                    return input.firstName.text + (input.secondName.map { " " + $0.text } ?? "") + ": " + type
-                }
-                let clause = handedInputs.isEmpty ? "" : "<" + handedInputs.map { "Handed\($0)" }.joined(separator: ", ") + ">"
-                let head = function.name.trimmedDescription + clause + "(" + parameters.joined(separator: ", ") + ")"
-                source += """
-                private static func \(head) async throws\(result) {
+            // Swift checks the original instance procedures and static process
+            // against these signatures. No generated overload executes a body.
+            func overload(_ method: FunctionDeclSyntax, result: TypeSyntax?, instance: Bool = false) -> String {
+                let head = method.name.trimmedDescription + method.signature.parameterClause.trimmedDescription
+                let effect = instance && !throwing.contains(method.name.text) ? "" : " throws"
+                let output = result.map { " -> " + $0.trimmedDescription } ?? ""
+                return """
+                private \(instance ? "" : "static ")func \(head) async\(effect)\(output) {
                     SwiftTLA._unavailableProcessCall()
                 }
 
                 """
             }
-            // The positions in the order a reader meets their awaits in the process function, top to bottom, with the body
-            // of each procedure read where the procedure is awaited.
-            let order = function.body.map { Self.stepOrder(in: $0.statements, procedures: procedures, entered: []) } ?? []
-            let positions = (turns + procedureTurns).sorted { first, second in
-                (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
+            for procedure in procedures {
+                source += overload(procedure, result: procedure.signature.returnClause?.type)
             }
-            // `finished` is the last case: the process function has returned.
-            let cases = (positions.map { step in
-                "case " + step.function.name.trimmedDescription + (mapsPosition ? " = " + String(reflecting: step.formalName) : "")
-            } + ["case finished"]).joined(separator: "\n")
+            let instanceProcess = !function.modifiers.contains { $0.name.text == "static" }
+            for turn in turns where turn.processTurn?.isImplicit == false {
+                if instanceProcess || !procedures.isEmpty {
+                    source += overload(turn.function, result: turn.payloadType, instance: true)
+                }
+                source += overload(turn.function, result: turn.payloadType)
+            }
+            // The checked order includes the terminal case and disambiguates
+            // labels shared by steps inside different procedures.
+            let positions = checked.positions.cases
+            let cases = positions.map { step in
+                "case " + step.name + (mapsPosition ? " = " + String(reflecting: step.text) : "")
+            }.joined(separator: "\n")
             let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
             source += """
             enum Position: \(raw)Hashable, Sendable, CaseIterable {
@@ -131,7 +142,7 @@ extension StructModelSyntax {
                 }
                 """
             } else {
-                let start = positions.first.map { $0.function.name.trimmedDescription } ?? "finished"
+                let start = plan.entry.map { positions[$0].name } ?? "finished"
                 source += """
                 var _swiftTLAPosition: Position = .\(start)
                 /// Where the process stands: the step it awaits next, or `.finished`.
@@ -144,126 +155,29 @@ extension StructModelSyntax {
             }
             return source
         }
-
-        /// The awaited names in reading order, with each awaited procedure replaced by the names its body awaits.
-        private static func stepOrder(
-            in statements: CodeBlockItemListSyntax, procedures: [FunctionDeclSyntax], entered: Set<String>
-        ) -> [String] {
-            ProcessFlow.stepOrder(in: statements).flatMap { name -> [String] in
-                guard !entered.contains(name),
-                      let body = procedures.first(where: { $0.name.sourceIdentifierName == name })?.body else { return [name] }
-                return stepOrder(in: body.statements, procedures: procedures, entered: entered.union([name]))
-            }
-        }
     }
 
-    /// Writes `try` before each `await` that has none. A procedure's body awaits steps that cannot throw, and the static
-    /// twins it awaits in its copy can.
-    private final class AwaitsWithTry: SyntaxRewriter {
-        override func visit(_ node: AwaitExprSyntax) -> ExprSyntax {
-            let visited = super.visit(node)
-            if node.parent?.is(TryExprSyntax.self) == true { return visited }
-            return ExprSyntax(TryExprSyntax(tryKeyword: .keyword(.try, leadingTrivia: node.leadingTrivia, trailingTrivia: .space),
-                expression: visited.with(\.leadingTrivia, [])))
+    static func processMethod(
+        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult
+    ) throws -> ProcessMethod? {
+        guard let method = header.process?.function else { return nil }
+        guard let process = declaration.process, let plan = process.plan else {
+            if let diagnostic = declaration.unresolved.first ?? declaration.diagnostics.first {
+                throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
+            }
+            throw SourceParseDiagnostic(message: "The gate could not resolve this process.", source: method)
         }
-    }
-
-    static func processMethod(in model: StructDeclSyntax) throws -> ProcessMethod? {
-        var result: ProcessMethod?
-        for member in model.memberBlock.members {
-            guard let method = member.decl.as(FunctionDeclSyntax.self),
-                  let marker = attribute(named: "Process", in: method.attributes) else { continue }
-            let parameters = try parameters(of: method)
-            guard result == nil, let body = method.body, method.signature.effectSpecifiers?.asyncSpecifier != nil,
-                  method.signature.effectSpecifiers?.throwsClause == nil, method.signature.returnClause == nil,
-                  method.modifiers.contains(where: { $0.name.text == "static" }), method.genericParameterClause == nil,
-                  method.genericWhereClause == nil, parameters.count <= 1 else {
-                throw SourceParseDiagnostic(message: "Declare one @Process on a static async method with no result.",
-                    source: method.signature)
-            }
-            let arguments = marker.arguments?.as(LabeledExprListSyntax.self)
-            if let argument = arguments?.first(where: { $0.label?.text == "fairness" }) {
-                let strong = argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "strong"
-                let spelling = strong ? "@Fair(.strong) @Process" : "@Process"
-                throw SourceParseDiagnostic(message: "Use `\(spelling)` without a fairness argument.", source: argument)
-            }
-            // The process is named by its function, as an action is named by its method.
-            if let argument = arguments?.first {
-                throw SourceParseDiagnostic(message: "@Process takes no arguments. The process is named by its function; "
-                    + "write `@TLAName(\"Name\") @Process` to give it another TLA+ name.", source: argument)
-            }
-            let name = try formalName(in: method.attributes, swiftName: method.name.sourceIdentifierName)
-            let parameter = try parameters.first.map { id in
-                guard let domain = id.domain else {
-                    throw SourceParseDiagnostic(message: "Declare the process population with @In on its ID.", source: id.syntax)
-                }
-                return Parameter(label: "process", name: id.name, type: id.type, domain: domain, syntax: id.syntax)
-            }
-            let mark = try fairMark(in: method.attributes)
-            if let mark {
-                guard !mark.each, mark.projection == nil else {
-                    throw SourceParseDiagnostic(message: "A process is fair to each member. Use `@Fair(.strong)` for strong fairness. "
-                        + "`.each` and `on:` belong to actions.", source: mark.attribute)
-                }
-                guard mark.strong else {
-                    throw SourceParseDiagnostic(message: "A process is fair already. Remove `@Fair` or use `@Fair(.strong)`.", source: mark.attribute)
-                }
-            }
-            let names = ProcessFlow.stepNames(in: body.statements)
-            guard !names.isEmpty else {
-                throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
-            }
-            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, stronglyFair: mark != nil)
-        }
-        return result
-    }
-
-}
-
-struct ProcessTurnResult {
-    let payload: TypeSyntax?
-    let kind: ProcessFlow.ResultKind
-
-    static var unit: Self { .init(payload: nil, kind: .unit) }
-
-    static func read(_ written: TypeSyntax?, primitives: ModelPrimitiveBindings) throws(SourceParseDiagnostic) -> Self {
-        guard let written else { return .unit }
-        let type = try primitives.underlyingType(of: written)
-        if let progress = ModelPrimitive.progress.type(in: type) {
-            try primitives.validate(progress.reference, at: written)
-            guard let arguments = progress.arguments, arguments.count == 1,
-                  let payload = arguments.first?.argument.as(TypeSyntax.self) else {
-                throw SourceParseDiagnostic(message: "Progress takes one payload type, as in `SwiftTLA.Progress<Void>`.", source: written)
-            }
-            let resolvedPayload = try primitives.underlyingType(of: payload)
-            let kind: ProcessFlow.ResultKind = if isUnit(resolvedPayload) {
-                .progressUnit
-            } else if isBoolean(resolvedPayload) {
-                .progressBoolean
-            } else {
-                .progressValue
-            }
-            return .init(payload: payload, kind: kind)
-        }
-        if let member = type.as(MemberTypeSyntax.self), member.name.sourceIdentifierName == "Progress",
-           member.genericArgumentClause != nil {
-            throw SourceParseDiagnostic(message: "Use `SwiftTLA.Progress` for pending or completed process turns.", source: written)
-        }
-        if isUnit(type) { return .init(payload: type, kind: .unit) }
-        if type.is(OptionalTypeSyntax.self) { return .init(payload: type, kind: .optional) }
-        return .init(payload: type, kind: isBoolean(type) ? .boolean : .value)
-    }
-
-    private static func isUnit(_ type: TypeSyntax) -> Bool {
-        ["Void", "Swift.Void", "()"].contains(type.trimmedDescription)
-    }
-
-    private static func isBoolean(_ type: TypeSyntax) -> Bool {
-        ["Bool", "Swift.Bool"].contains(type.trimmedDescription)
+        let parameter = header.parameters(of: method, in: model).first
+        return ProcessMethod(function: method, parameter: parameter,
+            procedures: declaration.procedureNames,
+            turnsByName: Dictionary(uniqueKeysWithValues: plan.turns.map { ($0.method.swift, $0) }),
+            stepResults: declaration.stepResults,
+            implicitSteps: declaration.implicitSteps, assertionMethods: declaration.assertionMethods,
+            linkedCalls: declaration.linkedCalls,
+            checked: process, plan: plan)
     }
 }
 
 extension StructModelSyntax.ActionMethod {
     var payloadType: TypeSyntax? { turnResult.payload }
-    var resultKind: ProcessFlow.ResultKind { turnResult.kind }
 }

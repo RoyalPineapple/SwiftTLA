@@ -51,7 +51,7 @@ package struct AdmissionPolicy {
     package enum BeforeIdentity: String, CaseIterable, Sendable {
         case actionBoundary, stateConstraint, lookup
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .actionBoundary:
                 return 0
@@ -62,26 +62,26 @@ package struct AdmissionPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.actionBoundary, .stateConstraint, .lookup] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -97,7 +97,7 @@ package struct AdmissionPolicy {
     package enum AfterIdentity: String, CaseIterable, Sendable {
         case retain, probeAndRetain, inspect
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .retain:
                 return 0
@@ -108,26 +108,26 @@ package struct AdmissionPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.retain, .probeAndRetain, .inspect] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -143,7 +143,7 @@ package struct AdmissionPolicy {
     package enum Claim: String, CaseIterable, Sendable {
         case reachability, invariant, temporal
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .reachability:
                 return 0
@@ -154,26 +154,26 @@ package struct AdmissionPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.reachability, .invariant, .temporal] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -189,7 +189,7 @@ package struct AdmissionPolicy {
     package enum Finding: String, CaseIterable, Sendable {
         case keepGoing, violation, reachability
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .keepGoing:
                 return 0
@@ -200,26 +200,26 @@ package struct AdmissionPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.keepGoing, .violation, .reachability] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -235,7 +235,7 @@ package struct AdmissionPolicy {
     package enum Sampled: String, CaseIterable, Sendable {
         case violation, actionBoundary, stateConstraint
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .violation:
                 return 0
@@ -246,26 +246,26 @@ package struct AdmissionPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.violation, .actionBoundary, .stateConstraint] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -319,7 +319,9 @@ package struct AdmissionPolicy {
         !known ? .inspect : (!collision ? .retain : (view ? .probeAndRetain : .inspect))
     }
 
-    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool { excluded || collision }
+    static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool {
+        AdmissionRules.temporalProbeRequired(excluded: excluded, collision: collision)
+    }
 
     static func exhaustiveClaims(excluded: Bool, collision: Bool) -> [Claim] {
         Self.temporalProbeRequired(excluded: excluded, collision: collision)
@@ -329,7 +331,8 @@ package struct AdmissionPolicy {
     static func sampledClaims() -> [Claim] { [Claim.invariant, Claim.temporal] }
 
     static func decisiveFinding(failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool) -> Finding {
-        failed && stopOnViolation ? Finding.violation : (reached && stopOnReachability ? Finding.reachability : Finding.keepGoing)
+        AdmissionRules.violation(failed: failed, stopping: stopOnViolation) ? Finding.violation
+            : (AdmissionRules.goal(reached: reached, stopping: stopOnReachability) ? Finding.reachability : Finding.keepGoing)
     }
 
     static func sampledAfterClaims(failed: Bool, permitted: Bool) -> Sampled {
@@ -512,7 +515,7 @@ package struct AdmissionPolicy {
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c532a75080e1c545a50defc94f97439441870c113aa4eff01989f933736e7538"
+            "6c4736a087c7703a0638bf3ab3a1d2c58cc0e4a23440e18ee1e7a19ac3625498"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -591,20 +594,20 @@ package struct AdmissionPolicy {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 160, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 164, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 169, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 175, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 181, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 186, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 192, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 196, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 163, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 172, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 178, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 184, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 189, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 195, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 199, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "AdmissionPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "c532a75080e1c545a50defc94f97439441870c113aa4eff01989f933736e7538"
+            "6c4736a087c7703a0638bf3ab3a1d2c58cc0e4a23440e18ee1e7a19ac3625498"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -632,7 +635,6 @@ package struct AdmissionPolicy {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -654,7 +656,6 @@ package struct AdmissionPolicy {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -666,6 +667,7 @@ package struct AdmissionPolicy {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
+
 
         }
         private var _execution: Snapshot
@@ -718,7 +720,7 @@ package struct AdmissionPolicy {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["decide": .init(file: "AdmissionPolicy.swift", line: 146, column: 5, endLine: 158, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            ["decide": .init(file: "AdmissionPolicy.swift", line: 149, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -866,7 +868,6 @@ package struct AdmissionPolicy {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1185,7 +1186,6 @@ package struct AdmissionPolicy {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1210,8 +1210,15 @@ package struct AdmissionPolicy {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1220,6 +1227,59 @@ package struct AdmissionPolicy {
         }
         public typealias SystemModel = AdmissionPolicy
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["decide": "decide"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 9 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.viewFirst) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.checkInitial) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.beforeIdentity) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.afterIdentity) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.claims) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.finding) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.sampled) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.fingerprint) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.finished) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(viewFirst: _field0, checkInitial: _field1, beforeIdentity: _field2, afterIdentity: _field3, claims: _field4, finding: _field5, sampled: _field6, fingerprint: _field7, finished: _field8)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1457,6 +1517,39 @@ package struct AdmissionPolicy {
         }
     }
 
+    public struct MachineInvariant: Sendable {
+        fileprivate let _property: Machine.Property
+
+        private init(_ property: Machine.Property) {
+            self._property = property
+
+        }
+        static var `initialOrderAndChecksAreComplete`: Self {
+            Self(.initialOrderAndChecksAreComplete)
+        }
+        static var `actionBoundaryPrecedesOtherChecks`: Self {
+            Self(.actionBoundaryPrecedesOtherChecks)
+        }
+        static var `knownViewCollisionOnlyProbes`: Self {
+            Self(.knownViewCollisionOnlyProbes)
+        }
+        static var `claimsKeepTheirOrderAndBoundaryProbe`: Self {
+            Self(.claimsKeepTheirOrderAndBoundaryProbe)
+        }
+        static var `violationPrecedesReachability`: Self {
+            Self(.violationPrecedesReachability)
+        }
+        static var `rawSampleFailurePrecedesAdmission`: Self {
+            Self(.rawSampleFailurePrecedesAdmission)
+        }
+        static var `fingerprintRequiresCompatibleIdentity`: Self {
+            Self(.fingerprintRequiresCompatibleIdentity)
+        }
+        static var `probesAndAdmissionsAreIndependent`: Self {
+            Self(.probesAndAdmissionsAreIndependent)
+        }
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, usesView _field0: (()) throws -> Bool, actionPermitted _field1: (()) throws -> Bool, stateAdmitted _field2: (()) throws -> Bool, knownIdentity _field3: (()) throws -> Bool, redirected _field4: (()) throws -> Bool, failed _field5: (()) throws -> Bool, reached _field6: (()) throws -> Bool, stopOnViolation _field7: (()) throws -> Bool, stopOnReachability _field8: (()) throws -> Bool, generated _field9: (()) throws -> Bool, word64 _field10: (()) throws -> Bool, requestedExact _field11: (()) throws -> Bool, viewFirst _field12: @escaping (_Source) throws -> Bool, checkInitial _field13: @escaping (_Source) throws -> Bool, beforeIdentity _field14: @escaping (_Source) throws -> BeforeIdentity, afterIdentity _field15: @escaping (_Source) throws -> AfterIdentity, claims _field16: @escaping (_Source) throws -> [Claim], finding _field17: @escaping (_Source) throws -> Finding, sampled _field18: @escaping (_Source) throws -> Sampled, fingerprint _field19: @escaping (_Source) throws -> Bool, finished _field20: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1466,6 +1559,17 @@ package struct AdmissionPolicy {
             let state = try State(viewFirst: _field12(_snapshot), checkInitial: _field13(_snapshot), beforeIdentity: _field14(_snapshot), afterIdentity: _field15(_snapshot), claims: _field16(_snapshot), finding: _field17(_snapshot), sampled: _field18(_snapshot), fingerprint: _field19(_snapshot), finished: _field20(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("6478a85eae62a735f2c4502a709845f5aa15724874824c57bb2d3c8f950b1c01", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1482,7 +1586,12 @@ package struct AdmissionPolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy.swift:AdmissionPolicy:81f1db2f0af8c67e")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("AdmissionPolicy", "81f1db2f0af8c67e")
     }
 
     func _swiftTLAChecks_decide() throws {

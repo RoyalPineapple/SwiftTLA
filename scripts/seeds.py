@@ -6,7 +6,7 @@ checks, not the product: if a seed is applied and the named test still passes,
 the checks have a hole.
 
   seeds.py check                 every seed is well formed and its text occurs exactly once
-  seeds.py list [--json]         seed ids
+  seeds.py list [--json [ID...]] seed ids; with IDs, only those, and an unknown one is an error
   seeds.py apply ID              apply one seed to this checkout (use a scratch checkout)
   seeds.py run ID                apply ID, run the tests, and require that they FAIL
   seeds.py report DIR            print a table from the result files in DIR; fail if a seed survived
@@ -328,8 +328,9 @@ def main(arguments):
     if command == "check" and not rest:
         check(seeds)
     elif command == "list":
-        if rest == ["--json"]:
-            print(json.dumps([seed["id"] for seed in seeds]))
+        if rest[:1] == ["--json"]:
+            chosen = [find(seeds, identifier) for identifier in rest[1:]] or seeds
+            print(json.dumps([seed["id"] for seed in chosen]))
         elif not rest:
             for seed in seeds:
                 print(f"{seed['id']}\t{seed['expect_layer']}\t{seed['construct']}")

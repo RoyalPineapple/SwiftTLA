@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftTLA
+import enum SwiftTLACheckedModel.ModelType
 
 /// The shared-state declarations read by the attached State macro and the source compiler.
 package struct AuthoredStateField {
@@ -25,11 +26,8 @@ package struct AuthoredStateField {
 
     /// Generated Swift names inferred primitives explicitly so user declarations cannot shadow them.
     package var emittedType: String {
-        switch fieldType {
-        case .inferred(.int): nativeIntTypeTokens.joined()
-        case .inferred(.bool): nativeBoolTypeTokens.joined()
-        default: type
-        }
+        guard case .inferred(let value) = fieldType else { return type }
+        return value.inferredSpelling
     }
 
     package func resolvedType(using resolver: SourceTypeResolver) throws -> CompiledValueType {
@@ -44,7 +42,6 @@ package struct AuthoredStateField {
     }
 
     package let initial: ExprSyntax?
-    package let preferredInitial: ExprSyntax?
     /// The values a configuration field may be given, written `@In(values)` on it: any finite Swift collection of the
     /// field's type, read as a parameter's `@In` is. A field without `@In` has no domain: its value is always given.
     package let configurationDomain: ExprSyntax?
@@ -65,10 +62,10 @@ package struct AuthoredStateField {
     /// Reads stored fields from members of `ownerName`, in place, so each identifier keeps its source position.
     package static func read(
         members: [MemberBlockItemSyntax], ownerName: String, source: Syntax, configuration: Bool = false,
-        initialType: String = "Self"
+        initialType: String = "Self", model: StructModelSyntax? = nil
     ) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
-        var preferred: [String: ExprSyntax]?
+        var preferred: Set<String>?
         var stored: [MemberBlockItemSyntax] = []
         for member in members {
             guard !configuration, let variable = member.decl.as(VariableDeclSyntax.self),
@@ -85,9 +82,9 @@ package struct AuthoredStateField {
                 throw SourceParseDiagnostic(
                     message: "Declare static var initial: \(initialType) with a single memberwise initializer.", source: member)
             }
-            var arguments: [String: ExprSyntax] = [:]
+            var arguments: Set<String> = []
             for argument in call.arguments {
-                guard let name = argument.label?.identifier?.name, arguments.updateValue(argument.expression, forKey: name) == nil else {
+                guard let name = argument.label?.identifier?.name, arguments.insert(name).inserted else {
                     throw SourceParseDiagnostic(message: "Name each initial State field once.", source: argument)
                 }
             }
@@ -149,6 +146,9 @@ package struct AuthoredStateField {
             let type: FieldType
             if let annotation = binding.typeAnnotation {
                 type = .annotated(annotation.type)
+            } else if let checked = model?.checkedModel?.fields.first(where: { $0.name.swift == identifier.text }),
+                      let inferred = CompiledValueType.checkedStorage(checked.type) {
+                type = .inferred(inferred)
             } else if let initial, SourceIntegerLiteral.value(initial) != nil {
                 type = .inferred(.int)
             } else if initial?.is(BooleanLiteralExprSyntax.self) == true {
@@ -169,13 +169,45 @@ package struct AuthoredStateField {
             earlierFields[identifier.sourceIdentifierName] = earlierFields.count
             return Self(name: identifier.sourceIdentifierName, tlaName: tlaName, displayLabel: displayLabel,
                         fieldType: type, initial: initial,
-                        preferredInitial: preferred.flatMap { $0[identifier.identifier?.name ?? identifier.text] ?? initial },
                         configurationDomain: domain, domainDependency: dependency, identifier: identifier)
         }
-        if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
+        if let preferred, !preferred.isSubset(of: Set(fields.map(\.name)))
+            || fields.contains(where: { $0.initial == nil && !preferred.contains($0.name) }) {
             throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: source)
         }
         return fields
+    }
+}
+
+extension CompiledValueType {
+    var inferredSpelling: String {
+        switch self {
+        case .int: nativeIntType
+        case .bool: nativeBoolType
+        case .string: nativeStringType
+        case .array(let element): "[\(element.inferredSpelling)]"
+        case .dictionary(let key, let value): "[\(key.inferredSpelling): \(value.inferredSpelling)]"
+        default: swiftType
+        }
+    }
+
+    /// Preserve the source collection shape for an unannotated literal. The gate
+    /// already checked every element, including the keys of a dictionary.
+    static func checkedStorage(_ type: ModelType) -> CompiledValueType? {
+        switch type {
+        case .int: return .int
+        case .bool: return .bool
+        case .string: return .string
+        // The declaration-only model can name a service's result type by
+        // its emitted Swift alias. The module gate resolves its actual shape.
+        case .key(let name): return .parameter(name)
+        case .set(let item): return checkedStorage(item).map(Self.set)
+        case .array(let item): return checkedStorage(item).map(Self.array)
+        case .dictionary(let key, let value):
+            guard let index = checkedStorage(key), let item = checkedStorage(value) else { return nil }
+            return .dictionary(index, item)
+        default: return nil
+        }
     }
 }
 
@@ -184,10 +216,4 @@ package struct SpecTypeHeader {
     package let actions: String?
     package let configuration: String?
     package let effects: String?
-
-    static func metatype(_ expr: ExprSyntax?) -> String? {
-        guard let member = expr?.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self"
-        else { return nil }
-        return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-    }
 }

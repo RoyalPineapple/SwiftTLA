@@ -1,5 +1,6 @@
 import SwiftTLACompilerSupport
 import Testing
+import UpstreamParity
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
@@ -12,8 +13,8 @@ struct SetConfigurationTests {
         let scenarios = try SetConfiguredMachine.scenarios()
         #expect(scenarios.count == 2)
         #expect(scenarios.map { $0.configuration.nodes.count } == [1, 3])
-        let first = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift").render(validation: scenarios[0])
-        let second = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift").render(validation: scenarios[1])
+        let first = try checkedScenario(scenarios[0], in: "SetConfigurationFixtures.swift")
+        let second = try checkedScenario(scenarios[1], in: "SetConfigurationFixtures.swift")
         #expect(first.tlaBundle.tla == second.tlaBundle.tla)
         #expect(first.tlaBundle.cfg.contains("CONSTANT nodes = {1}"))
         #expect(second.tlaBundle.cfg.contains("CONSTANT nodes = {1, 2, 3}"))
@@ -21,7 +22,10 @@ struct SetConfigurationTests {
         for scenario in scenarios {
             var machine = try #require(scenario.initialMachines().first)
             let transitionBefore = machine.state
-            try machine.send(.adopt)
+            let snapshot = machine.snapshot
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.adopt) }
+            #expect(machine.snapshot == snapshot)
+            try machine.step(.adopt)
             let selected: Set<Int> = machine.state.selected
             #expect(selected == scenario.configuration.nodes)
             #expect(transitionBefore.selected.isEmpty)
@@ -60,16 +64,28 @@ struct SetConfigurationTests {
 
     @Test("set types and parameter identities survive lowering")
     func retainsResolvedTypes() throws {
-        let spec = try syntaxSource(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift")
-        let compilation = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift")
+        let spec = model.parsedSpecification
+        let program = model.program
         let parameter = try #require(program.layout.parameters.first)
         #expect(parameter.reference == spec.parameters[0].reference)
         #expect(program.bindingTypes[parameter.binder] == .set(.int))
         #expect(program.behavior.parameterDomains[parameter.binder]?.resultType == .set(.set(.int)))
-        let predicate = try #require(program.behavior.invariants.first { $0.name == "Members" })
-        #expect(predicate.predicate.expression.children[1].operation == .boundValue(parameter.binder))
-        #expect(predicate.predicate.expression.children[1].resultType == .set(.int))
+        let declaration = try fixtureDeclaration(of: "SetConfiguredMachine", in: "SetConfigurationFixtures.swift")
+        let checked = try checkedModel(source: declaration.description, declaration: "SetConfiguredMachine")
+        let predicate = try #require(checked.claims.first { $0.name.tla == "Members" })
+        #expect(predicate.role == .invariant)
+        #expect(predicate.condition.type == .bool)
+        guard case .apply(.setIsSubset, let operands) = predicate.condition.kind, operands.count == 2,
+              case .field(let selected) = operands[0].kind, case .setting(let nodes) = operands[1].kind else {
+            Issue.record("Expected Members to compare the selected set with the configured nodes")
+            return
+        }
+        #expect(checked.fields[selected.index].name.swift == "selected")
+        #expect(checked.settings[nodes.index].name.swift == parameter.reference.name)
+        #expect(operands.map(\.type) == [.set(.int), .set(.int)])
+        #expect(checked.settings[nodes.index].type == .set(.int))
+        #expect(checked.settings[nodes.index].domain?.type == .set(.set(.int)))
     }
 
     @Test("qualified Swift set constructors retain their declared type")

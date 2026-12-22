@@ -53,7 +53,7 @@ struct BipartiteMatching {
         case nextLeft, finish, scan, descend, augment
         case done = "Done"
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .nextLeft:
                 return 0
@@ -70,26 +70,26 @@ struct BipartiteMatching {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.nextLeft, .finish, .scan, .descend, .augment, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -366,6 +366,36 @@ struct BipartiteMatching {
         var gift: Int = 0
         var failed: Bool = false
         var pc: Location = .nextLeft
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = BipartiteMatching(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = BipartiteMatching(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int = 0, current: Int = 0, candidate: Int = 0, walker: Int = 0, gift: Int = 0, failed: Bool = false, pc: Location = .nextLeft) {
             self.partner = partner
@@ -449,7 +479,7 @@ struct BipartiteMatching {
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
         fileprivate static var _configurationIdentity: String {
-            "23260bd8e69adba3563f012f856bbaa1f20476aa29626b8c15752edaec035dbc"
+            "ccdd5cd94a6687f2ef371e09ebf5a4ce28e12dcc2120ee964a680ee25c0ee479"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
@@ -520,7 +550,7 @@ struct BipartiteMatching {
             "BipartiteMatching"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "23260bd8e69adba3563f012f856bbaa1f20476aa29626b8c15752edaec035dbc"
+            "ccdd5cd94a6687f2ef371e09ebf5a4ce28e12dcc2120ee964a680ee25c0ee479"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -552,7 +582,6 @@ struct BipartiteMatching {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -574,7 +603,6 @@ struct BipartiteMatching {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -587,6 +615,36 @@ struct BipartiteMatching {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -903,7 +961,6 @@ struct BipartiteMatching {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -929,7 +986,6 @@ struct BipartiteMatching {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -955,7 +1011,6 @@ struct BipartiteMatching {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -981,7 +1036,6 @@ struct BipartiteMatching {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1007,7 +1061,6 @@ struct BipartiteMatching {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1033,7 +1086,6 @@ struct BipartiteMatching {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1370,33 +1422,54 @@ struct BipartiteMatching {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorsStayInRange`
+        }
         private static func _invariant0(in state: Snapshot, model _model: BipartiteMatching,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`matchingIsAPartialInjectionOfCandidates`
         }
         private static func _invariant1(in state: Snapshot, model _model: BipartiteMatching,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`matchingIsAPartialInjectionOfCandidates`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`leftVerticesBeforeTheRootAreMatched`
         }
         private static func _invariant2(in state: Snapshot, model _model: BipartiteMatching,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`leftVerticesBeforeTheRootAreMatched`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`searchFollowsAlternatingPaths`
         }
         private static func _invariant3(in state: Snapshot, model _model: BipartiteMatching,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`searchFollowsAlternatingPaths`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`augmentationWalksBackToTheRoot`
         }
         private static func _invariant4(in state: Snapshot, model _model: BipartiteMatching,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`augmentationWalksBackToTheRoot`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`failureIsAHallViolation`
         }
         private static func _invariant5(in state: Snapshot, model _model: BipartiteMatching,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`failureIsAHallViolation`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedRunMatchesEveryLeftVertex`
         }
         private static func _invariant6(in state: Snapshot, model _model: BipartiteMatching,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunMatchesEveryLeftVertex`
+            return Self._readInvariant6(_model)
         }
         public static var invariantProperties: [Property] {
             [.cursorsStayInRange, .matchingIsAPartialInjectionOfCandidates, .leftVerticesBeforeTheRootAreMatched, .searchFollowsAlternatingPaths, .augmentationWalksBackToTheRoot, .failureIsAHallViolation, .finishedRunMatchesEveryLeftVertex]
@@ -1442,7 +1515,6 @@ struct BipartiteMatching {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1471,8 +1543,15 @@ struct BipartiteMatching {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1486,6 +1565,71 @@ struct BipartiteMatching {
         }
         public typealias SystemModel = BipartiteMatching
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "augment": "augment", "descend": "descend", "finish": "finish", "nextLeft": "nextLeft", "scan": "scan"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 13 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.partner) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.owner) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.seen) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.from) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.via) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.cursor) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.root) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.current) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.candidate) else {
+                return nil
+            }
+            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.walker) else {
+                return nil
+            }
+            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.gift) else {
+                return nil
+            }
+            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.failed) else {
+                return nil
+            }
+            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.pc) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(partner: _field0, owner: _field1, seen: _field2, from: _field3, via: _field4, cursor: _field5, root: _field6, current: _field7, candidate: _field8, walker: _field9, gift: _field10, failed: _field11, pc: _field12)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1608,6 +1752,82 @@ struct BipartiteMatching {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `matchingIsAPartialInjectionOfCandidates`: Self {
+            Self(.matchingIsAPartialInjectionOfCandidates, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `leftVerticesBeforeTheRootAreMatched`: Self {
+            Self(.leftVerticesBeforeTheRootAreMatched, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `searchFollowsAlternatingPaths`: Self {
+            Self(.searchFollowsAlternatingPaths, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `augmentationWalksBackToTheRoot`: Self {
+            Self(.augmentationWalksBackToTheRoot, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `failureIsAHallViolation`: Self {
+            Self(.failureIsAHallViolation, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `finishedRunMatchesEveryLeftVertex`: Self {
+            Self(.finishedRunMatchesEveryLeftVertex, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int], partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int, current: Int, candidate: Int, walker: Int, gift: Int, failed: Bool, pc: Location) {
         self.leftCount = leftCount
         self.rightCount = rightCount
@@ -1639,6 +1859,17 @@ struct BipartiteMatching {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("dad2da0d9b9210686b00e8cb43f5a25d8496634a18ccb0b089de87eef8c0a9d9", _build, [])
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1653,7 +1884,12 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching.swift:BipartiteMatching:5d6928d2c9807d88")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("BipartiteMatching", "5d6928d2c9807d88")
     }
 
     func _swiftTLAChecks_nextLeft() throws {

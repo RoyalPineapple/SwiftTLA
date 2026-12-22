@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLAExport
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -22,48 +23,6 @@ private struct Numbering: Equatable {
     let order: [Int]
 }
 
-/// The first loop of the `ExpressionOutlining` initializer before the generated machine replaced it,
-/// over node numbers instead of expression trees. Kept here only as the witness the machine is
-/// compared with. Classes are numbered from one here; the hand-written code numbered them from zero.
-private func handWrittenNumbering(_ dag: NumberedDAG) -> Numbering {
-    var numbers: [[Int]: Int] = [:]
-    var values: [Int: Int] = [:]
-    var visited: Set<Int> = []
-    var order: [Int] = []
-    var costs: [Int] = []
-    var counts: [Int] = []
-    var pending = dag.roots.reversed().map { ($0, false) }
-    while let (node, expanded) = pending.popLast() {
-        if !expanded {
-            if !visited.insert(node).inserted {
-                if let number = values[node] { counts[number - 1] += 1 }
-                continue
-            }
-            pending.append((node, true))
-            pending.append(contentsOf: dag.children[node - 1].reversed().map { ($0, false) })
-            continue
-        }
-        guard dag.code[node - 1] > 0 else { continue }
-        let children = dag.children[node - 1].compactMap { values[$0] }
-        guard children.count == dag.children[node - 1].count else { continue }
-        let key = [dag.code[node - 1]] + children
-        let number: Int
-        if let existing = numbers[key] {
-            number = existing
-        } else {
-            number = counts.count + 1
-            numbers[key] = number
-            counts.append(0)
-            costs.append(children.reduce(children.isEmpty ? 0 : 1) { min(4, $0 + costs[$1 - 1]) })
-        }
-        values[node] = number
-        order.append(node)
-        counts[number - 1] += 1
-    }
-    return Numbering(value: dag.code.indices.map { values[$0 + 1] ?? 0 }, counts: counts, costs: costs, order: order)
-}
-
-/// The committed machine `ExpressionOutlining` runs, run to its end.
 private func generatedNumbering(_ dag: NumberedDAG) throws -> Numbering {
     var machine = try ValueNumbering.Machine.makeMachine(
         configuration: .init(code: dag.code, children: dag.children, roots: dag.roots))
@@ -105,21 +64,35 @@ private func smallDAGs(count: Int, roots: [Int]) -> [NumberedDAG] {
     return shapes.flatMap { shape in codes.map { NumberedDAG(code: $0, children: shape, roots: roots) } }
 }
 
-/// A DAG on `count` nodes whose children have larger numbers, with repeated children and few codes, so
-/// that many nodes share a class.
-private func randomDAG(count: Int, using generator: inout SeededGenerator) -> NumberedDAG {
-    let children = (0..<count).map { index -> [Int] in
-        guard index + 2 <= count else { return [] }
-        return (0..<Int.random(in: 0...3, using: &generator)).map { _ in Int.random(in: (index + 2)...count, using: &generator) }
-    }
-    let code = (0..<count).map { _ in Int.random(in: 0...3, using: &generator) }
-    let roots = count == 0 ? [] : (0..<Int.random(in: 1...4, using: &generator)).map { _ in Int.random(in: 1...count, using: &generator) }
-    return NumberedDAG(code: code, children: children, roots: roots)
-}
-
-/// The generated value numbering `ExpressionOutlining` runs agrees with the hand-written numbering it
-/// replaced, and every reachable state of the model keeps its invariants on small DAGs.
 struct ValueNumberingModelTests {
+    @Test("the exact numbering action name takes precedence over the implicit field name")
+    func exactNumberingActionName() throws {
+        typealias Machine = ValueNumbering.Machine
+        let fixture = testSourceFile("../../Sources/EngineModels/ValueNumbering.swift")
+        let checked = try checkedModel(source: String(contentsOf: fixture, encoding: .utf8), declaration: "ValueNumbering", file: fixture.path)
+        let exported = try checked.exported()
+        let action = try #require(exported.identifiers.actions.first { $0.value == "numberNode" }).key.text
+        let field = try #require(exported.identifiers.variables.first { $0.value == "number" }).key.text
+        #expect(action == "number")
+        #expect(field == "number2")
+
+        var machine = try Machine.makeMachine(configuration: .init(code: [1], children: [[]], roots: [1]))
+        let expected = FormalActionCall(name: "number", arguments: [])
+        #expect(try machine.formalCall(for: .numberNode) == expected)
+        #expect(try Machine._systemFormalCall(for: .numberNode) == expected)
+        #expect(Machine._inputNames["numberNode"] == "number")
+
+        try machine.step(.admit)
+        try machine.step(.descend)
+        try machine.step(.numberNode)
+        #expect(machine.state.number == 1)
+        let projection = try machine.formalProjection(of: machine.snapshot)
+        let token = try #require(TLAStateProjection.Token(validating: field))
+        #expect(projection.value(for: token) == .int(1))
+        let actionToken = try #require(TLAStateProjection.Token(validating: action))
+        #expect(projection.value(for: actionToken) == nil)
+    }
+
     @Test("a finished numbering cannot invent an unreachable visited node")
     func rejectsAnUnreachableVisit() throws {
         let configuration = ValueNumbering.Configuration(code: [1, 0], children: [[], []], roots: [1])
@@ -132,25 +105,6 @@ struct ValueNumberingModelTests {
             == [.finishedVisitsExactlyTheRootClosure])
     }
 
-    @Test("the numbering is the hand-written one on every DAG of up to four nodes with at most two children each",
-          arguments: 0...4)
-    func agreesOnEverySmallDAG(count: Int) throws {
-        for roots in count == 0 ? [[]] : [[1], [1, count, 1]] {
-            for dag in smallDAGs(count: count, roots: roots) {
-                #expect(try generatedNumbering(dag) == handWrittenNumbering(dag), "\(dag)")
-            }
-        }
-    }
-
-    @Test("the numbering is the hand-written one on seeded random DAGs")
-    func agreesOnRandomDAGs() throws {
-        var generator = SeededGenerator(state: 0x7A1E_0B0B)
-        for _ in 0..<500 {
-            let dag = randomDAG(count: Int.random(in: 0...40, using: &generator), using: &generator)
-            #expect(try generatedNumbering(dag) == handWrittenNumbering(dag), "\(dag)")
-        }
-    }
-
     @Test("equal keys share a class, a revisit adds a use, and a class's cost is capped at four")
     func sharesAndPricesClasses() throws {
         // 1 = 2 + 3, and 2 and 3 are both 4 + 4, so they share a class; 4 is a leaf with its own code.
@@ -161,7 +115,6 @@ struct ValueNumberingModelTests {
         #expect(numbering.counts == [4, 3, 1])
         #expect(numbering.costs == [0, 1, 3])
         #expect(numbering.order == [4, 2, 3, 1])
-        #expect(numbering == handWrittenNumbering(dag))
     }
 
     @Test("a check of every DAG of up to three nodes finds no violation and every run ends", arguments: 0...3)

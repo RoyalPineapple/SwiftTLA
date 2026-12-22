@@ -1,5 +1,21 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
+import TLAPlusParser
+
+extension Gate {
+    /// Native control locations and exported steps both need unique names for
+    /// labels reused in different procedures. Reserve authored names first.
+    package static func formalLocations(_ labels: [String]) -> [String] {
+        let counts = Dictionary(grouping: labels, by: { $0 }).mapValues(\.count)
+        var used = Set(labels)
+        return labels.enumerated().map { index, source in
+            guard counts[source, default: 0] > 1 || !source.isValidTLAPlusIdentifier(for: .variableName) else { return source }
+            var name = "__pcal_location_\(index)"
+            while !used.insert(name).inserted { name += "_" }
+            return name
+        }
+    }
+}
 
 /// A model's `@Process` and the `@Step` methods it awaits, to a position field and one action
 /// per step.
@@ -10,55 +26,33 @@ import SwiftTLACheckedModel
 struct ProcessReader {
     let expressions: ExprReader
     let constants: [Model.Constant]
+    let declaration: StructDeclSyntax
+    let holding: Holding
+    let declarationOnly: Bool
 
-    /// Where the process waits after a step.
-    enum Next: Hashable {
-        case site(Int)
-        case finished
-        /// The head of a `while true` loop, known once its body is read.
-        case loop(Int)
-        /// Entering a range resets its counter. A completed iteration advances it.
-        indirect case enter(Int, Next)
-        case advance(Int)
-        indirect case test(String, SourceSpan, Next, Next)
-
-        var first: Next {
-            if case .enter(_, let body) = self { return body.first }
-            return self
-        }
-    }
+    typealias Next = Gate.ProcessNext
+    typealias Exit = Gate.ProcessExit
+    typealias Kept = Gate.ProcessBinding
 
     struct Iteration {
         let name: String, lower: Int, last: Int, span: SourceSpan, visible: Range<Int>
         var body: Next, after: Next
     }
 
-    enum Exit: Hashable {
-        case plain(Next)
-        /// The step gives a `Bool` that picks the way on.
-        case decision(onTrue: Next, onFalse: Next)
+    /// Swift needs the authored type spelling. The action reader needs the
+    /// resolved payload, which is absent for Void and Progress<Void>.
+    struct Result {
+        let signature: Gate.StepResult
+        let given: ModelType?
     }
 
-    /// What a step returns, which says how it moves the position.
-    enum Result {
-        case void
-        case value(ModelType)
-        /// `Progress<T>`: `.pending` waits at the same step. `nil` for `Progress<Void>`.
-        case progress(ModelType?)
-
-        var given: ModelType? {
-            switch self {
-            case .void: nil
-            case .value(let type): type
-            case .progress(let type): type
-            }
-        }
-    }
-
-    /// A value the process keeps from a step for later steps: `let name = try await step()`,
-    /// or an optional binding in a condition.
-    struct Kept {
-        let name: String, conditional: Bool, node: Syntax
+    struct LinkedCall {
+        var source: Gate.LinkedAwaitSyntax
+        let action: Name
+        let parameterTypes: [ModelType]?
+        let returnType: ModelType
+        var references: [TokenSyntax]
+        var assignment: (field: FieldID, continuation: Next)?
     }
 
     struct Argument {
@@ -66,14 +60,32 @@ struct ProcessReader {
         let type: ModelType
         let parameter: FunctionParameterSyntax
         let actual: LabeledExprSyntax
+        let references: [TokenSyntax]
+    }
+
+    struct Capture {
+        let kept: Kept
+        let type: ModelType
+        let syntax: TypeSyntax
+        let path: [Int]
+        var local: Int?
     }
 
     /// The arguments of each enclosing procedure call, outermost first,
     /// followed by those of this step. Each list has a separate Swift scope.
     struct Site {
-        let step: FunctionDeclSyntax, result: Result, kept: Kept?
-        let calls: [[Argument]]
+        var step: FunctionDeclSyntax
+        var result: Result
+        var kept: Kept?
+        var calls: [[Argument]]
+        var region: [CodeBlockItemSyntax]?
+        var linked: LinkedCall?
+        /// An inferred synchronous region alone cannot yield a process loop.
+        var suspends: Bool { region == nil || linked != nil }
+        var captures: [Capture] = []
+        var frame: (procedure: Name, next: Next)?
         var exit: Exit
+        var absent: Next?
         /// Which of the process's kept values this site sets.
         var local: Int?
     }
@@ -83,6 +95,8 @@ struct ProcessReader {
     struct Local {
         /// Step results are optional until given. A loop counter starts at its lower bound.
         let name: String, wrapped: ModelType, span: SourceSpan, visible: Range<Int>
+        let typeSyntax: TypeSyntax
+        let storage: String
     }
 
     /// The process read: its steps in reading order, each with where it goes next, and where
@@ -91,180 +105,369 @@ struct ProcessReader {
         let process: FunctionDeclSyntax
         let name: Name
         let family: Model.Parameter?
+        let population: Expr?
         let fairness: Model.Fairness
         let sites: [Site]
+        let labels: [Name]
         let entry: Int?
         let positions: ModelType.Enumeration
         /// Kept in the fields right after `position`, in this order.
         let locals: [Local]
         let ranges: [Iteration]
+        let waitingStorageName: String?
     }
 
     /// Reads the order of the steps. `family` is the process's parameter, read by the caller.
     func shape(
-        _ process: FunctionDeclSyntax, family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
-        procedures: [String: FunctionDeclSyntax], name: Name
+        _ process: FunctionDeclSyntax, body: CodeBlockSyntax, strong: Bool,
+        family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
+        procedures: [String: FunctionDeclSyntax], name: Name, state: Scope
     ) throws(Refusal) -> Shape {
-        let form = "A process is `@Process static func name() async throws`, with at most one `@In` parameter for a family."
-        guard process.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
-            process.signature.effectSpecifiers?.asyncSpecifier != nil, process.signature.returnClause == nil,
-            process.genericParameterClause == nil, let body = process.body
-        else { throw expressions.refuse(process.name, form) }
-        if let mark = process.attributes.unknown(besides: [Vocabulary.process, Vocabulary.fair, Vocabulary.rename]).first {
-            throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` on a process is not accepted by the new reader yet.")
-        }
-        // The runtime keeps running a process, so it is weakly fair with no mark.
-        var strong = false
-        if let mark = process.attributes.attribute(Vocabulary.fair) {
-            guard mark.argumentList?.count == 1, mark.argumentList?.first?.expression.trimmedDescription == ".strong" else {
-                throw expressions.refuse(mark, "A process is fair already; `@Fair(.strong)` asks for strong fairness.")
-            }
-            strong = true
-        }
+        let population = try family.map { parameter throws(Refusal) in try copies(parameter) }
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
-        var flow = Flow(reader: self, steps: steps, procedures: procedures)
+        var flow = ProcessControl(reader: self, steps: steps, procedures: procedures, state: state)
         let entry = try flow.sequence(Array(body.statements), then: .finished, breakTo: nil)
+        try flow.closeRegions()
         let idle = (Array(steps.values) + Array(procedures.values)).filter { !flow.awaited.contains($0.name.text) }
         if let first = idle.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
             throw expressions.refuse(first.name, "The process never awaits `\(first.name.text)`, so it never runs.")
         }
-        // Reading order: the order a run meets the steps, with a procedure's steps where it is
-        // awaited, and the way a test takes when true first.
-        var order: [Int] = []
-        var waiting = [entry]
-        while let next = waiting.popLast() {
-            let target = flow.resolve(next).first
-            if case .test(_, _, let yes, let no) = target {
-                waiting += [no, yes]
-                continue
-            }
-            if case .advance(let range) = target {
-                waiting.append(flow.ranges[range].after)
-                continue
-            }
-            guard case .site(let index) = target, !order.contains(index) else { continue }
-            order.append(index)
-            switch flow.sites[index].exit {
-            case .plain(let after): waiting.append(after)
-            case .decision(let yes, let no): waiting += [no, yes]
-            }
+        // The backwards read visits the else arm first, including inside a
+        // procedure. Reversing it puts both arms before the step they rejoin.
+        // An empty leading range can skip the first written await.
+        let reachable = flow.reachable(from: entry)
+        var order = flow.sites.indices.reversed().filter { reachable.contains($0) }
+        if case .site(let first) = flow.resolve(entry).first, order.first != first {
+            order.removeAll { $0 == first }
+            order.insert(first, at: 0)
         }
-        order += flow.sites.indices.filter { !order.contains($0) }
+        try captureLocals(in: &flow.sites, order: order, state: state)
         var renumbered: [Int: Int] = [:]
         for (new, old) in order.enumerated() { renumbered[old] = new }
-        func moved(_ next: Next) -> Next {
+        func moved(_ next: Next) throws(Refusal) -> Next {
             switch flow.resolve(next) {
-            case .test(let name, let at, let yes, let no): .test(name, at, moved(yes), moved(no))
-            case .site(let index): .site(renumbered[index]!)
-            case .enter(let range, let body): .enter(range, moved(body))
-            case .advance(let range): .advance(range)
-            case .finished, .loop: .finished
+            case .test(let name, let yes, let no): return .test(name, try moved(yes), try moved(no))
+            case .site(let index):
+                guard let new = renumbered[index] else {
+                    throw expressions.refuse(process.name, "SwiftTLA lost a step of this process while reading it. Please report it.")
+                }
+                return .site(new)
+            case .enter(let range, let body): return .enter(range, try moved(body))
+            case .advance(let range): return .advance(range)
+            case .finished, .loop: return .finished
             }
         }
         var sites: [Site] = []
-        let ranges = flow.ranges.map { range in
+        let ranges = try flow.ranges.map { range throws(Refusal) in
             Iteration(name: range.name, lower: range.lower, last: range.last, span: range.span, visible: range.visible,
-                body: moved(range.body), after: moved(range.after))
+                body: try moved(range.body), after: try moved(range.after))
         }
-        var locals = ranges.map { Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible) }
+        var occupied = storageReservations(in: state)
+        func allocateStorage(_ name: String) -> String {
+            var storage = name
+            while occupied.contains(storage) || occupied.contains("process_" + storage) || occupied.contains("process." + storage) {
+                storage += "_captured"
+            }
+            occupied.formUnion([storage, "process_" + storage, "process." + storage])
+            return storage
+        }
+        func requireFreeStateName(_ name: String, at span: SourceSpan) throws(Refusal) {
+            if name == "position" || state.field(name) != nil {
+                throw Refusal(message: "`\(name)` is a property already; give the kept value another name.", span: span)
+            }
+        }
+        var locals = try ranges.map { range throws(Refusal) in
+            try requireFreeStateName(range.name, at: range.span)
+            return Local(name: range.name, wrapped: .int, span: range.span, visible: range.visible,
+                typeSyntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Int"))), storage: allocateStorage(range.name))
+        }
         var bindings: [SyntaxIdentifier: Int] = [:]
+        func allocate(_ kept: Kept, type: ModelType, syntax: TypeSyntax, allowsPropertyShadow: Bool = false) throws(Refusal) -> Int {
+            if let index = bindings[kept.node.id] { return index }
+            var wrapped = type
+            if declarationOnly, case .key = type {
+                wrapped = try constrainedResult(kept, sites: flow.sites, state: state) ?? type
+            }
+            var typeSyntax = syntax
+            if kept.conditional, case .optional(let inner) = wrapped {
+                wrapped = inner
+                if let optional = typeSyntax.as(OptionalTypeSyntax.self) { typeSyntax = optional.wrappedType }
+            }
+            guard family?.name.swift != kept.name else {
+                throw expressions.refuse(kept.identifier, "A process result cannot shadow its process identifier.")
+            }
+            guard !locals.contains(where: { $0.name == kept.name }) else {
+                throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
+            }
+            let span = expressions.span(kept.node)
+            if !allowsPropertyShadow { try requireFreeStateName(kept.name, at: span) }
+            let index = locals.count
+            bindings[kept.node.id] = index
+            locals.append(.init(name: kept.name, wrapped: wrapped, span: span,
+                visible: kept.visible, typeSyntax: typeSyntax, storage: allocateStorage(kept.name)))
+            return index
+        }
         for old in order {
             var site = flow.sites[old]
-            if let kept = site.kept, let index = bindings[kept.node.id] {
-                // All returns from a procedure write the caller's single binding.
-                site.local = index
-            } else if let kept = site.kept, var wrapped = site.result.given {
-                if kept.conditional, case .optional(let inner) = wrapped { wrapped = inner }
-                guard !locals.contains(where: { $0.name == kept.name }) else {
-                    throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
-                }
-                bindings[kept.node.id] = locals.count
-                site.local = locals.count
-                locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
-                    visible: visibility(of: kept)))
+            if let kept = site.kept, let wrapped = site.linked?.returnType ?? site.result.given,
+               let typeSyntax = (kept.conditional ? site.linked?.source.presentTypeSyntax : site.linked?.source.returnTypeSyntax)
+                ?? site.result.signature.payload {
+                site.local = try allocate(kept, type: wrapped, syntax: typeSyntax)
             }
+            for index in site.captures.indices {
+                let capture = site.captures[index]
+                site.captures[index].local = try allocate(capture.kept, type: capture.type, syntax: capture.syntax, allowsPropertyShadow: true)
+            }
+            if let frame = site.frame { site.frame = (frame.procedure, try moved(frame.next)) }
             switch site.exit {
-            case .plain(let next): site.exit = .plain(moved(next))
-            case .decision(let yes, let no): site.exit = .decision(onTrue: moved(yes), onFalse: moved(no))
+            case .plain(let next): site.exit = .plain(try moved(next))
+            case .decision(let yes, let no): site.exit = .decision(onTrue: try moved(yes), onFalse: try moved(no))
             }
             sites.append(site)
         }
+        for index in sites.indices where sites[index].region != nil {
+            bindRegion(&sites[index], locals: locals, process: process, family: family)
+        }
+        consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
         let first: Int?
-        switch moved(entry).first {
+        switch try moved(entry).first {
         case .site(let index): first = index
         case .finished where !ranges.isEmpty && !sites.isEmpty: first = nil
-        default: throw expressions.refuse(process.name, "A process awaits at least one `@Step`.")
+        default: throw expressions.refuse(process.name, "A process performs at least one turn.")
         }
-        var cases: [ModelType.Enumeration.Case] = []
+        // A call at entry has no caller turn to push a frame. Ranges and
+        // returning procedures already carry their own continuation storage.
+        // Inline those calls consistently for the snapshot and action labels.
+        if first.flatMap({ sites[$0].frame }) != nil || !ranges.isEmpty ||
+            procedures.values.contains(where: { $0.signature.returnClause != nil }) {
+            for index in sites.indices { sites[index].frame = nil }
+        } else if !procedures.isEmpty {
+            try checkFrames(sites, procedures: procedures)
+        }
+        let labels = try sites.map { site throws(Refusal) in
+            Name(site.step.name.text, tla: try ModelReader.rename(site.step.attributes, expressions))
+        }
+        let casesBySite = try positionLabels(labels, sites: sites, procedures: procedures)
+        var cases = zip(labels, casesBySite).map { ModelType.Enumeration.Case(name: $0.swift, text: $1) }
+        if let taken = cases.firstIndex(where: { $0.text == Model.Process.finished }) {
+            throw expressions.refuse(sites[taken].step.name, Model.Process.finishedNameTaken(by: "step"))
+        }
+        cases.append(.init(name: "finished", text: Model.Process.finished))
+        var waitingStorageName: String?
+        if sites.contains(where: { $0.linked != nil }) {
+            var storage = "waiting"
+            while occupied.contains("process_" + storage) || occupied.contains("process." + storage) { storage += "_" }
+            waitingStorageName = "process_" + storage
+        }
+        return Shape(process: process, name: name, family: family, population: population, fairness: fairness,
+            sites: sites, labels: labels, entry: first,
+            positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges, waitingStorageName: waitingStorageName)
+    }
+
+    private func storageReservations(in state: Scope) -> Set<String> {
+        var reserved = Set(state.fields.map(\.name) + state.settings.map(\.name) + state.constants.map(\.name) + state.helpers.map(\.name))
+        reserved.insert("position")
+        for member in declaration.memberBlock.members {
+            if let named = member.decl.asProtocol(NamedDeclSyntax.self) { reserved.insert(named.name.text) }
+            guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes,
+                  let spelling = try? Gate.spellings(attributes, acceptsLabel: true), let formal = spelling.formal else { continue }
+            reserved.insert(formal)
+        }
+        return reserved
+    }
+
+    /// A declaration-only macro cannot see the service's result type. A
+    /// direct use in an authored, typed consumer supplies a real constraint;
+    /// the emitted Swift parameter still names the service's associated type.
+    private func constrainedResult(_ kept: Kept, sites: [Site], state: Scope) throws(Refusal) -> ModelType? {
+        var constraints: Set<ModelType> = []
+        func isKept(_ expression: ExprSyntax) -> Bool {
+            guard let reference = expression.as(DeclReferenceExprSyntax.self), reference.baseName.text == kept.name else { return false }
+            return kept.visible.contains(reference.positionAfterSkippingLeadingTrivia.utf8Offset)
+        }
         for site in sites {
-            let swift = site.step.name.text
-            guard swift != "finished" else {
-                throw expressions.refuse(site.step.name, "`finished` is the position after the last step; name the step something else.")
+            for argument in site.calls.flatMap({ $0 }) where isKept(argument.actual.expression) {
+                constraints.insert(argument.type)
             }
-            cases.append(.init(name: swift, text: try ModelReader.rename(site.step.attributes, expressions) ?? swift))
+            for item in site.region ?? [] {
+                let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+                guard let assignment = expression?.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self),
+                      isKept(assignment.rightOperand) else { continue }
+                let target = assignment.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text
+                    ?? assignment.leftOperand.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+                if let target, let field = state.field(target) { constraints.insert(field.1) }
+            }
         }
-        cases.append(.init(name: "finished", text: "finished"))
-        return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, entry: first,
-            positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
+        guard constraints.count <= 1 else {
+            throw expressions.refuse(kept.node, "The linked result has incompatible typed uses.")
+        }
+        return constraints.first
     }
 
-    /// A binding may outlive its Swift scope in the checked state. Only the body that
-    /// introduced the binding may read it. A guard introduces its name after the else block.
-    private func visibility(of kept: Kept) -> Range<Int> {
-        var node = kept.node
-        var start = node.endPosition.utf8Offset
-        while let parent = node.parent {
-            if let branch = parent.as(IfExprSyntax.self) { return expressions.span(branch.body).utf8 }
-            if let loop = parent.as(WhileStmtSyntax.self) { return expressions.span(loop.body).utf8 }
-            if parent.is(GuardStmtSyntax.self) || parent.is(VariableDeclSyntax.self) { start = parent.endPosition.utf8Offset }
-            if parent.is(CodeBlockSyntax.self) { return start..<parent.endPosition.utf8Offset }
-            node = parent
+    /// Bind process locals and family identifiers read by the authored region to
+    /// parameters of its synchronous executable body. Retain the original token
+    /// occurrences for lexical-scope checks and diagnostics.
+    private func bindRegion(
+        _ site: inout Site, locals: [Local], process: FunctionDeclSyntax, family: Model.Parameter?
+    ) {
+        guard let region = site.region else { return }
+        let references = region.flatMap { ProcessControl.references(in: $0) } + (site.linked?.references ?? [])
+        var inputs: [Argument] = []
+        func capture(_ name: String, _ type: ModelType, _ syntax: TypeSyntax, _ references: [TokenSyntax]) {
+            guard let reference = references.first?.parent?.as(DeclReferenceExprSyntax.self) else { return }
+            let parameter = FunctionParameterSyntax(firstName: .identifier(name), colon: .colonToken(trailingTrivia: .space),
+                type: syntax.trimmed)
+            let argument = LabeledExprSyntax(label: .identifier(name), colon: .colonToken(trailingTrivia: .space),
+                expression: ExprSyntax(reference))
+            inputs.append(.init(name: name, type: type, parameter: parameter, actual: argument, references: references))
         }
-        return start..<start
+        let produced = Set(site.captures.compactMap(\.local))
+        for (index, local) in locals.enumerated() where !produced.contains(index) {
+            let uses = references.filter { $0.text == local.name && local.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset) }
+            capture(local.name, local.wrapped, local.typeSyntax, uses)
+        }
+        if let family, let syntax = process.signature.parameterClause.parameters.first?.type {
+            let uses = references.filter { $0.text == family.name.swift }
+            if uses.isEmpty, site.linked != nil {
+                let reference = DeclReferenceExprSyntax(baseName: .identifier(family.name.swift))
+                capture(family.name.swift, family.type, syntax, [reference.baseName])
+            } else {
+                capture(family.name.swift, family.type, syntax, uses)
+            }
+        }
+        for argument in site.calls.dropLast().last ?? [] {
+            capture(argument.name, argument.type, argument.parameter.type, references.filter { $0.text == argument.name })
+        }
+        site.calls[site.calls.count - 1] = inputs
+        let parameters = inputs.enumerated().map { index, input in
+            input.parameter.with(\.trailingComma, index + 1 == inputs.count ? nil : .commaToken(trailingTrivia: .space))
+        }
+        site.step.signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
     }
 
-    /// The position each copy starts at, and the set of copies for a family.
-    func start(_ shape: Shape, _ scope: inout Scope) throws(Refusal) -> Model.Start {
-        let at = expressions.span(shape.process.name)
-        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
-        // The member is named only inside this expression.
+    /// `if let b = await decide() { if b ... }` has three exits from
+    /// one turn. No state carries b unless another test or argument reads it.
+    private func consumeImmediateDecisions(_ sites: inout [Site], locals: inout [Local], ranges: [Iteration]) {
+        guard locals.contains(where: { $0.wrapped == .bool }) else { return }
+        var reads: [String: Int] = [:]
+        func count(_ next: Next) {
+            switch next {
+            case .test(let name, let yes, let no):
+                reads[name.text, default: 0] += 1
+                count(yes)
+                count(no)
+            case .enter(_, let body): count(body)
+            case .site, .advance, .finished, .loop: break
+            }
+        }
+        for range in ranges {
+            count(range.body)
+            count(range.after)
+        }
+        for site in sites {
+            for name in site.calls.flatMap({ $0 }).flatMap(\.references) { reads[name.text, default: 0] += 1 }
+            switch site.exit {
+            case .plain(let next): count(next)
+            case .decision(let yes, let no): count(yes); count(no)
+            }
+        }
+        var immediate: Set<Int> = []
+        for index in sites.indices {
+            guard sites[index].linked == nil, let local = sites[index].local, sites[index].kept?.conditional == true,
+                  locals[local].wrapped == .bool,
+                  case .decision(.test(let name, let yes, let no), let absent) = sites[index].exit,
+                  name.text == locals[local].name, reads[name.text] == 1,
+                  locals[local].visible.contains(name.positionAfterSkippingLeadingTrivia.utf8Offset) else { continue }
+            sites[index].exit = .decision(onTrue: yes, onFalse: no)
+            sites[index].absent = absent
+            immediate.insert(local)
+        }
+        guard !immediate.isEmpty else { return }
+        let retained = locals.indices.filter { !immediate.contains($0) }
+        for index in sites.indices {
+            sites[index].local = sites[index].local.flatMap { retained.firstIndex(of: $0) }
+            for capture in sites[index].captures.indices {
+                sites[index].captures[capture].local = sites[index].captures[capture].local.flatMap { retained.firstIndex(of: $0) }
+            }
+        }
+        locals = retained.map { locals[$0] }
+    }
+
+    /// Native layouts number the process's own steps first, then each procedure in
+    /// declaration order. The plan interleaves them in the order they execute.
+    private func positionLabels(
+        _ labels: [Name], sites: [Site], procedures: [String: FunctionDeclSyntax]
+    ) throws(Refusal) -> [String] {
+        var result = labels.map { $0.tla ?? $0.swift }
+        let owners = procedures.values.sorted { $0.position < $1.position }.map { $0.name.text }
+        let groups = Dictionary(grouping: sites.indices, by: { sites[$0].frame?.procedure.swift })
+        let order = (groups[nil] ?? []) + owners.flatMap { groups[$0] ?? [] }
+        for indices in groups.values {
+            var used: Set<String> = []
+            for index in indices where !used.insert(result[index]).inserted {
+                throw expressions.refuse(sites[index].step.name, "Each step in the same procedure needs a distinct formal label.")
+            }
+        }
+        let names = Gate.formalLocations(order.map { result[$0] })
+        for (index, label) in zip(order, names) { result[index] = label }
+        return result
+    }
+
+    /// The position, waiting flag and saved locals share one fixed population.
+    private func start(
+        _ shape: Shape, _ scope: inout Scope, at: SourceSpan, initial: () throws(Expr.Malformed) -> Expr
+    ) throws(Refusal) -> Model.Start {
         let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
         return try built(at) { () throws(Expr.Malformed) -> Model.Start in
-            let entry = try Expr.enumCase(shape.positions, shape.entry ?? shape.sites.count, at: at)
-            guard let all, let member else { return .value(entry) }
-            return .value(try .dictionaryFrom(member, over: all, value: entry, at: at))
+            let value = try initial()
+            guard let all = shape.population, let member else { return .value(value) }
+            return .value(try .dictionaryFrom(member, over: all, value: value, at: at))
+        }
+    }
+
+    func start(_ shape: Shape, _ scope: inout Scope) throws(Refusal) -> Model.Start {
+        let at = expressions.span(shape.process.name)
+        return try start(shape, &scope, at: at) { () throws(Expr.Malformed) in
+            try .enumCase(shape.positions, shape.entry ?? shape.sites.count, at: at)
         }
     }
 
     /// The type of the field that keeps a value, one for each copy in a family.
     func fieldType(_ shape: Shape, local: Int) -> ModelType {
-        let held = shape.ranges.indices.contains(local) ? ModelType.int : .optional(shape.locals[local].wrapped)
+        let type = shape.locals[local].wrapped
+        let held: ModelType = shape.ranges.indices.contains(local) ? .int : (type.isOptional ? .array(type) : .optional(type))
         return shape.family.map { .dictionary($0.type, held) } ?? held
+    }
+
+    func waitingType(_ shape: Shape) -> ModelType {
+        shape.family.map { .dictionary($0.type, .bool) } ?? .bool
+    }
+
+    func startWaiting(_ shape: Shape, _ scope: inout Scope) throws(Refusal) -> Model.Start {
+        let at = expressions.span(shape.process.name)
+        return try start(shape, &scope, at: at) { .bool(false, at: at) }
     }
 
     /// A loop starts at its lower bound. A value from a step starts as `nil`.
     func start(_ shape: Shape, local: Int, _ scope: inout Scope) throws(Refusal) -> Model.Start {
         let at = shape.locals[local].span
-        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
-        let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
-        return try built(at) { () throws(Expr.Malformed) -> Model.Start in
-            let initial = shape.ranges.indices.contains(local)
-                ? Expr.int(shape.ranges[local].lower, at: at) : try Expr.none(shape.locals[local].wrapped, at: at)
-            guard let all, let member else { return .value(initial) }
-            return .value(try .dictionaryFrom(member, over: all, value: initial, at: at))
+        return try start(shape, &scope, at: at) { () throws(Expr.Malformed) in
+            let type = shape.locals[local].wrapped
+            if shape.ranges.indices.contains(local) { return .int(shape.ranges[local].lower, at: at) }
+            if type.isOptional { return try .arrayLiteral([], of: type, at: at) }
+            return try .none(type, at: at)
         }
     }
 
     /// True once every copy has returned.
     func finished(_ shape: Shape, position: FieldID, _ scope: inout Scope) throws(Refusal) -> Expr {
         let at = expressions.span(shape.process.name)
-        let all = try shape.family.map { family throws(Refusal) in try copies(family, at: at) }
         let member = scope.block { inner in shape.family.map { inner.bind($0.name.swift, $0.type, at: at) } }
         return try built(at) { () throws(Expr.Malformed) -> Expr in
             let held = Expr.field(position, fieldType(shape), at: at)
             let end = try Expr.enumCase(shape.positions, shape.sites.count, at: at)
-            guard let family = shape.family, let all, let member else { return try .apply(.equal, [held, end], at: at) }
+            guard let family = shape.family, let all = shape.population, let member else { return try .apply(.equal, [held, end], at: at) }
             let one = try Expr.apply(.dictValue, [held, .local(member, family.type, at: at)], at: at)
             return try .quantified(.allSatisfy, member, over: all, body: try .apply(.equal, [one, end], at: at), at: at)
         }
@@ -275,14 +478,61 @@ struct ProcessReader {
     }
 
     /// The values a family's parameter takes, as a set.
-    private func copies(_ family: Model.Parameter, at: SourceSpan) throws(Refusal) -> Expr {
-        try built(at) { () throws(Expr.Malformed) -> Expr in
-            switch (family.domain, family.type) {
-            case (.members(let members), _): members
-            case (.wholeType, .enumeration(let declared)): try .apply(.arrayElements, [.allCases(declared, at: at)], at: at)
-            case (.wholeType, _): try .setLiteral([.bool(false, at: at), .bool(true, at: at)], of: .bool, at: at)
+    private func copies(_ family: Model.Parameter) throws(Refusal) -> Expr {
+        let at = family.span
+        switch (family.domain, family.type) {
+        case (.members(let members), _): return members
+        case (.wholeType, .enumeration(let declared)):
+            return try built(at) { () throws(Expr.Malformed) in try .apply(.arrayElements, [.allCases(declared, at: at)], at: at) }
+        case (.wholeType, .bool):
+            return try built(at) { () throws(Expr.Malformed) in
+                try .setLiteral([.bool(false, at: at), .bool(true, at: at)], of: .bool, at: at)
             }
+        case (.wholeType, _):
+            // A check supplies a pool for action inputs. The running machine needs
+            // to create the process positions before any such input can arrive.
+            throw Refusal(message: "A process family needs a fixed population. Give it a domain with `@In(...)`.", span: at)
         }
+    }
+
+    /// Each saved procedure needs its own turn and its own parameter slots.
+    /// The numbered slots start at zero, even in a nested procedure.
+    private func checkFrames(_ sites: [Site], procedures: [String: FunctionDeclSyntax]) throws(Refusal) {
+        let owners = Set(sites.compactMap { $0.frame?.procedure })
+        var seen: Set<String> = []
+        var hasParameters = false
+        for procedure in procedures.values.sorted(by: { $0.position < $1.position }) {
+            guard let owner = owners.first(where: { $0.swift == procedure.name.text }) else {
+                throw expressions.refuse(procedure.name, "A stored procedure needs a step of its own to save its return position.")
+            }
+            let formal = owner.tla ?? Name.unescaped(owner.swift)
+            guard seen.insert(formal).inserted else {
+                throw expressions.refuse(procedure.name, "Each stored procedure needs a distinct formal name.")
+            }
+            guard !procedure.signature.parameterClause.parameters.isEmpty else { continue }
+            guard !hasParameters else {
+                throw expressions.refuse(procedure.name, "Two procedures name the parameter slot 'parameter0'.")
+            }
+            hasParameters = true
+        }
+    }
+
+    /// A call saves either the next turn in its caller or the loop head that
+    /// made the call. A branch must never resume in the opposite arm.
+    private func checkCall(from index: Int, to target: Int, in sites: [Site], resume: inout Next?) throws(Refusal) {
+        let caller = sites[index].frame
+        guard caller?.next != .site(target), let callee = sites[target].frame,
+              caller?.procedure != callee.procedure else { return }
+        let following = sites.indices.first { $0 > index && sites[$0].frame?.procedure == caller?.procedure }
+        guard resume == nil || resume == callee.next,
+              callee.next == .site(index) || callee.next == (following.map(Next.site) ?? .finished) else {
+            throw expressions.refuse(sites[index].step.name, "A procedure call must return to the next awaited step in source order.")
+        }
+        guard caller == nil || callee.next != .finished else {
+            throw expressions.refuse(sites[index].step.name,
+                "A procedure needs a step after its call to '\(callee.procedure.swift)' to return to.")
+        }
+        resume = callee.next
     }
 
     /// The parent can take an input once none of its owned members has an enabled process turn.
@@ -306,7 +556,7 @@ struct ProcessReader {
         }
         if let parameter = process.family {
             let item = scope.block { $0.bind("instance", parameter.type, at: at) }
-            domains.append((item, try copies(parameter, at: at)))
+            domains.append((item, try copies(parameter)))
             arguments.append(.local(item, parameter.type, at: at))
         }
         return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
@@ -323,18 +573,41 @@ struct ProcessReader {
         }
     }
 
+    /// The attached macro may not know a sibling used in a claim. Even in
+    /// that case a reference to .finished needs a real terminal location.
+    private func canOmitPosition(_ shape: Shape, turns: [Model.Process.Plan.Turn]) -> Bool {
+        guard shape.family == nil, shape.entry == 0, shape.sites.count == 1,
+              shape.sites[0].exit == .plain(.site(0)), turns[0].call == nil, turns[0].bindings.isEmpty else { return false }
+        return !declaration.tokens(viewMode: .sourceAccurate).contains { token in
+            guard token.text == "finished", let member = token.parent?.parent?.as(MemberAccessExprSyntax.self),
+                  member.declName.baseName.id == token.id else { return false }
+            return member.base == nil || member.base?.trimmedDescription == "Position"
+        }
+    }
+
     /// One action for each step: possible where the process waits for it, it runs the step's
     /// body with its parameters bound to the arguments the process passed, then moves on. The
     /// kept values are the fields right after `position`.
     func actions(
         _ shape: Shape, position: FieldID, statements: StmtReader, reset: [Stmt], _ scope: inout Scope
-    ) throws(Refusal) -> [Model.Action] {
+    ) throws(Refusal) -> (Swift.Result<[Model.Action], Refusal>, Model.Process.Plan) {
         var actions: [Model.Action] = []
+        var bodyIssue: Refusal?
+        var turns: [Model.Process.Plan.Turn] = []
         let family = shape.family.map { [$0] } ?? []
+        let helpers = TurnSites.helpers(of: declaration)
+        let methods = TurnSites.methods(of: declaration)
         for (index, site) in shape.sites.enumerated() {
             let step = site.step
-            let at = expressions.span(step)
-            guard let code = step.body else { throw expressions.refuse(step.name, "A step has a body.") }
+            let at = site.region?.first.map { expressions.span($0) } ?? site.linked.map { expressions.span($0.source.invocation.call) }
+                ?? expressions.span(step)
+            guard let code = step.body, let exits = site.result.signature.body else {
+                throw expressions.refuse(step.name, "A step has a body.")
+            }
+            let block: Gate.StepBody.Block
+            do { block = try exits.bind(site.region ?? Array(code.statements)) } catch {
+                throw expressions.refuse(error.source, error.message)
+            }
             scope.parameters = family.map { ($0.name.swift, $0.type) }
             let held = Expr.field(position, fieldType(shape), at: at)
             let here = Expr.parameter(ParameterID(0), shape.family?.type ?? .bool, at: at)
@@ -351,7 +624,9 @@ struct ProcessReader {
                 let whole = kept(local).value
                 return try built(at) { () throws(Expr.Malformed) -> Expr in
                     let held = shape.family == nil ? whole : try .apply(.dictValue, [whole, here], at: at)
-                    return shape.ranges.indices.contains(local) ? held : try .apply(.optionalUnwrap, [held], at: at)
+                    if shape.ranges.indices.contains(local) { return held }
+                    if shape.locals[local].wrapped.isOptional { return try .apply(.arraySubscript, [held, .int(0, at: at)], at: at) }
+                    return try .apply(.optionalUnwrap, [held], at: at)
                 }
             }
             func write(_ local: Int, _ value: Expr) throws(Refusal) -> Stmt {
@@ -363,14 +638,36 @@ struct ProcessReader {
             func store(_ value: Expr) throws(Refusal) -> [Stmt] {
                 guard let local = site.local, let conditional = site.kept?.conditional else { return [] }
                 let held = try built(at) { () throws(Expr.Malformed) -> Expr in
-                    conditional ? value : try .apply(.optionalSome, [value], at: at)
+                    if conditional { return value }
+                    if shape.locals[local].wrapped.isOptional { return try .arrayLiteral([value], of: value.type, at: at) }
+                    return try .apply(.optionalSome, [value], at: at)
                 }
                 return [try write(local, held)]
             }
+            let captureID = site.result.given.flatMap { type in
+                site.captures.isEmpty ? nil : scope.block { $0.bind("capturedValues", type, at: at) }
+            }
+            func saveCaptures(_ value: Expr) throws(Refusal) -> [Stmt] {
+                guard let captureID else { return [] }
+                var saved: [Stmt] = [.local(captureID, value, at)]
+                for capture in site.captures {
+                    guard let local = capture.local else { throw expressions.refuse(step.name, "Missing a captured process local.") }
+                    let projected = try built(at) { () throws(Expr.Malformed) -> Expr in
+                        var part = Expr.local(captureID, value.type, at: at)
+                        for index in capture.path { part = try .recordField(part, index, at: at) }
+                        if shape.locals[local].wrapped.isOptional { return try .arrayLiteral([part], of: part.type, at: at) }
+                        return try .apply(.optionalSome, [part], at: at)
+                    }
+                    saved.append(try write(local, projected))
+                }
+                return saved
+            }
+            var resume: Next?
             func move(_ next: Next) throws(Refusal) -> [Stmt] {
                 switch next {
-                case .test(let name, let source, let yes, let no):
-                    guard let index = shape.locals.firstIndex(where: { $0.name == name && $0.visible.contains(source.utf8.lowerBound) }),
+                case .test(let name, let yes, let no):
+                    let source = expressions.span(name)
+                    guard let index = shape.locals.firstIndex(where: { $0.name == name.text && $0.visible.contains(source.utf8.lowerBound) }),
                         shape.locals[index].wrapped == .bool else {
                         throw Refusal(message: "Test a Bool kept by this process.", span: source)
                     }
@@ -388,51 +685,169 @@ struct ProcessReader {
                     }
                     return try [.branch(more, then: [write(index, increment)] + move(range.body), else: move(range.after), at)]
                 case .site(let target):
+                    try checkCall(from: index, to: target, in: shape.sites, resume: &resume)
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(target) }, at)]
                 case .finished, .loop:
                     return [.assign(position, try built(at) { () throws(Expr.Malformed) in try placed(shape.sites.count) }, at)]
                 }
             }
-            /// What one way out of the step does to the kept values and the position.
+            let completed: [Stmt], otherwise: [Stmt]?
+            switch site.exit {
+            case .plain(let next):
+                completed = try move(next)
+                otherwise = nil
+            case .decision(let yes, let no):
+                completed = try move(yes)
+                otherwise = try move(no)
+            }
+            let absent = try site.absent.map { next throws(Refusal) in try move(next) }
+            var invalidDecision: SourceSpan?
+            let waitingField = FieldID(position.index + 1 + shape.locals.count)
+            var callArguments: [Expr] = []
             func leave(_ outcome: Outcome) throws(Refusal) -> [Stmt] {
                 guard case .advance(let value) = outcome else { return [] }
-                let stored = try value.map { value throws(Refusal) in try store(value) } ?? []
-                switch (site.exit, value) {
-                case (.plain(let next), _): return stored + (try move(next))
-                case (.decision(let yes, let no), let value?):
-                    if site.kept?.conditional == true {
-                        // Optional binding succeeds exactly when the step gives a value.
-                        if case .none = value.kind { return stored + (try move(no)) }
-                        let given = try built(at) { () throws(Expr.Malformed) -> Expr in
-                            try .apply(.not, [try .apply(.optionalIsNil, [value], at: at)], at: at)
-                        }
-                        return stored + [.branch(given, then: try move(yes), else: try move(no), value.span)]
-                    }
-                    // `return true` and `return false` say where to go without a test.
-                    if case .bool(let known) = value.kind { return try move(known ? yes : no) }
-                    return [.branch(value, then: try move(yes), else: try move(no), value.span)]
-                case (.decision, nil):
+                let stored = try value.map { value throws(Refusal) in try store(value) + saveCaptures(value) } ?? []
+                guard let otherwise else { return stored + completed }
+                guard let value else {
                     throw expressions.refuse(step.name, "The process tests what this step returns, so it returns a value.")
                 }
+                if let absent {
+                    if case .none = value.kind { return absent }
+                    if case .apply(.optionalSome, let payload) = value.kind {
+                        return [.branch(payload[0], then: completed, else: otherwise, value.span)]
+                    }
+                    if case .conditional(let test, let yes, let no) = value.kind {
+                        return try [.branch(test, then: leave(.advance(yes)), else: leave(.advance(no)), value.span)]
+                    }
+                    // Swift promotes a Bool to some(Bool). A lookup already
+                    // returning Bool? must not acquire that promotion.
+                    invalidDecision = value.span
+                    return []
+                }
+                if site.kept?.conditional == true {
+                    if case .none = value.kind { return stored + otherwise }
+                    let given = try built(at) { () throws(Expr.Malformed) -> Expr in
+                        try .apply(.not, [try .apply(.optionalIsNil, [value], at: at)], at: at)
+                    }
+                    return stored + [.branch(given, then: completed, else: otherwise, value.span)]
+                }
+                if case .bool(let known) = value.kind { return known ? completed : otherwise }
+                return [.branch(value, then: completed, else: otherwise, value.span)]
             }
-            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+            var sites = TurnSites(helpers: helpers, methods: methods, expressions: expressions)
+            sites.read(site.region ?? Array(code.statements))
+            var bindings: [Stmt] = []
+            var inputs: [Model.Process.Plan.Input] = []
+            var frame: Model.Process.Plan.Frame?
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt]? in
                 let waiting = try built(at) { () throws(Expr.Malformed) -> Expr in
                     let now = shape.family == nil ? held : try .apply(.dictValue, [held, here], at: at)
                     return try .apply(.equal, [now, .enumCase(shape.positions, index, at: at)], at: at)
                 }
                 var result: [Stmt] = [.when(waiting, at)]
-                result += try bind(site, shape.locals, read, statements.helpers, &inner)
-                result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
+                if site.linked != nil {
+                    let flag = Expr.field(waitingField, waitingType(shape), at: at)
+                    let pending = try built(at) { () throws(Expr.Malformed) -> Expr in
+                        let active = shape.family == nil ? flag : try .apply(.dictValue, [flag, here], at: at)
+                        return try .apply(.not, [active], at: at)
+                    }
+                    result.append(.when(pending, at))
+                }
+                (bindings, inputs, frame) = try bind(site, shape.locals, read, statements.helpers, &inner)
+                result += bindings
+                // A step may refer to a linked library unavailable to an attached
+                // macro. Finish checking the call sites, but fail the whole action list.
+                guard bodyIssue == nil || absent != nil else { return nil }
+                do throws(Refusal) {
+                    result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
+                        if let linked = site.linked {
+                            var body: [Stmt] = []
+                            for item in block.statements { body += try statements.statement(item, &stepScope) }
+                            for (index, argument) in linked.source.invocation.call.arguments.enumerated() {
+                                let expected = linked.parameterTypes?[index]
+                                let actual = try expressions.read(argument.expression, &stepScope, expecting: expected)
+                                if let expected, actual.type != expected {
+                                    throw expressions.refuse(argument, "This is \(actual.type), not \(expected).")
+                                }
+                                let id = stepScope.bind("requestArgument", actual.type, at: actual.span)
+                                body.append(.local(id, actual, actual.span))
+                                callArguments.append(.local(id, actual.type, at: actual.span))
+                            }
+                            if !site.captures.isEmpty, case .advance(let payload?) = block.exit {
+                                let value = try expressions.read(payload, &stepScope, expecting: site.result.given)
+                                body += try saveCaptures(value)
+                            }
+                            let flag = Expr.field(waitingField, waitingType(shape), at: at)
+                            let pending = try built(at) { () throws(Expr.Malformed) -> Expr in
+                                let active = Expr.bool(true, at: at)
+                                return shape.family == nil ? active : try .apply(.dictSetting, [flag, here, active], at: at)
+                            }
+                            return body + [.assign(waitingField, pending, at)]
+                        }
+                        return try stepBody(block, result: site.result, statements, &stepScope, leave)
+                    }
+                } catch {
+                    if bodyIssue == nil { bodyIssue = error }
+                    return nil
                 }
                 return result
             }
-            if let late = StmtReader.lateWhen(in: body) { throw late }
+            // A missing library can leave a body unresolved. A known invalid
+            // result instead invalidates the plan in both compilation contexts.
+            if let invalidDecision {
+                throw Refusal(message: "Return `nil`, a Boolean expression, or `.some(value)` from this process step.",
+                    span: invalidDecision)
+            }
+            let label = shape.labels[index]
+            let source = label.tla ?? label.swift
             let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
-            actions.append(.init(name: Name(step.name.text, tla: try ModelReader.rename(step.attributes, expressions)),
+            var request: Model.Process.Plan.Call?
+            if let linked = site.linked, let local = site.local, let role = linked.source.invocation.receiver {
+                request = .init(role: role.text, action: linked.action, arguments: callArguments,
+                    result: kept(local).field, waiting: waitingField, span: at)
+            }
+            let resultKind: Model.Process.TurnResult
+            if let linked = site.linked {
+                resultKind = linked.returnType.isOptional ? .optional : (linked.returnType == .bool ? .boolean : .value)
+            } else {
+                resultKind = site.result.signature.kind
+            }
+            turns.append(.init(method: label, inputs: inputs, resultKind: resultKind,
+                payload: (site.linked?.source.returnTypeSyntax ?? site.result.signature.payload)?.trimmedDescription,
+                fairness: fairness, frame: frame, bindings: bindings,
+                result: site.linked == nil ? site.local.map { kept($0).field } : nil,
+                conditional: site.kept?.conditional == true,
+                completed: completed, otherwise: otherwise, absent: absent,
+                isImplicit: site.region != nil, call: request,
+                captures: site.captures.compactMap { capture in
+                    capture.local.map { .init(field: kept($0).field, path: capture.path) }
+                }, capturePayload: site.captures.isEmpty ? nil : site.result.signature.payload?.trimmedDescription,
+                assertions: sites.assertions.sorted { $0.utf8.lowerBound < $1.utf8.lowerBound }, choiceArms: sites.arms,
+                asksEnabledness: body?.contains { statement in
+                    statement.expressions.contains { value in
+                        !value.queriedActions.isEmpty || value.calledHelpers.contains {
+                            !statements.helpers.indices.contains($0) || statements.helpers[$0].asksEnabledness
+                        }
+                    }
+                } ?? true))
+            guard let body else { continue }
+            // The machine checks the sites read from syntax; the export checks the resolved statements. Both ask
+            // `Gate.runsAsStatement` and `Gate.Assertion`. A turn the sites refuse is reported by the authoring pass.
+            guard sites.refused != nil || Set(body.flatMap(\.assertionSites)) == sites.assertions else {
+                throw expressions.refuse(step.name, "SwiftTLA read this turn's assertions two ways and they disagree. Please report it.")
+            }
+            let position = shape.positions.cases[index].text
+            actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
                 parameters: family, fairness: fairness, body: reset + body, span: at))
         }
-        return actions
+        let locals = shape.locals.enumerated().map { index, local in
+            Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.storage, type: local.wrapped,
+                start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
+        }
+        let plan = Model.Process.Plan(entry: shape.entry, canOmitPosition: canOmitPosition(shape, turns: turns),
+            locals: locals, turns: turns, waitingStorageName: shape.waitingStorageName)
+        if let bodyIssue { return (.failure(bodyIssue), plan) }
+        return (.success(actions), plan)
     }
 
     /// All the arguments of a call are read in the caller's scope, before
@@ -440,16 +855,15 @@ struct ProcessReader {
     private func bind(
         _ site: Site, _ locals: [Local], _ read: (Int) throws(Refusal) -> Expr,
         _ helpers: [HelperFacts], _ scope: inout Scope
-    ) throws(Refusal) -> [Stmt] {
+    ) throws(Refusal) -> ([Stmt], [Model.Process.Plan.Input], Model.Process.Plan.Frame?) {
         var bound: [Stmt] = []
+        var inputs: [Model.Process.Plan.Input] = []
         var passed: [String: Expr]?
+        var frame: Model.Process.Plan.Frame?
         for (index, arguments) in site.calls.enumerated() {
             let isStep = index == site.calls.count - 1
             let values = try scope.called(with: passed) { (caller: inout Scope) throws(Refusal) -> [Expr] in
-                let references = arguments.flatMap { $0.actual.expression.tokens(viewMode: .sourceAccurate) }.filter { token in
-                    guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
-                    return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
-                }
+                let references = arguments.flatMap(\.references)
                 for (id, local) in locals.enumerated() {
                     guard references.contains(where: {
                         $0.text == local.name && local.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset)
@@ -472,17 +886,35 @@ struct ProcessReader {
                 }
                 return values
             }
+            if index == site.calls.count - 2, let caller = site.frame {
+                // A suspended call is recovered from the current turn and the
+                // member taking it. Its arguments must be fixed by those facts.
+                for (argument, value) in zip(arguments, values) {
+                    guard [.bool, .int, .string].contains(value.type) else {
+                        throw expressions.refuse(argument.parameter, "Use an Int, Bool or String procedure parameter without a domain.")
+                    }
+                    switch value.kind {
+                    case .parameter, .int, .bool, .string: break
+                    default:
+                        throw expressions.refuse(argument.actual,
+                            "Pass procedure '\(caller.procedure.swift)' a literal, the process identifier or a parameter.")
+                    }
+                }
+                let resume: Int? = if case .site(let target) = caller.next { target } else { nil }
+                frame = .init(owner: caller.procedure, arguments: values, resume: resume)
+            }
             passed = [:]
             for (argument, value) in zip(arguments, values) {
                 if isStep {
                     let id = scope.bind(argument.name, argument.type, at: expressions.span(argument.parameter))
                     bound.append(.local(id, value, expressions.span(argument.actual)))
+                    inputs.append(.init(binding: id, name: argument.name, label: argument.actual.label?.text, type: argument.type))
                 } else {
                     passed?[argument.name] = value
                 }
             }
         }
-        return bound
+        return (bound, inputs, frame)
     }
 
     private func stable(_ value: Expr, _ helpers: [HelperFacts]) -> Bool {
@@ -498,11 +930,18 @@ struct ProcessReader {
         }
         var result: [Argument] = []
         for (parameter, argument) in zip(parameters, call.arguments) {
+            if Gate.AwaitedCalls(in: argument.expression).foundAwait {
+                throw expressions.refuse(argument, "Bind the awaited result before passing it to another step.")
+            }
             let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
             guard argument.label?.text == label else { throw expressions.refuse(argument, "The label here is `\(label ?? "_")`.") }
             let name = (parameter.secondName ?? parameter.firstName).text
             let type = try TypeReader(expressions: expressions).read(parameter.type)
-            result.append(Argument(name: name, type: type, parameter: parameter, actual: argument))
+            let references = argument.expression.tokens(viewMode: .sourceAccurate).filter { token in
+                guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+                return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+            }
+            result.append(Argument(name: name, type: type, parameter: parameter, actual: argument, references: references))
         }
         return result
     }
@@ -513,119 +952,55 @@ struct ProcessReader {
         case stay
     }
 
-    /// The statements of a step. A `return` ends the step there; an `if` or `guard` that holds a
-    /// `return` takes the statements after it into the arm that goes on.
+    /// Resolve a shared continuation in the enclosing scope, before a local
+    /// declared by either arm can shadow a name used after the branch.
     private func stepBody(
-        _ items: [CodeBlockItemSyntax], result: Result, _ statements: StmtReader, _ scope: inout Scope,
+        _ block: Gate.StepBody.Block, result: Result, _ statements: StmtReader, _ scope: inout Scope,
         _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
-        // `{ value }`: a step that gives a value with one expression returns it, as in Swift.
-        if continuation == nil, result.given != nil, items.count == 1, let only = items.first?.item.as(ExprSyntax.self),
-            !only.is(IfExprSyntax.self), !only.is(SwitchExprSyntax.self) {
-            return try leave(try outcome(only, at: only, result, &scope))
-        }
         var read: [Stmt] = []
-        for (index, item) in items.enumerated() {
-            let rest = Array(items[(index + 1)...])
-            if let returned = item.item.as(ReturnStmtSyntax.self) {
-                return read + (try leave(try outcome(returned.expression, at: returned, result, &scope)))
+        for item in block.statements { read += try statements.statement(item, &scope) }
+        switch block.exit {
+        case .continuation:
+            guard let continuation else { throw expressions.refuse(declaration, "Missing a checked step continuation.") }
+            return read + continuation
+        case .pending: return read + (try leave(.stay))
+        case .advance(nil): return read + (try leave(.advance(nil)))
+        case .advance(let syntax?):
+            guard let type = result.given else { throw expressions.refuse(syntax, "This step returns nothing.") }
+            let value = try expressions.read(syntax, &scope, expecting: type)
+            guard value.type == type else { throw expressions.refuse(syntax, "This is \(value.type), not \(type).") }
+            return read + (try leave(.advance(value)))
+        case .branch(let tests, let yes, let no, let after, let source):
+            guard case .expression(let test)? = tests.first?.condition else {
+                throw expressions.refuse(tests, "Missing a checked step condition.")
             }
-            if let guarded = item.item.as(GuardStmtSyntax.self) {
-                let test = try condition(guarded.conditions, &scope)
-                let otherwise = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(Array(guarded.body.statements), result: result, statements, &inner, leave)
+            let condition = try expressions.read(test, &scope, expecting: .bool)
+            guard condition.type == .bool else { throw expressions.refuse(test, "This is \(condition.type), not a Bool.") }
+            func arm(_ block: Gate.StepBody.Block, continuing next: [Stmt]?) throws(Refusal) -> [Stmt] {
+                try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                    try stepBody(block, result: result, statements, &inner, leave, continuing: next)
                 }
-                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(rest, result: result, statements, &inner, leave, continuing: continuation)
-                }
-                return read + [.branch(test, then: then, else: otherwise, expressions.span(guarded))]
             }
-            var expression = item.item.as(ExprSyntax.self)
-            if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
-            if let branch = expression?.as(IfExprSyntax.self),
-                branch.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) {
-                let test = try condition(branch.conditions, &scope)
-                // Resolve the continuation outside either arm. A let in one arm may
-                // shadow a field, but its name ends at the closing brace.
-                let after = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt]? in
-                    if rest.isEmpty { return continuation }
-                    return try stepBody(rest, result: result, statements, &inner, leave, continuing: continuation)
-                }
-                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(Array(branch.body.statements), result: result, statements, &inner, leave, continuing: after)
-                }
-                let otherwise: [CodeBlockItemSyntax]
-                switch branch.elseBody {
-                case .none: otherwise = []
-                case .codeBlock(let block): otherwise = Array(block.statements)
-                case .ifExpr(let chained): otherwise = [CodeBlockItemSyntax(item: .expr(ExprSyntax(chained)))]
-                }
-                let other = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                    try stepBody(otherwise, result: result, statements, &inner, leave, continuing: after)
-                }
-                return read + [.branch(test, then: then, else: other, expressions.span(branch))]
-            }
-            read += try statements.statement(item, &scope)
-        }
-        if let continuation { return read + continuation }
-        // The end of a step that returns nothing goes on, as `return` would.
-        if case .void = result {} else if let last = items.last {
-            throw expressions.refuse(last, "This way through the step returns nothing.")
-        }
-        return read + (try leave(.advance(nil)))
-    }
-
-    private func condition(_ conditions: ConditionElementListSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
-        guard conditions.count == 1, let only = conditions.first, case .expression(let test) = only.condition else {
-            throw expressions.refuse(conditions, "Before a `return` in a step, a condition is one Bool; join several with `&&`.")
-        }
-        let read = try expressions.read(test, &scope, expecting: .bool)
-        guard read.type == .bool else { throw expressions.refuse(test, "This is \(read.type), not a Bool.") }
-        return read
-    }
-
-    /// What `return value` gives; `node` is the `return`, or the lone expression of a step that
-    /// returns it without the word.
-    private func outcome(_ value: ExprSyntax?, at node: some SyntaxProtocol, _ result: Result, _ scope: inout Scope) throws(Refusal) -> Outcome {
-        func given(_ value: ExprSyntax, _ type: ModelType) throws(Refusal) -> Expr {
-            let read = try expressions.read(value, &scope, expecting: type)
-            guard read.type == type else { throw expressions.refuse(value, "This is \(read.type), not \(type).") }
-            return read
-        }
-        switch result {
-        case .void:
-            guard value == nil else { throw expressions.refuse(node, "This step returns nothing.") }
-            return .advance(nil)
-        case .value(let type):
-            guard let value else { throw expressions.refuse(node, "This step returns \(type).") }
-            return .advance(try given(value, type))
-        case .progress(let type):
-            let form = type == nil ? "Return `.pending` or `.completed()`." : "Return `.pending` or `.completed(value)`."
-            guard let value else { throw expressions.refuse(node, form) }
-            if let access = value.as(MemberAccessExprSyntax.self), access.base == nil, access.declName.baseName.text == "pending" {
-                return .stay
-            }
-            guard let call = value.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
-                let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.base == nil,
-                access.declName.baseName.text == "completed", call.arguments.count == (type == nil ? 0 : 1),
-                call.arguments.allSatisfy({ $0.label == nil })
-            else { throw expressions.refuse(value, form) }
-            guard let type, let argument = call.arguments.first else { return .advance(nil) }
-            return .advance(try given(argument.expression, type))
+            let next: [Stmt]?
+            if let after { next = try arm(after, continuing: continuation) } else { next = continuation }
+            return try read + [.branch(condition, then: arm(yes, continuing: next), else: arm(no, continuing: next),
+                expressions.span(source))]
         }
     }
 
-    /// What a step returns, from its signature.
     func result(of step: FunctionDeclSyntax) throws(Refusal) -> Result {
-        guard let type = step.signature.returnClause?.type else { return .void }
-        guard let named = type.as(IdentifierTypeSyntax.self), named.name.text == "Progress" else {
-            return .value(try TypeReader(expressions: expressions).read(type))
+        let result: Gate.StepResult
+        do { result = try Gate.StepResult.read(step, in: declaration) } catch {
+            throw expressions.refuse(error.source, error.message)
         }
-        guard let arguments = named.genericArgumentClause?.arguments, arguments.count == 1,
-            case .type(let given) = arguments.first?.argument
-        else { throw expressions.refuse(type, "Write `Progress<Value>`, or `Progress<Void>`.") }
-        if ["Void", "()"].contains(given.trimmedDescription) { return .progress(nil) }
-        return .progress(try TypeReader(expressions: expressions).read(given))
+        let type: ModelType?
+        if let payload = result.payload, result.kind != .progressUnit {
+            type = try TypeReader(expressions: expressions).read(payload)
+        } else {
+            type = nil
+        }
+        return Result(signature: result, given: type)
     }
 
     private func built<T>(_ at: SourceSpan, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
@@ -635,12 +1010,13 @@ struct ProcessReader {
 
 /// The process body read backwards: each statement is read knowing where the process goes
 /// after it, so every await knows where it leads.
-private struct Flow {
+struct ProcessControl {
     let reader: ProcessReader
     let steps: [String: FunctionDeclSyntax]
     /// `async` methods that await steps. Each is awaited in one place, so its body is read
     /// there, as if written in the process.
     let procedures: [String: FunctionDeclSyntax]
+    let state: Scope
     var sites: [ProcessReader.Site] = []
     var loops: [ProcessReader.Next?] = []
     var ranges: [ProcessReader.Iteration] = []
@@ -650,165 +1026,306 @@ private struct Flow {
     var returning: (kept: ProcessReader.Kept?, exit: ProcessReader.Exit, type: ModelType)?
     /// Each active procedure introduces a fresh set of parameters.
     var calls: [[ProcessReader.Argument]] = []
+    var frame: (procedure: Name, next: ProcessReader.Next)?
 
-    init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax]) {
+    init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax], state: Scope) {
         self.reader = reader
         self.steps = steps
         self.procedures = procedures
+        self.state = state
     }
 
     var expressions: ExprReader { reader.expressions }
 
-    func resolve(_ next: ProcessReader.Next) -> ProcessReader.Next {
-        var next = next
-        var seen: Set<Int> = []
-        while case .loop(let index) = next, seen.insert(index).inserted, let target = loops[index] { next = target }
-        return next
+    func generatedBinding(for invocation: Gate.AwaitedCall) -> ProcessReader.Kept {
+        var name = "processCallValue_\(sites.count)"
+        let occupied = Set(reader.declaration.tokens(viewMode: .sourceAccurate).map(\.text))
+        while occupied.contains(name) { name += "_" }
+        return .init(identifier: .identifier(name), conditional: false, node: Syntax(invocation.call), generated: true)
     }
 
-    /// A test of a kept value takes no turn. A path back to a loop through tests
-    /// alone would spin forever before either the checker or Swift could run a step.
-    private func reachesLoop(_ index: Int, from next: ProcessReader.Next) -> Bool {
-        switch resolve(next) {
-        case .loop(let target): target == index
-        case .test(_, _, let yes, let no): reachesLoop(index, from: yes) || reachesLoop(index, from: no)
-        case .advance(let range): reachesLoop(index, from: ranges[range].after)
-        case .enter(_, let body): reachesLoop(index, from: body)
-        case .site, .finished: false
+    private func regionMethod(_ items: [CodeBlockItemSyntax], name: String) -> FunctionDeclSyntax {
+        FunctionDeclSyntax(modifiers: DeclModifierListSyntax([
+            DeclModifierSyntax(name: .keyword(.private, trailingTrivia: .space)),
+            DeclModifierSyntax(name: .keyword(.mutating, trailingTrivia: .space))
+        ]), funcKeyword: .keyword(.func, trailingTrivia: .space), name: .identifier(name),
+            signature: FunctionSignatureSyntax(parameterClause: FunctionParameterClauseSyntax(parameters: []),
+                effectSpecifiers: FunctionEffectSpecifiersSyntax(throwsClause: ThrowsClauseSyntax(throwsSpecifier: .keyword(.throws)))),
+            body: CodeBlockSyntax(statements: CodeBlockItemListSyntax(items)))
+    }
+
+    private func regionResult(_ items: [CodeBlockItemSyntax]) throws(Refusal) -> ProcessReader.Result {
+        do { return .init(signature: try .region(items), given: nil) } catch {
+            throw expressions.refuse(error.source, error.message)
         }
     }
 
-    mutating func sequence(
-        _ items: [CodeBlockItemSyntax], then next: ProcessReader.Next, breakTo: ProcessReader.Next?
-    ) throws(Refusal) -> ProcessReader.Next {
-        var next = next
-        for item in items.reversed() { next = try statement(item, then: next, breakTo: breakTo) }
-        return next
-    }
-
-    private mutating func statement(
-        _ item: CodeBlockItemSyntax, then next: ProcessReader.Next, breakTo: ProcessReader.Next?
-    ) throws(Refusal) -> ProcessReader.Next {
-        if item.item.is(BreakStmtSyntax.self) {
-            guard let breakTo else { throw expressions.refuse(item, "`break` leaves a loop; there is none here.") }
-            return breakTo
-        }
-        if let returned = item.item.as(ReturnStmtSyntax.self) {
-            if let returning, let value = returned.expression {
-                return try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
+    private func regionName() -> String {
+        var name = "processRegion_\(sites.count)"
+        var occupied = Set(reader.declaration.tokens(viewMode: .sourceAccurate).map(\.text))
+        for member in reader.declaration.memberBlock.members {
+            if let method = member.decl.as(FunctionDeclSyntax.self), let formal = try? ModelReader.rename(method.attributes, expressions) {
+                occupied.insert(formal)
             }
-            guard let returnTo, returned.expression == nil else {
-                throw expressions.refuse(returned, "Return a value only in a procedure that gives a value.")
-            }
-            return returnTo
         }
-        if let loop = item.item.as(ForStmtSyntax.self) {
-            var scope = Scope()
-            for constant in reader.constants { scope.declare(constant: constant.name.swift, constant.type) }
-            let bounds = try expressions.read(loop.sequence, &scope)
-            func integer(_ value: Expr) -> Int? {
-                switch value.kind {
-                case .int(let literal): return literal
-                case .constant(let id): return integer(reader.constants[id.index].value)
-                case .apply(.intNegate, let args):
-                    guard let n = integer(args[0]), n != Int.min else { return nil }
-                    return -n
-                default: return nil
+        while occupied.contains(name) { name += "_" }
+        return name
+    }
+
+    /// Back edges are resolved only after a loop has been read. Fuse a
+    /// resumed suffix with the next synchronous prefix now, before assigning
+    /// physical positions, so crossing the loop head adds no scheduler turn.
+    mutating func closeRegions() throws(Refusal) {
+        for index in sites.indices {
+            var seen: Set<Int> = [index]
+            while let prefix = sites[index].region, sites[index].linked == nil,
+                  case .plain(let following) = sites[index].exit,
+                  case .site(let target) = resolve(following), seen.insert(target).inserted,
+                  let suffix = sites[target].region, sites[index].calls.count == sites[target].calls.count,
+                  sites[index].frame?.procedure == sites[target].frame?.procedure {
+                let merged = prefix + suffix
+                let next = sites[target]
+                let method = sites[index].step.name.text
+                sites[index].region = merged
+                sites[index].step = regionMethod(merged, name: method)
+                if next.step.signature.returnClause != nil {
+                    sites[index].step.signature.returnClause = next.step.signature.returnClause
+                    sites[index].result = try reader.result(of: sites[index].step)
+                } else {
+                    sites[index].result = try regionResult(merged)
+                }
+                sites[index].kept = next.kept
+                sites[index].linked = next.linked
+                sites[index].exit = next.exit
+            }
+        }
+    }
+
+    func reachable(from entry: ProcessReader.Next) -> Set<Int> {
+        var seen: Set<ProcessReader.Next> = []
+        var reachable: Set<Int> = []
+        func visit(_ location: ProcessReader.Next) {
+            let next = resolve(location)
+            guard seen.insert(next).inserted else { return }
+            switch next {
+            case .site(let index):
+                reachable.insert(index)
+                // A procedure returns to the caller's continuation, even one whose own loop never ends.
+                if let frame = sites[index].frame { visit(frame.next) }
+                switch sites[index].exit {
+                case .plain(let following): visit(following)
+                case .decision(let yes, let no): visit(yes); visit(no)
+                }
+            case .test(_, let yes, let no): visit(yes); visit(no)
+            case .enter(let range, let body): visit(body); visit(ranges[range].after)
+            case .advance(let range): visit(ranges[range].body); visit(ranges[range].after)
+            case .finished, .loop: break
+            }
+        }
+        visit(entry)
+        // Preserve authored position cases, even for an empty initial range.
+        for index in sites.indices where sites[index].region == nil { visit(.site(index)) }
+        for range in ranges { visit(range.body); visit(range.after) }
+        return reachable
+    }
+
+    mutating func region(_ items: [CodeBlockItemSyntax], then next: ProcessReader.Next) throws(Refusal) -> ProcessReader.Next {
+        guard !items.isEmpty else { return next }
+        var tail: ProcessReader.Site?
+        if case .site(let index) = next, sites[index].region != nil, sites[index].frame?.procedure == frame?.procedure,
+           sites[index].calls.count == calls.count + 1 {
+            tail = sites[index]
+        }
+        var merged = items + (tail?.region ?? [])
+        var exit = tail?.exit ?? .plain(next)
+        let ending = returnTo ?? .finished
+        var method = regionMethod(merged, name: regionName())
+        let result: ProcessReader.Result
+        if let returnClause = tail?.step.signature.returnClause {
+            // A suffix already resolved its early exits; keep their shape.
+            guard !ProcessRegionReturns(in: items).found else {
+                throw expressions.refuse(items[0], "This region has overlapping early returns before a suspension.")
+            }
+            method.signature.returnClause = returnClause
+            result = try reader.result(of: method)
+        } else if ProcessRegionReturns(in: merged).found, exit != .plain(ending) {
+            guard case .plain(let following) = exit, tail?.linked == nil else {
+                throw expressions.refuse(items[0], "An early return before a linked request needs its own completed region.")
+            }
+            let rewrites = ProcessRegionReturns(in: merged)
+            if let value = rewrites.value {
+                throw expressions.refuse(value, "A process region returns without a value.")
+            }
+            merged = try rewrites.booleanRegion(merged, at: items[0], expressions: expressions)
+            method = regionMethod(merged, name: regionName())
+            method.signature.returnClause = ReturnClauseSyntax(type: TypeSyntax(IdentifierTypeSyntax(name: .identifier("Bool"))))
+            exit = .decision(onTrue: following, onFalse: ending)
+            result = try reader.result(of: method)
+        } else {
+            result = try regionResult(merged)
+        }
+        // A join may have more than one predecessor. Build an executable
+        // location for this path without mutating its shared successor.
+        sites.append(.init(step: method, result: result, kept: tail?.kept,
+            calls: calls + [[]], region: merged, linked: tail?.linked, frame: frame, exit: exit))
+        return .site(sites.count - 1)
+    }
+
+    static func references(in syntax: some SyntaxProtocol) -> [TokenSyntax] {
+        syntax.tokens(viewMode: .sourceAccurate).filter { token in
+            guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+            return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+        }
+    }
+
+    /// The two arms have already resolved their suspensions. If the operation
+    /// and resumed assignment have the same checked identity, branch only on
+    /// their argument values inside that same request turn. A common prefix
+    /// can subsequently fuse with the returned location.
+    mutating func joinedRequest(
+        when test: ExprSyntax, yes: ProcessReader.Next, no: ProcessReader.Next
+    ) throws(Refusal) -> ProcessReader.Next? {
+        guard case .site(let left) = yes, case .site(let right) = no,
+              let yesCall = sites[left].linked, let noCall = sites[right].linked,
+              let yesResume = yesCall.assignment, let noResume = noCall.assignment,
+              yesResume.field == noResume.field, yesResume.continuation == noResume.continuation,
+              yesCall.source.invocation.receiver?.text == noCall.source.invocation.receiver?.text,
+              yesCall.action == noCall.action, yesCall.returnType == noCall.returnType,
+              sites[left].region?.isEmpty == true, sites[right].region?.isEmpty == true else { return nil }
+        let yesArguments = yesCall.source.invocation.call.arguments
+        let noArguments = noCall.source.invocation.call.arguments
+        guard yesArguments.count == noArguments.count, yesArguments.map({ $0.label?.text }) == noArguments.map({ $0.label?.text }) else {
+            return nil
+        }
+        var selector = "processRequestChoice_\(sites.count)"
+        let occupied = Set(reader.declaration.tokens(viewMode: .sourceAccurate).map(\.text))
+        while occupied.contains(selector) { selector += "_" }
+        let binding = VariableDeclSyntax(bindingSpecifier: .keyword(.let, leadingTrivia: .newline, trailingTrivia: .space),
+            bindings: PatternBindingListSyntax([
+                PatternBindingSyntax(pattern: PatternSyntax(IdentifierPatternSyntax(identifier: .identifier(selector))),
+                    initializer: InitializerClauseSyntax(value: test))
+            ]))
+        let arguments = LabeledExprListSyntax(zip(yesArguments, noArguments).map { first, second in
+            let condition = ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(selector)))
+            let choice = TernaryExprSyntax(condition: condition,
+                questionMark: .infixQuestionMarkToken(leadingTrivia: .space, trailingTrivia: .space),
+                thenExpression: first.expression.trimmed, colon: .colonToken(leadingTrivia: .space, trailingTrivia: .space),
+                elseExpression: second.expression.trimmed)
+            return first.with(\.expression, ExprSyntax(choice))
+        })
+        var call = yesCall
+        call.references = yesCall.references + noCall.references + Self.references(in: test)
+        call.source = call.source.replacing(arguments: arguments)
+        let body = [CodeBlockItemSyntax(item: .decl(DeclSyntax(binding)))]
+        let method = regionMethod(body, name: regionName())
+        sites.append(.init(step: method, result: try regionResult(body), kept: sites[left].kept,
+            calls: calls + [[]], region: body, linked: call, frame: frame, exit: sites[left].exit))
+        return .site(sites.count - 1)
+    }
+
+    private mutating func linkedWait(
+        _ invocation: Gate.AwaitedCall, kept: ProcessReader.Kept?, exit: ProcessReader.Exit, expecting expected: ModelType?
+    ) throws(Refusal) -> ProcessReader.Next {
+        guard let receiver = invocation.receiver else { throw expressions.refuse(invocation.call, "Await a linked member's action.") }
+        let source: Gate.LinkedAwaitSyntax
+        do { source = try .init(invocation, in: reader.declaration) } catch { throw expressions.refuse(error.source, error.message) }
+        let service = reader.holding.service(receiver.text)
+        let input = service?.input(named: invocation.name)
+        let action = input?.action
+        let result: ModelType
+        if let input, let returned = input.action.result {
+            result = returned.type
+            guard input.labels.count == invocation.call.arguments.count else {
+                throw expressions.refuse(invocation.call, "Pass one value for each input of the linked action.")
+            }
+            for (label, argument) in zip(input.labels, invocation.call.arguments) {
+                guard argument.label.map({ Name.unescaped($0.text) }) == label,
+                      !Gate.AwaitedCalls(in: argument.expression).foundAwait else {
+                    throw expressions.refuse(argument, "Pass the linked action's labeled input without another await.")
                 }
             }
-            guard loop.tryKeyword == nil, loop.awaitKeyword == nil, loop.caseKeyword == nil, loop.whereClause == nil,
-                let name = loop.pattern.as(IdentifierPatternSyntax.self)?.identifier,
-                case .apply(let op, let limits) = bounds.kind, op == .closedRange || op == .halfOpenRange,
-                let lower = integer(limits[0]), let upper = integer(limits[1])
-            else { throw expressions.refuse(loop, "Use an ordered range with constant integer bounds such as `for i in 0..<3`.") }
-            guard lower <= upper else { throw expressions.refuse(loop.sequence, "A range starts at or below its upper bound.") }
-            guard !ranges.contains(where: { $0.name == name.text }) else {
-                throw expressions.refuse(name, "Give each loop variable in a process its own name.")
-            }
-            let index = ranges.count
-            let empty = op == .halfOpenRange && lower == upper
-            ranges.append(.init(name: name.text, lower: lower, last: op == .closedRange || empty ? upper : upper - 1,
-                span: expressions.span(name), visible: expressions.span(loop.body).utf8, body: .finished, after: next))
-            let body = try sequence(Array(loop.body.statements), then: .advance(index), breakTo: next)
-            guard case .site = body.first else {
-                throw expressions.refuse(loop.forKeyword, "Each iteration of a process loop must await a step.")
-            }
-            ranges[index].body = body
-            return empty ? next : .enter(index, body)
-        }
-        if let loop = item.item.as(WhileStmtSyntax.self) {
-            let index = loops.count
-            loops.append(nil)
-            let body = try sequence(Array(loop.body.statements), then: .loop(index), breakTo: next)
-            let entry: ProcessReader.Next
-            if loop.conditions.count == 1, case .expression(let test)? = loop.conditions.first?.condition,
-                test.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind == .keyword(.true) {
-                guard case .site = resolve(body).first else {
-                    throw expressions.refuse(loop.whileKeyword, "A loop in a process awaits a `@Step`; otherwise it never gives way.")
-                }
-                entry = body
+        } else if reader.declarationOnly, service == nil {
+            // An attached macro receives no sibling declarations. Its generated
+            // declaration can name the service's associated result type; only
+            // a complete module check may resolve a real linked input.
+            if let expected {
+                result = expected
+            } else if case .decision = exit, kept == nil {
+                result = .bool
+            } else if kept?.conditional == true {
+                result = .optional(.key(source.presentTypeSyntax.trimmedDescription))
             } else {
-                entry = try condition(loop.conditions, yes: body, no: next)
+                result = .key(source.returnTypeSyntax.trimmedDescription)
             }
-            if reachesLoop(index, from: entry) {
-                throw expressions.refuse(loop.whileKeyword, "Each path back to a process loop must await a step.")
+        } else {
+            throw expressions.refuse(invocation.call, "Await a value-returning @Action of a linked member.")
+        }
+        if let expected, result != expected { throw expressions.refuse(invocation.call, "This action must give \(expected).") }
+        var binding = kept
+        if let kept {
+            guard !kept.conditional || result.isOptional else {
+                throw expressions.refuse(invocation.call, "A conditional binding needs an optional result.")
             }
-            loops[index] = entry
-            return entry
+        } else if case .decision = exit {
+            guard result == .bool else { throw expressions.refuse(invocation.call, "Test a Boolean linked result.") }
+            binding = generatedBinding(for: invocation)
+        } else {
+            throw expressions.refuse(invocation.call, "Keep or test the linked action's result.")
         }
-        if let guarded = item.item.as(GuardStmtSyntax.self) {
-            let otherwise = try sequence(Array(guarded.body.statements), then: next, breakTo: breakTo)
-            return try condition(guarded.conditions, yes: next, no: otherwise)
-        }
-        if let declaration = item.item.as(VariableDeclSyntax.self) {
-            guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1,
-                let binding = declaration.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self),
-                let source = binding.initializer?.value
-            else { throw expressions.refuse(declaration, "A process keeps a value from a step: `let name = try await step()`.") }
-            let kept = ProcessReader.Kept(name: name.identifier.text, conditional: false, node: Syntax(name))
-            return try wait(source, kept: kept, exit: .plain(next))
-        }
-        var expression = item.item.as(ExprSyntax.self)
-        if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
-        guard let expression else { throw expressions.refuse(item, "This kind of statement is not in a process yet.") }
-        if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, then: next, breakTo: breakTo) }
-        return try wait(expression, exit: .plain(next))
+        let linked = ProcessReader.LinkedCall(source: source, action: action?.name ?? Name(invocation.name),
+            parameterTypes: action?.parameters.map(\.type), returnType: result, references: Self.references(in: invocation.call))
+        let method = regionMethod([], name: regionName())
+        sites.append(.init(step: method, result: try regionResult([]), kept: binding, calls: calls + [[]],
+            region: [], linked: linked, frame: frame, exit: exit))
+        return .site(sites.count - 1)
     }
 
-    private mutating func condition(
-        _ conditions: ConditionElementListSyntax, yes: ProcessReader.Next, no: ProcessReader.Next
-    ) throws(Refusal) -> ProcessReader.Next {
-        let exit = ProcessReader.Exit.decision(onTrue: yes, onFalse: no)
-        if conditions.count == 1, let only = conditions.first {
-            switch only.condition {
-            case .expression(let test):
-                if let name = test.as(DeclReferenceExprSyntax.self)?.baseName {
-                    return .test(name.text, expressions.span(name), yes, no)
-                }
-                return try wait(test, exit: exit)
-            case .optionalBinding(let binding):
-                if binding.bindingSpecifier.tokenKind == .keyword(.let), let name = binding.pattern.as(IdentifierPatternSyntax.self),
-                    let source = binding.initializer?.value {
-                    let kept = ProcessReader.Kept(name: name.identifier.text, conditional: true, node: Syntax(binding))
-                    return try wait(source, kept: kept, exit: exit)
-                }
-            default: break
-            }
+    mutating func returnedPosition(_ returned: ReturnStmtSyntax) throws(Refusal) -> ProcessReader.Next {
+        if let returning, let value = returned.expression {
+            return try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
         }
-        throw expressions.refuse(conditions, "Test one awaited Bool or bind one optional with `let value = try await step()`.")
+        guard let returnTo, returned.expression == nil else {
+            throw expressions.refuse(returned, "Return a value only in a procedure that gives a value.")
+        }
+        return returnTo
     }
 
-    private mutating func branch(
-        _ node: IfExprSyntax, then next: ProcessReader.Next, breakTo: ProcessReader.Next?
-    ) throws(Refusal) -> ProcessReader.Next {
-        let yes = try sequence(Array(node.body.statements), then: next, breakTo: breakTo)
-        var no = next
-        switch node.elseBody {
-        case .none: break
-        case .codeBlock(let block): no = try sequence(Array(block.statements), then: next, breakTo: breakTo)
-        case .ifExpr(let chained): no = try branch(chained, then: next, breakTo: breakTo)
+    mutating func orderedLoop(_ loop: ForStmtSyntax, then next: ProcessReader.Next) throws(Refusal) -> ProcessReader.Next {
+        guard Gate.AwaitedCalls(in: loop.body).foundAwait else {
+            throw expressions.refuse(loop.forKeyword, "Each iteration of a process loop must await a step.")
         }
-        return try condition(node.conditions, yes: yes, no: no)
+        var scope = Scope()
+        for constant in reader.constants { scope.declare(constant: constant.name.swift, constant.type) }
+        let bounds = try expressions.read(loop.sequence, &scope)
+        func integer(_ value: Expr) -> Int? {
+            switch value.kind {
+            case .int(let literal): return literal
+            case .constant(let id): return integer(reader.constants[id.index].value)
+            case .apply(.intNegate, let args):
+                guard let n = integer(args[0]), n != Int.min else { return nil }
+                return -n
+            default: return nil
+            }
+        }
+        guard loop.tryKeyword == nil, loop.awaitKeyword == nil, loop.caseKeyword == nil, loop.whereClause == nil,
+            let name = loop.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+            case .apply(let op, let limits) = bounds.kind, op == .closedRange || op == .halfOpenRange,
+            let lower = integer(limits[0]), let upper = integer(limits[1])
+        else { throw expressions.refuse(loop, "Use an ordered range with constant integer bounds such as `for i in 0..<3`.") }
+        guard lower <= upper else { throw expressions.refuse(loop.sequence, "A range starts at or below its upper bound.") }
+        guard !ranges.contains(where: { $0.name == name.text }) else {
+            throw expressions.refuse(name, "Give each loop variable in a process its own name.")
+        }
+        let index = ranges.count
+        let empty = op == .halfOpenRange && lower == upper
+        ranges.append(.init(name: name.text, lower: lower, last: op == .closedRange || empty ? upper : upper - 1,
+            span: expressions.span(name), visible: expressions.span(loop.body).utf8, body: .finished, after: next))
+        let body = try sequence(Array(loop.body.statements), then: .advance(index), breakTo: next)
+        guard case .site = body.first else {
+            throw expressions.refuse(loop.forKeyword, "Each iteration of a process loop must await a step.")
+        }
+        ranges[index].body = body
+        return empty ? next : .enter(index, body)
     }
 
     /// The last await of a returning procedure gives its value directly to the caller. It
@@ -817,14 +1334,19 @@ private struct Flow {
         _ procedure: FunctionDeclSyntax, _ call: FunctionCallExprSyntax, kept: ProcessReader.Kept?, exit: ProcessReader.Exit
     ) throws(Refusal) -> ProcessReader.Next {
         let name = procedure.name.text
-        guard let body = procedure.body else { throw expressions.refuse(procedure.name, "A procedure has a body.") }
-        let saved = (returnTo, returning)
+        let body: CodeBlockSyntax
+        do { body = try Gate.awaitedBody(procedure, as: .procedure) } catch {
+            throw expressions.refuse(error.source, error.message)
+        }
+        let owner = Name(name, tla: try ModelReader.rename(procedure.attributes, expressions))
+        let saved = (returnTo, returning, frame)
         calls.append(try reader.arguments(procedure, call))
         defer {
-            (returnTo, returning) = saved
+            (returnTo, returning, frame) = saved
             calls.removeLast()
         }
         returning = nil
+        frame = nil
         if let type = procedure.signature.returnClause?.type {
             returnTo = nil
             returning = (kept, exit, try TypeReader(expressions: expressions).read(type))
@@ -834,6 +1356,7 @@ private struct Flow {
             throw expressions.refuse(call, "The procedure `\(name)` returns nothing. Await it on its own line.")
         }
         returnTo = next
+        frame = (owner, next)
         return try sequence(Array(body.statements), then: next, breakTo: nil)
     }
 
@@ -844,11 +1367,11 @@ private struct Flow {
         let expression = last?.item.as(ExpressionStmtSyntax.self)?.expression ?? last?.item.as(ExprSyntax.self)
         let end: ProcessReader.Next
         if let branch = expression?.as(IfExprSyntax.self), case .codeBlock(let other)? = branch.elseBody {
-            let yes = try returningBody(branch.body)
             let no = try returningBody(other)
+            let yes = try returningBody(branch.body)
             end = try condition(branch.conditions, yes: yes, no: no)
         } else if let returning, let value = last?.item.as(ReturnStmtSyntax.self)?.expression ?? (items.isEmpty ? expression : nil),
-                  awaitedCall(value) != nil {
+                  Gate.AwaitedCall(value) != nil {
             end = try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
         } else {
             throw expressions.refuse(body, "End a procedure that gives a value with `return try await step()`.")
@@ -856,27 +1379,14 @@ private struct Flow {
         return try sequence(items, then: end, breakTo: nil)
     }
 
-    /// The call under `try await`, if the expression is one.
-    private func awaitedCall(_ expression: ExprSyntax) -> FunctionCallExprSyntax? {
-        var inner = expression
-        var sawAwait = false
-        while true {
-            if let attempt = inner.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
-                inner = attempt.expression
-            } else if let waited = inner.as(AwaitExprSyntax.self) {
-                inner = waited.expression
-                sawAwait = true
-            } else { break }
-        }
-        guard sawAwait, let call = inner.as(FunctionCallExprSyntax.self), call.trailingClosure == nil else { return nil }
-        return call
-    }
-
-    private mutating func wait(
+    mutating func wait(
         _ expression: ExprSyntax, kept: ProcessReader.Kept? = nil, exit: ProcessReader.Exit, expecting expected: ModelType? = nil
     ) throws(Refusal) -> ProcessReader.Next {
-        guard let call = awaitedCall(expression), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self)
+        guard let invocation = Gate.AwaitedCall(expression)
         else { throw expressions.refuse(expression, "A process awaits its steps: `try await step()`. Other statements are not in a process yet.") }
+        if invocation.receiver != nil { return try linkedWait(invocation, kept: kept, exit: exit, expecting: expected) }
+        let call = invocation.call
+        let callee = invocation.reference
         let name = callee.baseName.text
         guard awaited.insert(name).inserted else {
             throw expressions.refuse(call, "`\(name)` is awaited in one place in the process.")
@@ -910,7 +1420,7 @@ private struct Flow {
             throw expressions.refuse(call, "`\(name)` returns a value: keep it with `let`, or test a Bool with `if`, `while` or `guard`.")
         }
         let arguments = try reader.arguments(step, call)
-        sites.append(.init(step: step, result: result, kept: kept, calls: calls + [arguments], exit: exit))
+        sites.append(.init(step: step, result: result, kept: kept, calls: calls + [arguments], frame: frame, exit: exit))
         return .site(sites.count - 1)
     }
 }

@@ -26,12 +26,12 @@ waitForOther_defined == \A id \in sides : id \in DOMAIN position
 
 finish(id) ==
     /\ position[id] = "finish"
-    /\ LET id3 == id IN done' = done \union {id3} /\ position' = id :> "finished" @@ position /\ UNCHANGED greeted
+    /\ LET id3 == id IN done' = done \union {id3} /\ position' = id :> "Done" @@ position /\ UNCHANGED greeted
 
 finish_defined == \A id \in sides : id \in DOMAIN position
 
 Terminating ==
-    /\ \A id4 \in sides : position[id4] = "finished"
+    /\ \A id4 \in sides : position[id4] = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -40,7 +40,7 @@ Next ==
     \/ \E id \in sides : finish(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in sides : WF_vars(wave(id))) /\ (\A id \in sides : WF_vars(waitForOther(id))) /\ (\A id \in sides : WF_vars(finish(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in sides : WF_vars(wave(id) \/ waitForOther(id) \/ finish(id)))
 
 doneOnlyAfterBothGreet == done = {} \/ Cardinality(greeted) = 2
 
@@ -49,5 +49,5 @@ bothFinish == <>(Cardinality(done) = 2)
 TypeOK ==
     /\ greeted \in SUBSET Int
     /\ done \in SUBSET Int
-    /\ \A key \in DOMAIN position : key \in Int /\ position[key] \in {"wave", "waitForOther", "finish", "finished"}
+    /\ \A key \in DOMAIN position : key \in Int /\ position[key] \in {"wave", "waitForOther", "finish", "Done"}
 ====

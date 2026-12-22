@@ -1,7 +1,10 @@
 import UpstreamPorts
 import Testing
 import SwiftTLA
-import UpstreamParity
+import Foundation
+import SwiftTLAExport
+import SwiftTLAGateCore
+@testable import UpstreamParity
 
 struct SumSequenceSourceContractTests {
     @Test("Unbounded source model accepts selected sequences without fixture limits")
@@ -28,17 +31,25 @@ struct SumSequenceSourceContractTests {
     @Test("Source claims and unbounded parameter domain survive formal export")
     func exportsSourceClaims() throws {
         let configuration = SumSequenceModel.Configuration(values: [-2, 1])
-        let bundle = try compiledFixture(SumSequenceModel.self, in: "../../Examples/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift").render(configuration: configuration).tlaBundle
+        let file = projectURL("Examples/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let checked = try #require(result.models.first { $0.name.swift == "SumSequenceModel" })
+        let model = try checked.configured(with: configuration.formalParameters())
+        #expect(model.hasUnboundedInitialDomain)
+        let bundle = try model.exported()
+        #expect(bundle.configuration.contains("CONSTANT Values <- __SwiftTLASetting0"))
+        #expect(bundle.tla.contains("__SwiftTLASetting0 == {-2, 1}"))
         // A configuration field states no domain unless it carries `@In`, so `Values` is a CONSTANT without an ASSUME.
-        #expect(bundle.tla.contains("CONSTANTS Values"))
+        #expect(bundle.tla.contains("CONSTANT Values"))
         #expect(!bundle.tla.contains("ASSUME Values"))
         #expect(bundle.tla.contains("Seq(Values)"))
         #expect(bundle.tla.contains("SubSeq("))
         #expect(bundle.tla.contains("RECURSIVE "))
         // The helper is plain Swift: `current[0]` is the sequence's first element, and its parameter has no domain.
         #expect(bundle.tla.contains("RECURSIVE SeqSum(_)"))
-        #expect(bundle.tla.contains("current[1]"))
-        #expect(bundle.tla.contains("Tail(current)"))
+        #expect(bundle.tla.contains("current[0 + 1]"))
+        #expect(bundle.tla.contains("SubSeq(current, 2, Len(current))"))
         for property in ["TypeOK", "Inv", "PCorrect", "Termination"] {
             #expect(bundle.tla.contains(property))
         }

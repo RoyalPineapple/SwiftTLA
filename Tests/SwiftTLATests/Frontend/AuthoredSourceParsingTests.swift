@@ -3,6 +3,8 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftTLA
+import SwiftTLACheckedModel
+import SwiftTLAExport
 import SwiftTLACompilerSupport
 import SwiftTLACompiler
 import SwiftTLAModelExpansion
@@ -13,6 +15,32 @@ struct AuthoredSourceParsingTests {
         static var linked: [any TLALinked.Type] { standardLinkedDeclarations }
     }
 
+    @Test func nestedValuesDoNotCompileTheEnclosingMachine() throws {
+        struct IsolatedHost: ModelExpansion {
+            static var linked: [any TLALinked.Type] {
+                Issue.record("A nested value requested compilation of its enclosing model.")
+                return []
+            }
+        }
+        let file = Parser.parse(source: """
+            @TLAModel struct Model {
+                enum Phase: String, CaseIterable, Sendable { case ready }
+                enum Message: Hashable, Sendable { case changed(Phase) }
+                private(set) var received: Message = .changed(.ready)
+                @Action mutating func receive() { received = .changed(.ready) }
+            }
+            """)
+        let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
+        let context = BasicMacroExpansionContext()
+        let attributes = try declaration.memberBlock.members.flatMap { member in
+            try IsolatedHost.expansion(of: attribute, attachedTo: declaration,
+                providingAttributesFor: member.decl, in: context)
+        }
+        #expect(attributes.map(\.trimmedDescription) == ["@_TLAFiniteEnum", "@_TLAVariantValue"])
+        #expect(context.diagnostics.isEmpty)
+    }
+
     private static let sourcePath =
         "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/NestedConditionals.swift"
 
@@ -20,26 +48,36 @@ struct AuthoredSourceParsingTests {
     func retainsNestedAssignments() throws {
         let path = packageRoot().appendingPathComponent(Self.sourcePath)
         let model = try CompiledModel(contentsOf: path, declarationNamed: "NestedConditionals")
-        let algorithm = try #require(model.parsedSpecification.sourceAlgorithms.first)
-        let component = try #require(algorithm.model.components.first)
-        guard case .step(let step) = component else {
-            Issue.record("Expected the advance step")
+        _ = try model.nativeMembers()
+        let source = try String(contentsOf: path, encoding: .utf8)
+        let checked = try checkedModel(source: source, declaration: "NestedConditionals", file: path.path)
+        let process = try #require(checked.processes.first)
+        let step = try #require(checked.actions.first)
+        try #require(step.name.swift == "advance")
+        guard step.body.count == 3, case .when = step.body[0],
+              case .assign(process.position, let destination, _) = step.body[2],
+              case .enumCase(process.steps.count, _) = destination.kind else {
+            Issue.record("Expected advance to finish after its conditional")
             return
         }
-        try #require(step.label.name == "advance")
-        try #require(step.statements.count == 2 && step.statements.last == .stop)
-        var nested = Array(step.statements.prefix(1))
-        for _ in 1...18 {
+        var nested = [step.body[1]]
+        for depth in 1...18 {
             try #require(nested.count == 1)
-            guard case .ifElse(_, let body, let otherwise) = nested[0] else {
+            guard case .branch(let test, let body, let otherwise, _) = nested[0] else {
                 Issue.record("An authored conditional disappeared")
                 return
             }
+            #expect(test.children.contains { $0.kind == .int(depth) })
             #expect(otherwise.isEmpty)
             nested = body
         }
-        #expect(nested == [.set(target: .root("value"), value: .int(42))])
-        #expect(try model.render().actions.contains { $0.sourceName == "advance" })
+        guard nested.count == 1, case .assign(let field, let value, _) = nested[0] else {
+            Issue.record("Missing the innermost assignment")
+            return
+        }
+        #expect(checked.fields[field.index].name.swift == "value")
+        #expect(value.kind == .int(42))
+        #expect(try checked.exported().identifiers.actions.values.contains("advance"))
     }
 
     @Test("Source model lookup requires exactly one matching top-level declaration")
@@ -47,8 +85,9 @@ struct AuthoredSourceParsingTests {
         let path = packageRoot().appendingPathComponent(Self.sourcePath)
         let source = try String(contentsOf: path, encoding: .utf8)
         let name = "NestedConditionals"
-        let model = try CompiledModel(source: source, declarationNamed: name)
-        #expect(try model.render().actions.contains { $0.sourceName == "advance" })
+        _ = try CompiledModel(source: source, declarationNamed: name)
+        let checked = try checkedModel(source: source, declaration: name)
+        #expect(try checked.exported().identifiers.actions.values.contains("advance"))
 
         for (input, requested, count) in [
             (source, "MissingModel", 0),
@@ -72,12 +111,12 @@ struct AuthoredSourceParsingTests {
         let plain = """
         @TLAModel
         struct Counter {
-            var spec: Int = 0
+            private(set) var spec: Int = 0
             @TLAName("Tick") @Action mutating func tick() { spec += 1 }
         }
         """
-        #expect(try CompiledModel(source: plain, declarationNamed: "Counter").render()
-            .actions.contains { $0.sourceName == "Tick" })
+        let step = try CheckedTurn(source: plain, declaration: "Counter")
+        #expect(try step.action("tick") == "Tick")
     }
 
     @Test("The action payload role refuses a struct through every public macro callback",

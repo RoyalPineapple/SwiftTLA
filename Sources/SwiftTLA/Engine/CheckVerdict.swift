@@ -39,7 +39,7 @@ package struct CheckVerdict {
     package enum Observation: String, CaseIterable, Sendable {
         case satisfied, violated, undetermined
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .satisfied:
                 return 0
@@ -50,26 +50,26 @@ package struct CheckVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.satisfied, .violated, .undetermined] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -84,7 +84,7 @@ package struct CheckVerdict {
     package enum Summary: String, CaseIterable, Sendable {
         case noRequirements, metWithinScope, failed, undetermined
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .noRequirements:
                 return 0
@@ -97,26 +97,26 @@ package struct CheckVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.noRequirements, .metWithinScope, .failed, .undetermined] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -131,7 +131,7 @@ package struct CheckVerdict {
     package enum Claim: String, CaseIterable, Sendable {
         case held, violated, reached, notReached, undetermined
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .held:
                 return 0
@@ -146,26 +146,26 @@ package struct CheckVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.held, .violated, .reached, .notReached, .undetermined] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -180,7 +180,7 @@ package struct CheckVerdict {
     package enum Deadlock: String, CaseIterable, Sendable {
         case notSelected, absent, present, undetermined
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .notSelected:
                 return 0
@@ -193,26 +193,26 @@ package struct CheckVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.notSelected, .absent, .present, .undetermined] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -227,7 +227,7 @@ package struct CheckVerdict {
     package enum Report: String, CaseIterable, Sendable {
         case pending, held, violated, deadlock, stateLimit, undeterminedClaim, undeterminedDeadlock
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .pending:
                 return 0
@@ -246,26 +246,26 @@ package struct CheckVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.pending, .held, .violated, .deadlock, .stateLimit, .undeterminedClaim, .undeterminedDeadlock] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -446,6 +446,39 @@ package struct CheckVerdict {
         var unknown: Int = 0
         package var summary: Summary = .noRequirements
         package var report: Report = .pending
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = CheckVerdict(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = CheckVerdict(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(recorded: Int = 0, selectedRequirements: Int = 0, lastObservation: Observation = .undetermined, lastExplicit: Observation = .undetermined, lastWasGoal: Bool = false, lastExpectation: Observation = .undetermined, lastClaim: Claim = .undetermined, firstViolation: Int = -1, firstUndetermined: Int = -1, mismatches: Int = 0, unknown: Int = 0, summary: Summary = .noRequirements, report: Report = .pending) {
             self.recorded = recorded
@@ -532,7 +565,7 @@ package struct CheckVerdict {
         public typealias Action = CheckVerdict.Action
         public typealias Configuration = CheckVerdict.Configuration
         fileprivate static var _configurationIdentity: String {
-            "52c86ae0f0bf15d94a0fe660ed057742b9f24d7aad9c6dea389498c34fa0fed4"
+            "cc27292cadb714b0e8453955478d4b1b29c8df842c5d3e4f9af8fb903ab4f66e"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`maximumRequirements`: .init(swiftName: "maximumRequirements", formalName: "maximumRequirements"),
@@ -608,7 +641,7 @@ package struct CheckVerdict {
             "CheckVerdict"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "52c86ae0f0bf15d94a0fe660ed057742b9f24d7aad9c6dea389498c34fa0fed4"
+            "cc27292cadb714b0e8453955478d4b1b29c8df842c5d3e4f9af8fb903ab4f66e"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -640,7 +673,6 @@ package struct CheckVerdict {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -662,7 +694,6 @@ package struct CheckVerdict {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -675,6 +706,39 @@ package struct CheckVerdict {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -925,7 +989,6 @@ package struct CheckVerdict {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -951,7 +1014,6 @@ package struct CheckVerdict {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -977,7 +1039,6 @@ package struct CheckVerdict {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1249,37 +1310,61 @@ package struct CheckVerdict {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`failedRequirementDecidesSummary`
+        }
         private static func _invariant0(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`failedRequirementDecidesSummary`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`missingObservationDecidesUnfailedSummary`
         }
         private static func _invariant1(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`missingObservationDecidesUnfailedSummary`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`matchedRequirementsDecideSummary`
         }
         private static func _invariant2(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`matchedRequirementsDecideSummary`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`explicitExpectationsAndGoalObservations`
         }
         private static func _invariant3(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`explicitExpectationsAndGoalObservations`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`firstFindingIsSelectedInNameOrder`
         }
         private static func _invariant4(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`firstFindingIsSelectedInNameOrder`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`omittedSnapshotsWithholdSafetyProof`
         }
         private static func _invariant5(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`omittedSnapshotsWithholdSafetyProof`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`missingReachabilityWithholdsProof`
         }
         private static func _invariant6(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`missingReachabilityWithholdsProof`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completedReportHasPriority`
         }
         private static func _invariant7(in state: Snapshot, model _model: CheckVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completedReportHasPriority`
+            return Self._readInvariant7(_model)
         }
         public static var invariantProperties: [Property] {
             [.failedRequirementDecidesSummary, .missingObservationDecidesUnfailedSummary, .matchedRequirementsDecideSummary, .explicitExpectationsAndGoalObservations, .firstFindingIsSelectedInNameOrder, .omittedSnapshotsWithholdSafetyProof, .missingReachabilityWithholdsProof, .completedReportHasPriority]
@@ -1328,7 +1413,6 @@ package struct CheckVerdict {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1357,8 +1441,15 @@ package struct CheckVerdict {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1369,6 +1460,71 @@ package struct CheckVerdict {
         }
         public typealias SystemModel = CheckVerdict
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "finish": "finish", "record": "record"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 13 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.recorded) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.selectedRequirements) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.lastObservation) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.lastExplicit) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.lastWasGoal) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.lastExpectation) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.lastClaim) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.firstViolation) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.firstUndetermined) else {
+                return nil
+            }
+            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.mismatches) else {
+                return nil
+            }
+            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.unknown) else {
+                return nil
+            }
+            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.summary) else {
+                return nil
+            }
+            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.report) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(recorded: _field0, selectedRequirements: _field1, lastObservation: _field2, lastExplicit: _field3, lastWasGoal: _field4, lastExpectation: _field5, lastClaim: _field6, firstViolation: _field7, firstUndetermined: _field8, mismatches: _field9, unknown: _field10, summary: _field11, report: _field12)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1639,6 +1795,90 @@ package struct CheckVerdict {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `failedRequirementDecidesSummary`: Self {
+            Self(.failedRequirementDecidesSummary, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `missingObservationDecidesUnfailedSummary`: Self {
+            Self(.missingObservationDecidesUnfailedSummary, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `matchedRequirementsDecideSummary`: Self {
+            Self(.matchedRequirementsDecideSummary, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `explicitExpectationsAndGoalObservations`: Self {
+            Self(.explicitExpectationsAndGoalObservations, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `firstFindingIsSelectedInNameOrder`: Self {
+            Self(.firstFindingIsSelectedInNameOrder, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `omittedSnapshotsWithholdSafetyProof`: Self {
+            Self(.omittedSnapshotsWithholdSafetyProof, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `missingReachabilityWithholdsProof`: Self {
+            Self(.missingReachabilityWithholdsProof, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `completedReportHasPriority`: Self {
+            Self(.completedReportHasPriority, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, maximumRequirements _field0: (()) throws -> Int, claims _field1: (()) throws -> [Claim], deadlock _field2: (()) throws -> Deadlock, stateLimit _field3: (()) throws -> Bool, recorded _field4: @escaping (_Source) throws -> Int, selectedRequirements _field5: @escaping (_Source) throws -> Int, lastObservation _field6: @escaping (_Source) throws -> Observation, lastExplicit _field7: @escaping (_Source) throws -> Observation, lastWasGoal _field8: @escaping (_Source) throws -> Bool, lastExpectation _field9: @escaping (_Source) throws -> Observation, lastClaim _field10: @escaping (_Source) throws -> Claim, firstViolation _field11: @escaping (_Source) throws -> Int, firstUndetermined _field12: @escaping (_Source) throws -> Int, mismatches _field13: @escaping (_Source) throws -> Int, unknown _field14: @escaping (_Source) throws -> Int, summary _field15: @escaping (_Source) throws -> Summary, report _field16: @escaping (_Source) throws -> Report,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1648,6 +1888,17 @@ package struct CheckVerdict {
             let state = try State(recorded: _field4(_snapshot), selectedRequirements: _field5(_snapshot), lastObservation: _field6(_snapshot), lastExplicit: _field7(_snapshot), lastWasGoal: _field8(_snapshot), lastExpectation: _field9(_snapshot), lastClaim: _field10(_snapshot), firstViolation: _field11(_snapshot), firstUndetermined: _field12(_snapshot), mismatches: _field13(_snapshot), unknown: _field14(_snapshot), summary: _field15(_snapshot), report: _field16(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("af58edeb161a0558116ac727923c033e6afa16d64dad797af9f7d6635c7a55d1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1664,7 +1915,12 @@ package struct CheckVerdict {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("CheckVerdict")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("CheckVerdict.swift:CheckVerdict:cfa5001b8a352521")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("CheckVerdict", "cfa5001b8a352521")
     }
 
     func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {

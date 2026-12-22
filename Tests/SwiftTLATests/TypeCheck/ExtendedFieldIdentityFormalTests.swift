@@ -1,29 +1,45 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACheckedModel
 import Testing
 @testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
+    @Test("Export retains the failed operation and writes before the failing assignment")
+    func checkedFieldFailures() throws {
+        let nested = NestedFieldIdentityProbeFixtures.self
+        let signed = try CheckedTurn(source: nested.signedModel, declaration: nested.signedName)
+        let before = try signed.before("division")
+        #expect(signed.bundle.tla.contains("\(before) == <<29, x + 1>>"))
+        #expect(signed.bundle.tla.contains("<<\"divisionByZero\", <<zero>>>>"))
+        #expect(try signed.arithmetic("division") == [.intAdd, .intAdd, .intDivide, .intAdd])
+        let wide = try CheckedTurn(source: nested.wideModel, declaration: nested.wideName)
+        #expect(try wide.before("overflow") != wide.failure("overflow"))
+        #expect(try wide.arithmetic("overflow") == [.intAdd, .intMultiply, .intAdd])
+        let collection = try CheckedTurn(source: CollectionFieldIdentityFixtures.model, declaration: CollectionFieldIdentityFixtures.modelName)
+        for action in ["appendThenFail", "removeThenFail"] {
+            #expect(try collection.arithmetic(action) == [.intAdd])
+            #expect(try collection.safety(action) != "TRUE")
+            #expect(try collection.before(action) != collection.failure(action))
+        }
+    }
+
     @Test("Pinned TLC checks signed quotient and remainder, skipped division, and the reached divisor",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredSignedNestedOperands() throws {
         let fixture = NestedFieldIdentityProbeFixtures.self
-        let model = try CompiledModel(source: fixture.signedModel, declarationNamed: fixture.signedName)
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(source: fixture.signedModel, declaration: fixture.signedName)
+        let bundle = turn.bundle
         try #require(!bundle.usesConfiguredInt64)
-        let formal = try model.program.renderModule()
-        let combine = try action("combine", in: rendered).emittedInvocationName
-        let compare = try action("compare", in: rendered).emittedInvocationName
-        let lazy = try action("lazy", in: rendered).emittedInvocationName
-        let division = try action("division", in: rendered)
-        let lazyFailure = try #require(formal.actionFailureOperators[lazy])
-        let sites = try #require(formal.orderedActionFailures[division.emittedBaseName])
-        let reached = try #require(sites.first { $0.predicate.contains("DivisionByZeroFailure") })
-        let divisor = try #require(reached.operands)
-        let earlier = sites.prefix(while: { $0 != reached })
-        try #require(earlier.count == 2 && earlier.allSatisfy { $0.operation == "addition" })
-        let noEarlierFailure = earlier.map { #"~\#($0.predicate)"# }.joined(separator: #" /\ "#)
+        let combine = try turn.action("combine")
+        let compare = try turn.action("compare")
+        let lazy = try turn.action("lazy")
+        let division = try turn.action("division")
+        let lazySafe = try turn.safety("lazy")
+        let safe = try turn.safety("division")
+        let failure = try turn.failure("division")
+        let before = try turn.before("division")
+        try #require(try turn.arithmetic("division") == [.intAdd, .intAdd, .intDivide, .intAdd])
 
         func n(_ value: Int) -> String { String(value) }
 
@@ -58,11 +74,12 @@ extension ExecutableFieldIdentityTests {
                    ELSE /\ lt /\ ~le /\ ~gt /\ ~ge /\ ~eq /\ ne /\ ~inverted)
                 /\ either = (arrived = "lazy") /\ both = (arrived # "lazy")
             ExpectedFailure ==
-                /\ ~(ENABLED \#(division.emittedInvocationName))
-                /\ ~\#(lazyFailure)
-                /\ \#(noEarlierFailure)
-                /\ \#(reached.predicate) = ready
-                /\ (ready => \#(divisor) = 0)
+                /\ ~(ENABLED \#(division))
+                /\ \#(lazySafe)
+                /\ (~\#(safe)) = ready
+                /\ (ready => /\ \#(before) = <<29, x + 1>>
+                             /\ x + 1 \in Int /\ x + 1 + 1 \in Int
+                             /\ \#(failure) = <<"divisionByZero", <<0>>>>)
             ExpectedTotal == TLCGet("stats").distinct = 8
             ====
             """#
@@ -76,25 +93,20 @@ extension ExecutableFieldIdentityTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredWideNestedOperands() throws {
         let fixture = NestedFieldIdentityProbeFixtures.self
-        let model = try CompiledModel(source: fixture.wideModel, declarationNamed: fixture.wideName)
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(source: fixture.wideModel, declaration: fixture.wideName)
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
-        let formal = try model.program.renderModule()
-        let lazy = try action("lazy", in: rendered)
-        let overflow = try action("overflow", in: rendered)
-        let lazyOverflow = try action("lazyOverflow", in: rendered)
-        let skipped = try #require(formal.actionFailureOperators[lazy.emittedBaseName])
-        let strictSites = try #require(formal.orderedActionFailures[overflow.emittedBaseName])
-        let lazySites = try #require(formal.orderedActionFailures[lazyOverflow.emittedBaseName])
-        let first = try #require(strictSites.first)
-        let multiply = try #require(strictSites.first { $0.operation == "multiplication" })
-        let reached = try #require(lazySites.first)
-        try #require(first.operation == "addition" && reached.operation == "addition")
-        let operands = try #require(first.operands)
-        let lazyOperands = try #require(reached.operands)
-        let prefix = first.predicate.replacingOccurrences(of: "OverflowFailure", with: "OverflowBefore")
-        try #require(prefix != first.predicate)
+        let lazy = try turn.action("lazy")
+        let overflow = try turn.action("overflow")
+        let lazyOverflow = try turn.action("lazyOverflow")
+        let skipped = try turn.safety("lazy")
+        let safe = try turn.safety("overflow")
+        let lazySafe = try turn.safety("lazyOverflow")
+        let first = try turn.failure("overflow")
+        let reached = try turn.failure("lazyOverflow")
+        let prefix = try turn.before("overflow")
+        try #require(try turn.arithmetic("overflow") == [.intAdd, .intMultiply, .intAdd])
+        try #require(try turn.arithmetic("lazyOverflow") == [.intAdd])
 
         func n(_ value: Int) -> String { ConfiguredInt64.literal(value) }
 
@@ -106,17 +118,17 @@ extension ExecutableFieldIdentityTests {
                 /\ y \in {\#(n(2)), \#(n(5))}
                 /\ x = \#(n(6)) /\ unread = \#(n(17)) /\ maximum = \#(n(Int.max)) /\ sum = \#(n(0))
                 /\ ~decoy /\ either = (~ready) /\ both = ready
-                /\ (ENABLED \#(lazy.emittedInvocationName)) = ready
+                /\ (ENABLED \#(lazy)) = ready
             ExpectedFailure ==
-                /\ ~(ENABLED \#(overflow.emittedInvocationName))
-                /\ ~(ENABLED \#(lazyOverflow.emittedInvocationName))
-                /\ ~\#(skipped)
-                /\ \#(first.predicate) = ready
-                /\ \#(reached.predicate) = ready
-                /\ ~\#(multiply.predicate)
-                /\ (ready => /\ \#(operands) = <<\#(n(Int.max)), \#(n(1))>>
+                /\ ~(ENABLED \#(overflow))
+                /\ ~(ENABLED \#(lazyOverflow))
+                /\ \#(skipped)
+                /\ (~\#(safe)) = ready
+                /\ (~\#(lazySafe)) = ready
+                /\ (ready => /\ \#(first)[1] /= "integerOverflow.multiplication"
+                             /\ \#(first) = <<"integerOverflow.addition", <<\#(n(Int.max)), \#(n(1))>>>>
                              /\ \#(prefix) = <<\#(n(23)), \#(n(Int.max))>>
-                             /\ \#(lazyOperands) = <<\#(n(Int.max)), \#(n(1))>>)
+                             /\ \#(reached) = <<"integerOverflow.addition", <<\#(n(Int.max)), \#(n(1))>>>>)
             ExpectedTotal == TLCGet("stats").distinct = 4
             ====
             """#
@@ -138,30 +150,26 @@ extension ExecutableFieldIdentityTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredRemovalAndAppend() throws {
         let fixture = CollectionFieldIdentityFixtures.self
-        let model = try CompiledModel(source: fixture.model, declarationNamed: fixture.modelName)
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(source: fixture.model, declaration: fixture.modelName)
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         #expect(throws: SourceParseDiagnostic.self) {
             try CompiledModel(source: fixture.model + "\n\n" + fixture.overloads, declarationNamed: fixture.modelName)
         }
-        let formal = try model.program.renderModule()
-        let removal = try action("removeMember", in: rendered).emittedInvocationName
-        let insertion = try action("appendValue", in: rendered).emittedInvocationName
+        let removal = try turn.action("removeMember")
+        let insertion = try turn.action("appendValue")
 
         func n(_ value: Int) -> String { bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value) }
 
         let failures = try ["removeThenFail", "appendThenFail"].flatMap { label in
-            let failureAction = try action(label, in: rendered)
-            let sites = try #require(formal.orderedActionFailures[failureAction.emittedBaseName])
-            try #require(sites.count == 1)
-            let first = try #require(sites.first)
-            let operands = try #require(first.operands)
-            try #require(first.operation == "addition")
+            let action = try turn.action(label)
+            let safe = try turn.safety(label)
+            let failure = try turn.failure(label)
+            try #require(try turn.arithmetic(label) == [.intAdd])
             return [
-                #"/\ ~ENABLED \#(failureAction.emittedInvocationName)"#,
-                #"/\ \#(first.predicate) = ready"#,
-                #"/\ (ready => \#(operands) = <<\#(n(Int.max)), \#(n(1))>>)"#
+                #"/\ ~ENABLED \#(action)"#,
+                #"/\ (~\#(safe)) = ready"#,
+                #"/\ (ready => \#(failure) = <<"integerOverflow.addition", <<\#(n(Int.max)), \#(n(1))>>>>)"#
             ]
         }.joined(separator: "\n    ")
 

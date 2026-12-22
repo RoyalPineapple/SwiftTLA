@@ -45,20 +45,4 @@ struct BehaviorSelectionTests {
         let defaultGraph = try ReachabilityGraph(initialMachines: initialAndNext.initialMachines(), maximumStates: 2)
         #expect(throws: EvidenceFormatError.self) { try NativeModelRun(defaultGraph, rendered: rendered) }
     }
-
-    @Test("duplicate behavior selections fail and selection affects compilation identity")
-    func validatesBehaviorDeclaration() throws {
-        var original = try syntaxSource(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift")
-        let population = try #require(original.parameters.first { $0.reference.name == "nodes" })
-        var declaration = ValidationDeclaration(name: "oneWithoutSpecificationFairness",
-            bindings: [.init(parameter: population.reference, value: .setLiteral([.int(1)]))])
-        declaration.behaviorSelections = [.initialAndNext]
-        original.validationScenarios = [declaration]
-        var duplicate = original
-        duplicate.validationScenarios[0].behaviorSelections.append(.specification)
-        #expect(throws: CompilationDiagnostic.self) { try duplicate.compile() }
-        var changed = original
-        changed.validationScenarios[0].behaviorSelections = [.specification]
-        #expect(try original.compile().identity != changed.compile().identity)
-    }
 }

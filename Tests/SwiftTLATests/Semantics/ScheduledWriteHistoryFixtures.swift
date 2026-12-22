@@ -67,3 +67,14 @@ struct ScheduledWriteHistoryMatrix {
         }
     }
 }
+
+@TLAModel
+struct GuardedDivisionChoices {
+    private(set) var result = 0
+
+    @Action mutating func divide() throws {
+        let divisor = try #oneOf(0...2)
+        try #when(divisor > 0)
+        result = 6 / divisor
+    }
+}

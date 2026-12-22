@@ -27,7 +27,12 @@ struct TemporalSymmetryCheckTests {
       #expect(checked.trace?.steps.last?.state == deadlocked)
       #expect(try rendered.tlaBundle(symmetryReduction: .disabled).cfg.contains("SYMMETRY") == false)
       #expect(try rendered.tlaBundle(symmetryReduction: symmetryCase.reducedExploration.symmetryReduction)
-        .cfg.contains("SYMMETRY"))
+        .cfg.contains("SYMMETRY memberSymmetry\n"))
+      #expect(rendered.actions.map(\.arguments) == generated.members.map { [$0] })
+      #expect(rendered.actions.allSatisfy { $0.sourceName == "Choose" })
+      #expect(throws: EvidenceFormatError.self) {
+        try rendered.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 0))
+      }
       let initialKey = try #require(native.graph.graph.initialStateKeys.first)
       let initial = try #require(native.graph.graph.states[initialKey])
       let allZero = try CanonicalValue.function(generated.members.map {
@@ -143,6 +148,14 @@ struct TemporalSymmetryCheckTests {
       #expect(model.graph.trace == nil)
       #expect(Set(model.rendered.actions.map(\.sourceInvocationName)) == ["A", "B", "C", "Stay"])
       #expect(model.rendered.tlaBundle.cfg.contains("CHECK_DEADLOCK TRUE"))
+      let selected = try model.rendered.tlaBundle(checking: ["AlwaysP"], checkDeadlock: false)
+      #expect(selected.cfg.contains("INVARIANT TypeOK\n"))
+      #expect(selected.cfg.contains("PROPERTY AlwaysP\n"))
+      #expect(!selected.cfg.contains("PROPERTY EventuallyP\n"))
+      #expect(selected.cfg.contains("CHECK_DEADLOCK FALSE\n"))
+      #expect(throws: EvidenceFormatError.self) {
+        try model.rendered.tlaBundle(checking: ["NoSuchProperty"], checkDeadlock: false)
+      }
       let tla = model.rendered.tlaBundle.root.tla
       #expect(tla.contains("WF_") == (temporalCase.fairness == .weak))
       #expect(tla.contains("SF_") == (temporalCase.fairness == .strong))
@@ -218,7 +231,8 @@ struct TemporalSymmetryCheckTests {
     #expect(outcomes.count == 8)
     #expect(outcomes.allSatisfy { $0.outcome == .unavailable })
     #expect(Set(outcomes.map(\.caseID)) == ["temporal-properties-AlwaysP", "temporal-properties-EventuallyP",
-      "temporal-properties-AlwaysEventuallyP", "temporal-properties-EventuallyAlwaysP", "temporal-properties-LeadsToPQ", "temporal-properties-LeavesZero", "temporal-deadlock", "symmetry"])
+      "temporal-properties-AlwaysEventuallyP", "temporal-properties-EventuallyAlwaysP", "temporal-properties-LeadsToPQ",
+      "temporal-properties-LeavesZero", "temporal-deadlock", "symmetry"])
     let modelDirectory = output.appendingPathComponent("temporal")
     #expect(FileManager.default.fileExists(atPath: modelDirectory.appendingPathComponent("swift-graph.jsonl").path))
     #expect(FileManager.default.fileExists(atPath: modelDirectory.appendingPathComponent("source-input").path))

@@ -23,7 +23,9 @@ struct ConfiguredAlgorithmBindingMachine {
     }
 
     @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= limit }
+}
 
+extension ConfiguredAlgorithmBindingMachine {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("one", label: "One", configuration: .init(limit: 1), checking: [.Bounded]),
@@ -50,7 +52,9 @@ struct ConfiguredSequenceDomainMachine {
 
     @Action mutating func stay() throws { try #when(true) }
     @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= 2 && sorted.count <= 2 }
+}
 
+extension ConfiguredSequenceDomainMachine {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("empty", label: "Empty", configuration: .init(members: [], lengths: [0, 1, 2]), checking: [.Bounded]),

@@ -43,7 +43,7 @@
 struct ExplorationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, expanding, done 
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .admitting:
                 return 0
@@ -54,26 +54,26 @@ struct ExplorationControl {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.admitting, .expanding, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -88,7 +88,7 @@ struct ExplorationControl {
     enum Outcome: String, CaseIterable, Sendable {
         case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .running:
                 return 0
@@ -107,26 +107,26 @@ struct ExplorationControl {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.running, .exhausted, .violation, .reachability, .evaluationFailure, .stateLimit, .noInitialStates] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -333,6 +333,48 @@ struct ExplorationControl {
         var level: Int = 0
         var visiting: Bool = false
         var failureRecorded: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ExplorationControl(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ExplorationControl(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant9(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant10(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .admitting, outcome: Outcome = .running, discovered: Int = 0, head: Int = 0, layerStart: Int = 0, layerEnd: Int = 0, level: Int = 0, visiting: Bool = false, failureRecorded: Bool = false) {
             self.phase = phase
@@ -418,7 +460,7 @@ struct ExplorationControl {
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "d6832a8b5814e2e1c4ac7bfd07c504365e9a1e957e8c915315361e6e93695baa"
+            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget")]
@@ -503,7 +545,7 @@ struct ExplorationControl {
             "ExplorationControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "d6832a8b5814e2e1c4ac7bfd07c504365e9a1e957e8c915315361e6e93695baa"
+            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -531,7 +573,6 @@ struct ExplorationControl {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -553,7 +594,6 @@ struct ExplorationControl {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -566,6 +606,48 @@ struct ExplorationControl {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant9(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant10(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -775,7 +857,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -801,7 +882,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -827,7 +907,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -853,7 +932,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -879,7 +957,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -905,7 +982,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -931,7 +1007,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -957,7 +1032,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -983,7 +1057,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1009,7 +1082,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1035,7 +1107,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1061,7 +1132,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1087,7 +1157,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1113,7 +1182,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1139,7 +1207,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1165,7 +1232,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1191,7 +1257,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1217,7 +1282,6 @@ struct ExplorationControl {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1610,49 +1674,82 @@ struct ExplorationControl {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`ordered`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`ordered`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`doneHasOutcome`
         }
         private static func _invariant1(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`doneHasOutcome`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyLayerIsNonempty`
         }
         private static func _invariant2(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyLayerIsNonempty`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`exhaustedMeansNothingPending`
         }
         private static func _invariant3(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`exhaustedMeansNothingPending`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`exhaustedMeansNoRecordedFailure`
         }
         private static func _invariant4(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`exhaustedMeansNoRecordedFailure`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`visitingOnlyWhileExpanding`
         }
         private static func _invariant5(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`visitingOnlyWhileExpanding`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`admissionHasNoActiveLayer`
         }
         private static func _invariant6(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`admissionHasNoActiveLayer`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`startedLayerContainsASource`
         }
         private static func _invariant7(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`startedLayerContainsASource`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`initialAbsenceHasNoAdmissions`
         }
         private static func _invariant8(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`initialAbsenceHasNoAdmissions`
+            return Self._readInvariant8(_model)
+        }
+        fileprivate static func _readInvariant9(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`stateLimitRequiresFullBudget`
         }
         private static func _invariant9(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`stateLimitRequiresFullBudget`
+            return Self._readInvariant9(_model)
+        }
+        fileprivate static func _readInvariant10(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completedSearchHasFinishedLayer`
         }
         private static func _invariant10(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completedSearchHasFinishedLayer`
+            return Self._readInvariant10(_model)
         }
         public static var invariantProperties: [Property] {
             [.ordered, .doneHasOutcome, .everyLayerIsNonempty, .exhaustedMeansNothingPending, .exhaustedMeansNoRecordedFailure, .visitingOnlyWhileExpanding, .admissionHasNoActiveLayer, .startedLayerContainsASource, .initialAbsenceHasNoAdmissions, .stateLimitRequiresFullBudget, .completedSearchHasFinishedLayer]
@@ -1710,7 +1807,6 @@ struct ExplorationControl {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1739,8 +1835,15 @@ struct ExplorationControl {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1766,6 +1869,59 @@ struct ExplorationControl {
         }
         public typealias SystemModel = ExplorationControl
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["admitInitial": "admitInitial", "discoverSuccessor": "discoverSuccessor", "exhaust": "exhaust", "exhaustAfterFailure": "exhaustAfterFailure", "finishAdmission": "finishAdmission", "finishSource": "finishSource", "initialEvaluationFailure": "initialEvaluationFailure", "initialOverBudget": "initialOverBudget", "initialReachability": "initialReachability", "initialViolation": "initialViolation", "noInitialStates": "noInitialStates", "recordEvaluationFailure": "recordEvaluationFailure", "startLayer": "startLayer", "successorEvaluationFailure": "successorEvaluationFailure", "successorOverBudget": "successorOverBudget", "successorReachability": "successorReachability", "successorViolation": "successorViolation", "takeSource": "takeSource"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 9 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.outcome) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.discovered) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.head) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.layerStart) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.layerEnd) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.level) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.visiting) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.failureRecorded) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(phase: _field0, outcome: _field1, discovered: _field2, head: _field3, layerStart: _field4, layerEnd: _field5, level: _field6, visiting: _field7, failureRecorded: _field8)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1958,6 +2114,114 @@ struct ExplorationControl {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `ordered`: Self {
+            Self(.ordered, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `doneHasOutcome`: Self {
+            Self(.doneHasOutcome, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `everyLayerIsNonempty`: Self {
+            Self(.everyLayerIsNonempty, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `exhaustedMeansNothingPending`: Self {
+            Self(.exhaustedMeansNothingPending, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `exhaustedMeansNoRecordedFailure`: Self {
+            Self(.exhaustedMeansNoRecordedFailure, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `visitingOnlyWhileExpanding`: Self {
+            Self(.visitingOnlyWhileExpanding, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `admissionHasNoActiveLayer`: Self {
+            Self(.admissionHasNoActiveLayer, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `startedLayerContainsASource`: Self {
+            Self(.startedLayerContainsASource, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `initialAbsenceHasNoAdmissions`: Self {
+            Self(.initialAbsenceHasNoAdmissions, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+        static var `stateLimitRequiresFullBudget`: Self {
+            Self(.stateLimitRequiresFullBudget, read: {
+                    Machine._readInvariant9($0)
+                })
+        }
+        static var `completedSearchHasFinishedLayer`: Self {
+            Self(.completedSearchHasFinishedLayer, read: {
+                    Machine._readInvariant10($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant9(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant10(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, budget _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, outcome _field2: @escaping (_Source) throws -> Outcome, discovered _field3: @escaping (_Source) throws -> Int, head _field4: @escaping (_Source) throws -> Int, layerStart _field5: @escaping (_Source) throws -> Int, layerEnd _field6: @escaping (_Source) throws -> Int, level _field7: @escaping (_Source) throws -> Int, visiting _field8: @escaping (_Source) throws -> Bool, failureRecorded _field9: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1967,6 +2231,17 @@ struct ExplorationControl {
             let state = try State(phase: _field1(_snapshot), outcome: _field2(_snapshot), discovered: _field3(_snapshot), head: _field4(_snapshot), layerStart: _field5(_snapshot), layerEnd: _field6(_snapshot), level: _field7(_snapshot), visiting: _field8(_snapshot), failureRecorded: _field9(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("5939b115b90a76d56049e81caa50191639904527c2db2ce02927b476d1eafe4c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1983,7 +2258,12 @@ struct ExplorationControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:22065560f638a29")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ExplorationControl", "22065560f638a29")
     }
 
     func _swiftTLAChecks_admitInitial() throws {

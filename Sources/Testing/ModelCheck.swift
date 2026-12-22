@@ -43,7 +43,7 @@ import Testing
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, claims: (Model) -> Any..., failing: (Model) -> Any..., view: ((Model) -> Any)? = nil,
-    fairness: ((Model) -> Any)? = nil, maximumStates: Int = 1_000_000
+    fairness: ((Model) -> Any)? = nil, maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model that holds copies of a member, `@Owned private(set) var devices: [MemberID<Device>: Device]`.
@@ -53,7 +53,7 @@ public macro check<Model: CheckableModel>(
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, copies: [PartialKeyPath<Model>: Int], claims: (Model) -> Any..., failing: (Model) -> Any...,
-    maximumStates: Int = 1_000_000
+    maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
@@ -61,7 +61,7 @@ public macro check<Model: CheckableModel>(
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
     _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
-    view: ((Model) -> Any)? = nil, fairness: ((Model) -> Any)? = nil, maximumStates: Int = 1_000_000
+    view: ((Model) -> Any)? = nil, fairness: ((Model) -> Any)? = nil, maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with members (`@Owned` or `@Linked`) with one configuration: its `let` fields without a value, from which its
@@ -69,7 +69,7 @@ public macro check<Model: ModelDefinition>(
 @discardableResult @freestanding(expression)
 public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
     _ model: Model.Type, configuration: Spec.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
-    maximumStates: Int = 1_000_000
+    maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
     where Model.Machine == SystemMachine<Spec>
 
@@ -88,11 +88,28 @@ public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 @_documentation(visibility: internal)
 public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
-    gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
+    gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?,
+    recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
+    let gateNotice: String? = gateRecorded ? nil
+        : "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
+    if let notice = gateNotice {
+        #if compiler(>=6.3)
+        Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)
+        #else
+        print("\(location.filePath):\(location.line):\(location.column): warning: \(notice)")
+        #endif
+    }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
-    guard let checked = await checking() else { throw CheckReportUnavailable(model: model) }
+    guard var checked = await checking() else { throw CheckReportUnavailable(model: model) }
+    if case .signal = checked.exitStatus {
+        let output = String(decoding: checked.standardOutputContent, as: UTF8.self)
+        if output.contains(ReportOutput.discovery), !output.contains(ReportOutput.discovered) {
+            guard let result = await recovering() else { throw CheckReportUnavailable(model: model) }
+            checked = result
+        }
+    }
     var report: CheckReport
     switch checked.exitStatus {
     case .exitCode(CheckChildExit.reported.rawValue):
@@ -117,14 +134,9 @@ public func _checkModel(
             + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
-    if !gateRecorded {
-        let notice = "No SwiftTLAGate record for \(model). Add the SwiftTLAGate build plugin to the target that declares this model."
-        report.gateNotice = notice
-        #if compiler(>=6.3)
-        Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)
-        #else
-        print("\(location.filePath):\(location.line):\(location.column): warning: \(notice)")
-        #endif
+    report.gateNotice = gateNotice
+    if let defect = report.checkerDefect {
+        Issue.record(Comment(rawValue: defect + "\n\n" + report.description), sourceLocation: location)
     }
     if let surprise = report.surprise(failing: failing) {
         Issue.record(Comment(rawValue: surprise + report.description), sourceLocation: location)

@@ -1,6 +1,5 @@
 import AVPipeline
 import SwiftTLA
-import SwiftTLACompiler
 import XCTest
 
 final class CameraAdoptionProofTests: XCTestCase {
@@ -30,14 +29,13 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(machine.state, before)
     }
 
-    func testExportCarriesTheCheckedConfiguration() throws {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/AVPipeline/CameraWorkflow.swift")
-        let compiled = try CompiledModel(contentsOf: file, declarationNamed: "CameraWorkflow")
-        let rendered = try compiled.render(configuration: CameraWorkflow.Configuration(attemptLimit: 2, mediaLimit: 2))
-        let cfg = rendered.tlaBundle.cfg.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+    func testCameraSettingsHaveDistinctFormalBindings() throws {
+        let config = CameraWorkflow.Configuration(attemptLimit: 8, mediaLimit: 2)
+        let settings = try config.formalParameters()
         for field in [\CameraWorkflow.Configuration.attemptLimit, \CameraWorkflow.Configuration.mediaLimit] {
             let identity = try XCTUnwrap(CameraWorkflow.Configuration.fieldIdentities[field])
-            XCTAssertTrue(cfg.contains("CONSTANT \(identity.formalName) = 2"), rendered.tlaBundle.cfg)
+            let token = try XCTUnwrap(TLAStateProjection.Token(validating: identity.formalName))
+            XCTAssertEqual(settings.value(for: token), .int(config[keyPath: field]))
         }
     }
 

@@ -2,12 +2,13 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
+import SwiftTLA
 import SwiftTLAModelPluginMacro
 import Testing
 
-/// `#check` writes the two child-process calls at the test, copies its arguments into the children's code, and points
+/// `#check` writes the check, recovery and trace calls at the test, copies its arguments into the children's code, and points
 /// its issue at the line that names the model.
-@Suite("The check macro writes both child processes at the test and returns the report")
+@Suite("The check macro writes the child processes at the test and returns the report")
 struct CheckMacroExpansionTests {
     private func expand(_ source: String) throws -> String {
         let file = Parser.parse(source: source)
@@ -23,7 +24,8 @@ struct CheckMacroExpansionTests {
         let expanded = try expand("#check(TicketOffice.self)")
         let check = "await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent])"
         let trace = "await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent])"
-        #expect(expanded.ranges(of: check).count == 1)
+        #expect(expanded.ranges(of: check).count == 2)
+        #expect(expanded.contains("_runCheckInChild(recovering: true,"))
         #expect(expanded.ranges(of: trace).count == 1)
         #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in"))
         #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
@@ -39,12 +41,19 @@ struct CheckMacroExpansionTests {
         #expect(!Parser.parse(source: "let _ = " + expanded).hasError)
     }
 
-    @Test("a configuration and a state limit are copied into both children")
+    @Test("a configuration and a state limit are copied into all three children")
     func arguments() throws {
         let expanded = try expand("#check(DraftSave.self, configuration: .init(acknowledgeEveryEdit: false), maximumStates: 64)")
         let child = #"named: "DraftSave", claims: [], failing: [], view: nil, fairness: nil, maximumStates: 64, "#
             + "{ try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
-        #expect(expanded.ranges(of: child).count == 2)
+        #expect(expanded.ranges(of: child).count == 3)
+    }
+
+    @Test("without maximumStates: the expansion passes defaultCheckStateLimit")
+    func defaultLimit() throws {
+        let expanded = try expand("#check(TicketOffice.self)")
+        let limit = try #require(expanded.firstMatch(of: /maximumStates: ([0-9_]+)/)?.1)
+        #expect(Int(limit.filter { $0 != "_" }) == defaultCheckStateLimit)
     }
 
     @Test("claims are copied as their Swift names")
@@ -53,7 +62,7 @@ struct CheckMacroExpansionTests {
             #"#check(TicketOffice.self, claims: \.noDoubleSale, \.phone.paired, TicketOffice.respondsToEveryone)"#)
         let child = #"named: "TicketOffice", claims: ["noDoubleSale", "phone.paired", "respondsToEveryone"], "#
             + "failing: [], view: nil, fairness: nil, maximumStates: 1_000_000, "
-        #expect(expanded.ranges(of: child).count == 2)
+        #expect(expanded.ranges(of: child).count == 3)
         #expect(expanded.contains(#"_checkModel(named: "TicketOffice", failing: [], maximumStates: 1_000_000, "#))
     }
 

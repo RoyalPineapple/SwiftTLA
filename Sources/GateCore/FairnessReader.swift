@@ -2,38 +2,45 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
-    func fairness(_ attributes: AttributeListSyntax, hasParameters: Bool) throws(Refusal) -> Model.Fairness {
-        guard let mark = attributes.attribute(Vocabulary.fair) else { return .none }
-        let arguments = mark.argumentList?.map { $0.label == nil ? $0.expression.trimmedDescription : "" } ?? []
-        switch arguments {
-        case []: return .weak
-        case [".strong"]: return .strong
-        case [".each"] where hasParameters: return .weakEach
-        case [".strong", ".each"] where hasParameters: return .strongEach
-        default: throw refuse(mark, "Use `@Fair` or `@Fair(.strong)`. Add `.each` only for an action with parameters.")
+    func fairnessRule(
+        _ body: CodeBlockItemListSyntax, check: Gate.CheckingDeclaration, parameter: Model.Parameter?,
+        actions: [Model.Action], _ scope: inout Scope
+    ) throws(Refusal) -> Model.FairnessGroup {
+        guard let rule = check.fairness, let call = Gate.FairnessSelection.call(in: body) else {
+            throw refuse(body, "Missing a checked fairness selection.")
         }
+        var indices: [Int] = []
+        for name in rule.actions {
+            guard let index = actions.firstIndex(where: { $0.name.unescapedSwift == name }) else {
+                throw refuse(call, "Name an action or process step of this model.")
+            }
+            if case .group = rule.target, let parameter {
+                guard let first = actions[index].parameters.first, first.type == parameter.type,
+                      samePopulation(first.domain, parameter.domain) else {
+                    throw refuse(call, "The fairness parameter and each action must range over the same population.")
+                }
+            }
+            indices.append(index)
+        }
+        let target: Model.FairnessGroup.Target
+        switch rule.target {
+        case .excluding: target = .excluding
+        case .group: target = parameter.map { .each($0) } ?? .families
+        case .projection(let on, let preserving):
+            let arguments = Array(call.arguments)
+            var observed: Expr?, unchanged: Expr?
+            if let on { observed = try read(arguments[on].expression, &scope) }
+            if let preserving { unchanged = try read(arguments[preserving].expression, &scope) }
+            target = .projected(parameter: parameter, on: observed, preserving: unchanged)
+        }
+        return .init(name: check.name, strong: rule.strong, actions: indices, span: span(call), target: target)
     }
 
-    /// Resolve whole action families after the process has added its steps.
-    func fairnessGroup(_ variable: VariableDeclSyntax, actions: [Model.Action]) throws(Refusal) -> Model.FairnessGroup {
-        let form = "List actions in `.weak(anyOf: [.first, .second])` or `.strong(anyOf: [.first, .second])`."
-        guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
-            case .getter(let body)? = binding.accessorBlock?.accessors, body.count == 1, let item = body.first,
-            let call = (item.item.as(ExprSyntax.self) ?? item.item.as(ReturnStmtSyntax.self)?.expression)?.as(FunctionCallExprSyntax.self),
-            let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
-            ["weak", "strong"].contains(member.declName.baseName.text), call.arguments.count == 1, call.trailingClosure == nil,
-            let argument = call.arguments.first, argument.label?.text == "anyOf",
-            let list = argument.expression.as(ArrayExprSyntax.self), !list.elements.isEmpty
-        else { throw refuse(variable, form) }
-        var indices: [Int] = []
-        for element in list.elements {
-            guard let reference = element.expression.as(MemberAccessExprSyntax.self), reference.base == nil,
-                let index = actions.firstIndex(where: { $0.name.swift == reference.declName.baseName.text }) else {
-                throw refuse(element.expression, "Name an action or process step of this model.")
-            }
-            if !indices.contains(index) { indices.append(index) }
+    private func samePopulation(_ left: Model.Domain, _ right: Model.Domain) -> Bool {
+        switch (left, right) {
+        case (.wholeType, .wholeType): true
+        case (.members(let first), .members(let second)): StmtReader.sameTest(first, second)
+        default: false
         }
-        let label = Name(name.text, tla: try ModelReader.rename(variable.attributes, self))
-        return .init(name: label, strong: member.declName.baseName.text == "strong", actions: indices, span: span(variable))
     }
 }

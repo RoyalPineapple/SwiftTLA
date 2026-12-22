@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SwiftTLAExport
 
 struct AuthoredBranchWitnessTests {
     @Test("Reports keep portable authored invariant locations that follow the source when it moves")
@@ -154,8 +155,11 @@ struct AuthoredBranchWitnessTests {
         try #require(broken.components(separatedBy: rule).count == 2)
         let moved = broken.replacingOccurrences(of: "BrokenClock", with: "MovedClock")
             .replacingOccurrences(of: rule, with: "\n\n    " + rule)
+        let brokenBundle = try checkedModel(source: broken, declaration: "BrokenClock", file: "Clock.swift").exported()
+        let movedBundle = try checkedModel(source: moved, declaration: "MovedClock", file: "Clock.swift").exported()
+        #expect(brokenBundle.tla == movedBundle.tla)
+        #expect(brokenBundle.configuration == movedBundle.configuration)
         let client = try runExternalGeneratedConsumer([broken, moved, clock, #"""
-        import SwiftTLACompiler
         import Foundation
         @main struct Client {
             static func main() throws {
@@ -175,9 +179,6 @@ struct AuthoredBranchWitnessTests {
                 }
                 let broken = try BrokenClock.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
                 let moved = try MovedClock.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
-                let brokenBundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "BrokenClock").render().tlaBundle
-                let movedBundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "MovedClock").render().tlaBundle
-                precondition(brokenBundle.tla == movedBundle.tla && brokenBundle.cfg == movedBundle.cfg)
                 let oldLine = try verify(broken, property: .validTime)
                 let newLine = try verify(moved, property: .validTime)
                 precondition(newLine > oldLine)
@@ -187,7 +188,7 @@ struct AuthoredBranchWitnessTests {
                 print(report)
             }
         }
-        """#].joined(separator: "\n"), usingCompiler: true)
+        """#].joined(separator: "\n"))
         try #require(client.status == 0, "\(client.output)")
         #expect(client.output.contains("COUNTEREXAMPLE"))
         #expect(client.output.contains("INCOMPLETE"))

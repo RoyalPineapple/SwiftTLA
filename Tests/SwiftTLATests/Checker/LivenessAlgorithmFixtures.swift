@@ -9,58 +9,6 @@ enum LivenessGraphs {
     }
 }
 
-/// The strongly connected components `LivenessChecker.stronglyConnectedComponents` computed before the
-/// `StronglyConnectedComponents` machine replaced it, over state numbers with every state and edge
-/// allowed. Kept here only as the witness the generated machine is compared with: Tarjan's algorithm
-/// with roots in number order and edges in list order, components in the order they finish.
-func handWrittenComponents(_ successors: [[Int]]) -> [Set<Int>] {
-    var indices: [Int: Int] = [:]
-    var stack: [Int] = []
-    var onStack: Set<Int> = []
-    var components: [Set<Int>] = []
-    var pending: [(state: Int, successors: ArraySlice<Int>, lowlink: Int)] = []
-
-    func discover(_ state: Int) {
-        let index = indices.count
-        indices[state] = index
-        stack.append(state)
-        onStack.insert(state)
-        pending.append((state, ArraySlice(successors[state - 1]), index))
-    }
-
-    for root in successors.indices.map({ $0 + 1 }) where indices[root] == nil {
-        discover(root)
-        while !pending.isEmpty {
-            let current = pending.count - 1
-            if let target = pending[current].successors.popFirst() {
-                if let targetIndex = indices[target] {
-                    if onStack.contains(target) {
-                        pending[current].lowlink = min(pending[current].lowlink, targetIndex)
-                    }
-                } else {
-                    discover(target)
-                }
-                continue
-            }
-            let completed = pending.removeLast()
-            if completed.lowlink == indices[completed.state] {
-                var component: Set<Int> = []
-                while let node = stack.popLast() {
-                    onStack.remove(node)
-                    component.insert(node)
-                    if node == completed.state { break }
-                }
-                components.append(component)
-            }
-            if !pending.isEmpty {
-                let parent = pending.count - 1
-                pending[parent].lowlink = min(pending[parent].lowlink, completed.lowlink)
-            }
-        }
-    }
-    return components
-}
-
 /// The strongly connected components by their definition, unordered: two states are in one component
 /// when each reaches the other. Reachability is the transitive closure of the edges, with every state
 /// reaching itself.

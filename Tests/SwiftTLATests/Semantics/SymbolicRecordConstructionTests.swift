@@ -1,4 +1,5 @@
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 @testable import SwiftTLAModelExpansion
@@ -128,7 +129,7 @@ struct SymbolicRecordConstructionTests {
         #expect(try !machine.isEnabled(.advance))
         let graph = try scenario.explore(maximumStates: 10)
         #expect(graph.transitions.count == 3)
-        let bundle = try compiledFixture(SymbolicRecordConstructionModel.self, in: "SymbolicRecordConstructionFixtures.swift").render(validation: scenario).tlaBundle
+        let bundle = try checkedScenario(scenario, in: "SymbolicRecordConstructionFixtures.swift").tlaBundle
         #expect(bundle.tla.contains("payload |->"))
         #expect(bundle.tla.contains("ready |->"))
     }

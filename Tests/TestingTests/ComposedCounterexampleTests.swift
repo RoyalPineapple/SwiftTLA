@@ -1,5 +1,5 @@
 import Foundation
-import SwiftTLA
+@testable import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -33,7 +33,7 @@ struct ComposedCounterexampleTests {
         let value = try report.replay(on: BrokenDoorbell.Machine.self)
         let actorValue = try await report.replay(on: BrokenDoorbell.Machine.Actor.self)
         #expect(value.snapshot == actorValue.snapshot)
-        #expect(look(try actorValue._liveState.$chime.heard) == 2)
+        #expect(try actorValue._liveState.$chime.member.heard == 2)
         #expect(try !actorValue._liveState.oneChimePerRing)
     }
 
@@ -51,7 +51,7 @@ struct ComposedCounterexampleTests {
         let value = try report.replay(on: BatchRoundTrip.Machine.self)
         let actorValue = try await report.replay(on: BatchRoundTrip.Machine.Actor.self)
         #expect(value.snapshot == actorValue.snapshot)
-        #expect(look(try actorValue._liveState.$peer.received) == [2, 1])
+        #expect(try actorValue._liveState.$peer.member.received == [2, 1])
         #expect(try actorValue._liveState.reply == [2, 1])
     }
 
@@ -94,7 +94,7 @@ struct ComposedCounterexampleTests {
         #expect(events.moves.first?.location?.line == 244)
         #expect(events.pending.map(\.effect) == ["arrived"])
         let actorValue = try await report.replay(on: InterruptedVisit.Machine.Actor.self)
-        #expect(look(try actorValue._liveState.$visit.visits) == 1)
+        #expect(try actorValue._liveState.$visit.member.visits == 1)
         #expect(try actorValue._liveState.chime.heard == 0)
         #expect(try !actorValue.isIdle)
     }
@@ -103,11 +103,11 @@ struct ComposedCounterexampleTests {
     func relay() async throws {
         let report = try await #check(VisitRelay.self, failing: \.noLease)
         let steps = try #require(report.trace).steps
-        #expect(steps.compactMap { $0.turn?.events.moves.first?.action } == ["arrive", "visitSaid", "grant"])
-        #expect(steps.compactMap { $0.turn?.events.delivered.first?.sender } == ["visit", "self"])
-        #expect(steps.compactMap { $0.turn?.events.delivered.first?.receiver } == ["self", "peer"])
+        #expect(steps.compactMap { $0.turn?.events.moves.first?.action } == ["arrive", "visitSaid", "grant", "peerSaid"])
+        #expect(steps.compactMap { $0.turn?.events.delivered.first?.sender } == ["visit", "self", "peer"])
+        #expect(steps.compactMap { $0.turn?.events.delivered.first?.receiver } == ["self", "peer", "self"])
         let actorValue = try await report.replay(on: VisitRelay.Machine.Actor.self)
-        #expect(look(try actorValue._liveState.$peer.ownsLease))
+        #expect(try actorValue._liveState.accepted)
     }
 
     @Test("A nested delivery retains both member paths")
@@ -122,7 +122,7 @@ struct ComposedCounterexampleTests {
         #expect(delivered.sender == "door.chime")
         #expect(delivered.receiver == "door")
         let replay = try await report.replay(on: Entrance.Machine.Actor.self)
-        #expect(look(try replay._liveState.door.$chime.heard) == 2)
+        #expect(try replay._liveState.door.$chime.member.heard == 2)
     }
 
     @Test("Delivering an action to a composed member runs its inline handler in the same turn")
@@ -137,17 +137,21 @@ struct ComposedCounterexampleTests {
                 [[], ["self.press"], ["door.press", "door.bellSaid"], ["door.chime.hear"], ["door.chimeSaid"]])
         #expect(steps.flatMap { $0.turn?.events.moves.compactMap { $0.location?.line } ?? [] }.suffix(4) == [22, 26, 10, 33])
         let actorValue = try await report.replay(on: LinkedEntrance.Machine.Actor.self)
-        #expect(look(try actorValue._liveState.$door.confirmed) == 2)
+        #expect(try actorValue._liveState.$door.member.confirmed == 2)
     }
 
     @Test("The payload and the configuration survive the child process")
     func configuration() async throws {
-        let report = try await #check(ConfiguredLink.self, configuration: .init(value: 2), failing: \.empty)
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(ConfiguredLink.self, configuration: .init(value: 2))
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated sink.empty") } }
+        let report = try #require(finding)
         let steps = try #require(report.trace).steps
         #expect(steps.compactMap { $0.turn?.events.pending.first?.arguments } == [[.int(2)]])
         #expect(steps.last?.turn?.events.delivered.first?.arguments == [.int(2)])
         let replay = try await report.replay(on: ConfiguredLink.Machine.Actor.self, configuration: .init(value: 2))
-        #expect(look(try replay._liveState.$sink.last) == 2)
+        #expect(try replay._liveState.$sink.member.last == 2)
         do {
             _ = try report.replay(on: ConfiguredLink.Machine.self, configuration: .init(value: 1))
             Issue.record("Replay accepted another configuration")
@@ -169,22 +173,29 @@ struct ComposedCounterexampleTests {
 
     @Test("Replay takes the recorded outcome of a choice in the receiver")
     func choice() async throws {
-        let report = try await #check(UnreliableDoorbell.self, failing: \.once)
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(UnreliableDoorbell.self)
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated chime.once") } }
+        let report = try #require(finding)
         let value = try report.replay(on: UnreliableDoorbell.Machine.self)
         let replay = try await report.replay(on: UnreliableDoorbell.Machine.Actor.self)
         #expect(value.snapshot == replay.snapshot)
-        #expect(look(try replay._liveState.$chime.heard) == 2)
+        #expect(try replay._liveState.$chime.member.heard == 2)
     }
 
     @Test("Two grants are in flight at once and exchanging the deliveries changes the trace")
     func twoPeers() async throws {
         let report = try await #check(SplitLease.self, failing: \.exclusive)
         let steps = try #require(report.trace).steps
-        #expect(steps.map { $0.turn?.events.moves.map { $0.path + "." + $0.action } } ==
-                [[], ["self.issue"], ["left.grant"], ["right.grant"]])
-        #expect(steps.compactMap { $0.turn?.events.moves.first?.location?.line } == [58, 47, 47])
-        #expect(steps.map { $0.turn?.events.pending.map(\.receiver) } == [[], ["left", "right"], ["right"], []])
-        #expect(steps.map { $0.turn?.events.delivered.map(\.receiver) } == [[], [], ["left"], ["right"]])
+        let moves = steps.compactMap { $0.turn?.events.moves.first }
+        #expect(steps.count == 6)
+        #expect(moves.map { $0.path + "." + $0.action } ==
+            ["self.issue", "left.grant", "self.leftSaid", "right.grant", "self.rightSaid"])
+        #expect(moves.compactMap { $0.location?.line } == [63, 49, 70, 49, 77])
+        #expect(steps[1].turn?.events.pending.map(\.receiver) == ["left", "right"])
+        #expect(steps.compactMap { $0.turn?.events.delivered.first?.receiver } == ["left", "self", "right", "self"])
+        #expect(steps.last?.turn?.events.pending.isEmpty == true)
         let value = try report.replay(on: SplitLease.Machine.self)
         let actorValue = try await report.replay(on: SplitLease.Machine.Actor.self)
         #expect(value.snapshot == actorValue.snapshot)
@@ -193,18 +204,20 @@ struct ComposedCounterexampleTests {
         var reversed = try SplitLease.Machine.makeMachine()
         try reversed.step(.issue)
         try reversed.step(.deliver_self__send_right)
-        #expect(look(try reversed._liveState.$right.ownsLease))
-        #expect(!look(try reversed._liveState.$left.ownsLease))
+        #expect(try reversed._liveState.$right.member.ownsLease)
+        #expect(try !reversed._liveState.$left.member.ownsLease)
+        try reversed.step(.deliver_right_outputs)
         try reversed.step(.deliver_self__send_left)
+        try reversed.step(.deliver_left_outputs)
         #expect(reversed.snapshot == actorValue.snapshot)
 
         // Exchange the executable calls while keeping the original expected arrivals. Both calls are enabled.
         let changed = try changingSteps(of: report) { rows in
             var left = try #require(rows[2]["turn"] as? [String: Any])
-            var right = try #require(rows[3]["turn"] as? [String: Any])
+            var right = try #require(rows[4]["turn"] as? [String: Any])
             swap(&left["call"], &right["call"])
             rows[2]["turn"] = left
-            rows[3]["turn"] = right
+            rows[4]["turn"] = right
         }
         do {
             _ = try await changed.replay(on: SplitLease.Machine.Actor.self)
@@ -226,8 +239,14 @@ struct ComposedCounterexampleTests {
 
     @Test("A fair retry loop crosses both peers and returns to a waiting pong")
     func repeatingProtocol() async throws {
-        let report = try await #check(EndlessRetry.self, failing: \.finishes)
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(EndlessRetry.self)
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated client.finishes") } }
+        let report = try #require(finding)
         let trace = try #require(report.trace)
+        #expect(report.exploredKeys == nil)
+        #expect(report.linkedRoles?.allSatisfy { $0.fallback == "selected evidence requires concrete states" } == true)
         #expect(trace.cycleStart == 4)
         #expect(trace.steps.map { $0.turn?.events.pending.map(\.effect) } ==
                 [[], ["begin"], ["ping"], ["reply"], ["pong"], ["acknowledge"], ["ping"], ["reply"], ["pong"]])
@@ -239,7 +258,7 @@ struct ComposedCounterexampleTests {
         let value = try report.replay(on: EndlessRetry.Machine.self)
         let actorValue = try await report.replay(on: EndlessRetry.Machine.Actor.self)
         #expect(value.snapshot == actorValue.snapshot)
-        #expect(look(try actorValue._liveState.$client.waiting))
+        #expect(try actorValue._liveState.$client.member.waiting)
         #expect(try !actorValue.isIdle)
     }
 }

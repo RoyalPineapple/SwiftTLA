@@ -23,7 +23,9 @@ struct ArrayValueMachine {
     @Action mutating func select() { row = row.filter { element in element != 2 } }
 
     @TLAName("Shape") @Invariant var shape: Bool { row.count <= 4 && choices.count == 3 && choices[0] == .one }
+}
 
+extension ArrayValueMachine {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("empty", label: "Empty", configuration: .init(input: []), checking: [.Shape]),

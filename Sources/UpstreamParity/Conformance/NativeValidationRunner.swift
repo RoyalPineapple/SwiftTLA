@@ -1,7 +1,6 @@
 import Dispatch
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 
 package enum ValidationVerdict: String, Codable, Sendable {
     case satisfied
@@ -87,8 +86,8 @@ package enum NativeValidationRunner {
     }
 
     private static func validatedRendering<Scenario: ModelValidationScenario>(
-        _ scenario: Scenario, rendered supplied: RenderedSpecification?
-    ) throws -> RenderedSpecification {
+        _ scenario: Scenario, rendered supplied: (any GraphSpecification)?
+    ) throws -> any GraphSpecification {
         let names = scenario.formalPropertyNames
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         guard names == Scenario.Machine.formalPropertyNames,
@@ -105,7 +104,7 @@ package enum NativeValidationRunner {
     }
 
     private static func prepare<Scenario: ModelValidationScenario>(
-        _ scenario: Scenario, rendered: RenderedSpecification, stateComparison: NativeStateComparison?
+        _ scenario: Scenario, rendered: any GraphSpecification, stateComparison: NativeStateComparison?
     ) throws -> Preparation<Scenario> {
         let names = scenario.formalPropertyNames
         let initialOutcomes = try scenario.initialOutcomes()
@@ -264,7 +263,7 @@ package enum NativeValidationRunner {
     }
 
     package static func run<Scenario: ModelValidationScenario>(
-        scenario: Scenario, caseID: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int,
+        scenario: Scenario, caseID: String, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int,
         stateComparison: NativeStateComparison? = nil, to directory: URL
     ) throws -> NativeValidationReport {
         let rendered = try validatedRendering(scenario, rendered: supplied)
@@ -301,7 +300,7 @@ package enum NativeValidationRunner {
     /// evidence: no file, no canonical encoding, no identity projection. A graph is retained only when
     /// a selected temporal or refinement check needs one, as in `run`.
     package static func check<Scenario: ModelValidationScenario>(
-        scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int,
+        scenario: Scenario, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int,
         stateComparison: NativeStateComparison? = nil
     ) throws -> NativeCheckMeasurement {
         let preparationStartedAt = DispatchTime.now().uptimeNanoseconds

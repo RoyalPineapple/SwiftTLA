@@ -45,7 +45,7 @@ package struct CandidateIndex {
     package enum Phase: String, CaseIterable, Sendable {
         case start, scan, probe, append, rebuild, place, done
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .start:
                 return 0
@@ -64,26 +64,26 @@ package struct CandidateIndex {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.start, .scan, .probe, .append, .rebuild, .place, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -285,6 +285,36 @@ package struct CandidateIndex {
         var slots: [Int] = []
         var position: Int = 0
         var rebuilding: Int = 0
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = CandidateIndex(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = CandidateIndex(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .start, consumed: Int = 0, kept: [Int] = [], slots: [Int] = [], position: Int = 0, rebuilding: Int = 0) {
             self.phase = phase
@@ -360,7 +390,7 @@ package struct CandidateIndex {
         public typealias Action = CandidateIndex.Action
         public typealias Configuration = CandidateIndex.Configuration
         fileprivate static var _configurationIdentity: String {
-            "935abcc19e8349e83ac8258eeecad390ab48ee990cc9af1a15f35a27a89f94b0"
+            "b86d1a469bac9ca1342ea2caad38bf75ad643d3bd56e12c58c9fc2e26d8e7555"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`hashes`: .init(swiftName: "hashes", formalName: "hashes"),
@@ -429,7 +459,7 @@ package struct CandidateIndex {
             "CandidateIndex"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "935abcc19e8349e83ac8258eeecad390ab48ee990cc9af1a15f35a27a89f94b0"
+            "b86d1a469bac9ca1342ea2caad38bf75ad643d3bd56e12c58c9fc2e26d8e7555"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -454,7 +484,6 @@ package struct CandidateIndex {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -476,7 +505,6 @@ package struct CandidateIndex {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -489,6 +517,36 @@ package struct CandidateIndex {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -651,7 +709,6 @@ package struct CandidateIndex {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -677,7 +734,6 @@ package struct CandidateIndex {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -703,7 +759,6 @@ package struct CandidateIndex {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -729,7 +784,6 @@ package struct CandidateIndex {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -755,7 +809,6 @@ package struct CandidateIndex {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -781,7 +834,6 @@ package struct CandidateIndex {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -807,7 +859,6 @@ package struct CandidateIndex {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1101,33 +1152,54 @@ package struct CandidateIndex {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`representativesAreUnique`
+        }
         private static func _invariant0(in state: Snapshot, model _model: CandidateIndex,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`representativesAreUnique`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`representativesBelongToConsideredPrefix`
         }
         private static func _invariant1(in state: Snapshot, model _model: CandidateIndex,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`representativesBelongToConsideredPrefix`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`everyConsideredValueIsKept`
         }
         private static func _invariant2(in state: Snapshot, model _model: CandidateIndex,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyConsideredValueIsKept`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completedIndexHasEveryValue`
         }
         private static func _invariant3(in state: Snapshot, model _model: CandidateIndex,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completedIndexHasEveryValue`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`occupiedSlotsAreUnique`
         }
         private static func _invariant4(in state: Snapshot, model _model: CandidateIndex,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`occupiedSlotsAreUnique`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completedTableHasRoomAndAllEntries`
         }
         private static func _invariant5(in state: Snapshot, model _model: CandidateIndex,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completedTableHasRoomAndAllEntries`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`keptCandidatesHaveReachableSlots`
         }
         private static func _invariant6(in state: Snapshot, model _model: CandidateIndex,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`keptCandidatesHaveReachableSlots`
+            return Self._readInvariant6(_model)
         }
         public static var invariantProperties: [Property] {
             [.representativesAreUnique, .representativesBelongToConsideredPrefix, .everyConsideredValueIsKept, .completedIndexHasEveryValue, .occupiedSlotsAreUnique, .completedTableHasRoomAndAllEntries, .keptCandidatesHaveReachableSlots]
@@ -1173,7 +1245,6 @@ package struct CandidateIndex {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1202,8 +1273,15 @@ package struct CandidateIndex {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1218,6 +1296,50 @@ package struct CandidateIndex {
         }
         public typealias SystemModel = CandidateIndex
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "append": "append", "begin": "begin", "place": "place", "probe": "probe", "rebuild": "rebuild", "scan": "scan"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(phase: _model.phase, consumed: _model.consumed, kept: _model.kept, slots: _model.slots, position: _model.position, rebuilding: _model.rebuilding)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 6 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.consumed) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.kept) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.slots) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.position) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.rebuilding) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(phase: _field0, consumed: _field1, kept: _field2, slots: _field3, position: _field4, rebuilding: _field5)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1347,6 +1469,82 @@ package struct CandidateIndex {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `representativesAreUnique`: Self {
+            Self(.representativesAreUnique, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `representativesBelongToConsideredPrefix`: Self {
+            Self(.representativesBelongToConsideredPrefix, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `everyConsideredValueIsKept`: Self {
+            Self(.everyConsideredValueIsKept, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `completedIndexHasEveryValue`: Self {
+            Self(.completedIndexHasEveryValue, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `occupiedSlotsAreUnique`: Self {
+            Self(.occupiedSlotsAreUnique, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `completedTableHasRoomAndAllEntries`: Self {
+            Self(.completedTableHasRoomAndAllEntries, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `keptCandidatesHaveReachableSlots`: Self {
+            Self(.keptCandidatesHaveReachableSlots, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, hashes _field0: (()) throws -> [Int], identities _field1: (()) throws -> [Int], linearLimit _field2: (()) throws -> Int, phase _field3: @escaping (_Source) throws -> Phase, consumed _field4: @escaping (_Source) throws -> Int, kept _field5: @escaping (_Source) throws -> [Int], slots _field6: @escaping (_Source) throws -> [Int], position _field7: @escaping (_Source) throws -> Int, rebuilding _field8: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1356,6 +1554,17 @@ package struct CandidateIndex {
             let state = try State(phase: _field3(_snapshot), consumed: _field4(_snapshot), kept: _field5(_snapshot), slots: _field6(_snapshot), position: _field7(_snapshot), rebuilding: _field8(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("d23973bd7631559c1f18663794184608c2ee248ef798e1562f70238be03fa7fd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1372,7 +1581,12 @@ package struct CandidateIndex {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("CandidateIndex")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("CandidateIndex.swift:CandidateIndex:f0d6967149326fa0")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("CandidateIndex", "f0d6967149326fa0")
     }
 
     func _swiftTLAChecks_begin() throws {

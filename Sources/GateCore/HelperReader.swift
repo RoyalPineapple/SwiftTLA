@@ -11,10 +11,10 @@ struct HelperReader {
     static let shape = "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value."
 
     func value(
-        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType?, at node: some SyntaxProtocol
+        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType?, at node: some SyntaxProtocol, skipping: Int = 0
     ) throws(Refusal) -> Expr {
         let read = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in
-            try value(Array(body)[...], &inner, result)
+            try value(Array(body).dropFirst(skipping), &inner, result)
         }
         guard let read else { throw expressions.refuse(node, Self.shape) }
         return read
@@ -56,6 +56,13 @@ struct HelperReader {
         // A bare expression is the value only as the last statement.
         guard rest.isEmpty else { throw expressions.refuse(first.item, Self.shape) }
         return try final(expression, &scope, result)
+    }
+
+    /// Swift also permits an if or switch as an initializer or return value.
+    func conditional(_ node: ExprSyntax, _ scope: inout Scope, _ type: ModelType?) throws(Refusal) -> Expr {
+        if let test = node.as(IfExprSyntax.self), let value = try branch(test, [], &scope, type) { return value }
+        if let test = node.as(SwitchExprSyntax.self), let value = try choice(test, [], &scope, type) { return value }
+        throw expressions.refuse(node, Self.shape)
     }
 
     private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr {

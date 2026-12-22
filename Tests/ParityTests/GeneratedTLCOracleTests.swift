@@ -25,7 +25,16 @@ struct GeneratedTLCOracleTests {
             try GeneratedTLCOracle.initialFailureVerdict(
                 outcome: .assumptionViolation, retained: retained, module: module)
         }
-        try Data("Error: Assumption line 3 of module \(module) is false.\n".utf8).write(to: stdout)
+        let failure = "Error: Assumption line 3 of module \(module) is false.\n"
+        for malformed in ["", failure + failure, failure + "Error: Another failure\n"] {
+            try Data(malformed.utf8).write(to: stdout)
+            #expect(throws: GeneratedTLCOracle.Error.invalidOutcome(
+                "initial failure check: unrelated assumption violation")) {
+                try GeneratedTLCOracle.initialFailureVerdict(
+                    outcome: .assumptionViolation, retained: retained, module: module)
+            }
+        }
+        try Data(failure.utf8).write(to: stdout)
         #expect(try GeneratedTLCOracle.initialFailureVerdict(
             outcome: .assumptionViolation, retained: retained, module: module) == .violated)
     }

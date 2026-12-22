@@ -1,6 +1,5 @@
 import SwiftTLA
 import SwiftTLAMacros
-import UpstreamParity
 
 @TLAModel
 struct DeadlockScenarios {
@@ -11,30 +10,15 @@ struct DeadlockScenarios {
     }
 
     @TLAName("wait") @Step private mutating func wait() throws { try #when(value < 0) }
+}
 
+extension DeadlockScenarios {
     static func scenarios() -> [CheckRequest<Machine>] {
         [
             .init("unexpectedDeadlock", label: "Unexpected deadlock", checking: []),
             .init("expectedDeadlock", label: "Expected deadlock", checking: [], deadlock: .violated)
         ]
     }
-}
-
-struct IncompleteCounterScenario: ModelValidationScenario {
-    typealias Machine = ConfiguredCounter.Machine
-    typealias Property = ConfiguredCounter.Machine.Property
-    let original: CheckRequest<ConfiguredCounter.Machine>
-    static var modelDeclarationName: String { CheckRequest<ConfiguredCounter.Machine>.modelDeclarationName }
-    var compilationIdentity: String { original.compilationIdentity }
-    var name: String { original.name }
-    var displayName: String { original.displayName }
-    var checking: ModelChecks<Property> { original.checking }
-    var behavior: ModelBehavior { original.behavior }
-    var expectations: [Property: ValidationExpectation] { [:] }
-    var deadlockExpectation: ValidationExpectation? { original.deadlockExpectation }
-    func initialMachines() throws -> [Machine] { try original.initialMachines() }
-    func externalRunParameters() throws -> TLAStateProjection? { try original.externalRunParameters() }
-    var formalPropertyNames: [Property: String] { original.formalPropertyNames }
 }
 
 @TLAModel
@@ -49,7 +33,9 @@ struct InitialFailureWithSiblingModel {
     }
 
     @TLAName("stay") @Step private mutating func stay() {}
+}
 
+extension InitialFailureWithSiblingModel {
     static func scenarios() -> [CheckRequest<Machine>] {
         [.init("validation", label: "Initial outcomes", checking: [])]
     }

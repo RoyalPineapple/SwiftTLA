@@ -1,182 +1,175 @@
 import Foundation
-import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 
-private func call(_ name: String, _ arguments: [StateExpr]) -> StateExpr {
-    .operatorApplication(.reference(name, arity: arguments.count), arguments.map { .value($0) })
-}
-
-/// The expected text in this suite is written by hand from the models declared here.
 struct ImportedModuleByNameExportTests {
-    private let value = Var<Int>("value", 3)
+    private static let arithmetic = """
+        @TLAModel struct ParameterizedArithmetic {
+            let Base: Int
+            private(set) var operand = 3
+            private func AddBase(_ number: Int) -> Int { number + Base }
+            @Action mutating func stay() throws { try #when(operand == 3) }
+        }
+        """
 
-    private func export(_ spec: TLASpec) throws -> RenderedModule {
-        try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile())).renderModule()
-    }
-
-    private func arithmetic(_ name: String, kind: FormalModuleParameterKind = .constant) -> TLASpec {
-        TLASpec(name) {
-            FormalModuleParameter("Base", kind: kind)
-            DefineRecursive("AddBase", params: ["number"]) {
-                StateExpr.variable("number") + StateExpr.variable("Base")
+    private func twoInstances() throws -> TLAModuleBundle {
+        try CheckedTurn(source: """
+            \(Self.arithmetic)
+            @TLAModel struct TwoInstances {
+                private(set) var value = 3
+                @Action mutating func Stay() throws { try #when(value == 3) }
+                @Refinement var Math: ParameterizedArithmetic {
+                    ParameterizedArithmetic(Base: 2, operand: value)
+                }
+                @Refinement var Other: ParameterizedArithmetic {
+                    ParameterizedArithmetic(Base: 5, operand: value)
+                }
             }
-        }
+            """, declaration: "TwoInstances").bundle
     }
 
-    private func twoInstances() -> TLASpec {
-        let arithmetic = arithmetic("ParameterizedArithmetic")
-        let value = value
-        return TLASpec("TwoInstances") {
-            let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: 2)])
-            let other = Instance("Other", of: arithmetic, with: [ModuleArgument("Base", value: 5)])
-            math
-            other
-            Variable(value, 3)
-            Action("Stay") { value.stateExpr == 3 }
-            Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
-            Invariant("AddsOther") { other.call("AddBase", value.stateExpr) == 8 }
-        }
-    }
-
-    @Test("two instances of one module with different substitutions are written as INSTANCE lines")
+    @Test("two instances of one module with different substitutions use one imported file")
     func writesInstancesWithSubstitutions() throws {
-        let module = try export(twoInstances())
-        let source = module.renderedModuleSource
-        #expect(source.contains("\nVARIABLES value\n\nMath == INSTANCE ParameterizedArithmetic WITH Base <- 2\n\n"
-            + "Other == INSTANCE ParameterizedArithmetic WITH Base <- 5\n\n"))
-        #expect(source.contains("\nAddsBase == (Math!AddBase(value) = 5)\n"))
-        #expect(source.contains("\nAddsOther == (Other!AddBase(value) = 8)\n"))
+        let bundle = try twoInstances()
+        let source = bundle.tla
+        #expect(source.contains("\nMath_target == INSTANCE ParameterizedArithmetic WITH Base <- 2, operand <- value\n"))
+        #expect(source.contains("\nOther_target == INSTANCE ParameterizedArithmetic WITH Base <- 5, operand <- value\n"))
+        #expect(source.contains("\nMath == Math_target!Spec\n"))
+        #expect(source.contains("\nOther == Other_target!Spec\n"))
         #expect(!source.contains("resolvedFunction"))
         #expect(!source.contains("RECURSIVE"))
-        #expect(module.imports.map(\.name) == ["ParameterizedArithmetic"])
-        #expect(module.imports.first?.tla.contains("\nCONSTANTS Base\n") == true)
-        #expect(module.imports.first?.tla.contains("\nAddBase(number) == (number + Base)\n") == true)
+        #expect(bundle.imports.map(\.name) == ["ParameterizedArithmetic"])
+        let target = try #require(bundle.imports.first)
+        #expect(target.tla.contains("\nCONSTANT Base\n"))
+        #expect(target.tla.contains("\nAddBase(number) == number + Base\n"))
+        guard case .compiled(_, _, let dependencies) = bundle.provenance else {
+            Issue.record("Expected checked import dependencies")
+            return
+        }
+        #expect(dependencies.map(\.structuralPath) == [["Math_target"], ["Other_target"]])
     }
 
     @Test("TLC rejects swapped instance arguments at AddsBase", .enabled(if: pinnedTLCIsInstalled))
     func swappedInstanceArgumentsViolateInvariant() throws {
-        let bundle = try twoInstances().compile().productExport().tlaBundle
-        let invariantLines = bundle.cfg.split(whereSeparator: \.isNewline).filter {
-            $0 == "INVARIANT AddsBase" || $0 == "INVARIANT AddsOther"
-        }
-        try #require(invariantLines == ["INVARIANT AddsBase", "INVARIANT AddsOther"], "\(bundle.cfg)")
-        guard case .compiled(_, _, let dependencies) = bundle.provenance else {
-            Issue.record("Expected compiler-owned import dependencies")
-            return
-        }
-        let imports = bundle.imports.map { (name: $0.name, tla: $0.tla) }
-        let root = bundle.root.name
-        let original = try pinnedTLCRun(modules: imports + [(name: root, tla: bundle.tla)],
-            root: root, cfg: bundle.cfg, id: "instance-arguments-original", dependencies: dependencies)
+        let bundle = try twoInstances()
+        // The probe states the two arithmetic expectations independently of the mapping.
+        // A wrapper leaves both the target and the checked root untouched in the control run.
+        let name = "InstanceArgumentsProbe"
+        let probe = """
+            ---- MODULE \(name) ----
+            EXTENDS TwoInstances
+            AddsBase == Math_target!AddBase(value) = 5
+            AddsOther == Other_target!AddBase(value) = 8
+            ====
+            """
+        let cfg = """
+            SPECIFICATION Spec
+            INVARIANT AddsBase
+            INVARIANT AddsOther
+            CHECK_DEADLOCK FALSE
+            """
+        let runner = ExecutableFieldIdentityTests()
+        let original = try runner.runProbe(bundle: bundle, root: bundle.tla, name: name,
+            probe: probe, cfg: cfg, id: "instance-arguments-original")
         try #require(original.outcome == .completed, "\(original.output)")
 
         var lines = bundle.tla.components(separatedBy: "\n")
-        let mathPrefix = "Math == INSTANCE ParameterizedArithmetic WITH Base <- "
-        let otherPrefix = "Other == INSTANCE ParameterizedArithmetic WITH Base <- "
-        let math = try #require(lines.firstIndex(of: mathPrefix + "2"), "\(bundle.tla)")
-        let other = try #require(lines.firstIndex(of: otherPrefix + "5"), "\(bundle.tla)")
+        let mathPrefix = "Math_target == INSTANCE ParameterizedArithmetic WITH Base <- "
+        let otherPrefix = "Other_target == INSTANCE ParameterizedArithmetic WITH Base <- "
+        let math = try #require(lines.firstIndex(of: mathPrefix + "2, operand <- value"), "\(bundle.tla)")
+        let other = try #require(lines.firstIndex(of: otherPrefix + "5, operand <- value"), "\(bundle.tla)")
         let mathOperand = String(lines[math].dropFirst(mathPrefix.count))
         let otherOperand = String(lines[other].dropFirst(otherPrefix.count))
         lines[math] = mathPrefix + otherOperand
         lines[other] = otherPrefix + mathOperand
 
-        let mutated = try pinnedTLCRun(modules: imports + [(name: root, tla: lines.joined(separator: "\n"))],
-            root: root, cfg: bundle.cfg, id: "instance-arguments-swapped", dependencies: dependencies)
+        let mutated = try runner.runProbe(bundle: bundle, root: lines.joined(separator: "\n"), name: name,
+            probe: probe, cfg: cfg, id: "instance-arguments-swapped")
         #expect(mutated.outcome == .safetyViolation, "\(mutated.output)")
         let violations = mutated.output.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("Error: Invariant ") }
         #expect(violations == ["Error: Invariant AddsBase is violated by the initial state:"], "\(mutated.output)")
     }
 
-    @Test("an instance that substitutes a state variable is written as an INSTANCE line")
+    @Test("an instance can substitute a state variable")
     func writesInstanceWithStateSubstitution() throws {
-        let arithmetic = arithmetic("VariableArithmetic", kind: .variable)
-        let value = value
-        let module = try export(TLASpec("StateInstance") {
-            let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: value.stateExpr)])
-            math
-            Variable(value, 3)
-            Action("Stay") { value.stateExpr == 3 }
-            Invariant("AddsItsState") { math.call("AddBase", value.stateExpr) == 6 }
-        })
-        let source = module.renderedModuleSource
-        #expect(source.contains("\nMath == INSTANCE VariableArithmetic WITH Base <- value\n"))
-        #expect(source.contains("\nAddsItsState == (Math!AddBase(value) = 6)\n"))
-        #expect(!source.contains("resolvedFunction"))
-        #expect(module.imports.first?.tla.contains("\nVARIABLES Base\n") == true)
+        let turn = try CheckedTurn(source: """
+            @TLAModel struct VariableArithmetic {
+                private(set) var Base = 3
+                private func AddBase(_ number: Int) -> Int { number + Base }
+                @Action mutating func stay() throws { try #when(Base == 3) }
+                @Invariant var AddsItsState: Bool { AddBase(Base) == 6 }
+            }
+            @TLAModel struct StateInstance {
+                private(set) var value = 3
+                @Action mutating func Stay() throws { try #when(value == 3) }
+                @Refinement var Math: VariableArithmetic { VariableArithmetic(Base: value) }
+            }
+            """, declaration: "StateInstance")
+        #expect(turn.bundle.tla.contains("\nMath_target == INSTANCE VariableArithmetic WITH Base <- value\n"))
+        #expect(try turn.definition("Math") == "Math_target!Spec")
+        #expect(!turn.bundle.tla.contains("resolvedFunction"))
+        let target = try #require(turn.bundle.imports.first)
+        #expect(target.tla.contains("\nVARIABLE Base\n"))
+        #expect(target.tla.contains("\nAddsItsState == AddBase(Base) = 6\n"))
     }
 
-    @Test("an operator of an extended module is called by its name")
-    func callsExtendedOperatorByName() throws {
-        let plain = TLASpec("PlainArithmetic") {
-            DefineRecursive("Twice", params: ["number"]) { StateExpr.variable("number") * 2 }
-        }
-        let value = value
-        let source = try export(TLASpec("Extended") {
-            Import(plain)
-            Variable(value, 3)
-            Action("Stay") { value.stateExpr == 3 }
-            Invariant("Doubles") { .equal(call("Twice", [value.stateExpr]), .int(6)) }
-        }).renderedModuleSource
-        #expect(source.contains("\nEXTENDS Integers, FiniteSets, Sequences, PlainArithmetic\n"))
-        #expect(source.contains("\nDoubles == (Twice(value) = 6)\n"))
-        #expect(!source.contains("resolvedFunction"))
+    @Test("a Swift library operator is linked under its qualified name", arguments: ["PlainArithmetic", "Functions"])
+    func callsLibraryOperatorByName(_ library: String) throws {
+        let turn = try CheckedTurn(source: """
+            @TLALibrary enum \(library) {
+                static func Twice(_ number: Int) -> Int { number * 2 }
+            }
+            @TLAModel struct Extended {
+                private(set) var value = 3
+                @Action mutating func Stay() throws { try #when(value == 3) }
+                @Invariant var Doubles: Bool { \(library).Twice(value) == 6 }
+            }
+            """, declaration: "Extended")
+        // A coincident CommunityModules name must never introduce an external dependency.
+        #expect(turn.bundle.imports.isEmpty)
+        #expect(turn.bundle.tla.contains("\nEXTENDS Integers\n"))
+        #expect(turn.bundle.tla.contains("\n\(library)_Twice(number) == number * 2\n"))
+        #expect(try turn.definition("Doubles") == "\(library)_Twice(value) = 6")
+        #expect(!turn.bundle.tla.contains("resolvedFunction"))
     }
 
-    @Test("an instance whose substitution calls a definition keeps the root's own definitions")
-    func keepsCopyForSubstitutionWithCall() throws {
-        let arithmetic = arithmetic("CalledArithmetic")
-        let value = value
-        let source = try export(TLASpec("CalledBase") {
-            FormalDefinition("Two", parameters: [], body: StateExpr.int(2))
-            let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: call("Two", []))])
-            math
-            Variable(value, 3)
-            Action("Stay") { value.stateExpr == 3 }
-            Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
-        }).renderedModuleSource
-        #expect(!source.contains("INSTANCE"))
-        #expect(!source.contains("Math!"))
-        // The copy takes the operator's name with a suffix: an imported module declares the bare name.
-        #expect(source.contains("\nAddBase_1(number) == (number + Two)\n"))
-        #expect(source.contains("\nAddsBase == (AddBase_1(value) = 5)\n"))
+    @Test("an instance whose substitution calls a definition keeps the root's own definition")
+    func substitutionWithCall() throws {
+        let turn = try CheckedTurn(source: """
+            \(Self.arithmetic)
+            @TLAModel struct CalledBase {
+                private(set) var value = 3
+                private func Two() -> Int { 2 }
+                @Action mutating func Stay() throws { try #when(value == 3) }
+                @Refinement var Math: ParameterizedArithmetic {
+                    ParameterizedArithmetic(Base: Two(), operand: value)
+                }
+            }
+            """, declaration: "CalledBase")
+        #expect(try turn.definition("Two") == "2")
+        #expect(turn.bundle.tla.contains("\nMath_target == INSTANCE ParameterizedArithmetic WITH Base <- Two, operand <- value\n"))
+        #expect(try turn.definition("Math") == "Math_target!Spec")
+        #expect(!turn.bundle.tla.contains("AddBase("))
     }
 
-    @Test("an operator of a module with a CommunityModules name keeps the root's own definition")
-    func keepsCopyForCommunityModuleName() throws {
-        let functions = TLASpec("Functions") {
-            DefineRecursive("Twice", params: ["number"]) { StateExpr.variable("number") * 2 }
-        }
-        let value = value
-        let source = try export(TLASpec("Community") {
-            Import(functions)
-            Variable(value, 3)
-            Action("Stay") { value.stateExpr == 3 }
-            Invariant("Doubles") { .equal(call("Twice", [value.stateExpr]), .int(6)) }
-        }).renderedModuleSource
-        #expect(source.contains("\nTwice_1(number) == (number * 2)\n"))
-        #expect(source.contains("\nDoubles == (Twice_1(value) = 6)\n"))
-    }
-
-    @Test("a model with an algorithm writes the INSTANCE line and calls the operator by name")
+    @Test("a model with an algorithm writes the INSTANCE line and calls its specification by name")
     func writesInstanceBesideAnAlgorithm() throws {
-        let arithmetic = arithmetic("ParameterizedArithmetic")
-        let value = value
-        let rendered = try TLASpec("AlgorithmInstance") {
-            let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: 2)])
-            math
-            Algorithm("AlgorithmInstance") {
-                Do(TestControlLabel.done) { Stop() }
-            }.withFormalDeclarations([Variable(value, 3)])
-            Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
-        }.compile().productExport()
-        let source = rendered.tlaBundle.root.tla
-        #expect(source.contains("\nMath == INSTANCE ParameterizedArithmetic WITH Base <- 2\n"), "\(source)")
-        #expect(source.contains("\nAddsBase == (Math!AddBase(value) = 5)\n"))
-        #expect(!source.contains("AddBase_1") && !source.contains("resolvedFunction"))
-        #expect(rendered.tlaBundle.imports.map(\.name) == ["ParameterizedArithmetic"])
+        let turn = try CheckedTurn(source: """
+            \(Self.arithmetic)
+            @TLAModel struct AlgorithmInstance {
+                private(set) var value = 3
+                @TLAName("AlgorithmInstance") @Process private static func run() async throws { try await done() }
+                @Step private mutating func done() { value = 3 }
+                @Refinement var Math: ParameterizedArithmetic {
+                    ParameterizedArithmetic(Base: 2, operand: value)
+                }
+            }
+            """, declaration: "AlgorithmInstance")
+        let source = turn.bundle.tla
+        #expect(source.contains("\nMath_target == INSTANCE ParameterizedArithmetic WITH Base <- 2, operand <- value\n"))
+        #expect(try turn.definition("Math") == "Math_target!Spec")
+        #expect(!source.contains("AddBase(") && !source.contains("resolvedFunction"))
+        #expect(turn.bundle.imports.map(\.name) == ["ParameterizedArithmetic"])
     }
 }

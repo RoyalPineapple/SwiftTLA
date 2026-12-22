@@ -29,24 +29,24 @@ read_defined == \A id \in people : id \in DOMAIN position
 
 confirm(id) ==
     /\ position[id] = "confirm"
-    /\ LET first2 == first[id] IN LET value == first2 IN IF value = 2 THEN IF ~value + 1 = None THEN position' = id :> "record" @@ position /\ second' = id :> value + 1 @@ second /\ UNCHANGED <<seen, first>> ELSE position' = id :> "finished" @@ position /\ second' = id :> value + 1 @@ second /\ UNCHANGED <<seen, first>> ELSE position' = id :> "finished" @@ position /\ second' = id :> None @@ second /\ UNCHANGED <<seen, first>>
+    /\ LET first2 == first[id] IN LET value == first2 IN IF value = 2 THEN IF ~value + 1 = None THEN position' = id :> "record" @@ position /\ second' = id :> value + 1 @@ second /\ UNCHANGED <<seen, first>> ELSE position' = id :> "Done" @@ position /\ second' = id :> value + 1 @@ second /\ UNCHANGED <<seen, first>> ELSE position' = id :> "Done" @@ position /\ second' = id :> None @@ second /\ UNCHANGED <<seen, first>>
 
 confirm_defined == \A id \in people : id \in DOMAIN position /\ (position[id] = "confirm" => id \in DOMAIN first /\ first[id] /= None)
 
 record(id) ==
     /\ position[id] = "record"
-    /\ LET second2 == second[id] IN LET id7 == id IN LET value2 == second2 IN seen' = id7 :> value2 @@ seen /\ position' = id :> "finished" @@ position /\ UNCHANGED <<first, second>>
+    /\ LET second2 == second[id] IN LET id7 == id IN LET value2 == second2 IN seen' = id7 :> value2 @@ seen /\ position' = id :> "Done" @@ position /\ UNCHANGED <<first, second>>
 
 record_defined == \A id \in people : id \in DOMAIN position /\ (position[id] = "record" => id \in DOMAIN second /\ second[id] /= None)
 
 skip(id) ==
     /\ position[id] = "skip"
-    /\ LET id8 == id IN seen' = id8 :> -1 @@ seen /\ position' = id :> "finished" @@ position /\ UNCHANGED <<first, second>>
+    /\ LET id8 == id IN seen' = id8 :> -1 @@ seen /\ position' = id :> "Done" @@ position /\ UNCHANGED <<first, second>>
 
 skip_defined == \A id \in people : id \in DOMAIN position
 
 Terminating ==
-    /\ \A id9 \in people : position[id9] = "finished"
+    /\ \A id9 \in people : position[id9] = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -57,13 +57,13 @@ Next ==
     \/ \E id \in people : skip(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(begin(id))) /\ (\A id \in people : WF_vars(read(id))) /\ (\A id \in people : WF_vars(confirm(id))) /\ (\A id \in people : WF_vars(record(id))) /\ (\A id \in people : WF_vars(skip(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in people : WF_vars(begin(id) \/ read(id) \/ confirm(id) \/ record(id) \/ skip(id)))
 
 eachPath == <>(seen = 0 :> -1 @@ 1 :> 0 @@ 2 :> 3)
 
 TypeOK ==
     /\ \A key \in DOMAIN seen : key \in Int /\ seen[key] \in Int
-    /\ \A key2 \in DOMAIN position : key2 \in Int /\ position[key2] \in {"begin", "read", "confirm", "record", "skip", "finished"}
+    /\ \A key2 \in DOMAIN position : key2 \in Int /\ position[key2] \in {"begin", "read", "confirm", "record", "skip", "Done"}
     /\ \A key3 \in DOMAIN first : key3 \in Int /\ first[key3] \in Int \union {None}
     /\ \A key4 \in DOMAIN second : key4 \in Int /\ second[key4] \in Int \union {None}
 ====

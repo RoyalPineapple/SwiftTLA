@@ -1,3 +1,4 @@
+import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -13,7 +14,8 @@ func evaluateClosed(_ expression: StateExpr) throws -> TLAValue {
     guard let invariant = compilation.semantics.behavior.invariants.first else {
         throw CompiledEvaluationError.unresolvedOperator
     }
+    let query = try #require(invariant.loweredQuery)
     let value = try IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
-        .evaluate(invariant.predicate.expression)
+        .evaluate(query.expression)
     return try value.rendered(using: compilation.layout)
 }

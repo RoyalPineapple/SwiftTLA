@@ -1,0 +1,173 @@
+import SwiftParser
+import SwiftSyntax
+import SwiftTLACheckedModel
+
+extension Gate {
+    package enum CheckingRole: String, Sendable {
+        case assumption = "Assumption"
+        case constraint = "Constraint"
+        case actionConstraint = "ActionConstraint"
+        case stateView = "StateView"
+        case symmetry = "Symmetry"
+        case invariant = "Invariant"
+        case reachable = "Reachable"
+        case temporal = "Temporal"
+        case fairness = "Fairness"
+
+        package var claimRole: Model.Claim.Role? {
+            switch self {
+            case .invariant: .invariant
+            case .reachable: .reachable
+            case .assumption: .assumption
+            case .constraint: .constraint
+            case .actionConstraint: .actionConstraint
+            case .temporal, .stateView, .symmetry, .fairness: nil
+            }
+        }
+
+        private var result: String {
+            switch self {
+            case .temporal: "TemporalProperty"
+            case .stateView: "Value"
+            case .symmetry: "Set<Element>"
+            case .fairness: "FairnessRule<Action>"
+            default: "Bool"
+            }
+        }
+
+        package var propertyForm: String { "@\(rawValue) requires an instance `var name: \(result) { ... }` with only a getter." }
+        package var methodForm: String {
+            switch self {
+            case .actionConstraint:
+                "Write an action constraint as a nonmutating method that takes the state after the "
+                    + "step and returns Bool: `@ActionConstraint func allowed(next: Self) -> Bool { next.sent <= sent + 1 }`. "
+                    + "`self` is the state before the step."
+            case .temporal: "Use @Temporal on a nonmutating method with finite parameters and result TemporalProperty."
+            case .fairness: "Use @Fairness on a nonmutating method with one parameter and result \(result)."
+            default: propertyForm
+            }
+        }
+
+        fileprivate func accepts(_ type: TypeSyntax) -> Bool {
+            // The Swift facade resolves the model's aliases for FairnessRule<Action>.
+            self == .fairness || self == .stateView || self == .symmetry || type.trimmedDescription == result
+        }
+    }
+
+    /// The member ordinal survives both operator folding and removal of plain `try`.
+    /// It is independent of offsets, trivia and the name used in a report.
+    package struct CheckingDeclaration: Sendable {
+        package let member: Int
+        package let role: CheckingRole
+        package let name: Name
+        package let fairness: FairnessSelection?
+    }
+
+    static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> (
+        checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration], members: MemberDeclarations, initializer: ModelInitializer?
+    ) {
+        var members = MemberDeclarations()
+        var pending: [(Int, FunctionDeclSyntax, AttributeSyntax)] = []
+        var refinements: [Int: RefinementDeclaration] = [:]
+        var result: [Int: CheckingDeclaration] = [:]
+        for (index, member) in model.memberBlock.members.enumerated() {
+            guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }
+            if let variable = member.decl.as(VariableDeclSyntax.self), let mark = try MemberRole(variable) {
+                members.roles[index] = mark
+                if let field = StoredProperty(member) {
+                    members.targets[field.name] = HandlerTarget(role: mark, identifier: field.identifier,
+                        copies: try field.checkedCopies(), constructed: field.binding.initializer != nil)
+                }
+                if mark.isLinked, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+                    members.linkedNames.insert(name)
+                }
+            } else if let method = member.decl.as(FunctionDeclSyntax.self), let mark = handlerMark(method) {
+                pending.append((index, method, mark))
+            }
+            var role: CheckingRole?
+            var refinement: AttributeSyntax?
+            for entry in attributes {
+                guard let mark = entry.as(AttributeSyntax.self), let kind = attributeName(mark) else { continue }
+                if kind == Vocabulary.refinement {
+                    guard refinement == nil else {
+                        throw HeaderError(message: "Give a refinement property only one checking role.", source: mark)
+                    }
+                    refinement = mark
+                }
+                guard let checking = CheckingRole(rawValue: kind) else { continue }
+                guard role == nil else { throw HeaderError(message: "Give each checking property only one role.", source: mark) }
+                if let argument = mark.argumentList?.first {
+                    if checking == .actionConstraint { throw HeaderError(message: checking.methodForm, source: mark) }
+                    if checking != .assumption, checking != .constraint, argument.label == nil,
+                       let literal = argument.expression.as(StringLiteralExprSyntax.self) {
+                        let written = String(reflecting: literal.representedLiteralValue ?? "X")
+                        throw HeaderError(message: "Name the claim by its property. Write `@TLAName(\(written))` to give it "
+                            + "another name in TLA+.", source: mark)
+                    }
+                    throw HeaderError(message: "@\(kind) takes no arguments.", source: mark)
+                }
+                role = checking
+            }
+            if let refinement {
+                guard role == nil else { throw HeaderError(message: "Give a refinement property only one checking role.", source: refinement) }
+                refinements[index] = try RefinementDeclaration(member.decl, mark: refinement)
+                continue
+            }
+            guard let role else { continue }
+            let identifier = try checkingIdentifier(member.decl, role: role)
+            let names = try spellings(attributes, acceptsLabel: member.decl.is(VariableDeclSyntax.self) || role == .temporal)
+            result[index] = CheckingDeclaration(member: index, role: role,
+                name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
+                fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil)
+        }
+        let initializer = try ModelInitializer(model, wiring: members)
+        var handled: Set<String> = []
+        for (index, method, mark) in pending {
+            let handler = try OutputHandler(method, mark: mark, model: Name.unescaped(model.name.text),
+                targets: members.targets, initializer: initializer)
+            guard handled.insert(handler.handle).inserted else {
+                throw HeaderError(message: "'\(handler.handle)' already has an @Outputs method. One method takes every "
+                    + "output of a member: switch over it.", source: method.name)
+            }
+            members.handlers[index] = handler
+        }
+        if members.isSystem {
+            for index in refinements.keys.sorted() {
+                if let node = refinements[index]?.systemProjection {
+                    throw HeaderError(message: "A refinement on a model with members must pass Swift values directly. "
+                        + "Remove `formalProjection`.", source: node)
+                }
+            }
+        }
+        return (result, refinements, members, initializer)
+    }
+
+    private static func checkingIdentifier(_ declaration: DeclSyntax, role: CheckingRole) throws(HeaderError) -> TokenSyntax {
+        if let method = declaration.as(FunctionDeclSyntax.self) {
+            let parameters = method.signature.parameterClause.parameters
+            guard [.temporal, .fairness, .actionConstraint].contains(role), !method.attributes.has(Vocabulary.action),
+                  !method.modifiers.contains(where: { ["static", "mutating"].contains($0.name.text) }),
+                  method.genericParameterClause == nil, method.signature.effectSpecifiers == nil,
+                  role == .temporal ? !parameters.isEmpty : parameters.count == 1,
+                  let type = method.signature.returnClause?.type, role.accepts(type), method.body != nil else {
+                throw HeaderError(message: role.methodForm, source: method.signature)
+            }
+            if role == .actionConstraint {
+                guard let next = parameters.first, next.firstName.text == "next", next.secondName == nil, next.attributes.isEmpty,
+                      next.defaultValue == nil, next.ellipsis == nil, next.type.trimmedDescription == "Self" else {
+                    throw HeaderError(message: role.methodForm, source: method.signature)
+                }
+            }
+            return method.name
+        }
+        guard role != .actionConstraint else { throw HeaderError(message: role.methodForm, source: declaration) }
+        guard let variable = declaration.as(VariableDeclSyntax.self),
+              !variable.modifiers.contains(where: { $0.name.text == "static" }),
+              variable.bindingSpecifier.text == "var", variable.bindings.count == 1, let binding = variable.bindings.first,
+              let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+              let type = binding.typeAnnotation?.type, role.accepts(type), binding.accessorBlock != nil else {
+            throw HeaderError(message: role.propertyForm, source: declaration)
+        }
+        return token
+    }
+}

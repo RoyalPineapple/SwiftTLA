@@ -2,7 +2,9 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAExport
+import SwiftTLAGateCore
+@testable import UpstreamParity
 import Testing
 
 struct GeneratedModelLinkIdentityTests {
@@ -10,7 +12,7 @@ struct GeneratedModelLinkIdentityTests {
         """
         @TLAName("\(formalName)") @TLAModel
         struct Abstract {
-            var value: Int = 0
+            private(set) var value: Int = 0
 
             @Action mutating func advance() throws {
                 try #when(value == 0)
@@ -23,7 +25,7 @@ struct GeneratedModelLinkIdentityTests {
     @Test("the generated refinement uses its authored owner even when another model has the same Swift leaf name",
           arguments: ["Abstract", "Right.Abstract"])
     func nestedTargetKeepsItsOwner(_ targetType: String) throws {
-        let file = Parser.parse(source: """
+        let source = """
             import SwiftTLA
             import SwiftTLAMacros
 
@@ -32,7 +34,7 @@ struct GeneratedModelLinkIdentityTests {
 
                 @TLAModel
                 struct Concrete {
-                    var value: Int = 0
+                    private(set) var value: Int = 0
 
                     @Action mutating func advance() throws {
                         try #when(value == 0)
@@ -46,32 +48,28 @@ struct GeneratedModelLinkIdentityTests {
             enum Wrong {
                 \(Self.target(named: "WrongFormalName", writing: 7))
             }
-            """)
-        func model(in ownerName: String, named modelName: String) throws -> CompiledModel {
-            let owner = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-                .first { $0.name.text == ownerName })
-            let declaration = try #require(owner.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-                .first { $0.name.text == modelName })
-            return try CompiledModel(fixtureDeclaration: declaration)
-        }
-
-        let concrete = try model(in: "Right", named: "Concrete")
-        let intended = try model(in: "Right", named: "Abstract")
-        let wrong = try model(in: "Wrong", named: "Abstract")
-        let original = try concrete.render(linking: [intended]).tlaBundle
-        // A struct refinement names its own instance; the linked module is what identifies the owner.
+            """
+        let intended = Self.target(named: "ExpectedFormalName", writing: 1)
+        let wrong = Self.target(named: "WrongFormalName", writing: 7)
+        let onlyIntended = source.replacingOccurrences(of: wrong, with: "")
+        let original = try checkedModel(source: onlyIntended, declaration: "Right.Concrete").exported()
         #expect(original.tla.contains(" == INSTANCE ExpectedFormalName"))
+        let imported = try #require(original.imports.first?.value)
+        #expect(imported.tla.contains("value' = 1"))
 
-        do {
-            let replaced = try concrete.render(linking: [wrong]).tlaBundle
-            Issue.record("Linked the wrong owner: \(replaced.imports.map(\.name))")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .compilationIdentityMismatch)
-            #expect(diagnostic.path == "refinements.Safety")
-            #expect(diagnostic.expected == "Right.Abstract.Machine")
-            #expect(diagnostic.actual == "Wrong.Abstract.Machine")
-        }
-        #expect(try concrete.render(linking: [wrong, intended]).tlaBundle == original)
+        let replaced = Gate.check(source: source.replacingOccurrences(of: intended, with: ""), file: "Concrete.swift")
+        #expect(replaced.declarations.map(\.record.name) == ["Wrong.Abstract"])
+        let diagnostic = try #require(replaced.diagnostics.first)
+        #expect(diagnostic.message.contains("`\(targetType)` is not a `@TLAModel`"))
+        let withSibling = try checkedModel(source: source, declaration: "Right.Concrete").exported()
+        #expect(withSibling.tla == original.tla)
+        #expect(withSibling.imports.mapValues(\.tla) == original.imports.mapValues(\.tla))
+    }
+
+    private func render<Scenario: ModelValidationScenario>(_ source: String, _ scenario: Scenario) throws -> TLAModuleBundle {
+        let result = Gate.check(source: source, file: "Counter.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return try CheckedGraphSpecification(result: result, identity: .init(value: scenario.compilationIdentity), scenario: scenario).tlaBundle
     }
 
     @Test("a nested validation can render from its unchanged declaration slice")
@@ -82,24 +80,24 @@ struct GeneratedModelLinkIdentityTests {
             .first { $0.name.text == "ValidationSliceFixture" })
         let declaration = try #require(owner.memberBlock.members.first?.decl.as(StructDeclSyntax.self))
         let scenario = try #require(try ValidationSliceFixture.Counter.scenarios().first)
-        let whole = try CompiledModel(fixtureDeclaration: declaration)
-        let slice = try CompiledModel(fixtureSource: declaration.trimmedDescription, declarationNamed: "Counter")
-        let alteredText = declaration.trimmedDescription.replacingOccurrences(of: "value = 1", with: "value = 7")
-        try #require(alteredText != declaration.trimmedDescription)
-        let altered = try CompiledModel(fixtureSource: alteredText, declarationNamed: "Counter")
-
-        #expect(whole.program.identity.value == scenario.compilationIdentity)
-        #expect(slice.program.identity.value == scenario.compilationIdentity)
-        #expect(altered.program.identity.value != scenario.compilationIdentity)
-        let baseline = try whole.render(validation: scenario).tlaBundle
-        do {
-            _ = try altered.render(validation: scenario)
-            Issue.record("The scenario accepted a declaration slice with a different action body")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .compilationIdentityMismatch)
-            #expect(diagnostic.path == scenario.name)
+        let slice = declaration.trimmedDescription
+        let altered = slice.replacingOccurrences(of: "value = 1", with: "value = 7")
+        try #require(altered != slice)
+        let expected = try #require(ValidationSliceFixture.Counter._swiftTLADeclaration)
+        #expect(expected.name == "ValidationSliceFixture.Counter")
+        let current = try #require(Gate.check(source: slice, file: "Slice.swift").declarations.first)
+        let changed = try #require(Gate.check(source: altered, file: "Slice.swift").declarations.first)
+        #expect(current.record.digest == expected.digest)
+        #expect(changed.record.digest != expected.digest)
+        let baseline = try render(file.description, scenario)
+        #expect(try render(slice, scenario) == baseline)
+        #expect(throws: EvidenceFormatError.invalidField(record: scenario.name, field: "model declaration " + expected.name)) {
+            try render(altered, scenario)
         }
-        #expect(try slice.render(validation: scenario).tlaBundle == baseline)
+        let result = Gate.check(source: slice, file: "Slice.swift")
+        #expect(throws: EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")) {
+            try CheckedGraphSpecification(result: result, identity: .init(value: "unrelated"), scenario: scenario)
+        }
     }
 
     @Test("a typed validation rejects the same declaration under a different enclosing owner")
@@ -107,20 +105,13 @@ struct GeneratedModelLinkIdentityTests {
         let url = testSourceFile("GeneratedModelLinkIdentityFixtures.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         let relocated = source.replacingOccurrences(of: "enum ValidationSliceFixture {", with: "enum DifferentValidationOwner {")
-        let file = Parser.parse(source: relocated)
-        let owner = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .first { $0.name.text == "DifferentValidationOwner" })
-        let declaration = try #require(owner.memberBlock.members.first?.decl.as(StructDeclSyntax.self))
         let scenario = try #require(try ValidationSliceFixture.Counter.scenarios().first)
-        let candidate = try CompiledModel(fixtureDeclaration: declaration)
-
-        try #require(candidate.program.identity.value == scenario.compilationIdentity)
-        do {
-            _ = try candidate.render(validation: scenario)
-            Issue.record("The scenario accepted an intact declaration owned by a different enclosing type")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .compilationIdentityMismatch)
-            #expect(diagnostic.path == scenario.name)
+        let expected = try #require(ValidationSliceFixture.Counter._swiftTLADeclaration)
+        let candidate = try #require(Gate.check(source: relocated, file: "Relocated.swift").declarations.first)
+        #expect(candidate.record.name == "DifferentValidationOwner.Counter")
+        #expect(candidate.record.digest == expected.digest)
+        #expect(throws: EvidenceFormatError.invalidField(record: scenario.name, field: "model declaration " + expected.name)) {
+            try render(relocated, scenario)
         }
     }
 
@@ -131,18 +122,28 @@ struct GeneratedModelLinkIdentityTests {
         let owners = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
         let short = try #require(owners.first { $0.name.text == "ValidationSliceFixture" })
         let longer = try #require(owners.first { $0.name.text == "LongerValidationOwner" })
-        let nested = try #require(longer.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
-        let shortDeclaration = try #require(short.memberBlock.members.first?.decl.as(StructDeclSyntax.self))
-        let longDeclaration = try #require(nested.memberBlock.members.first?.decl.as(StructDeclSyntax.self))
-        let shortModel = try CompiledModel(fixtureDeclaration: shortDeclaration)
-        let longModel = try CompiledModel(fixtureDeclaration: longDeclaration)
         let shortRun = try #require(try ValidationSliceFixture.Counter.scenarios().first)
         let longRun = try #require(try LongerValidationOwner.ValidationSliceFixture.Counter.scenarios().first)
-        try #require(shortModel.program.identity.value == longModel.program.identity.value)
+        let shortModel = try #require(ValidationSliceFixture.Counter._swiftTLADeclaration)
+        let longModel = try #require(LongerValidationOwner.ValidationSliceFixture.Counter._swiftTLADeclaration)
+        try #require(shortModel.digest == longModel.digest)
         try #require(shortRun.compilationIdentity == longRun.compilationIdentity)
-        _ = try shortModel.render(validation: shortRun)
-        _ = try longModel.render(validation: longRun)
-        #expect(throws: CompilationDiagnostic.self) { try shortModel.render(validation: longRun) }
-        #expect(throws: CompilationDiagnostic.self) { try longModel.render(validation: shortRun) }
+        #expect(longModel.name == "LongerValidationOwner.ValidationSliceFixture.Counter")
+        #expect(try render(short.description, shortRun) == render(file.description, shortRun))
+        #expect(try render(longer.description, longRun) == render(file.description, longRun))
+        #expect(throws: EvidenceFormatError.invalidField(record: longRun.name, field: "model declaration " + longModel.name)) {
+            try render(short.description, longRun)
+        }
+        #expect(throws: EvidenceFormatError.invalidField(record: shortRun.name, field: "model declaration " + shortModel.name)) {
+            try render(longer.description, shortRun)
+        }
     }
+}
+
+private extension ValidationSliceFixture.Counter {
+    static func scenarios() throws -> [CheckRequest<Machine>] { [.init("safety", checking: [.bounded])] }
+}
+
+private extension LongerValidationOwner.ValidationSliceFixture.Counter {
+    static func scenarios() throws -> [CheckRequest<Machine>] { [.init("safety", checking: [.bounded])] }
 }

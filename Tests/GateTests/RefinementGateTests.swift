@@ -79,10 +79,42 @@ import Testing
         let result = Gate.check(source: source, file: "M.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.last)
+        let mapping = try #require(model.refinements.first)
+        #expect(mapping.behavior == .initialAndNext)
+        #expect(mapping.target.settings.map(\.name.swift) == ["limit"])
+        #expect(mapping.settings.map(\.type) == [.int])
+        #expect(mapping.target.fields.map(\.name.swift) == ["value"])
+        #expect(mapping.fields.map(\.type) == [.int])
         let tla = try model.exported().tla
         #expect(tla.contains("INSTANCE Target WITH limit <- bound + 1, value <- count"))
         #expect(tla.contains("simple_target!Init /\\ [][simple_target!Next]_simple_state"))
         #expect(!tla.contains("simple_target!Spec"))
+    }
+
+    @Test(arguments: ["switch: bound, repeat: count", "`switch`: bound, `repeat`: count"])
+    func escapedSettingsAndStateKeepTheirSwiftLabelsAndFormalNames(arguments: String) throws {
+        let source = """
+            @TLAModel struct Target {
+                @TLAName("upperBound") let `switch`: Int
+                @TLAName("total") private(set) var `repeat` = 0
+                @Action mutating func tick() throws { try #when(`repeat` < `switch`); `repeat` += 1 }
+            }
+            @TLAModel struct Fine {
+                let bound: Int
+                private(set) var count = 0
+                @Action mutating func tick() throws { try #when(count < bound); count += 1 }
+                @Refinement var simpler: Target { Target(\(arguments)) }
+            }
+            """
+        let result = Gate.check(source: source, file: "EscapedRefinement.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Fine" })
+        let mapping = try #require(model.refinements.first)
+        #expect(mapping.target.settings.map(\.name.unescapedSwift) == ["switch"])
+        #expect(mapping.target.fields.map(\.name.unescapedSwift) == ["repeat"])
+        #expect(mapping.settings.map(\.kind) == [.setting(SettingID(0))])
+        #expect(mapping.fields.map(\.kind) == [.field(FieldID(0))])
+        #expect(try model.exported().tla.contains("INSTANCE Target WITH upperBound <- bound, total <- count"))
     }
 
     @Test func aLinkedMemberKeepsItsOwnDoorAndInbox() throws {
@@ -187,11 +219,27 @@ import Testing
             "`Coarse` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.", "Coarse"),
         ("@Refinement var r: Target { Target(m: n) }",
             "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(m: n)"),
+        ("@Refinement var r: Target { Target(limit: 1) }",
+            "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(limit: 1)"),
+        ("@Refinement var r: Target { Target(m: n, limit: 1) }",
+            "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(m: n, limit: 1)"),
+        ("@Refinement var r: Target { Target(limit: 1, limit: n) }",
+            "Supply each refinement field once with its Swift label.", "limit: n"),
+        ("@Refinement(behavior: .eventual) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", "behavior: .eventual"),
+        ("@Refinement(.initialAndNext) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", ".initialAndNext"),
+        ("@Refinement(mode: .specification) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", "mode: .specification"),
+        ("@Refinement(behavior: .initialAndNext, behavior: .specification) var r: Target { Target(limit: 1, m: n) }",
+            "Choose `.specification` or `.initialAndNext` for the refinement's behavior.", "behavior: .initialAndNext, behavior: .specification"),
+        ("@Refinement var r: Target { .init(limit: 1, m: n) }", nil, nil),
+        ("@Refinement var r: Target { Target(1, m: n) }", nil, nil),
         ("@Refinement var r: Target { Target(limit: true, m: n) }", "`limit` is int, not bool.", "true"),
         ("@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }",
             "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`.", "@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }")
-    ] as [(String, String, String)])
-    func aRefinementOutsideTheSubsetIsRefused(member: String, message: String, place: String) throws {
+    ] as [(String, String?, String?)])
+    func aRefinementOutsideTheSubsetIsRefused(member: String, message: String?, place: String?) throws {
         let source = """
             @TLAModel struct Target {
                 let limit: Int
@@ -205,10 +253,13 @@ import Testing
 
             """
         let result = Gate.check(source: source, file: "M.swift")
+        #expect(!result.models.contains { $0.name.swift == "M" })
         let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
-        #expect(diagnostic.message == message)
-        let bytes = Array(source.utf8)[diagnostic.span.utf8]
-        #expect(String(decoding: bytes, as: UTF8.self) == place)
+        if let message { #expect(diagnostic.message == message) }
+        if let place {
+            let bytes = Array(source.utf8)[diagnostic.span.utf8]
+            #expect(String(decoding: bytes, as: UTF8.self) == place)
+        }
     }
 }
 
@@ -240,6 +291,39 @@ extension RefinementGateTests {
 }
 
 extension RefinementGateTests {
+    @Test func aDirectRefinementKeepsSpecAndTheEnclosingBehaviorMovesAside() throws {
+        let source = """
+            @TLAModel struct Narrow {
+                private(set) var value = 0
+                @Action mutating func tick() { value += 1 }
+            }
+            @TLAModel struct Detailed {
+                private(set) var count = 0
+                @TLAName("SwiftTLABehavior") @Action mutating func tick() { count += 1 }
+                @TLAName("Spec") @Refinement var narrow: Narrow { Narrow(value: count) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Direct.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let exported = try #require(result.models.last).exported()
+        let spec = try #require(TLAName("Spec"))
+        #expect(exported.configuration.hasPrefix("SPECIFICATION SwiftTLABehavior_\n"))
+        #expect(exported.tla.contains("Spec == Spec_target!Spec"))
+        #expect(exported.configuration.contains("PROPERTY Spec\n"))
+        let selected = try exported.checks.selecting([spec], checkDeadlock: false)
+        #expect(selected.contains("PROPERTY Spec\n"))
+
+        let renamed = source.replacingOccurrences(of: "@TLAName(\"Spec\")", with: "@TLAName(\"Refinement\")")
+        let mutant = Gate.check(source: renamed, file: "Direct.swift")
+        try #require(mutant.diagnostics.isEmpty, "\(mutant.diagnostics)")
+        let other = try #require(mutant.models.last).exported()
+        #expect(other.configuration.hasPrefix("SPECIFICATION Spec\n"))
+        #expect(other.configuration.contains("PROPERTY Refinement\n"))
+        #expect(throws: ExportedConfiguration.SelectionError.self) {
+            try other.checks.selecting([spec], checkDeadlock: false)
+        }
+    }
+
     @Test func auxiliaryStateProjectsToBothLockMachines() throws {
         let directory = Self.folder.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Examples/Sources/UpstreamPorts/locks_auxiliary_vars")
@@ -257,6 +341,7 @@ extension RefinementGateTests {
         #expect(history.tla.contains("h_turn \\in {1, 2}"))
         #expect(history.tla.contains("DOMAIN translatedPC"))
         #expect(history.configuration.contains("INVARIANT PSpec_defined"))
+        #expect(history.configuration.hasPrefix("SPECIFICATION SwiftTLABehavior\n"))
         #expect(history.configuration.contains("PROPERTY Spec\nPROPERTY PSpec"))
     }
 }
@@ -295,5 +380,44 @@ extension RefinementGateTests {
         let switching = source.replacingOccurrences(of: "(self.other)", with: "useOther ? other : worker")
         let result = Gate.check(source: switching, file: "Pair.swift")
         #expect(result.diagnostics.contains { $0.message.contains("one owned member") })
+    }
+}
+
+extension RefinementGateTests {
+    @Test func narrowingAFormalProjectionChecksTheTargetDomain() throws {
+        let source = """
+            @TLAModel struct Abstract {
+                enum Mode: String, CaseIterable { case on, off }
+                enum Member: CaseIterable { case first, second }
+                struct Entry: Hashable { let member: Member; let enabled: Bool }
+                private(set) var mode: Mode = .off
+                private(set) var selected: Entry = Entry(member: .first, enabled: false)
+                @Action mutating func start() { mode = .on }
+            }
+            @TLAModel struct Concrete {
+                enum Atom: CaseIterable { case first, second, third }
+                struct Item: Hashable { let enabled: Bool; let member: Atom }
+                private(set) var mode = "off"
+                private(set) var item: Item = Item(enabled: false, member: .first)
+                @Action mutating func start() { mode = "on" }
+                @Refinement var simpler: Abstract {
+                    Abstract(mode: SwiftTLA.formalProjection(mode), selected: SwiftTLA.formalProjection(item))
+                }
+            }
+            """
+        let accepted = Gate.check(source: source, file: "Projection.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let model = try #require(accepted.models.last)
+        let exported = try model.exported()
+        #expect(exported.tla.contains("mode \\in {\"on\", \"off\"}"))
+        #expect(exported.configuration.contains("INVARIANT simpler_defined"))
+        for change in [
+            source.replacingOccurrences(of: "Mode: String, CaseIterable", with: "Mode: CaseIterable"),
+            source.replacingOccurrences(of: "let member: Atom", with: "let key: Atom")
+                .replacingOccurrences(of: "false, member:", with: "false, key:"),
+            source.replacingOccurrences(of: "SwiftTLA.formalProjection(mode)", with: "mode")
+        ] {
+            #expect(!Gate.check(source: change, file: "InvalidProjection.swift").diagnostics.isEmpty)
+        }
     }
 }

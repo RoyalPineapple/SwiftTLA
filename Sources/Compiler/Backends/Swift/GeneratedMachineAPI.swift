@@ -3,6 +3,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import struct SwiftTLACheckedModel.Name
 
 /// Swift names and parameters exposed by the generated machine.
 package struct GeneratedMachineAPI: Sendable, Equatable {
@@ -42,19 +43,20 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let variables: [Variable]
     package let actions: [Action]
 
-    package init(layout: DeclTable, actions: CompiledActionCatalog, authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:]) throws {
+    package init(
+        layout: DeclTable, actions: CompiledActionCatalog, actionCases: [String: GeneratedSurface.ActionCase] = [:]
+    ) throws {
         let variables = try layout.variables.filter(\.exposesPublicState).map { variable in
             try Variable(
                 formalName: variable.declaration.name,
                 id: variable.id
             )
         }
-        let actionIdentifiers = Self.generatedIdentifiers(actions.map {
-            authoredActionNames[$0.declaration.name] ?? $0.declaration.name
-        }, fallback: "action")
+        let actionIdentifiers = Self.generatedIdentifiers(actions.map { $0.declaration.name }, fallback: "action",
+            fixed: actionCases.mapValues(\.identifier))
         let generatedActions = try zip(actions, actionIdentifiers).map { action, identifier in
-            let name = authoredActionNames[action.declaration.name] ?? action.declaration.name
-            let labels = payloadLabels[name]
+            let name = action.declaration.name
+            let labels = actionCases[name]?.labels
             let exposesAll = labels?.count == action.bindings.count
             let visible = action.bindings.filter { exposesAll || $0.literalMembers?.count != 1 }
             if let labels, labels.count != visible.count {
@@ -73,10 +75,15 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
         self.actions = generatedActions
     }
 
-    static func generatedIdentifiers(_ names: [String], fallback: String) -> [String] {
+    static func generatedIdentifiers(
+        _ names: [String], fallback: String, fixed: [String: String] = [:]
+    ) -> [String] {
         let reserved: Set<String> = ["_", "init", "deinit", "subscript", "rawValue"]
-        var used: Set<String> = []
+        // An implicit terminal can also add a raw value to a String enum.
+        // Leave both the declared identifiers and their formal values free.
+        var used = Set(fixed.values.map(Name.unescaped)).union(fixed.keys)
         return names.map { name in
+            if let identifier = fixed[name] { return identifier }
             let scalars = name.unicodeScalars.map { scalar -> Character in
                 switch scalar.value {
                 case 65...90, 97...122, 48...57, 95: Character(String(scalar))

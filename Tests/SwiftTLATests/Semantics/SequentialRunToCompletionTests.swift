@@ -13,7 +13,7 @@ private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) thr
     let declaration = try #require(source.statements.compactMap {
         $0.item.as(StructDeclSyntax.self)
     }.first { $0.name.text == name })
-    return SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
+    return SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
 }
 
 /// The names of the functions the machine of `emitter`'s model declares.
@@ -229,6 +229,37 @@ struct SequentialRunToCompletionTests {
         let report = try compiledFixture(SequentialLateRefusal.self, in: fixtures).executionReport
         #expect(runStep("prepare", in: report) == .authoredInPlace)
         #expect(runStep("stall", in: report) == .send)
+    }
+
+    @Test("renamed process steps retain their dispatch and continuation in the run")
+    func runsRenamedSteps() throws {
+        let report = try compiledFixture(SequentialRenamedSteps.self, in: fixtures).executionReport
+        #expect(report.runToCompletion == .available)
+        #expect(runStep("SeedValue", in: report) == .authoredInPlace)
+        #expect(runStep("DeliverValue", in: report) == .send)
+        #expect(runStep("CloseValue", in: report) == .authoredInPlace)
+
+        let start = try SequentialRenamedSteps.Machine.makeMachine()
+        var stepped = start
+        var run = start
+        try stepped.step(.prime)
+        #expect(stepped.state.value == 2)
+        #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 1, location: "DeliverValue")) {
+            _ = try run.runToCompletion(maximumSteps: 1)
+        }
+        #expect(run.snapshot == stepped.snapshot)
+
+        try stepped.step(.publish)
+        #expect(stepped.state.value == 5)
+        #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 1, location: "CloseValue")) {
+            _ = try run.runToCompletion(maximumSteps: 1)
+        }
+        #expect(run.snapshot == stepped.snapshot)
+
+        try stepped.step(.seal)
+        #expect(stepped.state.value == 10)
+        #expect(try run.runToCompletion(maximumSteps: 1) == 1)
+        #expect(run.snapshot == stepped.snapshot)
     }
 
     @Test("the report of a model of the author's methods says which steps the run takes in place")

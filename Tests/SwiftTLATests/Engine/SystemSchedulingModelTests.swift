@@ -1,8 +1,9 @@
 import Foundation
 import SwiftTLA
+import SwiftTLAMacros
 @testable import SwiftTLAEngineModels
-import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 /// The decisions of a system of wired models: only an enabled inside step is picked, the system is quiet exactly when
 /// no inside step is enabled, a queue keeps its order and its capacity, a message leaves only when its receiver takes
@@ -54,6 +55,7 @@ struct SystemSchedulingModelTests {
                 case .input: "input"
                 case .accept: "accept"
                 case .refuse: "refuse"
+                case .routeReturn: "routeReturn"
                 case .answer: "answer"
                 case .enable: "enable"
                 case .disable: "disable"
@@ -68,7 +70,7 @@ struct SystemSchedulingModelTests {
         let configuration = Self.twoWires()
         guard let graph = try Self.exhausted(Self.scenario("Wires", configuration)) else { return }
         let states = graph.transitions.keys.map(\.state)
-        #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "answer", "pick"])
+        #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "routeReturn", "answer", "pick"])
         // A queue fills to its capacity and a message is delivered.
         #expect(states.contains { state in (0..<2).contains { state.length[$0] == configuration.capacities[$0] } })
         #expect(states.contains { $0.outcome == .delivered })
@@ -106,7 +108,7 @@ struct SystemSchedulingModelTests {
         guard let graph = try Self.exhausted(Self.scenario("WireAndProcess", configuration)) else { return }
         let states = graph.transitions.keys.map(\.state)
         // The wire's receiver sends on no wire of its own; the process step sends on the wire, so `answer` is taken.
-        #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "answer", "enable", "disable", "pick"])
+        #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "routeReturn", "answer", "enable", "disable", "pick"])
         #expect(states.contains { $0.outcome == .processTurn })
         #expect(states.contains { $0.outcome == .delivered })
         // Both steps are enabled at once somewhere: the scheduler chooses between a delivery and a process.
@@ -222,6 +224,53 @@ struct SystemSchedulingModelTests {
                     ?? outputs.firstIndex(of: true).map { -($0 + 1) } ?? 0
                 #expect(SystemScheduling.requestRoute(wireMatches: wires, passthroughMatches: outputs) == expected)
             }
+        }
+    }
+
+    @Test("A return always requires its original operation and valid recipient binding")
+    func returnRoutingIsTheRule() throws {
+        let config = Self.wireAndProcess(oldestFirst: false)
+        for retired in [false, true] {
+            for operationMatches in [false, true] {
+                for recipientMatches in [false, true] {
+                    let expected: SystemScheduling.ReturnRoute = operationMatches && recipientMatches
+                        ? (retired ? .retire : .resume) : .invalid
+                    #expect(SystemScheduling.returnRoute(retired: retired, operationMatches: operationMatches,
+                                                         recipientMatches: recipientMatches) == expected)
+                    let route = Machine.Action.routeReturn(wire: 1, retired: retired, operationMatches: operationMatches,
+                                                           recipientMatches: recipientMatches)
+                    var machine = try Machine.makeMachine(configuration: config)
+                    // An empty wire cannot route a return. A real request first occupies the wire.
+                    #expect(try !machine.isEnabled(route))
+                    try machine.send(.input(box: 1, first: 1, second: 0))
+                    try machine.send(.accept(wire: 1))
+                    try machine.send(route)
+                    #expect(machine.state.queueIDs == [[0]])
+                    #expect(machine.state.accepting.contains(1) == (expected != .invalid))
+                    #expect(try machine.isEnabled(.pick) == (expected != .invalid))
+                    if expected != .invalid {
+                        try machine.send(.pick)
+                        #expect(machine.state.lastRemoved == 0)
+                        #expect(machine.state.queueIDs == [[]])
+                    } else {
+                        // Neither an invalid operation nor an invalid binding can inherit the prior accepting mark, even after retirement.
+                        #expect(machine.state.queueIDs == [[0]])
+                        #expect(SystemScheduling.isUnaccepted(queued: machine.state.length[0], accepted: false))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("Retirement matches the exact role and copy, and a live address collision blocks a new call")
+    func callerLifetimeIsTheRule() {
+        #expect(SwiftTLA.AdmissionRules.retiresCaller(sameRole: true, sameCopy: true))
+        #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: true, sameCopy: false))
+        #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: false, sameCopy: true))
+        #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: false, sameCopy: false))
+        for collisions in [[], [false], [false, false], [true], [true, false], [false, true], [true, true]] {
+            let count = collisions.filter { $0 }.count
+            #expect(SystemScheduling.admitsCaller(collisions: collisions) == (count == 0))
         }
     }
 
@@ -391,9 +440,9 @@ struct SystemSchedulingModelTests {
 
     // MARK: Export and TLC
 
-    private static func rendered(_ scenario: CheckRequest<Machine>) throws -> RenderedSpecification {
-        let source = packageRoot().appendingPathComponent("Sources/EngineModels/SystemScheduling.swift")
-        return try CompiledModel(contentsOf: source, declarationNamed: "SystemScheduling").render(validation: scenario)
+    private static func rendered(_ scenario: CheckRequest<Machine>) throws -> any GraphSpecification {
+        try checkedScenario(scenario, in: "../../Sources/EngineModels/SystemScheduling.swift",
+                            importing: ["../../Sources/EngineModels/AdmissionRules.swift"])
     }
 
     @Test("The model renders to TLA+ with every claim")
@@ -427,5 +476,103 @@ struct SystemSchedulingModelTests {
         let (distinct, stdout) = try pinnedTLCDistinctStates(try Self.rendered(scenario),
                                                              id: "system-scheduling-\(instance)")
         #expect(distinct == graph.transitions.count, "TLC and the native checker disagree on the state count\n\(stdout)")
+    }
+}
+
+extension SystemSchedulingModelTests {
+    @Test("An earlier pick cannot satisfy a new obligation while the same process stays ready")
+    func progressPhasesRequireFreshPicks() throws {
+        for oldestFirst in [false, true] {
+            var machine = try Machine.makeMachine(configuration: Self.processesOnly(2, oldestFirst: oldestFirst))
+            try machine.send(.enable(step: 1))
+            try machine.send(.enable(step: 2))
+            #expect(machine.state.progress == [false, false])
+            try machine.send(.pick)
+            #expect(machine.state.progress == [true, false])
+            try machine.send(.pick)
+            #expect(machine.state.progress == [true, true])
+            try machine.send(.pick)
+            #expect(machine.state.progress == [false, true])
+            #expect(machine.state.ready == [1, 2])
+        }
+    }
+
+    @Test("Wire progress follows the removal counter through wraparound and process progress starts after the wires")
+    func wireAndProcessPhases() throws {
+        let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 1,
+                                   capacities: [2], oldestFirst: false)
+        var machine = try Machine.makeMachine(configuration: config)
+        try machine.send(.input(box: 1, first: 1, second: 1))
+        try machine.send(.accept(wire: 1))
+        try machine.send(.answer(step: 1, sending: 1))
+        #expect(machine.state.removed == [0])
+        #expect(machine.state.progress == [false])
+        #expect(try machine._systemModel().phases == [false, false])
+
+        for (removed, phase) in [(1, true), (2, true), (0, false)] {
+            try machine.send(.pick)
+            #expect(machine.state.ran == 1)
+            #expect(machine.state.length == [2])
+            #expect(machine.state.removed == [removed])
+            #expect(machine.state.progress == [false])
+            #expect(try machine._systemModel().phases == [phase, false])
+        }
+
+        try machine.send(.enable(step: 2))
+        try machine.send(.pick)
+        #expect(machine.state.ran == 2)
+        #expect(machine.state.removed == [0])
+        #expect(machine.state.progress == [true])
+        #expect(try machine._systemModel().phases == [false, true])
+    }
+
+    @Test("A delivery that replaces a full queue’s front is admitted at its actual edge")
+    func admissionBelongsToThePick() throws {
+        let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
+                                   capacities: [1], oldestFirst: false)
+        var machine = try Machine.makeMachine(configuration: config)
+        try machine.send(.input(box: 1, first: 1, second: 0))
+        try machine.send(.accept(wire: 1))
+        try machine.send(.answer(step: 1, sending: 1))
+        try machine.send(.pick)
+        #expect(machine.state.ranAdmitted)
+        #expect(machine.state.ranSent == 1)
+        #expect(machine.state.length == [1])
+        #expect(try machine.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1).isEmpty)
+        var wrong = machine.state
+        wrong.ranAdmitted = false
+        let rejected = Machine._machineForRefinement(wrong, configuration: config)
+        #expect(try rejected.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1) == [.insideSendsAreAdmitted])
+    }
+}
+
+/// Step 1 ran once before a continuously ready step stopped making progress.
+/// The unfair scheduler may leave its last pick unchanged while the independent environment takes turns.
+@TLAModel
+private struct StarvingScheduler {
+    private(set) var progress = [true, false]
+    private(set) var ran = 1
+
+    @Action mutating func pick() {
+        progress[0] = !progress[0]
+        ran = 1
+    }
+
+    @Fair @Action mutating func environment() {
+        progress[1] = !progress[1]
+    }
+
+    @Temporal func enabledStepRuns(phase: Bool) -> TemporalProperty {
+        .leadsTo(progress[0] == phase, progress[0] != phase)
+    }
+}
+
+extension SystemSchedulingModelTests {
+    @Test("An unfair pick loop with a stale last pick violates fresh progress")
+    func unfairNegativeControl() throws {
+        let scenario = CheckRequest<StarvingScheduler.Machine>(
+            "StarvingScheduler", checking: [.enabledStepRuns], deadlock: nil)
+        let graph = try scenario.explore(maximumStates: 200_000)
+        #expect(graph.temporalResults[.enabledStepRuns]?.status == .violated)
     }
 }

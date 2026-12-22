@@ -1,3 +1,5 @@
+import SwiftOperators
+import enum SwiftTLAStandardLibraries.TLAStandardLibrary
 import SwiftSyntax
 
 /// Only a marked enum supplies shared functions. Follow calls so that an unused
@@ -9,10 +11,20 @@ struct LibraryReader {
         var name: String { "\(owner).\(function.name.text)" }
     }
 
+    /// Fold the source retained by each standard @TLALibrary once, just as for
+    /// libraries supplied as Swift files. Read only methods reachable from this model.
+    static let standard: [EnumDeclSyntax] = TLAStandardLibrary.authoredLibraries.compactMap { source in
+        let parsed = Gate.parse(source)
+        let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+        return tree.statements.first?.item.as(EnumDeclSyntax.self)
+    }
+
     private var methods: [String: [Method]] = [:]
 
     init(_ declarations: [EnumDeclSyntax]) {
+        let visible = Set(declarations.map { $0.name.text })
         for declaration in declarations { collect(declaration, prefix: "") }
+        for library in Self.standard where !visible.contains(library.name.text) { collect(library, prefix: "") }
     }
 
     private mutating func collect(_ declaration: EnumDeclSyntax, prefix: String) {
@@ -59,9 +71,34 @@ struct LibraryReader {
             path.append(member.declName.baseName.text)
             receiver = prefix
         }
-        guard let root = receiver.as(DeclReferenceExprSyntax.self) else { return nil }
+        guard let root = receiver.as(DeclReferenceExprSyntax.self), !isBound(root) else { return nil }
         path.append(root.baseName.text)
         return path.reversed().joined(separator: ".")
+    }
+
+    /// Only a type can qualify a library call. Resolve shadowing at the use,
+    /// including when another statement really calls this library method.
+    private static func isBound(_ root: DeclReferenceExprSyntax) -> Bool {
+        let name = root.baseName.text
+        var context = root.parent
+        while let scope = context {
+            if let items = scope.as(CodeBlockItemListSyntax.self) {
+                for item in items.prefix(while: { $0.endPosition <= root.position }) {
+                    if let variable = item.item.as(VariableDeclSyntax.self), variable.bindings.contains(where: {
+                        $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
+                    }) { return true }
+                }
+            }
+            if let closure = scope.as(ClosureExprSyntax.self), case .simpleInput(let parameters) = closure.signature?.parameterClause,
+               parameters.contains(where: { $0.name.text == name }) { return true }
+            let signature = scope.as(FunctionDeclSyntax.self)?.signature ?? scope.as(InitializerDeclSyntax.self)?.signature
+            if signature?.parameterClause.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == name }) == true {
+                return true
+            }
+            if scope.is(StructDeclSyntax.self) || scope.is(EnumDeclSyntax.self) { break }
+            context = scope.parent
+        }
+        return false
     }
 
     private final class Calls: SyntaxVisitor {

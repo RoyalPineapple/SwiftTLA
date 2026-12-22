@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 @Suite struct FullModelInitializerTests {
@@ -32,14 +32,42 @@ import Testing
 
     @Test func aMappingSuppliesTheMembersByTheirAuthoredNames() {
         let bell = LinkedBell(rings: 2)
-        let chime = LinkedChime(heard: 1)
-        let source = LinkedDoorbell(bell: bell, chime: LinkedDoor(chime, role: "chime"))
-        let mapped = LinkedDoorbell(bell: source.bell, chime: source.$chime)
+        let chime = LinkedChime(heard: 1, accepted: 1)
+        let source = LinkedDoorbell(bell: bell, chime: LinkedDoor(chime, role: "chime"), confirmed: 1, deliveries: 1)
+        let mapped = LinkedDoorbell(bell: source.bell, chime: source.$chime, confirmed: source.confirmed, deliveries: source.deliveries)
         #expect(mapped.bell.rings == 2)
-        #expect(look(mapped.$chime.heard) == 1)
+        #expect(mapped.$chime.member.heard == 1)
         let owned = OwnedDoorbell(bell: bell, chime: chime)
         #expect(owned.bell.rings == 2)
         #expect(owned.chime.heard == 1)
         #expect(LinkedDoorbell().bell.rings == 0)
+    }
+
+    @Test func aMappedDoorKeepsItsSender() {
+        let door = LinkedDoor(LinkedChime(heard: 1, accepted: 1), role: "chime", sender: 3)._assigned(to: "bell")
+        #expect(door.role == "bell")
+        #expect(door.sender == 3)
+        #expect(door.member.heard == 1)
+    }
+
+    #if os(macOS) || os(Linux)
+    /// A door to a required link holds no member. Mapping it must not read one.
+    @Test func aRequiredDoorCanBeMapped() async {
+        await #expect(processExitsWith: .success) {
+            let door = LinkedDoor<LinkedChime>(_requiring: "chime", sender: 2)._assigned(to: "bell")
+            precondition(door.role == "bell" && door.sender == 2)
+        }
+    }
+    #endif
+}
+
+extension FullModelInitializerTests {
+    @Test func aFixedValueBelongsToNeitherStateNorSettings() throws {
+        let model = FixedStride(limit: 4, value: 2)
+        #expect(model.stride == 2)
+        let configuration = FixedStride.Configuration(limit: 4)
+        let start = try #require(FixedStride.Machine.initialMachines(configuration: configuration).first)
+        let next = try #require(start.successors(for: .advance).first)
+        #expect(next.state == FixedStride.State(value: 2))
     }
 }

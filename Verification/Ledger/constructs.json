@@ -407,12 +407,12 @@
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
           "suite": "LocalOperatorNameExportTests",
-          "test": "keepsGeneratedNameBesideBoundVariable"
+          "test": "avoidsBoundVariable"
         },
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
           "suite": "LocalOperatorNameExportTests",
-          "test": "keepsGeneratedNameBesideDeclaration"
+          "test": "avoidsDeclaration"
         },
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
@@ -1508,7 +1508,7 @@
         "entryDisposition": "supported",
         "entryRule": "Stored state and configuration are declared on a struct. Action labels and action parameters form the typed dispatch surface.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#recognizes",
+          "Sources/GateCore/Gate+ModelShape.swift#isStructModel",
           "Sources/Compiler/Driver/ModelSourceCompiler.swift#parsedStructModel"
         ],
         "relatedConstructs": [
@@ -1555,9 +1555,9 @@
         "entryDisposition": "supported",
         "entryRule": "Literal names affect formal names or report labels at defined placements. Check selections and bindings retain source declarations.",
         "sources": [
-          "Sources/Compiler/Driver/ModelSourceCompiler.swift#structModuleName",
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#propertyDisplayLabel",
-          "Sources/Compiler/Frontend/ModelParser+StructHelpers.swift#structHelperName"
+          "Sources/GateCore/Gate+ModelHeader.swift#moduleName",
+          "Sources/GateCore/ModelReader.swift#propertyName",
+          "Sources/GateCore/ModelReader.swift#rename"
         ],
         "relatedConstructs": [
           "I5a",
@@ -1578,9 +1578,11 @@
         ],
         "testLeads": [
           "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
-          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift"
+          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift",
+          "Tests/SwiftTLATests/Frontend/RenamedLinkedOperationTests.swift"
         ],
-        "remaining": "One feature matrix for action, turn, enum case, library operator, property display and model name. Compare competing equal display labels and valid qualified attributes."
+        "remaining": "One feature matrix for action, turn, enum case, library operator, property display and model name. Compare competing equal display labels and valid qualified attributes.",
+        "currentNote": "The renamed linked operation test lead uses a non-Bool argument and result, checks declaration and complete module identity, and exercises the compiled caller."
       },
       {
         "id": "A04",
@@ -1589,7 +1591,7 @@
         "entryDisposition": "supported",
         "entryRule": "Type parameters and constraints are admitted through the generic model reader. Equality-only keys and ordered keys permit different operations.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelTypeParameters.swift#read",
+          "Sources/GateCore/Gate+KeyParameters.swift#keyParameters",
           "Sources/Compiler/Frontend/SourceTypeResolver.swift#resolveType"
         ],
         "relatedConstructs": [],
@@ -1663,7 +1665,7 @@
         "entryDisposition": "supported",
         "entryRule": "Evaluate declared start values. Generated State reflects authored slots and defaults. Missing or double initialization is diagnosed.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#generatedStateField",
+          "Sources/Compiler/Frontend/StructModelSyntax.swift#recordField",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [
@@ -1725,7 +1727,7 @@
         "entryRule": "The reader registers named constant declarations and expressions separately from run-time configuration input.",
         "sources": [
           "Sources/Compiler/Frontend/StructModelSyntax.swift#constant",
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#registerTypedInstances",
+          "Sources/GateCore/Gate+Storage.swift#constant",
           "Sources/Compiler/Frontend/ModelParser+StructDeclarations.swift#parseLocalDeclaration"
         ],
         "relatedConstructs": [
@@ -1768,7 +1770,7 @@
         "entryDisposition": "supported",
         "entryRule": "The domain denotes all legal initial members. A start value may be validated even when no bulk enumeration is possible.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#initialDomain",
+          "Sources/GateCore/UnionReader.swift#initialChoices",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [
@@ -1789,7 +1791,7 @@
         "entryDisposition": "supported",
         "entryRule": "Preferred State selects the default execution start without reducing legal starts. Hidden control fields are excluded from this feature.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#preferredStart",
+          "Sources/Compiler/Frontend/StructModelSyntax.swift#preferredStart",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [
@@ -1896,7 +1898,7 @@
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection1",
           "Sources/Compiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection4",
-          "Sources/Compiler/Frontend/SourceTypeResolver.swift#case \"Int\", \"Bool\""
+          "Sources/GateCore/StmtReader.swift#TypeReader"
         ],
         "relatedConstructs": [
           "I1",
@@ -2015,7 +2017,7 @@
         "entryDisposition": "supported",
         "entryRule": "Supported payload enums retain constructor identity, tag and ordered fields. The switch validates cases and typed pattern bindings.",
         "sources": [
-          "Sources/CompilerSupport/SourceVariantEnums.swift#collect",
+          "Sources/GateCore/StmtReader.swift#EnumReader",
           "Sources/Compiler/Frontend/ModelParser+VariantPatterns.swift#switch",
           "Sources/Compiler/Frontend/ModelParser+RecursiveData.swift#recursive"
         ],
@@ -2284,7 +2286,7 @@
         "entryRule": "Resolve a collection operation against its operand shape. A reversed range needs its own semantics; it is not an ordinary nonempty enumeration.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#collectionDomain",
-          "Sources/Compiler/Frontend/ModelParser+RangeMapping.swift#decode",
+          "Sources/CheckedModel/Op.swift#closedRange",
           "Sources/Compiler/Frontend/ModelParser.swift#allCases"
         ],
         "relatedConstructs": [
@@ -2308,7 +2310,7 @@
         "entryRule": "Ordered action mutation lowers to a write. Algebraic set operations keep formal membership and preserve expression grouping.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#applyInfixOp",
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#collectionUpdateExpressions"
+          "Sources/GateCore/Subset.swift#mutation"
         ],
         "relatedConstructs": [
           "M7.3"
@@ -2326,9 +2328,9 @@
         "entryDisposition": "supported",
         "entryRule": "Preserve ordered elements, duplicates, zero-based bounds and mutation order. A matching method name on another type does not establish a sequence operation.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#collectionUpdateExpressions",
+          "Sources/GateCore/StmtReader.swift#swapAt",
           "Sources/Compiler/Frontend/ModelParser.swift#decodeTypedFacadeValue",
-          "Sources/Macros/ZSequences+Rotations.swift#rotation"
+          "Sources/StandardLibraries/ZeroBasedSequenceOperators.swift#rotation"
         ],
         "relatedConstructs": [
           "M7.3"
@@ -2348,7 +2350,7 @@
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#decodeCollectionPredicate",
           "Sources/Compiler/Frontend/ModelParser.swift#decodeQuantifier",
-          "Sources/Compiler/Frontend/ModelParser+RangeMapping.swift#decode"
+          "Sources/GateCore/ExprReader.swift#quantified"
         ],
         "relatedConstructs": [
           "I5af",
@@ -2478,7 +2480,7 @@
         "entryDisposition": "supported",
         "entryRule": "Independent mutating action returns no value. Finite Bool and enum choices can omit a domain; an unbounded Int/String parameter needs its declared domain.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#actionMethod",
+          "Sources/GateCore/Gate+ActionHeader.swift#ActionHeader",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#parseActionMethod"
         ],
         "relatedConstructs": [
@@ -2501,7 +2503,7 @@
         "entryDisposition": "supported",
         "entryRule": "The predicate reads the state at that statement. False discards that branch and all pending writes. A successful empty turn stays enabled.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#parseAlgorithmLeaf",
+          "Sources/GateCore/StmtReader.swift#lateWhen",
           "Sources/Compiler/Desugar/AlgorithmLowering.swift#guarded"
         ],
         "relatedConstructs": [
@@ -2525,8 +2527,8 @@
         "entryDisposition": "supported",
         "entryRule": "Model assertion is a reached failure rather than a guard. A false assertion retains failure evidence, with no successor.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#nativeAssertion",
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#parseAlgorithmLeaf"
+          "Sources/GateCore/TurnSites.swift#to name the model primitive",
+          "Sources/GateCore/StmtReader.swift#statement"
         ],
         "relatedConstructs": [
           "I5n",
@@ -2570,7 +2572,7 @@
         "entryDisposition": "supported",
         "entryRule": "Choose an element before evaluating the Boolean branch; each chosen candidate follows exactly one arm.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#if oneOf",
+          "Sources/GateCore/StmtReader.swift#conditions",
           "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#planIfStatement"
         ],
         "relatedConstructs": [
@@ -2718,8 +2720,10 @@
         "family": "Process",
         "placement": "@Process single sequential instance",
         "entryDisposition": "supported",
-        "entryRule": "One nonthrowing mutating async entry defines the order of awaited turns. The machine owns position and never spawns a task to run the authored body.",
+        "entryRule": "A private static or mutating async throws entry defines process control. An instance process commits synchronous regions atomically. Awaited named steps retain separate turns. The machine owns position and saved values.",
         "sources": [
+          "Sources/GateCore/Gate+ProcessControl.swift#sequence",
+          "Sources/GateCore/ProcessReader.swift#region",
           "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethod",
           "Sources/Compiler/Frontend/ModelParser+Process.swift#registerProcess"
         ],
@@ -2733,12 +2737,18 @@
           "M8.2"
         ],
         "testLeads": [
+          "Tests/GateTests/ImplicitProcessGateTests.swift",
+          "Tests/GateTests/ImplicitTurnTLCTests.swift",
+          "Tests/GateTests/DirectedStoreGraphTests.swift",
+          "Tests/TestingTests/StoreNativeGraphTests.swift",
+          "Tests/TestingTests/DirectedScheduleTests.swift",
+          "Tests/SwiftTLATests/Frontend/ImplicitTurnTests.swift",
           "Tests/SwiftTLATests/Semantics/SequentialLoopControlTests.swift",
           "Tests/SwiftTLATests/Engine/AuthoredRunToCompletionTests.swift",
           "Tests/SwiftTLATests/Frontend/ProcessClientBoundaryTests.swift",
           "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift"
         ],
-        "remaining": "Actual hand-counted complete graph and a direct-call external client showing the current runtime-only boundary.",
+        "remaining": "Keep the direct-call external client alongside the complete graph checks as the process surface changes.",
         "currentNote": "The public macro makes an authored process entry unavailable. Independent async methods retain ordinary Swift availability."
       },
       {
@@ -2749,7 +2759,7 @@
         "entryRule": "Population has a finite typed domain; each turn receives that same authored ID as its first argument. Storage is indexed by the process's ID where necessary.",
         "sources": [
           "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethod",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#Pass the process identifier"
+          "Sources/GateCore/ProcessReader.swift#A process family needs a fixed population"
         ],
         "relatedConstructs": [
           "M0.5",
@@ -2774,7 +2784,7 @@
           "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#func turn",
           "Sources/GateCore/Gate+Authoring.swift#checkStepMarks",
           "Sources/GateCore/Gate+Authoring.swift#checkStepCalls",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site"
+          "Sources/GateCore/ProcessReader.swift#awaited in one place in the process"
         ],
         "relatedConstructs": [
           "M0.3",
@@ -2805,8 +2815,8 @@
         "entryDisposition": "supported",
         "entryRule": "A Bool result commits the reached branch regardless of true or false. A process guard must leave the false branch's scope and a loop has one condition.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#A process branch tests",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#must exit its scope"
+          "Sources/GateCore/Gate+ProcessControl.swift#A branch that contains an await tests",
+          "Sources/GateCore/Gate+ProcessControl.swift#GuardStmtSyntax"
         ],
         "relatedConstructs": [
           "M4.2",
@@ -2825,8 +2835,8 @@
         "entryDisposition": "supported",
         "entryRule": "An unconditional loop begins with an awaited turn. Only the nearest loop receives break. Falling off the body or a stop finishes sequential control.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#Unconditional",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#func breakTarget",
+          "Sources/GateCore/Gate+ProcessControl.swift#otherwise it never gives way",
+          "Sources/GateCore/Gate+ProcessControl.swift#breakTo",
           "Sources/Compiler/Frontend/ModelParser+Process.swift#registerProcess"
         ],
         "relatedConstructs": [
@@ -2851,8 +2861,8 @@
         "entryDisposition": "supported",
         "entryRule": "Pending commits reached writes and retains the label. Completed commits and advances, or uses its Bool to select the continuation.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#progressType",
-          "Sources/Compiler/Frontend/ModelParser+Process.swift#case .progressUnit"
+          "Sources/GateCore/Gate+StepResult.swift#Progress takes one payload type",
+          "Sources/GateCore/Gate+StepBody.swift#progressUnit"
         ],
         "relatedConstructs": [
           "I5n",
@@ -2873,8 +2883,8 @@
         "entryDisposition": "supported",
         "entryRule": "A forwarded payload comes from the same existing state slot and an immediately consuming turn. Family slots must be indexed by their owner and survive peers' moves.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessResult.swift#processResult",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#stored result"
+          "Sources/GateCore/ProcessReader.swift#allocate",
+          "Sources/GateCore/ProcessStorage.swift#ProcessStorage"
         ],
         "relatedConstructs": [
           "M7.6"
@@ -2893,8 +2903,8 @@
         "entryDisposition": "conditional",
         "entryRule": "The control-only Bool? branch selects absent, false or true without persisting payload. Its bound result cannot escape to a later step or input.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#lowerImmediateBoolean",
-          "Sources/Compiler/Frontend/ModelParser+Process.swift#immediateBooleanReturn"
+          "Sources/GateCore/ProcessReader.swift#consumeImmediateDecisions",
+          "Sources/GateCore/ProcessReader.swift#invalidDecision"
         ],
         "relatedConstructs": [
           "M7.6"
@@ -2913,9 +2923,10 @@
         "entryDisposition": "supported",
         "entryRule": "These queries read generated process control. The position domain covers every member, including those past their final label.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#decodeProcessFinished",
+          "Sources/GateCore/ProcessReader.swift#finished",
           "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#decodeProcessPositionComparison",
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#positionDomain"
+          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#positionDomain",
+          "Sources/CheckedModel/ProcessPlan.swift#Turn"
         ],
         "relatedConstructs": [
           "M4.2",
@@ -2924,7 +2935,8 @@
         "testLeads": [
           "Tests/SwiftTLATests/Frontend/ProcessPositionDomainTests.swift"
         ],
-        "remaining": "Check wrong key, different key aliases, known versus foreign position names and empty population with no manual pc writes."
+        "remaining": "Check wrong key, different key aliases, known versus foreign position names and empty population with no manual pc writes.",
+        "currentNote": "Two procedure owners can use the same formal step label. The scoped position regression names the precise native positions, procedure frame, claim matches and formal position predicates."
       },
       {
         "id": "P10",
@@ -2933,8 +2945,8 @@
         "entryDisposition": "supported",
         "entryRule": "An async instance method that awaits turns is a procedure, with no mark. It is awaited at one place, right after a turn, with exact labels; the call ends that turn. Its parameters and continuation are framed, and return resumes at the next awaited turn.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessProcedure.swift#procedureMethods",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#call"
+          "Sources/GateCore/ModelReader.swift#procedureFunctions",
+          "Sources/GateCore/ProcessReader.swift#checkCall"
         ],
         "relatedConstructs": [
           "I5k",
@@ -2943,10 +2955,12 @@
         "testLeads": [
           "Tests/SwiftTLATests/Specialize/ProcedureParameterBindingTests.swift",
           "Tests/SwiftTLATests/Checker/ConformanceAlgorithmTLCTests.swift",
-          "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift"
+          "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift",
+          "Tests/SwiftTLATests/Frontend/LinkedProcessWitnessExpansionTests.swift",
+          "Tests/TestingTests/LinkedProcessWitnessTests.swift"
         ],
         "remaining": "Use real frame phase plus atomic preceding write, two caller sites, and a failed transfer retaining the earlier committed turn. Isolate byte comparisons from TLC behavior.",
-        "currentNote": "A procedure marker on a non-method member is rejected at the marker."
+        "currentNote": "A procedure marker on a non-method member is rejected at the marker. The process witness test leads distinguish lexical service type-checking from actual reachable calls: unreachable await syntax must retain its typed witness without adding a reply wire. A procedure that returns a value preserves that value type in its witness."
       },
       {
         "id": "P11",
@@ -2955,9 +2969,9 @@
         "entryDisposition": "rejected",
         "entryRule": "The supported process subset does not supply multi-site continuation identity, storage past an intervening label or a request made between steps: a step requests effects like an action, the process function and procedures only order steps.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#earlier awaited result",
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#Request an output inside a step"
+          "Sources/GateCore/ProcessReader.swift#awaited in one place in the process",
+          "Sources/GateCore/ProcessLocalCapture.swift#A value kept across a process suspension",
+          "Sources/GateCore/Gate+Authoring.swift#Request an output inside a step"
         ],
         "relatedConstructs": [],
         "testLeads": [
@@ -3083,8 +3097,8 @@
         "entryDisposition": "supported",
         "entryRule": "Weak fairness concerns continuous enablement, strong fairness repeated enablement. Optional projection defines what change counts as progress.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#fairnessKind",
-          "Sources/Compiler/Frontend/ModelParser+StructFairness.swift#fairnessConditions"
+          "Sources/GateCore/Gate+Fair.swift#fairMark",
+          "Sources/GateCore/FairnessReader.swift#fairnessRule"
         ],
         "relatedConstructs": [
           "I5u",
@@ -3106,8 +3120,8 @@
         "entryRule": "The family domain must match. Group members may share the process parameter while other payloads remain existential. Excluding a label changes fairness assumptions, not transitions.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructFairness.swift#fairnessGroup",
-          "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#processFairness",
-          "Sources/Compiler/Frontend/ModelParser+StructFairness.swift#fairnessProfile"
+          "Sources/GateCore/Gate+Fair.swift#processHeader",
+          "Sources/GateCore/Gate+FairnessSelection.swift#excluding"
         ],
         "relatedConstructs": [
           "I5q",
@@ -3130,7 +3144,7 @@
         "entryRule": "The admitted symmetry scope is a declared model-value set, independent sets, or a supported derived key domain. Liveness and the selected TLC checking mode restrict reduction.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#case .symmetry",
-          "Sources/Compiler/Frontend/ModelTypeParameters.swift#read"
+          "Sources/GateCore/Gate+KeyParameters.swift#keyParameters"
         ],
         "relatedConstructs": [
           "M7.7"
@@ -3186,7 +3200,7 @@
         "entryDisposition": "supported",
         "entryRule": "Typed options select behavior, configuration, labels and expected outcomes without changing transitions. Native observations and expectations remain separate.",
         "sources": [
-          "Sources/Compiler/Driver/ModelSourceCompiler.swift#render"
+          "Sources/TLAExport/Module/ExportedConfiguration.swift#render"
         ],
         "relatedConstructs": [
           "I2",
@@ -3306,7 +3320,7 @@
         "entryRule": "The installed plugin and standalone exporter must receive the matching linked metatypes. This composition entry is not a second model language.",
         "sources": [
           "Sources/ModelExpansion/TLAModelPlugin.swift#public macro TLAModelPlugin",
-          "Sources/Compiler/Driver/ModelSourceCompiler.swift#parseAndVerify"
+          "Sources/Compiler/Driver/ModelSourceCompiler.swift#parseForExpansion"
         ],
         "relatedConstructs": [],
         "testLeads": [
@@ -3348,8 +3362,7 @@
         "entryDisposition": "supported",
         "entryRule": "Target fields resolve by declaration, optional configuration accompanies State, and formalProjection is the structural conversion boundary.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#parseStructRefinements",
-          "Sources/Compiler/Frontend/ModelParser+GeneratedComposition.swift#refinement"
+          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#refinementMapping"
         ],
         "relatedConstructs": [
           "I5b",
@@ -3416,16 +3429,253 @@
         "sources": [
           "Sources/Macros/Macros.swift#public macro _TLAState",
           "Sources/Declarations/Declarations.swift#public macro _TLAFiniteEnum",
-          "Sources/ModelExpansion/ModelExpansion.swift#expandMemberAttributes"
+          "Sources/ModelExpansion/ModelExpansion.swift#expandMemberAttributes",
+          "Sources/Macros/Macros.swift#public macro _TLAProcessWitness"
         ],
         "relatedConstructs": [],
         "testLeads": [
-          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift"
+          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
+          "Tests/SwiftTLATests/Frontend/LinkedProcessWitnessExpansionTests.swift"
         ],
         "remaining": "Retain fixtures as regression evidence while publishing a narrower language inventory. Explicitly decide each former public legacy call before counting it."
+      },
+      {
+        "id": "L08",
+        "family": "Linkage",
+        "placement": "@Owned complete member specification and synchronous composition",
+        "entryDisposition": "supported",
+        "entryRule": "A declared owned instance contributes its full specification, including state, inputs, checked processes and child claims, to the enclosing check. Calls and inline output handlers retain their existing atomic boundary and refusal rolls back the whole attempted turn.",
+        "sources": [
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#read",
+          "Sources/GateCore/MemberReader.swift#carry"
+        ],
+        "relatedConstructs": [
+          "I5ae"
+        ],
+        "testLeads": [
+          "Tests/TestingTests/LinkedOwnershipTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift"
+        ],
+        "currentNote": "Motivation: Store incorporates Checkout and Warehouse in one check. Example: @Owned private(set) var checkout = Checkout(inventory: \\Self.$inventory). Boundary: an owned constructor is an actual separate member; it cannot alias a linked role. IndependentInventoryStore compares two distinct service constructors.",
+        "remaining": "UNQUALIFIED on the integrated revision. Exercise both authored outputs and refusal mid-turn, check all child claims and compare the generated machine's committed transitions with configured TLC."
+      },
+      {
+        "id": "L09",
+        "family": "Linkage",
+        "placement": "@Linked constructors, required links, forwarding and configuration",
+        "entryDisposition": "supported",
+        "entryRule": "A constructor in the declaration or authored initializer creates an instance. A typed declaration without a constructor requires a compatible immutable projected key-path binding at each use. Follow forwarded requirements to the actual constructor; no new state, queue, handler or forwarding turn is introduced. Settings remain ordinary typed configuration.",
+        "sources": [
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#member",
+          "Sources/GateCore/Gate+ModelInitializer.swift#initialization",
+          "Sources/ModelExpansion/ModelInitializers.swift#modelInitializers",
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#SystemLinkReference",
+          "Sources/GateCore/MemberReader.swift#route",
+          "Sources/GateCore/MemberReader.swift#carry"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/TestingTests/InjectedLinksTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/InjectedOneWayTests.swift",
+          "Tests/GateTests/InjectedOneWayTLCTests.swift",
+          "Tests/TestingTests/LinkedAliasTests.swift",
+          "Tests/TestingTests/ForwardedRetirementTests.swift"
+        ],
+        "currentNote": "Motivation: two Store clients share one stock position; a ChimeShop forwards its dependency without a forwarding delivery. Example: @Linked var inventory: Inventory, with Checkout(inventory: \\Self.$inventory) at its owner. MeterOwner initializes a configured service alongside owner state. InjectedLinksFixtures.swift retains ordinary SwiftUI @Binding beside the real @Linked macro. New test leads exercise one physical FIFO shared by direct and forwarded one-way requirements and directed aliases with the exact caller hops preserved, including tampered hop rejection and caller retirement before or after service.",
+        "remaining": "UNQUALIFIED. Compile the actual client, exercise constructor and forwarding routes in public dispatch and ordinary #check, and compare configured TLA+ graph labels and queues. Exercise unbound roots, cycles, wrong root or model type, and reconstruction of configuration and bindings from snapshots."
+      },
+      {
+        "id": "L10",
+        "family": "Linkage",
+        "placement": "Invalid required-link declarations and binding expressions",
+        "entryDisposition": "rejected",
+        "entryRule": "A missing, ambiguous, cyclic or mismatched binding cannot start a checked machine. Reject a capacity on a required link, a second construction, a non-linked target, or a key path whose declaring root is not the enclosing model.",
+        "sources": [
+          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#member",
+          "Sources/GateCore/Gate+LinkedBindings.swift#LinkedBinding"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/InjectedLinksTests.swift"
+        ],
+        "currentNote": "Motivation: an unbound Checkout must not silently acquire a private Inventory. Boundary: Checkout() and Checkout(inventory: \\Other.$inventory) are rejected when the requirement has no constructor. @Linked(capacity: 2) var inventory: Inventory is a rejected requirement; set capacity at the actual owner.",
+        "remaining": "UNQUALIFIED. Compare attached-macro and gate diagnostics at the declaration and offending expression, including double construction, cycle, mismatched type and computed paths. No formal graph exists for a rejected composition."
+      },
+      {
+        "id": "L11",
+        "family": "Linkage",
+        "placement": "Strict message-only linked I/O, including claims",
+        "entryDisposition": "supported",
+        "entryRule": "A holder or a client with a bound requirement sends a typed Void action through the projected door. Only the declaring owner observes an ordinary output in its declared handler. A checked process can instead await a typed result. Claims can use delivered values in local state; whole private state remains checked within the linked member itself.",
+        "sources": [
+          "Sources/Macros/Macros.swift#Linked",
+          "Sources/GateCore/MemberReader.swift#send",
+          "Sources/SwiftTLA/Checker/LinkedDoor.swift#send",
+          "Sources/CheckedModel/Stmt.swift#send",
+          "Sources/GateCore/MemberReader.swift#route"
+        ],
+        "relatedConstructs": [
+          "I5ae"
+        ],
+        "testLeads": [
+          "Tests/GateTests/LinkedMemberExportTests.swift",
+          "Tests/TestingTests/InjectedLinksTests.swift",
+          "Tests/TestingTests/LinkedOwnershipTests.swift",
+          "Tests/GateTests/InjectedSendGateTests.swift",
+          "Tests/TestingTests/InjectedOneWayTests.swift",
+          "Tests/GateTests/InjectedOneWayTLCTests.swift"
+        ],
+        "currentNote": "Motivation: a doorbell observes count via CountReply rather than reading a chime's state. Example: try $service.send(.ring), paired at the declaring owner with @Outputs(of: \\Self.$chime). Check a member-local count invariant within its own declaration. An unresolved required send carries its checked message and lexical bindings to the enclosing owner. The new Gate test lead checks a conditional Int payload from a local binder against the actual inbox type and field, while the native and independent graph leads use a mixed one-way/result-bearing service without a phantom return queue.",
+        "remaining": "UNQUALIFIED. Test generated public sends and receives, including false guards, delivery delays and refusal, in configured concrete reference and native graphs."
+      },
+      {
+        "id": "L12",
+        "family": "Linkage",
+        "placement": "Reading the private state of a linked member",
+        "entryDisposition": "rejected",
+        "entryRule": "A linked member is accessed through checked typed I/O. Direct field reads, look(...) of a projected private field, and reads from claims or initializers cannot synthesize observations that bypass a delivery.",
+        "sources": [
+          "Sources/Macros/Macros.swift#Linked",
+          "Sources/GateCore/ModelReader.swift#readClaim"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/GateTests/LinkedMemberExportTests.swift"
+        ],
+        "currentNote": "Motivation: a confirmation cannot precede receipt of the actual chime message. Boundary: look($chime.heard), self.$chime.heard, and ($chime).heard are rejected. Express observable claims with confirmation recorded by the real handler.",
+        "remaining": "UNQUALIFIED. Gate mutation test leads cover several claim spellings. Check attached macro and initializer diagnostics and migrate remaining observations; no formal graph is produced for these rejected expressions."
+      },
+      {
+        "id": "L13",
+        "family": "Linkage",
+        "placement": "Typed directed return from @Action through a checked process suspension",
+        "entryDisposition": "supported",
+        "entryRule": "An accepted synchronous result action evaluates its typed result at the actual return point. Awaiting it in a process sends the argument values and real caller address, suspends the caller, serves the request, and delivers the result to that caller's checked waiting slot. Resume on a separate scheduled turn. The result is not broadcast or handled as an ordinary output.",
+        "sources": [
+          "Sources/CheckedModel/ProcessPlan.swift#Call",
+          "Sources/GateCore/LinkedDelivery.swift#request",
+          "Sources/GateCore/LinkedDelivery.swift#dispatch",
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#returning",
+          "Sources/CheckedModel/ProcessPlan.swift#formalName"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/LinkedProcessWitnessTests.swift",
+          "Tests/SwiftTLATests/Frontend/RenamedLinkedOperationTests.swift",
+          "Tests/TestingTests/LinkedAliasTests.swift",
+          "Tests/TestingTests/ForwardedRetirementTests.swift",
+          "Tests/SwiftTLATests/Frontend/LinkedProcessWitnessExpansionTests.swift"
+        ],
+        "currentNote": "Motivation: last-unit Inventory must answer the actual Checkout or Warehouse requester. Example: reserved = try await inventory.reserve(); answered = true in an instance process and let accepted = try await inventory.reserve(); try await finish(accepted: accepted) in a static process. Both clients can win but both cannot win the same unit. MeterOwner exercises Int arguments and result, retained sample and repeated calls. Boundary: false is a successfully delivered result; a guard refusal or blocked queue delivers no synthesized false. The checked process formal name and turn identity also identify routed calls. Test leads cover renamed typed operations, alias hops with tampered-address mutations, and reachable requests distinguished from lexical witnesses.",
+        "remaining": "UNQUALIFIED. Compare complete generated concrete, reduced and configured TLC graphs with caller identities present, including two identical requests, both winner orders, repeated awaits, reversed responses, false, refused and trapped actions, queue admission, caller removal and ID reuse."
+      },
+      {
+        "id": "L14",
+        "family": "Linkage",
+        "placement": "Invalid directed-return invocations",
+        "entryDisposition": "rejected",
+        "entryRule": "Reject an unawaited linked value call, a one-way send to a result action, incorrect arguments, wrong result types, missing returns, and suspension inside an atomic action or step. A standalone public door send has no process return recipient.",
+        "sources": [
+          "Sources/CheckedModel/Model.swift#Action",
+          "Sources/GateCore/LinkedDelivery.swift#request",
+          "Sources/SwiftTLA/Checker/LinkedDoor.swift#send"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/GateTests/DirectedCallExportTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/InjectedSendGateTests.swift#requiredValueActionMustBeAwaited"
+        ],
+        "currentNote": "Motivation: a false or unused reservation result must not accidentally complete a different process. Boundary: reserved = try inventory.reserve() and try $inventory.send(.reserve) are rejected; the direct LinkedDoor send also requires a caller for a result action. The injected send mutation replaces a Void input with a result-bearing Int action of the same input type, expecting the await diagnostic at the actual message.",
+        "remaining": "UNQUALIFIED. Verify source diagnostics at the call or return with actual attached macro clients, wrong result type, incomplete alternatives, awaiting a Void operation and unsupported async calls in atomic actions. Verify the public door error separately."
+      },
+      {
+        "id": "L15",
+        "family": "Linkage",
+        "placement": "An action emits ordinary outputs and a directed return",
+        "entryDisposition": "supported",
+        "entryRule": "After an accepted invocation, ordinary events enter the service's actual outbox in authored order and the directed return follows. Deliver each separately, ordinary outputs to the declaring parent handler and the result to the original waiting slot. Queue capacity applies to the whole accepted batch; rejected admission commits no action writes or effects.",
+        "sources": [
+          "Sources/GateCore/LinkedDelivery.swift#ordinary",
+          "Sources/GateCore/LinkedDelivery.swift#reply",
+          "Sources/GateCore/LinkedDelivery.swift#enqueue",
+          "Sources/GateCore/LinkedDelivery.swift#authoredOutput"
+        ],
+        "relatedConstructs": [
+          "I5ae"
+        ],
+        "testLeads": [
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/GateTests/LinkedMemberExportTests.swift"
+        ],
+        "currentNote": "Motivation: the configured Meter service publishes a measurement to its owner while returning the value to its client. Example: outputs.measured(value: result); return result. A repeated request expects both values, two owner events, and the final total. Boundary: an ordinary event is never a directed result or a substitute for one.",
+        "remaining": "UNQUALIFIED. Run typed event plus result through actual client and actor, compare ordered complete edge labels with configured formal execution, and exercise an outbox full on entry, an intrinsically overfull batch, and spontaneous ordinary outputs."
+      },
+      {
+        "id": "L16",
+        "family": "Linkage",
+        "placement": "Default finite linked reduction, concrete witness replay and declared ownership",
+        "entryDisposition": "conditional",
+        "entryRule": "Whole checked composition discovers actual owners, producers and consumers before local exploration. An eligible finite validated strong relation may reduce its private state while preserving all labeled requests, replies and internal transitions. Shared instances retain one position, one pair of queues and actual caller addresses; unsupported checks use the concrete graph within the same resource budget.",
+        "sources": [
+          "Sources/SwiftTLA/Checker/LinkedDiscovery.swift#LinkedSearch",
+          "Sources/SwiftTLA/Checker/LinkedRelation.swift#defect",
+          "Sources/SwiftTLA/Checker/LinkedTopology.swift#validateRoutes",
+          "Sources/TLAExport/Module/LinkedEncoding.swift#decode"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/TestingTests/LinkedOwnershipTests.swift",
+          "Tests/TestingTests/LinkedOwnershipEvidenceTests.swift",
+          "Tests/TestingTests/LinkedReductionTests.swift",
+          "Tests/TestingTests/DirectedCallsTests.swift",
+          "Tests/SwiftTLATests/Semantics/LinkedBoundaryTests.swift#nestedRefusalExport"
+        ],
+        "currentNote": "Motivation: hide unused service detail without losing transport behavior. Examples: ThreeLevels contracts nested chime and relay roles; SharedStock has two producers with one stock position and SeparateStock declares distinct positions. Boundary: stale descendant, omitted producer, cloned stock, redirected reply, excess capacity or tampered directed recipient invalidates the affected evidence. The nested refusal export test lead supplies independently listed concrete relay records and requires the reduced refusal invariant to read the class witness for nested queues; it also checks a six-state configured TLC run when available.",
+        "remaining": "UNQUALIFIED. Record independently matched full labeled starts and transitions, per-level/root costs, concrete fallback, both caller orders, concrete public replay, and configured formal parity on the integrated revision. The test sources are leads, not executed observations."
       }
     ],
     "entryMacros": [
+      {
+        "file": "Sources/Macros/Macros.swift",
+        "line": 135,
+        "signature": "public macro Owned() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"OwnedMacro\")",
+        "cases": [
+          "L08",
+          "L09",
+          "L10"
+        ]
+      },
+      {
+        "file": "Sources/Macros/Macros.swift",
+        "line": 149,
+        "signature": "public macro Linked(capacity: Int = 1) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"LinkedMacro\")",
+        "cases": [
+          "L09",
+          "L10",
+          "L11",
+          "L12",
+          "L13",
+          "L14",
+          "L15",
+          "L16"
+        ]
+      },
+      {
+        "file": "Sources/Macros/Macros.swift",
+        "line": 158,
+        "signature": "public macro Outputs<Root, Member>(of member: KeyPath<Root, Member>) = #externalMacro(module: \"SwiftTLAModelPlugin\",",
+        "cases": [
+          "L08",
+          "L11",
+          "L15"
+        ]
+      },
       {
         "file": "Sources/Declarations/Declarations.swift",
         "line": 7,

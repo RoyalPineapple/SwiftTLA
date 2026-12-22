@@ -1,18 +1,14 @@
-import SwiftTLACompilerSupport
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 
 struct IndependentAtomicStepTests {
-    private var sourceTypes: SourceTypeMetadata {
-        .init(enums: [parserTestEnum("Step", cases: ["next": .string("next"), "other": .string("other")])])
-    }
-
-    /// The model named `name` in `source`, read as the macro reads it.
-    private func model(_ name: String, _ source: String) throws -> CompiledModel {
-        try CompiledModel(source: source, declarationNamed: name)
+    private func model(_ name: String, _ source: String) throws -> Model {
+        try checkedModel(source: source, declaration: name)
     }
 
     @Test("independent integer overflow retains an earlier write even when a later assignment replaces it")
@@ -29,19 +25,21 @@ struct IndependentAtomicStepTests {
                     unread = 0
                 }
             }
-            """).program
-        let output = try program.renderModule()
-        let failures = output.evaluationFailureDeclarations
-        try #require(failures.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0 == ") })
-        let before = try #require(failures.first { $0.hasPrefix("__SwiftTLAOverflowBefore0 == ") })
-        let action = try #require(program.behavior.actions.first)
-        guard case .define(.write(let binder, _, _), _, _) = action.body else {
-            Issue.record("Expected the scheduled write of 7")
-            return
-        }
-        let name = try #require(program.binderNames[binder])
+            """)
+        let output = try program.exportedForComparison()
+        let action = try #require(output.identifiers.actions.first { $0.value == "next" }).key
+        let report = try #require(output.checks.actionFailure[action]).text
+        let writes = try #require(output.checks.actionBefore[action]).text
+        let sites = try #require(output.checks.actionSites[action]).text
+        let rows = output.tla.split(separator: "\n")
+        let operands = try #require(rows.first { $0.hasPrefix("\(report) == ") })
+        #expect(operands.contains(#""integerOverflow.addition", <<total, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>>>"#))
+        let before = try #require(rows.first { $0.hasPrefix("\(writes) == ") })
         let seven = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 7>>"#
-        #expect(before == "__SwiftTLAOverflowBefore0 == (IF __SwiftTLAOverflowFailure0 THEN (LET \(name) == \(seven) IN <<\(name)>>) ELSE <<>>)")
+        let binding = try #require(before.firstMatch(of: #/LET (__write[0-9]*) == /#))
+        #expect(before == "\(writes) == LET \(binding.1) == \(seven) IN <<\(binding.1)>>")
+        let site = try #require(rows.first { $0.hasPrefix("\(sites) == ") })
+        #expect(site.contains("site |-> 1, target |-> 1, before |-> <<[binding |-> 0, target |-> 0]>>"))
     }
 
     @Test("per-instance fairness on typed independent steps retains each action binding")
@@ -60,16 +58,15 @@ struct IndependentAtomicStepTests {
                 }
             }
             """)
-        #expect(compiled.parsedSpecification.fairness == [.weakFairnessEachAction("next"), .strongFairnessEachAction("other")])
-        let module = try compiled.program.renderModule().renderedModuleSource
-        #expect(module.contains("(\\A member \\in"))
-        #expect(module.contains(": WF_"))
-        #expect(module.contains(": SF_"))
+        #expect(compiled.actions.map(\.fairness) == [.weakEach, .strongEach])
+        let module = try compiled.exportedForComparison().tla
+        #expect(module.contains(#"(\A member \in {1, 2} : WF_value(next(member)))"#))
+        #expect(module.contains(#"(\A member \in {1, 2} : SF_value(other(member)))"#))
     }
 
     @Test("a fairness rule for each member gives every member one obligation over the step disjunction")
     func perMemberActionDisjunctionFairness() throws {
-        let program = try model("FairPerMemberDisjunction", """
+        let source = """
             @TLAModel
             struct FairPerMemberDisjunction {
                 private(set) var value: Int = 0
@@ -90,16 +87,21 @@ struct IndependentAtomicStepTests {
                     .strong(anyOf: [.next(member: member), .other(member: member)])
                 }
             }
-            """).program
-        let obligations = try program.renderModule().renderedModuleSource
-            .split(separator: "\n").filter { $0.contains("WF_") || $0.contains("SF_") }
-        #expect(obligations.count == 2)
-        for obligation in obligations {
-            #expect(obligation.contains("\\A "))
-            #expect(obligation.contains("next("))
-            #expect(obligation.contains("other("))
-            #expect(obligation.contains(" \\/ "))
+            """
+        let program = try model("FairPerMemberDisjunction", source)
+        let module = try program.exportedForComparison().tla
+        #expect(program.fairnessGroups.map(\.strong) == [false, true])
+        for (group, rule) in [("weakProgress", "WF"), ("strongProgress", "SF")] {
+            let header = try #require(module.split(separator: "\n").first { $0.hasPrefix("\(group)(") })
+            let binder = try #require(header.firstMatch(of: #/\((\w+)\) ==/#)).1
+            #expect(module.contains("\(header)\n    \\/ next(\(binder))\n    \\/ other(\(binder))\n"))
+            #expect(module.contains("(\\A \(binder) \\in {1, 2} : \(rule)_value(\(group)(\(binder)))"))
         }
+        let changed = source.replacingOccurrences(of: "func other(@In(Set<Int>([1, 2]))", with: "func other(@In(Set<Int>([1, 3]))")
+        try #require(changed != source)
+        let invalid = Gate.check(source: changed, file: "FairPerMemberDisjunction.swift")
+        #expect(invalid.models.isEmpty)
+        #expect(invalid.diagnostics.contains { $0.message.contains("same population") })
     }
 
     @Test("strong anyOf fairness exports one strong disjunction obligation")
@@ -116,22 +118,22 @@ struct IndependentAtomicStepTests {
                 @Fairness var progress: FairnessRule<Action> { .strong(anyOf: [.next, .other]) }
             }
             """)
-        #expect(compiled.parsedSpecification.fairness == [.strongFairnessActionGroup(["next", "other"])])
-        let program = compiled.program
-        let obligations = try program.renderModule().renderedModuleSource
-            .split(separator: "\n").filter { $0.contains("SF_") }
-        #expect(obligations.count == 1)
-        #expect(obligations[0].contains("next \\/ other"))
+        let group = try #require(compiled.fairnessGroups.first)
+        #expect(group.strong && group.actions == [0, 1])
+        let module = try compiled.exportedForComparison().tla
+        #expect(module.components(separatedBy: "SF_").count == 2)
+        #expect(module.contains("SF_value(progress)"))
+        #expect(module.contains("progress ==\n    \\/ next\n    \\/ other\n"))
     }
 
     @Test("top-level steps preserve ordered writes without generated control state")
     func independentExecution() throws {
-        let source = try syntaxSource(IndependentAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift")
-        #expect(source.sourceAlgorithms.isEmpty)
-        #expect(source.sourceAtomicSteps.count == 5)
-        let compilation = try source.compile()
-        #expect(compilation.layout.variables.map(\.declaration.name) == ["value", "copied"])
-        #expect(compilation.semantics.behavior.actions.map(\.declaration.name) == ["advance", "reset", "choose", "blocked", "rollback"])
+        let path = "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift"
+        let source = try String(contentsOf: testSourceFile(path), encoding: .utf8)
+        let checked = try model("IndependentAtomicSteps", source)
+        #expect(checked.processes.isEmpty)
+        #expect(checked.fields.map(\.name.swift) == ["value", "copied"])
+        #expect(checked.actions.map(\.name.swift) == ["advance", "reset", "choose", "blocked", "rollback"])
         var machine = try IndependentAtomicSteps.Machine.makeMachine()
         #expect(try !machine.isEnabled(.reset))
         #expect(try !machine.isEnabled(.blocked))
@@ -158,11 +160,27 @@ struct IndependentAtomicStepTests {
         #expect(Set(choices.map { $0.target.state.value }) == [1, 2])
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try renderCorpusValidation(scenario)
-        #expect(rendered.tlaBundle.tla.contains("__step_assert_advance_0"))
+        #expect(rendered.tlaBundle.cfg.contains("INVARIANT advance_defined"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
-        let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let expectedModule = try program.renderModule().renderedModuleSource
-        #expect(expectedModule == rendered.tlaBundle.tla)
+        let path = "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift"
+        let file = testSourceFile(path)
+        let checked = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(checked.diagnostics.isEmpty)
+        let exported = try #require(checked.models.first).exportedForComparison()
+        #expect(exported.tla == rendered.tlaBundle.tla)
+        #expect(rendered.invariantNames.contains("__step_assert_advance_0"))
+        let checks = try #require(exported.checks.assertionChecks.first { $0.key.text == "advance" }?.value)
+        try #require(checks.count == 1)
+        let assertion = checks[0].text
+        #expect(rendered.violationOperator(for: "__step_assert_advance_0") == assertion)
+        #expect(rendered.tlaBundle.cfg.contains("INVARIANT \(assertion)\n"))
+        let rows = rendered.tlaBundle.tla.split(separator: "\n")
+        for name in ["advance_defined", assertion] {
+            let condition = try #require(rows.first { $0.hasPrefix("\(name) == value < 2 => ") })
+            let names = condition.matches(of: #/LET (__write[0-9]*) == /#).map { $0.1 }
+            try #require(names.count == 2)
+            #expect(names[0] != names[1])
+            #expect(condition.contains("LET \(names[0]) == value + 1 IN LET \(names[1]) == \(names[0]) IN \(names[0]) <= 2"))
+        }
     }
 }

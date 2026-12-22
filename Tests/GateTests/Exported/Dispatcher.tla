@@ -17,14 +17,14 @@ worker_receive_defined == LET worker_inbox_before == worker_inbox IN Len(worker_
 worker_work ==
     /\ worker.position = "work"
     /\ worker.ready
-    /\ worker' = [[worker EXCEPT !.done = TRUE] EXCEPT !.position = "finished"]
+    /\ worker' = [[worker EXCEPT !.done = TRUE] EXCEPT !.position = "Done"]
     /\ UNCHANGED <<worker_inbox, position>>
 
-start == LET worker_inbox_before2 == worker_inbox IN position = "start" /\ (Len(worker_inbox_before2) = 0 \/ (Len(Append(worker_inbox, [wake |-> <<>>])) <= Len(worker_inbox_before2) \/ Len(Append(worker_inbox, [wake |-> <<>>])) <= 1)) /\ worker_inbox' = Append(worker_inbox, [wake |-> <<>>]) /\ position' = "finished" /\ UNCHANGED worker
+start == LET worker_inbox_before2 == worker_inbox IN position = "start" /\ (Len(worker_inbox_before2) = 0 \/ (Len(Append(worker_inbox, [wake |-> <<>>])) <= Len(worker_inbox_before2) \/ Len(Append(worker_inbox, [wake |-> <<>>])) <= 1)) /\ worker_inbox' = Append(worker_inbox, [wake |-> <<>>]) /\ position' = "Done" /\ UNCHANGED worker
 
 Terminating ==
-    /\ worker.position = "finished"
-    /\ position = "finished"
+    /\ worker.position = "Done"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -44,7 +44,7 @@ worker_inbox_takes ==
 NoUnacceptedMessage == worker_inbox = <<>> \/ ENABLED worker_inbox_takes
 
 TypeOK ==
-    /\ worker \in [ready: BOOLEAN, done: BOOLEAN, position: {"work", "finished"}]
-    /\ \A position2 \in DOMAIN worker_inbox : IF DOMAIN worker_inbox[position2] = {"wake"} THEN worker_inbox[position2].wake = <<>> ELSE FALSE
-    /\ position \in {"start", "finished"}
+    /\ worker \in [ready: BOOLEAN, done: BOOLEAN, position: {"work", "Done"}]
+    /\ DOMAIN worker_inbox = 1..Len(worker_inbox) /\ (\A position2 \in DOMAIN worker_inbox : IF DOMAIN worker_inbox[position2] = {"wake"} THEN worker_inbox[position2].wake = <<>> ELSE FALSE)
+    /\ position \in {"start", "Done"}
 ====

@@ -137,15 +137,15 @@ public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Owne
 /// Marks a stored property of a model as a member that runs on its own, reached only through its front door:
 /// `@Linked var chime = Chime()`. The property's getter is locked, so the model's own code cannot call the member or
 /// read it. `$chime.send(.hear)` sends it an action: it waits on the member's wire, and the member takes it later.
-/// The model takes the member's outputs in an `@Outputs(of: \Self.chime)` method, also later. A claim reads the member
-/// with `look($chime.heard)`. The check takes every input at every state, so it covers every order of these steps;
+/// Handle replies in `@Outputs(of: \Self.$chime)`. Claims can use the replies received so far.
+/// Check private state in the member itself. The checker explores every delivery order and
 /// delivery is weakly fair, kept by the actor's round-robin scheduler.
 ///
 /// The member has two queues, each holding one message: its inbox (what `$chime.send` sends) and its outbox (its
 /// outputs on their way to the `@Outputs` method). A step that would overfill one is held back until there is room.
 /// `@Linked(capacity: 2) var chime = Chime()` lets each hold two.
 @attached(accessor, names: named(init), named(get))
-@attached(peer, names: prefixed(_), prefixed(_swiftTLASender_), prefixed(`$`))
+@attached(peer, names: prefixed(_), prefixed(`$`))
 public macro Linked(capacity: Int = 1) = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
 
 /// Marks the method that takes every output of a member: `@Outputs(of: \Self.bell) mutating func bellSaid(_ output:
@@ -242,22 +242,30 @@ public macro Outputs() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Fo
 public macro Refinement(behavior: ModelBehavior = .specification) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Each awaited `@Step` method owns one atomic turn. Give a process family an `@In` parameter.
+/// Each synchronous region of an instance process and each awaited `@Step` method owns one atomic turn.
+/// A static process orders its steps. Give a process family an `@In` parameter.
 /// A procedure needs no mark: an async instance method that awaits steps is one. Await it after a step.
 /// An enabled process runs under weak fairness. This applies to each member of a family.
 /// Use `@Fair(.strong)` on the process for strong fairness or `@Unfair` on a step that can wait forever.
 /// The process is named by its function; `@TLAName("Name") @Process` gives it another TLA+ name.
 @attached(peer)
-public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+@attached(body)
+public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessMacro")
+
+/// The model macro applies this internal witness to an async process procedure with linked calls.
+@attached(body)
+public macro _TLAProcessWitness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessWitnessMacro")
 
 /// The old spellings of a process name and label. Each is an error that shows the new spelling.
 @available(*, unavailable, message: "Write @TLAName(\"Name\") @Process to give the process another TLA+ name.")
 @attached(peer)
+@attached(body)
 public macro Process(_ name: StaticString?, label: StaticString? = nil) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessMacro")
 @available(*, unavailable, message: "Remove label: from @Process. The process is named by its function or by @TLAName.")
 @attached(peer)
-public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+@attached(body)
+public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ProcessMacro")
 
 /// A step where a process may stop forever, like PlusCal's `ncs:-` label:
 /// `@Unfair @Step private func outside(_ id: ID) {}`. The process can wait here forever.

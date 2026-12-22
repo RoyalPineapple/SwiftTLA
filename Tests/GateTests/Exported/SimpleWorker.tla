@@ -17,10 +17,10 @@ begin ==
 finish ==
     /\ position = "finish"
     /\ value' = 2
-    /\ position' = "finished"
+    /\ position' = "Done"
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -28,9 +28,9 @@ Next ==
     \/ finish
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(begin) /\ WF_vars(finish)
+Spec == Init /\ [][Next]_vars /\ WF_vars(begin \/ finish)
 
 TypeOK ==
     /\ value \in Int
-    /\ position \in {"begin", "finish", "finished"}
+    /\ position \in {"begin", "finish", "Done"}
 ====

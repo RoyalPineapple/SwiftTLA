@@ -3,8 +3,7 @@
   "variables": {
     "index": "index",
     "marks": "marks",
-    "position": "position",
-    "selected": "process.selected"
+    "position": "position"
   },
   "actions": {
     "sample": "sample",

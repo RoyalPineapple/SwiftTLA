@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 struct CheckedPayloadTests {
@@ -81,7 +81,7 @@ struct CheckedPayloadTests {
         // Hand count: the start; each order sent and waiting in the inbox (2); each order delivered (2). Edges: the two
         // sends, then one delivery from each waiting state, which records exactly the waiting array.
         #expect(states.count == 5)
-        let received = try states.map { try look($0._systemModel().$receiver.received) }
+        let received = try states.map { try $0._systemModel().$receiver.member.received }
         let sent = try states.map { try $0._systemModel().sender.sent }
         #expect(edges.count == 4)
         var delivered: [[Int]] = []
@@ -107,9 +107,9 @@ struct CheckedPayloadTests {
     @Test func typedWire() throws {
         var machine = try ArrayQueue.Interleaving.makeMachine()
         try machine.step(.send)
-        #expect(try look(machine._systemModel().$receiver.received) == [])
+        #expect(try machine._systemModel().$receiver.member.received == [])
         try machine.step(.deliver_self__send_receiver)
-        #expect(try look(machine._systemModel().$receiver.received) == [1, 1, 2])
+        #expect(try machine._systemModel().$receiver.member.received == [1, 1, 2])
         #expect(try !machine.isEnabled(.deliver_self__send_receiver))
     }
 

@@ -26,6 +26,9 @@ struct SymbolicRecordConstructionModel {
     }
 
     // The run stops at value 4, so the scenario selects no deadlock check.
+}
+
+extension SymbolicRecordConstructionModel {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [.init("configured", label: "Configured", configuration: try .init(start: Payload(value: 2)), checking: [], deadlock: nil)]
     }

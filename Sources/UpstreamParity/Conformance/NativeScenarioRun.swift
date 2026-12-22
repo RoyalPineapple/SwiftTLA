@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLACompiler
 
 package enum ScenarioExpectationError: Error, Equatable, Sendable {
     case unexpectedOutcome(check: ModelCheck, expected: ValidationExpectation, actual: PropertyResult)
@@ -11,7 +10,7 @@ package enum NativeScenarioResult: Sendable {
     case exhausted(NativeModelRun)
     case counterexample(NativeCounterexampleRun)
 
-    package var rendered: RenderedSpecification {
+    package var rendered: any GraphSpecification {
         switch self {
         case .exhausted(let run): run.rendered
         case .counterexample(let run): run.rendered
@@ -38,7 +37,7 @@ package struct NativeScenarioRun: Sendable {
     package let deadlockExpectation: ValidationExpectation?
     package let coverage: ScenarioCheckCoverage
 
-    package init<Scenario: ModelValidationScenario>(_ scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int) throws {
+    package init<Scenario: ModelValidationScenario>(_ scenario: Scenario, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int) throws {
         if case .simulation = scenario.checkingMode {
             throw NativeValidationRunnerError.unavailable("simulation requires sampled validation")
         }

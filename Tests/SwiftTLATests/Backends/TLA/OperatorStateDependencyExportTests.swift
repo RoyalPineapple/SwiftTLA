@@ -1,3 +1,5 @@
+import SwiftTLAGateCore
+import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
 import Testing
@@ -29,12 +31,14 @@ struct OperatorStateDependencyExportTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let (_, _, compilation) = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration)
+        let compilation = try CompiledModel(declaration: declaration).specification
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        let dependencies = invariant.predicate.expression.stateRequirements(operators: compilation.semantics.operators)
-        let expected = compilation.layout.variables.filter { ["progress", "right"].contains($0.declaration.name) }.map(\.id)
-        #expect(expected.count == 2)
-        #expect(dependencies.variables == Set(expected))
+        #expect(invariant.loweredQuery == nil)
+        let model = try #require(Gate.check(declaration: declaration).model)
+        let dependencies = try #require(model.claimDependencies.first { $0.name.swift == "correct" })
+        let fields = dependencies.inputs.fields.map { model.fields[$0.index].name.swift }
+        #expect(Set(fields) == ["progress", "right"])
+        #expect(dependencies.inputs.settings.map { model.settings[$0.index].name.swift } == ["input"])
     }
 
     @Test("Formal checks preserve state dependency through helper calls and recursive parameter demand")
@@ -76,17 +80,39 @@ struct OperatorStateDependencyExportTests {
             ]
         )
 
-        let bundle = try spec.compile().productExport().tlaBundle
-        let lines = bundle.tla.split(separator: "\n")
-        let configLines = bundle.cfg.split(separator: "\n").map(String.init)
+        let compilation = try spec.compile()
+        let invariants = compilation.semantics.behavior.invariants
+        let actual = try invariants.map {
+            try #require($0.loweredQuery).expression.stateRequirements(operators: compilation.semantics.operators)
+        }
+        #expect(actual.map { !$0.variables.isEmpty } == [true, true, false, true])
+        let source = """
+            @TLAModel struct OperatorStateDependency {
+                private(set) var marked = true
+                private var ReadMark: Bool { marked }
+                private var ReadRelay: Bool { ReadMark }
+                private func KeepSecond(_ ignored: Bool, _ used: Bool) -> Bool { used }
+                private func RecurRelay(_ again: Int, _ subject: Bool) -> Bool { RecurOnce(again, subject) }
+                private func RecurOnce(_ again: Int, _ subject: Bool) -> Bool {
+                    if again == 0 { subject } else { RecurOnce(again - 1, subject) }
+                }
+                @Action mutating func ClearMark() { marked = false }
+                @Invariant var ReadsThroughHelper: Bool { ReadRelay }
+                @Invariant var ReadsDemandedArgument: Bool { KeepSecond(true, marked) }
+                @Invariant var IgnoresFirstArgument: Bool { KeepSecond(marked, true) }
+                @Invariant var ReadsThroughRecursion: Bool { RecurRelay(1, marked) }
+                @Temporal var AlwaysReadsMark: TemporalProperty { .always(ReadRelay) }
+            }
+            """
+        let module = try checkedModel(source: source, declaration: "OperatorStateDependency").exported()
+        let lines = module.tla.split(separator: "\n")
+        let configLines = module.configuration.split(separator: "\n").map(String.init)
         #expect(lines.contains("ReadMark == marked"))
         #expect(lines.contains("ReadRelay == ReadMark"))
         #expect(lines.contains("KeepSecond(ignored, used) == used"))
-        #expect(lines.contains {
-            $0.hasPrefix("RECURSIVE ") && $0.contains("RecurRelay(_, _)") && $0.contains("RecurOnce(_, _)")
-        })
-        #expect(lines.contains { $0.hasPrefix("RecurRelay(") && $0.contains(" == RecurOnce(") })
-        #expect(lines.contains { $0.hasPrefix("RecurOnce(") && $0.contains("THEN RecurRelay(FALSE, ") })
+        #expect(lines.contains("RECURSIVE RecurOnce(_, _)"))
+        #expect(lines.contains("RecurRelay(again, subject) == RecurOnce(again, subject)"))
+        #expect(lines.contains { $0.hasPrefix("RecurOnce(") && $0.contains("THEN RecurOnce(again - 1, subject)") })
 
         // A state argument in the first slot has no effect on KeepSecond's result. TLC needs a state-level
         // invariant to retain an initial-state witness, so only that otherwise constant check gets the extra equality.
@@ -94,11 +120,11 @@ struct OperatorStateDependencyExportTests {
             ("ReadsThroughHelper", "ReadRelay", true),
             ("ReadsDemandedArgument", "KeepSecond(TRUE, marked)", true),
             ("IgnoresFirstArgument", "KeepSecond(marked, TRUE)", false),
-            ("ReadsThroughRecursion", "RecurRelay(TRUE, marked)", true),
+            ("ReadsThroughRecursion", "RecurRelay(1, marked)", true),
         ] {
             let invariant = try #require(lines.first { $0.hasPrefix("\(name) == ") })
             #expect(invariant.contains(operand), "\(invariant)")
-            #expect(invariant.contains("/\\ (marked = marked)") == !usesState, "\(invariant)")
+            #expect(invariant.contains("/\\ marked = marked") == !usesState, "\(invariant)")
             #expect(configLines.contains("INVARIANT \(name)"))
         }
         #expect(lines.contains { $0.hasPrefix("ClearMark == ") && $0.contains("marked' = FALSE") })

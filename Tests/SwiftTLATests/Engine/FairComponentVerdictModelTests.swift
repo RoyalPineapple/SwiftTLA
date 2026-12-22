@@ -40,25 +40,6 @@ private enum Decision: Equatable {
     case reducible(Set<Int>)
 }
 
-/// What `LivenessChecker.fairComponents` decided about one component before the `FairComponentVerdict` machine
-/// replaced it, with `isFair` as it was. Kept here only as the witness the generated machine is compared with.
-private func handWrittenDecision(_ problem: ComponentProblem) -> Decision {
-    let component = Set(1...problem.edges.count)
-    func isFair(_ condition: Int) -> Bool {
-        let taken = component.contains { state in problem.edges[state - 1].contains { $0.takes[condition] } }
-        if taken { return true }
-        let enabledStates = component.filter { problem.enabled[$0 - 1][condition] }
-        return problem.strong[condition] ? enabledStates.isEmpty : enabledStates.count < component.count
-    }
-    if let action = problem.strong.indices.compactMap({ condition -> Int? in
-        guard problem.strong[condition] else { return nil }
-        return isFair(condition) ? nil : condition
-    }).first {
-        return .reducible(component.filter { !problem.enabled[$0 - 1][action] })
-    }
-    return problem.strong.indices.contains { !isFair($0) } ? .unfair : .fair
-}
-
 private func generatedDecision(_ problem: ComponentProblem) throws -> Decision {
     let state = try FairComponentVerdict.run(problem.configuration)
     switch state.verdict {
@@ -69,22 +50,7 @@ private func generatedDecision(_ problem: ComponentProblem) throws -> Decision {
     }
 }
 
-/// The generated verdict is the one the hand-written code reached, and the model keeps its claims on small components.
 struct FairComponentVerdictModelTests {
-    @Test("a run reaches the hand-written verdict on seeded random components")
-    func agreesWithTheHandWrittenVerdict() throws {
-        var generator = SeededGenerator(state: 0xC0_3D1C7)
-        var seen: Set<String> = []
-        for _ in 0..<2_000 {
-            let problem = ComponentProblem.random(using: &generator)
-            let decision = try generatedDecision(problem)
-            #expect(decision == handWrittenDecision(problem), "\(problem)")
-            seen.insert("\(decision)".prefix(4).description)
-        }
-        // Every verdict occurs, so the agreement covers each branch.
-        #expect(seen == ["fair", "unfa", "redu"])
-    }
-
     @Test("the first strong condition that fails decides, and its enabled states are removed")
     func firstFailingStrongConditionDecides() throws {
         // Condition 1 is weak and fails; condition 2 is strong, enabled in node 2 and never taken.

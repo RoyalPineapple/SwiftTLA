@@ -3,18 +3,20 @@ import SwiftSyntax
 /// The one list of marks and model words the reader knows.
 enum Vocabulary {
     static let library = "TLALibrary"
+    static let shared = "TLAShared"
     static let model = "TLAModel"
     static let action = "Action"
-    static let invariant = "Invariant"
-    static let constraint = "Constraint"
-    static let actionConstraint = "ActionConstraint"
-    static let reachable = "Reachable"
-    static let assumption = "Assumption"
-    static let temporal = "Temporal"
+    static let invariant = Gate.CheckingRole.invariant.rawValue
+    static let constraint = Gate.CheckingRole.constraint.rawValue
+    static let actionConstraint = Gate.CheckingRole.actionConstraint.rawValue
+    static let reachable = Gate.CheckingRole.reachable.rawValue
+    static let assumption = Gate.CheckingRole.assumption.rawValue
+    static let temporal = Gate.CheckingRole.temporal.rawValue
     static let refinement = "Refinement"
     static let domain = "In"
-    static let symmetry = "Symmetry"
-    static let fairness = "Fairness"
+    static let stateView = Gate.CheckingRole.stateView.rawValue
+    static let symmetry = Gate.CheckingRole.symmetry.rawValue
+    static let fairness = Gate.CheckingRole.fairness.rawValue
     static let fair = "Fair"
     static let unfair = "Unfair"
     static let process = "Process"

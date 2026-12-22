@@ -48,7 +48,6 @@ package enum EvalError: Error, CustomStringConvertible, Equatable, Sendable {
     case emptySequence
     case recursionDepthExceeded(Int)
     case transitionPredicateRequiresGeneratedChecking
-    case registersRequireGeneratedChecking
     case printTRequiresGeneratedEvaluation
 
     package var description: String {
@@ -89,8 +88,6 @@ package enum EvalError: Error, CustomStringConvertible, Equatable, Sendable {
         case .recursionDepthExceeded(let limit): return "Evaluation exceeded recursive depth \(limit)"
         case .transitionPredicateRequiresGeneratedChecking:
             return "Transition predicates require generated native checking with both states"
-        case .registersRequireGeneratedChecking:
-            return "Checking registers require the generated native run context"
         case .printTRequiresGeneratedEvaluation:
             return "PrintT requires a generated native evaluation with an output recorder"
         }

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACheckedModel
 import Testing
 import UpstreamParity
 @testable import SwiftTLACompiler
@@ -52,6 +53,16 @@ struct CompileAssumptionTests {
         }
     }
 
+    @Test("The checked insertion still distinguishes operands of the same type")
+    func checkedInsertionOperands() throws {
+        let original = try CheckedTurn(source: Source.model, declaration: Source.modelName)
+        let alternate = try CheckedTurn(source: alternateOperand(), declaration: Source.modelName)
+        #expect(original.bundle.tla != alternate.bundle.tla)
+        #expect(try original.arithmetic("fails") == [.intAdd])
+        #expect(try original.safety("fails") != "TRUE")
+        #expect(try original.before("fails") != original.failure("fails"))
+    }
+
     @Test("Pinned TLC distinguishes each labeled insertion, rollback and a different same-type operand",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredInsertion() throws {
@@ -91,27 +102,19 @@ struct CompileAssumptionTests {
     }
 
     private func runProbe(model source: String, id: String) throws -> (outcome: TLCExecutionOutcome, output: String) {
-        let model = try CompiledModel(source: source, declarationNamed: Source.modelName)
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(source: source, declaration: Source.modelName)
+        let bundle = turn.bundle
         guard case .compiled(_, _, let dependencies) = bundle.provenance else {
             throw ProbeError.missingCompilerDependencies
         }
 
-        func action(_ name: String) throws -> String {
-            try #require(rendered.actions.first { $0.sourceName == name && $0.arguments.isEmpty }).emittedInvocationName
-        }
         func number(_ integer: Int) -> String {
             bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(integer) : String(integer)
         }
 
-        let failure = try #require(rendered.actions.first { $0.sourceName == "fails" && $0.arguments.isEmpty })
-        let moduleOutput = try model.program.renderModule()
-        let sites = try #require(moduleOutput.orderedActionFailures[failure.emittedBaseName])
-        try #require(sites.count == 1)
-        let overflow = sites[0]
-        try #require(overflow.operation == "addition")
-        let operands = try #require(overflow.operands)
+        try #require(try turn.arithmetic("fails") == [.intAdd])
+        let safe = try turn.safety("fails")
+        let overflow = try turn.failure("fails")
         let name = "InsertionAssumptionProbe"
         let module = #"""
             ---- MODULE \#(name) ----
@@ -119,9 +122,9 @@ struct CompileAssumptionTests {
             VARIABLE arrived
             ProbeInit == Init /\ arrived = "entry"
             ProbeNext ==
-                \/ \#(try action("ordered")) /\ arrived' = "ordered"
-                \/ \#(try action("reordered")) /\ arrived' = "reordered"
-                \/ \#(try action("flag")) /\ arrived' = "flag"
+                \/ \#(try turn.action("ordered")) /\ arrived' = "ordered"
+                \/ \#(try turn.action("reordered")) /\ arrived' = "reordered"
+                \/ \#(try turn.action("flag")) /\ arrived' = "flag"
             ExpectedStates ==
                 /\ spare = \#(number(47))
                 /\ maximum = \#(number(Int.max))
@@ -132,9 +135,9 @@ struct CompileAssumptionTests {
                         [] arrived = "flag" -> count = \#(number(0)) /\ seen = {\#(number(0))} /\ flags = {FALSE, TRUE}
                         [] OTHER -> FALSE
             ExpectedOverflow ==
-                /\ ~ENABLED \#(try action("fails"))
-                /\ \#(overflow.predicate) = ready
-                /\ (ready => \#(operands) = <<\#(number(Int.max)), \#(number(1))>>)
+                /\ ~ENABLED \#(try turn.action("fails"))
+                /\ (~\#(safe)) = ready
+                /\ (ready => \#(overflow) = <<"integerOverflow.addition", <<\#(number(Int.max)), \#(number(1))>>>>)
             ExpectedTotal == TLCGet("stats").distinct = 4
             ====
             """#

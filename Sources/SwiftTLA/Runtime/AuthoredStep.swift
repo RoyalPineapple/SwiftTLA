@@ -143,6 +143,44 @@ func _forEachAuthoredSuccessor<Model>(
     }, { try visit($0, log.takeRequests()) })
 }
 
+/// A false `assert` in the machine's copy of an author's step, which stops before the program would.
+struct AssertionFailure: Error {
+    let site: Int
+}
+
+@_documentation(visibility: internal)
+public func _authoredAssertion(_ site: Int, _ condition: Bool) throws {
+    if !condition { throw AssertionFailure(site: site) }
+}
+
+/// Whether assertion `site` holds on every way through `step` that reaches it, one way for each combination of choices.
+/// Another assertion that fails first ends its way: the author's step does not reach this one either.
+@_documentation(visibility: internal)
+public func _assertionHolds<Model>(_ site: Int, in model: Model, _ step: (inout Model) throws -> Void) throws -> Bool {
+    var holds = true
+    try _forEachAuthoredSuccessor(of: model, { model in
+        do { try step(&model) } catch let failure as AssertionFailure {
+            if failure.site == site { holds = false }
+            throw Refused()
+        }
+    }, requests: { _, _ in })
+    return holds
+}
+
+/// Runs `copy`, the machine's copy of the author's step, on `model` with the choices this run of the step takes, before
+/// the step itself runs. A false assertion on this path refuses it: the step has no successor through these choices,
+/// and every other choice keeps its own, as the TLA+ action guards each path. The copy's requests are its own.
+@_documentation(visibility: internal)
+public func _assertionsHold<Model>(on model: Model, _ copy: (inout Model) throws -> Void) throws {
+    var scratch = model
+    do {
+        try _AuthoredEffectLog.$current.withValue(_AuthoredEffectLog()) { try copy(&scratch) }
+    } catch is AssertionFailure {
+        throw Refused()
+    }
+    ChoiceScript.current?.replay()
+}
+
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
     @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?

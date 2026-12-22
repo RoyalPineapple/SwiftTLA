@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// `phase` alternates while `history` counts the steps. `quotient` is `__SwiftTLAView0` in the export.
+/// `phase` alternates while `history` counts the steps. `quotient` selects the same phase in the export.
 @TLAModel
 struct ViewIdentityCounter {
     private(set) var phase: Int = 0
@@ -14,7 +14,9 @@ struct ViewIdentityCounter {
     }
 
     @StateView var quotient: Int { phase }
+}
 
+extension ViewIdentityCounter {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [.init("quotient", checking: [], view: "quotient")]
     }

@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 import Testing
 import SwiftParser
@@ -20,7 +21,7 @@ struct SpecificationSourceAuthorityTests {
         private(set) var links: Links = [.first: .second, .second: .first]
         @Action mutating func stay() throws { try #when(true) }
         """)
-        let verified = try ModelSourceCompiler.parseAndVerify(model)
+        let verified = try ModelSourceCompiler.parseForExpansion(model).model
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "values" })
         #expect(verified.program.variableTypes[variable.id] == .dictionary(.named("Key"), .int))
         let links = try #require(verified.program.layout.variables.first { $0.declaration.name == "links" })
@@ -61,7 +62,7 @@ struct SpecificationSourceAuthorityTests {
             value = selected
         }
         """)
-        let verified = try ModelSourceCompiler.parseAndVerify(model)
+        let verified = try ModelSourceCompiler.parseForExpansion(model).model
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(verified.program.variableTypes[variable.id] == .oneOf(.int, .bool))
     }
@@ -137,7 +138,7 @@ struct SpecificationSourceAuthorityTests {
         }
         \(step)
         """)
-        let program = try ModelSourceCompiler.parseAndVerify(model).program
+        let program = try ModelSourceCompiler.parseForExpansion(model).model.program
         let variable = try #require(program.layout.variables.first { $0.declaration.name == "selected" })
         #expect(variable.formalName == "stored")
         #expect(program.variableTypes[variable.id] == .int)
@@ -150,24 +151,46 @@ struct SpecificationSourceAuthorityTests {
 
     @Test("Tuple shape survives source bindings, state initialization, and invariant locals")
     func invariantLocalsPreserveTypes() throws {
-        let model = try declaration(#"""
-        @TLAName("stored") private(set) var items: [Int] = [1, 2]
-        @TLAName("Length") @Invariant var length: Bool {
-            let sequence = items
-            return sequence.count == 2
+        let source = """
+            @TLAModel struct LengthSource {
+                @TLAName("stored") private(set) var items: [Int] = [1, 2]
+                @TLAName("Length") @Invariant var length: Bool {
+                    let sequence = items
+                    return sequence.count == 2
+                }
+                @Action mutating func stay() throws { try #when(true) }
+            }
+            """
+        let model = try checkedModel(source: source, declaration: "LengthSource")
+        let invariant = try #require(model.claims.first { $0.role == .invariant })
+        #expect(invariant.name.tla == "Length")
+        #expect(invariant.condition.type == .bool)
+        // The local retains the initialized array's shape and resolves .count as a sequence length.
+        guard case .binding(let local, let value, let body) = invariant.condition.kind,
+              case .field(let field) = value.kind,
+              case .apply(.equal, let terms) = body.kind, terms.count == 2,
+              case .apply(.arrayCount, let counted) = terms[0].kind, counted.count == 1,
+              case .local(let read) = counted[0].kind else {
+            Issue.record("Expected an array count through the invariant's local binding.")
+            return
         }
-        @Action mutating func stay() throws { try #when(true) }
-        """#)
-        let program = try ModelSourceCompiler.parseAndVerify(model).program
-        let invariant = try #require(program.behavior.invariants.first)
-        // The local keeps the array's shape, so its count is a sequence length wherever the local binding puts it.
-        var pending = [invariant.predicate.expression]
-        var lengths = 0
-        while let expression = pending.popLast() {
-            if expression.operation == .tupleLength { lengths += 1 }
-            pending += expression.children
+        let items = model.fields[field.index]
+        #expect(items.name.swift == "items")
+        #expect(items.name.tla == "stored")
+        #expect(items.type == .array(.int))
+        guard case .value(let initial) = items.start, case .arrayLiteral(let elements) = initial.kind else {
+            Issue.record("Expected the array's authored starting value.")
+            return
         }
-        #expect(lengths == 1)
+        #expect(elements.map(\.kind) == [.int(1), .int(2)])
+        #expect(value.type == items.type)
+        #expect(model.locals[local.index].name.swift == "sequence")
+        #expect(model.locals[local.index].type == .array(.int))
+        #expect(read == local)
+        #expect(counted[0].type == .array(.int))
+        #expect(terms[0].type == .int)
+        #expect(terms[1].kind == .int(2))
+        #expect(terms[1].type == .int)
     }
 
     @Test("Contextual enum cases cannot resolve through another enum", arguments: [false, true])
@@ -274,7 +297,7 @@ struct SpecificationSourceAuthorityTests {
             let domain = try #require(enums.first?.finiteValues)
             #expect(domain.count == count)
             #expect(enums.first?.cases.map(\.name) == ["first", "second"])
-            if count > 0 { _ = try ModelSourceCompiler.parseAndVerify(declaration) }
+            if count > 0 { _ = try ModelSourceCompiler.parseForExpansion(declaration).model }
         }
     }
 

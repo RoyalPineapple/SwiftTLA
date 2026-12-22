@@ -13,11 +13,16 @@ let package = Package(
   dependencies: [.package(name: "SwiftTLA", path: "../../..")],
   targets: [
     .executableTarget(name: "InvalidEffectRegistration", dependencies: generatedMachineDependencies),
-    .executableTarget(name: "EffectDelegateConsumer", dependencies: generatedMachineDependencies),
+    .executableTarget(
+      name: "EffectDelegateConsumer",
+      dependencies: generatedMachineDependencies,
+      plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
+    ),
     .executableTarget(
       name: "GeneratedTypedSurface",
       dependencies: generatedMachineDependencies,
-      swiftSettings: [.enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])]
+      swiftSettings: [.enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])],
+      plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
     .executableTarget(
       name: "InvalidEffectSessionTransfer",
@@ -90,11 +95,13 @@ let package = Package(
     ),
     .executableTarget(
       name: "ConfiguredPopulationConsumer",
-      dependencies: generatedMachineDependencies + [.product(name: "SwiftTLACompiler", package: "SwiftTLA")]
+      dependencies: generatedMachineDependencies,
+      plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
     .executableTarget(
       name: "ProcessConsumer",
-      dependencies: generatedMachineDependencies
+      dependencies: generatedMachineDependencies,
+      plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     )
   ]
 )

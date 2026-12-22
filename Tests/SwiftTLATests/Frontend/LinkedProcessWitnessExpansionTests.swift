@@ -1,0 +1,191 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+import SwiftSyntaxMacroExpansion
+import SwiftTLA
+import SwiftTLAGateCore
+import Testing
+@testable import SwiftTLAModelExpansion
+@testable import SwiftTLACompiler
+
+struct LinkedProcessWitnessExpansionTests {
+    @Test func returningProcedureWitnessPreservesItsResultType() throws {
+        let source = Parser.parse(source: """
+            @_TLAProcessWitness private mutating func fetch() async throws -> Bool {
+                return try await inventory.reserve()
+            }
+            """)
+        let procedure = try #require(source.statements.first?.item.as(FunctionDeclSyntax.self))
+        let attribute = try #require(procedure.attributes.first?.as(AttributeSyntax.self))
+        let context = BasicMacroExpansionContext()
+        let items = try MacroExpansionHost.ProcessWitnessMacro.expansion(of: attribute, providingBodyFor: procedure, in: context)
+        let witness = try #require(items.compactMap { $0.item.as(FunctionDeclSyntax.self) }.first)
+        #expect(witness.signature.returnClause?.type.trimmedDescription == "Bool")
+        #expect(witness.signature.parameterClause.parameters.map(\.type.trimmedDescription) == ["any Self._SwiftTLAService_inventory"])
+        #expect(witness.body?.statements.first?.item.as(ReturnStmtSyntax.self)?.expression != nil)
+        #expect(items.last?.trimmedDescription == "SwiftTLA._unavailableProcessCall()")
+        #expect(context.diagnostics.isEmpty)
+    }
+
+    // Swift diagnoses statements following return. Keep the original program
+    // here to test the lexical witness and the reachable plan independently.
+    @Test func unreachableAwaitIsCheckedWithoutAllocatingAReplyWire() throws {
+        let source = Parser.parse(source: """
+            @TLAModel
+            struct UnreachableLinkedWitnessStore {
+                @Linked(capacity: 1) var inventory = Inventory()
+                @Linked(capacity: 1) var spare = Inventory()
+                private(set) var reserved = false
+                private(set) var answered = false
+
+                @Process private mutating func buy() async throws {
+                    reserved = try await inventory.reserve()
+                    answered = true
+                    return;
+                    reserved = try await spare.reserve()
+                }
+
+                @Invariant var atomicCompletion: Bool { !reserved || answered }
+                @Reachable var complete: Bool { answered && reserved }
+            }
+            """)
+        let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.witnessServices == ["inventory", "spare"])
+        let plan = try #require(checked.process?.plan)
+        #expect(plan.turns.compactMap { $0.call?.role } == ["inventory"])
+
+        let context = BasicMacroExpansionContext()
+        let buy = try #require(model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.first)
+        let process = try #require(buy.attributes.first?.as(AttributeSyntax.self))
+        let items = try MacroExpansionHost.ProcessMacro.expansion(of: process, providingBodyFor: buy, in: context)
+        let witness = try #require(items.compactMap { $0.item.as(FunctionDeclSyntax.self) }.first)
+        let parameters = witness.signature.parameterClause.parameters
+        #expect(parameters.map(\.type.trimmedDescription) == ["any Self._SwiftTLAService_inventory", "any Self._SwiftTLAService_spare"])
+        let spare = try #require(parameters.last)
+        #expect(witness.body?.statements.last?.trimmedDescription == "reserved = try await \(spare.firstName.text).reserve()")
+
+        let attribute = try #require(model.attributes.first?.as(AttributeSyntax.self))
+        let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: model, conformingTo: [], in: context)
+        let expansion = members.map(\.trimmedDescription).joined(separator: "\n")
+        #expect(context.diagnostics.isEmpty)
+        #expect(expansion.contains("_SwiftTLAService_spare"))
+        #expect(expansion.contains("_awaits_inventory"))
+        #expect(!expansion.contains("_awaits_spare"))
+        #expect(expansion.components(separatedBy: "returningFrom:").count == 2)
+    }
+
+    @Test func onlyProceduresAwaitedByTheProcessMayReachLinkedServices() throws {
+        func model(awaitingHelper: Bool) throws -> StructDeclSyntax {
+            let source = Parser.parse(source: """
+                @TLAModel struct WitnessStore {
+                    @Linked var inventory = Inventory()
+                    @Linked var spare = Inventory()
+                    private(set) var reserved = false
+                    private(set) var spareReserved = false
+
+                    @Process private mutating func buy() async throws {
+                        reserved = try await inventory.reserve()
+                        \(awaitingHelper ? "try await fetchSpare()" : "")
+                    }
+
+                    private mutating func fetchSpare() async throws {
+                        spareReserved = try await spare.reserve()
+                    }
+                }
+                """)
+            return try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        }
+
+        let unrelated = try model(awaitingHelper: false)
+        let checked = Gate.check(declaration: unrelated)
+        #expect(checked.diagnostics.isEmpty)
+        #expect(checked.witnessServices == ["inventory"])
+        let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try WiredSystemSyntax.read(unrelated)
+        }
+        #expect(diagnostic.message == "'spare' is @Linked: the model does not own it, so its own code "
+            + "cannot call it or read it. Send it an action with $spare.send(_:), and take its outputs in an "
+            + "@Outputs method. Mark it @Owned to own it.")
+        #expect(diagnostic.source == "spare")
+
+        let awaited = try model(awaitingHelper: true)
+        let allowed = Gate.check(declaration: awaited)
+        #expect(allowed.diagnostics.isEmpty)
+        #expect(allowed.witnessServices == ["inventory", "spare"])
+        let read = try WiredSystemSyntax.read(awaited)
+        let system = try #require(read)
+        #expect(system.members.map(\.handle) == ["inventory", "spare"])
+    }
+
+    @Test func onlyAProcedureTheProcessReachesReceivesAWitness() throws {
+        let source = Parser.parse(source: """
+            @TLAModel struct UnusedLinkedProcedure {
+                @Linked var chime = Chime()
+                private(set) var rung = false
+
+                @Process private mutating func run() async throws {
+                    try await ring()
+                }
+
+                private mutating func ring() async throws {
+                    rung = try await chime.ring()
+                }
+
+                private func unused() async throws {
+                    try await chime.ring()
+                }
+            }
+            """)
+        let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let mark = try #require(model.attributes.first?.as(AttributeSyntax.self))
+        func attributes(of name: String) throws -> [String] {
+            let method = try #require(model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+                .first { $0.name.text == name })
+            let context = BasicMacroExpansionContext()
+            let attributes = try MacroExpansionHost.ModelMacro.expansion(of: mark, attachedTo: model,
+                providingAttributesFor: method, in: context)
+            #expect(context.diagnostics.isEmpty)
+            return attributes.map(\.trimmedDescription)
+        }
+        #expect(try attributes(of: "ring") == ["@_TLAProcessWitness"])
+        // Gate reports the unreached call. A witness would name a service the model does not declare.
+        #expect(try attributes(of: "unused") == [])
+    }
+
+    @Test func aWitnessedProcedureKeepsTheModelWordPlacementRule() throws {
+        let words = MacroExpansionHost.macros.filter { ["when", "oneOf", "anyOf", "choose", "_TLAProcessWitness"].contains($0.key) }
+        func messages(_ procedure: String) -> [String] {
+            let file = Parser.parse(source: """
+                struct WitnessedWords {
+                    @Linked var chime = Chime()
+                    private(set) var n = 0
+                \(procedure)
+                }
+                """)
+            let context = BasicMacroExpansionContext()
+            _ = file.expand(macroSpecs: words, contextGenerator: { node in
+                BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
+            }, indentationWidth: .spaces(4))
+            return context.diagnostics.map(\.message)
+        }
+        let refusal = "A static process or an async procedure orders its steps. "
+            + "Write `#when` in an instance @Process or a step it awaits."
+        #expect(messages("""
+            private mutating func ring() async throws {
+                try #when(n == 0)
+            }
+            """) == [refusal])
+        #expect(messages("""
+            @_TLAProcessWitness private mutating func ring() async throws {
+                try #when(n == 0)
+                try await chime.ring()
+            }
+            """) == [refusal])
+        #expect(messages("""
+            @_TLAProcessWitness @Process private mutating func run() async throws {
+                try await chime.ring(#choose(from: [1, 2], { $0 > 1 }))
+            }
+            """) == ["Write the test as a trailing closure: `#choose(from: members) { $0 > 1 }`."])
+    }
+}

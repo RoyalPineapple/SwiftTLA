@@ -1,4 +1,6 @@
+import SwiftTLACheckedModel
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -48,17 +50,17 @@ struct CollectionDomainTests {
             enum Transaction: CaseIterable, Sendable { case t1, t2 }
             private static let keys = Set<Key>([.k1, .k2])
             private static let transactionIDs = Set<Transaction>([.t1, .t2])
-            var readKeys: [Transaction: Set<Key>]
-            var tx: Set<Transaction> = []
+            private(set) var readKeys: [Transaction: Set<Key>]
+            private(set) var tx: Set<Transaction> = []
             init() {
                 readKeys = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
             }
             private var transactions: Set<Transaction> { Self.transactionIDs }
             @TLAName("SlotTest") @Process
-            static func transaction(@In(\Self.transactions) id: Transaction) async throws {
+            private static func transaction(@In(\Self.transactions) id: Transaction) async throws {
                 try await start(id)
             }
-            @Step mutating func start(_ id: Transaction) throws {
+            @Step private mutating func start(_ id: Transaction) throws {
                 tx.insert(id)
                 let reads = try #oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
                 readKeys[id] = reads
@@ -66,18 +68,41 @@ struct CollectionDomainTests {
         }
         """#
         let model = try CompiledModel(source: source, declarationNamed: "SlotTest")
-        let start = try #require(model.program.behavior.actions.first { $0.declaration.name == "start" })
-        var domainTypes: [CompiledValueType] = []
-        _ = start.body.map { expression in
-            switch expression.operation {
-            case .setFilter where filtered, .powerSet where !filtered:
-                domainTypes.append(expression.resultType)
-            default: break
-            }
-            return expression
-        }
-        #expect(domainTypes == [.set(.set(.named("Key")))])
         #expect(try !model.nativeMembers().isEmpty)
+        let checked = try checkedModel(source: source, declaration: "SlotTest")
+        let reads = try #require(checked.fields.first { $0.name.swift == "readKeys" })
+        guard case .dictionary(_, .set(let keyType)) = reads.type,
+              case .enumeration(let key) = keyType else {
+            Issue.record("Expected the nominal key type in each transaction's read set")
+            return
+        }
+        #expect(key.name == "Key")
+        #expect(key.cases.map(\.name) == ["k1", "k2"])
+        let start = try #require(checked.actions.first { $0.name.swift == "start" })
+        let choices = start.body.compactMap { statement -> (LocalID, SwiftTLACheckedModel.Expr)? in
+            guard case .pick(let local, let domain, _) = statement else { return nil }
+            return (local, domain)
+        }
+        try #require(choices.count == 1)
+        let (local, domain) = try #require(choices.first)
+        #expect(domain.type == .set(.set(keyType)))
+        #expect(checked.locals[local.index].type == .set(keyType))
+        let powerSet: SwiftTLACheckedModel.Expr
+        if filtered {
+            guard case .quantified(.filter, _, let over, _) = domain.kind else {
+                Issue.record("Expected the filter over the nominal powerset")
+                return
+            }
+            powerSet = over
+        } else {
+            powerSet = domain
+        }
+        #expect(powerSet.type == .set(.set(keyType)))
+        if case .apply(.powerSet, let operands) = powerSet.kind {
+            #expect(operands.map(\.type) == [.set(keyType)])
+        } else {
+            Issue.record("Expected the checked powerset operation")
+        }
     }
 
     @Test("Empty and invalid length domains retain their distinct meanings")
@@ -100,7 +125,7 @@ struct CollectionDomainTests {
             #expect(snapshot.state.row == [9])
             #expect(failures == [.invariant(.Members)])
         }
-        let tla = try compiledFixture(Model.self, in: "CollectionDomainFixtures.swift").render(validation: scenario).tlaBundle.tla
+        let tla = try checkedScenario(scenario, in: "CollectionDomainFixtures.swift").tlaBundle.tla
         #expect(tla.contains("Seq(alphabet)"))
         #expect(tla.contains("SUBSET"))
     }

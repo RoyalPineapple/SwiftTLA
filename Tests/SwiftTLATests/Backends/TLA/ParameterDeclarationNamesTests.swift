@@ -1,3 +1,5 @@
+import SwiftTLAExport
+import UpstreamParity
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
 import Testing
@@ -24,14 +26,14 @@ import Testing
         let trace = try graph.trace(to: violation.key)
         #expect(trace.compactMap(\.action) == [.publish])
         #expect(try trace.map { try machine.formalProjection(of: $0.state).value(for: sequence) } == [.int(0), .int(1)])
-        let generated = try compiledFixture(UpstreamDeclarationNames.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle
-        #expect(generated.tla.contains("CONSTANTS Writers"))
+        let generated = try checkedScenario(scenario, in: "ParameterDeclarationNamesFixtures.swift").tlaBundle
+        #expect(generated.tla.contains("CONSTANT Writers"))
         #expect(generated.tla.contains("next_sequence'"))
         #expect(generated.cfg.contains("CONSTANT Writers = {1, 2}"))
-        let specification = try syntaxSpecification(UpstreamDeclarationNames.self, in: "ParameterDeclarationNamesFixtures.swift")
-        #expect(specification.layout.variables.map(\.formalName) == ["published", "next_sequence"])
-        let parameter = try #require(specification.layout.parameters.first)
-        #expect(specification.bindings.binders[parameter.binder] == "Writers")
+        let program = try compiledFixture(UpstreamDeclarationNames.self, in: "ParameterDeclarationNamesFixtures.swift").program
+        #expect(program.layout.variables.map(\.formalName) == ["published", "next_sequence"])
+        let parameter = try #require(program.layout.parameters.first)
+        #expect(program.binderNames[parameter.binder] == "Writers")
     }
 
     @Test("an exact request identifies its Swift declaration when allocation cannot honor it",
@@ -68,7 +70,7 @@ import Testing
             let machine = try #require(scenario.initialMachines().first)
             #expect(machine.state.fixed == .leader)
             #expect(machine.state.selected == selected)
-            let output = try compiledFixture(ParameterAndModelValueNames.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle
+            let output = try checkedScenario(scenario, in: "ParameterDeclarationNamesFixtures.swift").tlaBundle
             #expect(output.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT Leader = ") } ==
                 ["CONSTANT Leader = \(selected == .leader ? "Leader" : "Other")"])
             let assignments = output.cfg.split(separator: "\n")
@@ -86,59 +88,61 @@ import Testing
 
     @Test("parameter labels appear in typed configuration and compilation reports")
     func exposesParameterDisplayNames() throws {
-        let compiled = try syntaxSpecification(LabeledParametersModel.self, in: "ParameterDeclarationNamesFixtures.swift")
-        #expect(compiled.description.parameters.map(\.name) == ["limit", "enabled"])
-        #expect(compiled.description.parameters.map(\.displayName) == ["Visit limit", "enabled"])
+        let program = try compiledFixture(LabeledParametersModel.self, in: "ParameterDeclarationNamesFixtures.swift").program
+        let parameters = program.layout.parameters.map(\.reference)
+        #expect(parameters.map(\.name) == ["limit", "enabled"])
+        #expect(parameters.map { $0.displayLabel ?? $0.name } == ["Visit limit", "enabled"])
         #expect(LabeledParametersModel.Configuration.displayNames[\LabeledParametersModel.Configuration.limit] == "Visit limit")
         #expect(LabeledParametersModel.Configuration.displayNames[\LabeledParametersModel.Configuration.enabled] == "enabled")
 
         let scenario = try #require(LabeledParametersModel.scenarios().first)
         let machine = try #require(scenario.initialMachines().first)
         #expect(machine.configuration.limit == 1)
-        #expect(try !compiledFixture(LabeledParametersModel.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("Visit limit"))
+        #expect(try !checkedScenario(scenario, in: "ParameterDeclarationNamesFixtures.swift").tlaBundle.tla.contains("Visit limit"))
     }
 
     @Test("changing a parameter label preserves compiled identity",
         arguments: ["limit", "IF", "LET", "CONSTANTS", "TRUE", "FALSE", "BOOLEAN", "STRING"])
     func labelIsPresentationOnly(name: String) throws {
-        func compile(_ label: String) throws -> LoweredModule {
+        func compile(_ label: String) throws -> IRProgram {
             try CompiledModel(fixtureSource: """
             @TLAModel
             struct ParameterIdentity {
                 @TLAName(label: "\(label)") @In(0...2) let \(name): Int
             private(set) var visits = 0
             }
-            """, declarationNamed: "ParameterIdentity").specification
+            """, declarationNamed: "ParameterIdentity").program
         }
         let first = try compile("Visit limit")
         let second = try compile("Maximum visits")
         #expect(first.identity == second.identity)
-        #expect(first.description.parameters.first?.name == name)
-        #expect(first.description.parameters.first?.name == second.description.parameters.first?.name)
-        #expect(first.description.parameters.first?.displayName == "Visit limit")
-        #expect(second.description.parameters.first?.displayName == "Maximum visits")
+        #expect(first.layout.parameters.first?.reference.name == name)
+        #expect(first.layout.parameters.first?.reference.name == second.layout.parameters.first?.reference.name)
+        #expect(first.layout.parameters.first?.reference.displayLabel == "Visit limit")
+        #expect(second.layout.parameters.first?.reference.displayLabel == "Maximum visits")
     }
 
     @Test("An accepted keyword parameter uses its legal constant in declarations and reads",
           arguments: ["IF", "LET", "CONSTANTS", "TRUE", "BOOLEAN", "STRING"])
     func keywordParametersRetainSourceAndFormalNames(name: String) throws {
-        // UNVERIFIED-TEXT: the `ASSUME` line was written for the builder's unnamed assumption.
-        let program = try CompiledModel(fixtureSource: """
+        let source = """
         @TLAModel
         struct KeywordParameter {
             let \(name): Bool
             @Assumption var holds: Bool { \(name) }
         }
-        """, declarationNamed: "KeywordParameter").program
+        """
+        let program = try CompiledModel(fixtureSource: source, declarationNamed: "KeywordParameter").program
         let parameter = try #require(program.layout.parameters.first)
         #expect(parameter.reference.name == name)
         let physical = try #require(program.binderNames[parameter.binder])
         #expect(physical != name && isTLADeclarationName(physical))
 
-        let module = try program.renderModule().renderedModuleSource
+        let module = try checkedModel(source: source, declaration: "KeywordParameter").exported().tla
         let lines = module.split(separator: "\n")
-        #expect(lines.contains("CONSTANTS \(physical)"))
-        #expect(lines.contains("ASSUME \(physical)"))
+        #expect(lines.contains("CONSTANT \(physical)"))
+        #expect(lines.contains("holds == \(physical)"))
+        #expect(lines.contains("ASSUME holds"))
         #expect(!lines.contains("ASSUME \(name)"))
     }
 
@@ -151,9 +155,9 @@ import Testing
             @TLAName(label: "Shared label") let second: Bool
             private(set) var visits = 0
         }
-        """, declarationNamed: "ParameterLabels").specification.description.parameters
+        """, declarationNamed: "ParameterLabels").program.layout.parameters.map(\.reference)
         #expect(parameters.map(\.name) == ["first", "second"])
-        #expect(parameters.map(\.displayName) == ["Shared label", "Shared label"])
+        #expect(parameters.map(\.displayLabel) == ["Shared label", "Shared label"])
     }
 
     @Test("invalid parameter labels fail in an external Swift consumer")

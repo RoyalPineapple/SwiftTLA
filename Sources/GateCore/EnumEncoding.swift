@@ -22,7 +22,7 @@ extension EnumReader {
     /// The finite enum contract admits only a fixed mapping from cases to formal values.
     /// No user code runs while reading the declaration.
     func encode(
-        _ declaration: EnumDeclSyntax, _ cases: [ModelType.Enumeration.Case], finite: Bool, raw: Bool
+        _ declaration: EnumDeclSyntax, _ cases: [ModelType.Enumeration.Case], finite: Bool, raw: Bool, aliases: Bool = false
     ) throws(Refusal) -> [ModelType.Enumeration.Case] {
         let names = Set(cases.map(\.name))
         var seen: Set<String> = []
@@ -51,8 +51,21 @@ extension EnumReader {
                 }
             case "finiteValues" where isStatic:
                 guard binding.accessorBlock == nil, property.bindingSpecifier.tokenKind == .keyword(.let),
-                    binding.initializer?.value.as(DeclReferenceExprSyntax.self)?.baseName.text == "allCases" else {
-                    throw expressions.refuse(binding, "Use `static let finiteValues = allCases` for the whole finite domain.")
+                    let value = binding.initializer?.value else { throw refusal }
+                if !aliases, value.as(DeclReferenceExprSyntax.self)?.baseName.text == "allCases",
+                    declaration.inheritanceClause?.inheritedTypes.contains(where: { $0.type.trimmedDescription == "CaseIterable" }) == true {
+                    continue
+                }
+                // A finite domain need not be CaseIterable. Preserve declared order and require
+                // an exact enumeration, so that the reader never silently widens a Swift domain.
+                let listed = value.as(ArrayExprSyntax.self)?.elements.map { item -> String? in
+                    guard let access = item.expression.as(MemberAccessExprSyntax.self),
+                        access.base == nil || ["Self", declaration.name.text].contains(access.base?.trimmedDescription ?? "")
+                    else { return nil }
+                    return access.declName.baseName.text
+                }
+                guard listed == cases.map({ Optional($0.name) }) else {
+                    throw expressions.refuse(binding, "List every case once in declaration order or use `allCases`.")
                 }
             case "tlaValue" where raw && !isStatic:
                 guard binding.typeAnnotation?.type.trimmedDescription == "TLAValue", let body, let result = Self.only(body) else { throw refusal }
@@ -60,7 +73,11 @@ extension EnumReader {
             default: throw refusal
             }
         }
+        if aliases, !seen.contains("finiteValues") || !mapping.isEmpty || inverse != nil {
+            throw expressions.refuse(declaration.name, "List one representative of every raw string in `finiteValues` and use the standard encoding.")
+        }
         guard finite else { return cases }
+        if case .integer = cases.first?.encoding { return cases }
         if let inverse, !Self.isInverse(inverse, mapping: mapping) {
             throw expressions.refuse(inverse, "A formal initializer must invert the declared enum encoding.")
         }
@@ -167,6 +184,7 @@ extension EnumReader {
         var seen: Set<Int> = []
         var cases: [ModelType.Enumeration.Case] = []
         for member in declaration.memberBlock.members {
+            if member.decl.is(VariableDeclSyntax.self), inherited.contains("FiniteTLAValueDomain") { continue }
             guard let list = member.decl.as(EnumCaseDeclSyntax.self), list.attributes.isEmpty else { throw refusal }
             for item in list.elements {
                 guard item.parameterClause == nil else { throw refusal }
@@ -185,6 +203,7 @@ extension EnumReader {
             }
         }
         guard !cases.isEmpty else { throw refusal }
-        return Declared(type: .init(name: declaration.name.text, cases: cases), isCaseIterable: true, isFiniteDomain: true)
+        let encoded = try encode(declaration, cases, finite: true, raw: false)
+        return Declared(type: .init(name: declaration.name.text, cases: encoded), isCaseIterable: true, isFiniteDomain: true)
     }
 }

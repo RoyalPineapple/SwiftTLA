@@ -15,8 +15,12 @@ package enum ActionNormalization {
     }
 
     package static func complete(_ action: ActionExpr, variables: [NamedVar]) -> ActionExpr {
+        // A whole turn supplies its own frame. Keep an invalid nested turn
+        // visible to verifyComplete even behind a disabled guard.
+        let scope = action.frameScope
+        if scope.containsTurn { return action }
         let targets = variables.map(actionTarget(for:))
-        var unavailable = action.scopeNames
+        var unavailable = scope.names
         var tasks = [CompletionTask.visit([action], [])]
         var results: [ActionExpr] = []
         while let task = tasks.popLast() {
@@ -41,7 +45,7 @@ package enum ActionNormalization {
                     case .assign(let target, _), .unchanged(let target):
                         defined.insert(target)
                         prefix.append(node)
-                    case .guard_, .authoredGuard, .queueCapacityGuard:
+                    case .authoredTurn, .guard_, .authoredGuard, .queueCapacityGuard:
                         prefix.append(node)
                         if node.isDisabledGuard {
                             results.append(combine(prefix, with: ActionExpr.and)!)
@@ -93,12 +97,20 @@ package enum ActionNormalization {
     }
 
     package static func verifyComplete(_ action: ActionExpr, variables: [NamedVar], at path: String) throws {
+        if case .authoredTurn = action { return }
         var tasks = [FrameCheckTask.visit(action)]
         var guaranteed: [Set<ActionTarget>?] = []
         while let task = tasks.popLast() {
             switch task {
             case .visit(let expression):
                 switch expression {
+                case .authoredTurn:
+                    throw CompilationDiagnostic(
+                        code: .invalidFormalDeclaration, stage: .validation, path: path,
+                        expected: "a complete authored process turn",
+                        actual: "a process turn nested inside another action",
+                        nextSafeAction: "Report this action-lowering defect before using the generated machine."
+                    )
                 case .assign(let target, _), .unchanged(let target):
                     guaranteed.append([target])
                 case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _), .queueCapacityGuard(.value(.bool(false))):
@@ -244,7 +256,7 @@ package enum ActionNormalization {
             return .define(binder, value, normalized(body))
         case .ifElse(let condition, let then, let otherwise):
             return .ifElse(condition, normalized(then), normalized(otherwise))
-        case .assign, .unchanged, .guard_, .authoredGuard, .queueCapacityGuard:
+        case .authoredTurn, .assign, .unchanged, .guard_, .authoredGuard, .queueCapacityGuard:
             return action
         }
     }

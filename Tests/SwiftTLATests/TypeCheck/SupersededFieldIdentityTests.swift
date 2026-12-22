@@ -20,7 +20,7 @@ struct SupersededFieldIdentityTests {
             }
             """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
+        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
         let id = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "advance" }).id
         let field = try #require(compilation.program.layout.variables.first { $0.declaration.name == "value" }).id
 

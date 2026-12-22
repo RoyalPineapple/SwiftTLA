@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
+import enum SwiftTLACheckedModel.Stmt
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -133,7 +134,8 @@ extension SwiftEmitter {
                 (.controlLocation($0.id), ".location\($0.id.ordinal)", $0.renderedName)
             }
         } else {
-            guard let field = program.layout.variables.first(where: { $0.declaration.name == "pc" }),
+            guard model.surface.authoredStruct?.process == nil,
+                  let field = program.layout.variables.first(where: { $0.declaration.name == "pc" }),
                   case .named(let type) = program.variableTypes[field.id],
                   let cases = program.enums.cases[type], !cases.isEmpty,
                   Set(cases.map(\.value)).count == cases.count else { return .unavailable(.noControlLocation) }
@@ -147,7 +149,21 @@ extension SwiftEmitter {
             let name = actionName(action.id)
             let terminal = action.isTermination
                 || (counters.isEmpty && name == CompilerControlSymbol.terminatingAction.rawValue)
-            guard let location = controlEntry(of: action, counter: counter, terminal: terminal && counters.isEmpty),
+            let position: CompiledValue?
+            if model.surface.authoredStruct?.process?.plan != nil {
+                // A checked turn already names its entry. Never infer one for
+                // an independent input from the conditions in its body.
+                if terminal {
+                    position = model.finishedLocation.map { .controlLocation($0.id) }
+                } else if let index = authoredMethod(of: action.id)?.turnIndex, let id = try? location(ofTurn: index) {
+                    position = .controlLocation(id)
+                } else {
+                    position = nil
+                }
+            } else {
+                position = controlEntry(of: action, counter: counter, terminal: terminal && counters.isEmpty)
+            }
+            guard let location = position,
                   let entry = locations.first(where: { $0.value == location }),
                   let api = model.api.actions.first(where: { $0.compiledAction == action.id }) else {
                 return .unavailable(.actionOutsideControl(name))
@@ -249,7 +265,7 @@ extension SwiftEmitter {
     /// machine's state is the struct's stored properties and, for a process, where the process stands.
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
         guard let authored = model.surface.authoredStruct,
-              authored.process?.procedures == nil,
+              authored.process?.plan?.storesFrames != true,
               plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
@@ -261,12 +277,12 @@ extension SwiftEmitter {
     /// it can refuse or throw after it writes, it makes a choice, it takes an argument, or it asks `isEnabled`.
     func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
-              let (name, labels) = authoredMethod(of: step.compiledAction), labels.isEmpty,
-              authored.actions[name]?.refusesBeforeWriting == true,
-              program.behavior.enabledActionDependencies[step.compiledAction]?.isEmpty != false else { return nil }
+              let (name, labels, index) = authoredMethod(of: step.compiledAction), labels.isEmpty,
+              authored.inPlaceSteps.contains(name),
+              !asksEnabledness(step.compiledAction) else { return nil }
         guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
-        guard let index = process.turns.firstIndex(where: { $0.name == name }) else { return nil }
-        switch process.turns[index].result {
+        guard let index else { return nil }
+        switch process.turns[index].resultKind {
         case .unit: return InPlaceTurn(method: name, turn: (index, false))
         case .boolean: return InPlaceTurn(method: name, turn: (index, true))
         default: return nil
@@ -327,8 +343,15 @@ extension SwiftEmitter {
                 """)
                 continue
             }
-            guard let process = authored.process, let paths = process.destinations[process.turns[turn.index].action] else {
-                throw unsupported("an in-place process turn without resolved continuations")
+            guard let process = authored.process, let checked = process.plan, checked.turns.indices.contains(turn.index)
+            else { throw unsupported("an in-place process turn without a checked plan") }
+            // A turn that asserts has its call written by `authoredTurnCall`, which asks the copy first.
+            guard !turnAsserts(turn.index) else { throw unsupported("an in-place process turn that asserts") }
+            let paths = checked.turns[turn.index]
+            func destination(_ statements: [Stmt]?) throws -> String {
+                guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
+                      field == process.position else { throw unsupported("an in-place step without one destination") }
+                return try checkedDestination(value, process: process)
             }
             // Both the in-place and ordinary step use the compiler-resolved destinations. Assigning the location cannot
             // fail after the authored step writes.
@@ -337,12 +360,12 @@ extension SwiftEmitter {
                 take = """
                 var _turn = false
                 try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { _turn = try SwiftTLA._authoredResult(\(call)) }
-                _at = _turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))
+                _at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))
                 """
             } else {
                 take = """
                 try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { try SwiftTLA._authoredStep(\(call)) }
-                _at = \(try processDestination(paths.completed))
+                _at = \(try destination(paths.completed))
                 """
             }
             cases.append("""

@@ -26,10 +26,11 @@ struct TransitionPlacementTests {
             let source = model(member: marker + " var value: Int = 0")
             let declaration = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
             do {
-                _ = try ModelSourceCompiler.parseAndVerify(declaration)
+                _ = try ModelSourceCompiler.parseForExpansion(declaration).model
                 Issue.record("Ignored a misplaced @\(role) marker")
             } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message == "Put @\(role) on an instance method of a @TLAModel struct.")
+                let kind = role == "Process" ? "async" : "instance"
+                #expect(diagnostic.message == "Put @\(role) on an \(kind) method of a @TLAModel struct.")
                 #expect(diagnostic.source.contains(marker))
             }
         }

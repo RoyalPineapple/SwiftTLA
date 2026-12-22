@@ -1,36 +1,65 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
 
-extension ExprReader {
-    /// A generated Action case names the Swift declaration, regardless of its TLA+ name.
-    func enabled(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
-        func onlyArgument(_ invocation: FunctionCallExprSyntax) -> ExprSyntax? {
-            guard invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty, invocation.arguments.count == 1,
-                let first = invocation.arguments.first, first.label == nil else { return nil }
-            return first.expression
+extension Gate {
+    package struct EnabledSelection {
+        package let index: Int
+        package let argument: (value: ExprSyntax, type: TypeSyntax)?
+    }
+
+    /// Resolve a generated Action case against the explicit input declarations in source order.
+    /// The caller checks the argument in its own expression context.
+    package static func enabledSelection(
+        _ call: FunctionCallExprSyntax, in inputs: [ActionHeader]
+    ) throws(HeaderError) -> EnabledSelection {
+        func single(_ invocation: FunctionCallExprSyntax) -> LabeledExprSyntax? {
+            guard invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty,
+                  invocation.arguments.count == 1 else { return nil }
+            return invocation.arguments.first
         }
-        guard let selection = onlyArgument(call)?.as(FunctionCallExprSyntax.self),
-            let selector = selection.calledExpression.as(MemberAccessExprSyntax.self), selector.base == nil,
-            selector.declName.baseName.text == "action", let step = onlyArgument(selection) else {
-            throw refuse(call, "Write `isEnabled(.action(.step))` with an action of this model.")
+        func spelling(_ name: TokenSyntax) -> String { Name.unescaped(name.text) }
+        guard let query = single(call), query.label == nil else {
+            throw HeaderError(message: "Use isEnabled(.action(.step)).", source: call)
         }
+        guard let selection = query.expression.as(FunctionCallExprSyntax.self),
+              let selector = selection.calledExpression.as(MemberAccessExprSyntax.self), selector.base == nil,
+              selector.declName.baseName.text == "action", let selected = single(selection), selected.label == nil else {
+            throw HeaderError(message: "Use .action with a case of this model's Action.", source: query.expression)
+        }
+        let step = selected.expression
         let invocation = step.as(FunctionCallExprSyntax.self)
         guard let member = (invocation?.calledExpression ?? step).as(MemberAccessExprSyntax.self),
-            member.base == nil || member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Action",
-            member.declName.argumentNames == nil,
-            let index = selectedActions.firstIndex(where: { $0.name.text == member.declName.baseName.text }) else {
-            throw refuse(step, "Select a generated Action case of this model.")
+              member.base == nil || member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Action",
+              member.declName.argumentNames == nil,
+              let index = inputs.firstIndex(where: { $0.name.unescapedSwift == spelling(member.declName.baseName) }) else {
+            throw HeaderError(message: "Select a generated Action case of this model.", source: step)
         }
-        let parameters = selectedActions[index].signature.parameterClause.parameters
-        if parameters.isEmpty, invocation == nil { return .enabled(ActionID(index), [], at: span(call)) }
-        guard parameters.count == 1, let parameter = parameters.first, let invocation, invocation.arguments.count == 1,
-            invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty, let argument = invocation.arguments.first,
-            argument.label?.text == (parameter.firstName.text == "_" ? nil : parameter.firstName.text) else {
-            throw refuse(step, "Select a single argument with the label of the generated Action case.")
+        let parameters = inputs[index].parameters
+        if parameters.isEmpty, invocation == nil { return EnabledSelection(index: index, argument: nil) }
+        guard parameters.count <= 1 else {
+            throw HeaderError(message: "Select an action with at most one parameter.", source: step)
         }
-        let type = try TypeReader(expressions: self).read(parameter.type)
-        let value = try read(argument.expression, &scope, expecting: type)
-        guard value.type == type else { throw refuse(argument, "This action takes a value of type \(type).") }
-        return .enabled(ActionID(index), [value], at: span(call))
+        guard let parameter = parameters.first, let invocation, let argument = single(invocation),
+              argument.label.map(spelling) == Name.unescaped(parameter.label) else {
+            throw HeaderError(message: "Supply the generated Action case's declared arguments and labels.", source: step)
+        }
+        return EnabledSelection(index: index, argument: (argument.expression, parameter.type))
+    }
+}
+
+extension ExprReader {
+    func enabled(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+        let selection: Gate.EnabledSelection
+        do {
+            selection = try Gate.enabledSelection(call, in: selectedActions)
+        } catch {
+            throw refuse(error.source, error.message)
+        }
+        let id = ActionID(selection.index)
+        guard let argument = selection.argument else { return .enabled(id, [], at: span(call)) }
+        let type = try TypeReader(expressions: self).read(argument.type)
+        let value = try read(argument.value, &scope, expecting: type)
+        guard value.type == type else { throw refuse(argument.value, "This action takes a value of type \(type).") }
+        return .enabled(id, [value], at: span(call))
     }
 }

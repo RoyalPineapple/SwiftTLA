@@ -38,13 +38,16 @@ struct SupersededAssignmentTests {
     @Test("Pinned TLC checks the actual action and its ordered overflow history", .enabled(if: pinnedTLCIsInstalled),
           arguments: [Int.max - 1, Int.max])
     func emittedSupersededAssignmentOutcome(limit: Int) throws {
-        let rendered = try compiledFixture(Model.self, in: "SupersededAssignmentFixtures.swift").render()
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(machine: Model.Machine.self, in: "SupersededAssignmentFixtures.swift")
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         // The probe extends the unmodified export. It supplies the expected result without regenerating the action.
         try #require(bundle.imports.isEmpty)
-        let action = try #require(rendered.actions.first { $0.sourceName == "advance" }).emittedBaseName
-        let history = "__SwiftTLAActionFailureHistory0"
+        let action = try turn.action("advance")
+        let safety = try turn.safety("advance")
+        let sites = try turn.sites("advance")
+        let payload = try turn.failure("advance")
+        let values = try turn.before("advance")
         // Fixed wire vectors are written independently of the compiler and decoder.
         let zero = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>"#
         let one = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>"#
@@ -60,19 +63,18 @@ struct SupersededAssignmentTests {
             """
             Outcome == /\\ count = \(zero) /\\ note = \(zero) /\\ flagged = FALSE /\\ limit = \(startLimit)
                        /\\ ~ENABLED \(action)
-                       /\\ LET history == \(history)
-                          IN IF Len(history) # 1 THEN FALSE ELSE
-                             LET failure == history[1]
-                                 before == failure.before
-                             IN /\\ failure.action = 0 /\\ failure.branch = 0 /\\ failure.target = 0
-                                /\\ failure.payload = <<"integerOverflow", "addition", <<\(max), \(one)>>>>
-                                /\\ IF Len(before) # 4 THEN FALSE ELSE
-                                       /\\ <<before[1].target, before[2].target, before[3].target, before[4].target>> = <<0, 1, 2, 0>>
-                                       /\\ <<before[1].value, before[2].value, before[3].value, before[4].value>> = <<\(three), \(seven), TRUE, \(four)>>
+                       /\\ ~\(safety)
+                       /\\ LET failure == \(sites)
+                              before == failure.before
+                          IN /\\ failure.action = 0 /\\ failure.branch = <<0>> /\\ failure.target = 0 /\\ failure.site = 4
+                             /\\ \(payload) = <<"integerOverflow.addition", <<\(max), \(one)>>>>
+                             /\\ IF Len(before) # 4 THEN FALSE ELSE
+                                    /\\ <<before[1].target, before[2].target, before[3].target, before[4].target>> = <<0, 1, 2, 0>>
+                                    /\\ \(values) = <<\(three), \(seven), TRUE, \(four)>>
             """
         } else {
             """
-            Outcome == /\\ limit = \(startLimit) /\\ \(history) = <<>>
+            Outcome == /\\ limit = \(startLimit) /\\ \(safety)
                        /\\ IF count = \(zero) THEN note = \(zero) /\\ flagged = FALSE /\\ ENABLED \(action)
                            ELSE count = \(six) /\\ note = \(seven) /\\ flagged = TRUE
             """

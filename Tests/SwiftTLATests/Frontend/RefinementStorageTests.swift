@@ -2,6 +2,15 @@ import Testing
 @testable import SwiftTLA
 
 @Suite struct RefinementStorageTests {
+    @Test func aSingleRepeatingStepNeedsNoCarriedPosition() throws {
+        var machine = try LoopingSwitch.Machine.makeMachine()
+        let start = machine.snapshot
+        try machine.step(.flip)
+        #expect(machine.state.on)
+        try machine.step(.flip)
+        #expect(machine.snapshot == start)
+    }
+
     @Test func aSavedValueAndItsContinuationSurviveTheMapping() throws {
         let graph = try ReachabilityGraph(initialMachines: ReadingSource.Machine.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 3)
@@ -40,6 +49,15 @@ import Testing
         #expect(!target._hasUnfinishedProcess)
         let active = try FinishingTarget.Machine._machineForRefinement(.init(count: 1), position: [1: .finish, 2: .finished])
         #expect(active._hasUnfinishedProcess)
+    }
+
+    @Test func theLastStepAndItsReturnHaveDifferentLabels() throws {
+        #expect(FinalLabelTarget.Position.finish.rawValue == "finished")
+        #expect(FinalLabelTarget.Position.finished.rawValue == "Done")
+        let active = try FinalLabelTarget.Machine._machineForRefinement(.init(count: 1), position: [1: .finish, 2: .finished])
+        #expect(active._hasUnfinishedProcess)
+        let done = try FinalLabelTarget.Machine._machineForRefinement(.init(count: 2), position: [1: .finished, 2: .finished])
+        #expect(!done._hasUnfinishedProcess)
     }
 
     @Test func aProcedureReturnsToTheSameStepInTheTarget() throws {

@@ -1,5 +1,6 @@
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAExport
+@testable import UpstreamParity
 import Testing
 
 struct NestedModuleBindingTests {
@@ -19,13 +20,14 @@ struct NestedModuleBindingTests {
                 @Refinement var target: Inner { Inner(count: count - 8) }
             }
             """
-        let inner = try CompiledModel(fixtureSource: source, declarationNamed: "Inner")
-        let model = try CompiledModel(fixtureSource: source, declarationNamed: "Outer")
-        let bundle = try model.render(configuration: projection([("increment", .int(1))]), linking: [inner]).tlaBundle
-        try #require(bundle.imports.count == 1)
-        let innerModule = try #require(bundle.imports.first)
-        #expect(bundle.root.tla.contains("count = 10"))
-        #expect(bundle.root.tla.contains("count + increment"))
+        let checked = try checkedModel(source: source, declaration: "Outer")
+        let module = try checked.configured(with: projection([("increment", .int(1))])).exported()
+        try #require(module.imports.count == 1)
+        let innerModule = try #require(module.imports.values.first)
+        #expect(module.tla.contains("count = 10"))
+        #expect(module.tla.contains("count' = count + increment"))
+        #expect(module.tla.contains("INSTANCE Inner WITH count <- count - 8"))
+        #expect(module.configuration.contains("increment = 1"))
         #expect(innerModule.tla.contains("count = 2"))
         #expect(innerModule.tla.contains("count + 1"))
         #expect(!innerModule.tla.contains("increment"))

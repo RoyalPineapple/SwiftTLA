@@ -1,15 +1,16 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+import UpstreamParity
 
 struct ViewIdentityTests {
     @Test("a configured view uses one typed identity for native exploration and TLC export")
     func configuredQuotient() throws {
         let scenario = try #require(ViewIdentityCounter.scenarios().first)
         #expect(scenario.usesView)
-        let rendered = try compiledFixture(ViewIdentityCounter.self, in: "ViewIdentityFixtures.swift").render(validation: scenario).tlaBundle
-        #expect(try #require(rendered.root.cfg).contains("VIEW __SwiftTLAView0"))
-        #expect(rendered.root.tla.contains("__SwiftTLAView0 == phase"))
+        #expect(scenario.selectedViewOperator == "quotient")
+        let rendered = try checkedScenario(scenario, in: "ViewIdentityFixtures.swift").tlaBundle
+        #expect(try #require(rendered.root.cfg).contains("VIEW quotient"))
+        #expect(rendered.root.tla.contains("quotient == phase"))
 
         var representatives: [Int] = []
         var edges: [(Int, Int)] = []

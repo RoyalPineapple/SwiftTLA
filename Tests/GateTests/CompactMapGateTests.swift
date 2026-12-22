@@ -49,6 +49,19 @@ struct CompactMapGateTests {
         #expect(tla.contains("value /= 0"))
     }
 
+    @Test func aCollectionResultSuppliesTheOptionalTypeForAnUnannotatedClosure() throws {
+        let source = """
+            @TLAModel struct Payloads {
+                private(set) var xs = [1, 2]
+                var odds: Set<Int> { Set(xs.compactMap { x in if x == 1 { x } else { nil } }) }
+                var evens: [Int] { xs.compactMap { x in if x == 1 { nil } else { x } } }
+            }
+            """
+        let tla = try exported(source)
+        #expect(tla.contains("THEN {x} ELSE {}"))
+        #expect(tla.contains("THEN <<>> ELSE <<x2>>"))
+    }
+
     @Test func anOptionalLookupIsReadOncePerElement() throws {
         let source = """
             @TLAModel struct Table {
@@ -64,6 +77,7 @@ struct CompactMapGateTests {
     @Test(arguments: [
         "xs.compactMap { [snapshot = xs] item -> Int? in item }",
         "xs.compactMap { item -> Bool? in item }",
+        "xs.compactMap { item in if item == 0 { true } else { nil } }",
         "xs.compactMap(42) { item -> Int? in item }",
         "Set(xs).compactMap { item -> Int? in item }"
     ])

@@ -62,7 +62,7 @@ extension ExprReader {
     func mapValues(
         _ receiver: Expr, _ closure: ClosureExprSyntax, _ scope: inout Scope, at call: FunctionCallExprSyntax, expecting: ModelType?
     ) throws(Refusal) -> Expr {
-        guard case .totalMap(let key, let value) = receiver.type, call.additionalTrailingClosures.isEmpty,
+        guard let (key, value) = receiver.type.mapTypes, call.additionalTrailingClosures.isEmpty,
             call.trailingClosure == nil || call.arguments.isEmpty else { throw refuse(call, "Use one closure with `mapValues`.") }
         let at = span(call)
         return try scope.block { (inner: inout Scope) throws(Refusal) in
@@ -72,8 +72,16 @@ extension ExprReader {
             let keys = try apply(.dictKeys, [map], call, at)
             let index = inner.bind("key", key, at: at)
             let item = try apply(.dictValue, [map, .local(index, key, at: at)], call, at)
-            let new = try fixedMap(index, keys, .binding(id, value: item, body: body, at: at), at: call)
-            return Expr.binding(source, value: receiver, body: new, at: at)
+            let mapped = Expr.binding(id, value: item, body: body, at: at)
+            let result: Expr
+            if case .totalMap = receiver.type {
+                result = try fixedMap(index, keys, mapped, at: call)
+            } else {
+                result = try malformed(call) { () throws(Expr.Malformed) in
+                    try .dictionaryFrom(index, over: keys, value: mapped, at: at)
+                }
+            }
+            return Expr.binding(source, value: receiver, body: result, at: at)
         }
     }
 

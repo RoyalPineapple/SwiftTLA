@@ -1,9 +1,6 @@
-import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
 
 struct ScopedReachabilityTests {
     @Test("scoped reachability requires one coherent all-member witness")
@@ -22,11 +19,20 @@ struct ScopedReachabilityTests {
             let run = try NativeScenarioRun(scenario, maximumStates: 20)
             try run.validateExpectations()
             let rendered = try renderCorpusValidation(scenario)
-            #expect(rendered.tlaBundle.tla.contains("AllOwn == ~("))
+            #expect(rendered.tlaBundle.tla.contains(#"AllOwn == \A member3 \in members : owner = member3"#))
+            #expect(rendered.tlaBundle.tla.contains(#"AllVisited == \A member4 \in members : visited[member4]"#))
+            #expect(rendered.tlaBundle.tla.contains("AllOwn_unreached == ~AllOwn"))
+            #expect(rendered.tlaBundle.tla.contains("AllVisited_unreached == ~AllVisited"))
             #expect(try normalizedMemberDefinition("AllOwn", in: rendered.tlaBundle.tla)
-                == "AllOwn == ~((\\A _process \\in members : (owner = _process)))")
+                == "AllOwn == \\A _process \\in members : owner = _process")
             #expect(try normalizedMemberDefinition("AllVisited", in: rendered.tlaBundle.tla)
-                == "AllVisited == ~((\\A _process \\in members : visited[_process]))")
+                == "AllVisited == \\A _process \\in members : visited[_process]")
+            for name in rendered.reachabilityNames {
+                let probe = rendered.violationOperator(for: name)
+                let selected = try rendered.tlaBundle(checking: [name], checkDeadlock: false)
+                #expect(selected.cfg.contains("INVARIANT \(probe)\n"))
+                #expect(selected.tla.contains("\(probe) == ~\(name)\n"))
+            }
             #expect(rendered.reachabilityNames == (scenario.name == "Selected"
                 ? ["AllVisited"] : ["AllOwn", "AllVisited", "EitherOwns", "Initial"]))
         }

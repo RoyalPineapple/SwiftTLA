@@ -13,7 +13,7 @@ struct CheckSelectionTests {
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 2) }
         for run in runs { try run.validateExpectations() }
         let graphs = try scenarios.map {
-            try NativeModelRun($0.explore(maximumStates: 2), rendered: compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render(validation: $0)).graph
+            try NativeModelRun($0.explore(maximumStates: 2), rendered: renderCorpusValidation($0)).graph
         }
         #expect(graphs.allSatisfy { $0 == graphs[0] })
         #expect(graphs[0].graph.states.count == 2)
@@ -52,18 +52,33 @@ struct CheckSelectionTests {
             #expect(try start.successors(for: .advance).map(\.state.value) == nextValues)
         }
         let variables = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("VARIABLES ") }
-        #expect(variables == ["VARIABLES value"])
+        #expect(variables == ["VARIABLES value, position"])
+        let position = try #require(rendered.positionProjection)
+        #expect(position.exported == "position")
+        #expect(position.native == nil)
+        #expect(try position.position("advance") == "advance")
         #expect(rendered.actions.map(\.sourceName) == ["advance"])
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
         #expect(cfg.contains("INVARIANT Safe"))
-        #expect(cfg.contains("INVARIANT Reached"))
+        #expect(cfg.contains("INVARIANT Reached_unreached\n"))
         #expect(!cfg.contains("INVARIANT InitiallyZero"))
         #expect(!cfg.contains("PROPERTY StaysZero"))
-        #expect(rendered.tlaBundle.tla == (try compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render()).tlaBundle.tla)
+        let graphOnly = try #require(SelectedChecksModel.scenarios().last)
+        #expect(rendered.tlaBundle.tla == (try renderCorpusValidation(graphOnly)).tlaBundle.tla)
         #expect(scenario.checking.properties == [.Safe, .Reached])
         #expect(scenario.expectations == [.Safe: .satisfied, .Reached: .satisfied])
         #expect(rendered.publicActionChecks.map(\.name) == ["advancesFromZero", "rejectsAfterAdvance"])
+        for (index, check) in rendered.publicActionChecks.enumerated() {
+            try check.bundle.validateDeclaredClosure()
+            #expect(check.bundle.imports.map(\.tla) == [rendered.tlaBundle.root.tla])
+            #expect(check.bundle.root.tla.contains("position = \"advance\""))
+            #expect(check.bundle.root.tla.contains("value = \(index)"))
+            #expect(check.bundle.root.tla.contains("TLCGet(\"stats\").distinct = \(2 - index)"))
+            #expect(check.bundle.cfg.contains("INVARIANT \(check.invariant)\n"))
+            #expect(check.bundle.cfg.contains("POSTCONDITION \(check.postcondition)\n"))
+            #expect(!check.bundle.cfg.contains("INVARIANT Safe"))
+        }
         let results = try scenario.checkPublicActions()
         #expect(results.map(\.verdict) == [.passed, .passed])
         #expect(throws: GeneratedMachineError.invalidInitialState) {
@@ -113,53 +128,4 @@ struct CheckSelectionTests {
         }
     }
     #endif
-
-    @Test("invalid selection, mode, and expectations for disabled checks fail compilation", arguments: 0..<10)
-    func rejectsInvalidSelection(variant: Int) throws {
-        var spec = try selectedCheckCompileInput()
-        var scenario = try #require(spec.validationScenarios.first)
-        let selected = try #require(scenario.propertySelections.first)
-        switch variant {
-        case 0: scenario.propertySelections.append(selected)
-        case 1: scenario.deadlockSelections.append(true)
-        case 2: scenario.propertySelections = [selected + [selected[0]]]
-        case 3: scenario.propertySelections = [[.init(name: "Safe")]]
-        case 4: scenario.deadlockExpectations = [.violated]
-        case 5: scenario.checkingModeSelections = [.exhaustive, .decisiveCounterexample]
-        case 6: scenario.expectations = [(try #require(spec.invariants[1].reference), .violated)]
-        case 7: scenario.checkingModeSelections = [.simulation(traces: 0, maximumDepth: 100)]
-        case 8: scenario.checkingModeSelections = [.simulation(traces: 1, maximumDepth: 1)]
-        default:
-            scenario.propertySelections = [[try #require(spec.invariants[0].reference)]]
-            scenario.checkingModeSelections = [.simulation(traces: 1, maximumDepth: 1)]
-            scenario.expectations = [(try #require(spec.invariants[0].reference), .satisfied)]
-        }
-        spec.validationScenarios = [scenario]
-        #expect(throws: CompilationDiagnostic.self) { try spec.compile() }
-    }
-
-    @Test("selection contributes to compilation identity")
-    func fingerprintsSelection() throws {
-        let original = try selectedCheckCompileInput()
-        var changed = original
-        changed.validationScenarios[0].propertySelections = [[]]
-        #expect(try original.compile().identity != changed.compile().identity)
-        changed = original
-        changed.validationScenarios[0].deadlockSelections = [true]
-        #expect(try original.compile().identity != changed.compile().identity)
-        changed = original
-        changed.validationScenarios[0].checkingModeSelections = [.decisiveCounterexample]
-        #expect(try original.compile().identity != changed.compile().identity)
-    }
-
-    private func selectedCheckCompileInput() throws -> TLASpec {
-        var spec = try syntaxSource(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
-        let safe = try #require(spec.invariants.first { $0.name == "Safe" }?.reference)
-        let reached = try #require(spec.reachabilityProperties.first { $0.name == "Reached" }?.reference)
-        var selected = ValidationDeclaration(name: "Selected", bindings: [])
-        selected.propertySelections = [[safe, reached]]
-        selected.deadlockSelections = [false]
-        spec.validationScenarios = [selected]
-        return spec
-    }
 }

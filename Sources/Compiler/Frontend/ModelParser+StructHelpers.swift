@@ -1,21 +1,20 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension StructModelSyntax {
     func namedHelpers() throws(SourceParseDiagnostic) -> ModelHelperFunctions {
         let members = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        let procedureTurnNames = Set(procedures.flatMap { $0.turns.map(\.swiftName) })
         let functions = members.filter { method in
-            let name = method.name.sourceIdentifierName
-            if process?.names.contains(name) == true || procedureTurnNames.contains(name) { return false }
+            if process?.turnsByName[method.name.text] != nil { return false }
             // A process function or a procedure awaits steps. A closure parameter of the same name must not make it a helper.
             if method.signature.effectSpecifiers?.asyncSpecifier != nil { return false }
             return method.modifiers.contains { $0.name.text == "static" }
                 || (method.signature.returnClause != nil && !method.modifiers.contains { $0.name.text == "mutating" })
         }
         let mutatingHelpers = Dictionary(grouping: members.filter {
-            $0.modifiers.contains { $0.name.text == "mutating" }
+            Self.runsAsStatement($0)
                 && Self.attribute(named: "Action", in: $0.attributes) == nil
         }) { $0.name.sourceIdentifierName }
         var references = definitionNodes.flatMap { ModelHelperFunctions.referencedNames(in: $0) }
@@ -30,26 +29,29 @@ extension StructModelSyntax {
         }
         return try ModelHelperFunctions.read(functions, startingAt: references)
     }
-}
 
-extension ParserSession {
-    static func structHelperName(_ function: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> String {
-        let attributes = function.attributes.compactMap { $0.as(AttributeSyntax.self) }
-            .filter { SourceDeclarationTypes.attributeName($0) == "TLAName" }
-        guard let attribute = attributes.first else { return function.name.sourceIdentifierName }
-        guard attributes.count == 1, let arguments = attribute.arguments?.as(LabeledExprListSyntax.self),
-              arguments.count == 1, let argument = arguments.first, argument.label == nil,
-              let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty else {
-            throw SourceParseDiagnostic(message: "Give the helper one formal operator name with @TLAName(\"Name\").",
-                source: attribute)
+    /// The gate's statement helpers. A `mutating` method of another shape is read as one too, so the helper
+    /// reader refuses it with its own message, as the gate does.
+    static func runsAsStatement(_ method: FunctionDeclSyntax) -> Bool {
+        Gate.runsAsStatement(method) || method.modifiers.contains { $0.name.tokenKind == .keyword(.mutating) }
+    }
+
+    /// Overloads and properties may force the gate to allocate a distinct
+    /// formal name. The method token identifies its helper across syntax trees.
+    func helperName(_ method: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> String {
+        let start = method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        if let checked = checkedModel?.helpers.first(where: {
+            $0.name.swift == method.name.text && $0.span.utf8.lowerBound == start
+        }) {
+            return checked.name.tla ?? method.name.sourceIdentifierName
         }
-        return name
+        return try Self.spellings(in: method.attributes, acceptsLabel: false).formal ?? method.name.sourceIdentifierName
     }
 }
 
-/// A named operator reads state roots directly. Atomic scheduling substitutes
-/// pending writes in explicit arguments, so a call must precede writes to every
-/// root its operator can read through that route.
+/// Authored actions and turns call helpers on the current Swift value. Only a
+/// compiler-scheduled assertion can still read an operator against the entry
+/// state. Check its path, including bindings and conditions leading to it.
 struct StructHelperCaptures {
     private let byName: [String: Set<String>]
 
@@ -78,11 +80,12 @@ struct StructHelperCaptures {
 
     typealias Conflict = (helper: String, field: String)
 
-    func reorderedRead(in statements: [AlgorithmStatementModel]) -> Conflict? {
+    func reorderedAssertionRead(in statements: [AlgorithmStatementModel]) -> Conflict? {
         guard !byName.isEmpty else { return nil }
-        var paths = [(statements, Set<String>())]
-        while let (statements, previousWrites) = paths.popLast() {
+        var paths = [(statements, Set<String>(), nil as Conflict?)]
+        while let (statements, previousWrites, earlierRead) = paths.popLast() {
             var writes = previousWrites
+            var stale = earlierRead
             for (index, statement) in statements.enumerated() {
                 let expressions: [StateExpr]
                 let targets: [String]
@@ -106,17 +109,21 @@ struct StructHelperCaptures {
                 case .rejected, .goto, .return, .stop, .skip:
                     (expressions, targets, branches) = ([], [], [])
                 }
-                if !writes.isEmpty {
-                    for expression in expressions {
+                if stale == nil, !writes.isEmpty {
+                    search: for expression in expressions {
                         for name in expression.referencedOperatorNames.sorted() {
-                            if let field = byName[name]?.intersection(writes).min() { return (name, field) }
+                            if let field = byName[name]?.intersection(writes).min() {
+                                stale = (name, field)
+                                break search
+                            }
                         }
                     }
                 }
+                if case .assert = statement, let stale { return stale }
                 writes.formUnion(targets)
                 guard !branches.isEmpty else { continue }
                 let suffix = statements.dropFirst(index + 1)
-                paths += branches.reversed().map { ($0 + suffix, writes) }
+                paths += branches.reversed().map { ($0 + suffix, writes, stale) }
                 break
             }
         }

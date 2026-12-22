@@ -68,7 +68,7 @@ struct UnorderedFirstMemberTests {
         "chosen = #choose(from: members) { 3 <= $0 }"
     ])
     func readsChooseAsChoose(statement: String) throws {
-        let tla = try CompiledModel(source: Self.source(statement), declarationNamed: "Pick").render().tlaBundle.tla
+        let tla = try CheckedTurn(source: Self.source(statement), declaration: "Pick").bundle.tla
         #expect(tla.contains("CHOOSE"), "\(tla)")
     }
 }

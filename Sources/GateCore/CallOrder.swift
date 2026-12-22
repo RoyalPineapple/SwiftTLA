@@ -5,21 +5,27 @@ import SwiftTLACheckedModel
 struct HelperFacts {
     let reads: Set<Int>
     let canTrap: Bool
+    let asksEnabledness: Bool
 
     /// The facts of every helper of a model, each closed over the helpers it calls.
     /// A helper the gate refused (`nil`) reads nothing and is taken to trap.
     static func of(_ helpers: [Model.Helper?]) -> [HelperFacts] {
         helpers.indices.map { start in
-            var reads: Set<Int> = [], canTrap = false
+            var reads: Set<Int> = [], canTrap = false, asksEnabledness = false
             var seen: Set<Int> = [], pending = [start]
             while let next = pending.popLast() {
                 guard seen.insert(next).inserted, helpers.indices.contains(next) else { continue }
-                guard let value = helpers[next]?.value else { canTrap = true; continue }
+                guard let value = helpers[next]?.value else {
+                    canTrap = true
+                    asksEnabledness = true
+                    continue
+                }
                 reads.formUnion(value.readFields)
+                asksEnabledness = asksEnabledness || !value.queriedActions.isEmpty
                 canTrap = canTrap || value.canTrapItself || value.calledHelpers.contains(next)
                 pending += value.calledHelpers
             }
-            return HelperFacts(reads: reads, canTrap: canTrap)
+            return HelperFacts(reads: reads, canTrap: canTrap, asksEnabledness: asksEnabledness)
         }
     }
 }
@@ -65,7 +71,7 @@ struct CallOrder {
             let first = call.statements.prefix { statement in
                 switch statement {
                 case .when, .assertion, .local, .pick: true
-                case .assign, .branch: false
+                case .assign, .branch, .send: false
                 }
             }
             let rest = Array(call.statements.dropFirst(first.count))
@@ -108,7 +114,9 @@ struct CallOrder {
         var result: Set<Int> = []
         for expression in statements.flatMap(\.expressions) {
             result.formUnion(expression.readFields)
-            for helper in expression.calledHelpers where reader.helpers.indices.contains(helper) {
+            for helper in expression.calledHelpers {
+                // A specialization first met in this action has no precomputed read set yet.
+                guard reader.helpers.indices.contains(helper) else { return Set(fields.indices) }
                 result.formUnion(reader.helpers[helper].reads)
             }
         }

@@ -19,6 +19,7 @@ SAVE_BADGE_TESTS = (
 )
 SAVE_BADGE_TEST_EXAMPLES = ("save-badge-exploration", "save-badge-regression")
 EXAMPLES = {
+    "Documentation/AuthoringGuide.md": {"seat-invariants": "Seat.swift"},
     GETTING_STARTED: {
         "save-badge-model": "SaveBadge.swift",
     },
@@ -36,7 +37,7 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/AuthoringGuide.md", "Documentation/CheckingMachinesTogether.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
+LINKED_DOCUMENTS = ["Documentation/CheckingMachinesTogether.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
 
 failures = []
 

@@ -300,11 +300,12 @@ case "$1" in
     test)
         for ((arg=1; arg <= $#; arg++)); do
             case "${!arg}" in
+                --configuration) next=$((arg + 1)); configuration="${!next}" ;;
                 --filter) next=$((arg + 1)); filter="${!next}" ;;
                 -j) next=$((arg + 1)); jobs="${!next}" ;;
             esac
         done
-        echo "product-test-ran filter=$filter jobs=$jobs"
+        echo "product-test-ran filter=$filter jobs=$jobs configuration=$configuration"
         exit
         ;;
 esac
@@ -338,7 +339,9 @@ for jobs in 1 4; do
     if [[ "$jobs" == 1 ]]; then run_validation swiftpm-test Probe
     else run_validation swiftpm-test Probe "$jobs"
     fi
-    [[ "$status" -eq 0 && "$output" == *"product-test-ran filter=Probe jobs=$jobs"* ]]
+    [[ "$status" -eq 0 && "$output" == *"product-test-ran filter=Probe jobs=$jobs configuration=debug"* ]]
+    run_validation swiftpm-test Probe "$jobs" --release
+    [[ "$status" -eq 0 && "$output" == *"product-test-ran filter=Probe jobs=$jobs configuration=release"* ]]
 done
 run_validation swiftpm-test Probe 8
 [[ "$status" -eq 64 && "$output" != *product-test-ran* ]]

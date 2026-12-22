@@ -19,48 +19,42 @@ struct TypedProcessTransitionTests {
     @Test("Pinned TLC sees the customer turns, their control locations, and the same earlier write on overflow",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredCustomerTurns() throws {
-        let model = try compiledFixture(TypedCustomerTurn.self, in: fixture)
-        let rendered = try model.render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let turn = try CheckedTurn(machine: TypedCustomerTurn.Machine.self, in: fixture)
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             Issue.record("Expected compilation provenance for the customer's actual TLC inputs")
             return
         }
-        let collect = try #require(rendered.actions.first { $0.sourceName == "collect" && $0.arguments.isEmpty })
-        let finish = try #require(rendered.actions.first { $0.sourceName == "finish" && $0.arguments.isEmpty })
-        let terminating = try #require(rendered.actions.first { $0.sourceName == "Terminating" && $0.arguments.isEmpty })
-        let module = try model.program.renderModule()
-        let sites = try #require(module.orderedActionFailures[collect.emittedBaseName])
-        try #require(sites.count == 1)
-        let failure = try #require(sites.first)
-        let operands = try #require(failure.operands)
-        try #require(failure.operation == "addition")
-        let prefix = failure.predicate.replacingOccurrences(of: "OverflowFailure", with: "OverflowBefore")
-        try #require(prefix != failure.predicate)
+        let collect = try turn.action("collect")
+        let finish = try turn.action("finish")
+        let terminating = try turn.action("Terminating")
+        let safe = try turn.safety("collect")
+        let failure = try turn.failure("collect")
+        let prefix = try turn.before("collect")
         let n = ConfiguredInt64.literal
         let wrapper = "TypedCustomerTurnContract"
         let probe = #"""
             ---- MODULE \#(wrapper) ----
             EXTENDS \#(bundle.root.name), TLC
-            ReachesOverflow == pc = "collect" /\ ticket = \#(n(Int.max))
+            ReachesOverflow == position = "collect" /\ ticket = \#(n(Int.max))
             ExpectedSnapshot ==
                 /\ ticket \in {\#(n(7)), \#(n(Int.max))}
-                /\ (CASE pc = "collect" -> receipt = \#(n(0)) /\ trail = \#(n(0))
-                      [] pc = "finish" -> ticket = \#(n(7)) /\ receipt = \#(n(8)) /\ trail = \#(n(19))
-                      [] pc = "Done" -> ticket = \#(n(7)) /\ receipt = \#(n(8)) /\ trail = \#(n(8))
+                /\ (CASE position = "collect" -> receipt = \#(n(0)) /\ trail = \#(n(0))
+                      [] position = "finish" -> ticket = \#(n(7)) /\ receipt = \#(n(8)) /\ trail = \#(n(19))
+                      [] position = "Done" -> ticket = \#(n(7)) /\ receipt = \#(n(8)) /\ trail = \#(n(8))
                       [] OTHER -> FALSE)
-                /\ (ENABLED \#(collect.emittedInvocationName)) = (pc = "collect" /\ ticket = \#(n(7)))
-                /\ (ENABLED \#(finish.emittedInvocationName)) = (pc = "finish")
-                /\ (ENABLED \#(terminating.emittedInvocationName)) = (pc = "Done")
+                /\ (ENABLED \#(collect)) = (position = "collect" /\ ticket = \#(n(7)))
+                /\ (ENABLED \#(finish)) = (position = "finish")
+                /\ (ENABLED \#(terminating)) = (position = "Done")
             ExpectedFailure ==
-                /\ \#(failure.predicate) = ReachesOverflow
-                /\ (ReachesOverflow => /\ \#(operands) = <<\#(n(Int.max)), \#(n(1))>>
+                /\ (~\#(safe)) = ReachesOverflow
+                /\ (ReachesOverflow => /\ \#(failure) = <<"integerOverflow.addition", <<\#(n(Int.max)), \#(n(1))>>>>
                                        /\ \#(prefix) = <<\#(n(19))>>)
             ExpectedEdge ==
-                \/ (\#(collect.emittedInvocationName) /\ pc = "collect" /\ pc' = "finish")
-                \/ (\#(finish.emittedInvocationName) /\ pc = "finish" /\ pc' = "Done")
-                \/ (\#(terminating.emittedInvocationName) /\ pc = "Done" /\ UNCHANGED vars)
+                \/ (\#(collect) /\ position = "collect" /\ position' = "finish")
+                \/ (\#(finish) /\ position = "finish" /\ position' = "Done")
+                \/ (\#(terminating) /\ position = "Done" /\ UNCHANGED vars)
             ExpectedTrace == [][ExpectedEdge]_vars
             ExpectedTotal == TLCGet("stats").distinct = 4
             ====

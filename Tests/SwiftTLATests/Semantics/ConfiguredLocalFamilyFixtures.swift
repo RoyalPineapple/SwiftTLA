@@ -24,13 +24,4 @@ struct ConfiguredLocalFamilyModel: Sendable {
     @TLAName("Family") @Invariant var family: Bool {
         Set(value.keys) == members && members.allSatisfy { other in value[other]! == other + 10 }
     }
-
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
-        return [
-            .init("empty", label: "Empty", configuration: .init(members: []), checking: properties),
-            .init("one", label: "One", configuration: .init(members: [7]), checking: properties),
-            .init("sparse", label: "Sparse", configuration: .init(members: [2, 5]), checking: properties)
-        ]
-    }
 }

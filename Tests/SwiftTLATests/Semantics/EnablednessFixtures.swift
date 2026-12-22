@@ -48,9 +48,45 @@ struct BoundStepEnabledness {
     }
 
     @TLAName("Finished") @Temporal var finished: TemporalProperty { .eventually(isEnabled(.action(.finish))) }
+}
 
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        [.init("choicesValidation", label: "Choices", configuration: .init(choices: [1, 2]),
-              checking: Set(Machine.Property.allCases))]
+/// Only the state constraint queries enabledness. The input stays enabled for
+/// another payload after switching tickets, but the selected ticket no longer is.
+@TLAModel
+struct ConstraintOnlyEnabledness {
+    private(set) var ticket = 2
+
+    @TLAName("InspectTicket") @Action mutating func inspect(@In(1...2) requested: Int) throws {
+        try #when(requested == ticket)
     }
+
+    @Action mutating func switchTicket() { ticket = 1 }
+
+    @TLAName("SelectedTicketEnabled") @StateView var canInspect: Bool {
+        isEnabled(.action(.inspect(requested: 2)))
+    }
+
+    var mayProceed: Bool { canInspect }
+
+    @TLAName("Admitted") @Constraint var admitted: Bool { mayProceed }
+}
+
+/// Only the transition constraint queries the selected input's current enabledness.
+@TLAModel
+struct TransitionOnlyEnabledness {
+    private(set) var ticket = 2
+
+    @TLAName("InspectTicket") @Action mutating func inspect(@In(1...2) requested: Int) throws {
+        try #when(requested == ticket)
+    }
+
+    @Action mutating func switchTicket() { ticket = 1 }
+
+    @TLAName("SelectedTicketEnabled") @StateView var canInspect: Bool {
+        isEnabled(.action(.inspect(requested: 2)))
+    }
+
+    var mayProceed: Bool { canInspect }
+
+    @TLAName("Admitted") @ActionConstraint func admitted(next: Self) -> Bool { mayProceed && next.ticket == 1 }
 }

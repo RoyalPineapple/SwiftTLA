@@ -2,6 +2,46 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension ExprReader {
+    /// A setting and a parameter spell their domain the same way. Their scopes
+    /// determine which earlier values may be used in that domain.
+    func declaredDomain(_ mark: AttributeSyntax, of name: String, type: ModelType, scope: inout Scope) throws(Refusal) -> Expr {
+        guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first, only.label == nil else {
+            throw self.refuse(mark, "Write `@In(values)`.")
+        }
+        // `@In(\Self.name)` names a property of the model; it reads as `self.name`, never as a parameter or local.
+        var values = only.expression
+        if values.is(KeyPathExprSyntax.self) {
+            guard let property = Gate.modelPropertyName(in: values, model: modelName) else {
+                throw refuse(values, "Name a property of this model, as in `@In(\\Self.values)`.")
+            }
+            values = ExprSyntax(MemberAccessExprSyntax(base: DeclReferenceExprSyntax(baseName: .keyword(.self)), name: property))
+        }
+        var members = try self.read(values, &scope, expecting: .set(type))
+        if case .range = members.type { members = try self.apply(.rangeMembers, [members], only, members.span) }
+        if case .array = members.type {
+            do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
+                throw self.refuse(only, error.description)
+            }
+        }
+        guard members.type == .set(type) else {
+            throw self.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
+        }
+        return members
+    }
+
+    /// ZSequences.words includes the empty function at length zero. A negative maximum
+    /// leaves the family empty. Both cases follow from the interval of lengths in TLA+.
+    func words(_ call: FunctionCallExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "words",
+            let base = access.base, ["ZSequences", "SwiftTLA.ZSequences"].contains(base.trimmedDescription) else { return nil }
+        guard call.arguments.count == 2, let first = call.arguments.first, first.label?.text == "over",
+            let last = call.arguments.last, last.label?.text == "maximumLength", call.trailingClosure == nil,
+            call.additionalTrailingClosures.isEmpty else { throw refuse(call, "Give the alphabet and maximum word length.") }
+        let alphabet = try collection(first.expression, &scope, element: element?.mapTypes?.value)
+        let maximum = try read(last.expression, &scope, expecting: .int)
+        return try apply(.zeroBasedWords, [alphabet, maximum], call, span(call))
+    }
+
     /// A fixed-domain function has the same formal choices as a dictionary,
     /// but only the latter permits adding a key later.
     func totalMaps(_ call: FunctionCallExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr? {
@@ -31,10 +71,10 @@ extension ExprReader {
         guard let call = node.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
             let domain = try arrays(call, &scope, element: element, unbounded: true) else { return nil }
         guard initial else { return domain }
+        // A supplied start only needs membership. The exporter refuses an unbounded
+        // search, except that the empty alphabet gives exactly the empty sequence.
         guard case .apply(.sequences, let parts) = domain.kind, case .setLiteral(let alphabet) = parts[0].kind, alphabet.isEmpty,
-            case .set(.array(let member)) = domain.type else {
-            throw refuse(call, "TLC cannot enumerate arrays of every length. Give the lengths with `Array.all(of: values, counts: lengths)`.")
-        }
+            case .set(.array(let member)) = domain.type else { return domain }
         let at = span(node)
         return try malformed(node) { () throws(Expr.Malformed) in
             try .setLiteral([.arrayLiteral([], of: member, at: at)], of: .array(member), at: at)

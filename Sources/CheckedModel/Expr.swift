@@ -12,6 +12,7 @@ public struct Expr: Hashable, Sendable {
         case bool(Bool)
         case int(Int)
         case string(String)
+        case keyValue(KeyValue)
         /// `nil`. Its type says which optional it is.
         case none
         /// A case of an enum, by its position in the enum's list. The type says which enum.
@@ -51,7 +52,7 @@ public struct Expr: Hashable, Sendable {
         /// `let name = value` in front of the rest of a helper's body.
         case binding(LocalID, value: Expr, body: Expr)
         /// `xs.allSatisfy { x in p }`, `xs.contains { x in p }`, `xs.filter { x in p }`, and
-        /// `#choose(from: xs) { x in p }`, which traps unless exactly one element matches.
+        /// `#choose(from: xs) { x in p }`, which picks the least passing formal value and traps if none match.
         case quantified(Quantifier, LocalID, over: Expr, body: Expr)
     }
 
@@ -72,6 +73,15 @@ public struct Expr: Hashable, Sendable {
     public static func bool(_ value: Bool, at span: SourceSpan) -> Expr { Expr(.bool(value), .bool, span) }
     public static func int(_ value: Int, at span: SourceSpan) -> Expr { Expr(.int(value), .int, span) }
     public static func string(_ value: String, at span: SourceSpan) -> Expr { Expr(.string(value), .string, span) }
+
+    /// A configured key keeps its abstract type even when the app uses integers or strings.
+    public enum KeyValue: Hashable, Sendable {
+        case int(Int), string(String), modelValue(String)
+    }
+
+    package static func keyValue(_ value: KeyValue, of parameter: String, at span: SourceSpan) -> Expr {
+        Expr(.keyValue(value), .key(parameter), span)
+    }
 
     /// `nil` of the type `wrapped?`.
     public static func none(_ wrapped: ModelType, at span: SourceSpan) throws(Malformed) -> Expr {
@@ -206,6 +216,9 @@ public struct Expr: Hashable, Sendable {
     ) throws(Malformed) -> Expr {
         guard let element = collection.type.element else { throw Malformed(description: "\(collection.type) has no elements") }
         guard body.type == .bool else { throw Malformed(description: "the body is bool, not \(body.type)") }
+        if quantifier == .choose, element.containsKey {
+            throw Malformed(description: "A TLAKey supports equality only. #choose needs an order on the elements.")
+        }
         if case .range = collection.type, quantifier == .filter {
             return try quantified(quantifier, variable, over: apply(.rangeArray, [collection], at: span), body: body, at: span)
         }
@@ -223,16 +236,16 @@ public struct Expr: Hashable, Sendable {
 // In this file because it rebuilds nodes with the private initializer: a moved node keeps the
 // kind and type it was checked with. `Move` is in Expr+Moved.swift.
 extension Expr {
-    /// This expression as the holder reads it. A setting has no translation: a member made with
-    /// values is refused before its code is moved.
+    /// This expression as the holder reads it, including immutable configured values.
     package func moved(_ move: Move) -> Expr {
         func m(_ expr: Expr) -> Expr { expr.moved(move) }
         let kind: Kind
         switch self.kind {
         case .field(let id): return move.field(id, span)
         case .constant(let id): return move.constant(id, span)
+        case .setting(let id): return move.setting(id, span)
         case .parameter(let id): return move.parameter(id, span)
-        case .bool, .int, .string, .none, .allCases, .setting: kind = self.kind
+        case .bool, .int, .string, .keyValue, .none, .allCases: kind = self.kind
         case .local(let id): kind = .local(move.local(id))
         case .enumCase(let index, let parts): kind = .enumCase(index, parts.map(m))
         case .isCase(let base, let index): kind = .isCase(m(base), index)

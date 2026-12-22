@@ -6,13 +6,20 @@ struct TLCConditionalPropertyExecutor: TLCProcessExecuting {
   let violatedBranch: Bool
 
   func execute(_ request: TLCProcessRequest) throws -> TLCProcessResult {
-    if request.bundle.cfg.contains("PROPERTY Conditional") {
+    guard let directive = request.bundle.cfg.split(separator: "\n").first(where: { $0.hasPrefix("PROPERTY ") }) else {
+      throw TLCProcessError.failedToStart("Expected a temporal property")
+    }
+    let selected = directive.dropFirst("PROPERTY ".count)
+    if selected == "Conditional" {
       return .init(status: 255, stdout: "Unsupported temporal formula", stderr: "")
     }
-    if unavailableBranch, request.bundle.tla.contains("__SwiftTLAObligationProperty == <>") {
+    guard let definition = request.bundle.tla.split(separator: "\n").first(where: { $0.hasPrefix("\(selected) == ") }) else {
+      throw TLCProcessError.failedToStart("Missing selected obligation")
+    }
+    if unavailableBranch, definition.contains(" == <>") {
       return .init(status: 255, stdout: "Unsupported obligation", stderr: "")
     }
-    if violatedBranch, request.bundle.tla.contains("__SwiftTLAObligationProperty == []") {
+    if violatedBranch, definition.contains(" == []") {
       try numberedInitialStateTrace().write(to: request.traceOutput)
       return .init(status: 12, stdout: "Error: Invariant is violated.", stderr: "")
     }

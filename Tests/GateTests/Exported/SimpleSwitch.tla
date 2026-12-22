@@ -1,5 +1,5 @@
 ---- MODULE SimpleSwitch ----
-EXTENDS Sequences
+EXTENDS Integers, Sequences
 
 VARIABLES on, requestedEffects
 
@@ -20,5 +20,5 @@ Spec == Init /\ [][Next]_vars
 
 TypeOK ==
     /\ on \in BOOLEAN
-    /\ \A position \in DOMAIN requestedEffects : IF DOMAIN requestedEffects[position] = {"lit"} THEN requestedEffects[position].lit = <<>> ELSE FALSE
+    /\ DOMAIN requestedEffects = 1..Len(requestedEffects) /\ (\A position \in DOMAIN requestedEffects : IF DOMAIN requestedEffects[position] = {"lit"} THEN requestedEffects[position].lit = <<>> ELSE FALSE)
 ====

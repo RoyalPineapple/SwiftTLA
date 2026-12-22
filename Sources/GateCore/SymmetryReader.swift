@@ -5,7 +5,7 @@ extension ExprReader {
     func symmetry(
         _ label: Name, _ body: CodeBlockItemListSyntax, _ declaration: VariableDeclSyntax, _ scope: inout Scope
     ) throws(Refusal) -> Model.Symmetry {
-        let form = "Return one or two settings containing sets of model values, or `Set(Member.allCases)`."
+        let form = "Return one or two settings containing sets of model values, integers, strings or Booleans, or `Set(Member.allCases)`."
         guard body.count == 1, let item = body.first,
               let value = item.item.as(ExprSyntax.self) ?? item.item.as(ReturnStmtSyntax.self)?.expression
         else { throw refuse(declaration, form) }
@@ -14,14 +14,7 @@ extension ExprReader {
         var domains: [Expr] = []
         for node in nodes {
             let domain = try read(node, &scope)
-            guard case .set(.enumeration(let family)) = domain.type else { throw refuse(node, form) }
-            switch domain.kind {
-            case .setting:
-                guard family.cases.contains(where: \.isModelValue) else { throw refuse(node, form) }
-            case .apply(.arrayElements, let parts) where nodes.count == 1:
-                guard case .allCases = parts[0].kind, family.cases.allSatisfy(\.isModelValue) else { throw refuse(node, form) }
-            default: throw refuse(node, form)
-            }
+            guard Model.Symmetry.accepts(domain, sole: nodes.count == 1) else { throw refuse(node, form) }
             domains.append(domain)
         }
         return .init(name: label, domains: domains, span: span(declaration))

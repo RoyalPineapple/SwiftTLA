@@ -50,7 +50,7 @@ package struct TemporalPolicy {
     package enum Kind: String, CaseIterable, Sendable {
         case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, conjunction, conditional
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .always:
                 return 0
@@ -69,26 +69,26 @@ package struct TemporalPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .conjunction, .conditional] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -104,7 +104,7 @@ package struct TemporalPolicy {
     package enum Plan: String, CaseIterable, Sendable {
         case safetyPrefix, fairTransition, lasso, conjunction, conditional, unavailable
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .safetyPrefix:
                 return 0
@@ -121,26 +121,26 @@ package struct TemporalPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.safetyPrefix, .fairTransition, .lasso, .conjunction, .conditional, .unavailable] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -156,7 +156,7 @@ package struct TemporalPolicy {
     package enum Status: String, CaseIterable, Sendable {
         case none, satisfied, violated, unavailable, vacuous
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .none:
                 return 0
@@ -171,26 +171,26 @@ package struct TemporalPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.none, .satisfied, .violated, .unavailable, .vacuous] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -205,7 +205,7 @@ package struct TemporalPolicy {
     package enum GraphFailure: String, CaseIterable, Sendable {
         case none, incomplete, initials, topology, actions
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .none:
                 return 0
@@ -220,26 +220,26 @@ package struct TemporalPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.none, .incomplete, .initials, .topology, .actions] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -254,7 +254,7 @@ package struct TemporalPolicy {
     package enum Selection: String, CaseIterable, Sendable {
         case keep, replace, stop
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .keep:
                 return 0
@@ -265,26 +265,26 @@ package struct TemporalPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.keep, .replace, .stop] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -299,7 +299,7 @@ package struct TemporalPolicy {
     package enum LassoShape: String, CaseIterable, Sendable {
         case none, negativeThroughout, negativeCycle, visitsNegative, afterTrigger
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .none:
                 return 0
@@ -314,26 +314,26 @@ package struct TemporalPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.none, .negativeThroughout, .negativeCycle, .visitsNegative, .afterTrigger] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -349,7 +349,7 @@ package struct TemporalPolicy {
     package enum BehaviorRequest: String, CaseIterable, Sendable {
         case absent, stuttering, components
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .absent:
                 return 0
@@ -360,26 +360,26 @@ package struct TemporalPolicy {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.absent, .stuttering, .components] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -546,6 +546,42 @@ package struct TemporalPolicy {
         package var result: Status = .none
         package var behaviorRequest: BehaviorRequest = .absent
         package var finished: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalPolicy(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalPolicy(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(plan: Plan = .unavailable, failure: GraphFailure = .none, selection: Selection = .keep, shape: LassoShape = .none, nonviolating: Status = .none, result: Status = .none, behaviorRequest: BehaviorRequest = .absent, finished: Bool = false) {
             self.plan = plan
@@ -561,7 +597,7 @@ package struct TemporalPolicy {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.plan: .init(swiftName: "plan", formalName: "plan"), \State.failure: .init(swiftName: "failure", formalName: "failure"), \State.selection: .init(swiftName: "selection", formalName: "selection"), \State.shape: .init(swiftName: "shape", formalName: "shape"), \State.nonviolating: .init(swiftName: "nonviolating", formalName: "nonviolating__2"), \State.result: .init(swiftName: "result", formalName: "result"), \State.behaviorRequest: .init(swiftName: "behaviorRequest", formalName: "behaviorRequest"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+            [\State.plan: .init(swiftName: "plan", formalName: "plan"), \State.failure: .init(swiftName: "failure", formalName: "failure"), \State.selection: .init(swiftName: "selection", formalName: "selection"), \State.shape: .init(swiftName: "shape", formalName: "shape"), \State.nonviolating: .init(swiftName: "nonviolating", formalName: "nonviolating"), \State.result: .init(swiftName: "result", formalName: "result"), \State.behaviorRequest: .init(swiftName: "behaviorRequest", formalName: "behaviorRequest"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -638,7 +674,7 @@ package struct TemporalPolicy {
         public typealias Action = TemporalPolicy.Action
         public typealias Configuration = TemporalPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "ca974a8c207d937e2f64cc92672273a910f8e3ea77b1f087e907fd11a1086f85"
+            "3444b259eac13f74d1af59ad8c6d742bd97e06c7b35f55cb6cb219800d4e670c"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`kind`: .init(swiftName: "kind", formalName: "kind"),
@@ -737,7 +773,7 @@ package struct TemporalPolicy {
             "TemporalPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "ca974a8c207d937e2f64cc92672273a910f8e3ea77b1f087e907fd11a1086f85"
+            "3444b259eac13f74d1af59ad8c6d742bd97e06c7b35f55cb6cb219800d4e670c"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -749,7 +785,7 @@ package struct TemporalPolicy {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failure")!, value: try TemporalPolicy.Machine._nativeFormalValue3(state.failure)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "selection")!, value: try TemporalPolicy.Machine._nativeFormalValue4(state.selection)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "shape")!, value: try TemporalPolicy.Machine._nativeFormalValue5(state.shape)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating__2")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.nonviolating)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.nonviolating)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "result")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.result)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, value: try TemporalPolicy.Machine._nativeFormalValue6(state.behaviorRequest)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
@@ -764,7 +800,6 @@ package struct TemporalPolicy {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -786,7 +821,6 @@ package struct TemporalPolicy {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -799,6 +833,42 @@ package struct TemporalPolicy {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -824,7 +894,7 @@ package struct TemporalPolicy {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "plan")!, SwiftTLA._nativeFormalProjectionToken(validating: "failure")!, SwiftTLA._nativeFormalProjectionToken(validating: "selection")!, SwiftTLA._nativeFormalProjectionToken(validating: "shape")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "result")!, SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "plan")!, SwiftTLA._nativeFormalProjectionToken(validating: "failure")!, SwiftTLA._nativeFormalProjectionToken(validating: "selection")!, SwiftTLA._nativeFormalProjectionToken(validating: "shape")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating")!, SwiftTLA._nativeFormalProjectionToken(validating: "result")!, SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue2(snapshot.state.plan)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue3(snapshot.state.failure)),
@@ -996,7 +1066,6 @@ package struct TemporalPolicy {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1022,7 +1091,6 @@ package struct TemporalPolicy {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1271,41 +1339,68 @@ package struct TemporalPolicy {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completionAndFairnessShapes`
+        }
         private static func _invariant0(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completionAndFairnessShapes`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`routeHonorsFormula`
         }
         private static func _invariant1(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`routeHonorsFormula`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`graphFailuresHaveFirstCause`
         }
         private static func _invariant2(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`graphFailuresHaveFirstCause`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`violativeChildStops`
         }
         private static func _invariant3(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`violativeChildStops`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`replacementPreservesChildPriority`
         }
         private static func _invariant4(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`replacementPreservesChildPriority`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`shapeMatchesFormula`
         }
         private static func _invariant5(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`shapeMatchesFormula`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`concreteWitnessIsDecisive`
         }
         private static func _invariant6(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`concreteWitnessIsDecisive`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`nonviolationNeedsFairBehavior`
         }
         private static func _invariant7(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`nonviolationNeedsFairBehavior`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`behaviorRequestHonorsRoots`
         }
         private static func _invariant8(in state: Snapshot, model _model: TemporalPolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`behaviorRequestHonorsRoots`
+            return Self._readInvariant8(_model)
         }
         public static var invariantProperties: [Property] {
             [.completionAndFairnessShapes, .routeHonorsFormula, .graphFailuresHaveFirstCause, .violativeChildStops, .replacementPreservesChildPriority, .shapeMatchesFormula, .concreteWitnessIsDecisive, .nonviolationNeedsFairBehavior, .behaviorRequestHonorsRoots]
@@ -1357,7 +1452,6 @@ package struct TemporalPolicy {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1382,8 +1476,15 @@ package struct TemporalPolicy {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1393,6 +1494,56 @@ package struct TemporalPolicy {
         }
         public typealias SystemModel = TemporalPolicy
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "decide": "decide"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 8 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.plan) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.failure) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.selection) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.shape) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.nonviolating) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.result) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.behaviorRequest) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.finished) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(plan: _field0, failure: _field1, selection: _field2, shape: _field3, nonviolating: _field4, result: _field5, behaviorRequest: _field6, finished: _field7)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1726,6 +1877,98 @@ package struct TemporalPolicy {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `completionAndFairnessShapes`: Self {
+            Self(.completionAndFairnessShapes, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `routeHonorsFormula`: Self {
+            Self(.routeHonorsFormula, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `graphFailuresHaveFirstCause`: Self {
+            Self(.graphFailuresHaveFirstCause, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `violativeChildStops`: Self {
+            Self(.violativeChildStops, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `replacementPreservesChildPriority`: Self {
+            Self(.replacementPreservesChildPriority, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `shapeMatchesFormula`: Self {
+            Self(.shapeMatchesFormula, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `concreteWitnessIsDecisive`: Self {
+            Self(.concreteWitnessIsDecisive, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `nonviolationNeedsFairBehavior`: Self {
+            Self(.nonviolationNeedsFairBehavior, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `behaviorRequestHonorsRoots`: Self {
+            Self(.behaviorRequestHonorsRoots, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, kind _field0: (()) throws -> Kind, safetyPrefixes _field1: (()) throws -> Bool, fairnessAvailable _field2: (()) throws -> Bool, complete _field3: (()) throws -> Bool, initialsValid _field4: (()) throws -> Bool, topologyValid _field5: (()) throws -> Bool, actionsValid _field6: (()) throws -> Bool, previous _field7: (()) throws -> Status, child _field8: (()) throws -> Status, hasBehavior _field9: (()) throws -> Bool, hasWitness _field10: (()) throws -> Bool, rootsExist _field11: (()) throws -> Bool, fairnessEmpty _field12: (()) throws -> Bool, plan _field13: @escaping (_Source) throws -> Plan, failure _field14: @escaping (_Source) throws -> GraphFailure, selection _field15: @escaping (_Source) throws -> Selection, shape _field16: @escaping (_Source) throws -> LassoShape, nonviolating _field17: @escaping (_Source) throws -> Status, result _field18: @escaping (_Source) throws -> Status, behaviorRequest _field19: @escaping (_Source) throws -> BehaviorRequest, finished _field20: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1735,6 +1978,17 @@ package struct TemporalPolicy {
             let state = try State(plan: _field13(_snapshot), failure: _field14(_snapshot), selection: _field15(_snapshot), shape: _field16(_snapshot), nonviolating: _field17(_snapshot), result: _field18(_snapshot), behaviorRequest: _field19(_snapshot), finished: _field20(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("1c49a43a8a5099e575c7824abf32a77857bf8e909e06bd7db95d1ec2f6be2980", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1751,7 +2005,12 @@ package struct TemporalPolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy.swift:TemporalPolicy:518902c283b8a6cc")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("TemporalPolicy", "518902c283b8a6cc")
     }
 
     func _swiftTLAChecks_decide() throws {

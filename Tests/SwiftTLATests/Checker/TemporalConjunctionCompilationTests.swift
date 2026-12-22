@@ -1,3 +1,4 @@
+import SwiftTLAExport
 import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
@@ -20,7 +21,7 @@ struct TemporalConjunctionCompilationTests {
             }
             """)
         let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
         return try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
     }
 
@@ -34,8 +35,18 @@ struct TemporalConjunctionCompilationTests {
             .all([.alwaysEventually(.equal(.variable("value"), .int(1)))])
         ]))]
         let compilation = try spec.compile()
-        let tla = try compilation.productExport().tlaBundle.tla
-        #expect(tla.contains("Recurring == ([]<>(value = 0) /\\ ([]<>(value = 1)))"))
+        let checked = try checkedModel(source: """
+            @TLAModel struct Recurring {
+                private(set) var value = 0
+                @Action mutating func advance() { value = 1 - value }
+                @Temporal var zero: TemporalProperty { .alwaysEventually(value == 0) }
+                @Temporal var one: TemporalProperty { .alwaysEventually(value == 1) }
+            }
+            """, declaration: "Recurring").exported()
+        #expect(checked.tla.contains("zero == []<>(value = 0)"))
+        #expect(checked.tla.contains("one == []<>(value = 1)"))
+        #expect(checked.configuration.contains("PROPERTY zero"))
+        #expect(checked.configuration.contains("PROPERTY one"))
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let property = try #require(program.behavior.temporalProperties.first)
         #expect(property.expression.predicates.count == 2)
@@ -50,7 +61,10 @@ struct TemporalConjunctionCompilationTests {
         var spec = canonicalTestSpec(variables: [("value", .value(.int(0)))], actions: [])
         spec.temporalProperties = [.init(name: "Empty", expr: .all([]))]
         let compilation = try spec.compile()
-        #expect(try compilation.productExport().tlaBundle.tla.contains("Empty == TRUE"))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let property = try #require(program.behavior.temporalProperties.first)
+        #expect(property.expression.predicates.isEmpty)
+        #expect(SwiftTLAExport.TLA.conjunction([]).text == "TRUE")
         #expect(throws: SourceParseDiagnostic.self) {
             _ = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
         }

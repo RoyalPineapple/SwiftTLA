@@ -101,11 +101,7 @@ it shares nothing with `DependencyOrder`, whose order it checks.
 The module linker finds the module closure and checks a bundle's closure with
 `PostOrderClosure` (depth-first post-order from roots, or the first cycle),
 takes each entry's sub-closure with `ShortestTraceSearch`, and folds the
-visible symbols with `VisibleSymbols`. The export orders a module's own
-definitions with `DependencyOrder` (once for the definitions declared before
-the instances, once for those after), closes the imported modules and the
-functions called against substituted initial state with `ShortestTraceSearch`
-run with no goal (`ExportGraph` in `Driver/Compile.swift`). Every "is this function recursive"
+visible symbols with `VisibleSymbols`. Every "is this function recursive"
 question is one run of `StronglyConnectedComponents` through `CallCycles`: a
 node is recursive when its component has more than one node or it calls
 itself. The lowerer asks it for LET operators, the resolver for definitions

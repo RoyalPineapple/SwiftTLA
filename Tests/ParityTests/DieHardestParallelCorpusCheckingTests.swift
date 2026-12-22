@@ -79,12 +79,20 @@ struct DieHardestParallelCorpusCheckingTests {
         #expect(rendered.checkNames == ["NotSolved"])
         #expect(rendered.checksDeadlock)
         let tla = rendered.tlaBundle.root.tla
-        for line in tla.split(separator: "\n") where line.hasPrefix("LOCAL __SwiftTLACandidateFails") {
-            let name = line.dropFirst("LOCAL ".count).prefix { $0 != "(" }
-            #expect(tla.ranges(of: "\(name)(").count > 1, "Unused failure guard \(name)")
+        for step in ["NextParallel", "NextParallelFreeze"] {
+            // The step's enabling condition and the freeze's goal tests are always defined, so they come
+            // first. The moves are still reached only through the named definedness predicate, and the
+            // step is FALSE without it.
+            let guardLine = try #require(tla.split(separator: "\n").first { $0.hasPrefix("\(step) == ") })
+            #expect(guardLine.hasPrefix("\(step) == Freeze /\\ (") || guardLine.hasPrefix("\(step) == ~Freeze /\\ ("))
+            let predicate = try #require(guardLine.firstMatch(of: #/ THEN IF (\w+_defined) THEN \\E |== ~?Freeze /\\ \(IF (\w+_defined) THEN \\E /#))
+            let name = try #require(predicate.output.1 ?? predicate.output.2)
+            #expect(tla.contains("\(name) == "))
+            // With both goals reached, the freeze step leaves every variable unchanged.
+            #expect(guardLine.hasSuffix(step == "NextParallel" ? " ELSE FALSE)" : " ELSE UNCHANGED <<c1, c2, s1, s2>>)"))
         }
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
-        #expect(try syntaxSource(DieHardestParallelModel.self, in: "../../Examples/Sources/UpstreamPorts/DieHard/DieHardestParallel.swift").sourceAlgorithms.isEmpty)
+        #expect(rendered.positionProjection == nil)
     }
 }

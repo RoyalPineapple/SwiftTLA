@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAExport
 import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
@@ -54,54 +56,68 @@ struct PropertyDeclarationNamesTests {
     }
 
     @Test("property binding names preserve selections independently of labels",
-        arguments: ["safe", "Len", "Spec"], ["Invariant", "Reachable", "Always"])
+        arguments: ["safe", "Len", "Spec", "INVARIANT"], ["Invariant", "Reachable", "Always"])
     func excludesLabelsFromIdentity(name: String, kind: String) throws {
-        func compiled(_ label: String) throws -> CompiledModel {
+        func source(_ label: String) -> String {
             // The model needs an action to hold state; `stay` changes nothing.
             let claim = kind == "Always"
                 ? "@Temporal var \(name): TemporalProperty { .always(count == 0) }"
                 : "@\(kind) var \(name): Bool { count == 0 }"
-            return try CompiledModel(fixtureSource: """
+            return """
             @TLAModel
             struct LabelIdentity {
                 private(set) var count = 0
                 @Action mutating func stay() throws { try #when(true) }
                 @TLAName(label: "\(label)") \(claim)
             }
-            """, declarationNamed: "LabelIdentity")
+            """
         }
-        let model = try compiled("First label")
-        let first = model.specification
-        #expect(first.identity == (try compiled("Second label")).specification.identity)
-        let queries = (first.semantics.behavior.invariants + first.semantics.behavior.reachabilityProperties).map(\.predicate)
-            + first.semantics.behavior.temporalProperties.flatMap { $0.expression.predicates }
-        #expect(queries.count == 1)
+        let model = try CompiledModel(fixtureSource: source("First label"), declarationNamed: "LabelIdentity")
+        let first = model.program
+        let second = try CompiledModel(fixtureSource: source("Second label"), declarationNamed: "LabelIdentity").program
+        #expect(first.identity == second.identity)
+        let getters = first.behavior.invariants + first.behavior.reachabilityProperties
+        let temporal = first.behavior.temporalProperties.flatMap { $0.expression.predicates }
+        #expect(getters.count + temporal.count == 1)
+        for getter in getters { #expect(getter.loweredQuery == nil) }
+        let mutation = source("First label").replacingOccurrences(of: "count == 0", with: "count == 1")
+        let changed = try CompiledModel(fixtureSource: mutation, declarationNamed: "LabelIdentity")
+        #expect(changed.program.identity != first.identity)
         #expect(first.layout.properties.map(\.declaration.name) == [name])
         #expect(first.layout.propertyDisplayName(try #require(first.layout.properties.first).id) == "First label")
-        #expect(first.description.invariants + first.description.reachabilityProperties + first.description.temporalProperties == [name])
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: first))
-        let module = try program.renderModule()
-        let selected = module.configuration.invariants + module.configuration.reachabilityProperties + module.configuration.properties
+        let checked = try checkedModel(source: source("First label"), declaration: "LabelIdentity")
+        let properties = checked.claims.map(\.name) + checked.temporals.map(\.name)
+        #expect(properties.map(\.swift) == [name])
+        #expect(properties.first?.displayLabel == "First label")
+        let module = try checked.exported()
+        let other = try checkedModel(source: source("Second label"), declaration: "LabelIdentity").exported()
+        #expect(module.tla == other.tla)
+        #expect(module.configuration == other.configuration)
+        let selected = module.checks.claims.keys
         #expect(selected.count == 1)
-        let formalName = try #require(selected.first)
-        #expect(!["Len", "Spec"].contains(formalName))
-        #expect(module.renderedModuleSource.contains("\(formalName) =="))
+        let formalName = try #require(selected.first).text
+        #expect(first.layout.properties.first?.formalName == formalName)
+        #expect(!["Len", "Spec", "INVARIANT"].contains(formalName))
+        #expect(module.tla.contains("\(formalName) =="))
         // The generated machine's `formalPropertyNames` maps the property's case to its formal name.
         let nativeNames = try model.nativeMembers().map(\.description).joined(separator: "\n")
         #expect(nativeNames.contains(".\(name): \"\(formalName)\""))
-        #expect(module.renderedModuleSource.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
+        #expect(nativeNames.contains("_model.`\(name)`"))
+        #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
     }
 
     @Test("qualified property constructors share Swift names across built and generated models")
     func preservesQualifiedBindingNames() throws {
         let scenario = try #require(QualifiedPropertyClaims.scenarios().first)
         #expect(scenario.checking.properties == [.safe, .reachable, .always, .eventually, .recurring, .stable, .response])
-        let run = try NativeScenarioRun(scenario, rendered: compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").render(validation: scenario), maximumStates: 4)
+        let rendered = try checkedScenario(scenario, in: "PropertyDeclarationNamesFixtures.swift")
+        let run = try NativeScenarioRun(scenario, rendered: rendered, maximumStates: 4)
         try run.validateExpectations()
-        let rendered = try compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").render(validation: scenario)
-        let cfg = try #require(rendered.tlaBundle.root.cfg)
+        let cfg = rendered.tlaBundle.cfg
         #expect(cfg.contains("INVARIANT safe"))
         #expect(cfg.contains("PROPERTY response"))
-        #expect(try syntaxSpecification(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").identity == syntaxSpecification(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").identity)
+        let first = try compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").program
+        let repeated = try compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").program
+        #expect(first.identity == repeated.identity)
     }
 }

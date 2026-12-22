@@ -3,6 +3,7 @@
 @testable import SwiftTLA
 @testable import UpstreamParity
 import SwiftTLAMacros
+import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
 import Testing
@@ -67,86 +68,12 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
     static let finiteValues: [Self] = [.first]
 }
 
-/// Keeps the squares of the even members; `emptyMembership` divides by the length of an empty array.
-@TLAModel
-struct TypedCollectionGeneratedModel {
-    private(set) var values: Set<Int> = [1, 2, 3, 4]
-    private(set) var empty: [Int] = []
-
-    @Action mutating func keepEvenSquares() {
-        values = Set(values.filter { value in value % 2 == 0 }.map { value in value * value })
-    }
-
-    @Action mutating func emptyMembership() throws {
-        try #when(empty.contains(1 / empty.count))
-    }
-}
-
-/// Bounded quantifiers over ranges and collections. `firstError` reaches `1 % 0` after a member that passes.
-@TLAModel
-struct TypedQuantifierGeneratedModel {
-    private(set) var result = false
-    private(set) var members: Set<Int> = []
-    private(set) var divisors: [Int] = [1, 0, -1, 1]
-
-    @Action mutating func findEven() { result = (1...4).contains { value in value % 2 == 0 } }
-
-    @Action mutating func allPositive() { result = (1...4).allSatisfy { value in value > 0 } }
-
-    @Action mutating func emptyAll() { result = (2..<2).allSatisfy { value in value < 0 } }
-
-    @Action mutating func emptyAny() { result = (2..<2).contains { value in value >= 0 } }
-
-    @Action mutating func updateMembers() {
-        members = members.union(Set([1])).union(Set([1, 2, 3, 4, 5]).filter { value in value <= 3 }).subtracting(Set([2, 4]))
-        result = members.count == 2 && members.contains(1) && members.contains(3)
-            && divisors.filter { divisor in divisor == 1 }.count == 2
-    }
-
-    @Action mutating func falseBeforeError() { result = divisors.allSatisfy { divisor in 1 % divisor != 0 } }
-
-    @Action mutating func firstError() { result = divisors.allSatisfy { divisor in 1 % divisor == 0 } }
-}
-
-/// Updates a dictionary with enum keys and values in place, and reads it back.
-@TLAModel
-struct ContextualCollectionModel {
-    enum Key: String, CaseIterable {
-        case first = "key-first", second = "key-second"
-    }
-    enum Entry: String, CaseIterable {
-        case first = "entry-first", second = "entry-second"
-    }
-
-    private(set) var table: [Key: Entry] = [.first: .first, .second: .first]
-    private(set) var selected: Entry = .first
-
-    @Action mutating func update() throws {
-        try #when(selected == .first)
-        if table[.first] == .first {
-            table[.first] = .second
-        }
-    }
-
-    @Action mutating func read() { selected = table[.first]! }
-}
-
-/// Folds a sequence from the right. `maskedFailure` ignores the accumulator and divides by an element that is zero.
-@TLAModel
-struct FoldGeneratedModel {
-    private(set) var values: [Int] = [1, 2, 2, 3]
-    private(set) var total = 0
-
-    @Action mutating func fold() {
-        total = values.foldRight(4) { element, accumulated in element - accumulated }
-    }
-
-    @Action mutating func maskedFailure() {
-        total = [1, 0].foldRight(4) { element, _ in 1 / element }
-    }
-}
-
 @Suite(.serialized) struct TypedCollectionOperatorTests {
+    private func export(_ declaration: String) throws -> String {
+        let source = try String(contentsOf: testSourceFile("TypedCollectionOperatorFixtures.swift"), encoding: .utf8)
+        return try checkedModel(source: source, declaration: declaration).exported().tla
+    }
+
     @Test("Collection values retain typed elements without decoding them again")
     func collectionElementsDecodeOnce() throws {
         let tuple = try #require(TupleExpr<DecodedLiteral>(formalValue: .tuple([.int(1), .int(2)])))
@@ -434,7 +361,7 @@ struct FoldGeneratedModel {
 
         #expect(transitionBefore.values == [1, 2, 3, 4])
         #expect(machine.state.values == [4, 16])
-        #expect(try compiledFixture(TypedCollectionGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle.tla.contains("keepEvenSquares"))
+        #expect(try export("TypedCollectionGeneratedModel").contains("keepEvenSquares"))
     }
 
     @Test("Sequence membership finds a value at any position and evaluates the argument on an empty sequence")
@@ -465,11 +392,10 @@ struct FoldGeneratedModel {
         try machine.send(.fold)
         #expect(machine.state.total == 2)
 
-        let rendered = try compiledFixture(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render()
-        let formalAction = try #require(rendered.tlaBundle.tla.split(whereSeparator: \.isNewline)
-            .first { $0.hasPrefix("fold == ") })
-        #expect(formalAction.contains("value |-> (element - accumulated)"))
-        #expect(!formalAction.contains("FoldRight("))
+        let rendered = try export("FoldGeneratedModel")
+        #expect(rendered.contains("total' = SwiftSequenceFold0(values, 4)"))
+        #expect(rendered.contains("LET accumulated == SwiftSequenceFold0(SubSeq(items, 2, Len(items)), seed) IN element - accumulated"))
+        #expect(!rendered.contains("FoldRight("))
     }
 
     @Test("configured Swift-set subsets preserve type and exclude the empty set")
@@ -480,7 +406,7 @@ struct FoldGeneratedModel {
             [Set([1]), Set([2]), Set([1, 2])],
             [Set([1]), Set([2]), Set([3]), Set([1, 2]), Set([1, 3]), Set([2, 3]), Set([1, 2, 3])]
         ]
-        let rendered = try scenarios.map { try compiledFixture(NonEmptySubsetSelectionModel.self, in: "../../Sources/UpstreamParity/ValidationModels/NonEmptySubsetSelection.swift").render(validation: $0) }
+        let rendered = try scenarios.map { try checkedScenario($0, in: "../../Sources/UpstreamParity/ValidationModels/NonEmptySubsetSelection.swift") }
         #expect(rendered[0].tlaBundle.tla == rendered[1].tlaBundle.tla)
         #expect(rendered[0].tlaBundle.cfg.contains("CONSTANT members = {1, 2}"))
         #expect(rendered[1].tlaBundle.cfg.contains("CONSTANT members = {1, 2, 3}"))
@@ -524,7 +450,7 @@ struct FoldGeneratedModel {
         #expect(machine.state.result)
         try machine.send(.falseBeforeError)
         #expect(!machine.state.result)
-        #expect(try compiledFixture(TypedQuantifierGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle.tla.contains("\\E"))
+        #expect(try export("TypedQuantifierGeneratedModel").contains("\\E"))
     }
 }
 

@@ -11,7 +11,7 @@ struct LiveMachineTests {
         // and the doorbell passes its answer out (another).
         #expect(try machine.send(.press) == [.clicked, .rang(count: 1)])
         #expect(try machine.send(.press) == [.clicked, .rang(count: 2)])
-        #expect(look(try machine._systemModel().$chime.rings) == 2)
+        #expect(try machine._systemModel().$chime.member.rings == 2)
     }
 
     @MainActor
@@ -19,7 +19,7 @@ struct LiveMachineTests {
     func connectDeliversPerStep() throws {
         var received: [(output: Doorbell.Machine.Output, rings: Int)] = []
         let session = try Doorbell.Machine.makeMachine().connect { output, state in
-            received.append((output: output, rings: look(state.$chime.rings)))
+            received.append((output: output, rings: state.$chime.member.rings))
         }
         try session.send(.press)
         // The click leaves before the chime rings; the ring leaves after it.
@@ -58,7 +58,17 @@ struct LiveMachineTests {
     @Test("A model whose inside steps never stop throws after the bound the scheduling model sets")
     func neverIdleThrows() throws {
         var machine = try Spinner.Machine.makeMachine()
+        let start = machine.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.spin) }
+        #expect(machine.snapshot == start)
+
         let bound = SystemScheduling.maximumInsideSteps()
-        #expect(throws: MachineRunError.stillRunning(steps: bound)) { try machine.send(.spin) }
+        var committed = 0
+        // The same run used by a live machine, with no external input at startup.
+        #expect(throws: MachineRunError.stillRunning(steps: bound)) {
+            try MachineRun<Spinner.Machine>.run(&machine, input: nil, committed: &committed) { _, _ in }
+        }
+        #expect(committed == bound)
+        #expect(machine.state.turn == bound % 3)
     }
 }

@@ -48,6 +48,7 @@ extension IRAction {
         pending: inout [TraversalWork]
     ) rethrows -> Self? {
         switch self {
+        case .authoredTurn: return self
         case .assign(let target, let value):
             try observe(.actionDestination(target), scope)
             return .assign(target, try expression(value, scope, .assignmentValue(target)))

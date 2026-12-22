@@ -5,7 +5,8 @@ extension Model {
     public var dump: String {
         var lines = ["model \(name.swift)"]
         for setting in settings {
-            lines.append("setting \(setting.name.swift): \(setting.type)" + (setting.value.map { " = \(text($0, []))" } ?? ""))
+            let domain = setting.domain.map { " in \(text($0, []))" } ?? ""
+            lines.append("setting \(setting.name.swift): \(setting.type)" + domain + (setting.value.map { " = \(text($0, []))" } ?? ""))
         }
         for constant in constants {
             lines.append("constant \(constant.name.swift): \(constant.type) = \(text(constant.value, []))")
@@ -32,6 +33,7 @@ extension Model {
             let fairness = action.fairness == .none ? "" : " fair(\(action.fairness.rawValue))"
             lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
             lines += text(action.body, action.parameters.map(\.name), indent: 1)
+            if let result = action.result { lines.append("  return " + text(result, action.parameters.map(\.name))) }
         }
         for process in processes {
             let family = [process.copy, process.family].compactMap { $0 }.map { "\($0.name.swift): \($0.type)" }.joined(separator: ", ")
@@ -74,6 +76,12 @@ extension Model {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// One action without unrelated model declarations or source locations.
+    package func dump(of action: Action) -> [String] {
+        let names = action.parameters.map(\.name)
+        return text(action.body, names, indent: 0) + (action.result.map { ["return " + text($0, names)] } ?? [])
+    }
+
     private func text(_ body: [Stmt], _ parameters: [Name], indent: Int) -> [String] {
         let pad = String(repeating: "  ", count: indent)
         return body.flatMap { statement -> [String] in
@@ -84,6 +92,8 @@ extension Model {
                 return ["\(pad)assert \(text(condition, parameters))"]
             case .assign(let id, let value, _):
                 return ["\(pad)assign \(fields[id.index].name.swift) = \(text(value, parameters))"]
+            case .send(let requirement, let message, _):
+                return ["\(pad)send \(requirement) \(text(message, parameters))"]
             case .pick(let id, let values, _):
                 return ["\(pad)let \(locals[id.index].name.swift) = oneOf \(text(values, parameters))"]
             case .local(let id, let value, _):
@@ -105,6 +115,7 @@ extension Model {
         case .bool(let value): "\(value)"
         case .int(let value): "\(value)"
         case .string(let value): "\"\(value)\""
+        case .keyValue(let value): "\(value)"
         case .none: "nil"
         case .enumCase(let index, let values):
             if case .enumeration(let declared) = expression.type {

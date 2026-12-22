@@ -6,8 +6,8 @@ import Testing
 struct SequenceExpressionLoweringContractTests {
     @Test("The real lowerer retains sequence reads and rejects a changed constructor or order")
     func actualConcatenationRetainsSourceOperands() throws {
-        let compiled = try syntaxSpecification(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift")
-        let action = try #require(compiled.semantics.behavior.actions.first)
+        let program = try compiledFixture(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").program
+        let action = try #require(program.behavior.actions.first)
         var pending = [action.body]
         var concatenation: IRExpr?
         while let node = pending.popLast() {
@@ -30,7 +30,7 @@ struct SequenceExpressionLoweringContractTests {
         let operands = result.children
         #expect(operands.count == 2)
         guard operands.count == 2 else { return }
-        let variables = Dictionary(uniqueKeysWithValues: compiled.layout.variables.map {
+        let variables = Dictionary(uniqueKeysWithValues: program.layout.variables.map {
             ($0.id, $0.declaration.name)
         })
         guard case .stateVariable(let left) = operands[0].operation,
@@ -56,8 +56,8 @@ struct SequenceExpressionLoweringContractTests {
     func acceptedConstructors() {
         let sequence = StateExpr.variable("sequence")
         let argument = StateExpr.variable("argument")
-        let left = IRExpr(operation: .checkingLevel, children: [])
-        let right = IRExpr(operation: .checkingDiameter, children: [])
+        let left = IRExpr(operation: .stringSet, children: [])
+        let right = IRExpr(operation: .typeParameterValues("Key"), children: [])
         let operands = [left, right]
         let cases: [(StateExpr, CompiledOperation)] = [
             (.tupleAppend(sequence, argument), .tupleAppend),

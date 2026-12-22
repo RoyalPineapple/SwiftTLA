@@ -3,20 +3,18 @@ import Testing
 import TLAPlusParser
 import TLAPlusSyntax
 import UpstreamParity
-@testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC rejects a reordered or missing operand in an emitted addition failure",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredOverflowPayloadMutants() throws {
-        let model = try compiledFixture(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         let root = bundle.root.tla
-        let overflow = try #require(rendered.actions.first { $0.sourceName == "overflow" }).emittedBaseName
-        let action = try #require(model.program.behavior.actions.first { $0.declaration.name == "overflow" })
-        let historyName = "__SwiftTLAActionFailureHistory\(action.id.ordinal)"
+        let overflow = try turn.action("overflow")
+        let historyName = try turn.failure("overflow")
+        let safety = try turn.safety("overflow")
         let parsed = TLAPlusParser.Parser.parse(source: root)
         try #require(!parsed.hasError)
         let history = try #require(parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
@@ -38,11 +36,9 @@ extension ExecutableFieldIdentityTests {
             EXTENDS \#(bundle.root.name), Sequences
             ProbeNext == FALSE /\ UNCHANGED <<x, y, z>>
             ExpectedOperandPayload ==
-                LET h == \#(historyName)(\#(maximum)) IN
-                IF Len(h) = 1 THEN
-                    /\ ~ENABLED \#(overflow)(\#(maximum))
-                    /\ h[1].payload = <<"integerOverflow", "addition", <<\#(one), \#(maximum)>>>>
-                ELSE FALSE
+                /\ ~\#(safety)(\#(maximum))
+                /\ ~ENABLED \#(overflow)(\#(maximum))
+                /\ \#(historyName)(\#(maximum)) = <<"integerOverflow.addition", <<\#(one), \#(maximum)>>>>
             ====
             """#
         let config = """
@@ -75,12 +71,9 @@ extension ExecutableFieldIdentityTests {
 private final class OverflowPayloadOperands: TLAPlusSyntax.SyntaxVisitor {
     var pairs: [TLAPlusSyntax.TupleExprSyntax] = []
 
-    override func visit(_ node: TLAPlusSyntax.RecordFieldSyntax) -> TLAPlusSyntax.SyntaxVisitorContinueKind {
-        guard node.name.text == "payload",
-              let payload = node.value.as(TLAPlusSyntax.TupleExprSyntax.self),
-              let first = payload.elements.first,
-              payload.elements.count == 3,
-              first.expression.trimmedDescription == #""integerOverflow""#,
+    override func visit(_ payload: TLAPlusSyntax.TupleExprSyntax) -> TLAPlusSyntax.SyntaxVisitorContinueKind {
+        guard payload.elements.count == 2, let first = payload.elements.first,
+              first.expression.trimmedDescription == #""integerOverflow.addition""#,
               let operands = payload.elements.last?.expression.as(TLAPlusSyntax.TupleExprSyntax.self) else {
             return .visitChildren
         }

@@ -65,6 +65,8 @@ import SwiftTLAMacros
 ///
 /// Round robin guarantees weak fairness. With three or more steps, the environment can disable one step at precisely the picks that would reach it, allowing repeated overtaking.
 ///
+/// Each process pick toggles its phase. Each wire delivery advances the existing removal counter.
+/// Both phases carry the same progress obligation, so a historical pick cannot satisfy a later obligation.
 /// `ran`, `outcome`, `ranAccepted`, `ranSent`, `overtaken`, and the numeric queue evidence support the claims in the engine model. The live scheduler retains `order` and operates on the actual typed queues and member states.
 @TLAModel
 struct SystemScheduling {
@@ -74,6 +76,23 @@ struct SystemScheduling {
         case deliver
         /// Nothing: the queue is empty, or the receiver refuses the message (`NoUnacceptedMessage` fails).
         case wait
+    }
+
+    /// A caller may disappear while its service still has a request in flight.
+    /// Retirement consumes the result without waking a replacement at the same ID.
+    enum ReturnRoute: String, CaseIterable, Sendable {
+        case resume, retire, invalid
+    }
+
+    static func returnRoute(retired: Bool, operationMatches: Bool, recipientMatches: Bool) -> ReturnRoute {
+        AdmissionRules.acceptsReply(operationMatches: operationMatches, recipientMatches: recipientMatches)
+            ? (retired ? .retire : .resume) : .invalid
+    }
+
+    /// A sequential call slot may issue another request only after its old live address is gone.
+    /// The caller supplies one collision comparison for each queued or waiting address.
+    static func admitsCaller(collisions: [Bool]) -> Bool {
+        !collisions.contains(true)
     }
 
     /// What the last pick did.
@@ -127,6 +146,10 @@ struct SystemScheduling {
     private(set) var ranAccepted: Bool = false
     /// The wire on which the last pick sent, or zero.
     private(set) var ranSent: Int = 0
+    /// Whether the last inside step admitted its actual queue edge.
+    private(set) var ranAdmitted = true
+    /// Each process changes phase exactly when it runs. Wires already have a counter.
+    private(set) var progress: [Bool]
     /// For each step, with oldest first, the picks since it last ran at which it was enabled and another step ran,
     /// counted up to the number of steps.
     private(set) var overtaken: [Int]
@@ -146,6 +169,7 @@ struct SystemScheduling {
         replies = Array(repeating: 0, count: senders.count + processes)
         order = (1..<senders.count + processes + 1).map { step in step }
         overtaken = Array(repeating: 0, count: senders.count + processes)
+        progress = Array(repeating: false, count: processes)
     }
 
     // MARK: The decisions `SystemMachine` calls
@@ -182,7 +206,7 @@ struct SystemScheduling {
     /// before the step may not hold more than its wire's capacity after it.
     static func admits(before: [Int], after: [Int], capacities: [Int]) -> Bool {
         (0..<before.count).allSatisfy { wire in
-            after[wire] <= before[wire] || before[wire] == 0 || after[wire] <= capacities[wire]
+            AdmissionRules.admitsBatch(before: before[wire], after: after[wire], capacity: capacities[wire])
         }
     }
 
@@ -338,6 +362,23 @@ struct SystemScheduling {
         accepting.remove(wire)
     }
 
+    /// The environment determines whether the front return belongs to a removed caller or a live waiting slot.
+    /// Valid retirement and resumption both admit the same FIFO delivery; an invalid address leaves it refused.
+    @Action mutating func routeReturn(@In(\Self.wireNumbers) wire: Int, retired: Bool,
+                                      operationMatches: Bool, recipientMatches: Bool) throws {
+        try #when(length[wire - 1] > 0)
+        let route = Self.returnRoute(retired: retired, operationMatches: operationMatches, recipientMatches: recipientMatches)
+        // The three independent requirements describe exactly which decisions are legal.
+        assert((route == ReturnRoute.retire) == (retired && operationMatches && recipientMatches))
+        assert((route == ReturnRoute.resume) == (!retired && operationMatches && recipientMatches))
+        assert((route == ReturnRoute.invalid) == (!operationMatches || !recipientMatches))
+        if route == ReturnRoute.invalid {
+            accepting.remove(wire)
+        } else {
+            accepting.insert(wire)
+        }
+    }
+
     /// Inside step `step` sends on wire `sending` (zero: on none). For a delivery, that is the receiver's step when it
     /// takes the front message, and it sends only on a wire of the receiver. A process step may send on any wire.
     @Action mutating func answer(@In(\Self.insideSteps) step: Int, @In(\Self.wireOrNothing) sending: Int) throws {
@@ -375,7 +416,10 @@ struct SystemScheduling {
         lastRemoved = decision == Delivery.wait ? -1
             : queueIDs[chosen - 1][Self.frontIndex(queued: queueIDs[chosen - 1].count) - 1]
         queueIDs = (0..<wires).map { wire in queueAfter(wire: wire, taking: taken[wire], adding: added[wire]) }
-        length = Self.plus(Self.minus(length, taken), added)
+        let remaining = Self.minus(length, taken)
+        let after = Self.plus(remaining, added)
+        ranAdmitted = Self.admits(before: remaining, after: after, capacities: capacities)
+        length = after
         sent = Self.counted(sent, added, capacities: capacities)
         removed = Self.counted(removed, taken, capacities: capacities)
         overtaken = oldestFirst
@@ -387,6 +431,11 @@ struct SystemScheduling {
             : overtaken
         order = Self.afterRunning(chosen, in: order)
         ran = chosen
+        if chosen > wires {
+            let process = chosen - wires - 1
+            let previousPhase = progress[process]
+            progress[process] = !previousPhase
+        }
         ranAccepted = accepting.contains(chosen)
         ranSent = sending
         outcome = chosen > wires ? Outcome.processTurn : Outcome.delivered
@@ -492,17 +541,22 @@ struct SystemScheduling {
         outcome != Outcome.delivered || ranAccepted
     }
 
-    // An inside step sends only when its receiver takes the message or it is a process step, and only what the
-    // capacity admits: a delivery's reply and a process step's message obey the rule an outside input obeys. Like
-    // `queueWithinCapacity`, it holds while no outside input sends more than a wire's capacity on it.
+    // A pick records admission at the edge where it changes the queues. Later
+    // environment inputs cannot alter the evidence for that completed edge.
     @Invariant var insideSendsAreAdmitted: Bool {
-        ranSent == 0
-            || ((outcome == Outcome.delivered || outcome == Outcome.processTurn)
-                && length[ranSent - 1] <= capacities[ranSent - 1])
+        ranAdmitted && (ranSent == 0 || outcome == Outcome.delivered || outcome == Outcome.processTurn)
     }
 
-    // Weak fairness of each wire and process: a step that stays enabled runs. Needs weak fairness of `pick`.
-    @Temporal func enabledStepRuns(@In(\Self.insideSteps) step: Int) -> TemporalProperty {
-        .leadsTo(enabledNow.contains(step), ran == step || !enabledNow.contains(step))
+    // A positive capacity gives each removal counter at least two values. Only
+    // delivery advances it, by one modulo capacity + 1. It crosses zero infinitely
+    // often exactly when the wire delivers infinitely often. This avoids an extra
+    // independent bit per wire, including for odd moduli.
+    var phases: [Bool] { removed.map { count in count != 0 } + progress }
+
+    // A continuously enabled step must leave either phase. A step that stops
+    // running while enabled eventually remains in one phase, violating leadsTo.
+    @Temporal func enabledStepRuns(@In(\Self.insideSteps) step: Int, phase: Bool) -> TemporalProperty {
+        .leadsTo(enabledNow.contains(step) && phases[step - 1] == phase,
+                 phases[step - 1] != phase || !enabledNow.contains(step))
     }
 }

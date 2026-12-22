@@ -43,6 +43,26 @@ struct SymmetryGateTests {
         }
     }
 
+    @Test func primitiveSettingsCanDefinePermutationsButCannotReduceTLCStates() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Product {
+                let left: Set<Int>
+                let right: Set<String>
+                private(set) var chosen = false
+                @Symmetry var groups: (Set<Int>, Set<String>) { (left, right) }
+                @Action mutating func choose() { chosen = true }
+            }
+            """, file: "Product.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.tla.contains("groups == Permutations(left) \\union Permutations(right)"))
+        #expect(!exported.configuration.contains("SYMMETRY"))
+        let groups = try #require(TLAName("groups"))
+        #expect(throws: ExportedConfiguration.SelectionError.primitiveSymmetry(groups)) {
+            try exported.checks.selecting([], checkDeadlock: false, symmetry: groups)
+        }
+    }
+
     @Test func changingStateCannotDefinePermutations() {
         let result = Gate.check(source: """
             @TLAModel struct Mutable {

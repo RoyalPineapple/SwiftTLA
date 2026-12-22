@@ -1,6 +1,5 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import TLAPlusParser
 import TLAPlusSyntax
 
@@ -62,7 +61,7 @@ package enum GeneratedTLCOracle {
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.
     /// An unchanged generated machine can reuse its previously captured TLC evidence.
     package static func cacheKey<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, pin: TLCReferencePin
+        scenario: Scenario, id: String, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int, pin: TLCReferencePin
     ) throws -> String {
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let names = scenario.formalPropertyNames
@@ -159,7 +158,7 @@ package enum GeneratedTLCOracle {
     }
 
     package static func capture<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, timeout: TimeInterval,
+        scenario: Scenario, id: String, rendered supplied: (any GraphSpecification)? = nil, maximumStates: Int, timeout: TimeInterval,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> GeneratedTLCOracleReport {
@@ -212,8 +211,8 @@ package enum GeneratedTLCOracle {
                 let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"),
                     encoding: .utf8)
                 guard stdout.split(whereSeparator: \.isNewline).contains(where: {
-                    $0 == "Error: Invariant \(name) is violated."
-                        || $0 == "Error: Invariant \(name) is violated by the initial state:"
+                    $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
+                        || $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:"
                 }) else { throw Error.invalidOutcome("unidentified simulated invariant violation") }
                 verdict = try Self.verdict(for: name, outcome: outcome,
                     rendered: rendered, retained: retained)
@@ -260,8 +259,8 @@ package enum GeneratedTLCOracle {
                 encoding: .utf8)
             let errors = Set(stdout.split(whereSeparator: \.isNewline).map(String.init))
             let matches = graphChecks.filter { name in
-                errors.contains("Error: Invariant \(name) is violated.")
-                    || errors.contains("Error: Invariant \(name) is violated by the initial state:")
+                errors.contains("Error: Invariant \(rendered.violationOperator(for: name)) is violated.")
+                    || errors.contains("Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
             }
             guard matches.count == 1 else { throw Error.invalidOutcome("unidentified graph violation") }
             observedViolation = matches.first
@@ -390,7 +389,7 @@ package enum GeneratedTLCOracle {
     }
 
     private static func captureInitialEvaluationFailure(
-        rendered: RenderedSpecification, id: String, maximumStates: Int,
+        rendered: any GraphSpecification, id: String, maximumStates: Int,
         timeout: TimeInterval, tools: ResolvedTLCToolchain, pin: TLCReferencePin,
         directory: URL, work: URL, process: TLCProcessAdapter
     ) throws -> ValidationVerdict? {
@@ -464,8 +463,9 @@ package enum GeneratedTLCOracle {
         ["-simulate", "num=\(traces)", "-depth", "\(maximumDepth)", "-seed", "1"]
     }
 
-    package static func verdict(for name: String, outcome: TLCExecutionOutcome,
-        rendered: RenderedSpecification, retained: URL) throws -> ValidationVerdict {
+    package static func verdict(
+        for name: String, outcome: TLCExecutionOutcome,
+        rendered: any GraphSpecification, retained: URL) throws -> ValidationVerdict {
         if outcome == .completed {
             return rendered.reachabilityNames.contains(name) ? .unreachable : .satisfied
         }

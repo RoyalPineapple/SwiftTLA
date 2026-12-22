@@ -479,6 +479,8 @@ package enum IRDefinition: Sendable {
 
 /// The shared transition structure over compiled expressions.
 package indirect enum IRAction: Sendable {
+    /// A complete checked process turn. Its authored method produces the whole successor.
+    case authoredTurn(AuthoredTurn)
     case assign(VariableID, IRExpr)
     case unchanged(VariableID)
     case guard_(IRExpr)
@@ -496,47 +498,18 @@ package indirect enum IRAction: Sendable {
 }
 
 extension IRAction {
-    func hasOnlyTotalFrameOperations(reading binder: BinderID? = nil) -> Bool {
-        var pending = [self]
-        while let node = pending.popLast() {
-            switch node {
-            case .and(let left, let right):
-                pending.append(right)
-                pending.append(left)
-            case .unchanged: break
-            case .guard_(let test) where test.children.isEmpty && test.booleanConstant != nil: break
-            case .assign(_, let rhs) where rhs.children.isEmpty:
-                switch rhs.operation {
-                case .value, .stateVariable, .controlLocation: break
-                case .boundValue(let id) where id == binder: break
-                default: return false
-                }
-            default: return false
-            }
-        }
-        return true
-    }
-
-    /// The update visitor for one fully bound action calls its continuation zero or one times.
-    package var emitsAtMostOneCandidate: Bool {
-        var pending = [self]
-        while let node = pending.popLast() {
-            switch node {
-            case .assign, .unchanged, .guard_: break
-            case .define(_, _, let body): pending.append(body)
-            case .and(let left, let right), .ifElse(_, let left, let right):
-                pending.append(right)
-                pending.append(left)
-            case .existsAction, .or: return false
-            }
-        }
-        return true
-    }
-
     func verifyBranchwiseContinuation(at path: String) throws {
+        if case .authoredTurn = self { return }
         var pending: [(IRAction, Bool)] = [(self, false)]
         while let (node, withinConjunctionLeft) = pending.popLast() {
             switch node {
+            case .authoredTurn:
+                throw CompilationDiagnostic(
+                    code: .invalidFormalDeclaration, stage: .lowering, path: path,
+                    expected: "an authored turn as the entire action body",
+                    actual: "an authored turn nested inside another action expression",
+                    nextSafeAction: "Report this action-lowering defect."
+                )
             case .assign, .unchanged, .guard_:
                 break
             case .define(_, _, let body):
@@ -599,32 +572,54 @@ extension IRExpr {
 package struct CompiledStateQuery: Sendable {
     package let expression: IRExpr
     package let enabledActions: Set<ActionID>
-    package let clauseSourceOffsets: [Int?]
-
-    package init(expression: IRExpr, enabledActions: Set<ActionID>,
-        clauseSourceOffsets: [Int?] = []) {
+    package init(expression: IRExpr, enabledActions: Set<ActionID>) {
         self.expression = expression
         self.enabledActions = enabledActions
-        self.clauseSourceOffsets = clauseSourceOffsets
     }
 
     package func map(
         _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledStateQuery {
-        .init(expression: try transform(expression), enabledActions: enabledActions,
-            clauseSourceOffsets: clauseSourceOffsets)
+        .init(expression: try transform(expression), enabledActions: enabledActions)
+    }
+}
+
+extension PredicateBody where Expression == CompiledStateQuery {
+    var loweredQuery: CompiledStateQuery? {
+        guard case .expression(let query) = self else { return nil }
+        return query
+    }
+
+    /// Count alone cannot detect swapped getters, roles or reordered clauses.
+    func matches(swift: String, formal: String? = nil) -> Bool {
+        guard case .getter(let name, let key, _) = self else { return true }
+        return swift == name && (formal == nil || formal == key)
+    }
+}
+
+/// Keep clauses in source order. The compiler can diagnose each clause without
+/// first joining the expressions and later taking the conjunction apart.
+package struct CompiledClause: Sendable {
+    package let sourceOffset: Int?
+    package let body: PredicateBody<CompiledStateQuery>
+    package var loweredQuery: CompiledStateQuery? { body.loweredQuery }
+
+    package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> CompiledClause {
+        .init(sourceOffset: sourceOffset, body: try body.mapExpression { try $0.map(transform) })
     }
 }
 
 package struct CompiledStatePredicate: Sendable {
     package let id: PropertyID
     package let name: String
-    package let predicate: CompiledStateQuery
+    /// Only assertions and expressions unresolved in this macro invocation need IR.
+    package let body: PredicateBody<CompiledStateQuery>
+    package var loweredQuery: CompiledStateQuery? { body.loweredQuery }
 
     package func map(
         _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledStatePredicate {
-        .init(id: id, name: name, predicate: try predicate.map(transform))
+        .init(id: id, name: name, body: try body.mapExpression { try $0.map(transform) })
     }
 }
 

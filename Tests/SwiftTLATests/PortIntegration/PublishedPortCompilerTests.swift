@@ -39,20 +39,16 @@ struct PublishedPortCompilerTests {
         ("dag-consensus/SailfishConsensus.swift", "SailfishConsensus"),
         ("Paxos/TuringPaxos.swift", "TuringPaxosModel"),
         ("allocator/SchedulingAllocator.swift", "SchedulingAllocatorModel"),
-        ("braf/RandomAccessFile.swift", "RandomAccessFileModel"),
+        ("braf/RandomAccessFile.swift", "RandomAccessFileModel")
     ])
     func portNativeMembers(_ path: String, _ declaration: String) throws {
         let model = try portDeclaration(path, named: declaration)
-        let actionName = ModelSourceCompiler.modelHeader(in: model)?.actions
-        let compiled = try CompiledModel(declaration: model, fileName: path, linked: publishedPorts().linked)
-        let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        let compiled = try CompiledModel(declaration: model, fileName: path)
+        let declarations = try compiled.nativeMembers()
+        let machine = try #require(declarations.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         let members = machine.memberBlock.members.map(\.decl)
-        if let action = actionName {
-            let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
-            #expect(alias.initializer.value.trimmedDescription == "\(declaration).\(action)")
-        } else {
-            #expect(members.contains { $0.as(EnumDeclSyntax.self)?.name.text == "Action" })
-        }
+        let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
+        #expect(alias.initializer.value.trimmedDescription == "\(declaration).Action")
     }
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
@@ -75,8 +71,35 @@ struct PublishedPortCompilerTests {
         #expect(throws: EvidenceFormatError.invalidField(record: channel.name, field: "compiled validation identity")) {
             try renderCorpusValidation(channel, rendered: rendered)
         }
-        #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
-        #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
+        // A one-step forever loop stores no native program counter. The
+        // formal process can only visit HCnxt, so its terminal action is unreachable.
+        let machine = try #require(try scenario.initialMachines().first)
+        for state in graph.transitions.keys {
+            #expect(try machine.formalProjection(of: state).entries.map(\.token.description) == ["hr"])
+        }
+        let projection = try #require(rendered.positionProjection)
+        #expect(projection.native == nil)
+        #expect(try projection.position("HCnxt") == "HCnxt")
+        #expect(throws: EvidenceFormatError.self) { try projection.position("Done") }
+        #expect(rendered.actions.map(\.emittedBaseName) == ["HCnxt"])
+        #expect(rendered.tlaBundle.tla.contains(#"""
+            Init ==
+                /\ hr \in 1..12
+                /\ position = "HCnxt"
+
+            HCnxt ==
+                /\ position = "HCnxt"
+                /\ hr' = (IF hr = 12 THEN 1 ELSE hr + 1)
+                /\ position' = "HCnxt"
+
+            Terminating ==
+                /\ position = "Done"
+                /\ UNCHANGED vars
+
+            Next ==
+                \/ HCnxt
+                \/ Terminating
+            """#))
     }
 
     @Test("A linked Paxos export can be reused by its concrete validation")
@@ -92,27 +115,29 @@ struct PublishedPortCompilerTests {
         #expect(reused.tlaBundle.provenance == rendered.tlaBundle.provenance)
     }
 
-    @Test("The source compiler regenerates both configured Dijkstra exports")
+    @Test("The registered checker regenerates both configured Dijkstra exports")
     func compilerRendersConfiguredPopulations() throws {
-        let source = packageRoot()
-            .appendingPathComponent("Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
-        let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
         let scenarios = [DijkstraMutexChecks.fourProcessSafety.request, DijkstraMutexChecks.threeProcessLiveness.request]
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
-        // Both configurations exercise the same machine with different populations and checks.
-        let configurations = [
-            "Safety4Processors": "f464fce8c8060691807198bb8687220ab2a5f2a27acb2c4bd3e9a6655cd4bcae",
-            "Liveness3Processors": "0f7eab7873cc5d63f0a15190fdac979a8f0e48675b2506903fc474dc7bfba08d",
-        ]
         let labels = ["Li0", "Li1", "Li2", "Li3a", "Li3b", "Li3c", "Li3d", "Li4a", "Li4b", "cs", "Li5", "Li6", "ncs"]
         for scenario in scenarios {
-            let output = try compiled.render(validation: scenario)
+            let output = try renderCorpusValidation(scenario)
             let other = try #require(scenarios.first { $0.name != scenario.name })
             #expect(throws: EvidenceFormatError.self) { try renderCorpusValidation(other, rendered: output) }
             // TypeOK checks the declared field types. Proc and the selected properties still vary by configuration.
             #expect(output.tlaBundle.tla.contains("\nTypeOK ==\n"))
-            #expect(output.tlaBundle.cfg.contains("\nINVARIANT TypeOK\n"))
-            #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
+            let safety = scenario.name == "Safety4Processors"
+            var expectedLines = [
+                safety ? "SPECIFICATION Spec" : "SPECIFICATION NonCriticalMayStutter",
+                "CONSTANT None = None", "CONSTANT p1 = p1", "CONSTANT p2 = p2",
+                "CONSTANT p3 = p3", "CONSTANT p4 = p4",
+                safety ? "CONSTANT Proc = {p1, p2, p3, p4}" : "CONSTANT Proc = {p1, p2, p3}"
+            ]
+            expectedLines += labels.map { "INVARIANT \($0)_defined" }
+            expectedLines += ["INVARIANT MutualExclusion", "INVARIANT TypeOK"]
+            if !safety { expectedLines.append("PROPERTY DeadlockFreedom") }
+            expectedLines.append("CHECK_DEADLOCK TRUE")
+            #expect(output.tlaBundle.cfg == expectedLines.joined(separator: "\n") + "\n")
             #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
             let machine = try #require(try scenario.initialMachines().first)
             let candidates = try machine.actionCandidates()

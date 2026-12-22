@@ -1,10 +1,11 @@
 import SwiftTLA
-import SwiftTLACompiler
+import UpstreamParity
 import Testing
 
 struct FormalUnicodeKeyTransitionTests {
-    private func renderModel() throws -> RenderedSpecification {
-        try compiledFixture(FormalUnicodeKeyTransition.self, in: "FormalUnicodeKeyTransitionFixtures.swift").render()
+    private func renderModel() throws -> any GraphSpecification {
+        let check = CheckRequest<FormalUnicodeKeyTransition.Machine>("UnicodeKeys", checking: [.ReadsOneKey])
+        return try checkedScenario(check, in: "FormalUnicodeKeyTransitionFixtures.swift")
     }
 
     @Test("a decomposed key and its composed spelling are one dictionary entry")
@@ -21,7 +22,7 @@ struct FormalUnicodeKeyTransitionTests {
         #expect(machine.state.values[composed] == 21)
 
         let rendered = try renderModel()
-        let tla = rendered.tlaBundle.root.tla
+        let tla = try rendered.tlaBundle(checking: ["ReadsOneKey"], checkDeadlock: false).tla
         let invariant = try #require(tla.split(separator: "\n").first { $0.hasPrefix("ReadsOneKey == ") })
         #expect(invariant.contains(TLAValue.string("é").description))
         #expect(!tla.contains("65CC81"))

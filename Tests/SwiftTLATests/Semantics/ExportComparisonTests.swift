@@ -50,3 +50,37 @@ struct ExportComparisonTests {
         #expect(bundle.root.cfg?.contains("PROPERTY") == false)
     }
 }
+
+extension ExportComparisonTests {
+    @Test func linkedIdentityTracksTargetChangesAndSurvivesCheckSelection() throws {
+        let native = CompilationIdentity(value: "machine")
+        func bundle(_ increment: Int, deadlock: Bool = false) throws -> TLAModuleBundle {
+            let result = Gate.check(source: """
+                @TLAModel struct Base {
+                    private(set) var value = 0
+                    @Action mutating func add() { value += \(increment) }
+                }
+                @TLAModel struct Detailed {
+                    private(set) var value = 0
+                    @Action mutating func add() { value += 1 }
+                    @Refinement var base: Base { Base(value: value) }
+                }
+                """, file: "Linked.swift")
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let model = try #require(result.models.first { $0.name.swift == "Detailed" })
+            return try model.exported().comparisonBundle(checking: [], checkDeadlock: deadlock, identity: native)
+        }
+        let first = try bundle(1)
+        let changed = try bundle(2)
+        #expect(first.root.tla == changed.root.tla)
+        #expect(first.imports != changed.imports)
+        guard case .compiled(let linked, _, _) = first.provenance,
+              case .compiled(let different, _, _) = changed.provenance else {
+            Issue.record("Missing compiled provenance")
+            return
+        }
+        #expect(linked != native)
+        #expect(different != linked)
+        #expect(try bundle(1, deadlock: true).provenance == first.provenance)
+    }
+}
