@@ -119,7 +119,7 @@ package struct BakeryModel {
             let other = try #oneOf(unchecked[id])
             nextMembers[id] = other
             try #when(!choosing[other])
-            return other
+            return nextMembers[id]
         }
     }
 

@@ -118,7 +118,7 @@ package struct BoulangerModel {
             nextMembers[id] = other
             try #when(!choosing[other])
             previous[id] = -1
-            return other
+            return nextMembers[id]
         }
     }
 
