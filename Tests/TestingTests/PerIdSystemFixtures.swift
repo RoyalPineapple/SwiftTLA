@@ -12,7 +12,7 @@ struct BuzzerKitchen {
         tickets.append(buzzer)
     }
 
-    @Fair @Process private mutating func cook() async throws {
+    @Process private mutating func cook() async throws {
         while true { try await serve() }
     }
 
