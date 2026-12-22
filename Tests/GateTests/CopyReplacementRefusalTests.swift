@@ -27,15 +27,22 @@ struct CopyReplacementRefusalTests {
         "    @Action mutating func hire(_ id: MemberID<Worker>) throws {\n        \(body)\n    }"
     }
 
-    private static let free = "Make a copy with a process or linked calls only under a free id: a live copy would keep both. " +
-        "Require it on this path first: `try #when(workers[id] == nil)`."
+    private static func free(_ key: String = "id") -> String {
+        "Make a copy with a process only under a free id: a live copy would keep its process. Require it on this path "
+            + "first, with nothing assigning `workers` or the key in between: `try #when(workers[\(key)] == nil)`."
+    }
+    private static let helper = "Make a copy with a process in the action, after requiring its id free: "
+        + "`try #when(workers[id] == nil)`. A helper does not show what its callers did before."
     private static let sameStep = "Removing `workers[id]` and making it again in one step would hand the removed copy's " +
         "process and calls to the new one. Make the new copy in a later step."
 
     @Test("A new copy needs its id to be free on the same path", arguments: [
         "try #when(workers[id] == nil)\n        workers[id] = Worker()",
         "try #when(open && workers[id] == nil)\n        workers[id] = Worker()",
-        "if workers[id] == nil {\n            workers[id] = Worker()\n        }"
+        "try #when((workers[id] == nil) && open)\n        workers[id] = Worker()",
+        "if workers[id] == nil {\n            workers[id] = Worker()\n        }",
+        "try #when(self.workers[id] == nil)\n        workers[id] = Worker()",
+        "if (workers[id] == nil) && open {\n            workers[id] = Worker()\n        }"
     ])
     func freeIdAccepted(_ body: String) {
         let found = Self.diagnostics(Self.hire(body))
@@ -50,8 +57,62 @@ struct CopyReplacementRefusalTests {
     ])
     func liveIdRefused(_ body: String, line: Int) {
         let found = Self.diagnostics(Self.hire(body))
-        #expect(found.map(\.message) == [Self.free], "\(found)")
+        #expect(found.map(\.message) == [Self.free()], "\(found)")
         #expect(found.first?.line == line)
+    }
+
+    /// A key cannot change between the check and the write: a local is a `let`, a parameter is fixed, and a model
+    /// field cannot hold a `MemberID`. The shapes that would change it are refused.
+    @Test("A key that would change between the check and the write is refused", arguments: [
+        "var slot = id\n        if workers[slot] == nil {\n            slot = other\n            workers[slot] = Worker()\n        }",
+        "var slot = id\n        try #when(workers[slot] == nil)\n        slot = other\n        workers[slot] = Worker()"
+    ])
+    func keyReassignedRefused(_ body: String) {
+        let found = Self.diagnostics(
+            "    @Action mutating func hire(_ id: MemberID<Worker>, _ other: MemberID<Worker>) throws {\n        \(body)\n    }")
+        #expect(!found.isEmpty)
+    }
+
+    @Test("A copy made in a helper is refused, whatever its callers did before")
+    func helperRefused() {
+        let found = Self.diagnostics("""
+                private mutating func spawn(_ id: MemberID<Worker>) {
+                    if workers[id] == nil {
+                        workers[id] = Worker()
+                    }
+                }
+                @Action mutating func restart(_ id: MemberID<Worker>) {
+                    workers[id] = nil
+                    spawn(id)
+                }
+            """)
+        #expect(found.map(\.message) == [Self.helper], "\(found)")
+    }
+
+    /// An owned copy makes no linked calls: the gate refuses owned copies of a model that needs a linked service.
+    @Test("An owned copy with a linked service is refused before its lifetime matters")
+    func ownedCopyWithLinkedCallsRefused() {
+        let source = """
+            @TLAModel struct Desk {
+                private(set) var issued = 0
+                @Action mutating func issue() -> Int { issued = 1; return 1 }
+            }
+            @Fair @TLAModel struct Caller {
+                @Linked var desk: Desk
+                private(set) var got = 0
+                @Process private mutating func ask() async throws { got = try await desk.issue() }
+            }
+            @TLAModel struct Hall {
+                @Linked var desk = Desk()
+                @Owned private(set) var callers: [MemberID<Caller>: Caller] = [:]
+                @Action mutating func open(_ id: MemberID<Caller>) throws {
+                    try #when(callers[id] == nil)
+                    callers[id] = Caller(desk: \\Self.$desk)
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1]).diagnostics
+        #expect(found.contains { $0.message == "Insert copies with each of their required @Linked arguments." }, "\(found)")
     }
 
     @Test("A copy with no process or linked calls has nothing to carry over")

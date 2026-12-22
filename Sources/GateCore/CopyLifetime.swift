@@ -5,30 +5,68 @@ import SwiftSyntax
 enum CopyLifetime {
     /// What the path to an owned copy write `name[key] = Model()` shows about the id.
     enum Before: Equatable {
-        /// A `#when` or `if` condition on the path requires `name[key] == nil`, and nothing on the path writes it since.
+        /// An `if`, `guard` or `#when` on the path requires `name[key] == nil`, and nothing between it and the write
+        /// assigns `name` or the key's variable.
         case free
         /// The path may remove the copy first.
         case removed
+        /// The write is in a helper, whose callers the gate does not follow.
+        case helper
         case unknown
     }
 
-    /// The statements before `write` on its path, the nearest first, and the conditions of the `if`s around it.
-    static func before(_ write: some SyntaxProtocol, target: String) -> Before {
-        let wanted = squeezed(target)
+    /// The copy `collection[key]`, as the write names it.
+    struct Target {
+        let collection: String
+        let key: String
+        /// The variable the key is read from: `slot` in `workers[slot]`.
+        let root: String?
+
+        init(collection: String, key: ExprSyntax) {
+            self.collection = collection
+            self.key = CopyLifetime.squeezed(key.trimmedDescription)
+            root = CopyLifetime.root(of: key)
+        }
+
+        /// Whether `expression` is `collection[key]` or `self.collection[key]`.
+        func matches(_ expression: ExprSyntax) -> Bool {
+            guard let keyed = CopyLifetime.unwrapped(expression).as(SubscriptCallExprSyntax.self),
+                  CopyLifetime.root(of: keyed.calledExpression) == collection,
+                  keyed.calledExpression.as(DeclReferenceExprSyntax.self) != nil
+                    || keyed.calledExpression.as(MemberAccessExprSyntax.self)?.base?.as(DeclReferenceExprSyntax.self)?
+                        .baseName.tokenKind == .keyword(.self),
+                  keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil
+            else { return false }
+            return CopyLifetime.squeezed(only.expression.trimmedDescription) == key
+        }
+    }
+
+    /// Walks from `write` to the start of its function: the statements before it on its path, the nearest first, and
+    /// the conditions of the `if`s around it.
+    static func before(_ write: some SyntaxProtocol, target: Target) -> Before {
         var current = Syntax(write)
         var free = false
-        while let parent = current.parent, !parent.is(FunctionDeclSyntax.self), !parent.is(ClosureExprSyntax.self) {
+        while let parent = current.parent {
+            if let function = parent.as(FunctionDeclSyntax.self) {
+                let entries: Set<String> = [Vocabulary.action, Vocabulary.step, Vocabulary.outputs]
+                let entry = function.attributes.contains {
+                    $0.as(AttributeSyntax.self).map { entries.contains($0.attributeName.trimmedDescription) } ?? false
+                }
+                guard entry else { return .helper }
+                break
+            }
+            if parent.is(ClosureExprSyntax.self) { return .unknown }
             if let list = parent.as(CodeBlockItemListSyntax.self) {
                 for item in list.prefix(while: { $0.id != current.id }).reversed() {
-                    if writes(item, wanted, removing: true) { return .removed }
-                    if !free && writes(item, wanted, removing: false) { return .unknown }
-                    if !free, let condition = required(item), requiresAbsence(condition, wanted) { free = true }
+                    if removes(item, target) { return .removed }
+                    if free { continue }
+                    if assigns(item, target) { return .unknown }
+                    if let condition = required(item), requiresAbsence(condition, target) { free = true }
+                    if let check = item.item.as(GuardStmtSyntax.self), requiresAbsence(check.conditions, target) { free = true }
                 }
             }
             if !free, let branch = parent.as(IfExprSyntax.self), branch.body.id == current.id,
-               branch.conditions.contains(where: {
-                   $0.condition.as(ExprSyntax.self).map { requiresAbsence($0, wanted) } ?? false
-               }) {
+               requiresAbsence(branch.conditions, target) {
                 free = true
             }
             current = parent
@@ -45,56 +83,83 @@ enum CopyLifetime {
         return macro.arguments.first?.expression
     }
 
-    /// Whether `item` writes `target`: `target = nil` when `removing`, any other value when not.
-    private static func writes(_ item: CodeBlockItemSyntax, _ target: String, removing: Bool) -> Bool {
-        let finder = WriteFinder(target, removing: removing)
+    private static func requiresAbsence(_ conditions: ConditionElementListSyntax, _ target: Target) -> Bool {
+        conditions.contains { $0.condition.as(ExprSyntax.self).map { requiresAbsence($0, target) } ?? false }
+    }
+
+    /// Whether `condition` holds only when the target is `nil`: it says so itself, or through either side of `&&`.
+    private static func requiresAbsence(_ condition: ExprSyntax, _ target: Target) -> Bool {
+        let condition = unwrapped(condition)
+        guard let infix = condition.as(InfixOperatorExprSyntax.self),
+              let operation = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text else { return false }
+        switch operation {
+        case "&&":
+            return requiresAbsence(infix.leftOperand, target) || requiresAbsence(infix.rightOperand, target)
+        case "==":
+            return unwrapped(infix.rightOperand).is(NilLiteralExprSyntax.self) && target.matches(infix.leftOperand)
+                || unwrapped(infix.leftOperand).is(NilLiteralExprSyntax.self) && target.matches(infix.rightOperand)
+        default:
+            return false
+        }
+    }
+
+    /// Whether `item` sets the target to `nil`.
+    private static func removes(_ item: CodeBlockItemSyntax, _ target: Target) -> Bool {
+        assignments(in: item).contains { target.matches($0.leftOperand) && unwrapped($0.rightOperand).is(NilLiteralExprSyntax.self) }
+    }
+
+    /// Whether `item` assigns the collection or the key's variable, by `=` or a compound assignment.
+    private static func assigns(_ item: CodeBlockItemSyntax, _ target: Target) -> Bool {
+        assignments(in: item).contains { assignment in
+            let written = root(of: assignment.leftOperand)
+            return written == target.collection || written != nil && written == target.root
+        }
+    }
+
+    private static func assignments(in item: CodeBlockItemSyntax) -> [InfixOperatorExprSyntax] {
+        let finder = AssignmentFinder(viewMode: .sourceAccurate)
         finder.walk(item)
         return finder.found
     }
 
-    private final class WriteFinder: SyntaxVisitor {
-        let target: String
-        let removing: Bool
-        var found = false
-
-        init(_ target: String, removing: Bool) {
-            self.target = target
-            self.removing = removing
-            super.init(viewMode: .sourceAccurate)
-        }
+    private final class AssignmentFinder: SyntaxVisitor {
+        var found: [InfixOperatorExprSyntax] = []
 
         override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.operator.is(AssignmentExprSyntax.self), CopyLifetime.squeezed(node.leftOperand.trimmedDescription) == target,
-               node.rightOperand.is(NilLiteralExprSyntax.self) == removing {
-                found = true
+            if node.operator.is(AssignmentExprSyntax.self) {
+                found.append(node)
+            } else if let operation = node.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
+                      operation.count > 1, operation.hasSuffix("="),
+                      !["==", "!=", "<=", ">=", "==="].contains(operation) {
+                found.append(node)
             }
             return .visitChildren
         }
     }
 
-    /// Whether `condition` holds only when `target == nil`: one of its conjuncts, with no `||` around them.
-    private static func requiresAbsence(_ condition: ExprSyntax, _ target: String) -> Bool {
-        var conjuncts: [String] = []
-        var depth = 0
-        var piece = ""
-        let text = Array(squeezed(condition.trimmedDescription))
-        var index = 0
-        while index < text.count {
-            let character = text[index]
-            if character == "(" || character == "[" { depth += 1 }
-            if character == ")" || character == "]" { depth -= 1 }
-            if depth == 0, index + 1 < text.count, character == text[index + 1], character == "&" || character == "|" {
-                if character == "|" { return false }
-                conjuncts.append(piece)
-                piece = ""
-                index += 2
-                continue
-            }
-            piece.append(character)
-            index += 1
+    /// The variable an expression starts from: `slot` in `slot`, `self.slot`, `slot.number` or `workers[slot]`.
+    fileprivate static func root(of expression: ExprSyntax) -> String? {
+        let expression = unwrapped(expression)
+        if let name = expression.as(DeclReferenceExprSyntax.self) {
+            return name.baseName.tokenKind == .keyword(.self) ? nil : name.baseName.text
         }
-        conjuncts.append(piece)
-        return conjuncts.contains(target + "==nil") || conjuncts.contains("nil==" + target)
+        if let member = expression.as(MemberAccessExprSyntax.self) {
+            if let base = member.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self) {
+                return member.declName.baseName.text
+            }
+            return member.base.flatMap { root(of: $0) }
+        }
+        if let keyed = expression.as(SubscriptCallExprSyntax.self) { return root(of: keyed.calledExpression) }
+        if let chained = expression.as(OptionalChainingExprSyntax.self) { return root(of: chained.expression) }
+        if let forced = expression.as(ForceUnwrapExprSyntax.self) { return root(of: forced.expression) }
+        return nil
+    }
+
+    /// `expression` without the parentheses around it.
+    fileprivate static func unwrapped(_ expression: ExprSyntax) -> ExprSyntax {
+        guard let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
+              only.label == nil else { return expression }
+        return unwrapped(only.expression)
     }
 
     fileprivate static func squeezed(_ text: String) -> String { text.filter { !$0.isWhitespace } }
