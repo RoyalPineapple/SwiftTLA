@@ -7,6 +7,8 @@ package protocol LinkedReductionStore: Sendable {
     func digest(_ behavior: Data) -> String
 }
 
+/// How a linked scope got its classes. When `loaded`, `built` and `partitioned` are all false, the scope reuses the
+/// classes that another path in this check holds.
 public struct LinkedReductionSummary: Codable, Equatable, Sendable {
     public let handle: String?
     public let behavior: String?
