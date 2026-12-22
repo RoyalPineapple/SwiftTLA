@@ -382,9 +382,7 @@ package struct DeclTable: Hashable, Sendable {
                 )
             )
         }
-        let authored = labels.compactMap { $0.isTerminal ? nil : $0.sourceName }
-        let terminal = Model.Process.terminalLabel(CompilerControlSymbol.done.rawValue, among: authored)
-        let formal = Gate.formalLocations(labels.map { $0.isTerminal ? terminal : $0.sourceName })
+        let formal = Gate.formalLocations(labels.map { $0.isTerminal ? Model.Process.finished : $0.sourceName })
         for index in labels.indices { labels[index].formalName = formal[index] }
         return labels
     }

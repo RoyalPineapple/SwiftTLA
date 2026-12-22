@@ -14,6 +14,13 @@ public struct TLAName: Hashable, Sendable {
         self.text = text
     }
 
+    /// A name the export writes itself: an operator, module or field it knows, or one it composes from
+    /// such a name and its own suffixes. One that is not an identifier is a defect in the export.
+    init(known text: String) {
+        precondition(text.isValidTLAPlusIdentifier(for: .variableName), "The export wrote '\(text)' as a TLA+ name.")
+        self.text = text
+    }
+
     init?(field text: String) {
         guard DeclarationNames.isTLARecordFieldName(text) else { return nil }
         self.text = text

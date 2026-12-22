@@ -30,8 +30,8 @@ enum StandardModule: String, CaseIterable, Comparable {
 }
 
 extension Op {
-    private static func len(_ sequence: TLA) -> TLA { .call(TLAName("Len")!, [sequence]) }
-    private static func subSeq(_ sequence: TLA, _ from: TLA, _ to: TLA) -> TLA { .call(TLAName("SubSeq")!, [sequence, from, to]) }
+    private static func len(_ sequence: TLA) -> TLA { .call(TLAName(known: "Len"), [sequence]) }
+    private static func subSeq(_ sequence: TLA, _ from: TLA, _ to: TLA) -> TLA { .call(TLAName(known: "SubSeq"), [sequence, from, to]) }
 
     /// The table: one row for every operation the gate can accept. The `switch` has no
     /// `default`, so a new `Op` does not compile until it has a row here.
@@ -41,9 +41,9 @@ extension Op {
         switch self {
         // Overflow: TLC stops with an error past 32 bits, so a finished run proves no value left
         // that range, which is inside Swift's Int.
-        case .integerDomain: Rule(tla: { _ in .name(TLAName("Int")!) }, module: .integers)
-        case .recordObservation: Rule(tla: { .call(TLAName("PrintT")!, $0) }, module: .tlc)
-        case .recordReturning: Rule(tla: { .call(TLAName("Print")!, $0) }, module: .tlc)
+        case .integerDomain: Rule(tla: { _ in .name(TLAName(known: "Int")) }, module: .integers)
+        case .recordObservation: Rule(tla: { .call(TLAName(known: "PrintT"), $0) }, module: .tlc)
+        case .recordReturning: Rule(tla: { .call(TLAName(known: "Print"), $0) }, module: .tlc)
         case .intAdd: Rule(tla: { .infix(.plus, $0[0], $0[1]) }, module: .integers)
         case .intSubtract: Rule(tla: { .infix(.minus, $0[0], $0[1]) }, module: .integers)
         case .intMultiply: Rule(tla: { .infix(.times, $0[0], $0[1]) }, module: .integers)
@@ -75,10 +75,10 @@ extension Op {
         case .or: Rule(tla: { .infix(.or, $0[0], $0[1]) })
         case .not: Rule(tla: { .prefix(.not, $0[0]) })
         case .closedRange, .halfOpenRange:
-            Rule(tla: { .record([(TLAName("lowerBound")!, $0[0]), (TLAName("upperBound")!, $0[1])]) },
+            Rule(tla: { .record([(TLAName(known: "lowerBound"), $0[0]), (TLAName(known: "upperBound"), $0[1])]) },
                 module: .integers, definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
-        case .lowerBound: Rule(tla: { .field($0[0], TLAName("lowerBound")!) })
-        case .upperBound: Rule(tla: { .field($0[0], TLAName("upperBound")!) })
+        case .lowerBound: Rule(tla: { .field($0[0], TLAName(known: "lowerBound")) })
+        case .upperBound: Rule(tla: { .field($0[0], TLAName(known: "upperBound")) })
         // The translator reads a range's type to choose its last element.
         case .rangeMembers, .rangeArray: Rule(tla: { $0[0] })
         case .setFlatten: Rule(tla: { .prefix(.bigUnion, $0[0]) })
@@ -87,9 +87,9 @@ extension Op {
         case .arrayConcat: Rule(tla: { .infix(.concatenation, $0[0], $0[1]) }, module: .sequences)
         // `SubSeq` from 2 is the empty sequence when there is nothing after the first element.
         case .arrayDroppingFirst:
-            Rule(tla: { .call(TLAName("SubSeq")!, [$0[0], .int(2), .call(TLAName("Len")!, [$0[0]])]) }, module: .sequences)
+            Rule(tla: { .call(TLAName(known: "SubSeq"), [$0[0], .int(2), .call(TLAName(known: "Len"), [$0[0]])]) }, module: .sequences)
         case .arrayRemovingFirst:
-            Rule(tla: { .call(TLAName("Tail")!, [$0[0]]) }, module: .sequences, definedWhen: { .infix(.notEqual, $0[0], .tuple([])) })
+            Rule(tla: { .call(TLAName(known: "Tail"), [$0[0]]) }, module: .sequences, definedWhen: { .infix(.notEqual, $0[0], .tuple([])) })
         // `SubSeq` to one before the end is the empty sequence when there is no element to drop.
         case .arrayDroppingLast: Rule(tla: { Self.subSeq($0[0], .int(1), .infix(.minus, Self.len($0[0]), .int(1))) }, module: .sequences)
         case .arrayRemovingLast:
@@ -142,9 +142,9 @@ extension Op {
             Rule(
                 tla: { .call(Prelude.maximum.name, [$0[0]]) }, module: .integers, definedWhen: { .infix(.notEqual, $0[0], .set([])) },
                 prelude: .maximum)
-        case .setCount: Rule(tla: { .call(TLAName("Cardinality")!, [$0[0]]) }, module: .finiteSets)
+        case .setCount: Rule(tla: { .call(TLAName(known: "Cardinality"), [$0[0]]) }, module: .finiteSets)
         case .setIsEmpty: Rule(tla: { .infix(.equal, $0[0], .set([])) })
-        case .arrayCount: Rule(tla: { .call(TLAName("Len")!, [$0[0]]) }, module: .sequences)
+        case .arrayCount: Rule(tla: { .call(TLAName(known: "Len"), [$0[0]]) }, module: .sequences)
         // A Swift array counts from 0 and a TLA+ sequence from 1. Swift traps outside the array.
         case .arrayRepeating:
             Rule(tla: { .call(Prelude.repeated.name, $0) }, module: .integers,
@@ -156,7 +156,7 @@ extension Op {
             Rule(
                 tla: { .apply($0[0], [.infix(.plus, $0[1], .int(1))]) }, module: .sequences,
                 definedWhen: {
-                    .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, .call(TLAName("Len")!, [$0[0]]), .int(1))))
+                    .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, .call(TLAName(known: "Len"), [$0[0]]), .int(1))))
                 })
         // The elements of a sequence, as a set. `Translator` writes this one itself: it binds a name.
         case .arrayElements: Rule(tla: { $0[0] })
@@ -176,17 +176,17 @@ extension Op {
         // The values, as a set. `Translator` writes this one itself: it binds a name.
         case .dictValues: Rule(tla: { $0[0] })
         case .dictKeys: Rule(tla: { .prefix(.domain, $0[0]) })
-        case .dictCount: Rule(tla: { .call(TLAName("Cardinality")!, [.prefix(.domain, $0[0])]) }, module: .finiteSets)
+        case .dictCount: Rule(tla: { .call(TLAName(known: "Cardinality"), [.prefix(.domain, $0[0])]) }, module: .finiteSets)
         case .dictIsEmpty: Rule(tla: { .infix(.equal, .prefix(.domain, $0[0]), .set([])) })
         case .dictAll, .totalMapAll: Rule(tla: { .functionSet($0[0], $0[1]) })
         case .mapSum:
             Rule(tla: { .call(Prelude.mapSum.name, $0 + [.int(0)]) }, module: .integers,
                 definedWhen: { .infix(.subsetOrEqual, $0[1], .prefix(.domain, $0[0])) }, prelude: .mapSum)
-        case .sequences: Rule(tla: { .call(TLAName("Seq")!, $0) }, module: .sequences)
+        case .sequences: Rule(tla: { .call(TLAName(known: "Seq"), $0) }, module: .sequences)
         case .zeroBasedWords: Rule(tla: { .call(Prelude.zeroBasedWords.name, $0) }, module: .integers, prelude: .zeroBasedWords)
         case .arrays, .sortedArrays:
             Rule(tla: { .call(self == .arrays ? Prelude.arrays.name : Prelude.sortedArrays.name, $0) }, module: .integers,
-                definedWhen: { .infix(.subsetOrEqual, $0[1], .name(TLAName("Nat")!)) },
+                definedWhen: { .infix(.subsetOrEqual, $0[1], .name(TLAName(known: "Nat"))) },
                 prelude: self == .arrays ? .arrays : .sortedArrays)
         case .fixedDomain: Rule(tla: { $0[0] })
         case .replacingValue:
@@ -196,7 +196,7 @@ extension Op {
         case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], none.value) }, usesNone: !none.isString)
         case .optionalUnwrap:
             Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], none.value) }, usesNone: !none.isString)
-        case .arrayAppending: Rule(tla: { .call(TLAName("Append")!, [$0[0], $0[1]]) }, module: .sequences)
+        case .arrayAppending: Rule(tla: { .call(TLAName(known: "Append"), [$0[0], $0[1]]) }, module: .sequences)
         }
     }
 }

@@ -45,11 +45,16 @@ struct EWD840CorpusExecutionTests {
         #expect(!conditions[0].matches(.sendMessage(sender: 1)))
         #expect(!conditions[0].matches(.deactivate(node: 1)))
         let rendered = try renderCorpusValidation(EWD840Checks.ewd840.request)
-        let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        let tla = rendered.tlaBundle.root.tla
+        let obligations = tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
-        #expect(obligations[0].contains("InitiateProbe"))
-        #expect(obligations[0].contains("PassToken"))
-        #expect(obligations[0].contains("\\/"))
+        #expect(obligations[0].hasSuffix("/\\ WF_vars(probing)"))
+        // The one promise covers the group, which is exactly the probe's two actions.
+        let start = try #require(tla.range(of: "\nprobing ==")?.upperBound)
+        let group = tla[start...].components(separatedBy: "\n\n")[0]
+        #expect(group.components(separatedBy: "\\/").count == 3)
+        #expect(group.contains("\\/ InitiateProbe"))
+        #expect(group.contains(": PassToken("))
     }
 
     @Test("each configured EWD840 node can deactivate without changing the token or colors")

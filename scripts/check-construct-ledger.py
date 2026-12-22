@@ -8,13 +8,16 @@ row, its open/closed state and the Swift tests that guard it. This script:
   (b) verifies every referenced test file exists and declares the named suite
       and test (`@Suite("...")` or the type name, `@Test("...")` or
       `func name`);
-  (c) writes Verification/Ledger/STATUS.md (or checks that it is current
+  (c) verifies every language case source anchor `path#needle` names an
+      existing file that contains the needle (a whole word when the needle
+      is an identifier, else the exact phrase);
+  (d) writes Verification/Ledger/STATUS.md (or checks that it is current
       with --check-status).
 
 Standard library only. Exit status 0 when every check passes, 1 otherwise.
 
 Usage:
-  scripts/check-construct-ledger.py                       # (a) + (b)
+  scripts/check-construct-ledger.py                       # (a) + (b) + (c)
   scripts/check-construct-ledger.py --check-status        # + STATUS.md current
   scripts/check-construct-ledger.py --write-status        # regenerate STATUS.md
 """
@@ -426,6 +429,30 @@ class RowReport:
     problems: list[str] = field(default_factory=list)
 
 
+def check_source_anchors(root: str, language: object, errors: list[str]) -> None:
+    if not isinstance(language, dict) or not isinstance(language.get("cases"), list):
+        return
+    contents: dict[str, str | None] = {}
+    for case in language["cases"]:
+        if not isinstance(case, dict) or not string_list(case.get("sources")):
+            continue
+        for anchor in case["sources"]:
+            path, _, needle = anchor.partition("#")
+            if path not in contents:
+                try:
+                    with open(os.path.join(root, path), encoding="utf-8") as handle:
+                        contents[path] = handle.read()
+                except OSError:
+                    contents[path] = None
+            text = contents[path]
+            where = f"language case {case.get('id')}: source {anchor}"
+            if text is None:
+                errors.append(f"{where}: file does not exist")
+            elif needle and not (re.search(rf"\b{re.escape(needle)}\b", text)
+                                 if re.fullmatch(r"\w+", needle) else needle in text):
+                errors.append(f"{where}: {needle!r} does not appear in the file")
+
+
 def check(root: str, ledger_path: str):
     errors: list[str] = []
     warnings: list[str] = []
@@ -435,6 +462,8 @@ def check(root: str, ledger_path: str):
         except json.JSONDecodeError as exc:
             return [f"ledger: invalid JSON: {exc}"], [], []
     rows = validate_schema(ledger, errors)
+    if isinstance(ledger, dict):
+        check_source_anchors(root, ledger.get("language"), errors)
 
     index = TestIndex(root)
     reports: list[RowReport] = []
