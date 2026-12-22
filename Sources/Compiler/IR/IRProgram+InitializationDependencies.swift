@@ -71,7 +71,7 @@ extension IRProgram {
                 actual: "the resolved initializer reads checking state or action enabledness",
                 nextSafeAction: "Initialize from values and previously initialized variables.")
         case 2:
-            let missing = numbered[entry - 1].reads.filter { certificate.position[$0 - 1] == 0 && $0 <= declared }
+            let missing = numbered[entry - 1].reads.filter { certificate.initializedBy[$0 - 1] == 0 && $0 <= declared }
                 .map(name).sorted()
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
                 path: "variables.\(name(numbered[entry - 1].variable)).initialization",

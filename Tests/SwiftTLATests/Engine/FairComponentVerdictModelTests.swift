@@ -108,13 +108,15 @@ struct FairComponentVerdictModelTests {
 
         var falseFair = machine.state
         falseFair.verdict = .fair
-        let wrongFairness = FairComponentVerdict.Machine._machineForRefinement(falseFair, configuration: blocked)
+        let wrongFairness = try FairComponentVerdict.Machine._machineForRefinement(
+            falseFair, carrying: machine.snapshot._swiftTLACarried, configuration: blocked)
         #expect(try wrongFairness.violatedInvariants(checking: [.fairHasEveryConditionWitness], atLevel: 1)
             == [.fairHasEveryConditionWitness])
 
         var wrongCondition = machine.state
         wrongCondition.condition = 1
-        let invalidBlocker = FairComponentVerdict.Machine._machineForRefinement(wrongCondition, configuration: blocked)
+        let invalidBlocker = try FairComponentVerdict.Machine._machineForRefinement(
+            wrongCondition, carrying: machine.snapshot._swiftTLACarried, configuration: blocked)
         #expect(try invalidBlocker.violatedInvariants(checking: [.unfairHasBlockingWeakCondition], atLevel: 1)
             == [.unfairHasBlockingWeakCondition])
 
@@ -125,7 +127,8 @@ struct FairComponentVerdictModelTests {
         #expect(try reduced.violatedInvariants(atLevel: 1).isEmpty)
         var notReduced = reduced.state
         notReduced.remaining = [1]
-        let invalidReduction = FairComponentVerdict.Machine._machineForRefinement(notReduced, configuration: reducible)
+        let invalidReduction = try FairComponentVerdict.Machine._machineForRefinement(
+            notReduced, carrying: reduced.snapshot._swiftTLACarried, configuration: reducible)
         #expect(try invalidReduction.violatedInvariants(checking: [.reductionShrinksTheComponent], atLevel: 1)
             == [.reductionShrinksTheComponent])
     }

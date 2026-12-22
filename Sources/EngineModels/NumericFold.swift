@@ -13,22 +13,23 @@ import SwiftTLAMacros
 ///
 /// The host supplies the sorted `operands` and the inclusive `minimum` and `maximum` representable values. The configured range must include zero and every operand.
 /// `negative` stores the operands less than zero. `nonnegative` stores positive or zero operands.
-/// Both arrays use zero-based indexes. `total` starts at zero, `position` counts accumulated operands, and `overflow` starts false.
+/// Both arrays use zero-based indexes. `total` starts at zero, `accumulated` counts accumulated operands, and `overflow` starts false.
 ///
 /// ## Addition algorithm
 ///
-/// The `cancel` action takes the last negative operand and last nonnegative operand and adds them together.
-/// An addition of different signs fits within the configured range. The action removes both original operands and appends the combined value to the appropriate sign array.
+/// The `cancel` step takes the last negative operand and last nonnegative operand and adds them together.
+/// An addition of different signs fits within the configured range. The step removes both original operands and appends the combined value to the appropriate sign array.
 /// Each such step reduces the total number of operands by one. The exact sum remains the same.
 ///
-/// Once one sign array is empty, the remaining operands all have the same sign. The model changes to `.accumulate`.
+/// Once one sign array is empty, the remaining operands all have the same sign. The process moves on to `accumulate`.
 /// `accumulate` reads those operands in order and checks `fits` before it adds the next value.
 /// For a nonnegative operand, `total` cannot exceed `maximum - operand`. For a negative operand, `total` cannot be less than `minimum - operand`.
 /// A same-sign sum moves only toward that end of the range. If an addition fails this check, later operands cannot bring the sum back into range.
-/// The model sets `overflow` and finishes. Otherwise it returns the accumulated `total`.
+/// The step sets `overflow` and the process finishes. Otherwise it returns the accumulated `total`.
 ///
 /// `NativeMachineOperations.swift` constructs the generated machine for integer sums and runs it within `steps(for:cap:)`.
-/// This bound accounts for the cancellations, accumulated values and final transition.
+/// That bound counts at most one `cancel` for each operand but the last, one `accumulate` for each operand left, and the last
+/// `cancel` and `accumulate`, which find nothing to do.
 ///
 /// ## Independent mathematical evidence
 ///
@@ -40,24 +41,17 @@ import SwiftTLAMacros
 /// `cancellationConservesExactSum` checks that every cancellation preserves the independent sum.
 /// `accumulationMatchesExactPrefix` checks that `total` equals the exact sum of the accumulated prefix.
 /// `resultMatchesMathematicalSum` checks that overflow occurs exactly when the original sum is outside the range, and otherwise that the returned sum is exact.
-/// The other invariants check the sign separation, representable total and completeness of accumulation. `terminates` requires completion of the finite fold.
-@Fair
+/// The other invariants check the sign separation, representable total and completeness of accumulation. `terminates` requires the fold to finish: the process is weakly fair, and each step removes an operand or accumulates one.
 @TLAModel
 package struct NumericFold {
-    package enum Location: String, CaseIterable, Sendable {
-        case cancel, accumulate
-        case done = "Done"
-    }
-
     let operands: [Int]
     let minimum: Int
     let maximum: Int
     private(set) var negative: [Int]
     private(set) var nonnegative: [Int]
     private(set) var total: Int = 0
-    private(set) var position: Int = 0
+    private(set) var accumulated: Int = 0
     private(set) var overflow: Bool = false
-    private(set) var pc: Location = .cancel
 
     init(operands: [Int], minimum: Int, maximum: Int) {
         self.operands = operands
@@ -71,58 +65,57 @@ package struct NumericFold {
         minimum <= 0 && maximum >= 0 && operands.allSatisfy { operand in operand >= minimum && operand <= maximum }
     }
 
-    /// A step count strictly greater than the most cancellations and accumulated operands of any run.
+    /// A step count strictly greater than any run takes: `count - 1` cancellations at most, an accumulation for
+    /// each operand left, and a last `cancel` and `accumulate` that say false.
     static func steps(for count: Int, cap: Int) -> Int { count < cap - 3 ? count + 3 : cap }
 
     static func fits(total: Int, adding operand: Int, minimum: Int, maximum: Int) -> Bool {
         operand >= 0 ? total <= maximum - operand : total >= minimum - operand
     }
 
-    @Action mutating func cancel() throws {
-        try #when(pc == .cancel)
-        if negative.isEmpty || nonnegative.isEmpty {
-            pc = .accumulate
-        } else {
-            let combined = negative[negative.count - 1] + nonnegative[nonnegative.count - 1]
-            negative.remove(at: negative.count - 1)
-            nonnegative.remove(at: nonnegative.count - 1)
-            if combined < 0 {
-                negative.append(combined)
-            } else {
-                nonnegative.append(combined)
-            }
-        }
+    /// Cancels opposite signs while both remain, then accumulates the same-sign rest.
+    @Process private static func run() async throws {
+        while try await cancel() {}
+        while try await accumulate() {}
     }
 
-    @Action mutating func accumulate() throws {
-        try #when(pc == .accumulate)
-        if position == negative.count + nonnegative.count {
-            pc = .done
+    /// Combines the last negative and last nonnegative operand; says false once one sign is used up.
+    @Step private mutating func cancel() -> Bool {
+        if negative.isEmpty || nonnegative.isEmpty { return false }
+        let combined = negative[negative.count - 1] + nonnegative[nonnegative.count - 1]
+        negative.remove(at: negative.count - 1)
+        nonnegative.remove(at: nonnegative.count - 1)
+        if combined < 0 {
+            negative.append(combined)
         } else {
-            let operand = position < negative.count ? negative[position] : nonnegative[position - negative.count]
-            if Self.fits(total: total, adding: operand, minimum: minimum, maximum: maximum) {
-                total += operand
-                position += 1
-            } else {
-                overflow = true
-                pc = .done
-            }
+            nonnegative.append(combined)
         }
+        return true
     }
 
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws { try #when(pc == .done) }
+    /// Adds the next operand if the total stays in range; says false when every operand is in or one overflows.
+    @Step private mutating func accumulate() -> Bool {
+        if accumulated == negative.count + nonnegative.count { return false }
+        let operand = accumulated < negative.count ? negative[accumulated] : nonnegative[accumulated - negative.count]
+        if Self.fits(total: total, adding: operand, minimum: minimum, maximum: maximum) {
+            total += operand
+            accumulated += 1
+            return true
+        }
+        overflow = true
+        return false
+    }
 
     @Invariant var cancelledOperandsKeepTheirSign: Bool {
         negative.allSatisfy { operand in operand < 0 && operand >= minimum }
             && nonnegative.allSatisfy { operand in operand >= 0 && operand <= maximum }
-            && (pc == .cancel || negative.isEmpty || nonnegative.isEmpty)
+            && (position == .cancel || negative.isEmpty || nonnegative.isEmpty)
     }
     @Invariant var accumulationStaysRepresentable: Bool {
-        total >= minimum && total <= maximum && position >= 0 && position <= negative.count + nonnegative.count
+        total >= minimum && total <= maximum && accumulated >= 0 && accumulated <= negative.count + nonnegative.count
     }
     @Invariant var successAccumulatesEveryRemainingValue: Bool {
-        pc != .done || overflow || position == negative.count + nonnegative.count
+        position != .finished || overflow || accumulated == negative.count + nonnegative.count
     }
 
     /// Five digits of base one billion suffice for the exact sum of any Swift Int array: even Int.max
@@ -162,13 +155,13 @@ package struct NumericFold {
         originalCode == Self.addCodes(exactCode(negative, count: negative.count), exactCode(nonnegative, count: nonnegative.count), at: 0, carry: 0)
     }
     @Invariant var accumulationMatchesExactPrefix: Bool {
-        position >= 0 && position <= negative.count + nonnegative.count
-            && Self.encode(total, digits: 5) == exactCode(negative + nonnegative, count: position)
+        accumulated >= 0 && accumulated <= negative.count + nonnegative.count
+            && Self.encode(total, digits: 5) == exactCode(negative + nonnegative, count: accumulated)
     }
     @Invariant var resultMatchesMathematicalSum: Bool {
         let fits = Self.signedCodeLessOrEqual(Self.encode(minimum, digits: 5), originalCode)
             && Self.signedCodeLessOrEqual(originalCode, Self.encode(maximum, digits: 5))
-        return pc != .done || (overflow == !fits && (overflow || Self.encode(total, digits: 5) == originalCode))
+        return position != .finished || (overflow == !fits && (overflow || Self.encode(total, digits: 5) == originalCode))
     }
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
