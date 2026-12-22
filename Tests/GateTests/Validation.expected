@@ -37,3 +37,7 @@ SkippingDeli violates everyoneEats
 ShoutingInfiniteDeli violates everyoneEats
 # Serving the front of the line feeds everyone, but the line can stay full forever.
 InfiniteDeli violates staffGetABreak
+# Whoever walks in eats; a regular who stays home owes nothing. Each is home, inside and hungry, or fed: 3^3 states.
+WalkInDeli ok 27
+# A hungry customer may walk out: one who walked in and walked out was never fed inside.
+WalkOutDeli violates everyoneWhoWalksInEats

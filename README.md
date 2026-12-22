@@ -43,9 +43,9 @@ SkippingDeli violated everyoneEats[ann].
 Trace
   0. start: fed: [], nextTicket: 7, nowServing: 7, tickets: [:]
   1. takeANumber(customer: bo): nextTicket: 7 → 8, tickets: [:] → [bo: 7]
-  2. serve(customer: bo): fed: [] → [bo], nowServing: 7 → 9, tickets: [bo: 7] → [:]
-  3. takeANumber(customer: ann): nextTicket: 8 → 9, tickets: [:] → [ann: 8]
-  4. takeANumber(customer: cy): nextTicket: 9 → 10, tickets: [ann: 8] → [ann: 8, cy: 9]
+  2. takeANumber(customer: ann): nextTicket: 8 → 9, tickets: [bo: 7] → [ann: 8, bo: 7]
+  3. takeANumber(customer: cy): nextTicket: 9 → 10, tickets: [ann: 8, bo: 7] → [ann: 8, bo: 7, cy: 9]
+  4. serve(customer: bo): fed: [] → [bo], nowServing: 7 → 9, tickets: [ann: 8, bo: 7, cy: 9] → [ann: 8, cy: 9]
   5. serve(customer: cy): fed: [bo] → [bo, cy], nowServing: 9 → 10, tickets: [ann: 8, cy: 9] → [ann: 8]  ← the cycle starts here
   6. the state stays: no field changed
   From state 5 on, nothing happens: the state stays as it is forever.

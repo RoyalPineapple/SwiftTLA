@@ -173,3 +173,53 @@ struct AddingTally {
 
     @Invariant var addsOne: Bool { count == previous.count + 1 }
 }
+
+/// The counter only ever serves Ann. Bo may come in, and then he waits forever: Ann is out, waiting or fed, Bo is out
+/// or waiting, 3 × 2 = 6 states.
+@TLAModel
+struct AnnOnlyDeli {
+    enum Walker: CaseIterable, Hashable, Sendable { case ann, bo }
+
+    private(set) var arrived: Set<Walker> = []
+    private(set) var fed: Set<Walker> = []
+
+    @Action mutating func comeIn(_ customer: Walker) throws {
+        try #when(!arrived.contains(customer))
+        arrived.insert(customer)
+    }
+
+    @Fair(.each) @Action mutating func serve(_ customer: Walker) throws {
+        try #when(customer == .ann && arrived.contains(customer) && !fed.contains(customer))
+        fed.insert(customer)
+    }
+
+    @Eventually var everyoneWhoComesInEats: [Walker: Bool] {
+        Dictionary(uniqueKeysWithValues: arrived.map { customer in (customer, fed.contains(customer)) })
+    }
+}
+
+/// Ann sits down and eats, then stays at the table after her plate is gone: her Bool is true in one state and false
+/// after, and the promise was kept in that one state. A search that let the run pass through the state where she eats
+/// on its way to the table would report a broken promise. 3 states: empty, eating, lingering.
+@TLAModel
+struct LingeringDeli {
+    enum Walker: CaseIterable, Hashable, Sendable { case ann }
+
+    private(set) var seated: Set<Walker> = []
+    private(set) var eating = false
+
+    @Fair @Action mutating func sitAndEat() throws {
+        try #when(seated.isEmpty)
+        seated.insert(.ann)
+        eating = true
+    }
+
+    @Fair @Action mutating func finish() throws {
+        try #when(eating)
+        eating = false
+    }
+
+    @Eventually var everyoneSeatedEats: [Walker: Bool] {
+        Dictionary(uniqueKeysWithValues: seated.map { customer in (customer, eating) })
+    }
+}

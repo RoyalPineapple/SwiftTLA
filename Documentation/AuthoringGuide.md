@@ -550,7 +550,7 @@ Rules
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
 - `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [What’s true over time](WhatsTrueOverTime.md) shows each one on a deli.
 - An `@Invariant` that reads `previous`, the model one move ago, is true on every move: `nowServing >= previous.nowServing`. Only a check reads `previous`.
-- A time mark on `[Id: Bool]` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones.
+- A time mark on `[Id: Bool]` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read its ids from state, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
 - An `@Eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
 - An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.

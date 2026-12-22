@@ -3,8 +3,9 @@ import SwiftSyntax
 extension Gate {
     /// A claim made once for each id: `@Eventually var everyoneEats: [Customer: Bool] { ... }`.
     ///
-    /// The ids come from settings, constants or a type's cases, so they are the same in every state and each id keeps
-    /// its own promise. A dictionary whose keys could change in a run is refused until its meaning is settled.
+    /// Ids from settings, constants or a type's cases are the same in every state, and each id keeps its own promise.
+    /// `@Eventually` may also read its ids from state, such as the customers in line: an id that ever shows up is at
+    /// some later point present with its Bool true, and an id that never shows up owes nothing.
     package struct PerIdClaim {
         /// The fixed ids, as written: `customers`.
         package let ids: ExprSyntax
@@ -41,8 +42,10 @@ extension Gate {
             return dictionary.key
         }
 
-        static let form = "A claim per id gives one Bool for each id of a fixed set: "
-            + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`. The ids come from "
-            + "settings, constants or a type's cases, so every state has the same ones."
+        static let form = "A claim per id gives one Bool for each id: "
+            + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`."
+        static let fixedForm = "Only `@Eventually` may read its ids from state. The ids of this claim come from settings, "
+            + "constants or a type's cases, so every state has the same ones."
+        static let finiteKeys = "Ids read from state need a key type with finitely many values: Bool or a `CaseIterable` enum."
     }
 }

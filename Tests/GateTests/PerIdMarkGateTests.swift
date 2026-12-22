@@ -48,10 +48,13 @@ struct PerIdMarkGateTests {
         #expect(module.tla.contains(line), "\(module.tla)")
     }
 
-    private static let fixedForm: String = "A claim per id gives one Bool for each id of a fixed set: "
-        + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`. The ids come from "
-        + "settings, constants or a type's cases, so every state has the same ones."
-    private static let fromState: String = "@Eventually var everyoneEats: [Int: Bool] { "
+    private static let form: String = "A claim per id gives one Bool for each id: "
+        + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`."
+    private static let fixedForm: String = "Only `@Eventually` may read its ids from state. The ids of this claim come "
+        + "from settings, constants or a type's cases, so every state has the same ones."
+    private static let finiteKeys: String = "Ids read from state need a key type with finitely many values: Bool or a "
+        + "`CaseIterable` enum."
+    private static let intIdsFromState: String = "@Eventually var everyoneEats: [Int: Bool] { "
         + "Dictionary(uniqueKeysWithValues: served.map { customer in (customer, customer > 1) }) }"
     private static let literal: String = "@Eventually var everyoneEats: [Int: Bool] { [1: served.contains(1)] }"
     private static let leadsTo: String = "@LeadsTo(from: \\Self.waiting) var everyoneEats: [Int: Bool] { "
@@ -60,8 +63,56 @@ struct PerIdMarkGateTests {
     private static let leadsToForm: String = "@LeadsTo requires the Bool it starts from and an instance "
         + "`var name: Bool { ... }` with only a getter: `@LeadsTo(from: \\Self.waiting) var served: Bool { ... }`."
 
-    @Test(arguments: [(fromState, fixedForm), (literal, fixedForm), (leadsTo, leadsToForm)])
-    func idsThatCouldChangeAreRefused(claim: String, message: String) {
+    /// Customers come in and join the line, and leave it when served; who has come in changes from state to state.
+    private static func line(_ claim: String) -> String {
+        """
+        @TLAModel struct Line {
+            enum Customer: CaseIterable { case ann, bo }
+            private(set) var line: [Customer] = []
+            private(set) var arrived: Set<Customer> = []
+            private(set) var fed: Set<Customer> = []
+            @Action mutating func join(customer: Customer) throws {
+                try #when(!arrived.contains(customer))
+                arrived.insert(customer)
+                line = line + [customer]
+            }
+            @Fair @Action mutating func serve(customer: Customer) throws {
+                try #when(line.contains(customer))
+                line = line.filter { $0 != customer }
+                fed.insert(customer)
+            }
+            \(claim)
+        }
+        """
+    }
+
+    /// An id that ever shows up is later present with its Bool true: `(<>present) => <>(present /\ P)` for each id.
+    @Test func eventuallyOverIdsFromStateIsOncePresent() throws {
+        let claim = "@Eventually var everyoneEats: [Customer: Bool] { "
+            + "Dictionary(uniqueKeysWithValues: arrived.map { customer in (customer, fed.contains(customer)) }) }"
+        let result = Gate.check(source: Self.line(claim), file: "Line.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let temporal = try #require(model.temporals.first)
+        guard case .eventuallyIfEver = temporal.shape else { Issue.record("\(temporal.shape)"); return }
+        let module = try model.exported()
+        #expect(module.tla.contains("everyoneEats == \\A customer \\in {ann, bo} : "
+            + "<>(customer \\in arrived) => <>(customer \\in arrived /\\ customer \\in fed)"), "\(module.tla)")
+    }
+
+    @Test(arguments: [
+        "@AlwaysEventually var everyoneEats: [Customer: Bool] { "
+            + "Dictionary(uniqueKeysWithValues: arrived.map { customer in (customer, fed.contains(customer)) }) }",
+        "@EventuallyAlways var everyoneEats: [Customer: Bool] { "
+            + "Dictionary(uniqueKeysWithValues: arrived.map { customer in (customer, fed.contains(customer)) }) }",
+    ])
+    func onlyEventuallyReadsIdsFromState(claim: String) {
+        let result = Gate.check(source: Self.line(claim), file: "Line.swift")
+        #expect(result.diagnostics.map(\.message).contains(Self.fixedForm), "\(result.diagnostics.map(\.message))")
+    }
+
+    @Test(arguments: [(intIdsFromState, finiteKeys), (literal, form), (leadsTo, leadsToForm)])
+    func perIdClaimsOutsideTheFormAreRefused(claim: String, message: String) {
         let result = Gate.check(source: Self.source(claim), file: "Deli.swift")
         #expect(result.diagnostics.map(\.message).contains(message), "\(result.diagnostics.map(\.message))")
     }

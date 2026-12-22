@@ -286,7 +286,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         switch property {
         case .eventually(let value), .alwaysEventually(let value), .eventuallyAlways(let value):
             predicate = value
-        case .leadsTo(_, let target): predicate = target
+        case .leadsTo(_, let target), .eventuallyIfEver(_, let target): predicate = target
         case .always, .all, .conditional: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
         let negative = try reachable.filter { try !predicate($0, $0) }
@@ -307,6 +307,13 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)
             search = .init(cycleStates: cycleStates, prefixStates: triggers,
                 prefixContinuationStates: negative)
+        case .triggeredThroughout:
+            guard case .eventuallyIfEver(let trigger, _) = property else { preconditionFailure("Expected an eventually-if-ever trigger") }
+            let unanswered = try traversal.reachable(from: initialStates.filter { negative.contains($0) }, in: negative)
+            let triggers = Set(try unanswered.compactMap { state in try trigger(state, state) ? state : nil })
+            let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)
+            search = .init(cycleStates: cycleStates, prefixStates: triggers, prefixContinuationStates: negative,
+                firstLegStates: negative)
         case .none: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
 
@@ -317,6 +324,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             prefixStates: search.prefixStates,
             prefixContinuationStates: search.prefixContinuationStates,
             cycleRequiredStates: search.cycleRequiredStates,
+            firstLegStates: search.firstLegStates,
             fairness: fairness,
             enabled: enabled
         )
@@ -542,6 +550,7 @@ extension LivenessChecker {
         prefixStates: Set<State>?,
         prefixContinuationStates: Set<State>?,
         cycleRequiredStates: Set<State>?,
+        firstLegStates: Set<State>? = nil,
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
         allowsCycleEdge: (GraphEdge<State, Action>) -> Bool = { _ in true },
@@ -566,7 +575,7 @@ extension LivenessChecker {
             let roots = eligible ? component.sorted(by: stateOrder) : []
             return (component: component, required: required, roots: roots)
         }
-        var prefixes = traversal.prefixPaths(in: prefixStates == nil ? prefixContinuationStates : nil)
+        var prefixes = traversal.prefixPaths(in: prefixStates == nil ? prefixContinuationStates : firstLegStates)
         var continuations = prefixStates.map { _ in traversal.prefixPaths(in: prefixContinuationStates) }
         var cycle: ([State], [GraphEdge<State, Action>])?
         var first: ([State], [GraphEdge<State, Action>])?
@@ -696,14 +705,18 @@ private struct LassoSearch<State: Hashable & Sendable> {
     let prefixStates: Set<State>?
     let prefixContinuationStates: Set<State>?
     let cycleRequiredStates: Set<State>?
+    /// The states the path from a root to a required prefix state may use; nil leaves that path free.
+    let firstLegStates: Set<State>?
 
     init(
         cycleStates: Set<State>,
         prefixStates: Set<State>? = nil,
         prefixContinuationStates: Set<State>? = nil,
-        cycleRequiredStates: Set<State>? = nil
+        cycleRequiredStates: Set<State>? = nil,
+        firstLegStates: Set<State>? = nil
     ) {
         self.cycleStates = cycleStates
+        self.firstLegStates = firstLegStates
         self.prefixStates = prefixStates
         self.prefixContinuationStates = prefixContinuationStates
         self.cycleRequiredStates = cycleRequiredStates
@@ -935,6 +948,7 @@ private extension TemporalCondition {
         case .alwaysEventually: .alwaysEventually
         case .eventuallyAlways: .eventuallyAlways
         case .leadsTo: .leadsTo
+        case .eventuallyIfEver: .eventuallyIfEver
         case .all: .conjunction
         case .conditional: .conditional
         }

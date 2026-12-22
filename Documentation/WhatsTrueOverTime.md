@@ -100,9 +100,9 @@ SkippingDeli violated everyoneEats[ann].
 Trace
   0. start: fed: [], nextTicket: 7, nowServing: 7, tickets: [:]
   1. takeANumber(customer: bo): nextTicket: 7 → 8, tickets: [:] → [bo: 7]
-  2. serve(customer: bo): fed: [] → [bo], nowServing: 7 → 9, tickets: [bo: 7] → [:]
-  3. takeANumber(customer: ann): nextTicket: 8 → 9, tickets: [:] → [ann: 8]
-  4. takeANumber(customer: cy): nextTicket: 9 → 10, tickets: [ann: 8] → [ann: 8, cy: 9]
+  2. takeANumber(customer: ann): nextTicket: 8 → 9, tickets: [bo: 7] → [ann: 8, bo: 7]
+  3. takeANumber(customer: cy): nextTicket: 9 → 10, tickets: [ann: 8, bo: 7] → [ann: 8, bo: 7, cy: 9]
+  4. serve(customer: bo): fed: [] → [bo], nowServing: 7 → 9, tickets: [ann: 8, bo: 7, cy: 9] → [ann: 8, cy: 9]
   5. serve(customer: cy): fed: [bo] → [bo, cy], nowServing: 9 → 10, tickets: [ann: 8, cy: 9] → [ann: 8]  ← the cycle starts here
   6. the state stays: no field changed
   From state 5 on, nothing happens: the state stays as it is forever.
@@ -190,6 +190,62 @@ Trace
   The last step returns to state 1; steps 2 to 7 repeat forever.
 ```
 
+## The regulars who walk in
+
+Not every regular comes in today. The promise reads its ids from who is inside:
+
+```swift
+@TLAModel
+struct WalkInDeli {
+    enum Customer: CaseIterable, Hashable, Sendable { case ann, bo, cy }
+
+    private(set) var inside: Set<Customer> = []
+    private(set) var fed: Set<Customer> = []
+
+    @Action mutating func walkIn(_ customer: Customer) throws {
+        try #when(!inside.contains(customer) && !fed.contains(customer))
+        inside.insert(customer)
+    }
+
+    @Fair(.each) @Action mutating func serve(_ customer: Customer) throws {
+        try #when(inside.contains(customer) && !fed.contains(customer))
+        fed.insert(customer)
+    }
+
+    @Eventually var everyoneWhoWalksInEats: [Customer: Bool] {
+        Dictionary(uniqueKeysWithValues: inside.map { customer in (customer, fed.contains(customer)) })
+    }
+}
+```
+
+```text
+Claims: everyoneWhoWalksInEats held
+```
+
+Bo may stay home all day. He owes nothing.
+
+Let a hungry customer give up:
+
+```diff
++@Action mutating func walkOut(_ customer: Customer) throws {
++    try #when(inside.contains(customer) && !fed.contains(customer))
++    inside.remove(customer)
++}
+```
+
+```text
+WalkOutDeli violated everyoneWhoWalksInEats[ann].
+
+Trace
+  0. start: fed: [], inside: []
+  1. walkIn(customer: ann): inside: [] → [ann]  ← the cycle starts here
+  2. walkOut(customer: ann): inside: [ann] → []
+  3. walkIn(customer: ann): inside: [] → [ann]
+  The last step returns to state 1; steps 2 to 3 repeat forever.
+```
+
+Ann walked in and was never fed inside.
+
 ## The words
 
 | Mark | True when |
@@ -204,4 +260,4 @@ Trace
 
 Each mark sits on a computed `Bool`. A move check is not asked about the start, which has no move before it.
 
-A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. When a promise fails, the report names the id: `everyoneEats[ann]`.
+A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read them from state, as the walk-in deli does: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.

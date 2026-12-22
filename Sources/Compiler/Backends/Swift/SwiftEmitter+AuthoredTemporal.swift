@@ -31,8 +31,16 @@ extension SwiftEmitter {
         if let mark = declared.flatMap({ authored.temporalMarks[$0] }) ?? authored.temporalMarks[property.name] {
             let source = mark.source.map { "_model.`\($0)`, " } ?? ""
             // A claim per id reads the Bool of the one id the machine asks about.
-            if mark.perId, let id = bound.first { read = "(\(read)[\(id)] ?? false)" }
-            read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
+            if mark.perId, let id = bound.first {
+                if case .eventuallyIfEver = property.expression {
+                    // An id that ever shows up as a key is later a key whose Bool is true.
+                    read = "SwiftTLA.TemporalCondition.eventuallyIfEver(\(read)[\(id)] != nil, \(read)[\(id)] ?? false)"
+                } else {
+                    read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)(\(read)[\(id)] ?? false))"
+                }
+            } else {
+                read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
+            }
         }
         let enabled = Set(property.expression.predicates.flatMap(\.enabledActions))
         // An `@Invariant` that reads `previous` is asked on each move, in the state after it, with the state before it
@@ -98,6 +106,7 @@ extension SwiftEmitter {
         case .alwaysEventually(let predicate): ".alwaysEventually(\(predicate))"
         case .eventuallyAlways(let predicate): ".eventuallyAlways(\(predicate))"
         case .leadsTo(let source, let target): ".leadsTo(\(source), \(target))"
+        case .eventuallyIfEver(let trigger, let target): ".eventuallyIfEver(\(trigger), \(target))"
         case .all(let conditions): ".all([\(conditions.map(temporalSource).joined(separator: ", "))])"
         case .conditional(let predicate, let yes, let no):
             ".conditional(\(predicate), then: \(temporalSource(yes)), else: \(temporalSource(no)))"

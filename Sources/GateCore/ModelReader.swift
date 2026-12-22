@@ -1047,26 +1047,47 @@ struct ModelReader {
         }
         /// A claim made once for each of a fixed set of ids: the set is the claim's one parameter, and the Bool the
         /// dictionary gives each id is the condition about it.
+        /// A claim per id: one parameter for the ids, the Bool for one id, and, when the ids are read from state,
+        /// whether that id is present.
         func perId(
-            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name, key: TypeSyntax, reader: ExprReader
-        ) throws(Refusal) -> ([Model.Parameter], Expr) {
+            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name, key: TypeSyntax,
+            reader: ExprReader, comesAndGoes: Bool
+        ) throws(Refusal) -> (parameters: [Model.Parameter], condition: Expr, present: Expr?) {
             let keyType = try types.read(key)
             let read = try LocalFunctions.value(
                 of: body, at: variable, name: label, result: .dictionary(keyType, .bool), reader: reader, scope: &scope)
-            guard case .dictionaryFrom(let id, let ids, let value) = read.kind, fixed(ids) else {
+            guard case .dictionaryFrom(let id, let ids, let value) = read.kind else {
                 throw expressions.refuse(body, Gate.PerIdClaim.form)
             }
             let span = expressions.span(variable)
-            let parameter = Model.Parameter(name: scope.locals[id.index].name, type: keyType, domain: .members(ids), span: span)
+            let isFixed = fixed(ids)
+            guard isFixed || comesAndGoes else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
+            let domain: Model.Domain
+            if isFixed {
+                domain = .members(ids)
+            } else if keyType == .bool {
+                domain = .wholeType
+            } else if case .enumeration(let declared) = keyType, expressions.enums[declared.name]?.isCaseIterable == true {
+                domain = .wholeType
+            } else {
+                throw expressions.refuse(key, Gate.PerIdClaim.finiteKeys)
+            }
+            let parameter = Model.Parameter(name: scope.locals[id.index].name, type: keyType, domain: domain, span: span)
             let types = fields.map(\.type)
-            let condition = value.moved(Move(
+            let move = Move(
                 field: { field, at in .field(field, types[field.index], at: at) },
                 constant: { constant, at in .constant(constant, constants[constant.index].type, at: at) },
                 setting: { setting, at in .setting(setting, settings[setting.index].type, at: at) },
                 parameter: { parameter, at in .parameter(parameter, keyType, at: at) },
                 local: { $0 }, helper: { $0 },
-                localValue: { local, at in local == id ? .parameter(ParameterID(0), keyType, at: at) : nil }))
-            return ([parameter], condition)
+                localValue: { local, at in local == id ? .parameter(ParameterID(0), keyType, at: at) : nil })
+            let condition = value.moved(move)
+            guard !isFixed else { return ([parameter], condition, nil) }
+            let present = try built(span) { () throws(Expr.Malformed) in
+                let held = Expr.parameter(ParameterID(0), keyType, at: span)
+                return try Expr.apply(.setContains, [ids, held], at: span)
+            }
+            return ([parameter], condition, present)
         }
         func readClaim(_ variable: VariableDeclSyntax) throws(Refusal) {
             let check = checks[variable.id]
@@ -1103,9 +1124,11 @@ struct ModelReader {
                 scope.pendingDeliveryQueues = pendingFields
                 defer { scope.pendingDeliveryQueues = nil }
                 var parameters: [Model.Parameter] = []
-                let condition: Expr
+                var condition: Expr
+                var present: Expr?
                 if let type = variable.bindings.first?.typeAnnotation?.type, let key = Gate.PerIdClaim.key(of: type) {
-                    (parameters, condition) = try perId(body, variable, label, key: key, reader: reader)
+                    (parameters, condition, present) = try perId(
+                        body, variable, label, key: key, reader: reader, comesAndGoes: check.role == .eventually)
                 } else {
                     condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
                 }
@@ -1121,7 +1144,16 @@ struct ModelReader {
                         throw expressions.refuse(source, "`\(source.baseName.text)` is \(start.type), not a Bool.")
                     }
                     shape = .leadsTo(start, condition)
-                default: shape = .eventually(condition)
+                default:
+                    if let present {
+                        // Once the id shows up, it is at some point present with its Bool true.
+                        condition = try built(condition.span) { () throws(Expr.Malformed) in
+                            try Expr.apply(.and, [present, condition], at: condition.span)
+                        }
+                        shape = .eventuallyIfEver(present, condition)
+                    } else {
+                        shape = .eventually(condition)
+                    }
                 }
                 temporals.append(.init(name: label, parameters: parameters, shape: shape, span: expressions.span(variable)))
                 return

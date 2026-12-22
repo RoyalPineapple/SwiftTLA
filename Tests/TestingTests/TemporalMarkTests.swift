@@ -83,4 +83,25 @@ struct TemporalMarkTests {
             try await #check(ShoutingDeli.self, claims: \.everyoneEats)
         }
     }
+
+    @Test("a claim per id over ids from state names the customer who came in and was never fed")
+    func idsThatComeAndGoName() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(AnnOnlyDeli.self, claims: \.everyoneWhoComesInEats)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("AnnOnlyDeli violated everyoneWhoComesInEats[bo].") }
+        }
+        let failed = try #require(report)
+        #expect(failed.outcome == .violated("everyoneWhoComesInEats"))
+        #expect(failed.violatedId == "bo")
+        #expect(failed.distinctStates == 6)
+    }
+
+    @Test("a claim per id over ids from state is kept once, even if the Bool turns false again")
+    func keptOnceStaysKept() async throws {
+        let report = try await #check(LingeringDeli.self, claims: \.everyoneSeatedEats)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 3)
+    }
 }

@@ -1721,6 +1721,11 @@ struct Lowerer {
                 try lower(from, at: "\(path).from", scope: scope),
                 try lower(to, at: "\(path).to", scope: scope)
             )
+        case .eventuallyIfEver(let trigger, let target):
+            return .eventuallyIfEver(
+                try lower(trigger, at: "\(path).trigger", scope: scope),
+                try lower(target, at: "\(path).target", scope: scope)
+            )
         case .all(let conditions):
             return .all(try conditions.enumerated().map {
                 try lower($0.element, at: "\(path).all[\($0.offset)]", scope: scope)

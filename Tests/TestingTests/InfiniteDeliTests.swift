@@ -35,6 +35,11 @@ struct InfiniteDeliTests {
         try await violates("staffGetABreak") { try await #check(InfiniteDeli.self, claims: \.staffGetABreak) }
     }
 
+    private static func walkIn() async throws -> CheckReport { try await #check(WalkInDeli.self) }
+    private static func walkOut() async throws -> CheckReport {
+        try await violates("everyoneWhoWalksInEats") { try await #check(WalkOutDeli.self) }
+    }
+
     @Test("at closing time everyone eats, in order, and the staff get a break")
     func closingTimeHolds() async throws {
         let report = try await Self.closingTime()
@@ -75,10 +80,24 @@ struct InfiniteDeliTests {
         for step in trace.steps[start...] { #expect(step.state["line"] != "[]") }
     }
 
+    @Test("whoever walks in eats, and whoever stays home owes nothing; walking out hungry breaks the promise")
+    func walkIns() async throws {
+        let held = try await Self.walkIn()
+        #expect(held.outcome == .held)
+        #expect(held.distinctStates == 27)
+        let report = try await Self.walkOut()
+        #expect(report.distinctStates == 27)
+        // The failing id walked in, was never fed, and is not inside when the run settles.
+        let id = try #require(report.violatedId)
+        let trace = try #require(report.trace)
+        #expect(trace.steps.contains { $0.state["inside"]?.contains(id) == true })
+        #expect(trace.steps.allSatisfy { $0.state["fed"]?.contains(id) == false })
+    }
+
     @Test("every report the docs quote is what the checker prints")
     func docsQuoteTheChecker() async throws {
         let printed = try await [Self.closingTime(), Self.skippedOrder(), Self.skipped(), Self.shouting(), Self.lineEats(),
-            Self.neverABreak()].map { Set($0.description.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }) }
+            Self.neverABreak(), Self.walkIn(), Self.walkOut()].map { Set($0.description.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }) }
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         for file in ["README.md", "Documentation/WhatsTrueOverTime.md"] {
             let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)

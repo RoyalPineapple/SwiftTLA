@@ -63,6 +63,7 @@ extension Model {
                 case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"
                 case .eventuallyAlways(let one): "eventuallyAlways(\(text(one, names)))"
                 case .leadsTo(let from, let to): "leadsTo(\(text(from, names)), \(text(to, names)))"
+                case .eventuallyIfEver(let trigger, let target): "eventuallyIfEver(\(text(trigger, names)), \(text(target, names)))"
                 case .conditional(let condition, let yes, let no):
                     "conditional(\(text(condition, names)), then: \(describe(yes)), else: \(describe(no)))"
                 case .alwaysStep(let selected, let before, let after, let predicate):
