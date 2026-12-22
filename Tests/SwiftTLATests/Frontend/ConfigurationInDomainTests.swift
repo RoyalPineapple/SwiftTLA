@@ -63,7 +63,7 @@ struct ConfigurationInDomainTests {
         let configuration = try projection([("limit", .int(limit))])
         let module = try model.configured(with: configuration).exported()
         let bundle = try module.comparisonBundle(checking: [], checkDeadlock: false)
-        #expect(bundle.usesConfiguredInt64 == (limit == Int.max), "\(bundle.tla)")
+        #expect(ConfiguredInt64.isDeclared(in: bundle.tla) == (limit == Int.max), "\(bundle.tla)")
         if limit == Int.max {
             #expect(bundle.cfg.contains("CONSTANT limit <- __SwiftIntSetting0"))
             #expect(bundle.tla.contains("__SwiftIntSetting0 == \(ConfiguredInt64.literal(limit))"))

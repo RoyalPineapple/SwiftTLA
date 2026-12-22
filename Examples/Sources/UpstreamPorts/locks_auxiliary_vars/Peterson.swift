@@ -4,8 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Peterson's two-process mutual-exclusion algorithm from the upstream
-/// PlusCal auxiliary-variables collection.
 @TLAName("Peterson") @TLAModel(refinementTarget: true)
 package struct PetersonModel {
     package enum Process: Int, CaseIterable {
@@ -22,6 +20,7 @@ package struct PetersonModel {
 
     static func otherProcess(_ process: Process) -> Process { process == .one ? Process.two : Process.one }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("proc") @Process
     private static func proc(@In(1...2) id: Int) async throws {
         while true {
@@ -34,24 +33,24 @@ package struct PetersonModel {
         }
     }
 
-    @TLAName("a0") @Step private func noncriticalSection(_ id: Int) {}
+    @TLAName("a0") @Unfair @Step private func noncriticalSection(_ id: Int) {}
 
-    @TLAName("a1") @Step private mutating func raiseInterestFlag(_ id: Int) {
+    @TLAName("a1") @Unfair @Step private mutating func raiseInterestFlag(_ id: Int) {
         interested[Self.process(id)] = true
     }
 
-    @TLAName("a2") @Step private mutating func giveOtherProcessPriority(_ id: Int) {
+    @TLAName("a2") @Unfair @Step private mutating func giveOtherProcessPriority(_ id: Int) {
         turn = Self.otherProcess(Self.process(id))
     }
 
-    @TLAName("a3") @Step private mutating func awaitPermissionToEnter(_ id: Int) throws {
+    @TLAName("a3") @Unfair @Step private mutating func awaitPermissionToEnter(_ id: Int) throws {
         let process = Self.process(id)
         try #when(!interested[Self.otherProcess(process)] || turn == process)
     }
 
-    @TLAName("cs") @Step private func criticalSection(_ id: Int) {}
+    @TLAName("cs") @Unfair @Step private func criticalSection(_ id: Int) {}
 
-    @TLAName("a4") @Step private mutating func clearInterestFlag(_ id: Int) {
+    @TLAName("a4") @Unfair @Step private mutating func clearInterestFlag(_ id: Int) {
         interested[Self.process(id)] = false
     }
 
@@ -59,33 +58,26 @@ package struct PetersonModel {
         Set(interested.keys) == Set(Process.allCases)
     }
 
-    /// The processes in `cs` or `a4`.
     var holders: Set<Int> {
         Set(1...2).filter { id in position[id] == .criticalSection || position[id] == .clearInterestFlag }
     }
 
-    /// The processes in `a2`, `a3`, `cs` or `a4`: those whose flag is raised.
-    var raisedFlags: Set<Int> {
-        Set(1...2).filter { id in
-            position[id] == .giveOtherProcessPriority || position[id] == .awaitPermissionToEnter
-                || position[id] == .criticalSection || position[id] == .clearInterestFlag
-        }
+    func flagShouldBeRaised(_ id: Int) -> Bool {
+        position[id] == .giveOtherProcessPriority || position[id] == .awaitPermissionToEnter
+            || position[id] == .criticalSection || position[id] == .clearInterestFlag
     }
 
-    /// The processes in `a3`, `cs` or `a4`: those that gave the other process priority.
-    var givenPriority: Set<Int> {
-        Set(1...2).filter { id in
-            position[id] == .awaitPermissionToEnter || position[id] == .criticalSection || position[id] == .clearInterestFlag
-        }
+    func hasGivenPriority(_ id: Int) -> Bool {
+        position[id] == .awaitPermissionToEnter || position[id] == .criticalSection || position[id] == .clearInterestFlag
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
-        Process.allCases.allSatisfy { process in
-            interested[process] == raisedFlags.contains(Self.number(process))
-        } && Process.allCases.allSatisfy { process in
-            !holders.contains(Self.number(process)) || turn == process
-                || !givenPriority.contains(Self.number(Self.otherProcess(process)))
-        } && holders.count <= 1
+        holders.count <= 1 && Process.allCases.allSatisfy { process in
+            let id = Self.number(process)
+            let other = Self.number(Self.otherProcess(process))
+            return interested[process] == flagShouldBeRaised(id)
+                && (!holders.contains(id) || turn == process || !hasGivenPriority(other))
+        }
     }
 
     var lockPC: TotalMap<Int, String> {
