@@ -85,6 +85,7 @@ extension Gate {
         case unawaitedStep = "unawaited-step"
         case stepCall = "step-call"
         case startingValuePlacement = "starting-value-placement"
+        case assertionSite = "assertion-site"
     }
 
     package struct AuthoringMessage: DiagnosticMessage {
@@ -137,6 +138,14 @@ private struct Pass {
         checkStepMarks(awaited)
         checkStepCalls()
         checkStartingValues()
+        checkAssertionSites(steps)
+    }
+
+    /// The machine checks a turn's assertions before it runs the author's step, so it must find every one.
+    private mutating func checkAssertionSites(_ steps: [FunctionDeclSyntax]) {
+        for step in steps where !isAsync(step) && !marked(step.attributes, "Process") {
+            if let refused = TurnSites.refusal(in: step, of: model) { report(.assertionSite, at: refused.node, refused.message) }
+        }
     }
 
     private mutating func report(
