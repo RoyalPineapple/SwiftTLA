@@ -68,6 +68,8 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     /// The model's processes in reading order.
     let processes: [ProcessMethod]
+    /// The copies of the processes' asserting steps that the machine asks before it runs the author's.
+    let assertionMethods: [FunctionDeclSyntax]
     /// The model's one process, when it has exactly one. Its claims read `position` itself.
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
     let checkedModel: SwiftTLACheckedModel.Model?
@@ -122,8 +124,10 @@ package struct StructModelSyntax {
             }
         }
         facts.turnIdentity = turnIdentity
-        facts.linkedReturns = processes.first?.linkedReturns ?? [:]
-        facts.linkedOperations = processes.first?.linkedOperations ?? [:]
+        for process in processes {
+            facts.linkedReturns.merge(process.linkedReturns) { first, _ in first }
+            facts.linkedOperations.merge(process.linkedOperations) { first, _ in first }
+        }
         facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
@@ -322,7 +326,7 @@ package struct StructModelSyntax {
                     }
                     actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
                         swiftName: action.name.swift, parameters: action.parameters, input: action))
-                } else if processes.first?.procedures.contains(function.name.text) == true {
+                } else if checked.procedureNames.contains(function.name.text) {
                     procedures.append(function)
                 } else if let process = owner(of: function) {
                     actions.append(try process.turn(function, primitives: primitives))
@@ -398,7 +402,8 @@ package struct StructModelSyntax {
         let identity = processes.isEmpty ? nil
             : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
         return Self(model: model, state: state, settings: configuration, constants: constants,
-            derived: derived, processes: processes, checkedModel: checked.model, turnIdentity: identity,
+            derived: derived, processes: processes, assertionMethods: processes.isEmpty ? [] : checked.assertionMethods,
+            checkedModel: checked.model, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
@@ -505,7 +510,7 @@ package struct StructModelSyntax {
         if processes.count > 1 { source += positionsDeclaration }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
             + (try processes.flatMap { try $0.executableImplicitMethods() }.map(DeclSyntax.init))
-            + (processes.first?.assertionMethods.map(DeclSyntax.init) ?? [])
+            + assertionMethods.map(DeclSyntax.init)
     }
 
     /// With several processes, `position` reads where each one stands: `position.coordinator` for a process,

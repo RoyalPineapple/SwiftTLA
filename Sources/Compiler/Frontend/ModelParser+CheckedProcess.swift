@@ -88,8 +88,7 @@ extension ParserSession {
             let label = AlgorithmLabelModel(name: call.sourceLabel)
             let reference = AuthoredTurn(process: process.ordinal, index: index, method: call.name, identity: identity)
             // Several processes each keep where they stand, as the gate's position fields do.
-            let omitsPosition = plan.canOmitPosition && model.processes.count == 1
-            return (owner, .init(label: label, turn: reference, entry: plan.entry == index, omitsPosition: omitsPosition))
+            return (owner, .init(label: label, turn: reference, entry: plan.entry == index, omitsPosition: plan.canOmitPosition))
         }
     }
 
