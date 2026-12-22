@@ -725,10 +725,14 @@ struct ModelReader {
                 throw expressions.refuse(mark,
                     "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
             }
-            // An empty private method can still shadow a standard word. A call to it
-            // evaluates every argument, exactly like a helper that writes state.
+            // A method with no result runs as a statement, like a helper that writes state.
+            // An empty one can still shadow a standard word.
+            let statement = function.signature.returnClause == nil && function.signature.effectSpecifiers == nil
+                && function.genericParameterClause == nil && function.body != nil
+                && !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
+                && !function.signature.parameterClause.parameters.contains(where: { $0.type.is(FunctionTypeSyntax.self) })
             let empty = function.signature.returnClause == nil && function.body?.statements.isEmpty == true
-            if empty || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
+            if empty || statement || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
                 let name = function.name.text
                 guard statements.mutations[name] == nil else {
                     throw expressions.refuse(function.name, "Give each mutating helper its own name.")

@@ -164,7 +164,7 @@ extension ParserSession {
             $0.name.sourceIdentifierName
         }.filter { _, overloads in
             overloads.contains { method in
-                method.modifiers.contains { $0.name.text == "mutating" }
+                StructModelSyntax.runsAsStatement(method)
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
                     && method.signature.effectSpecifiers?.asyncSpecifier == nil
