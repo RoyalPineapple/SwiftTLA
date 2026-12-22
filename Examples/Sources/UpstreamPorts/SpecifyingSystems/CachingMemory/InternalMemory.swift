@@ -10,6 +10,10 @@ package struct InternalMemoryModel {
         case p1, p2, a1, a2, a3, v1, v2
         @TLAName("NoVal") case noVal
     }
+    /// Where a process is in its request: ready for a new one, waiting for the memory, or holding a reply.
+    package enum RequestPhase: String, CaseIterable {
+        case ready = "rdy", busy, done
+    }
     /// A memory request, upstream's `[op |-> "Rd", adr |-> a]` or `[op |-> "Wr", adr |-> a, val |-> v]`.
     @TLATag("op")
     package enum Request: Hashable, Sendable {
@@ -32,7 +36,7 @@ package struct InternalMemoryModel {
     @TLAName("NoVal_1") package let noValue: Atom
 
     @TLAName("mem") private(set) package var memory: TotalMap<Atom, Atom>
-    @TLAName("ctl") private(set) package var requestPhase: TotalMap<Atom, String>
+    @TLAName("ctl") private(set) package var requestPhase: TotalMap<Atom, RequestPhase>
     @TLAName("buf") private(set) package var messageBuffer: TotalMap<Atom, Message>
     @TLAName("memInt") private(set) package var memoryInterface: Interface
 
@@ -42,8 +46,8 @@ package struct InternalMemoryModel {
         self.values = values
         self.noValue = noValue
         memory = #anyOf(TotalMap.all(from: addresses, to: values))
-        requestPhase = TotalMap(keys: processes) { p in "rdy" }
-        messageBuffer = TotalMap(keys: processes) { p in Message.reply(noValue) }
+        requestPhase = TotalMap(keys: processes, repeating: .ready)
+        messageBuffer = TotalMap(keys: processes, repeating: Message.reply(noValue))
         memoryInterface = Interface(process: #choose(from: processes) { _ in true }, message: Message.reply(noValue))
     }
 
@@ -64,16 +68,15 @@ package struct InternalMemoryModel {
     }
 
     @TLAName("Req") @Action mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {
-        try #when(requestPhase[p] == "rdy")
+        try #when(requestPhase[p] == .ready)
         let request = try #oneOf(requestMessages)
         memoryInterface = Interface(process: p, message: request)
         messageBuffer[p] = request
-        requestPhase[p] = "busy"
+        requestPhase[p] = .busy
     }
 
     @TLAName("Do") @Action mutating func serviceRequest(@In(\Self.processes) p: Atom) throws {
-        try #when(requestPhase[p] == "busy")
-        // A busy buffer holds the request that `Req` took, so its `reply` arm is never taken.
+        try #when(requestPhase[p] == .busy)
         switch messageBuffer[p] {
         case .request(let request):
             switch request {
@@ -84,39 +87,37 @@ package struct InternalMemoryModel {
                 messageBuffer[p] = Message.reply(memory[adr])
             }
         case .reply:
-            break
+            // `Req` leaves a request in the buffer of every busy process, so no reachable state gets here.
+            try #when(false)
         }
-        requestPhase[p] = "done"
+        requestPhase[p] = .done
     }
 
     @TLAName("Rsp") @Action mutating func sendReply(@In(\Self.processes) p: Atom) throws {
-        try #when(requestPhase[p] == "done")
+        try #when(requestPhase[p] == .done)
         memoryInterface = Interface(process: p, message: messageBuffer[p])
-        requestPhase[p] = "rdy"
+        requestPhase[p] = .ready
     }
 
     @Fairness func progress(@In(\Self.processes) p: Atom) -> FairnessRule<Action> {
         .weak(anyOf: [.serviceRequest(p: p), .sendReply(p: p)])
     }
 
-    // ISpec is the same action relation with no fairness clauses.
-    @Fairness var ISpec: FairnessRule<Action> { .excluding([.serviceRequest, .sendReply]) }
+    // Upstream checks the type invariant under ISpec, which has the same steps and no fairness.
+    @TLAName("ISpec") @Fairness var withoutFairness: FairnessRule<Action> { .excluding([.serviceRequest, .sendReply]) }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]) }
             && Set(requestPhase.keys) == processes && Set(messageBuffer.keys) == processes
-            && processes.allSatisfy { p in
-                Set(["rdy", "busy", "done"]).contains(requestPhase[p])
-                    && requestMessages.union(replyValues).contains(messageBuffer[p])
-            }
+            && processes.allSatisfy { p in requestMessages.union(replyValues).contains(messageBuffer[p]) }
     }
 
     @TLAName("LivenessProperty") @Temporal func livenessProperty(@In(\Self.processes) p: Atom) -> TemporalProperty {
-        .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy")
+        .leadsTo(requestPhase[p] == .busy, requestPhase[p] == .ready)
     }
 
     @TLAName("Liveness") @Temporal
-    func liveness(@In(\Self.processes) p: Atom, @In(["busy", "done"]) phase: String) -> TemporalProperty {
+    func liveness(@In(\Self.processes) p: Atom, @In([RequestPhase.busy, RequestPhase.done]) phase: RequestPhase) -> TemporalProperty {
         .leadsTo(requestPhase[p] == phase, requestPhase[p] != phase)
     }
 }

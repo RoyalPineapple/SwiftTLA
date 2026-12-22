@@ -108,7 +108,8 @@ public struct PortCatalog: Sendable {
 
     /// Each published tuple position maps to one field of a port's record.
     public struct TupleRecord: Sendable {
-        public enum Container: Sendable { case sequence, set }
+        /// `domain` is a function whose keys are the tuples.
+        public enum Container: Sendable { case sequence, set, domain }
         package let containers: [Container]
         package let fields: [String]
         public init(in containers: [Container] = [], fields: [String]) {
@@ -117,8 +118,30 @@ public struct PortCatalog: Sendable {
         }
     }
 
+    /// Upstream holds one of several kinds of value untagged; the port wraps each in the case of an enum whose
+    /// only payload is that value, `[tag |-> name, values |-> <<v>>]`.
+    public struct UntaggedVariant: Sendable {
+        /// From the variable to the union's positions: every value of a function, or one record field.
+        public enum Step: Sendable { case values, field(String) }
+        /// `named` is one model value that stands for a case without a payload, `[tag |-> name]`.
+        public enum Kind: Hashable, Sendable { case record, modelValue, named(String) }
+        package let path: [Step]
+        package let cases: [Kind: String]
+        public init(at path: [Step] = [], cases: [Kind: String]) {
+            self.path = path
+            self.cases = cases
+        }
+    }
+
     package let referenceTuples: [String: [String: TupleRecord]]
     package let referenceRecords: [String: IndexedRecord]
+    /// Strings an upstream configuration substitutes for the spec's uninterpreted constants, which the port
+    /// keeps as the model values of the same names.
+    package let referenceConstants: [String: Set<String>]
+    package let referenceVariants: [String: [String: UntaggedVariant]]
+    /// Values in one variable that upstream spells another way, each replaced wherever it occurs by the port's
+    /// spelling. The replacement must be one-to-one.
+    package let referenceValues: [String: [String: [TLAValue: TLAValue]]]
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
@@ -139,8 +162,10 @@ public struct PortCatalog: Sendable {
     package let sources: Sources?
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
-                refinements: [String: String] = [:],
-                sources: Sources? = nil, referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
+                refinements: [String: String] = [:], sources: Sources? = nil,
+                referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
+                referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
+                referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
                 unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
@@ -149,6 +174,9 @@ public struct PortCatalog: Sendable {
         self.sources = sources
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
+        self.referenceConstants = referenceConstants
+        self.referenceVariants = referenceVariants
+        self.referenceValues = referenceValues
         self.unnamedReferenceActions = unnamedReferenceActions
     }
 }

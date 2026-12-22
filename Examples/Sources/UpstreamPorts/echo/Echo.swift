@@ -82,6 +82,7 @@ package struct EchoModel {
         }, in: nodes, edges: edges, remaining: remaining - 1)
     }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("Echo") @Process
     private static func echo(@In(\Self.nodes) id: NodeID) async throws {
         try await startBroadcast(id)
@@ -90,14 +91,14 @@ package struct EchoModel {
     }
 
     @TLAName("n0")
-    @Step private mutating func startBroadcast(_ id: NodeID) {
+    @Unfair @Step private mutating func startBroadcast(_ id: NodeID) {
         if id == initiator {
             inbox = Self.multicast(Message(kind: .message, sndr: id), to: neighbors[id], in: inbox)
         }
     }
 
     @TLAName("n1")
-    @Step private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
+    @Unfair @Step private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
         if received[id] < neighbors[id].count {
             let message = try #oneOf(inbox[id])
             // Built whole so that this step assigns inbox once.
@@ -123,7 +124,7 @@ package struct EchoModel {
     }
 
     @TLAName("n2")
-    @Step private mutating func acknowledgeParent(_ id: NodeID) {
+    @Unfair @Step private mutating func acknowledgeParent(_ id: NodeID) {
         if id != initiator {
             assert(parent[id] != Parent.noNode && neighbors[id].contains { neighbor in parent[id] == Parent.node(neighbor) })
             // The assertion above rules out `noNode`, so its arm is never taken.

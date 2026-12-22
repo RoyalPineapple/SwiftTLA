@@ -44,9 +44,9 @@ package struct StaleShrink {
     var announcementWindow: Int { waitTicks + 2 * maximumLag + 1 }
     var horizon: Int { announcementWindow + waitTicks + 2 + (isPatient ? nodes.count * (announcementWindow + 1) : 0) }
 
+    // Upstream's ASSUME also states `Rule \in {"tb", "patient"}`, which the `Rule` type already guarantees.
     @Assumption var validNodes: Bool { !nodes.isEmpty && nodes.allSatisfy { $0 >= 0 } }
     @Assumption var validBounds: Bool { minimumHolders >= 0 && maximumLag > 0 && waitTicks > 0 }
-    @Assumption var validRule: Bool { isPatient || rule == .tieBreak }
 
     @TLAName("Announce") @Action mutating func announce(@In(\Self.nodes) node: Int) throws {
         try #when(now < announcementWindow && holds.contains(node) && !announced.contains(node))

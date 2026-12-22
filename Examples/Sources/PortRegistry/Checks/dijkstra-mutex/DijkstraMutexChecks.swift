@@ -11,7 +11,7 @@ package enum DijkstraMutexChecks {
 
     private static func liveness(_ name: String, _ configuration: DijkstraMutexModel.Configuration) -> Run {
         .init(name, configuration: configuration, checking: [.MutualExclusion, .DeadlockFreedom],
-             fairness: "NonCriticalMayStutter")
+             fairness: "nonCriticalMayStutter")
     }
 
     package static let fourProcessSafety = safety("Safety4Processors", .init(processes: [.one, .two, .three, .four]))

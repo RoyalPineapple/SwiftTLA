@@ -11,10 +11,14 @@ package struct InnerSerialModel {
         @TLAName("Done") case done
         @TLAName("InitWr") case initWr
     }
+    /// What a register holds: a read or a write in progress, or nothing.
+    package enum Operation: String, CaseIterable {
+        case free = "Free", read = "Rd", write = "Wr"
+    }
     package struct RegisterValue: Hashable, Sendable {
         package let adr: Atom
         package let val: Atom
-        package let op: String
+        package let op: Operation
     }
     package struct OperationID: Hashable, Sendable {
         package let proc: Atom
@@ -54,11 +58,11 @@ package struct InnerSerialModel {
         self.initialWrite = initialWrite
         self.maxQueueLength = maxQueueLength
         registerFile = #anyOf(TotalMap.all(from: processes, to: TotalMap.all(from: registers,
-            to: Self.registerValues(addresses, values: values, operations: Set(["Free"])))))
+            to: Self.registerValues(addresses, values: values, operations: Set([.free])))))
         operationQueues = TotalMap(keys: processes, repeating: [QueueEntry]())
     }
 
-    private static func registerValues(_ addresses: Set<Atom>, values: Set<Atom>, operations: Set<String>) -> Set<RegisterValue> {
+    private static func registerValues(_ addresses: Set<Atom>, values: Set<Atom>, operations: Set<Operation>) -> Set<RegisterValue> {
         Set(addresses.flatMap { address in
             Set(values.flatMap { value in
                 operations.map { operation in RegisterValue(adr: address, val: value, op: operation) }
@@ -66,8 +70,8 @@ package struct InnerSerialModel {
         })
     }
 
-    var requests: Set<RegisterValue> { Self.registerValues(addresses, values: values, operations: Set(["Rd", "Wr"])) }
-    var registerValues: Set<RegisterValue> { Self.registerValues(addresses, values: values, operations: Set(["Free", "Rd", "Wr"])) }
+    var requests: Set<RegisterValue> { Self.registerValues(addresses, values: values, operations: Set([.read, .write])) }
+    var registerValues: Set<RegisterValue> { Self.registerValues(addresses, values: values, operations: Set(Operation.allCases)) }
 
     // Operation IDs retain the one-based indices used by the upstream specification.
     var operationIDs: Set<OperationID> {
@@ -99,7 +103,7 @@ package struct InnerSerialModel {
     }
 
     private static func isCompletedRead(_ entry: QueueEntry) -> Bool {
-        if case .completedRead(_, _, _) = entry { true } else { false }
+        if case .completedRead = entry { true } else { false }
     }
 
     var initialValue: Atom { #choose(from: values) { _ in true } }
@@ -119,17 +123,19 @@ package struct InnerSerialModel {
         try #when(ids.allSatisfy { first in ids.allSatisfy { second in
             first.proc != second.proc || first.idx >= second.idx || total.contains([first, second])
         } })
-        try #when(completedReads.allSatisfy { read in
+        // A completed read returns the last write to its address ordered before it: no write to that address
+        // comes after its source and before the read.
+        try #when(ids.allSatisfy { read in
             switch operationQueues[read.proc][read.idx - 1] {
             case .completedRead(_, _, let source):
                 !ids.contains { write in
                     let afterSource = source == Origin.initial || ids.contains { origin in
                         source == Origin.write(origin) && total.contains([origin, write])
                     }
-                    return requests[write].op == "Wr" && requests[write].adr == requests[read].adr
+                    return requests[write].op == .write && requests[write].adr == requests[read].adr
                         && total.contains([write, read]) && afterSource
                 }
-            default: true
+            case .operation: true
             }
         })
         try #when(operationOrder.isSubset(of: total))
@@ -150,7 +156,7 @@ package struct InnerSerialModel {
 
     @TLAName("IssueRequest") @Action
     mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) throws {
-        try #when(registerFile[proc][reg].op == "Free")
+        try #when(registerFile[proc][reg].op == .free)
         registerFile[proc][reg] = req
         operationQueues[proc].append(QueueEntry.operation(req: req, reg: reg))
         try selectOrderExtension()
@@ -159,13 +165,13 @@ package struct InnerSerialModel {
     @TLAName("RespondToWr") @Action
     mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let current = registerFile[proc][reg]
-        try #when(current.op == "Wr")
+        try #when(current.op == .write)
         let offset = #choose(from: Set(0..<operationQueues[proc].count)) { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)] == reg
         }
         let id = OperationID(proc: proc, idx: offset + 1)
-        let done = QueueEntry.operation(req: requestAt[id], reg: Atom.done)
-        registerFile[proc][reg] = RegisterValue(adr: current.adr, val: current.val, op: "Free")
+        let done = QueueEntry.operation(req: requestAt[id], reg: .done)
+        registerFile[proc][reg] = RegisterValue(adr: current.adr, val: current.val, op: .free)
         operationQueues[proc][offset] = done
         try selectOrderExtension()
     }
@@ -173,20 +179,20 @@ package struct InnerSerialModel {
     @TLAName("RespondToRd") @Action
     mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let req = registerFile[proc][reg]
-        try #when(req.op == "Rd")
+        try #when(req.op == .read)
         let offset = #choose(from: Set(0..<operationQueues[proc].count)) { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)] == reg
         }
-        let writes = operationIDs.filter { write in requestAt[write].op == "Wr" && requestAt[write].adr == req.adr }
+        let writes = operationIDs.filter { write in requestAt[write].op == .write && requestAt[write].adr == req.adr }
         let sources = Set(writes.map { write in Origin.write(write) }).union([Origin.initial])
         let source = try #oneOf(sources)
         let value = switch source {
         case .write(let write): requestAt[write].val
         case .initial: initialValue
         }
-        let reply = RegisterValue(adr: req.adr, val: value, op: "Rd")
-        let done = QueueEntry.completedRead(req: reply, reg: Atom.done, source: source)
-        registerFile[proc][reg] = RegisterValue(adr: req.adr, val: value, op: "Free")
+        let reply = RegisterValue(adr: req.adr, val: value, op: .read)
+        let done = QueueEntry.completedRead(req: reply, reg: .done, source: source)
+        registerFile[proc][reg] = RegisterValue(adr: req.adr, val: value, op: .free)
         operationQueues[proc][offset] = done
         try selectOrderExtension()
     }
@@ -205,7 +211,7 @@ package struct InnerSerialModel {
             let valuesMatch = registers.allSatisfy { register in
                 let current = registerFile[process][register]
                 let activeCount = operationIDs.filter { id in id.proc == process && registerAt[id] == register }.count
-                return registerValues.contains(current) && activeCount == (current.op == "Free" ? 0 : 1)
+                return registerValues.contains(current) && activeCount == (current.op == .free ? 0 : 1)
             }
             return keysMatch && valuesMatch
         }
@@ -215,22 +221,22 @@ package struct InnerSerialModel {
         let requestsMatch = operationIDs.allSatisfy { id in
             let request = requestAt[id]
             let register = registerAt[id]
-            let validRequest = addresses.contains(request.adr) && values.contains(request.val) && Set(["Rd", "Wr"]).contains(request.op)
+            let validRequest = addresses.contains(request.adr) && values.contains(request.val) && request.op != .free
             let isCompletedRead = completedReads.contains(id)
-            return validRequest && (register == Atom.done
-                ? (isCompletedRead ? request.op == "Rd" : request.op == "Wr")
+            return validRequest && (register == .done
+                ? (isCompletedRead ? request.op == .read : request.op == .write)
                 : registers.contains(register) && !isCompletedRead && registerFile[id.proc][register] == request)
         }
-        let readsMatch = completedReads.allSatisfy { id in
+        let readsMatch = operationIDs.allSatisfy { id in
             switch operationQueues[id.proc][id.idx - 1] {
             case .completedRead(_, _, let source):
                 source == Origin.initial ? requestAt[id].val == initialValue
                     : operationIDs.contains { writer in
                         let request = requestAt[writer]
-                        return source == Origin.write(writer) && request.op == "Wr"
+                        return source == Origin.write(writer) && request.op == .write
                             && request.adr == requestAt[id].adr && request.val == requestAt[id].val
                     }
-            default: true
+            case .operation: true
             }
         }
         return domainsMatch && registersMatch && edgesArePairs && requestsMatch && readsMatch
@@ -246,14 +252,14 @@ package struct InnerSerialModel {
             }))
     }
 
-    var completedIDs: Set<OperationID> { operationIDs.filter { id in registerAt[id] == Atom.done } }
+    var completedIDs: Set<OperationID> { operationIDs.filter { id in registerAt[id] == .done } }
 
     @TLAName("AlwaysResponds") @Temporal func alwaysResponds(@In(\Self.subjects) subject: ResponseSubject) -> TemporalProperty {
         // A register subject asks that a busy register becomes free; a queue subject that an issued operation completes.
         .leadsTo(
-            subject.idx == -1 ? registerFile[subject.proc][subject.reg].op != "Free"
+            subject.idx == -1 ? registerFile[subject.proc][subject.reg].op != .free
                 : operationIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)),
-            subject.idx == -1 ? registerFile[subject.proc][subject.reg].op == "Free"
+            subject.idx == -1 ? registerFile[subject.proc][subject.reg].op == .free
                 : completedIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)))
     }
 }

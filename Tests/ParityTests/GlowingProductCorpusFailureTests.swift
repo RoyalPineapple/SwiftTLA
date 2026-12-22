@@ -9,10 +9,10 @@ struct GlowingProductCorpusFailureTests {
     @Test("Annealing past Int.max stops the process")
     func annealingOverflow() async {
         await #expect(processExitsWith: .failure) {
-            let state = GlowingProductModel.Machine.State(tee: "Hot", primer: 2, longTemplate: 1,
+            let state = GlowingProductModel.Machine.State(tee: .hot, primer: 2, longTemplate: 1,
                 shortTemplate: 2, tinyTemplate: 0, longHybrid: Int.max, shortHybrid: Int.max - 1,
                 tinyHybrid: 0, longLongDouble: 0, shortLongDouble: 0, tinyShortDouble: 0,
-                product: 0, stage: "ready", cycle: 0)
+                product: 0, stage: .ready, cycle: 0)
             var machine = GlowingProductModel.Machine._machineForRefinement(state,
                 configuration: .init(initialDNA: 5, initialPrimer: 5))
             // A thrown error returns normally, so only a stop of the process fails the child.

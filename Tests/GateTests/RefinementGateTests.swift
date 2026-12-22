@@ -338,7 +338,7 @@ extension RefinementGateTests {
         #expect(history.tla.contains("INSTANCE Peterson WITH"))
         #expect(history.tla.contains("c <- flags"))
         #expect(history.tla.contains("turn <- h_turn"))
-        #expect(history.tla.contains("h_turn \\in {1, 2}"))
+        #expect(history.tla.contains("h_turn \\in 1..2"))
         #expect(history.tla.contains("DOMAIN translatedPC"))
         #expect(history.configuration.contains("INVARIANT PSpec_defined"))
         #expect(history.configuration.hasPrefix("SPECIFICATION SwiftTLABehavior\n"))

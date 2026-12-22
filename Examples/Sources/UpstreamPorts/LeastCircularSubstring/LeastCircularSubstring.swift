@@ -24,6 +24,7 @@ package struct LeastCircularSubstringModel {
         failureLinks = TotalMap(keys: 0...(length * 2), repeating: -1)
     }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("LeastCircularSubstring") @Process
     private static func search() async throws {
         while try await checkCursor() {
@@ -57,40 +58,40 @@ package struct LeastCircularSubstringModel {
     }
 
     @TLAName("L3")
-    @Step private func checkCursor() -> Bool { cursor < length * 2 }
+    @Unfair @Step private func checkCursor() -> Bool { cursor < length * 2 }
 
     @TLAName("L5")
-    @Step private mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1] }
+    @Unfair @Step private mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1] }
 
     @TLAName("L6")
-    @Step private func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
+    @Unfair @Step private func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
 
     @TLAName("L7")
-    @Step private func compareRotations() -> Bool { currentCharacter < candidateCharacter }
+    @Unfair @Step private func compareRotations() -> Bool { currentCharacter < candidateCharacter }
 
     @TLAName("L8")
-    @Step private mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
+    @Unfair @Step private mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
 
     @TLAName("L9")
-    @Step private mutating func followFailureLink() { matched = failureLinks[matched] }
+    @Unfair @Step private mutating func followFailureLink() { matched = failureLinks[matched] }
 
     @TLAName("L10")
-    @Step private func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
+    @Unfair @Step private func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
 
     @TLAName("L11")
-    @Step private func compareStarts() -> Bool { currentCharacter < candidateCharacter }
+    @Unfair @Step private func compareStarts() -> Bool { currentCharacter < candidateCharacter }
 
     @TLAName("L12")
-    @Step private mutating func replaceCandidate() { bestStart = cursor }
+    @Unfair @Step private mutating func replaceCandidate() { bestStart = cursor }
 
     @TLAName("L13")
-    @Step private mutating func clearFailureLink() { failureLinks[cursor - bestStart] = -1 }
+    @Unfair @Step private mutating func clearFailureLink() { failureLinks[cursor - bestStart] = -1 }
 
     @TLAName("L14")
-    @Step private mutating func extendMatch() { failureLinks[cursor - bestStart] = matched + 1 }
+    @Unfair @Step private mutating func extendMatch() { failureLinks[cursor - bestStart] = matched + 1 }
 
     @TLAName("LVR")
-    @Step private mutating func advanceCursor() { cursor += 1 }
+    @Unfair @Step private mutating func advanceCursor() { cursor += 1 }
 
     // Upstream `b \in Corpus`, written as its definition (a word of at most MaxStringLength letters of the alphabet),
     // so a check tests this word instead of building every word of the corpus for each state.
