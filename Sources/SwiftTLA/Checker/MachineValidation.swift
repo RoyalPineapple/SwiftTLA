@@ -1005,6 +1005,8 @@ public enum MachineValidator {
                     expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
                     successorCalls += 1
                     if stopped {
+                        // The summary reports what the stop's trace shows, not the edge failure it replaces.
+                        violated.removeAll()
                         decisiveArrivalExclusion = nil
                         deadlockFound = true
                         try emitEvent(.deadlock(state: source))

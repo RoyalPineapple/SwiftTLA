@@ -87,4 +87,15 @@ struct RootShortestStopTests {
         #expect(model.job.phase == 3)
         #expect(!stillRunning && remaining.isEmpty && !finishedStopped)
     }
+
+    @Test("When the stop wins, the summary reports no invariant that its trace does not show")
+    func supersededInvariant() throws {
+        let starts = try Machine.initialMachines()
+        let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
+        let summary = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+            checking: .init(properties: selection.checked, checkDeadlock: true), stopOnViolation: true) { _ in }
+        #expect(summary.completion == .decisiveViolation)
+        #expect(summary.deadlockFound)
+        #expect(summary.violatedInvariants.isEmpty)
+    }
 }
