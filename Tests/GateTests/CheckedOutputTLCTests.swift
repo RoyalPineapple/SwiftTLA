@@ -160,14 +160,18 @@ struct CheckedOutputTLCTests {
                 private(set) var ys = [10, 20]
                 private(set) var sums: [[Int]] = []
                 private(set) var found: [Bool] = []
+                private(set) var chained: [Int] = []
+                private(set) var hit = false
                 @Action mutating func fill() {
                     sums = xs.map { x in ys.map { y in x + y } }
                     found = xs.map { x in ys.contains(x * 10) }
+                    chained = xs.map { $0 + 1 }.map { $0 * 2 }
+                    hit = xs.map { $0 + 1 }.contains(3)
                 }
             }
             """)
-        let filled = "found=<<TRUE,TRUE>>,sums=<<<<11,21>>,<<12,22>>>>,xs=<<1,2>>,ys=<<10,20>>"
-        let start = "found=<<>>,sums=<<>>,xs=<<1,2>>,ys=<<10,20>>"
+        let filled = "chained=<<4,6>>,found=<<TRUE,TRUE>>,hit=TRUE,sums=<<<<11,21>>,<<12,22>>>>,xs=<<1,2>>,ys=<<10,20>>"
+        let start = "chained=<<>>,found=<<>>,hit=FALSE,sums=<<>>,xs=<<1,2>>,ys=<<10,20>>"
         #expect(try graph(model, count: 2) == [start, "\(start) -fill-> \(filled)", "\(filled) -fill-> \(filled)"])
     }
 
