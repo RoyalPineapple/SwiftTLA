@@ -77,7 +77,7 @@ struct LinkedScopedGraphTests {
         #expect(scoped.rows[doneSecond].observation.reached == [2])
         #expect(scoped.rows[doneFirst].edges.isEmpty && scoped.rows[doneSecond].edges.isEmpty)
 
-        let relation = try scoped.partition()
+        let relation = try scoped.partition(budget: defaultCheckStateLimit)
         #expect(relation.defect(in: scoped) == nil)
         #expect(relation.rows.count == 5)
         #expect(relation.mapping[first] != relation.mapping[second])
@@ -96,7 +96,7 @@ struct LinkedScopedGraphTests {
         #expect(silent.rows.flatMap(\.edges).allSatisfy {
             $0.label.move == .inside(1, restock) && $0.label.outputs == batch
         })
-        let reduced = try silent.partition()
+        let reduced = try silent.partition(budget: defaultCheckStateLimit)
         #expect(reduced.rows.count == 2)
         #expect(reduced.starts.count == 1)
         #expect(reduced.defect(in: silent) == nil)
@@ -111,7 +111,7 @@ struct LinkedScopedGraphTests {
         #expect(wide.rows[first].observation.failed == [9])
         #expect(wide.rows[first].edges.contains(edge(mixed, move: .input(restock))))
         #expect(wide.rows[mixed].edges == [edge(mixedEnd, move: .input(ask), outputs: [message("reply", 99)])])
-        let wideRelation = try wide.partition()
+        let wideRelation = try wide.partition(budget: defaultCheckStateLimit)
         #expect(wideRelation.defect(in: wide) == nil)
     }
 }

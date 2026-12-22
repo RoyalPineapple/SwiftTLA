@@ -120,7 +120,7 @@ struct LinkedPartitionTests {
         #expect(graph.isBisimulation(generated.blocks))
         #expect(Self.samePartition(generated.blocks, mathematical))
 
-        let product = try graph.linked.partition()
+        let product = try graph.linked.partition(budget: defaultCheckStateLimit)
         #expect(product.defect(in: graph.linked) == nil)
         #expect(Self.samePartition(product.mapping, mathematical))
 

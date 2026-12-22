@@ -26,7 +26,7 @@ struct LinkedRelationTests {
     @Test("Exact observations and both directions, including each nonrepresentative state")
     func malformed() throws {
         #expect(merged.defect(in: graph) == nil)
-        let reduced = try graph.partition()
+        let reduced = try graph.partition(budget: defaultCheckStateLimit)
         #expect(reduced.mapping == [0, 0])
         #expect(reduced.defect(in: graph) == nil)
         var candidate = merged
@@ -103,7 +103,7 @@ struct LinkedRelationTests {
             Row(observation: ready, edges: [edge(1)]), Row(observation: ready, edges: [edge(1)])
         ])
         #expect(bad.defect(in: input) == .observation(3))
-        let relation = try input.partition()
+        let relation = try input.partition(budget: defaultCheckStateLimit)
         #expect(relation.mapping == [0, 1, 1, 2])
         #expect(relation.defect(in: input) == nil)
     }
@@ -114,6 +114,6 @@ struct LinkedRelationTests {
         let tick = LinkedInteraction(role: "peer", copy: nil, move: .inside(1, .init(name: "retry")), outputs: [])
         input.rows[0].edges = [Edge(label: tick, target: 0)]
         input.rows[1].edges = []
-        #expect(try input.partition().mapping == [0, 1])
+        #expect(try input.partition(budget: defaultCheckStateLimit).mapping == [0, 1])
     }
 }
