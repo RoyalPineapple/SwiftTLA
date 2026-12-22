@@ -3016,7 +3016,8 @@ package final class ParserSession {
                   let value = pair.elements.last?.expression else { return nil }
             expression = value
         }
-        let binder = structuralBinderName(.expression, of: closure.body)
+        // Not the body, which names its own binders.
+        let binder = structuralBinderName(.expression, of: map)
         return .init(isSet: isSet, keys: keys, keyType: keyType, binder: binder, body: expression,
             scope: scope.extending(binding: closure.sourceName, to: .variable(binder), shape: keyType))
     }

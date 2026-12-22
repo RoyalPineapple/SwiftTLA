@@ -31,8 +31,8 @@ package struct LinkedPreparation: Sendable {
     }
 
     /// Lanes run on dispatch threads, which see neither the caller's task locals nor its cancellation. Each lane
-    /// runs with the caller's pools and enclosing links. The caller does no job itself: it watches for cancellation,
-    /// and a cancelled caller lets no lane start another job.
+    /// runs with the caller's pools and enclosing links, and asks the caller's task whether it is cancelled before it
+    /// starts a job. The caller only waits, so that task outlives every lane.
     func map<Input: Sendable, Output: Sendable>(
         _ inputs: [Input], _ work: @escaping @Sendable (Input) throws -> Output
     ) throws -> [Output] {
@@ -52,11 +52,11 @@ package struct LinkedPreparation: Sendable {
         #else
         let jobs = Mutex(initial)
         #endif
-        @Sendable func run() {
+        @Sendable func run(until cancelled: @Sendable () -> Bool) {
             MemberIDPools.$current.withValue(pools) {
                 SystemLinkReference.$enclosing.withValue(enclosing) {
                     while let index = jobs.withLock({ state -> Int? in
-                        guard !state.cancelled, state.next < inputs.count else { return nil }
+                        guard !state.cancelled, !cancelled(), state.next < inputs.count else { return nil }
                         defer { state.next += 1 }
                         return state.next
                     }) {
@@ -71,12 +71,16 @@ package struct LinkedPreparation: Sendable {
         }
         // Each lane has its own serial queue, which always gets a thread. Lanes on a shared concurrent queue waited
         // for threads that blocked callers held, and a caller waiting on such a lane never returned.
-        let group = DispatchGroup()
-        for lane in 0..<width {
-            DispatchQueue(label: "SwiftTLA.linkedPreparation.\(lane)").async(group: group, execute: run)
-        }
-        while group.wait(timeout: .now() + .milliseconds(Self.cancellationPoll)) == .timedOut {
-            if Task.isCancelled { jobs.withLock { $0.cancelled = true } }
+        withUnsafeCurrentTask { task in
+            // Any thread may read a task's `isCancelled` while the task runs, and this one waits here for every lane.
+            nonisolated(unsafe) let caller = task
+            let group = DispatchGroup()
+            for lane in 0..<width {
+                DispatchQueue(label: "SwiftTLA.linkedPreparation.\(lane)").async(group: group) {
+                    run { caller?.isCancelled == true }
+                }
+            }
+            group.wait()
         }
         try Task.checkCancellation()
         return try jobs.withLock { $0.results }.map {
@@ -84,7 +88,4 @@ package struct LinkedPreparation: Sendable {
             return try result.get()
         }
     }
-
-    /// How often, in milliseconds, a waiting caller looks for its cancellation.
-    private static let cancellationPoll = 5
 }

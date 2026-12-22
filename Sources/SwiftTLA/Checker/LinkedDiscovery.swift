@@ -350,7 +350,7 @@ enum LinkedBudget {
 }
 
 /// The state limit `#check` uses when none is given. Linked classes stand in for concrete states only under it.
-package let defaultCheckStateLimit = 1_000_000
+public let defaultCheckStateLimit = 1_000_000
 
 extension CheckRequest {
     /// Why this check searches concrete states instead of linked classes, or nil when classes may stand in for
@@ -382,8 +382,8 @@ extension CheckRequest {
         guard let first = snapshots.first else { return try LinkedSearch() }
         return try MemberIDPools.$current.withValue(first.configuration.pools) {
             let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
-            return try LinkedSearch(nodes, reason: reason, limit: min(LinkedBudget.states, maximumStates), storage: storage,
-                                    workers: workers, observe: observe)
+            return try LinkedSearch(nodes, reason: reason, limit: LinkedBudget.states, storage: storage, workers: workers,
+                                    observe: observe)
         }
     }
 }

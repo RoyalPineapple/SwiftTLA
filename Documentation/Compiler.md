@@ -99,6 +99,14 @@ Within these passes, `IRExpr` carries expressions from lowering through type che
 
 `IREvaluator` interprets IR expressions. Lowering uses it to evaluate closed expressions. The generated machine supplies the transitions explored by the native checker.
 
+## Retiring the native parser
+
+The target is one semantic authority with two outputs. Gate reads the SwiftTLA language and `CheckedModel` holds its meaning. The generated Swift machine runs the authored code for apps and `#check`, and TLAExport writes TLA+ from the same checked decisions. Process turns and authored claim getters already work this way.
+
+Choice branch source locations, assertion evaluation points in an `@Action` and output payload layouts still come from the native parser. They move into checked facts. The remaining action bodies, domains, helpers, initializers, unresolved sibling dependencies and refinement and temporal decisions move off the `ModelParser` and `TLASpec` path. The fallback code in `ModelParser+CheckedProcess.swift` and `ModelParser+Process.swift` is deleted as its consumers move. A declaration check and a module check that resolves siblings stay distinct.
+
+When the old compiler target is free, `Sources/GateCore` becomes Compiler and native generation becomes SwiftGeneration. Folders, package targets, imports, tests, the generator, scripts and documentation change together. The build plugin keeps its public name.
+
 ## Routing member outputs
 
 `Gate.ModelHeader` resolves each `@Outputs(of:)` handler against its member
@@ -156,7 +164,9 @@ binds to its actual service, even through forwarding members. One-way sends
 and directed requests share that service's physical inbox. The binding layout
 uses an existing output wire or allocates a reply wire for awaited calls. In the
 [Inventory example](../Tests/TestingTests/DirectedCallsFixtures.swift), a
-failed reservation sets `answered` to true and `reserved` to false together.
+failed reservation sets `answered` to true and `reserved` to false together. With two
+one-shot callers, [the schedule test](../Tests/TestingTests/DirectedScheduleTests.swift)
+expects 31 states, 44 labeled edges and 38 complete schedules.
 
 TLAExport follows the same checked order. Starting at `count = 3`, a turn
 that runs `count += 1`, `observed = count`, then `count += observed` publishes

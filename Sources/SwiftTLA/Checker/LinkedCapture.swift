@@ -34,14 +34,24 @@ package final class LinkedCapture<Machine: StateMachine> {
         return { [systemStep] in systemStep.record(($0, $1)) }
     }
 
+    /// Why a check records no classes for a parent to reuse. A nil reason: the model has nothing a parent calls.
+    private struct Refusal: Error {
+        let reason: String?
+    }
+
     private init<M: SystemMemberMachine>(_ first: M, initial: [Machine], selection: Set<Int>, plan: LinkedSearch) throws {
         system = first is any LinkedProvider
         children = plan
         names = Set(M._inputNames.values)
-        guard system || (!names.isEmpty && !M.hasProcess && M._systemInsideStepCount == 0),
-              M._systemCopyRoles.isEmpty, M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil,
-              !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,
-              M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty else { throw LinkedPlanError.unsupported }
+        guard system || !names.isEmpty else { throw Refusal(reason: nil) }
+        guard system || !M.hasProcess else { throw Refusal(reason: "the model has a process") }
+        guard M._systemCopyRoles.isEmpty else { throw Refusal(reason: "the model has dictionary members") }
+        guard M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil else {
+            throw Refusal(reason: "the model's code has no recorded identity")
+        }
+        guard !M.hasActionConstraint, M.hasStateConstraintForReport != true, M.stateConstraintNames.isEmpty,
+              M.actionConstraintNames.isEmpty else { throw Refusal(reason: "the model has constraints") }
+        guard !M._recordsArrivalCheckingRegisters else { throw Refusal(reason: "the model records arrival checks") }
         _ = try plan.dependencies()
         input = { [system] action in
             guard let action = action as? M.Action else { throw LinkedPlanError.invalid }
@@ -70,11 +80,27 @@ package final class LinkedCapture<Machine: StateMachine> {
         for state in starts { _ = try admit(state) }
     }
 
-    package static func prepare(_ request: CheckRequest<Machine>, initial: [Machine], maximumStates: Int, plan: LinkedSearch) -> LinkedCapture? {
-        guard request.concreteReason(maximumStates: maximumStates) == nil, request.enumeratesAllInitialStates,
-              let first = initial.first as? any SystemMemberMachine else { return nil }
+    package enum Preparation {
+        case capture(LinkedCapture)
+        /// Why this check records no classes, or nil when the model has nothing to reduce.
+        case unavailable(String?)
+    }
+
+    package static func prepare(_ request: CheckRequest<Machine>, initial: [Machine], maximumStates: Int,
+                                plan: LinkedSearch) -> Preparation {
+        if let reason = request.concreteReason(maximumStates: maximumStates) {
+            return .unavailable(maximumStates == defaultCheckStateLimit ? reason : "a state limit was given")
+        }
+        guard request.enumeratesAllInitialStates else { return .unavailable("the check samples its starting states") }
+        guard let first = initial.first as? any SystemMemberMachine else { return .unavailable(nil) }
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { request.expectations[$0.element] == nil ? nil : $0.offset })
-        return try? LinkedCapture(first, initial: initial, selection: selection, plan: plan)
+        do {
+            return .capture(try LinkedCapture(first, initial: initial, selection: selection, plan: plan))
+        } catch let refusal as Refusal {
+            return .unavailable(refusal.reason)
+        } catch {
+            return .unavailable("its starting states could not be recorded")
+        }
     }
 
     private func admit(_ state: SystemMemberState) throws -> Int {

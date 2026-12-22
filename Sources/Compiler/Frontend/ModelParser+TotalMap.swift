@@ -47,7 +47,8 @@ extension ParserSession {
             guard arguments.isEmpty, let body = Self.singleExpression(in: closure.statements) else { return nil }
             let parameters = closureParameterNames(in: closure)
             guard parameters.count == 1 || closure.signature?.parameterClause == nil else { return nil }
-            let binder = structuralBinderName(.expression, of: body)
+            // The body names its own binders: a body that is one `Set(array)` call would take the same name.
+            let binder = structuralBinderName(.expression, of: closure)
             let inner = scope.extending(binding: parameters.first ?? "$0", to: .variable(binder), shape: keyType)
             guard let valueType = expectedValue ?? typedFacadeValueType(body, scope: inner) else { return nil }
             if typeOnly { return (nil, .dictionary(keyType, valueType)) }

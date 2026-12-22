@@ -189,4 +189,13 @@ struct TotalMapReadingTests {
         #expect(rendered.tlaBundle.tla.contains("marks' = [marks EXCEPT ![row] = [marks[row] EXCEPT ![column]"))
         #expect(rendered.tlaBundle.tla.contains("|->"))
     }
+
+    @Test("A closure whose whole body is another collection still reads its own parameter")
+    func nestedCollectionBodies() throws {
+        let state = try NestedCollectionBodies.Machine.makeMachine().state
+        #expect(state.smaller == TotalMap(keys: 1...3) { node in Set(1..<node) })
+        #expect(state.rows.keys == [1, 2, 3])
+        #expect(state.rows.keys.allSatisfy { row in state.rows[row] == TotalMap(keys: 5...6, repeating: row) })
+        #expect(state.prefixes == [[], [1], [1, 2]])
+    }
 }

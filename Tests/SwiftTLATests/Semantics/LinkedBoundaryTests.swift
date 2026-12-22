@@ -67,7 +67,9 @@ struct LinkedBoundaryTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "BoundaryRequester" })
         let concrete = try model.exported()
-        let reduced = try result.comparisonExport(for: Machine.self)
+        let export = try result.comparisonExport(for: Machine.self)
+        #expect(export.concreteReason == nil)
+        let reduced = export.module
         #expect(reduced.tla != concrete.tla)
         #expect(reduced.tla.contains("Linked state outside validated relation"))
         #expect(reduced.tla.contains("NoQueueOverfill"))
@@ -84,12 +86,13 @@ extension LinkedBoundaryTests {
         return refusal.body.trimmedDescription.filter { !$0.isWhitespace }
     }
 
-    @Test("The reduced relay's nested refusal checks decode the member before reading its queues")
-    func nestedRefusalExport() throws {
+    /// ThreeLevels as the gate reads it, after `edit` changes its file, and its relay's eleven rows in four classes.
+    private func threeLevels(_ edit: (String) -> String = { $0 }) throws -> (model: Model, rows: [LinkedEncoding.Row]) {
         let directory = packageRoot().appendingPathComponent("Tests/TestingTests")
         let sources = try ["LinkedReductionFixtures.swift", "LinkedOwnershipFixtures.swift"].map { name in
             let file = directory.appendingPathComponent(name)
-            return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
+            let source = try String(contentsOf: file, encoding: .utf8)
+            return (file: file.path, source: name == "LinkedOwnershipFixtures.swift" ? edit(source) : source)
         }
         let result = Gate.check(sources: sources)
         // The file also holds RetryAndCount, whose separate dependencies are
@@ -104,7 +107,7 @@ extension LinkedBoundaryTests {
               let chime = schema.fields.first(where: { $0.name == "chime" }),
               case .record(let childSchema) = chime.type else {
             Issue.record("The existing ThreeLevels fixture must contain its actual relay and chime state")
-            return
+            throw CancellationError()
         }
         try #require(Set(schema.fields.map(\.name)) == ["chime", "chime_inbox", "chime_outbox", "sent", "debug"])
         try #require(Set(childSchema.fields.map(\.name)) == ["count", "debug"])
@@ -141,6 +144,22 @@ extension LinkedBoundaryTests {
             }
         }
         try #require(rows.count == 11)
+        return (model, rows)
+    }
+
+    @Test("A model whose integers are words refuses the class encoding, which writes TLC integers")
+    func wordsRefuseClassEncoding() throws {
+        let (model, rows) = try threeLevels {
+            $0.replacingOccurrences(of: "    private(set) var answer = 0\n", with: "    private(set) var answer = 0\n    private(set) var total = 3_000_000_000\n")
+        }
+        try #require(model.fields.contains { $0.name.swift == "total" })
+        let encoding = try #require(LinkedEncoding(model: model, rows: ["relay": rows]))
+        #expect(throws: ExportDefect.self) { try model.exported(linked: encoding) }
+    }
+
+    @Test("The reduced relay's nested refusal checks decode the member before reading its queues")
+    func nestedRefusalExport() throws {
+        let (model, rows) = try threeLevels()
         let table = LinkedEncoding(model: model, rows: ["relay": rows])
         let encoding = try #require(table, "Every independently listed relay state has the checked record shape")
         let (originalTree, concrete) = try model.structuredExport()

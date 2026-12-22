@@ -39,7 +39,7 @@ extension Translator {
                 if words == nil, case .apply(.intAdd, let parts) = input.kind {
                     var operands: [TLA] = []
                     for part in parts { operands.append(try expression(part, scope).tla) }
-                    let evaluated = belongs(value.tla, to: .int).reporting(.overflow("addition", operands))
+                    let evaluated = try belongs(value.tla, to: .int).reporting(.overflow("addition", operands))
                     defined = Defined.all([defined, evaluated])
                 }
                 bindings.append(.init(index: index, name: name, values: [value.tla], choice: false, defined: defined))

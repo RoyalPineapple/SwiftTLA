@@ -28,7 +28,8 @@ public struct CheckMacro: ExpressionMacro {
         var failing: [String] = []
         var view = "nil"
         var fairness = "nil"
-        // The default of the macro declarations: the report names the limit the check ran with.
+        // `defaultCheckStateLimit`, the default of the macro declarations: the report names the limit the check ran with.
+        // The plugin does not link SwiftTLA, so CheckMacroExpansionTests keeps this literal equal to it.
         var limit = "1_000_000"
         var label: String?
         for argument in node.arguments.dropFirst() {

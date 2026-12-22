@@ -110,6 +110,15 @@ final class ChoiceScript: Sendable {
         }
     }
 
+    /// Starts this run again with the same choices. The orders it gave its choices so far still hold: the run asks
+    /// the same questions in the same order.
+    func replay() {
+        run.withLock { run in
+            run.taken.removeAll(keepingCapacity: true)
+            run.sizes.removeAll(keepingCapacity: true)
+        }
+    }
+
     @usableFromInline static func retainedOrders(orders: Int, scriptLength: Int) -> Int {
         ChoiceEnumeration.retainedOrderCount(orders: orders, scriptLength: scriptLength)
     }

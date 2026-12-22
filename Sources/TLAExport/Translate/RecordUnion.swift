@@ -16,7 +16,7 @@ extension Translator {
 
     /// The sentinel check must come first. A model value has no DOMAIN.
     /// For a projection we need only identify the shape. TypeOK checks its contents too.
-    func unionTest(_ value: TLA, _ family: ModelType.Enumeration, selecting index: Int? = nil) -> TLA {
+    func unionTest(_ value: TLA, _ family: ModelType.Enumeration, selecting index: Int? = nil) throws(ExportDefect) -> TLA {
         let alternatives = ModelType.enumeration(family).alternatives
         let selected = Set(index.map { family.cases[$0].fields[0].type.alternatives } ?? alternatives)
         var records: [ModelType.Record] = []
@@ -35,7 +35,7 @@ extension Translator {
             // have one type TLC can test. Swift checked every payload at construction.
             let peers = records.filter { Set($0.fields.map(\.name)) == keys }
             let common = record.fields.filter { field in peers.allSatisfy { $0.fields.contains(field) } }
-            let contents = index == nil && !common.isEmpty
+            let contents = try index == nil && !common.isEmpty
                 ? belongs(value, to: .record(.init(name: record.name, fields: common))) : TLA.bool(true)
             result = .ifThenElse(matches, contents, result)
         }

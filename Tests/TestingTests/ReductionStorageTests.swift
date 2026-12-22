@@ -58,6 +58,40 @@ struct ReductionStorageTests {
         #expect(next.loaded)
     }
 
+    @Test("A key locked by a reader that never finishes is built without the store after a bounded wait",
+          .timeLimit(.minutes(1)))
+    func abandonedLock() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = ReductionStorage(root: root)
+        _ = try store(Data("warm".utf8), payload)
+        let lock = root.appendingPathComponent(storage.digest(key) + ".reduction.lock")
+        let descriptor = open(lock.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+        try #require(descriptor >= 0)
+        defer { close(descriptor) }
+        try #require(flock(descriptor, LOCK_EX | LOCK_NB) == 0)
+        var built = false
+        let result = try storage.resolve(key: key, accept: { _ in true }, build: {
+            built = true
+            return payload
+        })
+        #expect(built)
+        #expect(result.handle == nil && !result.loaded)
+    }
+
+    @Test("The local store lives only under an existing .build, and none is created")
+    func localNeedsABuildDirectory() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let build = root.appendingPathComponent(".build")
+        #expect(ReductionStorage.local(in: root) == nil)
+        #expect(!FileManager.default.fileExists(atPath: build.path))
+        try FileManager.default.createDirectory(at: build, withIntermediateDirectories: false)
+        let storage = try #require(ReductionStorage.local(in: root))
+        let result = try storage.resolve(key: key, accept: { _ in true }, build: { payload })
+        let handle = try #require(result.handle)
+        #expect(FileManager.default.fileExists(atPath: build.appendingPathComponent("swifttla/reductions/" + handle).path))
+    }
+
     @Test("An evicted entry is gone and the next reader builds it again")
     func evicted() throws {
         defer { try? FileManager.default.removeItem(at: root) }
