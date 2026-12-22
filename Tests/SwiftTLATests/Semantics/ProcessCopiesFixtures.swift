@@ -68,3 +68,27 @@ struct LinkedShift {
         }
     }
 }
+
+/// The hire is fair and each worker's process is fair, so a finish comes.
+@TLAModel
+struct FairShift {
+    @Owned private(set) var workers: [MemberID<ShiftWorker>: ShiftWorker] = [:]
+    private(set) var finished = 0
+
+    @Fair @Action mutating func hire(_ id: MemberID<ShiftWorker>) throws {
+        try #when(finished == 0 && workers[id] == nil)
+        workers[id] = ShiftWorker()
+        workers[id]?.assign()
+    }
+
+    @Outputs(of: \Self.workers)
+    private mutating func workerSaid(_ output: ShiftOut, from id: MemberID<ShiftWorker>) {
+        switch output {
+        case .finished:
+            workers[id] = nil
+            finished = 1
+        }
+    }
+
+    @Temporal var done: TemporalProperty { .eventually(finished == 1) }
+}
