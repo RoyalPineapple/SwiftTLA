@@ -16,7 +16,7 @@ struct RenamedLinkedOperationTests {
         let client = try #require(declarations.first { $0.name.text == "RenamedForwardedClient" })
         let checked = Gate.check(declaration: client)
         #expect(checked.diagnostics.isEmpty)
-        let process = try #require(checked.process)
+        let process = try #require(checked.processes.first)
         let plan = try #require(process.plan)
         #expect(process.name.tla == "ReadMeasurement")
         #expect(plan.turns.count == 2)

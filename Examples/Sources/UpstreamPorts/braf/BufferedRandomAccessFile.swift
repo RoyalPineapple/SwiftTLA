@@ -86,8 +86,9 @@ package struct BufferedRandomAccessFileModel {
         diskPosition = nextPointer
         length = newLength
         cursor = cursor > newLength ? newLength : cursor
+        // The buffer keeps its bytes, unflushed ones included; only those past the new end become arbitrary.
         buffer = FileArray(elems: (0..<bufferSize).map { index in
-            bufferStart + index < newLength ? file.elems[bufferStart + index] : Byte.arbitrary
+            bufferStart + index < newLength ? buffer.elems[index] : Byte.arbitrary
         })
     }
 
