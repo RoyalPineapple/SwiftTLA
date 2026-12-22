@@ -1,8 +1,25 @@
 # Contributing to SwiftTLA
 
+## Build and test
+
+SwiftTLA needs Swift 6.2 or later. CI builds with warnings as errors:
+
+```sh
+swift build -Xswiftc -warnings-as-errors
+swift test --filter SwiftTLATests
+```
+
+`SwiftTLATests` is the fast core suite. The [testing guide](Tests/TESTING.md)
+lists the other targets and the wrapper script, `scripts/local-validation.sh`,
+which adds memory limits and build isolation on a shared machine.
+
+## Reporting a bug
+
 For a bug, start with the smallest authored model and the operation that
 diverges. Include its starting state, configuration, selected checks or
 action, compiler version, SwiftTLA revision and first unexpected result.
+
+## Making a change
 
 Follow the [repository rules](AGENTS.md) for guarded commands and the
 [testing guide](Tests/TESTING.md) for selectors. Run the smallest check that

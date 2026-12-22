@@ -1,12 +1,19 @@
-# SwiftTLA examples
+# SwiftTLA demos
 
-[Camera and Bluetooth](ApplePlatformDemo/README.md) show how an app sends typed actions, delivers effects to Apple frameworks, and brings their callbacks back to the generated machine. Camera owns the recording state. The Bluetooth scanner owns radio state and each peripheral owns its connection state. File URLs and framework objects stay in the adapters.
+Six macOS apps, each driven by a SwiftTLA model that is checked in its tests. Build and run them from the [Apple demo README](ApplePlatformDemo/README.md#run-the-examples-as-apps).
 
-[Sorted merge](ApplePlatformDemo/README.md#merge-two-sorted-lists) runs a generated algorithm to completion on two lists a user types. The same machine is checked on every small input and can be stepped one action at a time.
+| App | What it shows |
+| --- | --- |
+| [Ticket Office](ApplePlatformDemo/README.md#ticket-office) | Two buyers race for one seat across an `await`. The check finds the double booking; one guard fixes it. |
+| [Accessory Reset](ApplePlatformDemo/README.md#accessory-reset) | A hub and an accessory checked together. The check finds a reset that leaves the accessory connected to an unpowered hub; a reset notice fixes it. |
+| [Bluetooth Browser](ApplePlatformDemo/README.md#browse-a-peripheral) | The scanner owns radio state and each peripheral owns its connection; callbacks come back as typed actions. |
+| [Camera](ApplePlatformDemo/README.md#capture-a-clip) | The model owns the recording state and sends typed requests to AVFoundation. |
+| [Sorted Merge](ApplePlatformDemo/README.md#merge-two-sorted-lists) | A checked algorithm runs to completion on lists you type, or one step at a time. |
+| [Sort Visualizer](ApplePlatformDemo/README.md#watch-four-sorts-run) | Bubble, insertion, selection and merge sort as moving bars; each move is a step of a checked machine. |
 
-[Sort visualizer](ApplePlatformDemo/README.md#watch-four-sorts-run) draws bubble, insertion, selection and merge sort as moving bars. Each move is one to three steps of a machine generated from a SwiftTLA model. The models are checked on every input of up to four values; the window's larger inputs are run, not checked, and the window has no automated test.
+File URLs and framework objects stay in the app's adapters; the models hold only the state the checks need.
 
-The [upstream port corpus](../Examples/) serves a different purpose. Each port preserves a published TLA+ model and its action labels.
+The [upstream port corpus](../Examples/) has a different job: each port reproduces a published TLA+ model, and its state graph is compared with TLC's.
 
 ## Read a port alongside its trace
 

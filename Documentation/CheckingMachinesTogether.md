@@ -7,10 +7,11 @@ Each part is a model of its own. To check them together, write one more model
 that holds them as members, and say in plain Swift what happens to each of
 their outputs.
 
-The composition examples live under `Tests/SwiftTLATests/Semantics`
-(`WiredSystemFixtures.swift`, `NestedWiredModelFixtures.swift`,
-`OwnStateModelFixtures.swift`, `ProcessMemberModelFixtures.swift`,
-`LinkedMemberFixtures.swift` and `PendingDeliveriesAndIdleFixtures.swift`).
+The models below, with the tests that check
+them, are in `Tests/SwiftTLATests/Semantics` (`WiredSystemFixtures.swift`,
+`NestedWiredModelFixtures.swift`, `OwnStateModelFixtures.swift`,
+`ProcessMemberModelFixtures.swift`, `LinkedMemberFixtures.swift` and
+`PendingDeliveriesAndIdleFixtures.swift`).
 
 ## Owned and linked members
 
