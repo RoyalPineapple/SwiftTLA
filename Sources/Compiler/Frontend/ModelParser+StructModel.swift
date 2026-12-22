@@ -329,6 +329,7 @@ extension ParserSession {
             // up, it is later present with its Bool true.
             var comesAndGoes = false
             if let result = Gate.PerIdClaim.Result(property.resultType) {
+                var refusal = Gate.PerIdClaim.form
                 let claim: Gate.PerIdClaim?, ids: (domain: StateExpr, element: CompiledValueType)?
                 switch result {
                 case .fixed(let key):
@@ -342,9 +343,14 @@ extension ParserSession {
                     claim = property.role == .eventually ? body.flatMap(Gate.PerIdClaim.init(dictionary:)) : nil
                     ids = everyValue(of: key)
                     comesAndGoes = true
+                    if property.role != .eventually {
+                        refusal = Gate.PerIdClaim.fixedForm
+                    } else if ids == nil {
+                        refusal = Gate.PerIdClaim.finiteKeys
+                    }
                 }
                 guard let claim, let ids else {
-                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? Gate.PerIdClaim.form, source: property.body)
+                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? refusal, source: property.body)
                 }
                 let binder = structuralBinderName(.statement, of: claim.closure)
                 leafScope = leafScope.extending(binding: claim.id, to: .variable(binder), shape: ids.element)

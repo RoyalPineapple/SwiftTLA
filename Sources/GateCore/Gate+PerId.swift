@@ -17,10 +17,16 @@ extension Gate {
 
         /// `TotalMap { id in condition }` or `TotalMap(keys: ids) { id in condition }`.
         package init?(totalMap expression: ExprSyntax) {
-            guard let call = expression.as(FunctionCallExprSyntax.self), let closure = call.trailingClosure,
-                  call.additionalTrailingClosures.isEmpty,
+            guard let call = expression.as(FunctionCallExprSyntax.self), call.additionalTrailingClosures.isEmpty else { return nil }
+            // `TotalMap(keys: ids, { id in condition })` passes the same closure in the parentheses.
+            var arguments = Array(call.arguments), closure = call.trailingClosure
+            if closure == nil, let last = arguments.last, last.label == nil {
+                closure = last.expression.as(ClosureExprSyntax.self)
+                arguments.removeLast()
+            }
+            guard let closure,
                   Self.isTotalMap(call.calledExpression.as(GenericSpecializationExprSyntax.self)?.expression ?? call.calledExpression),
-                  call.arguments.count <= 1, call.arguments.allSatisfy({ $0.label?.text == "keys" }),
+                  arguments.count <= 1, arguments.allSatisfy({ $0.label?.text == "keys" }),
                   let condition = Self.value(of: closure) else { return nil }
             var name = "$0"
             if let parameters = closure.signature?.parameterClause {
@@ -28,7 +34,7 @@ extension Gate {
                       let only = shorthand.first?.name.text else { return nil }
                 name = only
             }
-            self.init(ids: call.arguments.first?.expression, id: name, condition: condition, closure: closure)
+            self.init(ids: arguments.first?.expression, id: name, condition: condition, closure: closure)
         }
 
         /// `Dictionary(uniqueKeysWithValues: ids.map { id in (id, condition) })`.
@@ -98,9 +104,9 @@ extension Gate {
         package static let form = "A claim per id gives one Bool for each id: `TotalMap { customer in condition }`. When "
             + "`@Eventually` reads the ids from state, write "
             + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`."
-        package static let fixedForm = "The ids of this claim are the same in every state: return `TotalMap<Customer, Bool>` and "
+        package static let fixedForm = "The ids of this claim must be the same in every state: return `TotalMap<Customer, Bool>` and "
             + "write `TotalMap { customer in condition }`, or `TotalMap(keys: customers) { ... }` for ids from a setting or a "
-            + "constant. Only `@Eventually` may read its ids from state, and then it returns `[Customer: Bool]`."
-        static let finiteKeys = "Ids read from state need a key type with finitely many values: Bool or a `CaseIterable` enum."
+            + "constant. For ids read from state, use `@Eventually` and return `[Customer: Bool]`."
+        package static let finiteKeys = "Ids read from state need a key type with finitely many values: Bool or a `CaseIterable` enum."
     }
 }

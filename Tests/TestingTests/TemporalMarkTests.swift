@@ -84,6 +84,13 @@ struct TemporalMarkTests {
         }
     }
 
+    @Test("a claim per id over a constant names the guest who is never served")
+    func idsFromAConstant() async throws {
+        let report = try await #check(NumberedDeli.self, failing: \.everyoneEats)
+        #expect(report.violatedId == "3")
+        #expect(report.distinctStates == 4)
+    }
+
     @Test("a claim per id over ids from state names the customer who came in and was never fed")
     func idsThatComeAndGoName() async throws {
         var report: CheckReport?

@@ -159,6 +159,22 @@ struct FairDeli {
     }
 }
 
+/// Guests are numbered, so the claim names its ids: `TotalMap(keys:)` over a constant. Guest 3 is never served.
+@TLAModel
+struct NumberedDeli {
+    static let guests: Set<Int> = [1, 2, 3]
+    private(set) var fed: Set<Int> = []
+
+    @Fair(.each) @Action mutating func serve(@In(\Self.guests) guest: Int) throws {
+        try #when(guest != 3 && !fed.contains(guest))
+        fed.insert(guest)
+    }
+
+    @Eventually var everyoneEats: TotalMap<Int, Bool> {
+        TotalMap(keys: Self.guests) { fed.contains($0) }
+    }
+}
+
 /// Adds one at a time up to two; `look` changes nothing. Every move that changes the count adds exactly one.
 @TLAModel
 struct AddingTally {

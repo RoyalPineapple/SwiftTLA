@@ -99,7 +99,8 @@ struct PerIdMarkGateTests {
     /// Without keys the map has one entry for each case of the key type, and the closure may leave its parameter unnamed.
     @Test(arguments: ["TotalMap { customer in fed.contains(customer) }", "TotalMap { fed.contains($0) }",
                       "SwiftTLA.TotalMap<Customer, Bool> { customer in return fed.contains(customer) }",
-                      "TotalMap(keys: Customer.allCases) { customer in fed.contains(customer) }"])
+                      "TotalMap(keys: Customer.allCases) { customer in fed.contains(customer) }",
+                      "TotalMap(keys: Customer.allCases, { customer in fed.contains(customer) })"])
     func theIdsMayBeEveryCase(map: String) throws {
         let result = Gate.check(source: Self.line("@Eventually var everyoneEats: TotalMap<Customer, Bool> { \(map) }"), file: "Line.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
