@@ -280,7 +280,7 @@ Every sandwich gets sold, everyone who paid gets one, and the staff go home.
 
 Each mark sits on a computed `Bool`. A move check is not asked about the start, which has no move before it.
 
-A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read them from state, such as the customers inside: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.
+A temporal mark on `TotalMap<Id, Bool>` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read them from state, such as the customers inside, and return `[Id: Bool]`: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.
 
 ## One more question
 

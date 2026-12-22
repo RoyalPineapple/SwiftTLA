@@ -112,7 +112,7 @@ package struct GeneratedSurface: Sendable {
             let word: String
             /// The Swift name of the `@LeadsTo` start property.
             let source: String?
-            /// Whether the property gives one Bool per id, which the machine reads for each id: `[Customer: Bool]`.
+            /// Whether the property gives one Bool per id, which the machine reads for each id: `TotalMap<Customer, Bool>`.
             let perId: Bool
         }
         var constraintInputs: Set<String> = []

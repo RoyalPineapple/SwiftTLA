@@ -325,28 +325,30 @@ extension ParserSession {
             var bindings: [ActionBinding] = []
             var leafScope = sourceScope
             var body = Self.singleExpression(in: property.body)
-            // `@Eventually` over a key type with finitely many values asks each value: if the id ever shows up, it is
-            // later present with its Bool true. For ids that never change this is `<>P` for each of them, and the
-            // ids may also come and go.
+            // Ids read from state may come and go. The machine asks about each value of the key type: if it ever shows
+            // up, it is later present with its Bool true.
             var comesAndGoes = false
-            if property.role == .eventually, let key = Gate.PerIdClaim.key(of: property.resultType),
-               let expression = body, let claim = Gate.PerIdClaim(expression),
-               let element = try? sourceTypeResolver.resolve(key), let domain = wholeTypeDomain(element) {
-                let binder = structuralBinderName(.statement, of: claim.id)
-                leafScope = leafScope.extending(binding: claim.id.text, to: .variable(binder), shape: element)
-                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
-                body = claim.condition
-                comesAndGoes = true
-            } else if Gate.PerIdClaim.key(of: property.resultType) != nil {
-                guard let expression = body, let claim = Gate.PerIdClaim(expression),
-                      let (domain, element) = choiceDomain(claim.ids, scope: sourceScope) else {
-                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write one Bool for each id of a fixed set: "
-                        + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`.",
-                        source: property.body)
+            if let result = Gate.PerIdClaim.Result(property.resultType) {
+                let claim: Gate.PerIdClaim?, ids: (domain: StateExpr, element: CompiledValueType)?
+                switch result {
+                case .fixed(let key):
+                    claim = body.flatMap(Gate.PerIdClaim.init(totalMap:))
+                    if let written = claim?.ids {
+                        ids = choiceDomain(written, scope: sourceScope)
+                    } else {
+                        ids = everyValue(of: key)
+                    }
+                case .fromState(let key):
+                    claim = property.role == .eventually ? body.flatMap(Gate.PerIdClaim.init(dictionary:)) : nil
+                    ids = everyValue(of: key)
+                    comesAndGoes = true
                 }
-                let binder = structuralBinderName(.statement, of: claim.id)
-                leafScope = leafScope.extending(binding: claim.id.text, to: .variable(binder), shape: element)
-                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
+                guard let claim, let ids else {
+                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? Gate.PerIdClaim.form, source: property.body)
+                }
+                let binder = structuralBinderName(.statement, of: claim.closure)
+                leafScope = leafScope.extending(binding: claim.id, to: .variable(binder), shape: ids.element)
+                bindings.append(.init(name: binder, domain: ids.domain, generatedSwiftType: ids.element.swiftType))
                 body = claim.condition
             }
             func leaf(_ expression: ExprSyntax?, at node: some SyntaxProtocol) throws(SourceParseDiagnostic) -> StateExpr {
@@ -434,6 +436,11 @@ extension ParserSession {
             return .value(.set(Set(definition.finiteValues)))
         }
         return nil
+    }
+
+    private func everyValue(of type: TypeSyntax) -> (domain: StateExpr, element: CompiledValueType)? {
+        guard let element = try? sourceTypeResolver.resolve(type), let domain = wholeTypeDomain(element) else { return nil }
+        return (domain, element)
     }
 
     func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String)

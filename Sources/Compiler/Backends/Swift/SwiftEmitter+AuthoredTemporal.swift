@@ -36,7 +36,7 @@ extension SwiftEmitter {
                     // An id that ever shows up as a key is later a key whose Bool is true.
                     read = "SwiftTLA.TemporalCondition.eventuallyIfEver(\(read)[\(id)] != nil, \(read)[\(id)] ?? false)"
                 } else {
-                    read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)(\(read)[\(id)] ?? false))"
+                    read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read)[\(id)])"
                 }
             } else {
                 read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"

@@ -132,8 +132,8 @@ struct ShoutingDeli {
         hungry.insert(customer)
     }
 
-    @AlwaysEventually var everyoneEats: [Regular: Bool] {
-        Dictionary(uniqueKeysWithValues: Regular.allCases.map { customer in (customer, !hungry.contains(customer)) })
+    @AlwaysEventually var everyoneEats: TotalMap<Regular, Bool> {
+        TotalMap { customer in !hungry.contains(customer) }
     }
 }
 
@@ -154,8 +154,8 @@ struct FairDeli {
         hungry.insert(customer)
     }
 
-    @AlwaysEventually var everyoneEats: [Regular: Bool] {
-        Dictionary(uniqueKeysWithValues: Regular.allCases.map { customer in (customer, !hungry.contains(customer)) })
+    @AlwaysEventually var everyoneEats: TotalMap<Regular, Bool> {
+        TotalMap { customer in !hungry.contains(customer) }
     }
 }
 
