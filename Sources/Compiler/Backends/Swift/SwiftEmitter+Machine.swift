@@ -283,6 +283,7 @@ extension SwiftEmitter {
             \(step)
         }
         \(inside)
+        \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
             try Self._authoredModel(_execution\(configured))

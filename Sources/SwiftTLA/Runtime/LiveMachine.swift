@@ -43,6 +43,11 @@ public protocol LiveMachine: StateMachine {
     /// in a fixed order: an empty list for a member that cannot run. Each member's turn is an inside step of its own.
     @_documentation(visibility: internal)
     func _liveMemberOutcomes(_ number: Int) throws -> [[(machine: Self, requests: [TransitionEffectObservation])]]
+    /// Takes the inside step `number` in place when the compiler lets it run so: true when it ran, false when it cannot
+    /// run here (the machine is unchanged), nil when the step runs on a copy, through `_liveInsideOutcomes`. A step that
+    /// runs in place makes no request.
+    @_documentation(visibility: internal)
+    mutating func _liveTakeInPlace(_ number: Int) throws -> Bool?
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
     static func _liveOutput(_ request: TransitionEffectObservation) throws -> Output
@@ -70,6 +75,8 @@ struct MachineRun<Machine: LiveMachine> {
     private(set) var taken = 0
     /// The inside steps this run leaves alone: in a `MachineActor`, those another actor takes.
     var held: Set<Int>
+    /// For each inside step, how many members its population has, once asked, when that cannot change in a run.
+    private var populationCounts: [Int]?
 
     init(holding held: Set<Int> = []) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
@@ -81,24 +88,66 @@ struct MachineRun<Machine: LiveMachine> {
         try Self.only(machine._liveInputOutcomes(action))
     }
 
-    /// The inside step the model picks from `machine`, with its number, or nil when none can run.
-    mutating func next(after machine: Machine) throws -> (number: Int, outcome: Outcome)? {
-        let count = (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
-        let inside = try (0..<count).flatMap { number -> [[Outcome]] in
-            let outcomes = try machine._liveMemberOutcomes(number + 1)
-            return held.contains(number + 1) ? outcomes.map { _ in [] } : outcomes
+    /// A step the run took: on a copy, with the machine after it and the requests that left the model, or in place on
+    /// the run's machine, with no request.
+    enum Taken {
+        case copy(Outcome)
+        case inPlace
+    }
+
+    /// Takes the inside step the model picks from `machine`, and returns it with its number, or nil when none can run.
+    /// It asks the steps in the model's trying order and stops at the first that can run. A step the compiler lets run
+    /// in place runs on `machine` (`LiveMachine._liveTakeInPlace`); any other is computed on a copy, and the caller
+    /// stores the machine after it.
+    mutating func take(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
+        var (populations, asked) = try populations(of: machine)
+        if order.count != populations.reduce(0, +) { order = SystemScheduling.firstOrder(count: populations.reduce(0, +)) }
+        // Each position of `order` is one member of one inside step's population, in the order of
+        // `_liveMemberOutcomes`. Every wire is weakly fair: the running model takes the steps round robin.
+        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
+            var (number, member) = (0, position - 1)
+            while member >= populations[number] {
+                member -= populations[number]
+                number += 1
+            }
+            guard !held.contains(number + 1) else { continue }
+            if populations[number] == 1, SystemScheduling.continuesRun(taken: taken) {
+                switch try machine._liveTakeInPlace(number + 1) {
+                case true?:
+                    order = SystemScheduling.afterRunning(position, in: order)
+                    taken += 1
+                    return (number: position, taken: .inPlace)
+                case false?:
+                    continue
+                case nil:
+                    break
+                }
+            }
+            if asked[number] == nil { asked[number] = try machine._liveMemberOutcomes(number + 1) }
+            let outcomes = asked[number]?[member] ?? []
+            guard !outcomes.isEmpty else { continue }
+            guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
+            let outcome = try Self.only(outcomes)
+            order = SystemScheduling.afterRunning(position, in: order)
+            taken += 1
+            return (number: position, taken: .copy(outcome))
         }
-        // The members of a population are those of the machine's configuration, so their number is known here.
-        if order.count != inside.count { order = SystemScheduling.firstOrder(count: inside.count) }
-        let enabled = inside.indices.filter { !inside[$0].isEmpty }.map { $0 + 1 }
-        // Every wire is weakly fair: the running model takes the steps round robin.
-        let chosen = SystemScheduling.nextToRun(order: order, enabled: enabled, oldestFirst: false)
-        guard chosen != 0 else { return nil }
-        guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
-        let outcome = try Self.only(inside[chosen - 1])
-        order = SystemScheduling.afterRunning(chosen, in: order)
-        taken += 1
-        return (number: chosen, outcome: outcome)
+        return nil
+    }
+
+    /// For each inside step, how many members its population has (one for a step that is not a process population),
+    /// and the outcomes asked to count them. The members of a population are those of the machine's configuration,
+    /// so once counted they stand for the run, unless the machine is a system whose copies change its steps.
+    private mutating func populations(of machine: Machine) throws -> ([Int], [Int: [[Outcome]]]) {
+        if let known = populationCounts { return (known, [:]) }
+        let system = machine as? any ScheduledSystem
+        let fixed = system.map { type(of: $0).hasFixedShape } ?? true
+        let count = system?.layout.count ?? Machine._liveInsideStepCount
+        var asked: [Int: [[Outcome]]] = [:]
+        for number in 0..<count { asked[number] = try machine._liveMemberOutcomes(number + 1) }
+        let counts = (0..<count).map { asked[$0]?.count ?? 0 }
+        if fixed { populationCounts = counts }
+        return (counts, asked)
     }
 
     /// The one run loop every way of running a model shares: the machine's `send`, a session's `send` and
@@ -110,18 +159,22 @@ struct MachineRun<Machine: LiveMachine> {
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         var run = MachineRun<Machine>(holding: held)
-        var step: Outcome?
+        var step: Taken?
         if let input {
-            step = try run.input(input, to: machine)
+            step = .copy(try run.input(input, to: machine))
         } else {
-            step = try run.next(after: machine)?.outcome
+            step = try run.take(&machine)?.taken
         }
         while let taken = step {
-            let outputs = try taken.requests.map(Machine._liveOutput)
-            machine = taken.machine
+            // The run's machine is the only holder of its state while a step runs in place.
+            step = nil
             committed += 1
-            if !outputs.isEmpty { try deliver(outputs, machine) }
-            step = try run.next(after: machine)?.outcome
+            if case .copy(let outcome) = taken {
+                let outputs = try outcome.requests.map(Machine._liveOutput)
+                machine = outcome.machine
+                if !outputs.isEmpty { try deliver(outputs, machine) }
+            }
+            step = try run.take(&machine)?.taken
         }
     }
 
@@ -135,6 +188,10 @@ extension LiveMachine {
     /// A model without `@Linked` members: its own actor takes every inside step.
     @_documentation(visibility: internal)
     public static var _liveLinkedRunners: [Set<Int>] { [] }
+
+    /// A machine whose every step runs on a copy.
+    @_documentation(visibility: internal)
+    public mutating func _liveTakeInPlace(_: Int) throws -> Bool? { nil }
 
     /// A machine with no process population: each inside step is one member's.
     @_documentation(visibility: internal)

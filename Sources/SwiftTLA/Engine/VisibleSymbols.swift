@@ -1776,6 +1776,82 @@ package struct VisibleSymbols {
             }
         }
         @_documentation(visibility: internal)
+        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            var _at = _execution._value_pc_13
+            switch number {
+            case 1:
+            guard case .location0 = _at else {
+                return false
+            }
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+            defer {
+                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+            }
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextModule`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+                defer {
+                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextSymbol`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+                defer {
+                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard case .location3 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+                defer {
+                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`insert`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> VisibleSymbols {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1939,7 +2015,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("39db3f662dd9e247d83c002c4681e0c3df5226b1611e7329eb1a1c4956a8517b", _build, [])
+        return ("a922789e4ac18220bd851879eb33e8f0fe1f51c21f1820991ad2fdfe8a9c0943", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

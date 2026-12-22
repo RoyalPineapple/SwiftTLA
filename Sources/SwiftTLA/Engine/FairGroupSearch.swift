@@ -946,6 +946,7 @@ struct FairGroupSearch {
             (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_5: []), configuration: configuration), Self._effectObservations(in: _execution))
         }
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> FairGroupSearch {
             try Self._authoredModel(_execution, configuration: configuration)

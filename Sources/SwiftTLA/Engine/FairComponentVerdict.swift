@@ -1440,6 +1440,63 @@ package struct FairComponentVerdict {
             }
         }
         @_documentation(visibility: internal)
+        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            var _at = _execution._value_pc_4
+            switch number {
+            case 1:
+            guard case .location0 = _at else {
+                return false
+            }
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: [], verdict: _model.verdict), _value_pc_4: _at)
+            defer {
+                _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict), _value_pc_4: _at)
+            }
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`findFailingStrong`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: [], verdict: _model.verdict), _value_pc_4: _at)
+                defer {
+                _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict), _value_pc_4: _at)
+            }
+                guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`reduce`())
+                }) else {
+                return false
+            }
+            _at = _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: [], verdict: _model.verdict), _value_pc_4: _at)
+                defer {
+                _execution = Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict), _value_pc_4: _at)
+            }
+                guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`judge`())
+                }) else {
+                return false
+            }
+            _at = _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> FairComponentVerdict {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1638,7 +1695,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4abfde2c7dbda97ca1256ca1d3a064f28f1895e5ae30b2cf6acac8de452a75c6", _build, [])
+        return ("ee83641012275cbb165d9fd24617dc8daed4fd93634dd9fa15bc97835a3f2be4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -95,9 +95,11 @@ struct ProcessMemberModelTests {
         office = input.machine
         var outputs = input.requests
         var picks: [Int] = []
-        while let next = try run.next(after: office) {
-            office = next.outcome.machine
-            outputs += next.outcome.requests
+        while let next = try run.take(&office) {
+            if case .copy(let outcome) = next.taken {
+                office = outcome.machine
+                outputs += outcome.requests
+            }
             picks.append(next.number)
             try #require(picks.count < 10, "the office does not become quiet")
         }

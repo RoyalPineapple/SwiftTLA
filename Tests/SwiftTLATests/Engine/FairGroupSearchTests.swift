@@ -135,6 +135,45 @@ struct FairGroupSearchTests {
         #expect(withRejected > 100)
     }
 
+    @Test("Every member turn taken in place gives the state and requests that the checked step gives")
+    func inPlaceTurnsMatchTheirCopies() throws {
+        var generator = SeededGenerator(state: 0x1A_57)
+        var inPlace = 0
+        for _ in 0..<80 {
+            let problem = GroupProblem.random(using: &generator, maximumNodes: 6)
+            var machine = try SwiftTLAEngineModels.FairGroupSearch.Machine.makeMachine(configuration: problem.configuration)
+            var input: SwiftTLAEngineModels.FairGroupSearch.Machine.Action? = .findFairGroups
+            while let action = input {
+                machine = try #require(machine._liveInputOutcomes(action).first).machine
+                // Every state of the run: each inside step on a copy, and the same step in place on another copy.
+                while true {
+                    for number in 1..<machine.layout.count + 1 {
+                        let copies = try machine._liveInsideOutcomes(number)
+                        var held = machine
+                        switch try held._liveTakeInPlace(number) {
+                        case true?:
+                            inPlace += 1
+                            #expect(copies.count == 1)
+                            #expect(copies.first?.requests.isEmpty == true)
+                            #expect(copies.first?.machine.snapshot == held.snapshot)
+                        case false?:
+                            #expect(copies.isEmpty)
+                            #expect(held.snapshot == machine.snapshot)
+                        case nil:
+                            break
+                        }
+                    }
+                    guard let next = try (1..<machine.layout.count + 1).lazy
+                        .compactMap({ try machine._liveInsideOutcomes($0).first }).first else { break }
+                    machine = next.machine
+                }
+                input = try machine._liveState.phase == .done ? nil : .judgeNext
+            }
+        }
+        // The splitter's walk and the judge's turns run in place; a run that never took one would prove nothing.
+        #expect(inPlace > 1_000)
+    }
+
     @Test("Every claim holds on small graphs, and the search always finishes", arguments: [
         // Two states that loop, a strong promise on in state 2 and never taken: retry with state 1.
         GroupProblem(edges: [[(2, [false])], [(1, [false])]], strong: [true], enabled: [[false], [true]]),

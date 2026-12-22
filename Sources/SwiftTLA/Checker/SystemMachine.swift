@@ -18,7 +18,7 @@
 
 /// One state of a system: each box's state and the messages waiting on each wire, oldest first.
 public struct SystemSnapshot: Hashable, Sendable {
-    let members: [SystemMemberState]
+    var members: [SystemMemberState]
     let queues: [[TransitionEffectObservation]]
     /// The model's own Configuration, which its claims read. It never changes, so it is no part of the state.
     let configuration: SystemConfiguration
@@ -50,9 +50,31 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// For each wire, the number of messages its queue holds: its `capacity:`, or 1.
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
-    public let snapshot: SystemSnapshot
-    var wires: [SystemWire<Spec>] { Self.wires(for: snapshot.members) }
-    var layout: SystemStepLayout { Self.layout(snapshot.members, wires) }
+    public private(set) var snapshot: SystemSnapshot
+    var wires: [SystemWire<Spec>] { shape.wires }
+    var layout: SystemStepLayout { shape.layout }
+
+    /// The system's wires and step numbering in this state. A system without copies has one shape in every state, so
+    /// it is built once and kept, not rebuilt on every step.
+    private var shape: (wires: [SystemWire<Spec>], layout: SystemStepLayout) {
+        let key = ObjectIdentifier(Self.self)
+        switch fixedSystemShapes.withLock({ $0[key] }) {
+        case let kept as (wires: [SystemWire<Spec>], layout: SystemStepLayout):
+            return kept
+        case is Changing:
+            return Self.shape(of: snapshot.members)
+        default:
+            let built = Self.shape(of: snapshot.members)
+            let kept: any Sendable = Self.hasFixedShape ? built : Changing()
+            fixedSystemShapes.withLock { $0[key] = kept }
+            return built
+        }
+    }
+
+    private static func shape(of members: [SystemMemberState]) -> (wires: [SystemWire<Spec>], layout: SystemStepLayout) {
+        let wires = Self.wires(for: members)
+        return (wires, Self.layout(members, wires))
+    }
 
     init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
         snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
@@ -186,6 +208,24 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return []
     }
 
+    /// Takes the inside step `number` in place when it is a member's turn that runs in place
+    /// (`SystemMemberMachine._systemTakeInPlace`): true when it ran, false when it cannot run here, nil when the step
+    /// runs on a copy. Such a turn makes no request, so the system routes nothing after it and its queues stay as they
+    /// are.
+    mutating func takeInPlace(_ number: Int) throws -> Bool? {
+        guard number > snapshot.queues.count else { return nil }
+        var rest = number - snapshot.queues.count
+        let counts = layout.memberCounts
+        for (box, member) in Spec.members.enumerated() {
+            guard rest > counts[box] else {
+                guard !member.isCopies, !(snapshot.members[box].base is any ScheduledSystem) else { return nil }
+                return try member.takeInPlace(&snapshot.members[box], rest)
+            }
+            rest -= counts[box]
+        }
+        return nil
+    }
+
     /// The delivery on the wire at `index`, as the model decides it from the queue, the receiver's answer and the wire.
     func delivery(on index: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         let wire = wires[index]
@@ -300,6 +340,10 @@ extension SystemMachine: LiveMachine {
             .map { (machine: $0.machine, requests: $0.outputs) }
     }
 
+    public mutating func _liveTakeInPlace(_ number: Int) throws -> Bool? {
+        try takeInPlace(number)
+    }
+
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         return try insideStep(number, checking: &context).map { (machine: $0.machine, requests: $0.outputs) }
@@ -324,6 +368,18 @@ struct SystemStepLayout: Sendable {
 
 protocol ScheduledSystem {
     var layout: SystemStepLayout { get }
+    /// Whether the system's wires and step numbering are the same in every state.
+    static var hasFixedShape: Bool { get }
 }
+
+extension SystemMachine {
+    static var hasFixedShape: Bool { Spec.members.allSatisfy(\.hasFixedShape) }
+}
+
+/// By system type: the shape of a system whose shape never changes, or `Changing` for a system with copies.
+private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
+
+/// Marks a system type whose shape changes with its copies, so it is built in each state.
+private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {}

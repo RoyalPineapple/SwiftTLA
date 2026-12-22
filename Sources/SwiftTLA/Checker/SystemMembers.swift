@@ -54,6 +54,12 @@ public protocol SystemMemberMachine: StateMachine {
     @_documentation(visibility: internal)
     func _systemInsideSteps(_ number: Int) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])]
+    /// Takes the inside step `number` in place, when the step is a turn of the process that the compiler lets run in
+    /// place: it makes no request, and it refuses or throws only before it writes. True when the turn ran, false when it
+    /// cannot run here (the machine is unchanged), nil when the step does not run in place. A running system takes it
+    /// so; a check takes the step on a copy.
+    @_documentation(visibility: internal)
+    mutating func _systemTakeInPlace(_ number: Int) throws -> Bool?
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -142,6 +148,8 @@ extension SystemMemberMachine {
 
     public func _systemInsideSteps(_: Int) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] { [] }
+
+    public mutating func _systemTakeInPlace(_: Int) throws -> Bool? { nil }
 
     /// The steps of one turn of the model's process: each of the machine's candidates that `isTurn` selects, taken
     /// where the process stands at that turn. A model with a process declares its inside steps with it.
@@ -565,7 +573,7 @@ public struct MovedCheck: Sendable {
 /// copy, by the number of its `MemberID`, in increasing order.
 public struct SystemMemberState: Hashable, Sendable {
     /// The member's machine, or nil for a dictionary of copies.
-    let base: (any SystemMemberMachine)?
+    private(set) var base: (any SystemMemberMachine)?
     /// The copies of a dictionary member, by id number in increasing order. Empty for a member that is one model.
     let copies: [SystemMemberCopy]
 
@@ -600,6 +608,17 @@ public struct SystemMemberState: Hashable, Sendable {
             hasher.combine(copy.number)
             hashMemberSnapshot(copy.machine, into: &hasher)
         }
+    }
+
+    /// Runs `body` on the member's machine where it is, as its only holder: the state lets go of the machine while
+    /// `body` runs, so a write to one of the machine's collections does not copy the collection.
+    mutating func withMachine<Machine: SystemMemberMachine, Result>(
+        as _: Machine.Type, _ body: (inout Machine) throws -> Result
+    ) throws -> Result {
+        guard var machine = base as? Machine else { throw SystemMachineError.memberMismatch }
+        base = nil
+        defer { base = machine }
+        return try body(&machine)
     }
 
     func machine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
@@ -889,6 +908,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let insideStepCount: Int
     /// The member's steps for its inside step `number`, each with the system's action for it.
     let inside: @Sendable (SystemMemberState, Int) throws -> [(action: Spec.Action, step: SystemMemberStep)]
+    /// Takes the member's inside step `number` in place (`SystemMemberMachine._systemTakeInPlace`). Nil for a member
+    /// whose step does not run in place, such as a dictionary of copies.
+    let takeInPlace: @Sendable (inout SystemMemberState, Int) throws -> Bool?
     /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
     let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
     /// The call of the system's action that is an inside step of the member: the member's call under its role.
@@ -907,6 +929,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         -> [(member: SystemMemberState, outputs: [TransitionEffectObservation])]
     /// Whether the member is a dictionary of copies of one model, keyed by `MemberID`.
     let isCopies: Bool
+    /// Whether the member's share of the system's steps and wires is the same in every state: no copies here or in
+    /// any member it holds.
+    let hasFixedShape: Bool
     let provider: (any LinkedProvider.Type)?
     /// Starts of a new, addressed machine, before the owning dictionary stores it.
     let copyStarts: (@Sendable () throws -> [SystemMemberState])?
@@ -925,6 +950,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         isCopies = true
+        hasFixedShape = false
         provider = Machine.self as? any LinkedProvider.Type
         // Defer the lookup until after Spec.members has finished initialization.
         // Each use site supplies exactly this role's required links, independent of
@@ -1065,6 +1091,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
+        takeInPlace = { _, _ in nil }
         inside = { state, number in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return [] }
@@ -1153,6 +1180,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
         isCopies = false
+        hasFixedShape = (Machine.self as? any ScheduledSystem.Type)?.hasFixedShape ?? true
         provider = Machine.self as? any LinkedProvider.Type
         copyStarts = nil
         copyRoles = Machine._systemCopyRoles
@@ -1253,6 +1281,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         fields = { state in
             let machine = try state.machine(as: Machine.self)
             return try machine.describeFieldsForReport(machine.snapshot).map { (name: role + "." + $0.name, value: $0.value) }
+        }
+        takeInPlace = { state, number in
+            try state.withMachine(as: Machine.self) { try $0._systemTakeInPlace(number) }
         }
         inside = { state, number in
             try state.machine(as: Machine.self)._systemInsideSteps(number).map { step in

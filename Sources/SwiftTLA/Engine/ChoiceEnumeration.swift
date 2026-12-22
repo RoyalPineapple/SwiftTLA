@@ -1148,6 +1148,7 @@ package struct ChoiceEnumeration {
             (self, [])
         }
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ChoiceEnumeration {
             try Self._authoredModel(_execution, configuration: configuration)

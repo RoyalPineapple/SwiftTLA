@@ -1966,6 +1966,7 @@ package struct RefinementSearch {
             (self, [])
         }
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> RefinementSearch {
             try Self._authoredModel(_execution, configuration: configuration)

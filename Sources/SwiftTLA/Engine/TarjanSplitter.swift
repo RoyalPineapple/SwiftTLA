@@ -1531,6 +1531,64 @@ struct TarjanSplitter {
             }
         }
         @_documentation(visibility: internal)
+        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            var _at = _execution._value_pc_10
+            switch number {
+            case 1:
+            guard case .location0 = _at else {
+                return false
+            }
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(asked: _model.asked, nodes: [], index: [], lowlink: [], next: [], reached: _model.reached, stack: [], path: [], groups: []), _value__swiftTLA_effects_9: [], _value_pc_10: _at)
+            defer {
+                _execution = Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, reached: _model.reached, stack: _model.stack, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_9: [], _value_pc_10: _at)
+            }
+            guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`takeRequest`())
+                }) else {
+                return false
+            }
+            _at = _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(asked: _model.asked, nodes: [], index: [], lowlink: [], next: [], reached: _model.reached, stack: [], path: [], groups: []), _value__swiftTLA_effects_9: [], _value_pc_10: _at)
+                defer {
+                _execution = Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, reached: _model.reached, stack: _model.stack, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_9: [], _value_pc_10: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(asked: _model.asked, nodes: [], index: [], lowlink: [], next: [], reached: _model.reached, stack: [], path: [], groups: []), _value__swiftTLA_effects_9: [], _value_pc_10: _at)
+                defer {
+                _execution = Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, reached: _model.reached, stack: _model.stack, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_9: [], _value_pc_10: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> TarjanSplitter {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1694,7 +1752,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("151e29197f0722f64af6b07691dd78c1daa0007383e7af4971c6e9e48eec99ea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("62d1c90fdcc3d26acb4414545f48a1c5db0592bbd3659bf75b5229a6e34361c8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
