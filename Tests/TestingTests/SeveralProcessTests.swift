@@ -54,3 +54,81 @@ struct SeveralProcessTests {
         #expect(report.claims["copiesARequest"] == .held)
     }
 }
+
+/// How several processes combine with instance processes, fairness, stopping, settings, outputs and members.
+@Suite("Several processes combine with the rest of a model")
+struct SeveralProcessCombinationTests {
+    @Test("Two instance processes each run their own region")
+    func instanceProcessesKeepTheirRegions() async throws {
+        let report = try await #check(TwoRegions.self)
+        #expect(report.outcome == .held)
+        // x and y each 0 or 1, and each position follows its value.
+        #expect(report.distinctStates == 4)
+    }
+
+    @Test("Each process is fair on its own: a spinning process cannot starve another")
+    func fairnessIsPerProcess() async throws {
+        let report = try await #check(SpinnerAndFinisher.self)
+        #expect(report.outcome == .held)
+        // `ticked` either way, the finisher waiting or finished.
+        #expect(report.distinctStates == 4)
+    }
+
+    @Test("@Unfair on the second process's step lets the first run for ever")
+    func unfairStepInTheSecondProcess() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(SpinnerAndUnfairFinisher.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("SpinnerAndUnfairFinisher violated finisherFinishes.") }
+        }
+        #expect(report?.outcome == .violated("finisherFinishes"))
+    }
+
+    @Test("A process that cannot finish beside one that has finished is a stop")
+    func oneStuckProcessStops() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(StuckBesideFinished.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("StuckBesideFinished stopped:") }
+        }
+        #expect(report?.outcome == .stopped)
+    }
+
+    @Test("Once every process has finished, the model has ended, not stopped")
+    func everyProcessFinishedIsAnEnd() async throws {
+        let report = try await #check(WaitThenFinish.self)
+        #expect(report.outcome == .held)
+        // Start; `left` finished; both finished.
+        #expect(report.distinctStates == 3)
+        #expect(report.claims["bothFinished"] == .reached)
+    }
+
+    @Test("A family's members can come from a setting")
+    func familyFromASetting() async throws {
+        let report = try await #check(ConfiguredWorkers.self, configuration: .init(workers: [0, 1]))
+        #expect(report.outcome == .held)
+        // Each subset of `done` with the auditor waiting, and the auditor finished once both are done.
+        #expect(report.distinctStates == 5)
+    }
+
+    @Test("Outputs from the steps of two processes all reach the app")
+    func outputsFromTwoProcesses() throws {
+        var machine = try TwoDoors.Machine.makeMachine()
+        var committed = 0
+        var doors: [Int] = []
+        try MachineRun<TwoDoors.Machine>.run(&machine, input: nil, committed: &committed) { outputs, _ in
+            for case .rang(let door) in outputs { doors.append(door) }
+        }
+        #expect(committed == 2)
+        #expect(doors.sorted() == [0, 1])
+    }
+
+    @Test("A model can hold a member with several processes")
+    func heldMemberWithSeveralProcesses() async throws {
+        let report = try await #check(CommitHolder.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 8)
+    }
+}
