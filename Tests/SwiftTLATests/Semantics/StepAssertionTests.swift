@@ -1,6 +1,7 @@
 import Foundation
 import SwiftParser
 import SwiftParserDiagnostics
+import SwiftBasicFormat
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import Testing
@@ -95,8 +96,8 @@ struct StepAssertionTests {
     @Test("The machine for a switch on a chosen value with an assertion in each arm is valid Swift")
     func switchedMachineParses() throws {
         let members = try CompiledModel(source: Self.switched, declarationNamed: "SwitchedAssertion").nativeMembers()
-        // The machine's members belong in the model's type: `static` is an error at file scope.
-        let generated = Parser.parse(source: "extension SwitchedAssertion {\n" + members.map(\.description).joined(separator: "\n") + "\n}")
+        // The machine's members belong in the model's type, where `static` is allowed. The macro host formats them.
+        let generated = Parser.parse(source: "extension SwitchedAssertion {\n" + members.map { $0.formatted().description }.joined(separator: "\n") + "\n}")
         let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: generated)
         #expect(diagnostics.isEmpty, "\(diagnostics.prefix(3).map { "\($0.message) at \($0.node.trimmedDescription.prefix(160))" })")
     }
