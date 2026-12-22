@@ -2,21 +2,12 @@ import DeliMenu
 import SwiftTLATesting
 import Testing
 
-@Test func oversell() async throws {
-    let report = try await #check(UnreservedTill.self, configuration: .init(menu: Set(MenuItem.allCases), portions: 5),
-                                  claims: \.enoughReubens, failing: \.enoughReubens)
-    print("BEGIN before\n\(report)\nEND before")
-}
-
-@Test func wrongLunch() async throws {
-    let report = try await #check(HotDogTill.self, configuration: .init(menu: Set(MenuItem.allCases), portions: 5),
-                                  claims: \.rightSandwich, failing: \.rightSandwich)
-    print("BEGIN hotDog\n\(report)\nEND hotDog")
-}
-
-@Test func noSales() async throws {
-    let report = try await #check(RefusingTill.self, configuration: .init(menu: Set(MenuItem.allCases), portions: 5),
-                                  failing: \.soldEverything)
-    #expect(report.claims.values.contains(.notReached))
-    print("BEGIN refused\n\(report)\nEND refused")
+@Test func lastReuben() async throws {
+    var failure: CheckReport?
+    await withKnownIssue {
+        failure = try await #check(StaleTill.self, configuration: .init(menu: [.reuben]))
+    }
+    let bad = try #require(failure)
+    #expect(bad.claims.values.contains(.violated))
+    print("BEGIN stale\n\(bad)\nEND stale")
 }

@@ -1,3 +1,5 @@
-Reuben [Chapter03.Counter.soldOut(item: DeliMenu.MenuItem.reuben), Chapter03.Counter.ready(number: DeliMenu.Buzzer.two), Chapter03.Counter.ready(number: DeliMenu.Buzzer.three), Chapter03.Counter.ready(number: DeliMenu.Buzzer.four), Chapter03.Counter.ready(number: DeliMenu.Buzzer.five)]
-BLT [Chapter03.Counter.buzzer(number: DeliMenu.Buzzer.one), Chapter03.Counter.ready(number: DeliMenu.Buzzer.two), Chapter03.Counter.ready(number: DeliMenu.Buzzer.three), Chapter03.Counter.ready(number: DeliMenu.Buzzer.four), Chapter03.Counter.ready(number: DeliMenu.Buzzer.five), Chapter03.Counter.ready(number: DeliMenu.Buzzer.one)]
-Reuben after delivery [Chapter03.Counter.buzzer(number: DeliMenu.Buzzer.one), Chapter03.Counter.ready(number: DeliMenu.Buzzer.two), Chapter03.Counter.ready(number: DeliMenu.Buzzer.three), Chapter03.Counter.ready(number: DeliMenu.Buzzer.four), Chapter03.Counter.ready(number: DeliMenu.Buzzer.five), Chapter03.Counter.ready(number: DeliMenu.Buzzer.one)]
+buzzer(number: DeliMenu.Buzzer.one)
+buzzer(number: DeliMenu.Buzzer.two)
+ready(number: DeliMenu.Buzzer.one)
+ready(number: DeliMenu.Buzzer.two)
+Second Reuben: sorry 46 times, van got there first 54 times
