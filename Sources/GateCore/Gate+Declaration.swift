@@ -74,29 +74,46 @@ extension Gate {
         var reader = ModelReader(file: declaration.name.text)
         reader.declarationOnly = true
         let result = readNested(folded, header: header, into: &reader)
-        let unresolved = reader.refusals.map { refusal in
-            let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
-            let position = AbsolutePosition(utf8Offset: start)
-            // The token may be just the base of a subscript or call. Retain
-            // the entire offending expression when it exists in the source.
-            let end = start + refusal.span.utf8.count
-            let token = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
-            var node = token
-            while node.endPositionBeforeTrailingTrivia.utf8Offset < end, let parent = node.parent,
-                  parent.positionAfterSkippingLeadingTrivia == position,
-                  parent.endPositionBeforeTrailingTrivia.utf8Offset <= end {
-                node = parent
-            }
-            // A labeled attribute argument starts with its label. Only an
-            // expression should grow the highlight beyond the first token.
-            if !node.is(ExprSyntax.self) { node = token }
-            return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
-        }
+        let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
+        // A field whose type a sibling declares may be out of scope here, so a name the model declares stays unresolved.
+        let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
+            refusal.definite && !declaresMember(issue.node.trimmedDescription, in: declaration)
+        }.map(\.1)
         return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             process: reader.resolvedProcess, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
-            diagnostics: [], unresolved: unresolved)
+            diagnostics: definite, unresolved: unresolved)
+    }
+
+    private static func declaresMember(_ name: String, in declaration: StructDeclSyntax) -> Bool {
+        declaration.memberBlock.members.contains { member in
+            let decl = member.decl
+            if let variable = decl.as(VariableDeclSyntax.self) {
+                return variable.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name }
+            }
+            return decl.as(FunctionDeclSyntax.self)?.name.text == name
+                || decl.asProtocol(NamedDeclSyntax.self)?.name.text == name
+        }
+    }
+
+    private static func diagnostic(_ refusal: Refusal, in declaration: StructDeclSyntax) -> SwiftDiagnostics.Diagnostic {
+        let start = declaration.position.utf8Offset + refusal.span.utf8.lowerBound
+        let position = AbsolutePosition(utf8Offset: start)
+        // The token may be just the base of a subscript or call. Retain
+        // the entire offending expression when it exists in the source.
+        let end = start + refusal.span.utf8.count
+        let token = declaration.token(at: position).map(Syntax.init) ?? Syntax(declaration)
+        var node = token
+        while node.endPositionBeforeTrailingTrivia.utf8Offset < end, let parent = node.parent,
+              parent.positionAfterSkippingLeadingTrivia == position,
+              parent.endPositionBeforeTrailingTrivia.utf8Offset <= end {
+            node = parent
+        }
+        // A labeled attribute argument starts with its label. Only an
+        // expression should grow the highlight beyond the first token.
+        if !node.is(ExprSyntax.self) { node = token }
+        return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
     }
 
     /// The macro sees nested model declarations even when siblings in the

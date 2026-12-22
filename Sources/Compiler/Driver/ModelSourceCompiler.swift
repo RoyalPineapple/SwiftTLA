@@ -149,6 +149,8 @@ package enum ModelSourceCompiler {
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
         let checked = checked ?? Gate.check(declaration: model)
+        // The attached macro stops at the same refusals.
+        if let issue = checked.diagnostics.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
         if let wired = try WiredSystemSyntax.read(model, checked: checked) {
