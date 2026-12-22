@@ -42,6 +42,23 @@ import Testing
         #expect(owned.chime.heard == 1)
         #expect(LinkedDoorbell().bell.rings == 0)
     }
+
+    @Test func aMappedDoorKeepsItsSender() {
+        let door = LinkedDoor(LinkedChime(heard: 1, accepted: 1), role: "chime", sender: 3)._assigned(to: "bell")
+        #expect(door.role == "bell")
+        #expect(door.sender == 3)
+        #expect(door.member.heard == 1)
+    }
+
+    #if os(macOS) || os(Linux)
+    /// A door to a required link holds no member. Mapping it must not read one.
+    @Test func aRequiredDoorCanBeMapped() async {
+        await #expect(processExitsWith: .success) {
+            let door = LinkedDoor<LinkedChime>(_requiring: "chime", sender: 2)._assigned(to: "bell")
+            precondition(door.role == "bell" && door.sender == 2)
+        }
+    }
+    #endif
 }
 
 extension FullModelInitializerTests {

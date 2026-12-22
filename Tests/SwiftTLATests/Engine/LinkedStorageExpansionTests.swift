@@ -37,6 +37,27 @@ struct LinkedStorageExpansionTests {
         return backing
     }
 
+    @Test("An escaped member name gives plain storage, accessor and role names", arguments: [
+        ("@Linked var `class` = Chime()", ["private var _class: SwiftTLA.LinkedDoor<Chime>",
+            "var $class: SwiftTLA.LinkedDoor<Chime> { _class }"], "_class = SwiftTLA.LinkedDoor(initialValue, role: \"class\")"),
+        ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class(since: _start)")
+    ])
+    func escapedMemberName(source: String, peers: [String], accessor: String) throws {
+        let variable = try #require(Parser.parse(source: source).statements.first?.item.as(VariableDeclSyntax.self))
+        let mark = try #require(variable.attributes.first?.as(AttributeSyntax.self))
+        let context = BasicMacroExpansionContext()
+        let linked = mark.attributeName.trimmedDescription == "Linked"
+        let declarations = try linked
+            ? MacroExpansionHost.LinkedMacro.expansion(of: mark, providingPeersOf: variable, in: context)
+            : MacroExpansionHost.OwnedMacro.expansion(of: mark, providingPeersOf: variable, in: context)
+        let accessors = try linked
+            ? MacroExpansionHost.LinkedMacro.expansion(of: mark, providingAccessorsOf: variable, in: context)
+            : MacroExpansionHost.OwnedMacro.expansion(of: mark, providingAccessorsOf: variable, in: context)
+        #expect(context.diagnostics.isEmpty)
+        #expect(declarations.map(\.trimmedDescription) == peers)
+        #expect(accessors.contains { $0.trimmedDescription.contains(accessor) }, "\(accessors.map(\.trimmedDescription))")
+    }
+
     @Test("An injected link starts with its required role")
     func requiredDoor() throws {
         let client = try expand("""

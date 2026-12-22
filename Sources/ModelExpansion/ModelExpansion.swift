@@ -65,8 +65,7 @@ extension ModelExpansion {
         }
         if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
            !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
-           let body = method.body, !Gate.linkedAwaits(in: body).isEmpty,
-           Gate.hasMembers(declaration) {
+           let model = declaration.as(StructDeclSyntax.self), Gate.hasMembers(model), awaitsReachedMember(method, in: model) {
             return ["@_TLAProcessWitness"]
         }
         if let record = member.as(StructDeclSyntax.self) {
@@ -88,6 +87,18 @@ extension ModelExpansion {
         }
         guard let value = NestedValueMacro(enumeration) else { return [] }
         return [value.attribute]
+    }
+
+    /// Whether a process reaches a linked call in `method`. The model declares a service only for those calls, so a
+    /// procedure no process reaches gets no witness, and Gate reports its call. `method` can belong to another syntax
+    /// tree than `model`, so it is found by its name: a procedure has one definition.
+    private static func awaitsReachedMember(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Bool {
+        let receivers = Gate.processReceivers(in: model)
+        return model.memberBlock.members.contains { item in
+            guard let procedure = item.decl.as(FunctionDeclSyntax.self), procedure.name.text == method.name.text,
+                  let body = procedure.body else { return false }
+            return Gate.linkedAwaits(in: body).contains { call in call.receiver.map { receivers.contains($0.id) } ?? false }
+        }
     }
 
     public static func expansion(
