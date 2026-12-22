@@ -73,6 +73,28 @@ import Testing
         #expect(throws: Expr.Malformed.self) { try Self.counter(assigning: .field(Self.count, .string, at: Self.at)) }
     }
 
+    /// `if count > 0 { let step = count }; count = step`: the `let` is bound in one arm, so the read after the `if`
+    /// names nothing. A read inside the arm builds.
+    static func branching(readingAfter: Bool) throws -> Model {
+        let at = Self.at
+        let step = LocalID(0)
+        let read = Stmt.assign(count, .local(step, .int, at: at), at)
+        let positive = try Expr.apply(.intLess, [.int(0, at: at), .field(count, .int, at: at)], at: at)
+        let arm: [Stmt] = [.local(step, .field(count, .int, at: at), at)] + (readingAfter ? [] : [read])
+        return try Model(
+            name: Name("Counter"), span: at, constants: [],
+            fields: [.init(name: Name("count"), type: .int, start: .value(.int(0, at: at)), span: at)],
+            locals: [.init(name: Name("step"), type: .int, span: at)],
+            actions: [.init(name: Name("add"), parameters: [], fairness: .none,
+                body: [.branch(positive, then: arm, else: [], at)] + (readingAfter ? [read] : []), span: at)],
+            claims: [])
+    }
+
+    @Test func aLocalIsReadOnlyWhereItIsBound() {
+        #expect(throws: Never.self) { try Self.branching(readingAfter: false) }
+        #expect(throws: Expr.Malformed.self) { try Self.branching(readingAfter: true) }
+    }
+
     @Test func everyOperationHasATypingRule() {
         // Each operation accepts at least one of these operand lists, so no row is dead.
         let samples: [[ModelType]] = [

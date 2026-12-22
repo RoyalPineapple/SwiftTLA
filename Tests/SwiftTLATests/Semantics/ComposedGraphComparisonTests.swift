@@ -37,6 +37,19 @@ struct ComposedGraphComparisonTests {
         try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "OwnedMemberExportFixtures.swift")
     }
 
+    @Test("A request whose argument an earlier `if` writes has the states TLC finds for the export")
+    func scopedRequest() throws {
+        typealias M = ScopedRequestOwner.Machine
+        let report = try CheckRequest<M>("ScopedRequestOwner", checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(), failures: []) }).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // TLC's graph of the export, in Tests/Fixtures/ComposedGraphs/ScopedRequestOwner.graph, has five states.
+        #expect(graph.transitions.count == 5)
+    }
+
     @Test("The production claim review agrees with the exported protocol on every incoming edge")
     func claimReview() throws {
         let directory = packageRoot().appendingPathComponent("Sources/EngineModels")

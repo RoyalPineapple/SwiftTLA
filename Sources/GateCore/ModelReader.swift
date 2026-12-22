@@ -1251,7 +1251,8 @@ struct ModelReader {
                 let action = actions[invocation.action]
                 let enqueue = try invocation.enqueue(to: target)
                 actions[invocation.action] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                    body: action.body + [enqueue], span: action.span, fairnessProjection: action.fairnessProjection, result: action.result)
+                    body: enqueuing(enqueue, after: action.body), span: action.span,
+                    fairnessProjection: action.fairnessProjection, result: action.result)
             } catch { refusals.append(error) }
         }
         // A carried handler named receive can already own e.g. relay_receive.
@@ -1581,4 +1582,11 @@ struct ModelReader {
             throw expressions.refuse(error.source, error.message)
         }
     }
+}
+
+/// `enqueue` at the end of `body`. A carried turn ends in an `if` whose arms each hold the rest of the turn, with the
+/// request arguments bound inside them, so the request goes at the end of each arm.
+private func enqueuing(_ enqueue: Stmt, after body: [Stmt]) -> [Stmt] {
+    guard case .branch(let test, let yes, let no, let at)? = body.last else { return body + [enqueue] }
+    return body.dropLast() + [.branch(test, then: enqueuing(enqueue, after: yes), else: enqueuing(enqueue, after: no), at)]
 }
