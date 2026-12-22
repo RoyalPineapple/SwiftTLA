@@ -8,7 +8,48 @@ The checker explores the same generated machine your app runs, and that machine 
 
 **Start here: the [authoring guide](Documentation/AuthoringGuide.md)** walks through every SwiftTLA word, its rules and a small example.
 
-[Authoring guide](Documentation/AuthoringGuide.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
+[Authoring guide](Documentation/AuthoringGuide.md) · [The Infinite Deli](Documentation/WhatsTrueOverTime.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
+
+## The Infinite Deli
+
+There’s a line out the door. Does everyone who pays get a sandwich?
+
+No test can answer that: a test stops, and the question is about forever. Say it as a computed `Bool`: however busy it gets, the line empties.
+
+```swift
+@TLAModel(outputs: Counter.self)
+struct Deli {
+    private(set) var nextTicket = 0
+    private(set) var nowServing = 0
+
+    var waiting: Int { nextTicket - nowServing }
+
+    @Action mutating func pay() throws {
+        try #when(nextTicket < 5)
+        nextTicket += 1
+    }
+
+    @Action mutating func serve() throws {
+        try #when(waiting > 0)
+        outputs.sandwich(ticket: nowServing)
+        nowServing += 1
+    }
+
+    @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
+}
+```
+
+```text
+Deli violated lineEmpties.
+
+Trace
+  0. start: nextTicket: 0, nowServing: 0
+  1. pay: nextTicket: 0 → 1  ← the cycle starts here
+  2. the state stays: no field changed
+  From state 1 on, nothing happens: the state stays as it is forever.
+```
+
+One customer pays, and the deli just sits there: nothing makes anyone call `serve()`. Make the counter the deli’s own process and the line empties. [The Infinite Deli](Documentation/WhatsTrueOverTime.md) builds the whole deli one check at a time, then lets the customers keep coming.
 
 ## Two buyers, one seat
 

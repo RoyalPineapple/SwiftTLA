@@ -149,7 +149,7 @@ extension Model {
             direct = model.helpers.map { Self.reads([$0.value]) }
                 + model.constants.map { Self.reads([$0.value]) }
                 + model.actions.map { Self.reads($0.inputs) }
-                + model.claims.map { Self.reads([$0.condition], next: $0.role == .actionConstraint) }
+                + model.claims.map { Self.reads([$0.condition], next: $0.role.readsMove) }
         }
 
         func resolve() -> ArraySlice<Reads> {

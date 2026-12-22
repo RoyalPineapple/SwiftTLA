@@ -119,6 +119,28 @@ public macro StateView() = #externalMacro(module: "SwiftTLAModelPlugin", type: "
 @attached(peer)
 public macro Symmetry() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
+/// A condition every complete run must reach, named by its property: `@Eventually var finishes: Bool { position == .finished }`.
+/// The checker reports a run that never makes it true, with the loop or the stop where the run gets stuck.
+@attached(peer)
+public macro Eventually() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A condition every complete run keeps coming back to, named by its property:
+/// `@AlwaysEventually var isServing: Bool { queue.isEmpty || serving != nil }`. No run may end with it false forever.
+@attached(peer)
+public macro AlwaysEventually() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A condition every complete run settles into for good, named by its property:
+/// `@EventuallyAlways var settled: Bool { phase == .closed }`. No run may keep leaving it.
+@attached(peer)
+public macro EventuallyAlways() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A condition that follows another every time: whenever the `from` property is true, the marked property is true then
+/// or later. `@LeadsTo(from: \Self.isWaiting) var isServed: Bool { ticket != nil }`. Swift needs the key path's root
+/// spelled out: `\Self.isWaiting`.
+@attached(peer)
+public macro LeadsTo<Root>(from source: KeyPath<Root, Bool>) = #externalMacro(module: "SwiftTLAModelPlugin",
+    type: "FormalNameMacro")
+
 /// A temporal property of a struct model, named by its property or method.
 /// A method checks the whole formula separately for each argument in its domain.
 /// `@TLAName("Served") @Temporal func served(@In(\Self.seats) seat: Int) -> TemporalProperty { .alwaysEventually(eating[seat]!) }`

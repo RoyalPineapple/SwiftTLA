@@ -297,15 +297,16 @@ extension Model {
         }
 
         var actionProperties: [TLAName] = []
+        var moveProperties: [TLAName] = []
         for (index, claim) in claims.enumerated() {
-            let next: [TLA] = claim.role == .actionConstraint ? names.fields.indices.map { translate.current($0, primed: true) } : []
+            let next: [TLA] = claim.role.readsMove ? names.fields.indices.map { translate.current($0, primed: true) } : []
             let condition = try translate.expression(claim.condition, .init(parameters: next))
             if let defined = condition.defined {
-                let safety: TLA = claim.role == .actionConstraint ? .prefix(.always, .stepOrStutter(defined, variables))
+                let safety: TLA = claim.role.readsMove ? .prefix(.always, .stepOrStutter(defined, variables))
                     : translate.statePredicate(defined, for: claim)
                 declarations.append(.define(names.claimsDefined[index], as: safety))
                 // An assumption reads no state, so whether it can crash is asked once too.
-                if claim.role == .actionConstraint {
+                if claim.role.readsMove {
                     actionProperties.append(names.claimsDefined[index])
                 } else if claim.role == .assumption {
                     declarations.append(.assume(.name(names.claimsDefined[index])))
@@ -316,8 +317,14 @@ extension Model {
                     }
                 }
             }
-            declarations.append(.define(names.claims[index], as: translate.statePredicate(condition.tla, for: claim)))
+            // A claim about moves holds on every step that changes the state: `[][P]_vars`, with `previous` unprimed.
+            let claimed: TLA = claim.role == .step ? .prefix(.always, .stepOrStutter(condition.tla, variables))
+                : translate.statePredicate(condition.tla, for: claim)
+            declarations.append(.define(names.claims[index], as: claimed))
             switch claim.role {
+            case .step:
+                checks.claims[names.claims[index]] = .temporal
+                moveProperties.append(names.claims[index])
             case .assumption: declarations.append(.assume(.name(names.claims[index])))
             case .invariant:
                 checks.claims[names.claims[index]] = .invariant
@@ -474,7 +481,7 @@ extension Model {
             checks.constants.append(.init(name: names.pools[index], value: ids))
         }
         if !checks.assumptionsOnly { checks.invariants.append(names.typeInvariant) }
-        checks.properties = names.temporals + names.refinements + actionProperties
+        checks.properties = moveProperties + names.temporals + names.refinements + actionProperties
         if linked != nil && !names.temporals.isEmpty {
             // The linked plan covers every state claim. A temporal run always uses the concrete module.
             let excluded = Set(names.temporals)

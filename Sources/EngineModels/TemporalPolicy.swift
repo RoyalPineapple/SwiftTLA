@@ -14,7 +14,7 @@ import SwiftTLAMacros
 ///
 /// ## Inputs and search plans
 ///
-/// The formula `kind` distinguishes an always predicate, eventuality, always-eventually, eventually-always, leads-to, conjunction or conditional.
+/// The formula `kind` distinguishes an always predicate, eventuality, always-eventually, eventually-always, leads-to, eventually-if-ever, conjunction or conditional.
 /// `safetyPrefixes` says whether the check can use a finite safety prefix, and `fairnessAvailable` says whether the required fairness observations are available.
 /// `graphFailure` gives priority to incomplete exploration, then missing or invalid initial states, then bad topology and unknown actions.
 /// `route` chooses a finite safety-prefix search, a fair transition analysis, a lasso search, a conjunction or a conditional. It can also report unavailable evidence.
@@ -26,6 +26,7 @@ import SwiftTLAMacros
 /// - An always-eventually failure stays negative on the cycle, so the predicate never becomes true again after a finite prefix.
 /// - An eventually-always failure has to visit a negative state in the repeating cycle.
 /// - A leads-to failure starts after a matching trigger with no response and stays negative thereafter.
+/// - An eventually-if-ever failure stays negative throughout, like an eventually failure, and visits a trigger on the way.
 ///
 /// `LivenessChecker` also requests a fairness shape for a condition that an abstract behavior should satisfy. Weak fairness needs a cycle of enabled states with no matching action.
 /// A strong-fairness violation can visit an enabled state in a larger cycle. The action must stay untaken in both cases.
@@ -51,7 +52,7 @@ import SwiftTLAMacros
 @TLAModel
 package struct TemporalPolicy {
     package enum Kind: String, CaseIterable, Sendable {
-        case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, conjunction, conditional
+        case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver, conjunction, conditional
     }
 
     package enum Plan: String, CaseIterable, Sendable {
@@ -68,7 +69,7 @@ package struct TemporalPolicy {
         case keep, replace, stop
     }
     package enum LassoShape: String, CaseIterable, Sendable {
-        case none, negativeThroughout, negativeCycle, visitsNegative, afterTrigger
+        case none, negativeThroughout, negativeCycle, visitsNegative, afterTrigger, triggeredThroughout
     }
 
     package enum BehaviorRequest: String, CaseIterable, Sendable {
@@ -118,7 +119,8 @@ package struct TemporalPolicy {
     package static func lassoShape(_ kind: Kind) -> LassoShape {
         kind == .eventually ? .negativeThroughout
             : (kind == .alwaysEventually ? .negativeCycle
-                : (kind == .eventuallyAlways ? .visitsNegative : (kind == .leadsTo ? .afterTrigger : .none)))
+                : (kind == .eventuallyAlways ? .visitsNegative
+                    : (kind == .leadsTo ? .afterTrigger : (kind == .eventuallyIfEver ? .triggeredThroughout : .none))))
     }
 
     package static func fairnessShape(isStrong: Bool) -> LassoShape {
@@ -197,7 +199,8 @@ package struct TemporalPolicy {
         !finished || ((shape == .negativeThroughout) == (kind == .eventually)
             && (shape == .negativeCycle) == (kind == .alwaysEventually)
             && (shape == .visitsNegative) == (kind == .eventuallyAlways)
-            && (shape == .afterTrigger) == (kind == .leadsTo))
+            && (shape == .afterTrigger) == (kind == .leadsTo)
+            && (shape == .triggeredThroughout) == (kind == .eventuallyIfEver))
     }
 
     @Invariant var concreteWitnessIsDecisive: Bool {

@@ -105,6 +105,7 @@ package struct StructModelSyntax {
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))
         let dependencies = checkedModel?.claimDependencies
+        var moveNames: [String: String] = [:]
         for property in properties {
             let checked = property.claimIndex.flatMap { dependencies?[$0] }
             let name = checked?.name ?? property.check.name
@@ -115,6 +116,9 @@ package struct StructModelSyntax {
             switch property.role {
             case .constraint: if let inputs { facts.constraintInputs.formUnion(inputs) }
             case .actionConstraint: if let inputs { facts.transitionInputs.formUnion(inputs) }
+            case .invariant where Gate.readsPrevious(property.body):
+                facts.moveClaims.insert(key)
+                moveNames[key] = name.unescapedSwift
             case .invariant:
                 facts.invariants[key] = .init(getter: name.unescapedSwift, enabledInputs: inputs,
                     query: property.query(requirements: checked?.requirements))
@@ -152,8 +156,18 @@ package struct StructModelSyntax {
         }
         facts.fairnessGroups = claimProperties(.fairness)
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
+        facts.claimSwiftNames.merge(moveNames) { first, _ in first }
         facts.claimSwiftNames.merge(facts.reachable.mapValues(\.getter)) { first, _ in first }
         facts.claimSwiftNames.merge(claimProperties(.temporal)) { first, _ in first }
+        for role in [CheckingProperty.Role.eventually, .alwaysEventually, .eventuallyAlways, .leadsTo] {
+            facts.claimSwiftNames.merge(claimProperties(role)) { first, _ in first }
+            guard let word = role.temporalWord else { continue }
+            for (formal, swift) in claimNames(role) {
+                let property = properties.first { $0.check.name.unescapedSwift == swift }
+                facts.temporalMarks[formal] = .init(word: word, source: property?.check.source?.baseName.text,
+                    perId: property.map { Gate.PerIdClaim.key(of: $0.resultType) != nil } ?? false)
+            }
+        }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
         facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
             guard property.declaration.is(FunctionDeclSyntax.self) else { return nil }
@@ -180,7 +194,10 @@ package struct StructModelSyntax {
                 // Fairness methods are called with their population, not as zero-argument getters.
                 let getters = Set(properties.filter { $0.declaration.is(VariableDeclSyntax.self) }.map(\.name))
                 return checkedModel.fairnessGroups.map { names($0.name) }.filter { getters.contains($0.0) }
-            case .temporal: return checkedModel.temporals.map { names($0.name) }
+            case .temporal, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo:
+                // The checked model holds both kinds as temporal claims; the mark on the property tells them apart.
+                let marked = Set(properties.filter { $0.role == role }.map(\.check.name.unescapedSwift))
+                return checkedModel.temporals.map { names($0.name) }.filter { marked.contains($0.1) }
             case .symmetry: return []
             default:
                 guard let kind = role.claimRole else { return [] }

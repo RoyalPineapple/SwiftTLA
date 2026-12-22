@@ -1657,7 +1657,8 @@ extension SwiftEmitter {
         var kept: [VariableID: String] = [:]
         // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
         let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectCall.root }
-        if let effects { kept[effects.id] = "_effects" }
+        // A finished process's own step changes nothing, so it keeps the requests of the step before it.
+        if let effects { kept[effects.id] = action.isTermination ? "state." + variable(effects.id) : "_effects" }
         for plan in authoredProcesses.compactMap(\.plan) {
             for field in program.layout.variables where plan.locals.contains(where: { $0.storageName == field.declaration.name }) {
                 kept[field.id] = "state." + variable(field.id)
@@ -2225,14 +2226,16 @@ extension SwiftEmitter {
         }
         """)
         var temporalProperties: [String] = []
+        var temporalIds: [String] = []
         let captures = machineCaptures.joined(separator: ", ")
         let captureList = captures.isEmpty ? "" : "[\(captures)] "
         for property in program.behavior.temporalProperties {
             // The machine checks the author's own property.
-            let (declaration, check) = try authoredTemporalProperty(property,
+            let (declaration, check, ids) = try authoredTemporalProperty(property,
                 configurationParameters: configurationParameters, arguments: arguments)
             declarations += try fragments.declarations(declaration)
             temporalProperties.append(check)
+            if let ids { temporalIds.append(ids) }
         }
         let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
         let propertyBody = temporalProperties.isEmpty ? "return [:]" :
@@ -2242,6 +2245,15 @@ extension SwiftEmitter {
             \(propertyBody)
         }
         """)
+        if !temporalIds.isEmpty {
+            declarations += try fragments.declarations("""
+            public func temporalPropertyIds(\(checking)) throws -> [Property: [\(nativeStringType)]] {
+                var result: [Property: [\(nativeStringType)]] = [:]
+                \(temporalIds.joined(separator: "\n"))
+                return result
+            }
+            """)
+        }
         declarations += try fairnessDeclarations(program.behavior.fairness,
             methodName: "fairnessConditions", suffix: "Default",
             configurationParameters: configurationParameters, arguments: arguments,

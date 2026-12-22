@@ -35,6 +35,11 @@ extension Translator {
             let target = try expression(to, scope)
             return Temporal(formula: .infix(.leadsTo, source.tla, target.tla),
                 statesDefined: Defined.all([source.defined, target.defined]), stepsDefined: nil)
+        case .eventuallyIfEver(let trigger, let target):
+            let first = try expression(trigger, scope)
+            let second = try expression(target, scope)
+            return Temporal(formula: .infix(.implies, .prefix(.eventually, first.tla), .prefix(.eventually, second.tla)),
+                statesDefined: Defined.all([first.defined, second.defined]), stepsDefined: nil)
         case .always(let predicate): return try stateProperty(predicate, scope) { .prefix(.always, $0) }
         case .eventually(let predicate): return try stateProperty(predicate, scope) { .prefix(.eventually, $0) }
         case .alwaysEventually(let predicate): return try stateProperty(predicate, scope) { .prefix(.always, .prefix(.eventually, $0)) }

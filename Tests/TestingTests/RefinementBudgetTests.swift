@@ -101,6 +101,34 @@ struct RefinementBudgetTests {
         #expect(results.map(\.fallback) == [nil, "invalid", nil])
     }
 
+    @Test("A refinement that examines every row and then cannot bind is charged the rows, through the real preparation")
+    func failedRefinementIsChargedThroughPreparation() throws {
+        typealias Machine = ChainOwner.Machine
+        typealias Analysis = LinkedSearch.Analysis
+        let starts = try Machine.initialMachines()
+        let root = try #require(starts.first)
+        let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
+        let measured = try LinkedSearch(nodes)
+        let node = try #require(nodes.first { $0.route != nil })
+        guard case .complete(let material) = try Analysis.discover([node], children: LinkedSearch(),
+                                                                   limit: defaultCheckStateLimit) else {
+            Issue.record("Discovery did not complete")
+            return
+        }
+        // Two keys for the same state cannot be bound, and binding comes after the partition examined every row.
+        var keys = material.keys
+        try #require(keys.count > 1)
+        keys[1] = keys[0]
+        let broken = LinkedMaterial(graph: material.graph, keys: keys)
+        let covering = measured.discoveryStates + measured.refinementStates
+        let failed = try Analysis.prepare([node], children: LinkedSearch(), limit: covering, storage: nil, captured: broken)[0]
+        #expect(failed.table == nil && !failed.ranOut)
+        #expect(failed.refined == measured.refinementStates)
+        let short = try Analysis.prepare([node], children: LinkedSearch(), limit: covering - 1, storage: nil, captured: broken)[0]
+        #expect(short.ranOut && short.refined == measured.refinementStates - 1)
+        #expect(short.fallback == "state limit reached during refinement")
+    }
+
     private func sharedChainNodes() throws -> [LinkedNode] {
         typealias Machine = SharedChainOwner.Machine
         let starts = try Machine.initialMachines()

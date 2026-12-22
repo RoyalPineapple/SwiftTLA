@@ -47,6 +47,7 @@ RangeOrder ok 3
 ReachedChoice ok 6
 Readings ok 2
 Relay ok 10
+Restart violates servesInOrder
 Rounds ok 9
 SafetyCounter ok 10
 Seats ok 2

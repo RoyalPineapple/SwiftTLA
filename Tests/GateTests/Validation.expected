@@ -28,3 +28,21 @@ Lock ok 12
 # The two program counters determine the flags. Of 72 counter and turn
 # combinations, 42 are reachable after respecting the wait at a3.
 Peterson ok 42
+# The deli of "What's true over time". States counted by hand: nextTicket 0 to 5, nowServing 0 to nextTicket.
+# Nothing makes the counter call anyone: a customer pays and the deli sits there, which breaks both promises.
+Deli violates lineEmpties and staffGoHome
+Deli.reach.everyoneCanGetASandwich violates everyoneCanGetASandwich_unreached
+# The counter is the deli's own process. 21 ticket pairs, and the sandwich just handed over is part of the state:
+# 10 of the pairs are reached both by a payment and by a sandwich. The native checker counts 32: see DeliTests.
+CounterDeli ok 31
+CounterDeli.reach.everyoneCanGetASandwich violates everyoneCanGetASandwich_unreached
+# 150 sandwiches, and the customers keep coming: the 151st pays for nothing.
+SoldOutDeli violates everyoneWhoPaysGetsASandwich
+# Closing time: waiting from 0 to sandwiches for each stock level, 151 * 152 / 2 = 11,476 states, and whether a
+# sandwich was just handed over: 11,175 more. The native checker counts 22,652: see DeliTests.
+ClosingDeli ok 22651
+ClosingDeli.reach.everySandwichCanBeSold violates everySandwichCanBeSold_unreached
+# Whoever walks in eats; a regular who stays home owes nothing. Each is home, inside and hungry, or fed: 3^3 states.
+WalkInDeli ok 27
+# A hungry customer may walk out: one who walked in and walked out was never fed inside.
+WalkOutDeli violates everyoneWhoWalksInEats
