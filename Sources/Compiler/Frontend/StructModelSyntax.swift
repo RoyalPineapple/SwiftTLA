@@ -55,7 +55,10 @@ package struct StructModelSyntax {
     let constants: [VariableDeclSyntax]
     /// Computed instance properties: values derived from the configuration, constants or state, read by name.
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
-    let process: ProcessMethod?
+    /// The model's processes in reading order.
+    let processes: [ProcessMethod]
+    /// The model's one process, when it has exactly one. Its claims read `position` itself.
+    var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
     let checkedModel: SwiftTLACheckedModel.Model?
     /// Ties each compiled turn to the declaration whose method it calls.
     let turnIdentity: String?
@@ -87,7 +90,7 @@ package struct StructModelSyntax {
                 }, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
         }
         var facts = GeneratedSurface.AuthoredStruct(
-            actions: Dictionary(methods) { first, _ in first }, process: process?.checked)
+            actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))
         let dependencies = checkedModel?.claimDependencies
         for property in properties {
             let checked = property.claimIndex.flatMap { dependencies?[$0] }
@@ -108,8 +111,8 @@ package struct StructModelSyntax {
             }
         }
         facts.turnIdentity = turnIdentity
-        facts.linkedReturns = process?.linkedReturns ?? [:]
-        facts.linkedOperations = process?.linkedOperations ?? [:]
+        facts.linkedReturns = processes.first?.linkedReturns ?? [:]
+        facts.linkedOperations = processes.first?.linkedOperations ?? [:]
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
         facts.needsReplyContext = checkedModel == nil && actions.contains { $0.input?.result != nil }
@@ -232,8 +235,9 @@ package struct StructModelSyntax {
                 function(Self.domainFunctionName(method: action.swiftName, parameter: $0), action.parameters[$0])
             }
         }
-        if let parameter = process?.parameter {
-            functions += function(GeneratedSurface.AuthoredStruct.processDomainFunctionName, parameter)
+        for process in processes {
+            guard let parameter = process.parameter else { continue }
+            functions += function(GeneratedSurface.AuthoredStruct.processDomainFunctionName + process.position.suffix, parameter)
         }
         return functions
     }
@@ -255,7 +259,7 @@ package struct StructModelSyntax {
     /// Whether the model has a machine: state, steps, outputs or more. A model with state and no steps is checked on its
     /// starting states; its `Action` has no cases. The own part of a model with members whose `@Outputs` methods send
     /// its outputs may have neither state nor steps. A model with none is a stateless assumption module.
-    var hasMachine: Bool { process != nil || !actions.isEmpty || !state.isEmpty || effectDeclaration != nil }
+    var hasMachine: Bool { !processes.isEmpty || !actions.isEmpty || !state.isEmpty || effectDeclaration != nil }
 
     package var header: SpecTypeHeader {
         SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
@@ -276,7 +280,10 @@ package struct StructModelSyntax {
             }
             throw ModelMacroError.invalidHost
         }
-        let process = try processMethod(header, in: model, checked: checked)
+        let processes = try processMethods(header, in: model, checked: checked)
+        func owner(of method: FunctionDeclSyntax) -> ProcessMethod? {
+            processes.first { $0.turnsByName[method.name.text] != nil }
+        }
         let nextFairness: FairnessCondition? = header.nextFairness == .none ? nil
             : header.nextFairness == .strong ? .strongFairnessNext : .weakFairnessNext
         var procedures: [FunctionDeclSyntax] = []
@@ -297,15 +304,15 @@ package struct StructModelSyntax {
             }
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 if let action = header.action(of: function, in: model) {
-                    guard process?.turnsByName[function.name.text] == nil else {
+                    guard owner(of: function) == nil else {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: actionAttribute(function).map(Syntax.init) ?? Syntax(function.name))
                     }
                     actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
                         swiftName: action.name.swift, parameters: action.parameters, input: action))
-                } else if process?.procedures.contains(function.name.text) == true {
+                } else if processes.first?.procedures.contains(function.name.text) == true {
                     procedures.append(function)
-                } else if let process, process.turnsByName[function.name.text] != nil {
+                } else if let process = owner(of: function) {
                     actions.append(try process.turn(function, primitives: primitives))
                 }
                 continue
@@ -340,14 +347,14 @@ package struct StructModelSyntax {
                 throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
             }
         }
-        if let process {
+        for process in processes {
             for method in try process.implicitMethods() {
                 let normalized = ThrowingActionSyntax<StructDeclSyntax>.normalizedRegion(method)
                 actions.append(try process.turn(normalized, primitives: primitives))
             }
         }
         // A model with state and no steps is valid: it is checked on its starting states.
-        if actions.isEmpty, process == nil {
+        if actions.isEmpty, processes.isEmpty {
             // Outputs are sent by steps. With neither steps nor state, the struct is the own part of a model with members,
             // whose `@Outputs(of:)` methods send them; anything else is refused later for holding no state.
             if let effects, !state.isEmpty {
@@ -376,11 +383,10 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
-        let identity = process.map { _ in
-            GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
-        }
+        let identity = processes.isEmpty ? nil
+            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
         return Self(model: model, state: state, settings: configuration, constants: constants,
-            derived: derived, process: process, checkedModel: checked.model, turnIdentity: identity,
+            derived: derived, processes: processes, checkedModel: checked.model, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
@@ -412,7 +418,7 @@ package struct StructModelSyntax {
     /// The same position type used by the process loader. Explicit refinements can change
     /// the waiting step of each family member when they translate one algorithm into another.
     package var refinementPositionType: String? {
-        guard let parameter = process?.parameter, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
+        guard let parameter = soleProcess?.parameter, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
         return "[\(parameter.type.trimmedDescription): Position]"
     }
 
@@ -480,13 +486,39 @@ package struct StructModelSyntax {
             var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
             """
         }
-        if let process {
+        for process in processes {
             source += process.declarations(actions.filter(\.isProcessTurn), procedures: procedures,
-                throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
+                throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1)
         }
+        if processes.count > 1 { source += positionsDeclaration }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
-            + (try process?.executableImplicitMethods().map(DeclSyntax.init) ?? [])
-            + (process?.assertionMethods.map(DeclSyntax.init) ?? [])
+            + (try processes.flatMap { try $0.executableImplicitMethods() }.map(DeclSyntax.init))
+            + (processes.first?.assertionMethods.map(DeclSyntax.init) ?? [])
+    }
+
+    /// With several processes, `position` reads where each one stands: `position.coordinator` for a process,
+    /// `position.participant[id]` for a member of a family. One `_swiftTLATerminating` waits until every one has finished.
+    private var positionsDeclaration: String {
+        let fields = processes.map { process in
+            "let \(process.function.name.text): \(process.position.storedType)"
+        }.joined(separator: "\n")
+        let values = processes.map { "\($0.function.name.text): \($0.position.storage)" }.joined(separator: ", ")
+        let finished = processes.map { process in
+            process.parameter == nil ? "\(process.position.storage) == .finished"
+                : "\(process.position.storage).values.allSatisfy { $0 == .finished }"
+        }.joined(separator: " && ")
+        return """
+        /// Where each process stands: the step it awaits next, or `.finished`. A family has one position for each member.
+        struct Positions: Hashable, Sendable {
+            \(fields)
+        }
+        /// Where each process stands. The machine sets it; a step cannot move a process.
+        var position: Positions { Positions(\(values)) }
+        /// The step the machine takes once every process has finished: it changes nothing.
+        mutating func _swiftTLATerminating() throws {
+            try SwiftTLA._when(\(finished))
+        }
+        """
     }
 
     static func attribute(named name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {

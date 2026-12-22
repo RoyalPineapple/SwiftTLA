@@ -44,7 +44,8 @@ struct NativeStorageTests {
         #expect(layout.hasMachine)
         #expect(layout.state == ["count"])
         #expect(layout.settings == ["limit"])
-        guard case .single = layout.position else { Issue.record("Missing process position"); return }
+        #expect(layout.positions.map(\.storage) == ["_swiftTLAPosition"])
+        #expect(layout.positions.first?.family == nil)
     }
 
     @Test func siblingTypesDoNotRequireASecondExpressionReader() throws {
@@ -57,7 +58,7 @@ struct NativeStorageTests {
             """, resolved: false)
         #expect(layout.state == ["color"])
         #expect(layout.settings == ["delay"])
-        #expect(layout.position == nil)
+        #expect(layout.positions.isEmpty)
     }
 
     @Test func anAssumptionModuleNeedsNoLoader() throws {

@@ -82,7 +82,7 @@ struct ActionFrameConditionTests {
     @Test("A checked turn supplies the whole frame and cannot be nested behind a disabled guard")
     func authoredTurnRequiresWholeAction() throws {
         let variables = [NamedVar(name: "value", initial: .int(0))]
-        let turn = ActionExpr.authoredTurn(.init(index: 1, method: "advance", identity: "counter"))
+        let turn = ActionExpr.authoredTurn(.init(process: 0, index: 1, method: "advance", identity: "counter"))
         let complete = ActionNormalization.complete(turn, variables: variables)
         #expect(complete == turn)
         try ActionNormalization.verifyComplete(complete, variables: variables, at: "actions.advance.body")

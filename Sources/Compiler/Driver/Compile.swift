@@ -281,8 +281,8 @@ extension TLASpec {
                 CompiledValue(formal: try lowerer.closedValue(expression, at: path))
             }
         }
-        let hasAlgorithm = sourceAlgorithms.count == 1
-        if hasAlgorithm { try lowerer.requireImmutableProcessPopulations(sourceAlgorithms[0].model) }
+        let hasAlgorithm = !sourceAlgorithms.isEmpty
+        for algorithm in sourceAlgorithms { try lowerer.requireImmutableProcessPopulations(algorithm.model) }
         let refinements = try compiledRefinements(lowerer: &lowerer, layout: layout, semantics: semantics)
         let compiledGenerated = try compiledGeneratedRefinements(
             lowerer: &lowerer, layout: layout, semantics: semantics)

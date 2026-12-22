@@ -82,8 +82,8 @@ package struct GeneratedSurface: Sendable {
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
-        /// The process function and the continuations the parser resolved for both backends.
-        package var process: SwiftTLACheckedModel.Model.Process?
+        /// The process functions in reading order and the continuations the parser resolved for both backends.
+        package var processes: [SwiftTLACheckedModel.Model.Process] = []
         /// Checked linked operation's exact Swift result alias, keyed by the synthetic region name.
         var linkedReturns: [String: String] = [:]
         /// The service's resolved formal operation name, including any @TLAName.
@@ -135,11 +135,21 @@ extension SwiftTLACheckedModel.Model.Process {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
-    typealias Method = (name: String, labels: [String?], turnIndex: Int?)
+    /// A turn of a process: the process, by its place among the model's processes, and the turn's place in its plan.
+    struct ProcessTurn: Hashable {
+        let process: Int
+        let index: Int
+    }
+    typealias Method = (name: String, labels: [String?], turn: ProcessTurn?)
     let methods: [ActionID: Method]
-    let processTurnActions: [GeneratedMachineAPI.Action]
-    let turnLocations: [ControlLocationID?]
-    let finishedLocation: CompiledControlLocation?
+    /// The actions of each process's turns, in the order of its turns.
+    let processTurnActions: [[GeneratedMachineAPI.Action]]
+    /// Each process's turns in reading order, then the processes in reading order: the machine's inside steps.
+    var insideTurnActions: [GeneratedMachineAPI.Action] { processTurnActions.flatMap { $0 } }
+    /// Where each turn of each process waits.
+    let turnLocations: [[ControlLocationID?]]
+    /// Where each process stands once it has returned.
+    let finishedLocations: [CompiledControlLocation?]
     typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
     let inputActions: [Input]
     package let terminalActionName: String?
@@ -154,7 +164,7 @@ package final class MacroCompilation: Sendable {
     package var isSystemMember: Bool {
         guard namespace, !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
-        let hasProcess = surface.authoredStruct?.process != nil
+        let hasProcess = surface.authoredStruct?.processes.isEmpty == false
         return program.layout.variables.allSatisfy { variable in
             state.contains(variable.id) || hasProcess
                 || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectCall.root)
@@ -210,16 +220,26 @@ package final class MacroCompilation: Sendable {
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             actionCases: surface.actionCases)
         let authored = surface.authoredStruct
-        let turns = authored?.process?.turns ?? []
+        let processes = authored?.processes ?? []
         let locations = program.layout.controlLocations
-        finishedLocation = locations.first(where: \.isTerminal)
-        let positions = Dictionary(grouping: locations.filter { !$0.isTerminal }, by: \.renderedName)
-        turnLocations = turns.map { turn in
-            guard let matches = positions[turn.action], matches.count == 1 else { return nil }
-            return matches[0].id
+        finishedLocations = processes.map { process in
+            locations.first { location in
+                guard location.isTerminal, case .generated(let algorithm, _) = location.owner else { return false }
+                return algorithm == process.formalName
+            }
         }
-        let indices = Dictionary(uniqueKeysWithValues: turns.indices.map { (turns[$0].action, $0) })
-        var ordered = [GeneratedMachineAPI.Action?](repeating: nil, count: turns.count)
+        let positions = Dictionary(grouping: locations.filter { !$0.isTerminal }, by: \.renderedName)
+        turnLocations = processes.map { process in
+            process.turns.map { turn in
+                guard let matches = positions[turn.action], matches.count == 1 else { return nil }
+                return matches[0].id
+            }
+        }
+        var indices: [String: ProcessTurn] = [:]
+        for (ordinal, process) in processes.enumerated() {
+            for index in process.turns.indices { indices[process.turns[index].action] = .init(process: ordinal, index: index) }
+        }
+        var ordered = processes.map { [GeneratedMachineAPI.Action?](repeating: nil, count: $0.turns.count) }
         var inputs: [Input] = []
         var methods: [ActionID: Method] = [:]
         var calls: [String: Set<String>] = [:]
@@ -228,9 +248,11 @@ package final class MacroCompilation: Sendable {
             let id = entry.compiledAction
             let action = program[id]
             if case .authoredTurn(let reference) = action.body {
-                guard turns.indices.contains(reference.index), turns[reference.index].action == action.declaration.name,
-                      turns[reference.index].name == reference.method, authored?.turnIdentity == reference.identity,
-                      !action.isTermination else {
+                guard processes.indices.contains(reference.process),
+                      processes[reference.process].turns.indices.contains(reference.index),
+                      processes[reference.process].turns[reference.index].action == action.declaration.name,
+                      processes[reference.process].turns[reference.index].name == reference.method,
+                      authored?.turnIdentity == reference.identity, !action.isTermination else {
                     throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                         path: "actions.\(action.declaration.name)", expected: "the checked method and its process position",
                         actual: "a turn from another process or declaration", nextSafeAction: "Recompile the model declaration.")
@@ -240,14 +262,14 @@ package final class MacroCompilation: Sendable {
                     path: "actions.\(action.declaration.name)", expected: "a checked process turn",
                     actual: "a missing method reference", nextSafeAction: "Recompile the model declaration.")
             }
-            if let index = indices[action.declaration.name] {
-                let turn = turns[index]
-                ordered[index] = entry
-                methods[id] = (turn.name, turn.inputs.map(\.label), index)
+            if let place = indices[action.declaration.name] {
+                let turn = processes[place.process].turns[place.index]
+                ordered[place.process][place.index] = entry
+                methods[id] = (turn.name, turn.inputs.map(\.label), place)
                 if let call = turn.call { calls[call.role, default: []].insert(call.sourceOperation) }
             } else if action.isTermination {
                 terminal = entry.swiftIdentifier
-                if authored?.process != nil { methods[id] = ("_swiftTLATerminating", [], nil) }
+                if !processes.isEmpty { methods[id] = ("_swiftTLATerminating", [], nil) }
             } else {
                 let name = surface.actionCases[action.declaration.name]?.name ?? action.declaration.name
                 if let method = authored?.actions[name], method.labels.count == action.bindings.count {
@@ -260,7 +282,7 @@ package final class MacroCompilation: Sendable {
         self.methods = methods
         inputActions = inputs
         terminalActionName = terminal
-        processTurnActions = ordered.compactMap { $0 }
+        processTurnActions = ordered.map { $0.compactMap { $0 } }
         calledOperations = calls
         try Self.requireAuthoredSteps(program: program, surface: surface)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
@@ -285,12 +307,14 @@ package final class MacroCompilation: Sendable {
         for variable in program.layout.variables {
             let declaration = variable.declaration
             if declaration.origin == .source || declaration.name == TransitionEffectCall.root
-                || (declaration.origin == .programCounter && authored.process != nil)
-                || (declaration.origin == .compiler && authored.process?.plan?.locals.contains {
-                    $0.storageName == declaration.name
-                } == true)
-                || (declaration.origin == .compiler && declaration.name == authored.process?.plan?.waitingStorageName)
-                || isProcedureVariable(variable, program: program, slots: authored.process?.procedureSlots) { continue }
+                || (declaration.origin == .programCounter && !authored.processes.isEmpty)
+                || (declaration.origin == .compiler && authored.processes.contains { process in
+                    process.plan?.locals.contains { $0.storageName == declaration.name } == true
+                        || declaration.name == process.plan?.waitingStorageName
+                })
+                || authored.processes.contains(where: {
+                    isProcedureVariable(variable, program: program, slots: $0.procedureSlots)
+                }) { continue }
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                 path: "variables.\(declaration.name)", expected: "state the author's struct stores or the machine follows",
                 actual: "state variable '\(declaration.name)' is no stored property of \(surface.typeName), and the machine "

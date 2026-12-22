@@ -108,7 +108,7 @@ package enum ModelSourceCompiler {
         input.linkedLibrarySources = linked.librarySources
         input.invariantLocation = invariantLocation
         input.armLocation = armLocation
-        input.effectBinding = model.effectDeclaration != nil || model.process?.plan.waiting != nil ? "outputs" : nil
+        input.effectBinding = model.effectDeclaration != nil || model.processes.contains { $0.plan.waiting != nil } ? "outputs" : nil
         return ParsedModel(authored: model, declarations: declarations, typeName: model.typeName, members: withGenerated, header: header,
             effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,
@@ -182,7 +182,7 @@ package enum ModelSourceCompiler {
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
-                                 locate: locate, arms: armLocations(checked.process, in: model, after: read.parsed.branchLocations,
+                                 locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
                                      locate: armLocation))), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
@@ -193,10 +193,11 @@ package enum ModelSourceCompiler {
 
     /// The authored source of each choice arm. The arms of the process turns follow those of the actions.
     private static func armLocations(
-        _ process: SwiftTLACheckedModel.Model.Process?, in model: StructDeclSyntax, after actions: [Int: String],
+        _ processes: [SwiftTLACheckedModel.Model.Process], in model: StructDeclSyntax, after actions: [Int: String],
         locate: ((Syntax, Syntax) -> String?)?
     ) -> [Int: String] {
-        guard let locate, let turns = process?.plan?.turns else { return actions }
+        let turns = processes.flatMap { $0.plan?.turns ?? [] }
+        guard let locate, !turns.isEmpty else { return actions }
         var arms = actions
         var seen: Set<SourceSpan> = []
         for arm in turns.flatMap(\.choiceArms) where seen.insert(arm).inserted {

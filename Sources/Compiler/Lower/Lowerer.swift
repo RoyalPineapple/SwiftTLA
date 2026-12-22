@@ -821,7 +821,7 @@ struct Lowerer {
                     guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
                         // Default fairness uses the process population. Diagnose an invalid
                         // @In at its declaration before reporting a generated fairness rule.
-                        if let algorithm = spec.sourceAlgorithms.first {
+                        for algorithm in spec.sourceAlgorithms {
                             try requireImmutableProcessPopulations(algorithm.model)
                         }
                         throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,

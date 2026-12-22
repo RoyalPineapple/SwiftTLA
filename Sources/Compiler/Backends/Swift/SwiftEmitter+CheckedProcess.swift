@@ -10,14 +10,32 @@ extension SwiftEmitter {
         let destination: String
     }
 
+    /// The model's processes in reading order.
+    var authoredProcesses: [SwiftTLACheckedModel.Model.Process] { model.surface.authoredStruct?.processes ?? [] }
+
+    /// What ends each generated name that belongs to process `process`: nothing when the model has one process.
+    func positionSuffix(of process: Int) -> String {
+        Gate.NativeStorage.Position.suffix(of: authoredProcesses[process].name.swift, several: authoredProcesses.count > 1)
+    }
+
+    /// Where process `process` stands, when the machine keeps it: one counter for each process, in reading order.
+    func counter(of process: Int) -> CompiledVariableLayout? {
+        let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
+        return counters.indices.contains(process) ? counters[process] : nil
+    }
+
     /// The ordinary machine and the in-place loop select the same physical label.
-    func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: SwiftTLACheckedModel.Model.Process) throws -> String {
-        guard let plan = process.plan, case .enumCase(let index, _) = value.kind else { throw unsupported("a process destination") }
+    func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> String {
+        guard let plan = authoredProcesses[process].plan, case .enumCase(let index, _) = value.kind else {
+            throw unsupported("a process destination")
+        }
         if index == plan.turns.count {
-            guard let done = model.finishedLocation else { throw unsupported("a process return without a finished position") }
+            guard let done = model.finishedLocations[process] else {
+                throw unsupported("a process return without a finished position")
+            }
             return "_ControlLocation.location\(done.id.ordinal)"
         }
-        return "_ControlLocation.location\(try location(ofTurn: index).ordinal)"
+        return "_ControlLocation.location\(try location(ofTurn: .init(process: process, index: index)).ordinal)"
     }
 
     /// One family member indexes every per-process field. A position can
@@ -100,12 +118,14 @@ extension SwiftEmitter {
     /// The assertions of a process, by the name of their property. Each asks the copy of the author's step
     /// that leaves at a false assertion, in every state where the process waits for that step.
     func turnAssertion(named name: String, function: String, configurationParameters: String, configurationArguments: String) throws -> String? {
-        guard let process = model.surface.authoredStruct?.process, let plan = process.plan else { return nil }
-        let assertions = plan.turnAssertions
+        // The assertions are numbered across the processes in reading order.
+        let assertions = authoredProcesses.enumerated().flatMap { ordinal, process in
+            process.plan.map { plan in plan.turnAssertions.map { (process: ordinal, plan: plan, assertion: $0) } } ?? []
+        }
         guard let ordinal = assertions.indices.first(where: { CompilerAssertionName.algorithm(ordinal: $0) == name }) else { return nil }
-        let (index, site) = assertions[ordinal]
+        let (process, plan, (index, site)) = assertions[ordinal]
         let turn = plan.turns[index]
-        let action = program[model.processTurnActions[index].compiledAction]
+        let action = program[model.processTurnActions[process][index].compiledAction]
         let binding = action.bindings.first
         func value(_ id: VariableID) throws -> String {
             let whole = try stateValue(id)
@@ -113,8 +133,9 @@ extension SwiftEmitter {
         }
         let slots = try processSlots(plan)
         var waits: [String] = []
-        if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }) {
-            waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), _ControlLocation.location\(try location(ofTurn: index).ordinal))")
+        if let counter = counter(of: process) {
+            let here = try location(ofTurn: .init(process: process, index: index))
+            waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), _ControlLocation.location\(here.ordinal))")
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
         let step = "$0.\(Gate.assertionMethod(turn.name))(\(try turnArguments(turn, slots: slots, binding: binding?.binder)))"
@@ -150,9 +171,10 @@ extension SwiftEmitter {
     /// step to its position. Call the original method once for each choice and
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
-        _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process: SwiftTLACheckedModel.Model.Process,
+        _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
         binding: BinderID?, here: String, receiving: Bool = false, kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
+        let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
         var written: Set<FieldID> = []
         let locals = plan.locals
@@ -177,7 +199,7 @@ extension SwiftEmitter {
                 case .assign(let field, var value, _):
                     if case .apply(.dictSetting, let operands) = value.kind { value = operands[2] }
                     if field != process.position { return try write(field, read(value)) }
-                    return "_to = \(try checkedDestination(value, process: process))"
+                    return "_to = \(try checkedDestination(value, process: ordinal))"
                 case .branch(let test, let yes, let no, _):
                     return "if \(try read(test)) {\n\(try move(yes))\n} else {\n\(try move(no))\n}"
                 default: throw unsupported("a process continuation")
@@ -283,9 +305,10 @@ extension SwiftEmitter {
     /// Delivery transfers only the checked return value and continuation. The
     /// following authored region is reached by the ordinary inside-step schedule.
     func processReceivingDeclarations() throws -> [DeclSyntax] {
-        guard let authored = model.surface.authoredStruct, let process = authored.process,
+        // Only a model with one process awaits a linked member.
+        guard let authored = model.surface.authoredStruct, authored.processes.count == 1, let process = authored.processes.first,
               let plan = process.plan, let waitingName = plan.waitingStorageName else { return [] }
-        guard let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
+        guard let counter = counter(of: 0),
               let waiting = program.layout.variables.first(where: {
                   $0.declaration.name == waitingName
               }) else { throw unsupported("a linked process without its continuation storage") }
@@ -295,11 +318,11 @@ extension SwiftEmitter {
         var cases: [String] = []
         for (index, turn) in plan.turns.enumerated() {
             guard let invocation = turn.call else { continue }
-            guard model.processTurnActions.indices.contains(index),
+            guard model.processTurnActions[0].indices.contains(index),
                   let resultType = authored.linkedReturns[turn.name], let operation = authored.linkedOperations[turn.name] else {
                 throw unsupported("a linked turn missing its checked action signature")
             }
-            let binding = program[model.processTurnActions[index].compiledAction].bindings.first?.binder
+            let binding = program[model.processTurnActions[0][index].compiledAction].bindings.first?.binder
             var family = "guard address.family == nil else { throw SwiftTLA.TransitionEffectError.invalidRequest }"
             if let binding {
                 guard let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding] else {
@@ -312,7 +335,7 @@ extension SwiftEmitter {
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 """
             }
-            let here = "_ControlLocation.location\(try location(ofTurn: index).ordinal)"
+            let here = "_ControlLocation.location\(try location(ofTurn: .init(process: 0, index: index)).ordinal)"
             let key = try processKey(binding, for: counter.id)
             let waitingKey = try processKey(binding, for: waiting.id)
             let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(counterValue)))" } ?? counterValue
@@ -321,10 +344,10 @@ extension SwiftEmitter {
             for field in program.layout.variables where stateMemberNames[field.id] == nil {
                 kept[field.id] = field.declaration.name == TransitionEffectCall.root ? "[]" : "state." + variable(field.id)
             }
-            let decision = try checkedTurn(turn, process: process, binding: binding, here: here, receiving: true, kept: &kept)
+            let decision = try checkedTurn(turn, process: 0, binding: binding, here: here, receiving: true, kept: &kept)
             kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(counterValue), at: \($0), to: _to)" } ?? "_to"
             if let slots = process.procedureSlots {
-                kept.merge(try procedureVariables(slots, process: process, destination: "_to", binding: binding)) { $1 }
+                kept.merge(try procedureVariables(slots, process: 0, destination: "_to", binding: binding)) { $1 }
             }
             let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
                 guard let value = kept[field.id] else { throw unsupported("a missing linked process snapshot field") }

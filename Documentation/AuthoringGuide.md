@@ -208,6 +208,7 @@ Both writes become visible together. A private synchronous `@Step` gives you a n
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
 - A procedure is a private `async` instance method. Await it in one place.
 - The generated `position` tells you where a process is. Its enum contains the steps in reading order, plus `.finished`. For a family it’s `position[id]`. Compare it to a Swift case such as `.start` or `Position.start`, even when `@TLAName` gives that step a different formal name. You can read it. The machine sets it.
+- A model can have several processes. Each keeps its own position, so claims read `position.coordinator`, or `position.participant[id]` for a family. Each one’s enum is named after it, such as `CoordinatorPosition`. A step or procedure belongs to the one process that awaits it. Each process is fair on its own, and the model has finished only when every process has finished.
 - The machine tracks progress and schedules internal turns. Call the machine’s public inputs from your app.
 - Use `if let` or `guard let` to unwrap an awaited step’s optional value.
 - Use `for i in 0..<3` to run the same steps in order. The bounds can be integer literals or static integer constants. Each iteration must await a step.
