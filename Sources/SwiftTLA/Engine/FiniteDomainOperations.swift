@@ -422,7 +422,7 @@ package struct FiniteDomainOperations {
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
         fileprivate static var _configurationIdentity: String {
-            "8e90dec1b371b7dd47695eeff73ab4dfb98a7d1a2ca37597aa0e982da376412f"
+            "a095bfed1e0faa5822338f69a9654f52998909df12beab010e20875015898e64"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`dimensions`: .init(swiftName: "dimensions", formalName: "dimensions"),
@@ -490,7 +490,7 @@ package struct FiniteDomainOperations {
             "FiniteDomainOperations"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "8e90dec1b371b7dd47695eeff73ab4dfb98a7d1a2ca37597aa0e982da376412f"
+            "a095bfed1e0faa5822338f69a9654f52998909df12beab010e20875015898e64"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -513,7 +513,6 @@ package struct FiniteDomainOperations {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -535,7 +534,6 @@ package struct FiniteDomainOperations {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -1211,7 +1209,6 @@ package struct FiniteDomainOperations {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1240,7 +1237,6 @@ package struct FiniteDomainOperations {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1535,7 +1531,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("99bdbe7b5b6665279bc38902b6c4a439b12941428863cedbd4ec6a0778d534b3", _build, [])
+        return ("98b624b904169c2ba5b2c27d4f2f7429ade15f3d9d3f1562896fbbe567002144", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

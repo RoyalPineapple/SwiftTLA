@@ -16,7 +16,6 @@ package struct LinkedPreparation: Sendable {
     }
 
     package static let defaultWorkers = max(1, min(8, ProcessInfo.processInfo.activeProcessorCount - 1))
-    private static let queue = DispatchQueue(label: "SwiftTLA.linkedPreparation", attributes: .concurrent)
     let workers: Int
     let observe: (@Sendable (Event) -> Void)?
 
@@ -27,11 +26,13 @@ package struct LinkedPreparation: Sendable {
 
     private struct Jobs<Value: Sendable>: Sendable {
         var next = 0
+        var cancelled = false
         var results: [Result<Value, any Error>?]
     }
 
-    /// The caller checks cancellation at the join before any publication. A worker
-    /// that sees cancellation stops dispatching other jobs from this wave.
+    /// Lanes run on dispatch threads, which see neither the caller's task locals nor its cancellation. Each lane
+    /// runs with the caller's pools and enclosing links. The caller does no job itself: it watches for cancellation,
+    /// and a cancelled caller lets no lane start another job.
     func map<Input: Sendable, Output: Sendable>(
         _ inputs: [Input], _ work: @escaping @Sendable (Input) throws -> Output
     ) throws -> [Output] {
@@ -44,6 +45,7 @@ package struct LinkedPreparation: Sendable {
             }
         }
         let pools = MemberIDPools.current
+        let enclosing = SystemLinkReference.enclosing
         let initial = Jobs<Output>(results: Array(repeating: nil, count: inputs.count))
         #if canImport(os)
         let jobs = OSAllocatedUnfairLock(initialState: initial)
@@ -52,33 +54,37 @@ package struct LinkedPreparation: Sendable {
         #endif
         @Sendable func run() {
             MemberIDPools.$current.withValue(pools) {
-                while let index = jobs.withLock({ state -> Int? in
-                    guard state.next < inputs.count else { return nil }
-                    defer { state.next += 1 }
-                    return state.next
-                }) {
-                    let result = Result {
-                        try Task.checkCancellation()
-                        return try work(inputs[index])
-                    }
-                    jobs.withLock { state in
-                        state.results[index] = result
-                        if case .failure(let error) = result, error is CancellationError { state.next = inputs.count }
+                SystemLinkReference.$enclosing.withValue(enclosing) {
+                    while let index = jobs.withLock({ state -> Int? in
+                        guard !state.cancelled, state.next < inputs.count else { return nil }
+                        defer { state.next += 1 }
+                        return state.next
+                    }) {
+                        let result = Result { try work(inputs[index]) }
+                        jobs.withLock { state in
+                            state.results[index] = result
+                            if case .failure(let error) = result, error is CancellationError { state.cancelled = true }
+                        }
                     }
                 }
             }
         }
-        // concurrentPerform may run the entire loop on a single caller under
-        // contention. Make the other lanes independently schedulable. Only the
-        // coordinator joins, after taking its own share of the work.
+        // Each lane has its own serial queue, which always gets a thread. Lanes on a shared concurrent queue waited
+        // for threads that blocked callers held, and a caller waiting on such a lane never returned.
         let group = DispatchGroup()
-        for _ in 1..<width { Self.queue.async(group: group, execute: run) }
-        run()
-        group.wait()
+        for lane in 0..<width {
+            DispatchQueue(label: "SwiftTLA.linkedPreparation.\(lane)").async(group: group, execute: run)
+        }
+        while group.wait(timeout: .now() + .milliseconds(Self.cancellationPoll)) == .timedOut {
+            if Task.isCancelled { jobs.withLock { $0.cancelled = true } }
+        }
         try Task.checkCancellation()
         return try jobs.withLock { $0.results }.map {
             guard let result = $0 else { throw CancellationError() }
             return try result.get()
         }
     }
+
+    /// How often, in milliseconds, a waiting caller looks for its cancellation.
+    private static let cancellationPoll = 5
 }

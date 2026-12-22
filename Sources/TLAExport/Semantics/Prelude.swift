@@ -29,27 +29,27 @@ enum Prelude: CaseIterable {
     case removingKey
 
     /// The preferred spelling before Names reserves an identifier for nil.
-    static let none = TLAName("None")!
+    static let none = TLAName(known: "None")
     static let names = allCases.map(\.name)
 
     var name: TLAName {
         switch self {
-        case .absolute: TLAName("SwiftAbs")!
-        case .quotient: TLAName("SwiftDiv")!
-        case .remainder: TLAName("SwiftRem")!
-        case .minimum: TLAName("SwiftMin")!
-        case .maximum: TLAName("SwiftMax")!
-        case .utf8: TLAName("SwiftUTF8")!
-        case .repeated: TLAName("SwiftRepeated")!
-        case .mapSum: TLAName("SwiftMapSum")!
-        case .zeroBasedWords: TLAName("SwiftWords")!
-        case .arrays: TLAName("SwiftArrays")!
-        case .sortedArrays: TLAName("SwiftSortedArrays")!
-        case .flatten: TLAName("SwiftFlatten")!
-        case .reversed: TLAName("SwiftReversed")!
-        case .sorted: TLAName("SwiftSorted")!
-        case .sortedSequence: TLAName("SwiftSortedSeq")!
-        case .removingKey: TLAName("SwiftRemovingKey")!
+        case .absolute: TLAName(known: "SwiftAbs")
+        case .quotient: TLAName(known: "SwiftDiv")
+        case .remainder: TLAName(known: "SwiftRem")
+        case .minimum: TLAName(known: "SwiftMin")
+        case .maximum: TLAName(known: "SwiftMax")
+        case .utf8: TLAName(known: "SwiftUTF8")
+        case .repeated: TLAName(known: "SwiftRepeated")
+        case .mapSum: TLAName(known: "SwiftMapSum")
+        case .zeroBasedWords: TLAName(known: "SwiftWords")
+        case .arrays: TLAName(known: "SwiftArrays")
+        case .sortedArrays: TLAName(known: "SwiftSortedArrays")
+        case .flatten: TLAName(known: "SwiftFlatten")
+        case .reversed: TLAName(known: "SwiftReversed")
+        case .sorted: TLAName(known: "SwiftSorted")
+        case .sortedSequence: TLAName(known: "SwiftSortedSeq")
+        case .removingKey: TLAName(known: "SwiftRemovingKey")
         }
     }
 
@@ -111,7 +111,7 @@ enum Prelude: CaseIterable {
             let value = TLA.apply(.name(d), [.name(i)])
             let zero = words == nil ? TLA.int(0) : ConfiguredInteger.word(0)
             func less(_ lhs: TLA, _ rhs: TLA) -> TLA {
-                if let words { return .call(TLAName(words.less)!, [lhs, rhs]) }
+                if let words { return .call(TLAName(known: words.less), [lhs, rhs]) }
                 return .infix(.less, lhs, rhs)
             }
             let positive = words == nil ? TLA.infix(.greater, value, zero) : less(zero, value)
@@ -126,7 +126,7 @@ enum Prelude: CaseIterable {
             if let words {
                 let arguments: [TLA] = [.name(n), operand]
                 done = .tuple([.bool(true), .name(n)])
-                advance = .ifThenElse(.call(TLAName(words.canAdd)!, arguments), next(.call(TLAName(words.add)!, arguments)),
+                advance = .ifThenElse(.call(TLAName(known: words.canAdd), arguments), next(.call(TLAName(known: words.add), arguments)),
                     .tuple([.bool(false), zero]))
             } else {
                 done = .name(n)
@@ -150,25 +150,25 @@ enum Prelude: CaseIterable {
             return .define(name, parameters: [a, b], as: .prefix(.bigUnion, .map(choices, n, in: .name(b))))
         case .flatten:
             let empty = TLA.infix(.equal, .name(s), .tuple([]))
-            let head = TLA.call(TLAName("Head")!, [.name(s)])
-            let rest = TLA.call(name, [.call(TLAName("Tail")!, [.name(s)])])
+            let head = TLA.call(TLAName(known: "Head"), [.name(s)])
+            let rest = TLA.call(name, [.call(TLAName(known: "Tail"), [.name(s)])])
             return .define(name, parameters: [s], as: .ifThenElse(empty, .tuple([]), .infix(.concatenation, head, rest)))
         case .reversed:
-            let length = TLA.call(TLAName("Len")!, [.name(s)])
+            let length = TLA.call(TLAName(known: "Len"), [.name(s)])
             let mirrored = TLA.infix(.minus, .infix(.plus, length, .int(1)), .name(i))
             return .define(name, parameters: [s], as: .function(i, in: .infix(.range, .int(1), length), .apply(.name(s), [mirrored])))
         case .sorted:
             // Exactly one sequence holds every member once in rising order, so the choice is fixed.
             let f = fresh("f"), j = fresh("j")
             func at(_ index: TLAName) -> TLA { .apply(.name(f), [.name(index)]) }
-            let positions = TLA.infix(.range, .int(1), .call(TLAName("Cardinality")!, [.name(s)]))
+            let positions = TLA.infix(.range, .int(1), .call(TLAName(known: "Cardinality"), [.name(s)]))
             let rising = TLA.quantified(
                 .forAll, i, in: positions,
                 .quantified(.forAll, j, in: positions, .infix(.implies, .infix(.less, .name(i), .name(j)), .infix(.less, at(i), at(j)))))
             return .define(name, parameters: [s], as: .choose(f, in: .functionSet(positions, .name(s)), rising))
         case .sortedSequence:
             return .define(
-                name, parameters: [s], as: .call(TLAName("SortSeq")!, [.name(s), .lambda([a, b], .infix(.less, .name(a), .name(b)))]))
+                name, parameters: [s], as: .call(TLAName(known: "SortSeq"), [.name(s), .lambda([a, b], .infix(.less, .name(a), .name(b)))]))
         case .removingKey:
             let kept = TLA.infix(.setDifference, .prefix(.domain, .name(d)), .set([.name(k)]))
             return .define(name, parameters: [d, k], as: .function(x, in: kept, .apply(.name(d), [.name(x)])))

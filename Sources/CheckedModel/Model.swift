@@ -270,11 +270,11 @@ public struct Model: Hashable, Sendable {
     public let processes: [Process]
 
     public struct Process: Hashable, Sendable {
-        /// The terminal is a separate position even if a step uses its conventional spelling.
-        package static func terminalLabel(_ preferred: String, among steps: [String]) -> String {
-            var terminal = preferred
-            while steps.contains(terminal) { terminal += "_" }
-            return terminal
+        /// The formal name of the position where the process has returned. No step or action takes it.
+        package static let finished = "Done"
+
+        package static func finishedNameTaken(by role: String) -> String {
+            "`\(finished)` is the position of a finished process. Give this \(role) another formal name with `@TLAName(\"…\")`."
         }
 
         /// One copy for each value of `family`, or a single process.

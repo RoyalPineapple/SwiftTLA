@@ -64,11 +64,15 @@ struct MoveClaimGateTests {
         #expect(result.diagnostics.map(\.message).contains(message), "\(result.diagnostics.map(\.message))")
     }
 
-    @Test func aValueNamedPreviousInACheckIsRefused() {
-        let result = Gate.check(source: Self.source(
-            "@Invariant var small: Bool { [1, 2].allSatisfy { previous in previous < 4 } }"), file: "Ticket.swift")
-        #expect(result.diagnostics.map(\.message).contains(
-            "`previous` is the model one move ago. Give this value another name."), "\(result.diagnostics.map(\.message))")
+    @Test(arguments: [
+        "@Invariant var small: Bool { [1, 2].allSatisfy { previous in previous < 4 } }",
+        "@Invariant var small: Bool { [[1], [2]].allSatisfy { previous in previous.count < 4 } }",
+        "@Invariant var small: Bool {\n let previous = [nowServing]\n return previous.count == 1\n }",
+    ])
+    func aValueNamedPreviousIsThatValue(claim: String) throws {
+        let result = Gate.check(source: Self.source(claim), file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        #expect(try #require(result.models.first).claims.first?.role == .invariant)
     }
 
     @Test func aFieldNamedPreviousStaysWhenNoCheckReadsIt() throws {

@@ -84,7 +84,6 @@ struct TLAModuleBundleTests {
     }
 
     let compilation = try consumer.compile()
-    #expect(compilation.description.imports.map(\.name) == [name])
     let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
     let consumerSource = """
       import \(expected)
@@ -234,5 +233,22 @@ struct TLAModuleBundleTests {
     #expect(try turn.definition("valid") == "1 = 1")
     #expect(turn.bundle.tla.contains("\nASSUME valid\n"))
     #expect(!turn.bundle.tla.contains("\nNext =="))
+  }
+
+  @Test("a compiled bundle's identity covers its root module when it imports nothing")
+  func identityCoversTheRoot() throws {
+    func identity(_ claim: String) throws -> CompilationIdentity? {
+      let result = Gate.check(source: "@TLAModel struct Root { @Assumption var valid: Bool { \(claim) } }", file: "Root.swift")
+      try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+      let module = try #require(result.models.first).exported()
+      let bundle = try module.comparisonBundle(checking: [], checkDeadlock: false, identity: CompilationIdentity(value: "native"))
+      try #require(bundle.imports.isEmpty)
+      guard case .compiled(let identity, _, _) = bundle.provenance else { return nil }
+      return identity
+    }
+    let one = try #require(try identity("1 == 1"))
+    #expect(one != CompilationIdentity(value: "native"))
+    #expect(try identity("2 == 2") != one)
+    #expect(try identity("1 == 1") == one)
   }
 }

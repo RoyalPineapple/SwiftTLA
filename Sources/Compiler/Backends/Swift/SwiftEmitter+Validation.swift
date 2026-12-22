@@ -72,9 +72,6 @@ extension SwiftEmitter {
     /// selected by position. The library's one `CheckRequest` calls them; nothing scenario-shaped is generated.
     mutating func validationDeclarations() throws -> [DeclSyntax] {
         guard model.namespace else { return [] }
-        guard program.behavior.validationScenarios.isEmpty else {
-            throw unsupported("an inline validation scenario; check the model with #check")
-        }
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }

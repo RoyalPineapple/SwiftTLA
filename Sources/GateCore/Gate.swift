@@ -148,7 +148,7 @@ public enum Gate {
             world.libraries = imports.intersection(external.keys)
             imported[file] = world.libraries.sorted()
             world.scan(tree, models: modelIDs)
-            diagnostics += world.refusals.map { Diagnostic($0, locations[file]!) }
+            diagnostics += world.refusals.map { Diagnostic($0, locations[file]) }
         }
         guard diagnostics.isEmpty else { return Result(declarations: [], memberRecords: [], diagnostics: diagnostics) }
         let order = waiting.map { ($0.declaration.id, $0.record) }
@@ -186,20 +186,20 @@ public enum Gate {
                 let header: ModelHeader
                 do { header = try modelHeader(declaration, names: macros.names) } catch {
                     let refusal = ExprReader(file: file).refuse(error.source, error.message)
-                    diagnostics.append(Diagnostic(refusal, locations[file]!))
+                    diagnostics.append(Diagnostic(refusal, locations[file]))
                     continue
                 }
                 let nested = owners[declaration.id].map(modelIDs.contains) ?? false
                 let issues = authoringDiagnostics(in: declaration, nestedInModel: nested, modelNames: macros.names)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
-                    diagnostics.append(Diagnostic(refusal, locations[file]!))
+                    diagnostics.append(Diagnostic(refusal, locations[file]))
                 }
                 if issues.isEmpty, let result = reader.read(declaration, header: header) {
                     if result.member.requirements.isEmpty { read[declaration.id] = result.model }
                     members[declaration.id] = result.member
                 }
-                diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]!) }
+                diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]) }
             }
             let finished = Set(ready.map(\.declaration.id))
             waiting.removeAll { finished.contains($0.declaration.id) }
@@ -217,12 +217,13 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
     public let line: Int
     public let column: Int
 
-    init(_ refusal: Refusal, _ locations: SourceLocationConverter) {
+    /// Line and column are 0 when the gate holds no converter for the refusal's file.
+    init(_ refusal: Refusal, _ locations: SourceLocationConverter?) {
         message = refusal.message
         span = refusal.span
-        let location = locations.location(for: AbsolutePosition(utf8Offset: refusal.span.utf8.lowerBound))
-        line = location.line
-        column = location.column
+        let location = locations?.location(for: AbsolutePosition(utf8Offset: refusal.span.utf8.lowerBound))
+        line = location?.line ?? 0
+        column = location?.column ?? 0
     }
 
     public var description: String { "\(span.file):\(line):\(column): error: \(message)" }
@@ -232,6 +233,8 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 struct Refusal: Error {
     let message: String
     let span: SourceSpan
+    /// The refusal holds whatever the model's siblings declare, so the attached macro reports it too.
+    var definite = false
 }
 
 extension Gate {

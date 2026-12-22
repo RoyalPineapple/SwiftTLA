@@ -127,8 +127,6 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public let name: String
     public let parameters: [FormalParameter]
     public let body: StateExpr
-    /// The declarations this definition must follow in the exported module.
-    public let dependencies: [String]
     package let declaredResultType: CompiledValueType?
     package let evaluatesArgumentsEagerly: Bool
     package let sourceIssue: SourceModelIssue?
@@ -136,15 +134,12 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public init(
         name: String,
         parameters: [FormalParameter],
-        body: StateExpr,
-        dependencies: [String] = []
+        body: StateExpr
     ) {
-        self.init(name: name, parameters: parameters, body: body, dependencies: dependencies,
-            evaluatesArgumentsEagerly: false)
+        self.init(name: name, parameters: parameters, body: body, evaluatesArgumentsEagerly: false)
     }
 
     package init(name: String, parameters: [FormalParameter], body: StateExpr,
-                 dependencies: [String] = [],
                  declaredResultType: CompiledValueType? = nil,
                  evaluatesArgumentsEagerly: Bool) {
         self.declaredResultType = declaredResultType
@@ -152,7 +147,6 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
         self.name = name
         self.parameters = parameters
         self.body = body
-        self.dependencies = dependencies
         if name.isEmpty {
             self.sourceIssue = .formalDeclaration(kind: "formal operator", name: nil, problem: "it has no name")
         } else if Set(parameters.map(\.name)).count != parameters.count {
@@ -294,10 +288,6 @@ public indirect enum StateExpr: Hashable, Sendable {
     case typeParameterValues(String)
     case variable(String)
     case parameter(ParameterReference)
-    case checkingRegister(CheckingRegisterReference)
-    case setCheckingRegister(CheckingRegisterReference, StateExpr)
-    case checkingLevel
-    case checkingDiameter
     case processLocalFamily(String)
     case currentProcess
     case programCounter

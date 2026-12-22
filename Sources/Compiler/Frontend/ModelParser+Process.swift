@@ -8,13 +8,12 @@ extension ParserSession {
     /// Adapt the checked turns to the scheduler's control layout.
     func registerProcess(
         _ process: StructModelSyntax.ProcessMethod, model: StructModelSyntax,
-        helpers: StructActionHelpers, captures: StructHelperCaptures?, into components: inout TLASpec
+        into components: inout TLASpec
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
         let checked = process.checked, plan = process.plan
         let name = checked.formalName
-        let turns = try checkedTurns(model, process: checked, plan: plan, population: population,
-            helpers: helpers, captures: captures, into: &components)
+        let turns = try checkedTurns(model, plan: plan, population: population, into: &components)
         let steps = turns.compactMap { $0.owner == nil ? $0.step : nil }
         // Preserve declaration order for position numbering. A stored procedure
         // has at least one turn of its own, all sharing the same checked frame.
@@ -50,103 +49,9 @@ extension ParserSession {
                 fairness: .none, components: instructions, resolvedElementType: population.element)
             components.sourceAlgorithms.append(Algorithm(model: .init(name: name, startsFinished: startsFinished,
                 components: declarations + [.process(family)])))
-        } else if plan.canOmitPosition, let step = steps.first, step.statements.last == .goto(step.label) {
-            let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
-                loopCondition: .value(.bool(true)), origin: step.origin)
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: name,
-                components: [.step(loop)])))
         } else {
             components.sourceAlgorithms.append(Algorithm(model: .init(name: name, startsFinished: startsFinished,
                 components: declarations + instructions)))
         }
-    }
-
-    struct TurnPaths {
-        let pending: [AlgorithmStatementModel]
-        let completed: [AlgorithmStatementModel]
-        let onFalse: [AlgorithmStatementModel]
-        let onNil: [AlgorithmStatementModel]?
-        let conditional: Bool
-    }
-
-    func processBody(
-        _ action: StructModelSyntax.ActionMethod, scope: TypedFacadeScope, helpers: StructActionHelpers,
-        paths: TurnPaths,
-        save: ((StateExpr?) -> [AlgorithmStatementModel])? = nil
-    ) throws -> [AlgorithmStatementModel] {
-        algorithmParseFailure = nil
-        algorithmSourceDiagnostic = nil
-        let kind = action.turnResult.kind
-        func result(_ payload: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
-            let expression: ExprSyntax
-            if paths.conditional || paths.onNil != nil, let shape = Gate.OptionalValue(payload) {
-                switch shape {
-                case .absent: return paths.onNil ?? save?(nil)
-                case .present(let wrapped): expression = wrapped
-                case .conditional(let condition, let yes, let no):
-                    guard let test = decodeTypedFacadeValue(condition, scope: local, expectedType: .bool),
-                          let positive = result(yes, local), let negative = result(no, local) else { return nil }
-                    return [.ifElse(test, positive, negative)]
-                }
-            } else {
-                expression = payload
-            }
-            if let save {
-                guard let value = decodeTypedFacadeValue(expression, scope: local) else { return nil }
-                return save(value)
-            }
-            guard kind == .boolean || kind == .progressBoolean || paths.onNil != nil,
-                  let value = decodeTypedFacadeValue(expression, scope: local, expectedType: .bool) else { return nil }
-            return [.ifElse(value, paths.completed, paths.onFalse)]
-        }
-
-        func instructions(
-            _ block: Gate.StepBody.Block, in local: TypedFacadeScope, continuing next: [AlgorithmStatementModel]?
-        ) -> [AlgorithmStatementModel]? {
-            // A plain step's transfer follows the complete lexical block.
-            if kind == .unit, case .advance(nil) = block.exit {
-                return parseAlgorithmStatements(block.statements, scope: local, helpers: helpers).map { $0 + paths.completed }
-            }
-            return parseAlgorithmStatements(block.statements, scope: local, helpers: helpers) { scope in
-                switch block.exit {
-                case .continuation: return next
-                case .pending: return paths.pending
-                case .advance(nil): return paths.completed
-                case .advance(let value?): return result(value, scope)
-                case .branch(let tests, let yes, let no, let after, let site):
-                    guard let predicate = self.parseSwiftIfConditions(tests, scope: scope, primitives: helpers.primitives)
-                    else { return nil }
-                    let tail: [AlgorithmStatementModel]?
-                    if let after {
-                        guard let rest = instructions(after, in: scope, continuing: next) else { return nil }
-                        tail = rest
-                    } else {
-                        tail = next
-                    }
-                    guard let yes = instructions(yes, in: scope, continuing: tail),
-                          let no = instructions(no, in: scope, continuing: tail) else { return nil }
-                    if predicate.observesChoice, let start = site.firstToken(viewMode: .sourceAccurate) {
-                        let fallback = site.as(IfExprSyntax.self)?.elseKeyword ?? site.as(GuardStmtSyntax.self)?.elseKeyword
-                        let selected = self.markingChoice(yes, at: start, through: tests)
-                        let other = fallback.map { self.markingChoice(no, at: $0, through: $0) } ?? no
-                        return [predicate.branch(selected, otherwise: other)]
-                    }
-                    return [predicate.branch(yes, otherwise: no)]
-                }
-            }
-        }
-
-        guard let exits = action.turnResult.body else {
-            throw SourceParseDiagnostic(message: "Missing the checked step results.", source: action.function)
-        }
-        let block: Gate.StepBody.Block
-        do { block = try exits.bind(Array(action.body)) } catch {
-            throw SourceParseDiagnostic(message: error.message, source: error.source)
-        }
-        guard let statements = instructions(block, in: scope, continuing: nil) else {
-            throw algorithmSourceDiagnostic ?? SourceParseDiagnostic(
-                message: algorithmParseFailure ?? "Unsupported process step.", source: action.function)
-        }
-        return effectBinding == nil ? statements : ProcessStepRequests.assignedOnce(statements)
     }
 }

@@ -7,7 +7,7 @@ struct LinkedMaterial: Sendable {
 /// partial traversal or unsupported conversion leaves the ordinary verdict intact.
 package final class LinkedCapture<Machine: StateMachine> {
     private let node: LinkedNode
-    private let limit = 64
+    private let limit = LinkedBudget.states
     private var valid = true
     private var keys: [SystemMemberState] = []
     private var ids: [SystemMemberState: Int] = [:]
@@ -34,14 +34,24 @@ package final class LinkedCapture<Machine: StateMachine> {
         return { [systemStep] in systemStep.record(($0, $1)) }
     }
 
+    /// Why a check records no classes for a parent to reuse. A nil reason: the model has nothing a parent calls.
+    private struct Refusal: Error {
+        let reason: String?
+    }
+
     private init<M: SystemMemberMachine>(_ first: M, initial: [Machine], selection: Set<Int>, plan: LinkedSearch) throws {
         system = first is any LinkedProvider
         children = plan
         names = Set(M._inputNames.values)
-        guard system || (!names.isEmpty && !M.hasProcess && M._systemInsideStepCount == 0),
-              M._systemCopyRoles.isEmpty, M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil,
-              !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,
-              M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty else { throw LinkedPlanError.unsupported }
+        guard system || !names.isEmpty else { throw Refusal(reason: nil) }
+        guard system || (!M.hasProcess && M._systemInsideStepCount == 0) else { throw Refusal(reason: "the model has a process") }
+        guard M._systemCopyRoles.isEmpty else { throw Refusal(reason: "the model has dictionary members") }
+        guard M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil else {
+            throw Refusal(reason: "the model's code has no recorded identity")
+        }
+        guard !M.hasActionConstraint, M.hasStateConstraintForReport != true, M.stateConstraintNames.isEmpty,
+              M.actionConstraintNames.isEmpty else { throw Refusal(reason: "the model has constraints") }
+        guard !M._recordsArrivalCheckingRegisters else { throw Refusal(reason: "the model records arrival checks") }
         _ = try plan.dependencies()
         input = { [system] action in
             guard let action = action as? M.Action else { throw LinkedPlanError.invalid }
@@ -70,13 +80,27 @@ package final class LinkedCapture<Machine: StateMachine> {
         for state in starts { _ = try admit(state) }
     }
 
-    package static func prepare(_ request: CheckRequest<Machine>, initial: [Machine], maximumStates: Int, plan: LinkedSearch) -> LinkedCapture? {
-        guard maximumStates == 1_000_000, request.enumeratesAllInitialStates, !request.usesView, request.globalFreeze == nil,
-              request.fairnessGroup == nil, request.selectedSymmetry == nil,
-              Set(request.expectations.keys).isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties)),
-              let first = initial.first as? any SystemMemberMachine else { return nil }
+    package enum Preparation {
+        case capture(LinkedCapture)
+        /// Why this check records no classes, or nil when the model has nothing to reduce.
+        case unavailable(String?)
+    }
+
+    package static func prepare(_ request: CheckRequest<Machine>, initial: [Machine], maximumStates: Int,
+                                plan: LinkedSearch) -> Preparation {
+        if let reason = request.concreteReason(maximumStates: maximumStates) {
+            return .unavailable(maximumStates == defaultCheckStateLimit ? reason : "a state limit was given")
+        }
+        guard request.enumeratesAllInitialStates else { return .unavailable("the check samples its starting states") }
+        guard let first = initial.first as? any SystemMemberMachine else { return .unavailable(nil) }
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { request.expectations[$0.element] == nil ? nil : $0.offset })
-        return try? LinkedCapture(first, initial: initial, selection: selection, plan: plan)
+        do {
+            return .capture(try LinkedCapture(first, initial: initial, selection: selection, plan: plan))
+        } catch let refusal as Refusal {
+            return .unavailable(refusal.reason)
+        } catch {
+            return .unavailable("its starting states could not be recorded")
+        }
     }
 
     private func admit(_ state: SystemMemberState) throws -> Int {
@@ -101,7 +125,7 @@ package final class LinkedCapture<Machine: StateMachine> {
                 throw LinkedPlanError.unsupported
             }
             let candidates = try machine.actionCandidates()
-            guard candidates.count <= 16 * limit - work else { throw LinkedPlanError.incomplete }
+            guard candidates.count <= LinkedBudget.work(limit) - work else { throw LinkedPlanError.incomplete }
             for candidate in candidates {
                 guard let call = try input(candidate) else { continue }
                 if let prior = actions[call], prior != candidate { throw LinkedPlanError.invalid }
@@ -119,7 +143,7 @@ package final class LinkedCapture<Machine: StateMachine> {
         guard valid else { return }
         do {
             work += 1
-            guard work <= 16 * limit, let member = successor as? any SystemMemberMachine else { throw LinkedPlanError.incomplete }
+            guard work <= LinkedBudget.work(limit), let member = successor as? any SystemMemberMachine else { throw LinkedPlanError.incomplete }
             let step = try member._systemStep()
             let move: LinkedInteraction.Move
             var outputs = step.requests
@@ -162,7 +186,7 @@ package final class LinkedCapture<Machine: StateMachine> {
     }
 
     package func publish(storage: any LinkedReductionStore) throws -> LinkedReductionSummary? {
-        guard valid, work <= 16 * limit, current == nil, keys.count == rows.count else { return nil }
+        guard valid, work <= LinkedBudget.work(limit), current == nil, keys.count == rows.count else { return nil }
         let starts = try node.starts.map { state -> Int in
             guard let id = ids[try children.project(state)] else { throw LinkedPlanError.invalid }
             return id

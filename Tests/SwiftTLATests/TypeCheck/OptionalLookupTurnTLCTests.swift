@@ -33,11 +33,11 @@ extension PrimitiveChoiceProcessBindingTests {
         typealias Frame = (position: String, choices: Int, total: Int)
         let keyOne: [Frame] = [
             ("choose", 0, 0), ("takeLeft", 0, 4), ("choose", 1, 5), ("takeRight", 1, 5),
-            ("choose", 2, 7), ("finish", 2, 7), ("finished", 2, 7)
+            ("choose", 2, 7), ("finish", 2, 7), ("Done", 2, 7)
         ]
         let keyTwo: [Frame] = [
             ("choose", 0, 0), ("takeRight", 0, 4), ("choose", 1, 6), ("takeRight", 1, 6),
-            ("choose", 2, 8), ("finish", 2, 8), ("finished", 2, 8)
+            ("choose", 2, 8), ("finish", 2, 8), ("Done", 2, 8)
         ]
         func predicate(_ frame: Frame, key: Int, prime: String = "") -> String {
             return "(key\(prime) = \(key) /\\ position\(prime) = \(String(reflecting: frame.position)) "
@@ -51,7 +51,7 @@ extension PrimitiveChoiceProcessBindingTests {
         for (key, frames) in traces {
             for (index, frame) in frames.enumerated() {
                 let next = index == frames.count - 1 ? frame : frames[index + 1]
-                let label = frame.position == "finished" ? "Terminating" : frame.position
+                let label = frame.position == "Done" ? "Terminating" : frame.position
                 outcomesByLabel[label, default: []].append((predicate(frame, key: key), predicate(next, key: key, prime: "'")))
             }
         }

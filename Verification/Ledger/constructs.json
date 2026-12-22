@@ -1508,7 +1508,7 @@
         "entryDisposition": "supported",
         "entryRule": "Stored state and configuration are declared on a struct. Action labels and action parameters form the typed dispatch surface.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#recognizes",
+          "Sources/GateCore/Gate+ModelShape.swift#isStructModel",
           "Sources/Compiler/Driver/ModelSourceCompiler.swift#parsedStructModel"
         ],
         "relatedConstructs": [
@@ -1555,9 +1555,9 @@
         "entryDisposition": "supported",
         "entryRule": "Literal names affect formal names or report labels at defined placements. Check selections and bindings retain source declarations.",
         "sources": [
-          "Sources/Compiler/Driver/ModelSourceCompiler.swift#structModuleName",
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#propertyDisplayLabel",
-          "Sources/Compiler/Frontend/ModelParser+StructHelpers.swift#structHelperName"
+          "Sources/GateCore/Gate+ModelHeader.swift#moduleName",
+          "Sources/GateCore/ModelReader.swift#propertyName",
+          "Sources/GateCore/ModelReader.swift#rename"
         ],
         "relatedConstructs": [
           "I5a",
@@ -1665,7 +1665,7 @@
         "entryDisposition": "supported",
         "entryRule": "Evaluate declared start values. Generated State reflects authored slots and defaults. Missing or double initialization is diagnosed.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#generatedStateField",
+          "Sources/Compiler/Frontend/StructModelSyntax.swift#recordField",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [
@@ -1727,7 +1727,7 @@
         "entryRule": "The reader registers named constant declarations and expressions separately from run-time configuration input.",
         "sources": [
           "Sources/Compiler/Frontend/StructModelSyntax.swift#constant",
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#registerTypedInstances",
+          "Sources/GateCore/Gate+Storage.swift#constant",
           "Sources/Compiler/Frontend/ModelParser+StructDeclarations.swift#parseLocalDeclaration"
         ],
         "relatedConstructs": [
@@ -1770,7 +1770,7 @@
         "entryDisposition": "supported",
         "entryRule": "The domain denotes all legal initial members. A start value may be validated even when no bulk enumeration is possible.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#initialDomain",
+          "Sources/GateCore/UnionReader.swift#initialChoices",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [
@@ -1791,7 +1791,7 @@
         "entryDisposition": "supported",
         "entryRule": "Preferred State selects the default execution start without reducing legal starts. Hidden control fields are excluded from this feature.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructModel.swift#preferredStart",
+          "Sources/Compiler/Frontend/StructModelSyntax.swift#preferredStart",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
         ],
         "relatedConstructs": [
@@ -1898,7 +1898,7 @@
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection1",
           "Sources/Compiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection4",
-          "Sources/Compiler/Frontend/SourceTypeResolver.swift#case \"Int\", \"Bool\""
+          "Sources/GateCore/StmtReader.swift#TypeReader"
         ],
         "relatedConstructs": [
           "I1",
@@ -2017,7 +2017,7 @@
         "entryDisposition": "supported",
         "entryRule": "Supported payload enums retain constructor identity, tag and ordered fields. The switch validates cases and typed pattern bindings.",
         "sources": [
-          "Sources/CompilerSupport/SourceVariantEnums.swift#collect",
+          "Sources/GateCore/StmtReader.swift#EnumReader",
           "Sources/Compiler/Frontend/ModelParser+VariantPatterns.swift#switch",
           "Sources/Compiler/Frontend/ModelParser+RecursiveData.swift#recursive"
         ],
@@ -2286,7 +2286,7 @@
         "entryRule": "Resolve a collection operation against its operand shape. A reversed range needs its own semantics; it is not an ordinary nonempty enumeration.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#collectionDomain",
-          "Sources/Compiler/Frontend/ModelParser+RangeMapping.swift#decode",
+          "Sources/CheckedModel/Op.swift#closedRange",
           "Sources/Compiler/Frontend/ModelParser.swift#allCases"
         ],
         "relatedConstructs": [
@@ -2310,7 +2310,7 @@
         "entryRule": "Ordered action mutation lowers to a write. Algebraic set operations keep formal membership and preserve expression grouping.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#applyInfixOp",
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#collectionUpdateExpressions"
+          "Sources/GateCore/Subset.swift#mutation"
         ],
         "relatedConstructs": [
           "M7.3"
@@ -2328,9 +2328,9 @@
         "entryDisposition": "supported",
         "entryRule": "Preserve ordered elements, duplicates, zero-based bounds and mutation order. A matching method name on another type does not establish a sequence operation.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#collectionUpdateExpressions",
+          "Sources/GateCore/StmtReader.swift#swapAt",
           "Sources/Compiler/Frontend/ModelParser.swift#decodeTypedFacadeValue",
-          "Sources/Macros/ZSequences+Rotations.swift#rotation"
+          "Sources/StandardLibraries/ZeroBasedSequenceOperators.swift#rotation"
         ],
         "relatedConstructs": [
           "M7.3"
@@ -2350,7 +2350,7 @@
         "sources": [
           "Sources/Compiler/Frontend/ModelParser.swift#decodeCollectionPredicate",
           "Sources/Compiler/Frontend/ModelParser.swift#decodeQuantifier",
-          "Sources/Compiler/Frontend/ModelParser+RangeMapping.swift#decode"
+          "Sources/GateCore/ExprReader.swift#quantified"
         ],
         "relatedConstructs": [
           "I5af",
@@ -2480,7 +2480,7 @@
         "entryDisposition": "supported",
         "entryRule": "Independent mutating action returns no value. Finite Bool and enum choices can omit a domain; an unbounded Int/String parameter needs its declared domain.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#actionMethod",
+          "Sources/GateCore/Gate+ActionHeader.swift#ActionHeader",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#parseActionMethod"
         ],
         "relatedConstructs": [
@@ -2503,7 +2503,7 @@
         "entryDisposition": "supported",
         "entryRule": "The predicate reads the state at that statement. False discards that branch and all pending writes. A successful empty turn stays enabled.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#parseAlgorithmLeaf",
+          "Sources/GateCore/StmtReader.swift#lateWhen",
           "Sources/Compiler/Desugar/AlgorithmLowering.swift#guarded"
         ],
         "relatedConstructs": [
@@ -2527,8 +2527,8 @@
         "entryDisposition": "supported",
         "entryRule": "Model assertion is a reached failure rather than a guard. A false assertion retains failure evidence, with no successor.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#nativeAssertion",
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#parseAlgorithmLeaf"
+          "Sources/GateCore/TurnSites.swift#to name the model primitive",
+          "Sources/GateCore/StmtReader.swift#statement"
         ],
         "relatedConstructs": [
           "I5n",
@@ -2572,7 +2572,7 @@
         "entryDisposition": "supported",
         "entryRule": "Choose an element before evaluating the Boolean branch; each chosen candidate follows exactly one arm.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#if oneOf",
+          "Sources/GateCore/StmtReader.swift#conditions",
           "Sources/Compiler/Frontend/ModelParser+Algorithm.swift#planIfStatement"
         ],
         "relatedConstructs": [
@@ -2759,7 +2759,7 @@
         "entryRule": "Population has a finite typed domain; each turn receives that same authored ID as its first argument. Storage is indexed by the process's ID where necessary.",
         "sources": [
           "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#processMethod",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#Pass the process identifier"
+          "Sources/GateCore/ProcessReader.swift#A process family needs a fixed population"
         ],
         "relatedConstructs": [
           "M0.5",
@@ -2784,7 +2784,7 @@
           "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#func turn",
           "Sources/GateCore/Gate+Authoring.swift#checkStepMarks",
           "Sources/GateCore/Gate+Authoring.swift#checkStepCalls",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site"
+          "Sources/GateCore/ProcessReader.swift#awaited in one place in the process"
         ],
         "relatedConstructs": [
           "M0.3",
@@ -2815,8 +2815,8 @@
         "entryDisposition": "supported",
         "entryRule": "A Bool result commits the reached branch regardless of true or false. A process guard must leave the false branch's scope and a loop has one condition.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#A process branch tests",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#must exit its scope"
+          "Sources/GateCore/Gate+ProcessControl.swift#A branch that contains an await tests",
+          "Sources/GateCore/Gate+ProcessControl.swift#GuardStmtSyntax"
         ],
         "relatedConstructs": [
           "M4.2",
@@ -2835,8 +2835,8 @@
         "entryDisposition": "supported",
         "entryRule": "An unconditional loop begins with an awaited turn. Only the nearest loop receives break. Falling off the body or a stop finishes sequential control.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#Unconditional",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#func breakTarget",
+          "Sources/GateCore/Gate+ProcessControl.swift#otherwise it never gives way",
+          "Sources/GateCore/Gate+ProcessControl.swift#breakTo",
           "Sources/Compiler/Frontend/ModelParser+Process.swift#registerProcess"
         ],
         "relatedConstructs": [
@@ -2861,8 +2861,8 @@
         "entryDisposition": "supported",
         "entryRule": "Pending commits reached writes and retains the label. Completed commits and advances, or uses its Bool to select the continuation.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#progressType",
-          "Sources/Compiler/Frontend/ModelParser+Process.swift#case .progressUnit"
+          "Sources/GateCore/Gate+StepResult.swift#Progress takes one payload type",
+          "Sources/GateCore/Gate+StepBody.swift#progressUnit"
         ],
         "relatedConstructs": [
           "I5n",
@@ -2883,8 +2883,8 @@
         "entryDisposition": "supported",
         "entryRule": "A forwarded payload comes from the same existing state slot and an immediately consuming turn. Family slots must be indexed by their owner and survive peers' moves.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessResult.swift#processResult",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#stored result"
+          "Sources/GateCore/ProcessReader.swift#allocate",
+          "Sources/GateCore/ProcessStorage.swift#ProcessStorage"
         ],
         "relatedConstructs": [
           "M7.6"
@@ -2903,8 +2903,8 @@
         "entryDisposition": "conditional",
         "entryRule": "The control-only Bool? branch selects absent, false or true without persisting payload. Its bound result cannot escape to a later step or input.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#lowerImmediateBoolean",
-          "Sources/Compiler/Frontend/ModelParser+Process.swift#immediateBooleanReturn"
+          "Sources/GateCore/ProcessReader.swift#consumeImmediateDecisions",
+          "Sources/GateCore/ProcessReader.swift#invalidDecision"
         ],
         "relatedConstructs": [
           "M7.6"
@@ -2923,7 +2923,7 @@
         "entryDisposition": "supported",
         "entryRule": "These queries read generated process control. The position domain covers every member, including those past their final label.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#decodeProcessFinished",
+          "Sources/GateCore/ProcessReader.swift#finished",
           "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#decodeProcessPositionComparison",
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#positionDomain",
           "Sources/CheckedModel/ProcessPlan.swift#Turn"
@@ -2945,8 +2945,8 @@
         "entryDisposition": "supported",
         "entryRule": "An async instance method that awaits turns is a procedure, with no mark. It is awaited at one place, right after a turn, with exact labels; the call ends that turn. Its parameters and continuation are framed, and return resumes at the next awaited turn.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessProcedure.swift#procedureMethods",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#call"
+          "Sources/GateCore/ModelReader.swift#procedureFunctions",
+          "Sources/GateCore/ProcessReader.swift#checkCall"
         ],
         "relatedConstructs": [
           "I5k",
@@ -2969,9 +2969,9 @@
         "entryDisposition": "rejected",
         "entryRule": "The supported process subset does not supply multi-site continuation identity, storage past an intervening label or a request made between steps: a step requests effects like an action, the process function and procedures only order steps.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site",
-          "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#earlier awaited result",
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#Request an output inside a step"
+          "Sources/GateCore/ProcessReader.swift#awaited in one place in the process",
+          "Sources/GateCore/ProcessLocalCapture.swift#A value kept across a process suspension",
+          "Sources/GateCore/Gate+Authoring.swift#Request an output inside a step"
         ],
         "relatedConstructs": [],
         "testLeads": [
@@ -3097,8 +3097,8 @@
         "entryDisposition": "supported",
         "entryRule": "Weak fairness concerns continuous enablement, strong fairness repeated enablement. Optional projection defines what change counts as progress.",
         "sources": [
-          "Sources/Compiler/Frontend/StructModelSyntax.swift#fairnessKind",
-          "Sources/Compiler/Frontend/ModelParser+StructFairness.swift#fairnessConditions"
+          "Sources/GateCore/Gate+Fair.swift#fairMark",
+          "Sources/GateCore/FairnessReader.swift#fairnessRule"
         ],
         "relatedConstructs": [
           "I5u",
@@ -3120,8 +3120,8 @@
         "entryRule": "The family domain must match. Group members may share the process parameter while other payloads remain existential. Excluding a label changes fairness assumptions, not transitions.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructFairness.swift#fairnessGroup",
-          "Sources/Compiler/Frontend/ModelParser+ProcessState.swift#processFairness",
-          "Sources/Compiler/Frontend/ModelParser+StructFairness.swift#fairnessProfile"
+          "Sources/GateCore/Gate+Fair.swift#processHeader",
+          "Sources/GateCore/Gate+FairnessSelection.swift#excluding"
         ],
         "relatedConstructs": [
           "I5q",
@@ -3200,7 +3200,7 @@
         "entryDisposition": "supported",
         "entryRule": "Typed options select behavior, configuration, labels and expected outcomes without changing transitions. Native observations and expectations remain separate.",
         "sources": [
-          "Sources/Compiler/Driver/ModelSourceCompiler.swift#render"
+          "Sources/TLAExport/Module/ExportedConfiguration.swift#render"
         ],
         "relatedConstructs": [
           "I2",
@@ -3320,7 +3320,7 @@
         "entryRule": "The installed plugin and standalone exporter must receive the matching linked metatypes. This composition entry is not a second model language.",
         "sources": [
           "Sources/ModelExpansion/TLAModelPlugin.swift#public macro TLAModelPlugin",
-          "Sources/Compiler/Driver/ModelSourceCompiler.swift#parseAndVerify"
+          "Sources/Compiler/Driver/ModelSourceCompiler.swift#parseForExpansion"
         ],
         "relatedConstructs": [],
         "testLeads": [
@@ -3362,8 +3362,7 @@
         "entryDisposition": "supported",
         "entryRule": "Target fields resolve by declaration, optional configuration accompanies State, and formalProjection is the structural conversion boundary.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#parseStructRefinements",
-          "Sources/Compiler/Frontend/ModelParser+GeneratedComposition.swift#refinement"
+          "Sources/Compiler/Frontend/ModelParser+StructRefinement.swift#refinementMapping"
         ],
         "relatedConstructs": [
           "I5b",
@@ -3468,7 +3467,7 @@
         "entryRule": "A constructor in the declaration or authored initializer creates an instance. A typed declaration without a constructor requires a compatible immutable projected key-path binding at each use. Follow forwarded requirements to the actual constructor; no new state, queue, handler or forwarding turn is introduced. Settings remain ordinary typed configuration.",
         "sources": [
           "Sources/Compiler/Frontend/WiredSystemSyntax.swift#member",
-          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#initializedMembers",
+          "Sources/GateCore/Gate+ModelInitializer.swift#initialization",
           "Sources/ModelExpansion/ModelInitializers.swift#modelInitializers",
           "Sources/SwiftTLA/Checker/LinkedTopology.swift#SystemLinkReference",
           "Sources/GateCore/MemberReader.swift#route",
@@ -3495,7 +3494,7 @@
         "entryRule": "A missing, ambiguous, cyclic or mismatched binding cannot start a checked machine. Reject a capacity on a required link, a second construction, a non-linked target, or a key path whose declaring root is not the enclosing model.",
         "sources": [
           "Sources/Compiler/Frontend/WiredSystemSyntax.swift#member",
-          "Sources/Compiler/Frontend/WiredSystemSyntax.swift#keyPathMember"
+          "Sources/GateCore/Gate+LinkedBindings.swift#LinkedBinding"
         ],
         "relatedConstructs": [],
         "testLeads": [

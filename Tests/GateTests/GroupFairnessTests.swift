@@ -105,6 +105,8 @@ extension GroupFairnessTests {
         (".strong(.advance)", "Write the fairness of one action as a mark on the action: `@Fair(.strong) @Action mutating func advance`."),
         (".weak(.advance, on: count)",
          "Write the fairness of one action as a mark on the action: `@Fair(on: \\Self.count) @Action mutating func advance`."),
+        (".weak(.advance, on: self.count)",
+         "Write the fairness of one action as a mark on the action: `@Fair(on: \\Self.count) @Action mutating func advance`."),
         (".strong(.advance, on: count)",
          "Write the fairness of one action as a mark on the action: `@Fair(.strong, on: \\Self.count) @Action mutating func advance`.")
     ])

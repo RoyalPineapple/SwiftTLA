@@ -18,6 +18,8 @@ struct ModelReader {
     private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
     private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
+    /// The steps that assert, as the machine asks them before it runs the author's (`Gate.assertionMethods`).
+    private(set) var assertionMethods: [FunctionDeclSyntax] = []
     private(set) var linkedCalls: [String: Gate.LinkedAwaitSyntax] = [:]
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
@@ -54,6 +56,7 @@ struct ModelReader {
         procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
+        assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
@@ -728,10 +731,11 @@ struct ModelReader {
                 throw expressions.refuse(mark,
                     "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
             }
-            // An empty private method can still shadow a standard word. A call to it
-            // evaluates every argument, exactly like a helper that writes state.
+            // A mutating method that is not a statement helper gets the helper's own refusal.
+            // An empty one can still shadow a standard word.
+            let statement = Gate.runsAsStatement(function)
             let empty = function.signature.returnClause == nil && function.body?.statements.isEmpty == true
-            if empty || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
+            if empty || statement || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
                 let name = function.name.text
                 guard statements.mutations[name] == nil else {
                     throw expressions.refuse(function.name, "Give each mutating helper its own name.")
@@ -862,6 +866,9 @@ struct ModelReader {
                     if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
                 checkedShape = shape
+                if let action = steps.first(where: { ($0.name.tla ?? $0.name.swift) == Model.Process.finished }) {
+                    throw expressions.refuse(action.method.name, Model.Process.finishedNameTaken(by: "action"))
+                }
             } catch { refusals.append(error) }
         } else if let procedure = procedureFunctions.values.min(by: {
             $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia
@@ -1315,6 +1322,11 @@ struct ModelReader {
                     }
                 }
                 resolvedProcess = own
+                if declarationOnly {
+                    assertionMethods = Gate.assertionMethods(
+                        shape.sites.map { ($0.step, $0.region ?? $0.step.body.map { Array($0.statements) } ?? []) },
+                        sites: plan.assertionSites, in: declaration, expressions: expressions)
+                }
                 actions += try read.get()
                 processList.append(own)
             } catch { refusals.append(error) }

@@ -16,7 +16,14 @@ extension Translator {
             if case .local(let id) = part.kind { return id == first }
             return part.children.contains(where: dependsOnFirst)
         }
-        guard !dependsOnFirst(inner) else { return nil }
+        // A record set takes a set for each field. An array domain keeps its order and repeats.
+        func isSet(_ domain: Expr) -> Bool {
+            switch domain.type {
+            case .set, .range: true
+            default: false
+            }
+        }
+        guard isSet(outer), isSet(inner), !dependsOnFirst(inner) else { return nil }
 
         let a = try expression(outer, scope), b = try expression(inner, scope)
         var product = TLA.recordSet([

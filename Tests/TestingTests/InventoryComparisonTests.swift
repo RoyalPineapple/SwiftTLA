@@ -47,10 +47,47 @@ struct InventoryComparisonTests {
         try #require(expected.tla != concrete.tla, "A concrete fallback would leave the private bit in the graph")
 
         let selected = Set(Machine.invariantProperties + Machine.reachabilityProperties)
-        let actual = try result.comparisonExport(for: Machine.self, checking: selected)
+        let export = try result.comparisonExport(for: Machine.self, checking: selected)
+        #expect(export.concreteReason == nil)
+        let actual = export.module
         #expect(actual == expected)
         #expect(!actual.configuration.contains("PROPERTY completed\n"))
         #expect(Set(actual.reachability.keys) == ["checkoutWins", "warehouseWins"])
+    }
+
+    @Test("A native projection that does not convert to its role's checked schema stops the comparison")
+    func comparisonRowsMatchTheSchema() throws {
+        let (_, model) = try inventoryModel("ReducedInventoryStore")
+        func record(_ fields: KeyValuePairs<String, TLAValue>) -> TLARecord {
+            TLARecord(fields.map { TLARecord.Field($0.key, $0.value) })
+        }
+        let exact = record(["available": .bool(true), "debug": .int(0)])
+        #expect(try LinkedEncoding.comparisonRows([("inventory", [(exact, 1)])], of: model)
+            == ["inventory": [LinkedEncoding.Row(values: [.bool(true), .int(0)], block: 1)]])
+        let refused: [(role: String, projection: TLARecord)] = [
+            ("inventory", record(["available": .bool(true)])),
+            ("inventory", record(["available": .int(1), "debug": .int(0)])),
+            ("spare", exact)
+        ]
+        for (role, projection) in refused {
+            #expect(throws: EvidenceFormatError.self, "\(role): \(projection)") {
+                try LinkedEncoding.comparisonRows([(role, [(projection, 0)])], of: model)
+            }
+        }
+    }
+
+    @Test("A native field outside the schema may be dropped only while each schema row keeps one class")
+    func droppedFieldsKeepRowsAFunction() throws {
+        let (_, model) = try inventoryModel("ReducedInventoryStore")
+        func record(secret: Int) -> TLARecord {
+            TLARecord([.init("available", .bool(true)), .init("debug", .int(0)), .init("secret", .int(secret))])
+        }
+        let row = LinkedEncoding.Row(values: [.bool(true), .int(0)], block: 1)
+        #expect(try LinkedEncoding.comparisonRows([("inventory", [(record(secret: 0), 1), (record(secret: 1), 1)])], of: model)
+            == ["inventory": [row, row]])
+        #expect(throws: EvidenceFormatError.invalidField(record: "ReducedInventoryStore", field: "$inventory")) {
+            try LinkedEncoding.comparisonRows([("inventory", [(record(secret: 0), 1), (record(secret: 1), 2)])], of: model)
+        }
     }
 
     @Test("Changing only the service declaration invalidates the native table before export")
@@ -75,7 +112,9 @@ struct InventoryComparisonTests {
         try #require(!selected.contains(.completed))
         let all = try result.comparisonExport(for: Machine.self)
         let completion = try result.comparisonExport(for: Machine.self, checking: selected.union([.completed]))
-        for module in [all, completion] {
+        for export in [all, completion] {
+            #expect(export.concreteReason == "checks other than the state checks")
+            let module = export.module
             #expect(module == concrete)
             #expect(module.configuration.contains("PROPERTY completed\n"))
         }
@@ -95,7 +134,9 @@ struct InventoryComparisonTests {
         #expect(inventory.fallback == "no equivalent states")
         #expect(!plan.reduced)
         let concrete = try model.exported()
-        let actual = try result.comparisonExport(for: Observable.self, checking: selected)
+        let export = try result.comparisonExport(for: Observable.self, checking: selected)
+        #expect(export.concreteReason == "no linked table")
+        let actual = export.module
         #expect(actual == concrete)
         #expect(Set(actual.reachability.keys) == ["bothWin", "checkoutWins", "warehouseWins"])
     }

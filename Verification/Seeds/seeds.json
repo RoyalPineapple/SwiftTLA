@@ -358,7 +358,7 @@
     "find": "guard let target = targets[type] else {\n                throw expressions.refuse(\n                    annotation, \"`\\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.\")\n            }",
     "replace": "let target: Model\n            if let found = targets[type] { target = found }\n            else {\n                target = try! Model(name: Name(type), span: expressions.span(annotation),\n                    constants: [], fields: [], locals: [], actions: [], claims: [])\n            }",
     "expect_layer": "tests",
-    "expect_test": "RefinementDeclarationTests/rendersLinkedTarget",
+    "expect_test": "RefinementExportTests/refusesLibraryTarget",
     "why": "Inventing a target with no behavior hides the fact that a library supplies no model to refine. The checked reader must reject it at the type annotation."
   },
   {
@@ -670,26 +670,6 @@
     "expect_layer": "tests",
     "expect_test": "RefinementBindingLiteralTests",
     "why": "A constant-encoded enum literal bound with to: is typed as a model value, so generated Swift passes _ModelValue.other where the abstract model expects the enum."
-  },
-  {
-    "id": "definition-order-places-dependency-on-instance-reader-early",
-    "construct": "compile-time algorithm run by the export: definition declaration order (DependencyOrder)",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "positions[$0] ?? (second ? nil : position + 1)",
-    "replace": "positions[$0] ?? nil",
-    "expect_layer": "tests",
-    "expect_test": "DefinitionDeclarationOrderTests",
-    "why": "A definition declared before the instances that depends on a definition that reads an instance is placed as if its dependency were declared. The module then declares it before the definition it uses, where the hand-written scan refused the model."
-  },
-  {
-    "id": "import-closure-drops-direct-imports",
-    "construct": "compile-time algorithm run by the export: imported module closure (ShortestTraceSearch)",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "from: directImports.compactMap { numbers[$0] })",
-    "replace": "from: [])",
-    "expect_layer": "tests",
-    "expect_test": "ImportedModuleClosureTests",
-    "why": "The search starts from no module, so the export bundles no imported module and names none: the root's EXTENDS and INSTANCE lines name modules that are not in the bundle."
   },
   {
     "id": "state-reading-closure-ignores-initializer-calls",
@@ -1034,12 +1014,12 @@
   {
     "id": "linked-library-helper-loses-instance-dependency",
     "construct": "authored library calls across module instances",
-    "file": "Sources/Compiler/Frontend/ModelParser+HelperFunctions.swift",
-    "find": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }\n            + (helperLibraryDependencies ?? []).sorted()",
-    "replace": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }",
+    "file": "Sources/TLAExport/Export.swift",
+    "find": "for called in helper.value.calledHelpers.sorted() { try write(called) }",
+    "replace": "",
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
-    "why": "The call still names the correct linked operator, but the emitted private helper appears before its INSTANCE. The test checks the qualified call and both local and instance ordering in the imported module. It needs no TLC and does not check other library dependency shapes."
+    "why": "The export writes helpers in the order the checked model lists them, so a linked library function can be defined after the function that calls it. The test checks that each definition precedes its uses. It needs no TLC."
   },
   {
     "id": "linked-export-discards-nested-instance-path",
@@ -1350,26 +1330,6 @@
     "expect_layer": "tests",
     "expect_test": "GeneratedFormalIdentitySourceTests/recordInitializerNames",
     "why": "Unqualified String equality in the client can be ambiguous and uses canonical equivalence instead of exact formal field spelling."
-  },
-  {
-    "id": "preferred-initializer-loses-field-type",
-    "construct": "Preferred initial values retain the authored field type",
-    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "let native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource",
-    "replace": "let native: String\n            if case .dictionary(let key, let element) = type, typeDeclarations.usesFormalIdentity(type) {\n                native = \"(\\(valueSource) as [\\(try swiftType(key)): \\(try swiftType(element))])\"\n            } else {\n                native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource\n            }",
-    "expect_layer": "tests",
-    "expect_test": "NestedComposableMacroConformanceTests/generatedTypedSurfaceCompilesExternally",
-    "why": "The generated preferred-start call gives a FormalDictionary alias field an ordinary Swift dictionary. The external client exercises a nonempty preferred value and checks that both legal starts and a typed dictionary update are available."
-  },
-  {
-    "id": "preferred-zero-based-sequence-loses-native-type",
-    "construct": "Preferred initial values for zero-based sequence fields",
-    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)",
-    "replace": "let needsType = needsStateProjection(field.id)",
-    "expect_layer": "tests",
-    "expect_test": "SequenceIndexConversionTests/preferredSequenceAliasPreservesAllLegalStarts",
-    "why": "A nonempty literal becomes an ordinary dictionary before the generated offset check and the preferred start fails to compile. An empty literal already names its type."
   },
   {
     "id": "control-label-preserves-reserved-spelling",

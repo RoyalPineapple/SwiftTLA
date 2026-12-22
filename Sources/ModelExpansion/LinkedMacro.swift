@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompiler
+import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
 
 /// `@Linked var chime = Chime()`: a member the model does not own. The property's getter is locked, so the model's own
@@ -80,7 +81,7 @@ extension LinkedExpansion {
     private static func linkedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String, PatternBindingSyntax) {
         guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
               let binding = variable.bindings.first, binding.accessorBlock == nil,
-              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
               variable.bindingSpecifier.tokenKind == .keyword(.var) else {
             throw SourceParseDiagnostic(message: "Put @Linked on a stored `var` of a @TLAModel struct that holds another "
                 + "model: `@Linked var chime = Chime()`.", source: declaration)
@@ -142,7 +143,7 @@ extension OwnedExpansion {
     private static func ownedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String, PatternBindingSyntax) {
         guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
               let binding = variable.bindings.first, binding.accessorBlock == nil,
-              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
               variable.bindingSpecifier.tokenKind == .keyword(.var) else {
             throw SourceParseDiagnostic(message: "Put @Owned on a stored `var` of a @TLAModel struct that holds another "
                 + "model: `@Owned private(set) var bell = Bell()`.", source: declaration)

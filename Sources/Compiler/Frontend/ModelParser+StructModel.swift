@@ -29,7 +29,6 @@ extension ModelParser {
         let helpers = try model.namedHelpers()
         try parser.registerHelperSignatures(helpers, in: model)
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
-        specification.preferredStart = authoredState.preferredStart
         specification.outputCases = input.effectBinding == nil ? nil : parser.outputCases
         if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.extremumDiagnostic ?? parser.enablednessDiagnostic
             ?? parser.linkedLibraryDiagnostic
@@ -85,15 +84,6 @@ private extension SwiftTLACheckedModel.Model {
 }
 
 extension ParserSession {
-    func preferredStart(_ fields: [AuthoredStateField]) throws -> [(field: String, value: StateExpr)] {
-        try fields.map { field in
-            guard let syntax = field.preferredInitial,
-                  let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type) else {
-                throw SourceParseDiagnostic(message: "The default start must supply a closed value for each field.", source: field.identifier)
-            }
-            return (field.name, expression)
-        }
-    }
 
     /// The struct's stored `var`s as State fields. Each starts at its written value, or at every member of `s` when
     /// written `#anyOf(s)`.
@@ -101,19 +91,8 @@ extension ParserSession {
         var binding = AuthoredStateBinding()
         binding.namesFieldsBare = true
         binding.typeName = StructModelSyntax.stateTypeName
-        // `filter` on a syntax collection rebuilds the tree without the other members, which moves every offset, so
-        // the members are filtered as an array and keep their authored positions.
-        let preference = Array(model.model.memberBlock.members).filter { member in
-            guard let variable = member.decl.as(VariableDeclSyntax.self),
-                  variable.modifiers.contains(where: { $0.name.text == "static" }),
-                  let binding = variable.bindings.first else { return false }
-            return binding.pattern.trimmedDescription == "initial" && binding.typeAnnotation?.type.trimmedDescription == "State"
-        }
-        let fields = try AuthoredStateField.read(members: model.stateFields + preference, ownerName: model.typeName,
+        let fields = try AuthoredStateField.read(members: model.stateFields + model.preferredStart, ownerName: model.typeName,
             source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName, model: model)
-        if !preference.isEmpty {
-            binding.preferredStart = try preferredStart(fields)
-        }
         binding.fields = try fields.map { field in
             let set = model.initialValues[field.name]
             if set != nil, field.initial != nil {
@@ -164,7 +143,7 @@ extension ParserSession {
             $0.name.sourceIdentifierName
         }.filter { _, overloads in
             overloads.contains { method in
-                method.modifiers.contains { $0.name.text == "mutating" }
+                StructModelSyntax.runsAsStatement(method)
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
                     && method.signature.effectSpecifiers?.asyncSpecifier == nil
@@ -189,7 +168,7 @@ extension ParserSession {
         }
         if let process = model.process {
             do {
-                try registerProcess(process, model: model, helpers: helpers, captures: captures, into: &components)
+                try registerProcess(process, model: model, into: &components)
             } catch let error as SourceParseDiagnostic {
                 components.diagnostics.append(error)
             } catch {
@@ -238,10 +217,10 @@ extension ParserSession {
                 components.diagnostics.append(error)
             }
         }
+        registerTurnAssertions(model, into: &components)
         for binding in model.refinements {
             do {
                 let refinement = try refinementMapping(binding)
-                components.generatedModelInstances.append(refinement.instance)
                 components.generatedRefinements.append(refinement.mapping)
                 for (path, offset) in refinement.locations {
                     declarationLocations.properties[path, default: []].append(offset)

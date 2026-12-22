@@ -6,8 +6,8 @@ import Testing
 struct BooleanBranchLoweringContractTests {
     @Test("Every branch constructor retains its operation and ordered operands")
     func acceptedConstructors() {
-        let first = IRExpr(operation: .checkingLevel, children: [])
-        let second = IRExpr(operation: .checkingDiameter, children: [])
+        let first = IRExpr(operation: .stringSet, children: [])
+        let second = IRExpr(operation: .typeParameterValues("Key"), children: [])
         let third = IRExpr(operation: .integerSet, children: [])
         let yes = StateExpr.value(.bool(true))
         let no = StateExpr.value(.bool(false))
@@ -26,8 +26,8 @@ struct BooleanBranchLoweringContractTests {
 
     @Test("A changed operation, missing child, or reversed order breaks the link")
     func rejectsMutations() {
-        let left = IRExpr(operation: .checkingLevel, children: [])
-        let right = IRExpr(operation: .checkingDiameter, children: [])
+        let left = IRExpr(operation: .stringSet, children: [])
+        let right = IRExpr(operation: .typeParameterValues("Key"), children: [])
         let source = StateExpr.and(.value(.bool(true)), .value(.bool(false)))
         let operands = [left, right]
         #expect(!BooleanBranchLoweringContract.matches(source: source,

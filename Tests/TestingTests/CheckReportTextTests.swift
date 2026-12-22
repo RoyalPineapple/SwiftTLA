@@ -112,4 +112,42 @@ struct CheckReportTextTests {
         #expect(overflow == RuntimeFailure(message: "arithmetic overflow", file: "/src/Fixtures.swift", line: 44))
         #expect(RuntimeFailure("Program crashed: Illegal instruction\n") == RuntimeFailure())
     }
+
+    @Test("a recovered check keeps its limit and says why it searched concrete states")
+    func recovered() {
+        let concrete = CheckReport(model: "Store", outcome: .held, claims: [:], claimsLeftOut: [], constraintsApplied: [],
+            fairnessAssumed: [], maximumStates: 1000, distinctStates: 12, transitions: 14, depth: 5, trace: nil, witnesses: [:])
+        let report = concrete.recovered(because: .discoveryStopped)
+        #expect(report.maximumStates == 1000)
+        #expect(report.recovery == CheckReport.Recovery(reason: .discoveryStopped))
+        #expect(report.reductionUnavailable == "concrete recovery: the model stopped while its linked members were explored")
+        #expect(report.checkerDefect == nil)
+        #expect(report.description.contains("""
+              State limit: 1000
+              Searched concrete states: the model stopped while its linked members were explored
+            """))
+    }
+
+    @Test("a witness that did not replay is a defect the check reports, and an ordinary recovery is not")
+    func checkerDefect() {
+        let concrete = CheckReport(model: "Store", outcome: .held, claims: [:], claimsLeftOut: [], constraintsApplied: [],
+            fairnessAssumed: [], maximumStates: 1000, distinctStates: 12, transitions: 14, depth: 5, trace: nil, witnesses: [:])
+        #expect(concrete.recovered(because: .replayFailed).checkerDefect == "SwiftTLA's linked classes disagreed with the "
+            + "concrete model. The result below comes from the concrete search. Please report this.")
+        #expect(concrete.recovered(because: .projectionFailed).checkerDefect == nil)
+        #expect(concrete.checkerDefect == nil)
+    }
+
+    @Test("a reduced check's count is labelled as explored keys, not reached states")
+    func exploredKeys() {
+        var report = CheckReport(model: "Store", outcome: .held, claims: [:], claimsLeftOut: [], constraintsApplied: [],
+            fairnessAssumed: [], maximumStates: 1_000_000, distinctStates: nil, transitions: 9, depth: 4, trace: nil,
+            witnesses: [:])
+        report.exploredKeys = 8
+        #expect(report.description.contains("""
+            Reached
+              Explored keys: 8, each a class of equivalent linked states, not a count of reached states
+              Transitions: 9
+            """))
+    }
 }

@@ -143,7 +143,10 @@ struct ExprReader {
                 if Name.unescaped(name) == "pendingDeliveries" {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
-                throw refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
+                var refusal = refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
+                // A sibling can declare the type before a dot, but no file gives a model a bare name.
+                refusal.definite = reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id
+                throw refusal
             }
             return value
         }

@@ -98,7 +98,7 @@ extension Gate {
         var pending: [(Int, FunctionDeclSyntax, AttributeSyntax)] = []
         var refinements: [Int: RefinementDeclaration] = [:]
         var result: [Int: CheckingDeclaration] = [:]
-        let readsPrevious = try checksReadPrevious(model.memberBlock)
+        let readsPrevious = checksReadPrevious(model.memberBlock)
         for (index, member) in model.memberBlock.members.enumerated() {
             if readsPrevious { try refusePreviousMember(member.decl) }
             guard let attributes = member.decl.asProtocol(WithAttributesSyntax.self)?.attributes else { continue }

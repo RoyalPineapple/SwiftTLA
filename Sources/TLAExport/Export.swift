@@ -95,7 +95,7 @@ extension Model {
                 // reduces a state graph by permutations of model values.
                 if !permutesModelValues(domain) { checks.primitiveSymmetries.insert(names.symmetries[index]) }
                 let set = try translate.fixed(domain, &assumed)
-                let group = TLA.call(TLAName("Permutations")!, [set])
+                let group = TLA.call(TLAName(known: "Permutations"), [set])
                 permutations = permutations.map { .infix(.union, $0, group) } ?? group
             }
             if let permutations { declarations.append(.define(names.symmetries[index], as: permutations)) }
@@ -469,7 +469,7 @@ extension Model {
         if translate.usesNone { declarations.insert(.constants([names.none]), at: 0) }
         var modules = translate.modules
         if !symmetries.isEmpty || !freeze.isEmpty { modules.insert(.tlc) }
-        let extending = modules.sorted().map { TLAName($0.rawValue)! }
+        let extending = modules.sorted().map { TLAName(known: $0.rawValue) }
         if translate.usesNone { checks.constants.append(.init(name: names.none, value: names.none.text)) }
         for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
             checks.constants.append(.init(name: token, value: text))

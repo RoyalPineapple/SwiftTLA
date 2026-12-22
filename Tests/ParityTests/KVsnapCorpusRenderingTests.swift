@@ -39,7 +39,7 @@ struct KVsnapCorpusRenderingTests {
         // Upstream Termination is eventual Done for every ProcSet member. The authored model
         // instantiates that process set with t1, t2 and t3.
         #expect(bundle.root.tla.contains("transactionIDs == {t1, t2, t3}"))
-        #expect(termination == #"Termination == <>(\A id \in transactionIDs : (IF id \in DOMAIN position THEN position[id] ELSE None) = "finished")"#)
+        #expect(termination == #"Termination == <>(\A id \in transactionIDs : (IF id \in DOMAIN position THEN position[id] ELSE None) = "Done")"#)
     }
 
     @Test("KVsnap generated exports retain resolved operations and all selected checks")

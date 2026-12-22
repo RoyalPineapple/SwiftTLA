@@ -44,7 +44,9 @@ The checked model's claim dependencies supply the inputs whose enabledness a pre
 
 If the declaration check cannot resolve a claim, for example because a sibling type is unavailable, the native parser still lowers its expression to determine dependencies. The machine continues to call the authored predicate. Unresolved invariant queries use machine context. An assumption-only module retains its lowered expressions so `evaluateAssumptions` can evaluate them in order, short-circuit and record printed values.
 
-A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. Compiler-scheduled assertions still use lowered expressions describing the point inside the turn where the assertion runs. Lowering may read a named helper against the entry state. Compilation rejects a declaration when a path to an assertion contains a helper read of a field already written on that path, including reads through another helper, a binding or a condition. Pass the current field as an explicit helper argument in that case.
+A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. An `assert` in a process turn is checked before the turn runs, because Swift stops the program where it fails. The machine still calls a generated copy of the author's step for this, in which each assertion reports its site, once for each combination of choices, so its reads follow the same writes as the turn. The author's method cannot report a false assertion without stopping, and a macro cannot change its body. When an assertion is false, the turn has no successor from that state, and the assertion's invariant reports it. A turn may assert directly or in a private helper with no result or attributes that it calls on its own line. Any other assertion it can reach is refused. A false assertion is reported even when only a full outbox keeps the turn from completing. A step body is ordinary Swift, so the Swift compiler checks its record field writes and constructors on the author's line. The attached macro leaves a body it cannot fully resolve to Swift and to the build plugin's module check. A bare name that is no property, parameter or `let` of the model, such as a global `var`, is refused by the attached macro in a step as in an action. A step that reads another type's `static var` is refused by the build plugin's module check, not by the attached macro, because the macro cannot tell that type from a sibling it cannot see. `#check` warns when the model has no current module-check record.
+
+Assertions in an `@Action` still use lowered expressions describing the point inside the step where the assertion runs. Lowering may read a named helper against the entry state. Compilation rejects a declaration when a path to such an assertion contains a helper read of a field already written on that path, including reads through another helper, a binding or a condition. Pass the current field as an explicit helper argument in that case.
 
 The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
 
@@ -97,6 +99,14 @@ Within these passes, `IRExpr` carries expressions from lowering through type che
 
 `IREvaluator` interprets IR expressions. Lowering uses it to evaluate closed expressions. The generated machine supplies the transitions explored by the native checker.
 
+## Retiring the native parser
+
+The target is one semantic authority with two outputs. Gate reads the SwiftTLA language and `CheckedModel` holds its meaning. The generated Swift machine runs the authored code for apps and `#check`, and TLAExport writes TLA+ from the same checked decisions. Process turns and authored claim getters already work this way.
+
+Choice branch source locations, assertion evaluation points in an `@Action` and output payload layouts still come from the native parser. They move into checked facts. The remaining action bodies, domains, helpers, initializers, unresolved sibling dependencies and refinement and temporal decisions move off the `ModelParser` and `TLASpec` path. The fallback code in `ModelParser+CheckedProcess.swift` and `ModelParser+Process.swift` is deleted as its consumers move. A declaration check and a module check that resolves siblings stay distinct.
+
+When the old compiler target is free, `Sources/GateCore` becomes Compiler and native generation becomes SwiftGeneration. Folders, package targets, imports, tests, the generator, scripts and documentation change together. The build plugin keeps its public name.
+
 ## Routing member outputs
 
 `Gate.ModelHeader` resolves each `@Outputs(of:)` handler against its member
@@ -130,8 +140,8 @@ procedure or process to which it belongs. Both readers use this enumeration
 for shorthand cases and qualified cases such as `Position.start`, including
 comparisons through `self.position`. The Swift case keeps its authored name,
 and the formal location uses the checked label, which accounts for
-`@TLAName` and name collisions. The terminal case `.finished` is a distinct
-location even when a step has that formal label.
+`@TLAName` and name collisions. The terminal case `.finished` always exports
+as `"Done"`. A step whose formal label is `Done` is refused.
 A suspended procedure keeps both its Swift name and its formal name from
 `@TLAName`. Its frame records where the caller resumes, even when every
 turn in the procedure is implicit. The [linked procedure test](../Tests/SwiftTLATests/Frontend/FramedLinkedProcedureTests.swift)
@@ -154,7 +164,9 @@ binds to its actual service, even through forwarding members. One-way sends
 and directed requests share that service's physical inbox. The binding layout
 uses an existing output wire or allocates a reply wire for awaited calls. In the
 [Inventory example](../Tests/TestingTests/DirectedCallsFixtures.swift), a
-failed reservation sets `answered` to true and `reserved` to false together.
+failed reservation sets `answered` to true and `reserved` to false together. With two
+one-shot callers, [the schedule test](../Tests/TestingTests/DirectedScheduleTests.swift)
+expects 31 states, 44 labeled edges and 38 complete schedules.
 
 TLAExport follows the same checked order. Starting at `count = 3`, a turn
 that runs `count += 1`, `observed = count`, then `count += observed` publishes

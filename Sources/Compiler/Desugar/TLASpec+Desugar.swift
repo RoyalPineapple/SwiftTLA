@@ -36,8 +36,7 @@ extension TLASpec {
     var actionConstraints = actionConstraints
     var formalOperatorDefinitions = formalOperatorDefinitions
 
-    // An action clears the requests and appends to them below. A process step assigns its whole list once: the parser
-    // wrote it so (`ProcessStepRequests`).
+    // An action clears the requests and appends to them below. A process turn runs the author's method, which records its own.
     if let cases = outputCases {
       guard actions.isEmpty else {
         throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",
@@ -77,8 +76,7 @@ extension TLASpec {
           resolved,
           processNames: resolved.exportedProcessNames(enclosingVariables: variables),
           enclosingStateNames: enclosingStateNames,
-          formalOperatorDefinitions: formalOperatorDefinitions,
-          enumerateInitialControl: !initialInvariantSelections.isEmpty
+          formalOperatorDefinitions: formalOperatorDefinitions
         )
         if !variables.isEmpty, algorithm.model.processes.isEmpty, algorithm.model.procedures.isEmpty {
           let completeVariables = variables + lowered.variables
@@ -122,23 +120,16 @@ extension TLASpec {
       imports: imports,
       importConfigurations: importConfigurations,
       moduleInstances: moduleInstances,
-      refinements: refinements,
       symmetrySets: symmetrySets,
       sourceAlgorithms: sourceAlgorithms
     )
     lowered.checkedActionInputs = checkedActionInputs
     lowered.actionConstraints = actionConstraints
     lowered.parameters = parameters
-    lowered.checkingRegisters = checkingRegisters
-    lowered.publicActionDeclarations = publicActionDeclarations
     lowered.stateViews = stateViews
-    lowered.validationScenarios = validationScenarios
-    lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements
     lowered.fairnessProfiles = fairnessProfiles
-    lowered.initialInvariantSelections = initialInvariantSelections
     lowered.algorithmPhase = .lowered
-    lowered.preferredStart = preferredStart
     return lowered
   }
 

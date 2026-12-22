@@ -82,5 +82,27 @@ class LanguageInventoryTests(unittest.TestCase):
         self.assertIn("language observations[0]: requires sha256", errors)
 
 
+class SourceAnchorTests(unittest.TestCase):
+    def anchor_errors(self, sources):
+        language = {"cases": [{"id": "T02", "sources": sources}]}
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "Reader.swift").write_text(
+                "func lateWhen() {}\n// A guard must come first.\n", encoding="utf-8")
+            errors = []
+            checker["check_source_anchors"](directory, language, errors)
+            return errors
+
+    def test_present_symbols_and_phrases_pass(self):
+        self.assertEqual(self.anchor_errors(["Reader.swift#lateWhen", "Reader.swift#guard must come", "Reader.swift"]), [])
+
+    def test_missing_files_symbols_and_partial_words_are_rejected(self):
+        errors = self.anchor_errors(["Gone.swift#lateWhen", "Reader.swift#parseLeaf", "Reader.swift#late"])
+        self.assertEqual(errors, [
+            "language case T02: source Gone.swift#lateWhen: file does not exist",
+            "language case T02: source Reader.swift#parseLeaf: 'parseLeaf' does not appear in the file",
+            "language case T02: source Reader.swift#late: 'late' does not appear in the file",
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()

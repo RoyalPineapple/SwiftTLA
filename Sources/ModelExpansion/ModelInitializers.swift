@@ -177,13 +177,8 @@ extension ModelExpansion {
                 assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")
                 continue
             }
-            let arguments = (member.configuration ?? []).map { argument in
-                let value = switch argument.value {
-                case .field(let field): "_swiftTLAConfiguration.`\(field)`"
-                case .literal(let literal): literal
-                }
-                return "\(argument.label): \(value)"
-            } + member.bindings.map { "\($0.label): \\Self.$\($0.target)" }
+            let arguments = (member.configuration ?? []).map { $0.swift(reading: "_swiftTLAConfiguration") }
+                + member.bindings.map { "\($0.label): \\Self.$\($0.target)" }
             assignments.append("self.`_\(member.handle)` = \(member.typeName)(\(arguments.joined(separator: ", ")))")
         }
         if let position = storage.position {

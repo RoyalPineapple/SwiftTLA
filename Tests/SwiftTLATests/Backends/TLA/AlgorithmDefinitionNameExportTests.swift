@@ -21,7 +21,7 @@ struct AlgorithmDefinitionNameExportTests {
         let action = try turn.definition("advance")
         #expect(action.contains("count' = Increment(count)"))
         #expect(action.components(separatedBy: "Increment(count)").count == 2)
-        #expect(action.contains(#"position' = "finished""#))
+        #expect(action.contains(#"position' = "Done""#))
         #expect(try turn.definition(turn.safety("advance")) == #"position = "advance" => Increment_defined(count)"#)
         let failure = try turn.definition(turn.failure("advance"))
         let report = try #require(failure.split(separator: "(").first)

@@ -27,7 +27,7 @@ struct ProcedureProjection: Sendable, Equatable {
             }
         }
         guard defaults[stack] == .tuple([]) else { throw failure }
-        let terminal = Model.Process.terminalLabel(CompilerControlSymbol.done.rawValue, among: process.positions.cases.dropLast().map(\.text))
+        let terminal = Model.Process.finished
         var active: [String: [String: TLAValue]] = [:]
         for (index, turn) in plan.turns.enumerated() {
             guard turn.frame != nil else { continue }

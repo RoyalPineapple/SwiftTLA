@@ -321,13 +321,7 @@ extension SwiftBackend {
         var memberConfigurations = Dictionary(uniqueKeysWithValues: system.members.compactMap { member in
             member.configuration.map { arguments in
                 (member.handle, "configuration: { _configuration in \(member.typeName).Configuration("
-                    + arguments.map { argument in
-                        let value = switch argument.value {
-                        case .field(let field): "_configuration.\(name(field))"
-                        case .literal(let literal): literal
-                        }
-                        return "\(argument.label): \(value)"
-                    }.joined(separator: ", ") + ") },")
+                    + arguments.map { $0.swift(reading: "_configuration") }.joined(separator: ", ") + ") },")
             }
         })
         if system.own?.carriesConfiguration == true {

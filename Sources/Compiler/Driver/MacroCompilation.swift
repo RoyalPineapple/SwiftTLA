@@ -13,7 +13,6 @@ package struct GeneratedSurface: Sendable {
     package var implementationDependencies: [String: String]?
     /// The model is an enum namespace whose generated machine is the nested `Machine`.
     package var namespace = false
-    package var hasPublicActionDeclarations = false
     /// One case per formal action. Keep the Swift identifier exactly as declared,
     /// including any backticks needed when the generated machine references it.
     package struct ActionCase: Sendable, Equatable {
@@ -43,8 +42,6 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
-    /// The authored arguments of each `Expect`, by name.
-    package var publicActionArguments: [String: String] = [:]
     /// Set when the model is the own part of a model with members: its machine is `OwnMachine`, the box `self` of the
     /// model's `Machine`.
     package var isOwnPart = false
@@ -73,6 +70,8 @@ package struct GeneratedSurface: Sendable {
         /// Whether a stored property's written start calls `#anyOf`. Swift evaluates that start in every initializer of
         /// the struct, the loading one too, so the machine gives it a value to choose.
         package var defaultsChoose = false
+        /// The struct declares `static var initial: State`, the start of `makeMachine()`.
+        package var hasPreferredStart = false
         /// The struct has generic parameters, where Swift allows no static stored property.
         package var isGeneric = false
         /// A sibling-dependent declaration cannot rule out queries in a returned value.
@@ -205,10 +204,7 @@ package final class MacroCompilation: Sendable {
         for predicate in program.behavior.temporalProperties.flatMap({ $0.expression.predicates }) {
             ids.formUnion(predicate.enabledActions)
         }
-        for mapping in program.refinements.flatMap({ $0.variableMappings }) {
-            ids.formUnion(mapping.query.enabledActions)
-        }
-        for mapping in program.generatedRefinements.flatMap({ $0.parameters + $0.state }) {
+        for mapping in program.generatedRefinements.flatMap(\.state) {
             ids.formUnion(mapping.value.enabledActions)
         }
         for condition in program.behavior.fairness {
@@ -521,10 +517,8 @@ package final class MacroCompilation: Sendable {
 
     var branchLocations: [Int: String] { surface.branchLocations }
     var supportsPublicActions: Bool {
-        hasPublicActionDeclarations || (namespace && authoredHeader?.actions != nil && !api.actions.isEmpty)
+        namespace && authoredHeader?.actions != nil && !api.actions.isEmpty
     }
-    var hasPublicActionDeclarations: Bool { surface.hasPublicActionDeclarations }
-    var publicActionArguments: [String: String] { surface.publicActionArguments }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
     /// Every record the model declares is stored as the author's own struct.
     var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecordFields.keys) }
@@ -669,9 +663,6 @@ package enum SwiftBackend {
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }
-        }
-        if compilation.hasPublicActionDeclarations {
-            declarations.append("typealias Expect = \(raw: compilation.machineName).Expect")
         }
         let queries = emitter.queries.owner
         if !queries.isEmpty { declarations += try nativeDeclarations(queries) }

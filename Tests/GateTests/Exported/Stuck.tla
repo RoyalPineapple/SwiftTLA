@@ -12,10 +12,10 @@ go ==
     /\ position = "go"
     /\ ready
     /\ ready' = FALSE
-    /\ position' = "finished"
+    /\ position' = "Done"
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -26,5 +26,5 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(go)
 
 TypeOK ==
     /\ ready \in BOOLEAN
-    /\ position \in {"go", "finished"}
+    /\ position \in {"go", "Done"}
 ====

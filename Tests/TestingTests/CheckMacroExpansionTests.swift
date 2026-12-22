@@ -2,6 +2,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
+import SwiftTLA
 import SwiftTLAModelPluginMacro
 import Testing
 
@@ -46,6 +47,13 @@ struct CheckMacroExpansionTests {
         let child = #"named: "DraftSave", claims: [], failing: [], view: nil, fairness: nil, maximumStates: 64, "#
             + "{ try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
         #expect(expanded.ranges(of: child).count == 3)
+    }
+
+    @Test("without maximumStates: the expansion passes defaultCheckStateLimit")
+    func defaultLimit() throws {
+        let expanded = try expand("#check(TicketOffice.self)")
+        let limit = try #require(expanded.firstMatch(of: /maximumStates: ([0-9_]+)/)?.1)
+        #expect(Int(limit.filter { $0 != "_" }) == defaultCheckStateLimit)
     }
 
     @Test("claims are copied as their Swift names")

@@ -49,6 +49,15 @@ package enum WiredSystemSyntax {
         package struct ConfigurationArgument {
             package let label: String
             package let value: ConfigurationValue
+
+            /// The argument in Swift, `label: value`, reading a system field from `configuration`.
+            package func swift(reading configuration: String) -> String {
+                let swiftValue = switch value {
+                case .field(let field): "\(configuration).`\(field)`"
+                case .literal(let literal): literal
+                }
+                return "\(label): \(swiftValue)"
+            }
         }
 
         package enum ConfigurationValue {

@@ -34,7 +34,7 @@ struct PositionProjectionTests {
             let selected = Set(population.map(TLAValue.int))
             let checked = try key([
                 "selected": .set(selected),
-                "position": .function(Dictionary(uniqueKeysWithValues: selected.map { ($0, .string("finished")) })),
+                "position": .function(Dictionary(uniqueKeysWithValues: selected.map { ($0, .string("Done")) })),
                 "visited": .function(Dictionary(uniqueKeysWithValues: selected.map { ($0, .bool(true)) }))
             ])
             let mapped = try CanonicalBinaryState.mappingPosition(checked, projection)
@@ -47,11 +47,11 @@ struct PositionProjectionTests {
         let scenario = try #require(try ConfiguredProcessMachine.scenarios().first)
         let projection = try #require(try renderCorpusValidation(scenario).positionProjection)
         for member in [TLAValue.int(0), .string("finished"), .constant("Done")] {
-            let input = try key(["position": .function([member: .string("finished")]), "other": .string("finished")])
+            let input = try key(["position": .function([member: .string("Done")]), "other": .string("finished")])
             let expected = try key(["pc": .function([member: .string("Done")]), "other": .string("finished")])
             #expect(try CanonicalBinaryState.mappingPosition(input, projection) == expected)
         }
-        let trace = try projection.traceBindings(["position": ["finished": "finished"], "other": "finished"], at: 1)
+        let trace = try projection.traceBindings(["position": ["finished": "Done"], "other": "finished"], at: 1)
         #expect(trace["pc"] as? [String: String] == ["finished": "Done"])
         #expect(trace["other"] as? String == "finished")
         #expect(throws: TLCTraceError.invalidState(1)) {
@@ -112,7 +112,7 @@ extension PositionProjectionTests {
         let projection = try #require(run.positionProjection)
         #expect(run.actions.contains { $0.sourceName == "procedure.copy.enter" && $0.emittedBaseName == "enter" })
         var machine = try #require(try scenario.initialMachines().first)
-        for (index, label) in ["start", "enter", "finished", "finished_"].enumerated() {
+        for (index, label) in ["start", "enter", "finished", "Done"].enumerated() {
             let input = index == 0 ? 0 : 7
             let output = index < 2 ? 0 : 7
             let fields: [String: TLAValue] = ["input": .int(input), "output": .int(output), "position": .string(label)]

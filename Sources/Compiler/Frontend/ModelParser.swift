@@ -65,14 +65,13 @@ package struct DeclarationLocations: Sendable {
         let end = path.range(of: " → ")?.lowerBound ?? path.endIndex
         var key = String(path[..<end])
         guard key.hasPrefix("invariants.") || key.hasPrefix("reachabilityProperties.")
-            || key.hasPrefix("temporalProperties.") || key.hasPrefix("refinements.")
-            || key.hasPrefix("generatedModelInstances.") || key.hasPrefix("generatedRefinements.")
-            || key.hasPrefix("validation.") || key.hasPrefix("fairnessProfiles.") else { return nil }
+            || key.hasPrefix("temporalProperties.") || key.hasPrefix("generatedRefinements.")
+            || key.hasPrefix("fairnessProfiles.") else { return nil }
         while true {
             if let offsets = properties[key] {
                 return offsets.count == 1 ? offsets[0] : nil
             }
-            guard key.hasPrefix("refinements.") || key.hasPrefix("generatedRefinements."),
+            guard key.hasPrefix("generatedRefinements."),
                   let dot = key.lastIndex(of: ".") else { return nil }
             key = String(key[..<dot])
         }
@@ -147,7 +146,6 @@ package final class ParserSession {
             case recursiveOperator(String)
             /// A closure parameter of a helper function: an operator parameter of its definition.
             case operatorParameter(String, arity: Int)
-            case checkingScope
         }
 
         private struct Binding: Sendable {
@@ -175,12 +173,6 @@ package final class ParserSession {
 
         private init(bindings: [Binding]) {
             self.bindings = bindings
-        }
-
-        func isCheckingScope(_ reference: DeclReferenceExprSyntax) -> Bool {
-            guard let binding = bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true }),
-                  case .checkingScope = binding.meaning else { return false }
-            return true
         }
 
         func value(for reference: DeclReferenceExprSyntax) -> StateExpr? {
@@ -377,20 +369,12 @@ package final class ParserSession {
             let authored: AuthoredSwiftType?
             let input: ExprSyntax
             let isDomain: Bool
-
-            /// The field is a `TotalMap`, whose reads need no unwrap.
-            var isTotalMap: Bool {
-                if case .totalMap? = authored { return true }
-                return false
-            }
         }
         package init() {}
         /// A struct model names its own properties without a receiver: `msgs`, not `state.msgs`.
         var namesFieldsBare = false
         var typeName: String?
         var fields: [Field] = []
-        /// The default start: each field's closed expression, which the lowerer folds.
-        var preferredStart: [(field: String, value: StateExpr)]?
     }
 
     let authoredState: AuthoredStateBinding
@@ -415,6 +399,14 @@ package final class ParserSession {
         let name = token.sourceIdentifierName
         guard let field = fields.first(where: { $0.field.name.utf8.elementsEqual(name.utf8) }) else { return nil }
         return (field.field.name, field.type)
+    }
+
+    private func generatedFieldName(_ expression: ExprSyntax) -> String? {
+        guard let keyPath = expression.as(KeyPathExprSyntax.self),
+              keyPath.root == nil, keyPath.components.count == 1,
+              let field = keyPath.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
+              field.genericArgumentClause == nil else { return nil }
+        return field.declName.baseName.sourceIdentifierName
     }
 
     var sourceScope = TypedFacadeScope.empty
@@ -446,12 +438,12 @@ package final class ParserSession {
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
     /// The helper functions the model calls, by name. Set before the walk starts and not changed by it.
     var helperSignatures: [String: HelperSignature] = [:]
-    /// The linked instances called by the helper currently being decoded, or nil outside a helper body.
-    var helperLibraryDependencies: Set<String>?
+    /// Whether the walk is inside a helper body.
+    var isDecodingHelper = false
 
     /// Swift model bodies and pure helpers use Swift indexing and collection operations. In these bodies,
     /// `values[0]` selects formal sequence element 1, and dictionary reads unwrap with `!`.
-    var decodesHelperBody: Bool { helperLibraryDependencies != nil || authoredState.namesFieldsBare }
+    var decodesHelperBody: Bool { isDecodingHelper || authoredState.namesFieldsBare }
 
     /// Every input of the walk. A whole model is parsed through `ModelParser.parse(_:)`; parser tests decode one
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.
@@ -1046,7 +1038,6 @@ package final class ParserSession {
         scope: TypedFacadeScope,
         expectedEnumType: String? = nil
     ) -> StateExpr? {
-        if let checking = decodeCheckingExpression(expression, scope: scope) { return checking }
         if let domain = builtinDomain(expression, scope: scope) { return domain.value }
         // Resolve the complete owner before a local enum named Int can claim Swift.Int.min or .max.
         if let integer = decodeSwiftIntegerBound(expression, scope: scope) { return .value(.int(integer)) }
@@ -2002,7 +1993,6 @@ package final class ParserSession {
             default: break
             }
         }
-        if let checking = decodeCheckingExpression(expression, scope: scope) { return checking }
         if let enabled = decodeStepEnabledness(expression, scope: scope) { return enabled }
         if let array = expression.as(ArrayExprSyntax.self) {
             // Plain Swift: `[Outcome.prepared, .aborted]` takes its element type from the first element, as Swift does.
@@ -2498,11 +2488,6 @@ package final class ParserSession {
         if let field = authoredField(expression, scope: scope) { return field.1 }
         if effectObservation(expression, scope: scope) != nil { return .bool }
         if let domain = builtinDomain(expression, scope: scope) { return domain.type }
-        if let checking = decodeCheckingExpression(expression, scope: scope) {
-            if case .checkingLevel = checking { return .int }
-            if case .checkingDiameter = checking { return .int }
-            return .bool
-        }
         if decodeStepEnabledness(expression, scope: scope) != nil { return .bool }
         let expression = unparenthesized(expression)
         if decodesHelperBody, let payload = oneOfPayloadValueType(expression, scope: scope) { return payload }

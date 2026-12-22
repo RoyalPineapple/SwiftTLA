@@ -164,20 +164,6 @@ struct Lowerer {
     }
 
     mutating func lower() throws -> CompiledSemantics {
-        guard spec.checkingRegisters.allSatisfy({ !$0.reference.name.isEmpty }),
-              Set(spec.checkingRegisters.map(\.reference)).count == spec.checkingRegisters.count,
-              Set(spec.checkingRegisters.map { $0.reference.name }).count == spec.checkingRegisters.count else {
-            throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "checkingRegisters",
-                expected: "distinct register declarations and nonempty source names",
-                actual: "duplicate or unnamed register declaration",
-                nextSafeAction: "Give every checking register a distinct, nonempty name.")
-        }
-        var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
-        if !spec.checkingRegisters.isEmpty { requiredStandardModules.insert(.tlc) }
-        for (declaration, register) in zip(spec.checkingRegisters, layout.checkingRegisters) {
-            checkingRegisterInitializations[register.id] = try lower(declaration.initial,
-                at: "checkingRegisters.\(declaration.reference.name).initial", scope: rootScope)
-        }
         guard spec.parameters.allSatisfy({ !$0.reference.name.isEmpty }),
               Set(spec.parameters.map(\.reference)).count == spec.parameters.count,
               Set(spec.parameters.map { $0.reference.name }).count == spec.parameters.count else {
@@ -246,12 +232,6 @@ struct Lowerer {
             }
             return (id: entry.id, name: property.name, body: body)
         }
-        guard spec.initialInvariantSelections.isEmpty else {
-            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .binding,
-                path: "initialStates", expected: "starting states written as initial values",
-                actual: "starting states selected by an invariant",
-                nextSafeAction: "Write the starting states in `init` with `#anyOf`.")
-        }
         let temporalBodies = try zip(spec.temporalProperties, layout.temporalProperties).map { property, declaration in
             var scope = rootScope
             let path = "temporalProperties.\(property.name)"
@@ -293,7 +273,7 @@ struct Lowerer {
             guard let id = layout.moduleInstanceID(named: instance.name) else {
                 throw diagnostic(path: "moduleInstances[\(offset)].declaration")
             }
-            let arguments = try spec.instanceArguments(for: instance).enumerated().map { argumentOffset, argument in
+            let arguments = try instance.arguments.enumerated().map { argumentOffset, argument in
                 CompiledModuleArgument(
                     parameter: argument.parameter,
                     value: try lower(
@@ -411,7 +391,6 @@ struct Lowerer {
         var transitionScope = rootScope
         transitionScope.allowsNextState = true
         let actionConstraints = try clauses(spec.actionConstraints, named: "actionConstraint", in: transitionScope)
-        let scenarios = try lowerValidationScenarios(spec)
         let viewNames = spec.stateViews.map(\.name)
         guard Set(viewNames).count == viewNames.count, viewNames.allSatisfy({ !$0.isEmpty }) else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "views",
@@ -436,8 +415,7 @@ struct Lowerer {
             behavior: .init(
                 checkDeadlock: spec.checkDeadlock,
                 parameterDomains: parameterDomains,
-                checkingRegisterInitializations: checkingRegisterInitializations,
-                namedViews: namedViews, validationScenarios: scenarios,
+                namedViews: namedViews,
                 initializations: orderedInitializations,
                 actions: actions,
                 enabledActionIndices: enabledActions.indices,
@@ -454,161 +432,15 @@ struct Lowerer {
         )
     }
 
-    private mutating func lowerValidationScenarios(_ spec: TLASpec) throws -> [CompiledValidationScenario] {
-        func invalid(_ name: String, _ actual: String) -> CompilationDiagnostic {
-            .init(code: .unknownReference, stage: .binding, path: "validation.\(name)",
-                expected: "complete, unique model-owned bindings and property expectations", actual: actual,
-                nextSafeAction: "Bind every parameter once and reference only properties registered in this model.")
-        }
-        let names = spec.validationScenarios.map(\.name)
-        guard names.allSatisfy({ !$0.isEmpty }), Set(names).count == names.count else {
-            throw invalid("declarations", "duplicate or empty scenario name")
-        }
-        let actionNames = spec.publicActionDeclarations.map(\.reference.name)
-        guard actionNames.allSatisfy({ !$0.isEmpty }), Set(actionNames).count == actionNames.count else {
-            throw invalid("declarations", "duplicate or empty public action expectation name")
-        }
-        let profileNames = spec.fairnessProfiles.map(\.name)
-        guard profileNames.allSatisfy({ !$0.isEmpty }), Set(profileNames).count == profileNames.count else {
-            throw invalid("fairness", "duplicate or empty fairness profile name")
-        }
-        let parameters = Set(spec.parameters.map(\.reference))
-        let properties = layout.properties
-        let propertyReferences = properties.compactMap(\.reference)
-        guard Set(propertyReferences).count == propertyReferences.count else {
-            throw invalid("declarations", "duplicate property registration")
-        }
-        var scenarios: [CompiledValidationScenario] = []
-        for scenario in spec.validationScenarios {
-            guard scenario.propertySelections.count <= 1, scenario.deadlockSelections.count <= 1,
-                  scenario.behaviorSelections.count <= 1,
-                  scenario.fairnessProfileSelections.count <= 1,
-                  scenario.checkingModeSelections.count <= 1,
-                  scenario.symmetrySelections.count <= 1,
-                  scenario.viewSelections.count <= 1 else {
-                throw invalid(scenario.name, "duplicate check selection")
-            }
-            if let mode = scenario.checkingModeSelections.first,
-               case .simulation(let traces, let maximumDepth) = mode,
-               (traces <= 0 || maximumDepth <= 0) {
-                throw invalid(scenario.name, "simulation traces and maximumDepth must be positive")
-            }
-            let fairnessProfileIndex = try scenario.fairnessProfileSelections.first.map { selected in
-                guard let index = spec.fairnessProfiles.firstIndex(where: { $0.reference == selected }) else {
-                    throw invalid(scenario.name, "foreign or unregistered fairness profile")
-                }
-                guard scenario.behaviorSelections.first != .initialAndNext else {
-                    throw CompilationDiagnostic(code: .unsupportedFairnessProfile, stage: .validation,
-                        path: "validation.\(scenario.name).fairness",
-                        expected: "specification behavior for a selected fairness profile",
-                        actual: "initialAndNext",
-                        nextSafeAction: "Remove the profile or use specification behavior.")
-                }
-                return index
-            }
-            let selectedSymmetry: SymmetrySet?
-            if let reference = scenario.symmetrySelections.first {
-                guard let symmetry = spec.symmetrySets.first(where: { $0.reference == reference }) else {
-                    throw invalid(scenario.name, "foreign or unregistered symmetry selection")
-                }
-                selectedSymmetry = symmetry
-            } else {
-                selectedSymmetry = nil
-            }
-            let interactions = scenario.publicActionSelections
-            guard Set(interactions).count == interactions.count,
-                  Set(interactions).isSubset(of: Set(spec.publicActionDeclarations.map(\.reference))) else {
-                throw invalid(scenario.name, "duplicate or foreign public action expectation")
-            }
-            let selectedReferences = scenario.propertySelections.first
-            if let selectedReferences {
-                guard Set(selectedReferences).count == selectedReferences.count,
-                      Set(selectedReferences).isSubset(of: Set(propertyReferences)) else {
-                    throw invalid(scenario.name, "duplicate or foreign selected property")
-                }
-            }
-            let checks = Set(properties.filter { property in
-                selectedReferences.map { selected in property.reference.map(selected.contains) ?? false } ?? true
-            }.map(\.id))
-            if let mode = scenario.checkingModeSelections.first, case .simulation = mode {
-                let unsupported = properties.filter {
-                    checks.contains($0.id) && $0.declaration.kind != .invariant
-                        && $0.declaration.kind != .temporalProperty
-                }.map(\.declaration.name)
-                guard unsupported.isEmpty else {
-                    throw invalid(scenario.name, "simulation cannot sample selected checks: \(unsupported.sorted().joined(separator: ", "))")
-                }
-                guard scenario.expectations.allSatisfy({ $0.expected == .violated }),
-                      scenario.deadlockExpectations.allSatisfy({ $0 == .violated }) else {
-                    throw invalid(scenario.name, "simulation cannot establish a satisfied expectation")
-                }
-            }
-            if selectedSymmetry != nil {
-                let stepRefinements = Set(spec.generatedRefinements.filter { $0.behavior == .initialAndNext }.map(\.name))
-                let unsupported = properties.filter {
-                    checks.contains($0.id) && ($0.declaration.kind == .temporalProperty
-                        || ($0.declaration.kind == .refinement && !stepRefinements.contains($0.declaration.name)))
-                }.map(\.declaration.name)
-                guard unsupported.isEmpty else {
-                    throw CompilationDiagnostic(code: .unsupportedSymmetryReduction, stage: .validation,
-                        path: "validation.\(scenario.name).symmetry", expected: "safety-only selected checks",
-                        actual: unsupported.sorted().joined(separator: ", "),
-                        nextSafeAction: "Remove the symmetry selection or run temporal and refinement checks unreduced.")
-                }
-            }
-            let checkDeadlock = scenario.deadlockSelections.first ?? spec.checkDeadlock
-            let references = scenario.bindings.map(\.parameter)
-            guard Set(references) == parameters, references.count == parameters.count else {
-                throw invalid(scenario.name, "missing, duplicate, or foreign parameter binding")
-            }
-            let expectedProperties = scenario.expectations.map(\.property)
-            guard Set(expectedProperties).count == expectedProperties.count,
-                  Set(expectedProperties).isSubset(of: Set(selectedReferences ?? propertyReferences)),
-                  scenario.deadlockExpectations.count <= 1,
-                  scenario.deadlockExpectations.isEmpty || checkDeadlock else {
-                throw invalid(scenario.name, "duplicate, unregistered, or disabled check expectation")
-            }
-            var bindings: [BinderID: IRExpr] = [:]
-            for binding in scenario.bindings {
-                guard let parameter = layout.parameters.first(where: { $0.reference == binding.parameter }) else {
-                    throw invalid(scenario.name, "foreign parameter binding")
-                }
-                let value = try lower(binding.value, at: "validation.\(scenario.name).\(binding.parameter.name)", scope: rootScope)
-                let parameterBinders = Set(layout.parameters.map(\.binder))
-                var pending = [value]
-                while let expression = pending.popLast() {
-                    switch expression.operation {
-                    case .boundValue(let binder) where parameterBinders.contains(binder):
-                        throw invalid(scenario.name, "scenario bindings require closed values without state, parameter, or operator dependencies")
-                    case .stateVariable, .operatorReference, .enabledAction, .call:
-                        throw invalid(scenario.name, "scenario bindings require closed values without state, parameter, or operator dependencies")
-                    default: pending.append(contentsOf: expression.children)
-                    }
-                }
-                bindings[parameter.binder] = value
-            }
-            let violations = Set(scenario.expectations.compactMap { $0.expected == .violated ? $0.property : nil })
-            let expectedViolations = Set(properties.compactMap { property in
-                property.reference.map(violations.contains) == true ? property.id : nil
-            })
-            var expectations = Dictionary(uniqueKeysWithValues: checks.map { ($0, ValidationExpectation.satisfied) })
-            for property in expectedViolations { expectations[property] = .violated }
-            let deadlock = checkDeadlock ? scenario.deadlockExpectations.first ?? .satisfied : nil
-            scenarios.append(.init(publicActionNames: interactions.map(\.name), name: scenario.name, displayLabel: scenario.displayLabel,
-                bindings: bindings, expectations: expectations, deadlockExpectation: deadlock,
-                behavior: scenario.behaviorSelections.first ?? .specification,
-                checkingMode: scenario.checkingModeSelections.first ?? .exhaustive,
-                symmetry: selectedSymmetry, fairnessProfileIndex: fairnessProfileIndex,
-                view: try scenario.viewSelections.first.map {
-                    try lower($0, at: "validation.\(scenario.name).view", scope: rootScope)
-                }))
-        }
-        return scenarios
-    }
-
     private func lowerFairnessProfiles(
         _ profiles: [FairnessProfileDecl], base: [CompiledFairnessCondition]
     ) throws -> [CompiledFairnessProfile] {
+        let profileNames = profiles.map(\.name)
+        guard profileNames.allSatisfy({ !$0.isEmpty }), Set(profileNames).count == profileNames.count else {
+            throw CompilationDiagnostic(code: .unsupportedFairnessProfile, stage: .binding, path: "fairnessProfiles",
+                expected: "unique nonempty fairness profile names", actual: "a duplicate or empty profile name",
+                nextSafeAction: "Give each fairness profile its own name.")
+        }
         let grouped = Set(base.flatMap { condition -> [ActionID] in
             if case .eachActionGroup(let group) = condition.scope { return group.members.map(\.action) }
             return []
@@ -1012,32 +844,6 @@ struct Lowerer {
                     }
                     lowered.append(.init(expression: .boundValue(parameter.binder), operatorReferences: [],
                         bindingReferences: [parameter.binder]))
-                    }()
-                case .checkingRegister(let reference), .setCheckingRegister(let reference, _):
-                    try { () throws in
-                    guard let register = layout.checkingRegisters.first(where: { $0.reference == reference }) else {
-                        throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
-                            expected: "a checking register owned by this model",
-                            actual: "foreign or undeclared register '\(reference.name)'",
-                            nextSafeAction: "Refer to a checking register attached to this model.")
-                    }
-                    requiredStandardModules.insert(.tlc)
-                    if case .setCheckingRegister(_, let value) = expression {
-                        scheduleUnary(value, at: path, scope: scope,
-                            operation: .setCheckingRegister(register.id), on: &tasks)
-                    } else {
-                        lowered.append(.init(expression: .init(operation: .checkingRegister(register.id), children: []), operatorReferences: []))
-                    }
-                    }()
-                case .checkingLevel:
-                    try { () throws in
-                    requiredStandardModules.insert(.tlc)
-                    lowered.append(.init(expression: .init(operation: .checkingLevel, children: []), operatorReferences: []))
-                    }()
-                case .checkingDiameter:
-                    try { () throws in
-                    requiredStandardModules.insert(.tlc)
-                    lowered.append(.init(expression: .init(operation: .checkingDiameter, children: []), operatorReferences: []))
                     }()
                 case .controlLocation(let reference):
                     try { () throws in

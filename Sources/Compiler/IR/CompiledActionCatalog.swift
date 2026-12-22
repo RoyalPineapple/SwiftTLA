@@ -49,12 +49,6 @@ package struct CompiledActionCatalog: RandomAccessCollection, Sendable {
         })
     }
 
-    mutating func outlineGuards(checkingRegisters: Bool) {
-        for index in entries.indices where entries[index].guardOutlining == nil {
-            entries[index].guardOutlining = GuardOutlining(entries[index], checkingRegisters: checkingRegisters)
-        }
-    }
-
     mutating func resolveNames(reserving names: Set<String>, preservingDirectNext: Bool) {
         var used = names.union(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint"])
         if contains(where: \.isTermination) { used.insert("Terminating") }
@@ -127,7 +121,6 @@ package struct CompiledAction: Sendable {
     package let isTermination: Bool
     package let bindings: [CompiledActionBinding]
     package let body: IRAction
-    package fileprivate(set) var guardOutlining: GuardOutlining?
 
     fileprivate func replacing(bindings: [CompiledActionBinding], body: IRAction) -> Self {
         .init(id: id, declaration: declaration, renderedName: renderedName, isTermination: isTermination,

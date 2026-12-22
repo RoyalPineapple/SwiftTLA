@@ -5,7 +5,7 @@ extension SwiftEmitter {
     mutating func assumptionMembers() throws -> [DeclSyntax] {
         guard program.layout.variables.isEmpty, program.behavior.actions.isEmpty,
               program.behavior.invariants.isEmpty, program.behavior.reachabilityProperties.isEmpty,
-              program.behavior.temporalProperties.isEmpty, program.refinements.isEmpty,
+              program.behavior.temporalProperties.isEmpty,
               program.generatedRefinements.isEmpty,
               program.behavior.constraints.isEmpty, program.behavior.fairness.isEmpty,
               !program.behavior.assumptions.isEmpty else {
@@ -48,9 +48,6 @@ extension SwiftEmitter {
                 prints: _evaluatedValues)
         }
         """)
-        guard program.behavior.validationScenarios.isEmpty else {
-            throw unsupported("an inline validation scenario of an assumption-only module")
-        }
         declarations += try fragments.declarations("""
         public static var _modelDeclarationName: String { \(String(reflecting: model.typeName)) }
         public static var _compilationIdentity: String { \(String(reflecting: program.identity.value)) }

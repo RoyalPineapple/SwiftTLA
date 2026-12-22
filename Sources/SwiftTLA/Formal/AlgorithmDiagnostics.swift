@@ -184,7 +184,7 @@ package enum AlgorithmPlacementValidator {
                 actual: component.actualPlacement,
                 nextSafeAction: component.nextSafeAction
             )
-        case .parameterizedStep, .nestedCheckSelection:
+        case .parameterizedStep:
             .init(
                 code: .invalidAlgorithm,
                 stage: .validation,

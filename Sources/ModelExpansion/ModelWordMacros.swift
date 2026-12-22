@@ -60,7 +60,14 @@ package enum ModelWord: String, CaseIterable, Sendable {
     ]
 
     func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) -> ExprSyntax {
-        if let problem = placementProblem(in: context.lexicalContext) {
+        diagnose(node, in: context.lexicalContext, context: context)
+        return expression(of: node)
+    }
+
+    /// Reports a word written where it has no meaning, and a `#choose` without its trailing test.
+    fileprivate func diagnose(_ node: some FreestandingMacroExpansionSyntax, in contexts: [Syntax],
+                              context: some MacroExpansionContext) {
+        if let problem = placementProblem(in: contexts) {
             context.diagnose(Diagnostic(node: Syntax(node), message: ModelWordMessage(message: problem)))
         }
         if self == .choose, node.arguments.first?.label?.text != "from" || node.arguments.count != 1
@@ -68,7 +75,6 @@ package enum ModelWord: String, CaseIterable, Sendable {
             context.diagnose(Diagnostic(node: Syntax(node), message: ModelWordMessage(
                 message: "Write the test as a trailing closure: `#choose(from: members) { $0 > 1 }`.")))
         }
-        return expression(of: node)
     }
 
     fileprivate func expression(of node: some FreestandingMacroExpansionSyntax) -> ExprSyntax {
@@ -147,6 +153,30 @@ final class GeneratedProcessWords: SyntaxRewriter {
         guard let word = ModelWord(rawValue: node.macroName.text), word != .anyOf,
               let expansion = visited.as(MacroExpansionExprSyntax.self) else { return visited }
         return word.expression(of: expansion).with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
+    }
+
+    /// The words this rewriter expands never run their own macro, so check each one where the author wrote it.
+    /// `lexicalContext` holds the declarations around the body's function. A word inside another word's arguments
+    /// is checked as the compiler checks it: with no context.
+    static func diagnose(_ body: some SyntaxProtocol, outside lexicalContext: [Syntax], in context: some MacroExpansionContext) {
+        let words = ExpandedWords(viewMode: .sourceAccurate)
+        words.walk(body)
+        for (word, node) in words.found {
+            let nested = sequence(first: Syntax(node), next: \.parent).dropFirst().contains { ancestor in
+                ancestor.as(MacroExpansionExprSyntax.self).flatMap { ModelWord(rawValue: $0.macroName.text) } != nil
+            }
+            word.diagnose(node, in: nested ? [] : node.allMacroLexicalContexts() + lexicalContext, context: context)
+        }
+    }
+}
+
+/// The words `GeneratedProcessWords` expands, in source order.
+private final class ExpandedWords: SyntaxVisitor {
+    var found: [(ModelWord, MacroExpansionExprSyntax)] = []
+
+    override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
+        if let word = ModelWord(rawValue: node.macroName.text), word != .anyOf { found.append((word, node)) }
+        return .visitChildren
     }
 }
 

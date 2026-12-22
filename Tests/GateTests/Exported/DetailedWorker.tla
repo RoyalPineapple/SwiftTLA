@@ -19,11 +19,11 @@ begin ==
 finish ==
     /\ position = "finish"
     /\ second' = 1
-    /\ position' = "finished"
+    /\ position' = "Done"
     /\ UNCHANGED first
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -40,5 +40,5 @@ simple == simple_target!Spec
 TypeOK ==
     /\ first \in Int
     /\ second \in Int
-    /\ position \in {"begin", "finish", "finished"}
+    /\ position \in {"begin", "finish", "Done"}
 ====

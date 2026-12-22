@@ -57,7 +57,8 @@ package enum CompilerStack {
 
         func wait() -> Value {
             ready.wait()
-            return storage.withLock { $0! }
+            guard let value = storage.withLock({ $0 }) else { preconditionFailure("The stack thread signalled before storing its result.") }
+            return value
         }
     }
 }

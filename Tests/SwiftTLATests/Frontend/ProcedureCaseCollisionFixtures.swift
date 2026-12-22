@@ -17,11 +17,11 @@ struct ProcedureCaseCollisionWorker {
         try await update()
     }
 
-    @TLAName("Done") @Step private mutating func update() { value = 2 }
+    @TLAName("done") @Step private mutating func update() { value = 2 }
 
     @Step private mutating func finish() { value = 3 }
 
-    @TLAName("Manual") @Action mutating func procedure_Measure_Done() throws {
+    @TLAName("Manual") @Action mutating func procedure_Measure_done() throws {
         try #when(value == 3)
         value = 4
     }
