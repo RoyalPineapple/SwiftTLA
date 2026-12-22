@@ -121,7 +121,8 @@ struct VisibleSymbolsModelTests {
         var missing = machine.state
         missing.members.removeLast()
         missing.start[missing.module] -= 1
-        let missingSymbol = VisibleSymbols.Machine._machineForRefinement(missing, configuration: configuration)
+        let missingSymbol = try VisibleSymbols.Machine._machineForRefinement(
+            missing, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try missingSymbol.violatedInvariants(checking: [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols], atLevel: 1)
             == [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols])
 
@@ -134,7 +135,8 @@ struct VisibleSymbolsModelTests {
         #expect(try conflict.violatedInvariants(atLevel: 1).isEmpty)
         var wrongOrigin = conflict.state
         wrongOrigin.fromEdge = false
-        let wrongClash = VisibleSymbols.Machine._machineForRefinement(wrongOrigin, configuration: clashing)
+        let wrongClash = try VisibleSymbols.Machine._machineForRefinement(
+            wrongOrigin, carrying: conflict.snapshot._swiftTLACarried, configuration: clashing)
         #expect(try wrongClash.violatedInvariants(checking: [.clashIsFirstDuplicate], atLevel: 1)
             == [.clashIsFirstDuplicate])
     }

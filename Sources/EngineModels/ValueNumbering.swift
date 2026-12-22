@@ -13,36 +13,32 @@ import SwiftTLAMacros
 ///
 /// ## How expressions are numbered
 ///
-/// The search starts from each root in order and walks children depth first, in their original order. Each node is processed once. When the walk meets a node it has already visited, it adds a use to that node's class if there is one, without walking its children again.
+/// `nextRoot` reads the roots in order, and `startWalk` starts a walk at each one not visited yet. `descend` walks children depth first, in their original order. Each node is processed once. When the walk meets a node it has already visited, it adds a use to that node's class if there is one, without walking its children again.
 ///
-/// After the children have been processed, `number` forms the node's key from its operation code followed by its children's class numbers. The same key receives the same class number. A new key creates a new class. `record` records the resulting class for the node, appends the node to `order`, and increments the count of uses of its class.
+/// Once every child of the deepest node has been read, `leave` takes it off the walk and `numberNode` forms its key from its operation code followed by its children's class numbers. The same key receives the same class number. A new key creates a new class. `record` records the resulting class for the node, appends the node to `order`, and increments the count of uses of its class.
 ///
-/// A class also has a cost. A leaf has cost zero. Other classes have cost one plus the costs of their children, capped at four after each addition. `price` walks those child costs one at a time. This gives the compiler a bounded expression cost to use during outlining.
+/// A class also has a cost. A leaf has cost zero. Other classes have cost one plus the costs of their children, capped at four after each addition. `price` adds those child costs one at a time. This gives the compiler a bounded expression cost to use during outlining.
 ///
 /// ## What the checks establish
 ///
-/// The invariants require valid cursors and an open path during traversal. Every numbered node uses the class of its own key, different classes have different keys, and children receive classes first. The recorded costs equal the capped costs of those keys. At completion, every eligible reachable node has a class, the root closure has been visited and every use has been counted. `terminates` checks that the finite DAG traversal eventually ends under the model's fairness assumption.
+/// The invariants require valid cursors and an open path during traversal. Every numbered node uses the class of its own key, different classes have different keys, and children receive classes first. The recorded costs equal the capped costs of those keys. At completion, every eligible reachable node has a class, the root closure has been visited and every use has been counted. `terminates` checks that the traversal ends: the process is weakly fair, and every loop reads a root, a child position or a node at most once.
 ///
 /// It replaces the first loop of the hand-written `ExpressionOutlining` initializer, whose nodes are
 /// the distinct expression trees under the roots. Each line of that code maps to a step:
 ///
-///     var pending = roots.reversed().map { ($0, false) }        -> `admit`, one root a step
+///     var pending = roots.reversed().map { ($0, false) }        -> `nextRoot`, one root a step
 ///     if !visited.insert(node).inserted {
-///         if let number = values[node] { counts[number] += 1 }  -> `admit` and `descend`
+///         if let number = values[node] { counts[number] += 1 }  -> `startWalk` and `descend`
 ///     pending.append(contentsOf: node.children ...)             -> `descend`, one child a step
+///     let (node, expanded) = pending.removeLast()               -> `leave`, once `descend` read every child
 ///     guard node.resultType == ..., switch node.operation       -> the caller's `code`, zero to skip
-///     let children = node.children.compactMap { values[$0] }    -> `number` tests every child
-///     if let existing = numbers[key] ... else { number = groups.count ... } -> `number`
+///     let children = node.children.compactMap { values[$0] }    -> `numberNode` tests every child
+///     if let existing = numbers[key] ... else { number = groups.count ... } -> `numberNode`
 ///     costs.append(children.reduce(...) { min(4, $0 + costs[$1]) })         -> `price`, one child a step
-///     values[node] = number; groups[number].append(node); counts[number] += 1 -> `record`
-@Fair
+///     values[node] = number; groups[number].append(node); counts[number] += 1 -> `record`, in the
+///                                                     step that finds the class or prices its last child
 @TLAModel
 package struct ValueNumbering {
-    package enum Location: String, CaseIterable, Sendable {
-        case admit, finish, descend, number, price, record
-        case done = "Done"
-    }
-
     package let count: Int
     package let code: [Int]
     /// One entry for each node and one more: the number of children of earlier nodes.
@@ -69,7 +65,6 @@ package struct ValueNumbering {
     private(set) package var node: Int = 0
     private(set) package var number: Int = 0
     private(set) package var edge: Int = 0
-    private(set) package var pc: Location = .admit
 
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int]) {
         self.count = count
@@ -90,17 +85,17 @@ package struct ValueNumbering {
             && (0..<count).allSatisfy { node in
                 offsets[node] <= offsets[(node + 1)] && code[node] >= 0
             }
-            && (0..<targets.count).allSatisfy { position in
-                targets[position] >= 1 && targets[position] <= count
+            && (0..<targets.count).allSatisfy { child in
+                targets[child] >= 1 && targets[child] <= count
             }
-            && (0..<roots.count).allSatisfy { position in
-                roots[position] >= 1 && roots[position] <= count
+            && (0..<roots.count).allSatisfy { root in
+                roots[root] >= 1 && roots[root] <= count
             }
     }
 
-    /// The node whose children include position `position` of `targets`, searching from node `from` on.
-    func owner(of position: Int, from: Int) -> Int {
-        offsets[from] > position ? from : owner(of: position, from: from + 1)
+    /// The node whose children include position `child` of `targets`, searching from node `from` on.
+    func owner(of child: Int, from: Int) -> Int {
+        offsets[from] > child ? from : owner(of: child, from: from + 1)
     }
 
     /// The cost of numbered node `member` after pricing its children up to position `through` of `targets`: one,
@@ -111,101 +106,127 @@ package struct ValueNumbering {
         return sum < 4 ? sum : 4
     }
 
-    @Action mutating func admit() throws {
-        try #when(pc == .admit)
-        if admitted < roots.count {
-            admitted += 1
-            if visited[roots[admitted - 1] - 1] {
-                if value[roots[admitted - 1] - 1] > 0 {
-                    counts[value[roots[admitted - 1] - 1] - 1] += 1
+    /// Walks from each root in order and numbers each node after its children.
+    @Process private static func run() async throws {
+        while try await nextRoot() {
+            if try await startWalk() {
+                while try await finishNext() {
+                    if try await numberNode() {
+                        while try await price() {}
+                    }
                 }
-            } else {
-                visited[roots[admitted - 1] - 1] = true
-                frames.append(roots[admitted - 1])
-                cursors.append(offsets[roots[admitted - 1] - 1])
-                pc = .descend
             }
-        } else {
-            pc = .finish
         }
     }
 
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
-        pc = .done
+    /// Reads the next root. False when every root is read.
+    @Step private mutating func nextRoot() -> Bool {
+        if admitted == roots.count {
+            return false
+        }
+        admitted += 1
+        return true
     }
 
-    @Action mutating func descend() throws {
-        try #when(pc == .descend)
-        if frames.count == 0 {
-            pc = .admit
-        } else if cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
-            node = frames[frames.count - 1]
-            frames.remove(at: frames.count - 1)
-            cursors.remove(at: cursors.count - 1)
-            pc = .number
-        } else if visited[targets[cursors[cursors.count - 1]] - 1] {
+    /// Starts the walk at the root read last. A root visited before starts none: it counts a use of its class, if
+    /// it has one, and says false.
+    @Step private mutating func startWalk() -> Bool {
+        let root = roots[admitted - 1]
+        if visited[root - 1] {
+            if value[root - 1] > 0 {
+                counts[value[root - 1] - 1] += 1
+            }
+            return false
+        }
+        visited[root - 1] = true
+        frames.append(root)
+        cursors.append(offsets[root - 1])
+        return true
+    }
+
+    /// Walks down to a node whose children are all read and takes it off the walk to number it. False when the
+    /// walk is over.
+    private func finishNext() async throws -> Bool {
+        while try await descend() {}
+        return try await leave()
+    }
+
+    /// Reads the next child of the deepest node: counts a use of a visited one, or walks into a new one.
+    /// False when the deepest node has no child left, or the walk is empty.
+    @Step private mutating func descend() -> Bool {
+        if frames.count == 0 || cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
+            return false
+        }
+        if visited[targets[cursors[cursors.count - 1]] - 1] {
             if value[targets[cursors[cursors.count - 1]] - 1] > 0 {
                 counts[value[targets[cursors[cursors.count - 1]] - 1] - 1] += 1
             }
             cursors[cursors.count - 1] += 1
-            pc = .descend
-        } else {
-            let child = targets[cursors[cursors.count - 1]]
-            visited[child - 1] = true
-            frames.append(child)
-            cursors = Array(cursors.dropLast()) + [cursors[cursors.count - 1] + 1, offsets[child - 1]]
-            pc = .descend
+            return true
         }
+        let child = targets[cursors[cursors.count - 1]]
+        visited[child - 1] = true
+        frames.append(child)
+        cursors = Array(cursors.dropLast()) + [cursors[cursors.count - 1] + 1, offsets[child - 1]]
+        return true
     }
 
-    @TLAName("number") @Action mutating func numberNode() throws {
-        try #when(pc == .number)
+    /// Takes the deepest node off the walk to number it. False when the walk is empty: it is over.
+    @Step private mutating func leave() -> Bool {
+        if frames.count == 0 {
+            return false
+        }
+        node = frames[frames.count - 1]
+        frames.remove(at: frames.count - 1)
+        cursors.remove(at: cursors.count - 1)
+        return true
+    }
+
+    /// Finds the class of the node's key and records the node in it. A new key opens a class whose
+    /// cost `price` sums first: true. A node with no code or an unnumbered child gets no class.
+    ///
+    /// The Swift name cannot be `number`, the class field's name; `@TLAName` keeps the formal action
+    /// `number`, and the exporter then names the field `number2`. `ValueNumberingModelTests` pins both names.
+    @TLAName("number") @Step private mutating func numberNode() -> Bool {
         if code[node - 1] == 0
             || !(offsets[node - 1]..<offsets[node])
-                .allSatisfy({ position in value[targets[position] - 1] > 0 }) {
-            pc = .descend
-        } else {
-            let key = [code[node - 1]] + (offsets[node - 1]..<offsets[node]).map { position in
-                value[targets[position] - 1]
-            }
-            if classes.keys.contains(key) {
-                number = classes[key, default: 0]
-                pc = .record
-            } else {
-                number = counts.count + 1
-                classes.updateValue(number, forKey: key)
-                counts.append(0)
-                costs.append(offsets[node - 1] == offsets[node] ? 0 : 1)
-                edge = offsets[node - 1]
-                pc = .price
-            }
+                .allSatisfy({ child in value[targets[child] - 1] > 0 }) {
+            return false
         }
+        let key = [code[node - 1]] + (offsets[node - 1]..<offsets[node]).map { child in
+            value[targets[child] - 1]
+        }
+        if classes.keys.contains(key) {
+            number = classes[key, default: 0]
+            record()
+            return false
+        }
+        number = counts.count + 1
+        classes.updateValue(number, forKey: key)
+        counts.append(0)
+        costs.append(offsets[node - 1] == offsets[node] ? 0 : 1)
+        edge = offsets[node - 1]
+        return true
     }
 
-    @Action mutating func price() throws {
-        try #when(pc == .price)
+    /// Adds the cost of the next child to the new class. Once every child is priced, records the node:
+    /// false.
+    @Step private mutating func price() -> Bool {
         if edge == offsets[node] {
-            pc = .record
-        } else {
-            edge += 1
-            let cost = costs[number - 1] + costs[value[targets[edge - 1] - 1] - 1]
-            costs[number - 1] = cost < 4 ? cost : 4
-            pc = .price
+            record()
+            return false
         }
+        edge += 1
+        let cost = costs[number - 1] + costs[value[targets[edge - 1] - 1] - 1]
+        costs[number - 1] = cost < 4 ? cost : 4
+        return true
     }
 
-    @Action mutating func record() throws {
-        try #when(pc == .record)
+    /// Gives the node its class and counts the use.
+    private mutating func record() {
         value[node - 1] = number
         counts[number - 1] += 1
         order.append(node)
-        pc = .descend
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
     }
 
     @Invariant var cursorsStayInRange: Bool {
@@ -236,8 +257,8 @@ package struct ValueNumbering {
     // Each numbered node is in `order` once, has a code, and has the class of its key; every
     // class has a numbered node, and two classes have different keys.
     @Invariant var classesAreTheKeysOfNumberedNodes: Bool {
-        (0..<order.count).allSatisfy { position in
-            let member = order[position]
+        (0..<order.count).allSatisfy { slot in
+            let member = order[slot]
             return visited[member - 1] && code[member - 1] > 0
                 && value[member - 1] >= 1 && value[member - 1] <= counts.count
                 && order.filter { other in other == member }.count == 1
@@ -259,15 +280,15 @@ package struct ValueNumbering {
         classes.keys.allSatisfy { key in
             classes.keys.filter { other in classes[other, default: 0] == classes[key, default: 0] }.count == 1
         }
-        && (pc != .done || (1..<counts.count + 1).allSatisfy { number in value.contains(number) })
+        && (position != .finished || (1..<counts.count + 1).allSatisfy { number in value.contains(number) })
     }
 
     // A node is numbered only after its children: every child of a numbered node has a class
     // that was there before the node's own.
     @Invariant var childrenAreNumberedFirst: Bool {
-        (0..<order.count).allSatisfy { position in
-            (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
-                (1..<(position + 1)).contains { earlier in
+        (0..<order.count).allSatisfy { slot in
+            (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+                (1..<(slot + 1)).contains { earlier in
                     order[earlier - 1] == targets[edge]
                 }
             }
@@ -284,10 +305,10 @@ package struct ValueNumbering {
     // When the run ends, every node under a root is visited, and a node with a code whose
     // children all have classes has a class itself.
     @Invariant var finishedRunNumbersEveryEligibleNode: Bool {
-        pc != .done || (
+        position != .finished || (
             frames.count == 0
-                && (0..<roots.count).allSatisfy { position in
-                    visited[roots[position] - 1]
+                && (0..<roots.count).allSatisfy { root in
+                    visited[roots[root] - 1]
                 }
                 && (0..<count).allSatisfy { node in
                     !visited[node] || (
@@ -304,8 +325,8 @@ package struct ValueNumbering {
     // A class's cost is the cost of its key: zero without children, else one plus each child's cost, capped at
     // four after each child. Every numbered node of a class has the same key, so any one of them gives it.
     @Invariant var costsAreTheCostsOfTheKeys: Bool {
-        (0..<order.count).allSatisfy { position in
-            let member = order[position]
+        (0..<order.count).allSatisfy { slot in
+            let member = order[slot]
             let expected = offsets[member - 1] == offsets[member] ? 0 : priced(member, through: offsets[member])
             return costs[value[member - 1] - 1] == expected
         }
@@ -315,10 +336,10 @@ package struct ValueNumbering {
     // root names it, and each time a visited node has it as a child. A node met while still open gets no class, so
     // no meeting is lost.
     @Invariant var finishedRunCountsEveryUse: Bool {
-        pc != .done || (1..<counts.count + 1).allSatisfy { number in
-            let fromRoots = (0..<roots.count).filter { position in value[roots[position] - 1] == number }.count
-            let fromChildren = (0..<targets.count).filter { position in
-                visited[owner(of: position, from: 1) - 1] && value[targets[position] - 1] == number
+        position != .finished || (1..<counts.count + 1).allSatisfy { number in
+            let fromRoots = (0..<roots.count).filter { root in value[roots[root] - 1] == number }.count
+            let fromChildren = (0..<targets.count).filter { child in
+                visited[owner(of: child, from: 1) - 1] && value[targets[child] - 1] == number
             }.count
             return counts[number - 1] == fromRoots + fromChildren
         }
@@ -340,10 +361,10 @@ package struct ValueNumbering {
     }
 
     @Invariant var finishedVisitsExactlyTheRootClosure: Bool {
-        pc != .done || visitsExactlyTheRootClosure()
+        position != .finished || visitsExactlyTheRootClosure()
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension ValueNumbering.Configuration {
@@ -355,8 +376,9 @@ extension ValueNumbering.Configuration {
                   targets: Array(children.joined()), roots: roots)
     }
 
-    /// A step limit no run reaches. Reading the roots takes a step for each and one more. Each node is
-    /// entered once and left once; each child position is read once and priced at most once; each
-    /// numbered node takes a `number` and a `record`.
-    package var stepBound: Int { 2 * roots.count + 2 * targets.count + 4 * count + 6 }
+    /// A step limit no run reaches. Each root takes a `nextRoot` and a `startWalk`, one more `nextRoot` ends
+    /// the run, and the walk from a root ends with a last `descend` and a `leave` that finds it empty. Each child
+    /// position is read once and priced at most once. Each node takes a last `descend`, a `leave`, a
+    /// `numberNode` and a last `price`.
+    package var stepBound: Int { 4 * roots.count + 2 * targets.count + 4 * count + 2 }
 }

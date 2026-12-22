@@ -36,7 +36,7 @@ private func generatedCertificate(count: Int, declared: Int, _ entries: [PlanEnt
     case 1: return .completeState(entry: certificate.offendingEntry)
     case 2:
         return .unavailable(entry: certificate.offendingEntry, missing: Set(entries[certificate.offendingEntry - 1].reads
-            .filter { certificate.position[$0 - 1] == 0 && $0 <= declared }))
+            .filter { certificate.initializedBy[$0 - 1] == 0 && $0 <= declared }))
     case 3: return .omitted
     default: return .precedes(entry: certificate.offendingEntry, ready: certificate.offender)
     }

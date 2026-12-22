@@ -38,7 +38,8 @@ struct PostOrderClosureModelTests {
         #expect(machine.state.cycle == [2, 3, 2])
         var wrong = machine.state
         wrong.cycle = [3, 2, 3]
-        let corrupted = PostOrderClosure.Machine._machineForRefinement(wrong, configuration: configuration)
+        let corrupted = try PostOrderClosure.Machine._machineForRefinement(
+            wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try corrupted.violatedInvariants(checking: [.cycleIsClosingEdgeAndStackSuffix], atLevel: 1)
             == [.cycleIsClosingEdgeAndStackSuffix])
     }
