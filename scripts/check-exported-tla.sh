@@ -120,6 +120,7 @@ while read -r name verdict detail; do
         echo "$name: $actual"
     else
         echo "$name: expected '$expected', TLC says '$actual'" >&2
+        grep -E "Error|violated" "$log" >&2 || true
         tail -20 "$log" >&2
         failed=1
     fi
