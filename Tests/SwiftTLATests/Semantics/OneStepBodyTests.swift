@@ -298,7 +298,7 @@ struct OneStepBodyTests {
         let declaration = try #require(Parser.parse(source: source).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first)
-        let plan = try #require(Gate.check(declaration: declaration).process?.plan)
+        let plan = try #require(Gate.check(declaration: declaration).processes.first?.plan)
         #expect(plan.assertionSites.count == assertions)
         #expect(plan.turns.flatMap(\.choiceArms).count == arms)
 

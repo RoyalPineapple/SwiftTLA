@@ -23,7 +23,8 @@ extension Gate {
 
         /// Authored member ordinal to checked claim index, including any preceding member claims.
         package let claimIndices: [Int: Int]
-        package let process: Model.Process?
+        /// The model's own processes in reading order.
+        package let processes: [Model.Process]
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
         package let receivers: [SyntaxIdentifier: String]
         package var witnessServices: Set<String> { Set(receivers.values) }
@@ -45,8 +46,8 @@ extension Gate {
         /// process resolved against the complete host, but use the view's own
         /// declaration ordinals and storage layout.
         package func forOwnPart(_ view: StructDeclSyntax) throws(HeaderError) -> Self? {
-            guard header?.process != nil else { return nil }
-            return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], process: process, receivers: receivers,
+            guard header?.processes.isEmpty == false else { return nil }
+            return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
@@ -62,13 +63,13 @@ extension Gate {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
-            return .init(header: nil, model: nil, claimIndices: [:], process: nil,
+            return .init(header: nil, model: nil, claimIndices: [:], processes: [],
                 receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
                 diagnostics: [issue], unresolved: [])
         }
         let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
-            return .init(header: header, model: nil, claimIndices: [:], process: nil,
+            return .init(header: header, model: nil, claimIndices: [:], processes: [],
                 receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
                 diagnostics: issues, unresolved: [])
         }
@@ -84,7 +85,7 @@ extension Gate {
             refusal.definite && inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
         }.map(\.1)
         return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
-            process: reader.resolvedProcess, receivers: receivers, procedureNames: reader.procedureNames,
+            processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)

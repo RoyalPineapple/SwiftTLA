@@ -7,10 +7,11 @@ extension ParserSession {
     /// Keep a step result even if the field it came from changes before its next use.
     /// The machine stores the optional as an empty or one-element sequence in its snapshot.
     func checkedTurns(
-        _ model: StructModelSyntax, plan: SwiftTLACheckedModel.Model.Process.Plan,
+        _ model: StructModelSyntax, process: StructModelSyntax.ProcessMethod,
         population: (domain: StateExpr, element: CompiledValueType)?,
         into components: inout TLASpec
     ) throws -> [(owner: String?, step: AlgorithmStepModel)] {
+        let plan = process.plan
         let turns = Dictionary(uniqueKeysWithValues: model.actions.filter(\.isProcessTurn).map { ($0.function.name.text, $0) })
         func turn(_ index: Int) throws -> StructModelSyntax.ActionMethod {
             let checked = plan.turns[index]
@@ -25,7 +26,7 @@ extension ParserSession {
             var type: CompiledValueType
             let linkedProducer = plan.turns.first { $0.call?.result == local.field }
             let alias = linkedProducer.flatMap { producer in
-                model.process?.linkedCalls[producer.name].map {
+                process.linkedCalls[producer.name].map {
                     (producer.conditional ? $0.presentTypeSyntax : $0.returnTypeSyntax).trimmedDescription
                 }
             }
@@ -85,7 +86,8 @@ extension ParserSession {
             let owner = call.frame?.procedure
             declarationLocations.actions[call.action, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
             let label = AlgorithmLabelModel(name: call.sourceLabel)
-            let reference = AuthoredTurn(index: index, method: call.name, identity: identity)
+            let reference = AuthoredTurn(process: process.ordinal, index: index, method: call.name, identity: identity)
+            // Several processes each keep where they stand, as the gate's position fields do.
             return (owner, .init(label: label, turn: reference, entry: plan.entry == index, omitsPosition: plan.canOmitPosition))
         }
     }
@@ -93,8 +95,10 @@ extension ParserSession {
     /// Each assertion a turn reaches is a safety property of the state the turn starts in. The machine
     /// answers it with the author's own step, so the property carries no expression.
     func registerTurnAssertions(_ model: StructModelSyntax, into components: inout TLASpec) {
-        guard let plan = model.process?.plan, let identity = model.turnIdentity else { return }
-        for (ordinal, assertion) in plan.turnAssertions.enumerated() {
+        guard let identity = model.turnIdentity else { return }
+        // The assertions are numbered across the processes in reading order.
+        let assertions = model.processes.flatMap { process in process.plan.turnAssertions.map { (process.plan, $0) } }
+        for (ordinal, (plan, assertion)) in assertions.enumerated() {
             let name = CompilerAssertionName.algorithm(ordinal: ordinal)
             components.invariants.append(.init(name: name,
                 body: .getter(swift: plan.turns[assertion.turn].name, formal: name, identity: identity)))

@@ -30,11 +30,14 @@ package enum ActionDefinition: Hashable, Sendable {
 /// One checked process turn. Its authored method and continuation publish
 /// the entire snapshot together.
 package struct AuthoredTurn: Hashable, Sendable {
+    /// The process, by its place among the model's processes, and the turn's place in its plan.
+    package let process: Int
     package let index: Int
     package let method: String
     package let identity: String
 
-    package init(index: Int, method: String, identity: String) {
+    package init(process: Int, index: Int, method: String, identity: String) {
+        self.process = process
         self.index = index
         self.method = method
         self.identity = identity
@@ -88,6 +91,30 @@ extension NamedAction {
             return ActionBinding(name: name, domain: domain, generatedSwiftType: binding.generatedSwiftType)
         }
         return NamedAction(name: name, body: substituted, bindings: bindings, isTermination: isTermination)
+    }
+}
+
+extension ActionExpr {
+    /// Reads and writes the variable `name` wherever this action reads or writes the program counter. A model with
+    /// several processes gives each its own counter.
+    package func namingProgramCounter(_ name: String) -> ActionExpr {
+        func state(_ expression: StateExpr) -> StateExpr { StateExpr.namingProgramCounter(name, in: expression) }
+        func target(_ target: ActionTarget) -> ActionTarget { target == .programCounter ? .named(name) : target }
+        switch self {
+        case .authoredTurn: return self
+        case .assign(let written, let value): return .assign(target(written), state(value))
+        case .unchanged(let kept): return .unchanged(target(kept))
+        case .guard_(let condition): return .guard_(state(condition))
+        case .authoredGuard(let condition, let offset): return .authoredGuard(state(condition), armOffset: offset)
+        case .queueCapacityGuard(let condition): return .queueCapacityGuard(state(condition))
+        case .existsAction(let binder, let values, let body):
+            return .existsAction(binder, state(values), body.namingProgramCounter(name))
+        case .define(let definition, let value, let body): return .define(definition, state(value), body.namingProgramCounter(name))
+        case .ifElse(let condition, let then, let otherwise):
+            return .ifElse(state(condition), then.namingProgramCounter(name), otherwise.namingProgramCounter(name))
+        case .and(let lhs, let rhs): return .and(lhs.namingProgramCounter(name), rhs.namingProgramCounter(name))
+        case .or(let lhs, let rhs): return .or(lhs.namingProgramCounter(name), rhs.namingProgramCounter(name))
+        }
     }
 }
 

@@ -181,15 +181,12 @@ extension ModelExpansion {
                 + member.bindings.map { "\($0.label): \\Self.$\($0.target)" }
             assignments.append("self.`_\(member.handle)` = \(member.typeName)(\(arguments.joined(separator: ", ")))")
         }
-        if let position = storage.position {
-            let type = switch position {
-            case .single: "Position"
-            case .family(let key): "[\(key.trimmedDescription): Position]"
-            }
-            parameters.append("position _swiftTLALoadedPosition: \(type)? = nil")
-            assignments.append("if let _swiftTLALoadedPosition { self._swiftTLAPosition = _swiftTLALoadedPosition }")
+        for position in storage.positions {
+            let loaded = "_swiftTLALoaded" + position.label.prefix(1).uppercased() + position.label.dropFirst()
+            parameters.append("\(position.label) \(loaded): \(position.storedType)? = nil")
+            assignments.append("if let \(loaded) { self.\(position.storage) = \(loaded) }")
         }
-        let access = storage.position == nil ? "" : "private "
+        let access = storage.positions.isEmpty ? "" : "private "
         return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
     }
 }

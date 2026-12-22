@@ -16,7 +16,7 @@ extension SwiftEmitter {
         }
         // A returned Swift process stands at Position.finished. Its PlusCal location
         // is the generated Done label, which need not have that Swift spelling.
-        let done = model.finishedLocation
+        let done = model.finishedLocations.first.flatMap { $0 }
         let finished = done.map { "if $0 == .finished { return _ControlLocation.location\($0.id.ordinal) }" } ?? ""
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration

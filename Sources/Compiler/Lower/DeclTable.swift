@@ -347,7 +347,9 @@ package struct DeclTable: Hashable, Sendable {
                     renderedName: { "procedure.\(procedure.name).\($0.label.name)" }
                 )
             }
-            if model.sequentialSteps.isEmpty == false || model.processes.isEmpty == false {
+            // Every process ends at the one terminal location: each counter is its own variable, and a finished
+            // process reads `Done` in every one of them.
+            if model.sequentialSteps.isEmpty == false || model.processes.isEmpty == false, !labels.contains(where: \.isTerminal) {
                 labels.append(
                     .init(
                         id: .init(ordinal: labels.count),
