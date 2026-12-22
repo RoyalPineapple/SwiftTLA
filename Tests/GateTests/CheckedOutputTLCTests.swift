@@ -37,7 +37,7 @@ struct CheckedOutputTLCTests {
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
     func runTLC(
         _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:],
-        linked: LinkedEncoding? = nil
+        linked: LinkedEncoding? = nil, heap: String = "512m"
     ) throws -> (status: Int32, stdout: String, events: URL) {
         let module = try model.exported(linked: linked)
         let configuration: String
@@ -71,7 +71,7 @@ struct CheckedOutputTLCTests {
         process.currentDirectoryURL = directory
         process.standardOutput = handle
         process.standardError = handle
-        process.arguments = ["-Xmx512m", "-Dswifttla.tlc.graph.path=\(events.path)",
+        process.arguments = ["-Xmx" + heap, "-Dswifttla.tlc.graph.path=\(events.path)",
             "-Dswifttla.tlc.graph.run-id=\(UUID().uuidString)", "-Dswifttla.tlc.graph.case-id=\(name)",
             "-cp", root + "/bridge.jar:" + root + "/downloads/stock-tlc/tla2tools.jar", "tlc2.TLC",
             "-dump", "class,org.swifttla.conformance.LosslessStateWriter", "-workers", "1",

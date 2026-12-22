@@ -1,5 +1,6 @@
 import SwiftTLACheckedModel
 import SwiftTLAIntegerEncoding
+import TLAPlusSyntax
 
 /// Turns checked expressions into TLA+, and records which standard modules the result uses.
 final class Translator {
@@ -271,8 +272,8 @@ final class Translator {
         case .apply(.arrayElements, let operands), .apply(.rangeMembers, let operands):
             return try members(operands[0], scope)
         case .apply(.dictValues, let operands):
-            let function = try self.expression(operands[0], scope)
-            let key = position()
+            let function = try insidePositions { () throws(ExportDefect) in try self.expression(operands[0], scope) }
+            let key = position(around: [function.tla])
             return Translated(
                 tla: .map(.apply(function.tla, [.name(key)]), key, in: .prefix(.domain, function.tla)), defined: function.defined)
         case .field(let id): return plain(scope.assigned[id.index] ?? current(id.index))
@@ -375,8 +376,8 @@ final class Translator {
         if case .range = collection.type {
             return try range(collection, scope, as: .mapped(bound, self.expression(body, scope)))
         }
-        let source = try self.expression(collection, scope)
         if case .set = collection.type {
+            let source = try self.expression(collection, scope)
             let each = try self.expression(body, scope)
             return Translated(
                 tla: .map(each.tla, bound, in: source.tla),
@@ -384,8 +385,9 @@ final class Translator {
         }
         // A sequence keeps its positions: the new one has the mapped element at each.
         modules.insert(.sequences)
-        let position = self.position()
+        let source = try insidePositions { () throws(ExportDefect) in try self.expression(collection, scope) }
         let each = try insidePositions { () throws(ExportDefect) -> Translated in try self.expression(body, scope) }
+        let position = self.position(around: [source.tla, each.tla])
         let positions = TLA.prefix(.domain, source.tla)
         let element = TLA.apply(source.tla, [.name(position)])
         return Translated(
@@ -675,8 +677,8 @@ final class Translator {
             for element in elements { parts.append(try expression(element, scope)) }
             return Translated(tla: .set(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined)))
         }
-        let sequence = try expression(collection, scope)
-        let position = self.position()
+        let sequence = try insidePositions { () throws(ExportDefect) in try self.expression(collection, scope) }
+        let position = self.position(around: [sequence.tla])
         return Translated(
             tla: .map(.apply(sequence.tla, [.name(position)]), position, in: .prefix(.domain, sequence.tla)), defined: sequence.defined)
     }
@@ -705,8 +707,15 @@ final class Translator {
     private var made = 0
     private var openPositions = 0
 
-    /// The variable for a loop over positions: `i`, or a fresh name inside another such loop.
-    func position() -> TLAName { openPositions == 0 ? names.position : fresh("i") }
+    /// The variable for a loop over positions whose source and body are `inside`: `i`, or a fresh name inside another
+    /// such loop or when `inside` already uses `i`. A state an earlier statement wrote is placed inside as it was
+    /// translated, with its own loops.
+    func position(around inside: [TLA]) -> TLAName {
+        let used = inside.contains { part in
+            part.syntax.tokens(viewMode: .sourceAccurate).contains { $0.text == names.position.text }
+        }
+        return openPositions == 0 && !used ? names.position : fresh("i")
+    }
 
     /// Translates the body of a loop that binds a position, so a loop inside it binds another name.
     func insidePositions<Result>(_ body: () throws(ExportDefect) -> Result) throws(ExportDefect) -> Result {
