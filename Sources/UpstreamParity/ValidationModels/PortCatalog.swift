@@ -113,8 +113,26 @@ public struct PortCatalog: Sendable {
         }
     }
 
+    /// Upstream holds one of several kinds of value untagged; the port wraps each in the case of an enum whose
+    /// only payload is that value, `[tag |-> name, values |-> <<v>>]`.
+    public struct UntaggedVariant: Sendable {
+        /// From the variable to the union's positions: every value of a function, or one record field.
+        public enum Step: Sendable { case values, field(String) }
+        public enum Kind: Hashable, Sendable { case record, modelValue }
+        package let path: [Step]
+        package let cases: [Kind: String]
+        public init(at path: [Step] = [], cases: [Kind: String]) {
+            self.path = path
+            self.cases = cases
+        }
+    }
+
     package let referenceTuples: [String: [String: TupleRecord]]
     package let referenceRecords: [String: IndexedRecord]
+    /// Strings an upstream configuration substitutes for the spec's uninterpreted constants, which the port
+    /// keeps as the model values of the same names.
+    package let referenceConstants: [String: Set<String>]
+    package let referenceVariants: [String: [String: UntaggedVariant]]
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
@@ -124,6 +142,7 @@ public struct PortCatalog: Sendable {
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
                 refinements: [String: String] = [:], linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
+                referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
                 unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
@@ -132,6 +151,8 @@ public struct PortCatalog: Sendable {
         self.linked = linked
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
+        self.referenceConstants = referenceConstants
+        self.referenceVariants = referenceVariants
         self.unnamedReferenceActions = unnamedReferenceActions
     }
 }
